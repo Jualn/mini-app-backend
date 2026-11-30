@@ -17,7 +17,6 @@ import org.springframework.transaction.annotation.Propagation;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.module.user.enums.UserRole;
 import cn.jualn.miniapp.module.user.enums.UserStatus;
 import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.pagination.AdminIdCursorCodec;
@@ -61,6 +60,12 @@ public class UserServiceImpl implements UserService {
     private final ProfileSafetyCheckService profileSafety;
     private final PlatformTransactionManager transactionManager;
     private final cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization;
+    private final cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader managementReader;
+
+    private java.util.Map<Long,cn.jualn.miniapp.module.user.bo.AccountManagement> managementDirectory() {
+        return managementReader.managementDirectory().entrySet().stream().collect(java.util.stream.Collectors.toMap(
+                java.util.Map.Entry::getKey,e->AccountManagement.from(e.getValue())));
+    }
 
     @Override
     public EffectiveProfileBO getEffectiveProfile(Long userId) {
@@ -81,8 +86,7 @@ public class UserServiceImpl implements UserService {
         return EffectiveProfileBO.builder().userId(saved.getId()).nickname(saved.getNickname())
                 .avatarUrl(StringUtils.hasText(saved.getAvatarUrl()) ? saved.getAvatarUrl() : null)
                 .backgroundUrl(StringUtils.hasText(saved.getBackgroundUrl()) ? saved.getBackgroundUrl() : null)
-                .bio(Objects.requireNonNullElse(saved.getBio(), ""))
-                .platformOperator(saved.getRole() == UserRole.OPR || saved.getRole() == UserRole.ADMIN).build();
+                .bio(Objects.requireNonNullElse(saved.getBio(), "")).build();
     }
 
     private UserProfile requireProfile(Long userId) {
@@ -98,9 +102,7 @@ public class UserServiceImpl implements UserService {
         return EffectiveProfileBO.builder().userId(profile.getId()).nickname(profile.getNickname())
                 .avatarUrl(StringUtils.hasText(profile.getAvatarUrl()) ? profile.getAvatarUrl() : null)
                 .backgroundUrl(StringUtils.hasText(profile.getBackgroundUrl()) ? profile.getBackgroundUrl() : null)
-                .bio(Objects.requireNonNullElse(profile.getBio(), ""))
-                .platformOperator(Objects.equals(profile.getRole(), UserRole.OPR.getCode())
-                        || Objects.equals(profile.getRole(), UserRole.ADMIN.getCode())).build();
+                .bio(Objects.requireNonNullElse(profile.getBio(), "")).build();
     }
 
     private void assertProfileAllowed(UserProfile profile) {
@@ -144,16 +146,26 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional(readOnly=true, isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public AdminUserPageBO pageAdminUsers(AdminUserQueryBO query) {
-        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),"user:read","USER","user:read");
+        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "USER","user:read");
 
+        var management=managementDirectory();
+        String kind=query.getManagementKind();
+        if(kind!=null && !java.util.Set.of("ROOT","DUTY","DELEGATION","NONE").contains(kind)) throw new BusinessException(ResultCode.INVALID_OPERATION);
+        var filtered=kind!=null || query.getDutyCode()!=null;
+        var excluded="NONE".equals(kind)?management.entrySet().stream().filter(e->e.getValue().canUseAdmin()).map(java.util.Map.Entry::getKey).toList():List.<Long>of();
+        var allowed="NONE".equals(kind) && query.getDutyCode()==null?null:filtered?management.entrySet().stream().filter(e ->
+            (kind==null || ("NONE".equals(kind)?!e.getValue().canUseAdmin():e.getValue().managementKinds().contains(kind)))
+            && (query.getDutyCode()==null || e.getValue().dutyCodes().contains(query.getDutyCode()))).map(java.util.Map.Entry::getKey).toList():null;
         int pageSize = query.getPageSize() == null ? 20 : query.getPageSize();
         String sort = query.getSort() == null ? "latest-login" : query.getSort();
         Long lastId = AdminIdCursorCodec.decode(query.getCursor(), sort);
         List<AdminUserListRow> rows = userProfileMapper.selectAdminUserPage(
                 query.getStatus(),
                 query.getDeactivated(),
-                query.getRole(),
+                allowed,
+                excluded,
                 query.getKeyword(),
                 parseId(query.getKeyword()),
                 sort,
@@ -164,8 +176,9 @@ public class UserServiceImpl implements UserService {
         if (hasMore) {
             rows = rows.subList(0, pageSize);
         }
-        List<AdminUserListBO> items = rows.stream().map(this::toAdminUserListBO).toList();
-        AdminUserSummaryBO summary = adminSummary();
+        List<AdminUserListBO> items = rows.stream().map(this::toAdminUserListBO).peek(item -> item.setManagement(management.getOrDefault(item.getId(),new AccountManagement(false,List.of(),List.of())))).toList();
+        AdminUserSummaryBO summary = summary(management.values().stream().filter(AccountManagement::canUseAdmin).count());
+        summary.setAdministrators(management.values().stream().filter(v -> v.canUseAdmin()).count());
         return AdminUserPageBO.builder()
                 .items(items)
                 .summary(summary)
@@ -178,22 +191,27 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public AdminUserSummaryBO adminSummary() {
-        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "user:read", "USER", "user:read");
+        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "USER", "user:read");
+        return summary(managementDirectory().values().stream().filter(AccountManagement::canUseAdmin).count());
+    }
+
+    private AdminUserSummaryBO summary(long administrators) {
         AdminUserSummaryRow summaryRow = userProfileMapper.selectAdminUserSummary();
         return AdminUserSummaryBO.builder()
                 .total(summaryRow == null ? 0L : summaryRow.getTotal())
                 .active(summaryRow == null ? 0L : summaryRow.getActive())
                 .muted(summaryRow == null ? 0L : summaryRow.getMuted())
                 .banned(summaryRow == null ? 0L : summaryRow.getBanned())
-                .operators(summaryRow == null ? 0L : summaryRow.getOperators())
+                .administrators(administrators)
                 .deactivated(summaryRow == null ? 0L : summaryRow.getDeactivated())
                 .build();
     }
 
     @Override
     public List<NameReadBO> adminUserNames(List<String> ids) {
-        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "user:read", "USER", "user:read");
+        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "USER", "user:read");
         try {
             var storedIds = ids.stream().map(AdminQuery::storedId).filter(java.util.Objects::nonNull).toList();
             var rows = storedIds.isEmpty() ? List.<NameRow>of() : userProfileMapper.selectAdminNames(storedIds);
@@ -211,8 +229,9 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional(readOnly=true, isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public AdminUserDetailBO getAdminUserDetail(Long userId) {
-        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),"user:read","USER","user:read");
+        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "USER","user:read");
 
         if (userId == null) {
             throw new BusinessException(ResultCode.USER_ID_REQUIRED);
@@ -222,6 +241,7 @@ public class UserServiceImpl implements UserService {
             throw new BusinessException(ResultCode.USER_NOT_FOUND);
         }
         return AdminUserDetailBO.builder()
+                .management(cn.jualn.miniapp.module.user.bo.AccountManagement.from(managementReader.readInTransaction(row.getId())))
                 .id(row.getId())
                 .nickname(row.getNickname())
                 .avatarUrl(row.getAvatarUrl())
@@ -229,7 +249,7 @@ public class UserServiceImpl implements UserService {
                 .gender(row.getGender())
                 .openid(row.getOpenid())
                 .unionidLinked(row.getUnionid() != null && !row.getUnionid().isBlank())
-                .role(UserRole.fromCode(row.getRole()))
+
                 .status(UserStatus.fromCode(row.getStatus()))
                 .deactivated(row.getDeletedAt() != null)
                 .restrictionReason(row.getBanReason())
@@ -248,7 +268,7 @@ public class UserServiceImpl implements UserService {
                 .id(row.getId())
                 .nickname(row.getNickname())
                 .avatarUrl(row.getAvatarUrl())
-                .role(UserRole.fromCode(row.getRole()))
+
                 .status(UserStatus.fromCode(row.getStatus()))
                 .deactivated(row.getDeletedAt() != null)
                 .restrictionReason(row.getBanReason())

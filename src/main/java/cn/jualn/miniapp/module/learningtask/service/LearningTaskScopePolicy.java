@@ -97,7 +97,7 @@ public class LearningTaskScopePolicy {
         return authorization.now();
     }
 
-    private List<PersonBusinessScopes.Scope> sources(long actor, String code, String... permissions) {
+    private List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope> sources(long actor, String code, String... permissions) {
         return duties.effectiveOperations(actor, code, now(), permissions);
     }
 
@@ -120,7 +120,7 @@ public class LearningTaskScopePolicy {
         return s.audienceTargets() == null ? List.of(s.target()) : s.audienceTargets();
     }
 
-    private Selection selection(PersonBusinessScopes.Scope s) {
+    private Selection selection(cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope s) {
         return duties.decode(s.selection(), Selection.class);
     }
 

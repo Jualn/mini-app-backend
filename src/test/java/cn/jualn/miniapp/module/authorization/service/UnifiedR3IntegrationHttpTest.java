@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Real local HTTP/MySQL/Redis/session/governance and owners. WeChat/COS/safety are explicit doubles.
  * Synthetic READY publication exists only in this fixture; shipped catalogs remain non-effective. */
 @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="points.integration.jdbcUrl",matches="jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/points_integration_test_[a-z0-9]+")
-class UnifiedR3IntegrationHttpTest extends PointsIntegrationHttpTest {
+class UnifiedR3IntegrationHttpTest extends AuthorizationIntegrationFixture {
     @Override @BeforeAll void start() throws Exception {System.setProperty("unified.r3.fixture","EXPLICIT_SYNTHETIC_R3_APPROVAL");super.start();}
     @Override @AfterAll void stop() throws Exception {try {super.stop();} finally {System.clearProperty("unified.r3.fixture");}}
     @Test void allTwentyOneNewDutiesReachTheirRealReadOwnerAndOldTokenFailsAfterRevocation() throws Exception {

@@ -24,9 +24,7 @@
         WHERE a.registered=1 AND a.registered_by=#{actor} AND a.retention='FORMAL' AND a.deleted=0
           AND a.target_type IS NULL AND a.target_id IS NULL
           AND (1=0
-          <if test="legacy">
-            OR (COALESCE(a.kind,'')!='VIDEO' AND (a.object_key IS NULL OR a.object_key NOT LIKE 'article/retained/%'))
-          </if>
+
           <if test="types != null and !types.isEmpty()">
             OR EXISTS (SELECT 1 FROM event_attachment_link l WHERE l.attachment_id=a.id AND l.target_type IN
                 <foreach collection="types" item="type" open="(" separator="," close=")">#{type}</foreach>)

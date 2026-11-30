@@ -11,7 +11,7 @@ import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader;
 import cn.jualn.miniapp.module.authorization.service.RbacCatalog;
 import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
-import cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.audit.service.LearningTaskTextSafetyCheckService;
 import cn.jualn.miniapp.module.learningtask.service.LearningTaskAuthorizationPolicy;
 import cn.jualn.miniapp.module.learningtask.service.LearningTaskNotifications;
@@ -41,7 +41,7 @@ import static org.mockito.Mockito.mock;
         cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization.class,
         cn.jualn.miniapp.module.authorization.service.UnifiedDutyReader.class,cn.jualn.miniapp.module.authorization.service.UnifiedDutyCatalog.class,
         cn.jualn.miniapp.module.authorization.service.UnifiedAuthorizationService.class,
-        CurrentAuthorization.class,RbacAuthorizationReader.class,AdminPermissionPolicy.class,LearningTaskAuthorizationPolicy.class,
+        CurrentAuthorization.class,RbacAuthorizationReader.class,AuthorizationPermissions.class,LearningTaskAuthorizationPolicy.class,
         UnavailableLearningTaskProviders.class,LearningTaskTextSafetyCheckService.class,UserLearningTaskRecipientService.class,
         LearningTaskNotifications.class,NotificationInboxService.class,cn.jualn.miniapp.infrastructure.async.job.JobService.class,
         cn.jualn.miniapp.module.learningtask.service.LearningTaskReminderHandler.class,

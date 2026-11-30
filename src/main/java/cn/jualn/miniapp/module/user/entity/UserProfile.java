@@ -46,7 +46,6 @@ public class UserProfile {
 
     private String phone;
 
-    private Integer role;
 
     private Integer status;
 

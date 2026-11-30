@@ -47,13 +47,11 @@ public class AdminQrLoginController {
     @PostMapping("/qr-login-sessions/{sessionId}:consume")
     public ResponseEntity<AdminQrLoginResultVO> consume(@PathVariable String sessionId,
                                         @RequestHeader(name = SECRET, required = false) String secret,
-                                        @RequestHeader(name = "X-Admin-Identity-Representation", required = false) String representation,
                                         @RequestBody(required = false) byte[] body, HttpServletRequest request) {
         noBody(body);
         boolean browserSession = request.getHeader(AdminBrowserSession.HEADER) != null;
         if (browserSession) AdminBrowserSession.requireSameOrigin(request);
-        var result = service.consumeSession(sessionId, secret, cn.jualn.miniapp.web.RequestPeer.address(request),
-                representation == null ? "RBAC_V1" : representation);
+        var result = service.consumeSession(sessionId, secret, cn.jualn.miniapp.web.RequestPeer.address(request));
         var response = ResponseEntity.ok();
         if (browserSession) {
             long remainingSeconds = (result.tokenExpiresAt() - System.currentTimeMillis()) / 1000;

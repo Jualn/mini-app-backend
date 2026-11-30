@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.third.wx.client;
 
+import cn.jualn.miniapp.module.auth.controller.AuthController;
+import cn.jualn.miniapp.module.auth.service.impl.AuthServiceImpl;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.ThrowableProxyUtil;

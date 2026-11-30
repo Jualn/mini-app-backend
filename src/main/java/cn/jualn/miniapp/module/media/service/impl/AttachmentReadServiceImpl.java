@@ -5,7 +5,7 @@ import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.activity.service.ActivityPublicAccess;
-import cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import cn.jualn.miniapp.module.media.service.AttachmentReadService;

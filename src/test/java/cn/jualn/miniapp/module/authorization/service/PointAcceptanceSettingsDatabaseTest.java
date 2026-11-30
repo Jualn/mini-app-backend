@@ -103,7 +103,7 @@ class PointAcceptanceSettingsDatabaseTest {
         var flyway=Flyway.configure().dataSource(source(url)).load();flyway.migrate();flyway.validate();
         context=new AnnotationConfigApplicationContext(Config.class);db=new JdbcTemplate(context.getBean(DataSource.class));
         db.update("INSERT INTO user_profile(id,openid) VALUES(7001,'acceptance-synthetic-operator')");
-        db.update("INSERT INTO rbac_authorization_authority(user_id,source,version,updated_at) VALUES(7001,'ASSIGNMENT',?,UTC_TIMESTAMP(6))",UUID.randomUUID().toString());
+        db.update("INSERT INTO rbac_authorization_authority(user_id,version,updated_at) VALUES(7001,?,UTC_TIMESTAMP(6))",UUID.randomUUID().toString());
         service=context.getBean(PointAcceptanceSettingsService.class);authentication=context.getBean(PersonAuthentication.class);reader=context.getBean(RbacAuthorizationReader.class);
         mvc=MockMvcBuilders.standaloneSetup(new PointAcceptanceSettingsController(service,authentication))
                 .setControllerAdvice(new PointsProblemAdvice(new GlobalExceptionHandler())).build();
@@ -113,7 +113,7 @@ class PointAcceptanceSettingsDatabaseTest {
         reset(authentication,reader);when(authentication.actor()).thenReturn(7001L);
         var root=new RbacModels.Grant("root","ROOT","AUTHORIZATION","GLOBAL",List.of("authorization:root-manage"),null);
         var owner=new RbacModels.OwnerCapability("root","POINTS","GLOBAL",List.of("points:acceptance-manage"));
-        var decision=new RbacModels.Decision(7001,RbacModels.Source.ASSIGNMENT,"v","c",LocalDateTime.now(ZoneOffset.UTC),true,List.of(),List.of(root),List.of(owner));
+        var decision=new RbacModels.Decision(7001,RbacModels.Source.ASSIGNMENT,"v","c",LocalDateTime.now(ZoneOffset.UTC),true,List.of(root),List.of(owner));
         when(reader.readCurrent(eq(7001L),any())).thenReturn(decision);
     }
     String organization() {
@@ -176,10 +176,10 @@ class PointAcceptanceSettingsDatabaseTest {
     }
     @Test void oldCapabilityWithoutOwningDutyCannotReadOrReplay() {
         String org=organization(),intent=key();service.decide(7001,org,new Decision(true,"approved"),intent,tag("unconfigured"));
-        when(reader.readCurrent(eq(7001L),any())).thenReturn(new RbacModels.Decision(7001,RbacModels.Source.ASSIGNMENT,"v","c",LocalDateTime.now(ZoneOffset.UTC),true,List.of(),List.of()));
+        when(reader.readCurrent(eq(7001L),any())).thenReturn(new RbacModels.Decision(7001,RbacModels.Source.ASSIGNMENT,"v","c",LocalDateTime.now(ZoneOffset.UTC),true,List.of()));
         assertEquals(403,assertThrows(ContractProblemException.class,()->service.get(7001,org)).getStatus().value());
         assertEquals(403,assertThrows(ContractProblemException.class,()->service.decide(7001,org,new Decision(true,"approved"),intent,tag("unconfigured"))).getStatus().value());
-        assertTrue(PlatformDutyPolicy.supports("POINTS_ACCEPTANCE_MANAGE"));
+        assertTrue(new UnifiedDutyCatalog(new RbacCatalog()).supported("POINTS_ACCEPTANCE_MANAGE"));
     }
     @Test void concurrentFirstDecisionsHaveOneWinnerAndOnePreconditionFailure() throws Exception {
         String org=organization();var pool=Executors.newFixedThreadPool(2);
@@ -224,5 +224,3 @@ class PointAcceptanceSettingsDatabaseTest {
         }
     }
 }
-
-

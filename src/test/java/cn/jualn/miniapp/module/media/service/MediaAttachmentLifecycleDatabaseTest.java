@@ -299,7 +299,7 @@ class MediaAttachmentLifecycleDatabaseTest {
         @Bean CosService cosService(CosClient cos) { return new CosService(cos, new CosProperties("unused", "unused", "campus-123", "ap-test", "https://cdn.example", 600, "cdn.example"), new ObjectMapper()); }
         @Bean MediaUploadRecordService uploads(MediaUploadRecordMapper records, CosService cos) { return new MediaUploadRecordService(records, cos); }
         @Bean MediaService media(MediaAttachmentMapper attachments, CosService cos, MediaUploadRecordService uploads, MediaConverter converter) {
-            return new MediaServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), converter, attachments, mock(SubjectExistenceService.class), cos, uploads, org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.ArticleMediaService.class));
+            return new MediaServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), converter, attachments, mock(SubjectExistenceService.class), cos,null,null, uploads, org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.ArticleMediaService.class));
         }
   @Bean cn.jualn.miniapp.module.media.service.MediaQueries mediaQueries(MediaConverter c,MediaAttachmentMapper a,
       org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.media.service.ArticleMediaService> article) {

@@ -64,8 +64,12 @@ class MediaServiceImplTest {
                 ((MediaAttachmentSaveBO) invocation.getArgument(0)).getAttachments().stream().map(a ->
                         MediaAttachment.builder().type(a.getType().getCode()).objectKey(a.getObjectKey())
                                 .url(a.getUrl()).originalName(a.getOriginalName()).sortOrder(a.getSortOrder()).build()).toList());
+        var delivery=org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.MediaDeliveryUrls.class);
+        org.mockito.Mockito.lenient().when(delivery.forKey(any())).thenReturn("https://api.example/v1/media/delivery/test");
+        var provider=org.mockito.Mockito.mock(org.springframework.beans.factory.ObjectProvider.class);
+        org.mockito.Mockito.lenient().when(provider.getObject()).thenReturn(delivery);
         mediaService = new MediaServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class),
-                mediaConverter, mediaAttachmentMapper, targetValidator, cosService, uploadRecordService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.ArticleMediaService.class));
+                mediaConverter, mediaAttachmentMapper, targetValidator, cosService,null,provider, uploadRecordService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.ArticleMediaService.class));
         org.springframework.test.util.ReflectionTestUtils.setField(mediaService,"growth",org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.GrowthMediaService.class));
     }
 
@@ -152,15 +156,13 @@ class MediaServiceImplTest {
                 .targetId(11L)
                 .attachments(List.of(item))
                 .build();
-        when(uploadRecordService.isVerified(7L,TargetType.POST,"post/upload/7/image.jpg")).thenReturn(true);
-        when(cosService.buildPublicUrl("post/upload/7/image.jpg"))
-                .thenReturn("https://cos.example/post/7/image.jpg");
+        when(uploadRecordService.prepareVerified(7L,TargetType.POST,"post/upload/7/image.jpg","IMAGE")).thenReturn("post/retained/7/image.jpg");
 
         mediaService.replaceAttachments(saveBO);
 
         AttachmentItemBO normalized = saveBO.getAttachments().get(0);
-        assertEquals("post/upload/7/image.jpg", normalized.getObjectKey());
-        assertEquals("https://cos.example/post/7/image.jpg", normalized.getUrl());
+        assertEquals("post/retained/7/image.jpg", normalized.getObjectKey());
+        assertEquals("https://api.example/v1/media/delivery/test", normalized.getUrl());
         verify(mediaAttachmentMapper).insert(any(MediaAttachment.class));
     }
 
@@ -231,6 +233,7 @@ class MediaServiceImplTest {
 
     @Test
     void replaceAttachments_shouldAllowAuthorizedCallerToRetainExistingObject() {
+        UserContext.setUserId(7L);
         String publicUrl = "https://cos.example/post/8/existing.jpg";
         when(mediaAttachmentMapper.selectList(any())).thenReturn(List.of(
                 MediaAttachment.builder().id(41L).type(MediaType.IMAGE.getCode())

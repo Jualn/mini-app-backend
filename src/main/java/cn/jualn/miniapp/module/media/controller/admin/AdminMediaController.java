@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.media.controller.admin;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.result.Result;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
-import cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.media.dto.admin.AdminMediaUploadCredentialRequest;
 import cn.jualn.miniapp.module.media.service.MediaService;
 import cn.jualn.miniapp.third.cos.dto.CosUploadCredentialDTO;
@@ -34,14 +34,14 @@ public class AdminMediaController {
     @PostMapping("/activity-upload-credentials")
     public Result<CosUploadCredentialDTO> getActivityUploadCredential(
             @Valid @RequestBody AdminMediaUploadCredentialRequest request) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.ACTIVITY_EDIT);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_EDIT);
         return Result.ok(mediaService.generateAdminUploadCredential(TargetType.ACTIVITY, request.getFileNames(),
                 AdminStpUtil.STP_LOGIC.getLoginIdAsLong()));
     }
     @PostMapping("/public-event-upload-credentials")
     public Result<CosUploadCredentialDTO> getPublicEventUploadCredential(
             @Valid @RequestBody AdminMediaUploadCredentialRequest request) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.PUBLIC_EVENT_EDIT);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.PUBLIC_EVENT_EDIT);
         return Result.ok(mediaService.generateAdminUploadCredential(TargetType.EXAM, request.getFileNames(),
                 AdminStpUtil.STP_LOGIC.getLoginIdAsLong()));
     }

@@ -32,7 +32,7 @@ public class ActivityAdminQueries {
     private final TimelineService timelineService;
 
     public AdminActivityPageBO pageAdminActivities(AdminActivityQueryBO query) {
-        authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "activity:read", "ACTIVITY", "activity:read");
+        authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "ACTIVITY", "activity:read");
 
         int page = query.getPage() == null ? 1 : query.getPage();
         int pageSize = query.getPageSize() == null ? 20 : query.getPageSize();
@@ -65,7 +65,7 @@ public class ActivityAdminQueries {
     }
 
     public AdminActivityDetailBO getAdminActivityDetail(Long id) {
-        authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "activity:read", "ACTIVITY", "activity:read");
+        authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "ACTIVITY", "activity:read");
 
         return readAfterWrite(id);
     }
@@ -109,7 +109,7 @@ public class ActivityAdminQueries {
     }
 
     public AdminActivityDetailBO getAdminActivityDraft(Long id) {
-        authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "activity:read", "ACTIVITY", "activity:read");
+        authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "ACTIVITY", "activity:read");
         return getAdminActivityDetail(id);
     }
 

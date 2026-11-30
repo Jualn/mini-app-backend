@@ -924,56 +924,6 @@ public class PersonFoundationService {
         return result(PersonProjection.scope(row, c.evaluatedAt()), 200, null);
     }
 
-    public Result<Scope> grant(long actor, ScopeChange command, String key) {
-        validate(command);
-        key(key);
-        long grantee = userId(command.granteeUserId());
-        long[] users = new long[]{actor, grantee};
-        var c = readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE, users);
-        var now = c.evaluatedAt();
-        scopeCapability(actor, true, now);
-        selfAccount(actor, grantee);
-        var row = new PersonRows.Scope();
-        row.setId(uuid());
-        row.setGranteeUserId(grantee);
-        row.setMode("OPERATE");
-        row.setDomain(command.actionSet().domain().name());
-        row.setActions(actionKey(command.actionSet()));
-        row.setTargetType(command.target().type());
-        row.setTargetId(targetId(command.target()));
-        var authority = control(actor, row, now);
-        row.setAuthorityGrantId(authority == null ? null : authority.getId());
-        if ("ORGANIZATION".equals(row.getTargetType())) org(row.getTargetId());
-        if ("PERSON".equals(row.getTargetType()) && managed.profile(row.getTargetId()) == null) throw missing();
-        String op = "grantPersonManagementScope", target = command.granteeUserId() + ":" + row.getDomain() + ":" + row.getTargetType() + ":" + row.getTargetId();
-        var prior = receipt(actor, op, target, key, command, Scope.class);
-        if (prior != null) return prior;
-        future(command.validUntil(), now);
-        for (var s : mapper.actorScopes(grantee))
-            if (s.getMode().equals(row.getMode()) && s.getDomain().equals(row.getDomain()) && s.getTargetType().equals(row.getTargetType()) && s.getTargetId().equals(row.getTargetId()) && s.getActions().equals(row.getActions()) && PersonFactReaders.live(s, now))
-                throw conflict();
-        mapper.releaseExpiredScopes(now);
-        row.setValidFrom(now);
-        row.setValidUntil(command.validUntil());
-        row.setGrantedBy(actor);
-        row.setReason(command.reason());
-        row.setVerificationReference(command.verificationReference());
-        row.setSource(authority == null ? "ROOT_OWNER" : "LOCAL_MAINTENANCE");
-        row.setRevision(1);
-        row.setLastEventId(uuid());
-        row.setCurrentSlot(1);
-        var after = PersonProjection.scope(row, now);
-        var result = result(after, 201, "/v1/admin/person-management-scopes/" + row.getId());
-        persist(actor, op, target, key, command, row.getLastEventId(), "SCOPE", 1, "GRANT", null, after, command.reason(), command.verificationReference(), row.getSource(), null, result, now);
-        one(mapper.insertScope(row));
-        one(mapper.advanceEpoch(Long.parseLong(c.authorityVersion())));
-        scopeCapability(actor, true, mapper.now());
-        now = mapper.now();
-        control(actor, row, now);
-        future(command.validUntil(), now);
-        return result;
-    }
-
     public Result<Scope> revoke(long actor, String id, Reason command, String key, String match) {
         reason(command.reason(), command.verificationReference());
         key(key);

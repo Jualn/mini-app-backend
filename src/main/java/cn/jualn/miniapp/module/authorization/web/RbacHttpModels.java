@@ -8,12 +8,12 @@ import java.util.*;
 public final class RbacHttpModels {
     private RbacHttpModels() {}
     public record Scope(String type) {}
-    public record Permission(String code,String description,List<String> namespaces,String lifecycle,String readiness,boolean grantable,String unavailableReason) {}
-    public record Role(String code,String name,List<String> permissionCodes,List<String> namespaces,String lifecycle,String readiness,boolean grantable,String unavailableReason) {}
+    public record Permission(String code,String description,List<String> namespaces,String assignmentPolicy) {}
+    public record Role(String code,String name,List<String> permissionCodes,List<String> namespaces,String assignmentPolicy) {}
     public record PermissionCatalog(String catalogVersion,List<Permission> items) {}
     public record RoleCatalog(String catalogVersion,List<Role> items) {}
     public record Assignment(String assignmentId,String userId,String roleCode,String namespace,Scope scope,String grantedAt,
-                             String expiresAt,String status,String assignmentVersion,String grantChangeId,String revokedAt,String revokeChangeId,String originKind) {}
+                             String expiresAt,String status,String assignmentVersion,String grantChangeId,String revokedAt,String revokeChangeId) {}
     public record AssignmentPage(String userId,String authorizationVersion,String catalogVersion,String evaluatedAt,List<Assignment> items,
                                   @JsonInclude(JsonInclude.Include.NON_NULL) String nextCursor) {}
     public record AssignmentDetail(String userId,String authorizationVersion,String catalogVersion,String evaluatedAt,Assignment assignment) {}

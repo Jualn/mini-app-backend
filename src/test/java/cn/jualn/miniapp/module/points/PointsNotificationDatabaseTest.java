@@ -24,7 +24,7 @@ import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.async.job.*;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.notify.bo.NotificationCenterBO;
 import cn.jualn.miniapp.module.notify.converter.NotifyConverter;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
@@ -80,7 +80,7 @@ class PointsNotificationDatabaseTest {
         worker=context.getBean(JobWorker.class);center=context.getBean(NotificationCenterService.class);
         notifications=context.getBean(NotificationMapper.class);
         db.update("INSERT INTO user_profile(id,openid) VALUES(?,'isolated-notification-recipient')",user);
-        db.update("INSERT INTO rbac_authorization_authority(user_id,source,version,updated_at) VALUES(?,'LEGACY',?,UTC_TIMESTAMP(6))",user,UUID.randomUUID().toString());
+        db.update("INSERT INTO rbac_authorization_authority(user_id,version,updated_at) VALUES(?,?,UTC_TIMESTAMP(6))",user,UUID.randomUUID().toString());
     }
     @BeforeEach void clear() {
         db.execute("DROP TRIGGER IF EXISTS points_notice_fail");
@@ -89,7 +89,7 @@ class PointsNotificationDatabaseTest {
         db.update("DELETE FROM notification_inbox_counter WHERE user_id=?",user);
         db.update("DELETE FROM async_job WHERE job_type=?",PointsResultNotifications.JOB);
         db.update("DELETE FROM point_notification_resolution");
-        when(persons().deliveryBinding(any())).thenReturn(new cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.DeliveryBinding("ACTIVE",user,"current-binding"));
+        when(persons().deliveryBinding(any())).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("ACTIVE",user,"current-binding"));
         db.update("UPDATE user_profile SET status=1,ban_expire_at=NULL WHERE id=?",user);
         UserContext.setUserId(user);
     }
@@ -200,10 +200,10 @@ class PointsNotificationDatabaseTest {
         worker.poll();assertEquals(1,count("notification"));assertEquals(1,count("async_job"));
         assertEquals("POINT_GRANT_CORRECTED",center.list(new NotificationCenterBO.Query(null,20,null,"SYSTEM",null)).items().get(0).type());
         accept(app(302,Status.APPROVED),null);
-        when(persons().deliveryBinding(any())).thenReturn(new cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.DeliveryBinding("ACTIVE",999L,"new-binding"));
+        when(persons().deliveryBinding(any())).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("ACTIVE",999L,"new-binding"));
         worker.poll();assertEquals(1,count("notification"));
         assertEquals("BINDING_CHANGED",db.queryForObject("SELECT outcome FROM point_notification_resolution WHERE occurrence='application:302:APPROVED'",String.class));
-        when(persons().deliveryBinding(any())).thenReturn(new cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.DeliveryBinding("ACTIVE",null,null));
+        when(persons().deliveryBinding(any())).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("ACTIVE",null,null));
         accept(app(303,Status.APPROVED),null);worker.poll();assertEquals(1,count("notification"));
         assertEquals("NO_BINDING",db.queryForObject("SELECT outcome FROM point_notification_resolution WHERE occurrence='application:303:APPROVED'",String.class));
     }
@@ -237,7 +237,7 @@ class PointsNotificationDatabaseTest {
 
     @Configuration(proxyBeanMethods=false) @EnableTransactionManagement
     @Import({cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.class,JobService.class,JobClaimService.class,PointsResultNotifications.class,PointsResultNotificationHandler.class,
-            TransactionalAuthorization.class,RbacAuthorizationReader.class,AdminPermissionPolicy.class,UserCurrentLoginAccess.class,
+            TransactionalAuthorization.class,RbacAuthorizationReader.class,AuthorizationPermissions.class,UserCurrentLoginAccess.class,
             NotificationInboxService.class,NotificationSnapshotProjection.class,NotificationCenterServiceImpl.class})
     static class Config {
         @Bean DataSource dataSource() { return source(System.getProperty("points.notice.jdbcUrl")); }

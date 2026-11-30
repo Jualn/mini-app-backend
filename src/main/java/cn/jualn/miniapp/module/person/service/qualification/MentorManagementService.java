@@ -65,7 +65,7 @@ public class MentorManagementService {
 
     private void authorized(long actor,LocalDateTime at) {
         if(!catalog.supports("MENTOR",Set.of("mentor:qualification-manage"))) throw unavailable();
-        if(!accounts.permissionReady("mentor:qualification-manage")) throw unavailable();
+        if(!accounts.permissionDefined("mentor:qualification-manage")) throw unavailable();
         authentication.require(actor,"MENTOR","mentor:qualification-manage",at);
     }
     private void writable(long actor,String person,boolean active,LocalDateTime at) {

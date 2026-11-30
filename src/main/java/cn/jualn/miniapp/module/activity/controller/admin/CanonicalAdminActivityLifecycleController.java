@@ -4,7 +4,7 @@ import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.module.activity.converter.AdminActivityConverter;
 import cn.jualn.miniapp.module.activity.service.ActivityLifecycleService;
-import cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -50,7 +50,7 @@ public class CanonicalAdminActivityLifecycleController {
     @org.springframework.web.bind.annotation.DeleteMapping("/v1/admin/activities/{activityId}")
     public ResponseEntity<Void> delete(@PathVariable Long activityId,
             @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.ACTIVITY_EDIT);
+        AdminStpUtil.STP_LOGIC.checkLogin();
         var value = service.recycle(activityId, AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), ifMatch, false);
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore())
                 .eTag(StrongEtag.of("activity", activityId, value.getContractVersion())).build();
@@ -59,14 +59,14 @@ public class CanonicalAdminActivityLifecycleController {
     @PostMapping("/v1/admin/activities/{activityId}:restore")
     public ResponseEntity<AdminActivityDetailResourceVO> restore(@PathVariable Long activityId,
             @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.ACTIVITY_EDIT);
+        AdminStpUtil.STP_LOGIC.checkLogin();
         var value = service.recycle(activityId, AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), ifMatch, true);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .eTag(StrongEtag.of("activity", activityId, value.getContractVersion())).body(converter.toDetailVO(value));
     }
 
     private ResponseEntity<AdminActivityDetailResourceVO> transition(Long activityId, String ifMatch, String action) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.ACTIVITY_EDIT);
+        AdminStpUtil.STP_LOGIC.checkLogin();
         var value = service.transitionAdminActivity(
                 activityId, AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), ifMatch, action);
         long version = value.getContractVersion() == null ? 1L : value.getContractVersion();

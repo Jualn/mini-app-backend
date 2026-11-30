@@ -5,7 +5,6 @@ import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.admin.auth.converter.AdminQrLoginConverter;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
 import cn.jualn.miniapp.module.admin.auth.support.AdminBrowserSession;
-import cn.jualn.miniapp.module.admin.auth.vo.AdminIdentityVO;
 import cn.jualn.miniapp.module.admin.auth.vo.qrlogin.AdminQrLoginResultVO;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -28,11 +27,6 @@ public class AdminAuthController {
 
     private final AdminTokenService adminTokenService;
     private final AdminQrLoginConverter qrLoginConverter;
-
-    @GetMapping("/me")
-    public Result<AdminIdentityVO> getCurrentIdentity() {
-        return Result.ok(adminTokenService.requireValidLogin());
-    }
 
     @PostMapping(value = AdminBrowserSession.ROUTE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<AdminQrLoginResultVO> resumeBrowserSession(

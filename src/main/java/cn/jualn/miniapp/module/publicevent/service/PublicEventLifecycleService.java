@@ -42,7 +42,7 @@ public class PublicEventLifecycleService {
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public PublicEventDetailBO transitionAdminPublicEvent(Long id, Long operatorId, String ifMatch, String action) {
         String permission=switch(action){case "publish"->"public-event:publish";case "unpublish"->"public-event:unpublish";case "cancel","end"->"public-event:lifecycle";default->throw new BusinessException(ResultCode.FORBIDDEN);};
-        authorization.require(operatorId,"public-event:edit","PUBLIC_EVENT",permission);
+        authorization.require(operatorId, "PUBLIC_EVENT",permission);
 
         requireOperator(operatorId);
         PublicEvent current = lockedEvent(id);

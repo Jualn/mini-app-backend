@@ -2,7 +2,6 @@ package cn.jualn.miniapp.module.report.service.impl;
 
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.module.user.enums.UserRole;
 import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.result.PageResult;
 import cn.jualn.miniapp.module.report.bo.ReportBO;
@@ -66,6 +65,9 @@ class ReportServiceImplTest {
     @Mock
     private UserAccountService userService;
 
+    @Mock private cn.jualn.miniapp.module.comment.service.CommentTargetAccess targets;
+    @Mock private cn.jualn.miniapp.module.report.service.ReportResolutionFacts facts;
+    @Mock private cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal audit;
     @InjectMocks
     private ReportServiceImpl service;
 
@@ -167,7 +169,7 @@ class ReportServiceImplTest {
                 .reason(ReportReason.ADVERTISEMENT)
                 .build();
 
-        assertThrows(BusinessException.class, () -> service.createReport(request));
+        assertEquals(409, assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class, () -> service.createReport(request)).getStatus().value());
     }
 
     @Test
@@ -190,34 +192,5 @@ class ReportServiceImplTest {
         assertEquals(10L, result.getList().get(0).getReporterId());
     }
 
-    @Test
-    void handleReport_shouldUpdateHandledFields() {
-        when(userService.getUserAuthInfo(10L)).thenReturn(UserAuthBO.builder().role(UserRole.ADMIN).build());
-        when(reportMapper.selectById(any())).thenReturn(Report.builder()
-                .id(1L)
-                .reporterId(20L)
-                .status(ReportStatus.PENDING.getCode())
-                .createdAt(LocalDateTime.now())
-                .build());
 
-        ReportHandleBO request = ReportHandleBO.builder()
-                .status(ReportStatus.VIOLATION_HANDLED)
-                .handleRemark("confirmed")
-                .build();
-
-        ReportBO result = service.handleReport(1L, request);
-
-        ArgumentCaptor<Report> captor = ArgumentCaptor.forClass(Report.class);
-        verify(reportMapper).updateById(captor.capture());
-        Report updated = captor.getValue();
-        assertEquals(ReportStatus.VIOLATION_HANDLED.getCode(), updated.getStatus());
-        assertEquals(10L, updated.getHandlerId());
-        assertEquals("confirmed", updated.getHandleRemark());
-        assertNotNull(updated.getHandledAt());
-        assertEquals(1L, result.getId());
-        assertEquals(ReportStatus.VIOLATION_HANDLED, result.getStatus());
-    }
 }
-
-
-

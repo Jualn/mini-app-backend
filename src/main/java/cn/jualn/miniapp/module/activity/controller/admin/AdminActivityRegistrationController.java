@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.activity.converter.AdminActivityRegistrationResou
 import cn.jualn.miniapp.module.activity.dto.admin.AdminActivityRegistrationQuery;
 import cn.jualn.miniapp.module.activity.service.ActivityRegistrationService;
 import cn.jualn.miniapp.module.activity.vo.admin.AdminActivityRegistrationPageResourceVO;
-import cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
@@ -31,7 +31,7 @@ public class AdminActivityRegistrationController {
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int pageSize) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.ACTIVITY_REGISTRATION_READ);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_REGISTRATION_READ);
         var result = cn.jualn.miniapp.common.web.AdminQuery.read(() ->
                 service.pageCandidates(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), q, page, pageSize));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(converter.candidates(result));
@@ -40,7 +40,7 @@ public class AdminActivityRegistrationController {
     @GetMapping("/v1/admin/activities/{activityId}/registrations")
     public ResponseEntity<AdminActivityRegistrationPageResourceVO> list(
             @PathVariable @Positive Long activityId, @Valid AdminActivityRegistrationQuery query) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.ACTIVITY_REGISTRATION_READ);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_REGISTRATION_READ);
         var value = service.pageAdminContract(activityId, converter.status(query),
                 query.getPage(), query.getPageSize());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(converter.page(value));
@@ -65,7 +65,7 @@ public class AdminActivityRegistrationController {
     public ResponseEntity<byte[]> export(@PathVariable @Positive Long activityId,
             @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "CSV") ExportFormat format) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.ACTIVITY_REGISTRATION_EXPORT);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_REGISTRATION_EXPORT);
         boolean xlsx = format == ExportFormat.XLSX;
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .header("Content-Disposition", "attachment; filename=activity-" + activityId

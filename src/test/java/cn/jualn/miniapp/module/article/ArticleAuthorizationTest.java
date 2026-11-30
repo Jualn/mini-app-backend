@@ -28,8 +28,7 @@ class ArticleAuthorizationTest {
  @Test void canonicalCapabilitiesRequireTheirExactArticlePermission() {
   var mappings=Map.ofEntries(Map.entry(READ,"article:read"),Map.entry(CREATE,"article:edit"),Map.entry(EDIT,"article:edit"),
     Map.entry(PUBLISH,"article:publish"),Map.entry(UNPUBLISH,"article:unpublish"),Map.entry(CATEGORY_READ,"article-category:read"),
-    Map.entry(CATEGORY_MANAGE,"article-category:manage"),Map.entry(PUBLISHER_READ,"article-publisher:read"),
-    Map.entry(PUBLISHER_MANAGE,"article-publisher:manage"),Map.entry(MEDIA_READ,"media:read"),Map.entry(MEDIA,"media:write"));
+    Map.entry(CATEGORY_MANAGE,"article-category:manage"),Map.entry(MEDIA_READ,"media:read"),Map.entry(MEDIA,"media:write"));
   for(var entry:mappings.entrySet()) {
    when(reader.read(9)).thenReturn(decision(Source.ASSIGNMENT,true,List.of(),List.of(grant("ARTICLE",entry.getValue()))));
    assertEquals(9,authorization.require(entry.getKey()));
@@ -37,7 +36,7 @@ class ArticleAuthorizationTest {
   }
  }
  @Test void legacyWildcardRootOtherNamespaceAndIneligibleAccountsNeverAuthorizeArticle() {
-  for(var d:List.of(decision(Source.LEGACY,true,List.of("*"),List.of()),
+  for(var d:List.of(decision(Source.ASSIGNMENT,true,List.of("*"),List.of()),
     decision(Source.ASSIGNMENT,true,List.of(),List.of(grant("AUTHORIZATION","authorization:root-manage"))),
     decision(Source.ASSIGNMENT,true,List.of(),List.of(grant("OFFICIAL_CONTENT","article:read","media:write"))),
     decision(Source.ASSIGNMENT,false,List.of(),List.of(grant("ARTICLE","article:read","media:write"))),
@@ -59,6 +58,6 @@ class ArticleAuthorizationTest {
  }
  private Grant grant(String namespace,String... permissions) { return new Grant("a","preset",namespace,"GLOBAL",List.of(permissions),null); }
  private Decision decision(Source source,boolean eligible,List<String> legacy,List<Grant> grants) {
-  return new Decision(9,source,"v","c",LocalDateTime.now(),eligible,legacy,grants);
+  return new Decision(9,source,"v","c",LocalDateTime.now(),eligible,grants);
  }
 }

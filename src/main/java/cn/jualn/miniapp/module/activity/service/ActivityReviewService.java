@@ -15,14 +15,14 @@ public class ActivityReviewService {
 
     @Transactional(rollbackFor = Exception.class,isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void approveActivityReview(Long activityId, Long operatorId, String remark) {
-        authorization.require(operatorId,"review:decide","ACTIVITY","review:read","review:decide");
+        authorization.require(operatorId, "ACTIVITY","review:read","review:decide");
 
         throw new BusinessException(ResultCode.INVALID_OPERATION, "活动暂不接入审核，请使用直接发布接口");
     }
 
     @Transactional(rollbackFor = Exception.class,isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void rejectActivityReview(Long activityId, Long operatorId, String reason) {
-        authorization.require(operatorId,"review:decide","ACTIVITY","review:read","review:decide");
+        authorization.require(operatorId, "ACTIVITY","review:read","review:decide");
 
         throw new BusinessException(ResultCode.INVALID_OPERATION, "活动暂不接入审核，请使用直接发布接口");
     }

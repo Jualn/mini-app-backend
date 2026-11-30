@@ -22,7 +22,7 @@ import static cn.jualn.miniapp.module.person.PersonProblems.denied;
 import static cn.jualn.miniapp.module.person.PersonProblems.invalid;
 import static cn.jualn.miniapp.module.person.PersonProblems.missing;
 import static cn.jualn.miniapp.module.person.PersonProblems.unavailable;
-import static cn.jualn.miniapp.module.person.service.roster.RosterAccess.PARTY_ORGANIZATION_TYPES;
+import static cn.jualn.miniapp.module.person.service.facts.PersonCatalog.PARTY_ORGANIZATION_TYPES;
 import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.page;
 
 @Service
@@ -46,8 +46,7 @@ public class PartyPersonnelDirectory {
                                    long authorizedOrganizationCount, Instant evaluatedAt) {
     }
 
-    public record MemberRow(String personId, String membershipId, String organizationId, String realName) {
-    }
+
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Member(String personId, String membershipId, String organizationId, String realName,
@@ -106,7 +105,7 @@ public class PartyPersonnelDirectory {
         }
     }
 
-    private Member member(long actor, MemberRow row, PersonReadContext context) {
+    private Member member(long actor, cn.jualn.miniapp.module.person.entity.PersonRows.PartyMember row, PersonReadContext context) {
         var registration = persons.registration(row.personId());
         var identity = readers.identity(row.personId(), context);
         var number = persons.identifiers(row.personId()).stream().filter(identifier ->

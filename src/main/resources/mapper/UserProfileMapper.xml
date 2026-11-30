@@ -54,7 +54,7 @@
     </sql>
 
     <select id="selectSimpleBatch" resultType="cn.jualn.miniapp.module.user.bo.UserSimpleBO">
-        SELECT id, nickname, avatar_url, (role IN (2, 3)) AS platform_operator
+        SELECT id, nickname, avatar_url
         FROM user_profile
         WHERE status = 1 AND deleted_at IS NULL AND id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">
@@ -79,7 +79,6 @@
         SELECT profile.id,
                profile.nickname,
                profile.avatar_url,
-               profile.role,
                <include refid="effectiveStatus"/> AS status,
                CASE WHEN <include refid="expiredRestriction"/>
                     THEN NULL ELSE profile.ban_reason END AS ban_reason,
@@ -103,8 +102,13 @@
                 </if>
             </otherwise>
         </choose>
-        <if test="role != null">
-            AND profile.role = #{role}
+        <if test="excludedIds != null and !excludedIds.isEmpty()">AND profile.id NOT IN
+            <foreach collection="excludedIds" item="excludedId" open="(" close=")" separator=",">#{excludedId}</foreach>
+        </if>
+        <if test="allowedIds != null">
+          <choose><when test="allowedIds.size() > 0">AND profile.id IN
+            <foreach collection="allowedIds" item="allowedId" open="(" close=")" separator=",">#{allowedId}</foreach>
+          </when><otherwise>AND 1=0</otherwise></choose>
         </if>
         <if test="keyword != null and keyword != ''">
             AND (
@@ -159,7 +163,6 @@
                     AND (<include refid="effectiveStatus"/>) = 2), 0) AS muted,
                COALESCE(SUM(profile.deleted_at IS NULL
                     AND (<include refid="effectiveStatus"/>) = 3), 0) AS banned,
-               COALESCE(SUM(profile.deleted_at IS NULL AND profile.role IN (2, 3)), 0) AS operators,
                COALESCE(SUM(profile.deleted_at IS NOT NULL), 0) AS deactivated
         FROM user_profile profile
     </select>
@@ -173,7 +176,6 @@
                profile.avatar_url,
                profile.bio,
                profile.gender,
-               profile.role,
                <include refid="effectiveStatus"/> AS status,
                CASE WHEN <include refid="expiredRestriction"/>
                     THEN NULL ELSE profile.ban_reason END AS ban_reason,

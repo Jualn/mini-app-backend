@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * Run only #qualification* to avoid inheriting unrelated test methods. */
 @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="person.test.jdbcUrl",
         matches="jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/person_foundation_test_[a-z0-9]+")
-class PeopleQualificationDatabaseTest extends PersonFoundationDatabaseHttpTest {
+class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
     static final String STAGE="PARTY_ACTIVIST";
     static final String MIME="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     @Override @BeforeAll void start() throws Exception {
@@ -118,8 +118,8 @@ class PeopleQualificationDatabaseTest extends PersonFoundationDatabaseHttpTest {
         problem("roster-import-invalid",()->roster().commit(1,duplicate.value().importId(),new Commit("reason","ref",true,plan(duplicate.value().importId())),key(),preview.etag()));
     }
     void enableMentors() {
-        db.update("UPDATE rbac_permission_definition SET lifecycle='ENABLED',readiness='READY',unavailable_reason=NULL WHERE code='mentor:qualification-manage'");
-        db.update("UPDATE rbac_role SET lifecycle='ENABLED',readiness='READY',unavailable_reason=NULL WHERE code='MENTOR_REGISTRAR'");
+
+
     }
     @Test void qualificationMentorApprovalRevocationExpiryAndAccountAreOneReader() throws Exception {
         enableMentors();long mentor=user();var profile=mentors().put(1,subject(mentor),new ProfileWrite("position","unit","verified","ref"),key(),null,"*");
@@ -211,7 +211,7 @@ class PeopleQualificationDatabaseTest extends PersonFoundationDatabaseHttpTest {
         http("PUT",path,1,json.writeValueAsString(new ProfileWrite("position","unit","verified","evidence")),key(),profile.etag(),412,"ProblemDetails");
         var approved=http("POST",path+"/qualification-changes",1,json.writeValueAsString(new QualificationChange("APPROVE",null,"approved","evidence")),key(),updated.etag(),200,"MentorAdminProfile");
         http("GET",path+"/history",1,null,null,null,200,"PeopleQualificationAuditPage");
-        db.update("UPDATE rbac_permission_definition SET lifecycle='ENABLED',readiness='READY',unavailable_reason=NULL WHERE code='content:read'");
+
         http("GET",path+"/answers",1,null,null,null,200,"MentorAnswerReferencePage");
         try(var stp=Mockito.mockStatic(cn.dev33.satoken.stp.StpUtil.class)) {
             stp.when(cn.dev33.satoken.stp.StpUtil::getLoginIdAsLong).thenReturn(applicant);
@@ -241,7 +241,7 @@ class PeopleQualificationDatabaseTest extends PersonFoundationDatabaseHttpTest {
             Thread.sleep(100);assertFalse(revoke.isDone());release.countDown();assertEquals(1,answer.get(10,TimeUnit.SECONDS));assertEquals("REVOKED",revoke.get(10,TimeUnit.SECONDS).value().qualificationStatus());
         } finally {release.countDown();pool.shutdownNow();}
         assertThrows(ContractProblemException.class,()->tx.execute(s->policy.authorize(new cn.jualn.miniapp.module.post.bo.PostCommentAccessBO(author,"MENTOR_QA"),mentor,null,null)));
-        db.update("UPDATE rbac_permission_definition SET lifecycle='ENABLED',readiness='READY',unavailable_reason=NULL WHERE code='content:read'");
+
         var answers=mentors().answers(1,subject(mentor),1,20);assertEquals(1,answers.totalItems());assertEquals(Long.toString(post),answers.items().get(0).postId());
         assertEquals(0,context.getBean(QualificationMapper.class).answerCount(subject(author)));
     }
@@ -328,12 +328,12 @@ class PeopleQualificationDatabaseTest extends PersonFoundationDatabaseHttpTest {
         problem("people-source-unavailable",()->roster().sheets(1,id));
     }
     @Test void qualificationMentorPublicationOpensManagementWithoutGrantingBusinessQualification() throws Exception {
-        assertEquals("READY",db.queryForObject("SELECT readiness FROM rbac_permission_definition WHERE code='mentor:qualification-manage'",String.class));
-        assertEquals("READY",db.queryForObject("SELECT readiness FROM rbac_role WHERE code='MENTOR_REGISTRAR'",String.class));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM rbac_permission_definition WHERE code='mentor:qualification-manage'",Integer.class));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM rbac_role WHERE code='MENTOR_REGISTRAR'",Integer.class));
         long mentor=user();assertEquals(MentorQualification.State.INELIGIBLE,qualification().evaluate(mentor).state());
         var profile=mentors().put(1,subject(mentor),new ProfileWrite("position","unit","verified","ref"),key(),null,"*");
         mentors().change(1,subject(mentor),new QualificationChange("APPROVE",null,"approve","ref"),key(),profile.etag());assertTrue(qualification().evaluate(mentor).valid());
-        tx.executeWithoutResult(status->{db.update("UPDATE rbac_permission_definition SET lifecycle='DISABLED',grantable=0 WHERE code='mentor:qualification-manage'");problem("people-source-unavailable",()->mentors().get(1,subject(mentor)));status.setRollbackOnly();});
+        tx.executeWithoutResult(status->{db.update("UPDATE rbac_permission_definition SET catalog_digest='tampered' WHERE code='mentor:qualification-manage'");problem("people-source-unavailable",()->mentors().get(1,subject(mentor)));status.setRollbackOnly();});
     }
 
     @Test void qualificationNumericStudentImportsClaimsAndFormulaPreviewCannotCommit() throws Exception {

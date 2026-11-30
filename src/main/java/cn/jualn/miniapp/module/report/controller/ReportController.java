@@ -53,25 +53,4 @@ public class ReportController {
         return new cn.jualn.miniapp.module.report.vo.MyReportVO(r.getId(),r.getTargetType(),r.getTargetId(),r.getReason(),r.getRemark(),r.getStatus(),r.getCreatedAt(),r.getHandledAt(),r.getOutcome()==null?"PENDING":r.getOutcome());
     }
 
-    @SaCheckLogin
-    @GetMapping("/admin")
-    public Result<PageResult<ReportVO>> pageReports(@Valid ReportPageQuery query) {
-        PageResult<ReportBO> pageResult = reportService.pageReports(reportConverter.toBO(query));
-        return Result.ok(PageResult.of(
-                reportConverter.toVOList(pageResult.getList()),
-                pageResult.getHasMore(),
-                pageResult.getNextCursor()
-        ));
-    }
-
-    @SaCheckLogin
-    @PutMapping("/admin/{reportId}/handle")
-    public Result<ReportVO> handleReport(@PathVariable Long reportId,
-                                         @Valid @RequestBody ReportHandleRequest request) {
-        return Result.ok(reportConverter.toVO(
-                reportService.handleReport(reportId, reportConverter.toBO(request))
-        ));
-    }
 }
-
-

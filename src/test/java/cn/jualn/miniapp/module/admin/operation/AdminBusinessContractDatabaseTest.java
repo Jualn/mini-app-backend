@@ -202,7 +202,7 @@ class AdminBusinessContractDatabaseTest {
         @Bean CurrentAuthorization authorization() {
             var auth=mock(CurrentAuthorization.class);
             when(auth.current(anyLong())).thenAnswer(i->{var grant=new RbacModels.Grant("root","ROOT","AUTHORIZATION","GLOBAL",List.of("authorization:root-manage"),null);
-                return new RbacModels.Decision(i.getArgument(0),RbacModels.Source.ASSIGNMENT,"v","catalog",LocalDateTime.now(),true,List.of(),root?List.of(grant):List.of());});
+                return new RbacModels.Decision(i.getArgument(0),RbacModels.Source.ASSIGNMENT,"v","catalog",LocalDateTime.now(),true,root?List.of(grant):List.of());});
             return auth;
         }
     }

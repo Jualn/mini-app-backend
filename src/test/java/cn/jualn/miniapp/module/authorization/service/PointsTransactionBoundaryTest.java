@@ -74,7 +74,7 @@ class PointsTransactionBoundaryTest {
         });
     }
     RbacModels.Decision decision(boolean allowed) {
-        return new RbacModels.Decision(9,RbacModels.Source.ASSIGNMENT,"v","catalog",now,true,List.of(),
+        return new RbacModels.Decision(9,RbacModels.Source.ASSIGNMENT,"v","catalog",now,true,
                 allowed?List.of(new RbacModels.Grant("grant","reviewer","POINTS","GLOBAL",List.of("points:read"),null)):List.of());
     }
     @Test void controllerPreflightOutsideTransactionDoesNotCallMandatoryReader() {
@@ -114,7 +114,7 @@ class PointsTransactionBoundaryTest {
         when(provider.getIfAvailable()).thenReturn(acceptance);when(provider.getObject()).thenReturn(acceptance);
         org.springframework.test.util.ReflectionTestUtils.setField(dependencies,"acceptance",provider);
         when(people.beginFinalCheck(any())).thenReturn(now);
-        var manager=new RbacModels.Decision(9,RbacModels.Source.ASSIGNMENT,"v","catalog",now,true,List.of(),
+        var manager=new RbacModels.Decision(9,RbacModels.Source.ASSIGNMENT,"v","catalog",now,true,
                 List.of(new RbacModels.Grant("grant","POINTS_MANAGER","POINTS","GLOBAL",List.of("points:read","points:adjust","points:adjust-approve"),null)));
         doReturn(manager,manager,decision(false)).when(reader).readCurrent(9,now);
         var app=new cn.jualn.miniapp.module.points.bo.PointsBO.Application(101,7,"title","description",List.of(),cn.jualn.miniapp.module.points.bo.PointsBO.Status.APPROVED,now,8L,now,null,7,501L);

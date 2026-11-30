@@ -58,7 +58,7 @@ class UserCapabilitiesSpringTest {
     @Test void loginCheckUsesIndependentTransactionAndCurrentDatabaseStatus() throws Exception {
         try (var context = new AnnotationConfigApplicationContext(Config.class)) {
             var mapper = context.getBean(UserProfileMapper.class);
-            var row = new UserAuthRow(); row.setId(7L); row.setRole(1); row.setStatus(3);
+            var row = new UserAuthRow(); row.setId(7L);  row.setStatus(3);
             when(mapper.selectUserAuthRowByUserId(7L)).thenAnswer(invocation -> {
                 assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
                 return row;

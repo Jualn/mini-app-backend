@@ -27,7 +27,7 @@ class AdminActivityRouteContractTest {
     }
 
     @Test
-    void lifecycleControllerUsesFourExplicitColonActions() {
+    void lifecycleControllerUsesExplicitColonActions() {
         Set<String> routes = Arrays.stream(CanonicalAdminActivityLifecycleController.class.getDeclaredMethods())
                 .map(method -> method.getAnnotation(PostMapping.class)).filter(java.util.Objects::nonNull)
                 .flatMap(mapping -> Arrays.stream(mapping.value())).collect(Collectors.toSet());
@@ -35,18 +35,19 @@ class AdminActivityRouteContractTest {
                 "/v1/admin/activities/{activityId}:publish",
                 "/v1/admin/activities/{activityId}:unpublish",
                 "/v1/admin/activities/{activityId}:cancel",
-                "/v1/admin/activities/{activityId}:end");
+                "/v1/admin/activities/{activityId}:end",
+                "/v1/admin/activities/{activityId}:restore");
     }
 
     @Test
-    void registrationManagementIsReadAndExportOnly() {
+    void registrationManagementIncludesCandidateAndInvalidationOperations() {
         Set<String> methods = Arrays.stream(AdminActivityRegistrationController.class.getDeclaredMethods())
                 .filter(method -> method.isAnnotationPresent(GetMapping.class)
                         || method.isAnnotationPresent(PostMapping.class)
                         || method.isAnnotationPresent(PutMapping.class)
                         || method.isAnnotationPresent(DeleteMapping.class))
                 .map(java.lang.reflect.Method::getName).collect(Collectors.toSet());
-        assertThat(methods).containsExactlyInAnyOrder("list", "export");
+        assertThat(methods).containsExactlyInAnyOrder("list", "export", "candidates", "invalidate");
     }
 
     @Test
@@ -55,7 +56,7 @@ class AdminActivityRouteContractTest {
                 "export", Long.class, String.class,
                 AdminActivityRegistrationController.ExportFormat.class);
         var mapping = method.getAnnotation(GetMapping.class);
-        assertThat(mapping.value()).containsExactly("/export");
+        assertThat(mapping.value()).containsExactly("/v1/admin/activities/{activityId}/registrations/export");
         assertThat(mapping.produces()).isEmpty();
         var format = method.getParameters()[2].getAnnotation(org.springframework.web.bind.annotation.RequestParam.class);
         assertThat(format.defaultValue()).isEqualTo("CSV");

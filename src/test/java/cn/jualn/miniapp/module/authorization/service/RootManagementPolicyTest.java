@@ -24,7 +24,7 @@ class RootManagementPolicyTest {
     final LocalDateTime at=LocalDateTime.of(2026,11,1,0,0);
     final Grant root=new Grant("root-source","ROOT","AUTHORIZATION","GLOBAL",List.of("authorization:root-manage"),null);
     Decision owner(String space,String...permissions) {
-        return new Decision(9,Source.ASSIGNMENT,"v","c",at,true,List.of(),List.of(root),
+        return new Decision(9,Source.ASSIGNMENT,"v","c",at,true,List.of(root),
                 List.of(new OwnerCapability(root.assignmentId(),space,"GLOBAL",List.of(permissions))));
     }
     UnifiedDutyReader reader(PersonBusinessScopes persons) {
@@ -36,15 +36,13 @@ class RootManagementPolicyTest {
         assertTrue(d.allowsWork("POST_SAFETY_REVIEW","POST","review:read","review:decide"));
         assertFalse(d.allowsWork("POST_SAFETY_REVIEW","ACTIVITY","review:read"));
         assertFalse(d.allowsWork("POST_SAFETY_REVIEW","POST","unpublished:new"));
-        var split=new Decision(9,Source.ASSIGNMENT,"v","c",at,true,List.of(),List.of(root),List.of(
+        var split=new Decision(9,Source.ASSIGNMENT,"v","c",at,true,List.of(root),List.of(
             new OwnerCapability(root.assignmentId(),"POST","GLOBAL",List.of("review:read")),
             new OwnerCapability(root.assignmentId(),"POST","GLOBAL",List.of("review:decide"))));
         assertFalse(split.allowsWork("POST_SAFETY_REVIEW","POST","review:read","review:decide"));
-        var revoked=new Decision(9,Source.ASSIGNMENT,"v2","c",at,true,List.of(),List.of(),d.ownerCapabilities());
+        var revoked=new Decision(9,Source.ASSIGNMENT,"v2","c",at,true,List.of(),d.ownerCapabilities());
         assertFalse(revoked.allowsWork("POST_SAFETY_REVIEW","POST","review:read"));
-        var legacy=new Decision(9,Source.LEGACY,"v","c",at,true,List.of("*"),List.of(root),d.ownerCapabilities());
-        assertNull(legacy.managementOwner("POST","review:read"));
-        var blocked=new Decision(9,Source.ASSIGNMENT,"v","c",at,false,List.of(),List.of(root),d.ownerCapabilities());
+        var blocked=new Decision(9,Source.ASSIGNMENT,"v","c",at,false,List.of(root),d.ownerCapabilities());
         assertNull(blocked.managementOwner("POST","review:read"));
     }
     @Test void pointsUsesRealRootAssignmentWithoutInventingScopeAndRevocationEndsGlobalRange() {
@@ -56,7 +54,7 @@ class RootManagementPolicyTest {
         assertEquals(1,sources.size());assertNull(sources.get(0).scopeGrantId());
         assertEquals(root.assignmentId(),sources.get(0).assignmentId());
         assertTrue(policy.organizationAllowed(9,"POINTS_REVIEW","any-real-target",at));
-        when(auth.current(9,at)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v2","c",at,true,List.of(),List.of()));
+        when(auth.current(9,at)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v2","c",at,true,List.of()));
         assertTrue(policy.sources(9,"POINTS_REVIEW",at).isEmpty());
         verify(persons,never()).grant(any());
     }
@@ -100,7 +98,7 @@ class RootManagementPolicyTest {
             two.setManagementTarget("{\"type\":\"UNKNOWN\"}");
             assertEquals(503,assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->policy.task(9,Action.READ,2L)).getStatus().value());
             two.setManagementTarget("{\"type\":\"ORGANIZATION\",\"organizationId\":\"B\"}");
-            when(auth.currentNow(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v2","c",at,true,List.of(),List.of()));
+            when(auth.currentNow(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v2","c",at,true,List.of()));
             assertEquals(404,assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->policy.finish(9,false)).getStatus().value());
             assertEquals(404,assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->policy.task(9,Action.READ,1L)).getStatus().value());
         } finally {

@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.content.controller.admin;
 
 import cn.jualn.miniapp.common.result.Result;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
-import cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.content.converter.AdminContentConverter;
 import cn.jualn.miniapp.module.content.dto.admin.AdminContentActionRequest;
 import cn.jualn.miniapp.module.content.dto.admin.AdminContentPageQuery;
@@ -30,7 +30,7 @@ public class AdminContentController {
 
     @GetMapping
     public Result<AdminContentPageVO> pageContents(@Valid AdminContentPageQuery query) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.CONTENT_READ);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.CONTENT_READ);
         return Result.ok(adminContentConverter.toPageVO(
                 adminContentService.pageContents(adminContentConverter.toQueryBO(query))));
     }
@@ -39,7 +39,7 @@ public class AdminContentController {
     public Result<AdminContentDetailVO> getContentDetail(
             @PathVariable @Pattern(regexp = TYPE_PATTERN, message = "内容类型不合法") String type,
             @PathVariable @Positive(message = "内容ID必须大于0") Long id) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.CONTENT_READ);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.CONTENT_READ);
         return Result.ok(adminContentConverter.toDetailVO(
                 adminContentService.getContentDetail(adminContentConverter.toType(type), id)));
     }

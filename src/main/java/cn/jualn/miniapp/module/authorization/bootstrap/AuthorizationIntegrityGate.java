@@ -8,18 +8,18 @@ import org.springframework.stereotype.Component;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Fail startup before serving users when the explicit pre-deployment backfill is incomplete.
+ * Enforce authorization integrity; an installation with no ROOT history may register its initial account.
  */
 @Component
 @DependsOnDatabaseInitialization
 @RequiredArgsConstructor
-public class AuthorizationReadinessGate implements SmartInitializingSingleton {
+public class AuthorizationIntegrityGate implements SmartInitializingSingleton {
     private final AuthorizationAuthorityService authorities;
 
     @Override
     public void afterSingletonsInstantiated() {
         var coverage = authorities.coverage();
-        if (coverage.missing() != 0 || coverage.corrupt() != 0 || coverage.legacy() != 0 || authorities.rootSubjects() != 1) throw new IllegalStateException(
-                "ASSIGNMENT-only authority coverage required; inspect sources and establish the approved unique ROOT before switching");
+        if (coverage.missing() != 0 || coverage.corrupt() != 0 || (authorities.rootSubjects() != 1 && authorities.rootHistory() != 0)) throw new IllegalStateException(
+                "Authorization facts are inconsistent; inspect authority coverage and ROOT lifecycle evidence");
     }
 }

@@ -2,7 +2,6 @@ package cn.jualn.miniapp.module.audit.service.impl;
 
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.module.user.enums.UserRole;
 import cn.jualn.miniapp.module.user.enums.UserStatus;
 import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.result.ResultCode;
@@ -54,11 +53,11 @@ public class AdminReviewServiceImpl implements AdminReviewService {
         AuditScene scene=AuditScene.fromCode(sceneCode);
         if(scene!=AuditScene.POST && scene!=AuditScene.COMMENT && scene!=AuditScene.ACTIVITY) throw new BusinessException(ResultCode.AUDIT_SCENE_UNSUPPORTED);
         String space=scene==AuditScene.COMMENT?commentService.managementNamespace(id):cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.namespace(scene.getTargetType());
-        if(!growth.require(scene==AuditScene.POST?"post":"comment",id,actor,"POST_SAFETY_REVIEW","review:read".equals(permission)?new String[]{"review:read"}:new String[]{"review:read","review:decide"}))reviewAccess.require(actor,space,"review:decide".equals(permission),true);
+        if(!growth.require(scene==AuditScene.POST?"post":"comment",id,actor,"POST_SAFETY_REVIEW","review:read".equals(permission)?new String[]{"review:read"}:new String[]{"review:read","review:decide"}))reviewAccess.require(actor,space,"review:decide".equals(permission));
     }
 
     private void authorizeRound(cn.jualn.miniapp.module.audit.entity.ContentSafetyReview r,long actor,boolean decide) {
-        if(!growth.require(r.getTargetType()==1?"post":"comment",r.getTargetId(),actor,"POST_SAFETY_REVIEW",decide?new String[]{"review:read","review:decide"}:new String[]{"review:read"})) reviewAccess.require(actor,r.getResourceNamespace(),decide,false);
+        if(!growth.require(r.getTargetType()==1?"post":"comment",r.getTargetId(),actor,"POST_SAFETY_REVIEW",decide?new String[]{"review:read","review:decide"}:new String[]{"review:read"})) reviewAccess.require(actor,r.getResourceNamespace(),decide);
     }
 
     @org.springframework.beans.factory.annotation.Autowired private cn.jualn.miniapp.module.post.service.GrowthRecordAccess growthAccess;
@@ -302,7 +301,7 @@ public class AdminReviewServiceImpl implements AdminReviewService {
         author.setId(row.getAuthorId());
         author.setNickname(row.getAuthorName());
         author.setAvatarUrl(row.getAvatarUrl());
-        author.setRoleCode(UserRole.fromCode(row.getAuthorRole()).name().toLowerCase());
+
         author.setAccountStatus(UserStatus.fromCode(row.getAuthorStatus()).name().toLowerCase());
         author.setJoinedAt(row.getAuthorCreatedAt());
         item.setAuthor(author);

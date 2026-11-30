@@ -1,6 +1,6 @@
 {
-  "catalogVersion": "rbac-v1-unified-final-r13",
-  "description": "正式后台授权仅ASSIGNMENT；静态状态为登记/验收快照，不证明目标数据库发布。Provider支持、运行Role/Permission ENABLED/READY及真实来源共同决定可用性，不批量启用。已退役或没有管理实现的权限和角色退出当前目录；历史授权与审计事实受迁移保护。",
+  "catalogVersion": "authorization-v1-r1",
+  "description": "正式授权版本；当前目录即合法已实现能力，环境没有独立启用状态。真实人员授权与业务条件另行核验。",
   "namespaces": [
     "AUTHORIZATION",
     "USER",
@@ -26,10 +26,7 @@
       "namespaces": [
         "ORGANIZATION"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "home-banner:manage",
@@ -37,10 +34,7 @@
       "namespaces": [
         "HOME"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "activity:edit",
@@ -48,10 +42,7 @@
       "namespaces": [
         "ACTIVITY"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "activity:lifecycle",
@@ -59,10 +50,7 @@
       "namespaces": [
         "ACTIVITY"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "activity:publish",
@@ -70,10 +58,7 @@
       "namespaces": [
         "ACTIVITY"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "activity:read",
@@ -81,10 +66,7 @@
       "namespaces": [
         "ACTIVITY"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "activity:registration:dispose",
@@ -92,10 +74,7 @@
       "namespaces": [
         "ACTIVITY"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "activity:registration:export",
@@ -103,10 +82,7 @@
       "namespaces": [
         "ACTIVITY"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "activity:registration:read",
@@ -114,10 +90,7 @@
       "namespaces": [
         "ACTIVITY"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "activity:unpublish",
@@ -125,10 +98,7 @@
       "namespaces": [
         "ACTIVITY"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "article-category:manage",
@@ -136,10 +106,7 @@
       "namespaces": [
         "ARTICLE"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "article-category:read",
@@ -147,21 +114,7 @@
       "namespaces": [
         "ARTICLE"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
-    },
-    {
-      "code": "article-publisher:read",
-      "description": "发布主体管理读取",
-      "namespaces": [
-        "ARTICLE"
-      ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "article:edit",
@@ -169,10 +122,7 @@
       "namespaces": [
         "ARTICLE"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "article:publish",
@@ -180,10 +130,7 @@
       "namespaces": [
         "ARTICLE"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "article:read",
@@ -191,10 +138,7 @@
       "namespaces": [
         "ARTICLE"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "article:unpublish",
@@ -202,10 +146,7 @@
       "namespaces": [
         "ARTICLE"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "audit-log:read",
@@ -213,10 +154,7 @@
       "namespaces": [
         "AUTHORIZATION"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "ROOT_ONLY"
     },
     {
       "code": "authorization:assignment-manage",
@@ -224,10 +162,7 @@
       "namespaces": [
         "AUTHORIZATION"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "ROOT_ONLY"
     },
     {
       "code": "authorization:read",
@@ -235,10 +170,7 @@
       "namespaces": [
         "AUTHORIZATION"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "ROOT_ONLY"
     },
     {
       "code": "authorization:root-manage",
@@ -246,10 +178,7 @@
       "namespaces": [
         "AUTHORIZATION"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "ROOT_ONLY"
     },
     {
       "code": "comment:dispose",
@@ -257,14 +186,9 @@
       "namespaces": [
         "POST",
         "ACTIVITY",
-        "PUBLIC_EVENT",
-        "OFFICIAL_CONTENT",
-        "ARTICLE"
+        "PUBLIC_EVENT"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "content:read",
@@ -273,13 +197,9 @@
         "POST",
         "ACTIVITY",
         "PUBLIC_EVENT",
-        "OFFICIAL_CONTENT",
-        "ARTICLE"
+        "OFFICIAL_CONTENT"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "identity:map-manage",
@@ -287,10 +207,7 @@
       "namespaces": [
         "IDENTITY"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "DEFERRED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "learning-submission:read",
@@ -298,10 +215,7 @@
       "namespaces": [
         "LEARNING_TASK"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "learning-submission:review",
@@ -309,10 +223,7 @@
       "namespaces": [
         "LEARNING_TASK"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "learning-task:assign",
@@ -320,10 +231,7 @@
       "namespaces": [
         "LEARNING_TASK"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "learning-task:edit",
@@ -331,10 +239,7 @@
       "namespaces": [
         "LEARNING_TASK"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "learning-task:lifecycle",
@@ -342,10 +247,7 @@
       "namespaces": [
         "LEARNING_TASK"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "learning-task:publish",
@@ -353,10 +255,7 @@
       "namespaces": [
         "LEARNING_TASK"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "learning-task:read",
@@ -364,10 +263,7 @@
       "namespaces": [
         "LEARNING_TASK"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "learning-task:revoke",
@@ -375,21 +271,7 @@
       "namespaces": [
         "LEARNING_TASK"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
-    },
-    {
-      "code": "learning-task:revoke-participated",
-      "description": "例外撤销已参与分配。业务分支已实现，尚未定义独立可授的角色与职责及其任务范围，V1 延期开放。",
-      "namespaces": [
-        "LEARNING_TASK"
-      ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "DEFERRED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "media:read",
@@ -400,10 +282,7 @@
         "OFFICIAL_CONTENT",
         "ARTICLE"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "media:write",
@@ -414,10 +293,7 @@
         "OFFICIAL_CONTENT",
         "ARTICLE"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "mentor:qualification-manage",
@@ -425,10 +301,7 @@
       "namespaces": [
         "MENTOR"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "DEFERRED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "notice:read",
@@ -436,10 +309,7 @@
       "namespaces": [
         "NOTIFICATION"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "official-content:edit",
@@ -447,10 +317,7 @@
       "namespaces": [
         "OFFICIAL_CONTENT"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "official-content:publish",
@@ -458,10 +325,7 @@
       "namespaces": [
         "OFFICIAL_CONTENT"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "official-content:read",
@@ -469,10 +333,7 @@
       "namespaces": [
         "OFFICIAL_CONTENT"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "official-content:unpublish",
@@ -480,10 +341,7 @@
       "namespaces": [
         "OFFICIAL_CONTENT"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "organization:map-manage",
@@ -491,10 +349,7 @@
       "namespaces": [
         "ORGANIZATION"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "DEFERRED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "points:adjust",
@@ -502,10 +357,7 @@
       "namespaces": [
         "POINTS"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "points:adjust-approve",
@@ -513,10 +365,7 @@
       "namespaces": [
         "POINTS"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "points:read",
@@ -524,10 +373,7 @@
       "namespaces": [
         "POINTS"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "points:review",
@@ -535,10 +381,7 @@
       "namespaces": [
         "POINTS"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "post-dictionary:manage",
@@ -546,10 +389,7 @@
       "namespaces": [
         "POST"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "post-dictionary:read",
@@ -557,10 +397,7 @@
       "namespaces": [
         "POST"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "post:curate",
@@ -568,10 +405,7 @@
       "namespaces": [
         "POST"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "post:dispose",
@@ -579,10 +413,7 @@
       "namespaces": [
         "POST"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "public-event:edit",
@@ -590,10 +421,7 @@
       "namespaces": [
         "PUBLIC_EVENT"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "public-event:lifecycle",
@@ -601,10 +429,7 @@
       "namespaces": [
         "PUBLIC_EVENT"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "public-event:publish",
@@ -612,10 +437,7 @@
       "namespaces": [
         "PUBLIC_EVENT"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "public-event:read",
@@ -623,10 +445,7 @@
       "namespaces": [
         "PUBLIC_EVENT"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "public-event:unpublish",
@@ -634,10 +453,7 @@
       "namespaces": [
         "PUBLIC_EVENT"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "report:handle",
@@ -645,10 +461,7 @@
       "namespaces": [
         "REPORT"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "report:read",
@@ -656,10 +469,7 @@
       "namespaces": [
         "REPORT"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "review:decide",
@@ -667,14 +477,9 @@
       "namespaces": [
         "POST",
         "ACTIVITY",
-        "PUBLIC_EVENT",
-        "OFFICIAL_CONTENT",
-        "ARTICLE"
+        "PUBLIC_EVENT"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "review:read",
@@ -682,14 +487,9 @@
       "namespaces": [
         "POST",
         "ACTIVITY",
-        "PUBLIC_EVENT",
-        "OFFICIAL_CONTENT",
-        "ARTICLE"
+        "PUBLIC_EVENT"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "system:read",
@@ -697,10 +497,7 @@
       "namespaces": [
         "SYSTEM"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "user:manage",
@@ -708,10 +505,7 @@
       "namespaces": [
         "USER"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "user:read",
@@ -719,10 +513,7 @@
       "namespaces": [
         "USER"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "identity:read",
@@ -730,10 +521,7 @@
       "namespaces": [
         "IDENTITY"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "organization:read",
@@ -741,10 +529,7 @@
       "namespaces": [
         "ORGANIZATION"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "person-scope:read",
@@ -752,10 +537,7 @@
       "namespaces": [
         "ORGANIZATION"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "ROOT_ONLY"
     },
     {
       "code": "person-scope:manage",
@@ -763,10 +545,7 @@
       "namespaces": [
         "ORGANIZATION"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "ROOT_ONLY"
     },
     {
       "code": "points:acceptance-manage",
@@ -774,10 +553,7 @@
       "namespaces": [
         "POINTS"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "mentor:read",
@@ -785,10 +561,7 @@
       "namespaces": [
         "MENTOR"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "mentor:create",
@@ -796,10 +569,7 @@
       "namespaces": [
         "MENTOR"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "mentor:profile-maintain",
@@ -807,10 +577,7 @@
       "namespaces": [
         "MENTOR"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "mentor:qualification-decide",
@@ -818,10 +585,7 @@
       "namespaces": [
         "MENTOR"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "mentor:binding-manage",
@@ -829,10 +593,7 @@
       "namespaces": [
         "MENTOR"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "party-personnel:read",
@@ -840,10 +601,7 @@
       "namespaces": [
         "ORGANIZATION"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "party-personnel:add",
@@ -851,10 +609,7 @@
       "namespaces": [
         "ORGANIZATION"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "party-personnel:profile-maintain",
@@ -862,10 +617,7 @@
       "namespaces": [
         "ORGANIZATION"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "party-personnel:remove",
@@ -873,10 +625,7 @@
       "namespaces": [
         "ORGANIZATION"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "party-personnel:roster-verify",
@@ -884,10 +633,7 @@
       "namespaces": [
         "ORGANIZATION"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "party-personnel:binding-manage",
@@ -895,10 +641,7 @@
       "namespaces": [
         "ORGANIZATION"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "report:target-dispose",
@@ -906,10 +649,7 @@
       "namespaces": [
         "REPORT"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     }
   ],
   "roles": [
@@ -922,10 +662,7 @@
       "permissionCodes": [
         "party-personnel:manage"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "HOME_BANNER_MANAGER_V1",
@@ -936,10 +673,7 @@
       "permissionCodes": [
         "home-banner:manage"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "ROOT",
@@ -953,10 +687,7 @@
       "namespaces": [
         "AUTHORIZATION"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "ROOT_ONLY"
     },
     {
       "code": "USER_GOVERNOR",
@@ -968,17 +699,13 @@
       "namespaces": [
         "USER"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "CONTENT_EDITOR",
       "name": "内容编辑",
       "permissionCodes": [
         "article-category:read",
-        "article-publisher:read",
         "article:edit",
         "article:read",
         "content:read",
@@ -988,16 +715,10 @@
         "official-content:read"
       ],
       "namespaces": [
-        "POST",
-        "ACTIVITY",
-        "PUBLIC_EVENT",
         "OFFICIAL_CONTENT",
         "ARTICLE"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "CONTENT_PUBLISHER",
@@ -1012,15 +733,10 @@
         "official-content:unpublish"
       ],
       "namespaces": [
-        "ACTIVITY",
-        "PUBLIC_EVENT",
         "OFFICIAL_CONTENT",
         "ARTICLE"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "CONTENT_REVIEWER",
@@ -1032,37 +748,22 @@
       "namespaces": [
         "POST",
         "ACTIVITY",
-        "PUBLIC_EVENT",
-        "OFFICIAL_CONTENT",
-        "ARTICLE"
+        "PUBLIC_EVENT"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "CONTENT_OPERATOR",
       "name": "内容运营/字典",
       "permissionCodes": [
         "comment:dispose",
-        "content:read",
-        "post-dictionary:manage",
-        "post-dictionary:read",
-        "post:curate",
-        "post:dispose"
+        "content:read"
       ],
       "namespaces": [
-        "POST",
         "ACTIVITY",
-        "PUBLIC_EVENT",
-        "OFFICIAL_CONTENT",
-        "ARTICLE"
+        "PUBLIC_EVENT"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "EVENT_OPERATOR",
@@ -1083,14 +784,9 @@
       ],
       "namespaces": [
         "ACTIVITY",
-        "PUBLIC_EVENT",
-        "OFFICIAL_CONTENT",
-        "ARTICLE"
+        "PUBLIC_EVENT"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "REGISTRATION_READER",
@@ -1101,10 +797,7 @@
       "namespaces": [
         "ACTIVITY"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "REGISTRATION_EXPORTER",
@@ -1116,10 +809,7 @@
       "namespaces": [
         "ACTIVITY"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "LEARNING_MANAGER",
@@ -1135,10 +825,7 @@
       "namespaces": [
         "LEARNING_TASK"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "LEARNING_REVIEWER",
@@ -1151,10 +838,7 @@
       "namespaces": [
         "LEARNING_TASK"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "REPORT_HANDLER",
@@ -1166,10 +850,7 @@
       "namespaces": [
         "REPORT"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "NOTICE_MONITOR",
@@ -1182,26 +863,7 @@
         "NOTIFICATION",
         "SYSTEM"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
-    },
-    {
-      "code": "IDENTITY_ORG_STEWARD",
-      "name": "身份与组织映射管理员",
-      "permissionCodes": [
-        "identity:map-manage",
-        "organization:map-manage"
-      ],
-      "namespaces": [
-        "IDENTITY",
-        "ORGANIZATION"
-      ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "MENTOR_REGISTRAR",
@@ -1212,10 +874,7 @@
       "namespaces": [
         "MENTOR"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "POINTS_MANAGER",
@@ -1228,10 +887,7 @@
       "namespaces": [
         "POINTS"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "POINTS_REVIEWER",
@@ -1243,10 +899,7 @@
       "namespaces": [
         "POINTS"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "PERSON_FACT_READER_V1",
@@ -1259,10 +912,7 @@
         "IDENTITY",
         "ORGANIZATION"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "PERSON_FACT_STEWARD_V1",
@@ -1277,25 +927,7 @@
         "IDENTITY",
         "ORGANIZATION"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
-    },
-    {
-      "code": "PERSON_SCOPE_ADMIN_V1",
-      "name": "人员范围治理员",
-      "permissionCodes": [
-        "person-scope:read",
-        "person-scope:manage"
-      ],
-      "namespaces": [
-        "ORGANIZATION"
-      ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "POINTS_READER_V1",
@@ -1306,10 +938,7 @@
       "namespaces": [
         "POINTS"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "ARTICLE_CATEGORY_STEWARD_V1",
@@ -1321,10 +950,7 @@
       "namespaces": [
         "ARTICLE"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "POST_DICTIONARY_STEWARD_V1",
@@ -1336,10 +962,7 @@
       "namespaces": [
         "POST"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "POST_MODERATOR_V1",
@@ -1353,10 +976,7 @@
       "namespaces": [
         "POST"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "POINTS_ACCEPTANCE_STEWARD_V1",
@@ -1367,10 +987,7 @@
       "namespaces": [
         "POINTS"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "REGISTRATION_DISPOSER_V1",
@@ -1382,10 +999,7 @@
         "activity:registration:dispose",
         "activity:registration:read"
       ],
-      "lifecycle": "REGISTERED",
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "unavailableReason": "PROVIDER_NOT_VERIFIED"
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "MENTOR_READER_V1",
@@ -1396,10 +1010,7 @@
       "permissionCodes": [
         "mentor:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "MENTOR_CREATOR_V1",
@@ -1410,10 +1021,7 @@
       "permissionCodes": [
         "mentor:create"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "MENTOR_PROFILE_EDITOR_V1",
@@ -1424,10 +1032,7 @@
       "permissionCodes": [
         "mentor:profile-maintain"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "MENTOR_QUALIFICATION_MANAGER_V1",
@@ -1438,10 +1043,7 @@
       "permissionCodes": [
         "mentor:qualification-decide"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "MENTOR_BINDING_MANAGER_V1",
@@ -1452,10 +1054,7 @@
       "permissionCodes": [
         "mentor:binding-manage"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "PARTY_PERSONNEL_READER_V1",
@@ -1466,10 +1065,7 @@
       "permissionCodes": [
         "party-personnel:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "PARTY_PERSONNEL_ADDER_V1",
@@ -1480,10 +1076,7 @@
       "permissionCodes": [
         "party-personnel:add"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "PARTY_PERSONNEL_PROFILE_EDITOR_V1",
@@ -1494,10 +1087,7 @@
       "permissionCodes": [
         "party-personnel:profile-maintain"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "PARTY_PERSONNEL_REMOVER_V1",
@@ -1508,10 +1098,7 @@
       "permissionCodes": [
         "party-personnel:remove"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "PARTY_PERSONNEL_ROSTER_VERIFIER_V1",
@@ -1522,10 +1109,7 @@
       "permissionCodes": [
         "party-personnel:roster-verify"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "PARTY_PERSONNEL_BINDING_MANAGER_V1",
@@ -1536,10 +1120,7 @@
       "permissionCodes": [
         "party-personnel:binding-manage"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "ACTIVITY_READ_V1",
@@ -1551,10 +1132,7 @@
         "activity:read",
         "media:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "ACTIVITY_EDIT_V1",
@@ -1568,10 +1146,7 @@
         "media:read",
         "media:write"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "ACTIVITY_PUBLICATION_MANAGE_V1",
@@ -1585,10 +1160,7 @@
         "activity:unpublish",
         "media:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "ACTIVITY_LIFECYCLE_MANAGE_V1",
@@ -1601,10 +1173,7 @@
         "activity:read",
         "media:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "PUBLIC_EVENT_READ_V1",
@@ -1616,10 +1185,7 @@
         "media:read",
         "public-event:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "PUBLIC_EVENT_EDIT_V1",
@@ -1633,10 +1199,7 @@
         "public-event:edit",
         "public-event:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "PUBLIC_EVENT_PUBLICATION_MANAGE_V1",
@@ -1650,10 +1213,7 @@
         "public-event:read",
         "public-event:unpublish"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "PUBLIC_EVENT_LIFECYCLE_MANAGE_V1",
@@ -1666,10 +1226,7 @@
         "public-event:lifecycle",
         "public-event:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "POST_READ_V1",
@@ -1680,10 +1237,7 @@
       "permissionCodes": [
         "content:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "POST_CURATE_V1",
@@ -1695,10 +1249,7 @@
         "content:read",
         "post:curate"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "POST_DISPOSE_V1",
@@ -1710,10 +1261,7 @@
         "content:read",
         "post:dispose"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "POST_COMMENT_MODERATE_V1",
@@ -1725,10 +1273,7 @@
         "comment:dispose",
         "content:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "OFFICIAL_CONTENT_READ_V1",
@@ -1741,10 +1286,7 @@
         "media:read",
         "official-content:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "ARTICLE_READ_V1",
@@ -1757,10 +1299,7 @@
         "article:read",
         "media:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "ARTICLE_CATEGORY_READ_V1",
@@ -1771,10 +1310,7 @@
       "permissionCodes": [
         "article-category:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "POST_DICTIONARY_READ_V1",
@@ -1785,10 +1321,7 @@
       "permissionCodes": [
         "post-dictionary:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "USER_ACCOUNT_READ_V1",
@@ -1799,10 +1332,7 @@
       "permissionCodes": [
         "user:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "LEARNING_READ_V1",
@@ -1813,10 +1343,7 @@
       "permissionCodes": [
         "learning-task:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "LEARNING_EDIT_V1",
@@ -1828,10 +1355,7 @@
         "learning-task:edit",
         "learning-task:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "LEARNING_AUDIENCE_MANAGE_V1",
@@ -1843,10 +1367,7 @@
         "learning-task:assign",
         "learning-task:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "LEARNING_PUBLISH_V1",
@@ -1859,10 +1380,7 @@
         "learning-task:publish",
         "learning-task:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "LEARNING_LIFECYCLE_MANAGE_V1",
@@ -1874,10 +1392,7 @@
         "learning-task:lifecycle",
         "learning-task:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "LEARNING_ASSIGNMENT_REVOKE_V1",
@@ -1889,10 +1404,7 @@
         "learning-task:read",
         "learning-task:revoke"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "LEARNING_SUBMISSION_READ_V1",
@@ -1903,10 +1415,7 @@
       "permissionCodes": [
         "learning-submission:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "REPORT_READ_V1",
@@ -1917,10 +1426,7 @@
       "permissionCodes": [
         "report:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "POST_SAFETY_READ_V1",
@@ -1931,10 +1437,7 @@
       "permissionCodes": [
         "review:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "ACTIVITY_SAFETY_READ_V1",
@@ -1945,10 +1448,7 @@
       "permissionCodes": [
         "review:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "PUBLIC_EVENT_COMMENT_REVIEW_READ_V1",
@@ -1959,10 +1459,7 @@
       "permissionCodes": [
         "review:read"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     },
     {
       "code": "REPORT_RESOLVER_V1",
@@ -1975,25 +1472,14 @@
         "report:handle",
         "report:target-dispose"
       ],
-      "lifecycle": "ENABLED",
-      "readiness": "READY",
-      "grantable": true,
-      "unavailableReason": null
+      "assignmentPolicy": "DUTY"
     }
   ],
   "authorizationPolicy": {
-    "source": "ASSIGNMENT",
-    "newAccountSource": "ASSIGNMENT",
-    "scalarRoleAuthorizesAdmin": false,
-    "wildcardAuthorizesAdmin": false,
     "maximumRootSubjects": 1,
-    "rootBootstrap": "CONTROLLED_OFFLINE",
-    "rootRecovery": "CONTROLLED_OFFLINE",
-    "legacyExitRequiresVerifiedRoot": true
-  },
-  "v1ExcludedPermissionCodes": [
-    "learning-task:revoke-participated"
-  ],
-  "v1ExcludedRoleCodes": [],
-  "catalogStatus": "DEFINED"
+    "newAccountHasManagementAuthority": false,
+    "rootDelegable": false,
+    "ordinaryAssignmentsRequireDuty": true,
+    "maximumDelegationDepth": 1
+  }
 }

@@ -11,7 +11,7 @@ import cn.jualn.miniapp.module.activity.entity.ActivityRegistration;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.activity.mapper.ActivityRegistrationMapper;
 import cn.jualn.miniapp.module.activity.service.*;
-import cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -280,7 +280,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
     public ActivityRegistrationPageBO pageAdmin(Long activityId, Integer status, String cursor, int pageSize) {
         authorization.requireActivityRegistrationRead(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong());
 
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.ACTIVITY_REGISTRATION_READ);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_REGISTRATION_READ);
         filter(status);
         require(pageSize >= 1 && pageSize <= 100, "分页大小须为1至100");
         require(activityMapper.selectRegistrationActivity(activityId) != null, "活动不存在");
@@ -312,7 +312,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
     public ActivityRegistrationContractPageBO pageAdminContract(Long activityId, Integer status, int page, int pageSize) {
         authorization.requireActivityRegistrationRead(AdminStpUtil.STP_LOGIC.getLoginIdAsLong());
 
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.ACTIVITY_REGISTRATION_READ);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_REGISTRATION_READ);
         filterContract(status);
         require(page >= 1 && pageSize >= 1 && pageSize <= 100, "分页参数不合法");
         Activity activity = activityMapper.selectRegistrationActivity(activityId);
@@ -380,9 +380,9 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
     @Override
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public byte[] exportXlsx(Long activityId, Integer status) {
-        authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "activity:registration:export", "ACTIVITY", "activity:registration:export");
+        authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "ACTIVITY", "activity:registration:export");
 
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.ACTIVITY_REGISTRATION_EXPORT);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_REGISTRATION_EXPORT);
         filterContract(status);
         // Registration writes and form edits take the same activity lock, so schema and rows form one snapshot.
         Activity activity = lock(activityId);
@@ -403,9 +403,9 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
     @Override
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public byte[] exportCsv(Long activityId, Integer status) {
-        authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "activity:registration:export", "ACTIVITY", "activity:registration:export");
+        authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "ACTIVITY", "activity:registration:export");
 
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.ACTIVITY_REGISTRATION_EXPORT);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_REGISTRATION_EXPORT);
         filterContract(status);
         Activity activity = lock(activityId);
         if (!platform(activity.getRegistrationMode()) || activity.getFormSchema() == null) {
@@ -534,9 +534,9 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
 
     private void admin(boolean edit) {
         authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),
-                edit ? AdminPermissionPolicy.ACTIVITY_EDIT : AdminPermissionPolicy.ACTIVITY_READ,
+                edit ? AuthorizationPermissions.ACTIVITY_EDIT : AuthorizationPermissions.ACTIVITY_READ,
                 "ACTIVITY", edit ? "activity:registration:dispose" : "activity:registration:read");
-        AdminStpUtil.STP_LOGIC.checkPermission(edit ? AdminPermissionPolicy.ACTIVITY_EDIT : AdminPermissionPolicy.ACTIVITY_READ);
+        AdminStpUtil.STP_LOGIC.checkPermission(edit ? AuthorizationPermissions.ACTIVITY_EDIT : AuthorizationPermissions.ACTIVITY_READ);
     }
 
     private static void filter(Integer status) {

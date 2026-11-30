@@ -172,21 +172,6 @@ public class ArticleWriter {
         return value;
     }
 
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
-    public ArticlePublisher renamePublisher(long id, String name, String ifMatch) {
-        long operator = authorization.require(ArticleAuthorization.Capability.PUBLISHER_MANAGE);
-        require(articles.lockGuard());
-        ArticlePublisher value = require(publishers.lock(id));
-        if (articles.legacyReferences(id) > 0) throw ArticleOrganizationPolicy.migration();
-        StrongEtag.requireStrict(ifMatch, "article-publisher", id, value.getRevision());
-        value.setDisplayName(ArticleBodyCodec.trim(name));
-        value.setRevision(value.getRevision() + 1);
-        value.setUpdatedBy(operator);
-        value.setUpdatedAt(now());
-        if (publishers.updateById(value) != 1) throw new IllegalStateException("Publisher write failed");
-        return value;
-    }
-
     /** The same Article guard is held by every new task reference check until commit. */
     @Transactional(rollbackFor=Exception.class,isolation=Isolation.READ_COMMITTED)
     public Article deletion(long id,String ifMatch,boolean restore) {

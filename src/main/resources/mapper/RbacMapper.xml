@@ -24,22 +24,16 @@
         e.user_id=#{userId}) offline_grants
     </select>
     <insert id="initializeAssignment">
-        INSERT INTO rbac_authorization_authority(user_id,source,version,updated_at)
-        VALUES(#{userId},'ASSIGNMENT',#{version},UTC_TIMESTAMP(6))
+        INSERT INTO rbac_authorization_authority(user_id,version,updated_at)
+        VALUES(#{userId},#{version},UTC_TIMESTAMP(6))
     </insert>
-    <insert id="backfillLegacy">
-        INSERT INTO rbac_authorization_authority(user_id,source,version,updated_at)
-        SELECT u.id,'LEGACY',#{version},UTC_TIMESTAMP(6) FROM user_profile u ORDER BY u.id
-        ON DUPLICATE KEY UPDATE user_id=rbac_authorization_authority.user_id
-    </insert>
-    <select id="initializedInBatch" resultType="long" flushCache="true" useCache="false">
-        SELECT COUNT(*) FROM rbac_authorization_authority WHERE source='LEGACY' AND version=#{version}
-    </select>
+
+
     <select id="coverage" resultType="cn.jualn.miniapp.module.authorization.model.RbacModels$AuthorityCoverage"
             flushCache="true" useCache="false">
         SELECT COUNT(*) users,COALESCE(SUM(a.user_id IS NULL),0) missing,
-        COALESCE(SUM(a.source='LEGACY'),0) legacy,COALESCE(SUM(a.source='ASSIGNMENT'),0) assignment,
-        COALESCE(SUM(a.user_id IS NOT NULL AND (a.source NOT IN ('LEGACY','ASSIGNMENT') OR a.version NOT REGEXP
+        COUNT(a.user_id) authorities,
+        COALESCE(SUM(a.user_id IS NOT NULL AND (a.version NOT REGEXP
         '[^[:space:]]')),0) corrupt
         FROM user_profile u LEFT JOIN rbac_authorization_authority a ON a.user_id=u.id
     </select>
@@ -48,12 +42,12 @@
     </select>
     <select flushCache="true" useCache="false" id="subject"
             resultType="cn.jualn.miniapp.module.authorization.model.RbacModels$Subject">
-        SELECT u.id user_id,u.status,u.role legacy_role,u.ban_expire_at,u.deleted_at,a.source,a.version
+        SELECT u.id user_id,u.status,u.ban_expire_at,u.deleted_at,'ASSIGNMENT' source,a.version
         FROM user_profile u LEFT JOIN rbac_authorization_authority a ON a.user_id=u.id WHERE u.id=#{userId}
     </select>
     <select id="subjects" resultType="cn.jualn.miniapp.module.authorization.model.RbacModels$Subject" flushCache="true"
             useCache="false">
-        SELECT u.id user_id,u.status,u.ban_expire_at,u.deleted_at,a.source,a.version
+        SELECT u.id user_id,u.status,u.ban_expire_at,u.deleted_at,'ASSIGNMENT' source,a.version
         FROM user_profile u LEFT JOIN rbac_authorization_authority a ON a.user_id=u.id
         WHERE u.id IN
         <foreach collection="users" item="u" open="(" separator="," close=")">
@@ -69,23 +63,23 @@
         BIT_XOR(CAST(CONV(SUBSTRING(d,33,16),16,10) AS UNSIGNED)),':',
         BIT_XOR(CAST(CONV(SUBSTRING(d,49,16),16,10) AS UNSIGNED)))
         FROM (SELECT
-        SHA2(CAST(JSON_ARRAY(u.id,u.profile_revision,u.session_version,u.status,u.ban_expire_at,u.deleted_at,a.source,a.version)
+        SHA2(CAST(JSON_ARRAY(u.id,u.profile_revision,u.session_version,u.status,u.ban_expire_at,u.deleted_at,a.version)
         AS CHAR),256) d
         FROM user_profile u LEFT JOIN rbac_authorization_authority a ON a.user_id=u.id) directory
     </select>
     <select id="lockSubject" resultType="cn.jualn.miniapp.module.authorization.model.RbacModels$Subject"
             flushCache="true" useCache="false">
-        SELECT u.id user_id,u.status,u.role legacy_role,u.ban_expire_at,u.deleted_at,a.source,a.version
+        SELECT u.id user_id,u.status,u.ban_expire_at,u.deleted_at,'ASSIGNMENT' source,a.version
         FROM user_profile u LEFT JOIN rbac_authorization_authority a ON a.user_id=u.id WHERE u.id=#{userId} FOR UPDATE
     </select>
     <select flushCache="true" useCache="false" id="permissions"
             resultType="cn.jualn.miniapp.module.authorization.model.RbacModels$Definition">
-        SELECT code,namespaces,lifecycle,readiness,grantable,unavailable_reason,catalog_digest FROM
+        SELECT code,namespaces,catalog_digest FROM
         rbac_permission_definition ORDER BY code
     </select>
     <select flushCache="true" useCache="false" id="roles"
             resultType="cn.jualn.miniapp.module.authorization.model.RbacModels$Definition">
-        SELECT code,namespaces,lifecycle,readiness,grantable,unavailable_reason,catalog_digest FROM rbac_role ORDER BY
+        SELECT code,namespaces,catalog_digest FROM rbac_role ORDER BY
         code
     </select>
     <select flushCache="true" useCache="false" id="members"
@@ -93,7 +87,7 @@
         SELECT role_code,permission_code FROM rbac_role_permission ORDER BY role_code,permission_code
     </select>
     <sql id="assignmentColumns">
-        id,user_id,role_code,namespace,scope_type,granted_at,expires_at,revoked_at,version,grant_change_id,revoke_change_id,origin_kind
+        id,user_id,role_code,namespace,'GLOBAL' AS scope_type,granted_at,expires_at,revoked_at,version,grant_change_id,revoke_change_id,EXISTS(SELECT 1 FROM person_business_scope scope WHERE scope.assignment_id=rbac_user_role_assignment.id) AS duty_assignment
     </sql>
     <!-- Both independent persisted references matter: a deleted effect must not erase its receipt origin.
          Ordinary Change remains a separate audit owner, not a fabricated offline proof. -->
@@ -236,23 +230,20 @@
     <select flushCache="true" useCache="false" id="lockGovernance" resultType="string">
         SELECT code FROM rbac_role WHERE code='ROOT' FOR UPDATE
     </select>
-    <update id="releaseExpired">
-        UPDATE rbac_user_role_assignment SET current_slot=NULL WHERE user_id=#{userId} AND current_slot=1 AND expires_at
-        &lt;= #{now}
-    </update>
+
     <insert id="insertAssignment">
         INSERT INTO
-        rbac_user_role_assignment(id,user_id,role_code,namespace,scope_type,granted_at,expires_at,version,grant_change_id)
-        VALUES(#{id},#{userId},#{roleCode},#{namespace},#{scopeType},#{grantedAt},#{expiresAt},#{version},#{grantChangeId})
+        rbac_user_role_assignment(id,user_id,role_code,namespace,granted_at,expires_at,version,grant_change_id)
+        VALUES(#{id},#{userId},#{roleCode},#{namespace},#{grantedAt},#{expiresAt},#{version},#{grantChangeId})
     </insert>
     <update id="revoke">
         UPDATE rbac_user_role_assignment SET
-        revoked_at=#{now},revoke_change_id=#{changeId},version=#{nextVersion},current_slot=NULL
+        revoked_at=#{now},revoke_change_id=#{changeId},version=#{nextVersion}
         WHERE id=#{id} AND version=#{version} AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > #{now})
     </update>
     <update id="revise">
         UPDATE rbac_authorization_authority SET version=#{nextVersion},updated_at=#{now}
-        WHERE user_id=#{userId} AND source='ASSIGNMENT' AND version=#{version}
+        WHERE user_id=#{userId} AND version=#{version}
     </update>
     <select flushCache="true" useCache="false" id="receipt"
             resultType="cn.jualn.miniapp.module.authorization.model.RbacModels$Change">
@@ -271,5 +262,10 @@
     <select flushCache="true" useCache="false" id="rootUsers" resultType="long">
         SELECT DISTINCT user_id FROM rbac_user_role_assignment WHERE role_code='ROOT' AND revoked_at IS NULL ORDER BY
         user_id
+    </select>
+    <select id="rootHistory" resultType="long" useCache="false" flushCache="true">SELECT COUNT(*) FROM rbac_user_role_assignment WHERE role_code='ROOT'</select>
+    <select id="managementCandidates" resultType="long" useCache="false" flushCache="true">
+        SELECT u.id FROM user_profile u WHERE EXISTS(SELECT 1 FROM rbac_user_role_assignment a WHERE a.user_id=u.id AND a.revoked_at IS NULL AND a.granted_at&lt;=#{at} AND (a.expires_at IS NULL OR a.expires_at&gt;#{at}))
+        OR EXISTS(SELECT 1 FROM rbac_delegation_authority a WHERE a.grantee_user_id=u.id AND a.revoked_at IS NULL AND a.granted_at&lt;=#{at} AND a.expires_at&gt;#{at}) ORDER BY u.id
     </select>
 </mapper>

@@ -10,7 +10,6 @@ public class AdminUserListRow {
     private Long id;
     private String nickname;
     private String avatarUrl;
-    private Integer role;
     private Integer status;
     private String banReason;
     private LocalDateTime banExpireAt;

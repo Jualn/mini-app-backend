@@ -1,4 +1,5 @@
 package cn.jualn.miniapp.module.person.service.access;
+import cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.*;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.person.entity.ManagedPersonRows;
@@ -37,18 +38,11 @@ import static cn.jualn.miniapp.module.person.PersonProblems.conflict;
 @RequiredArgsConstructor
 @Transactional(propagation = Propagation.MANDATORY)
 public class PersonBusinessScopes {
-    public record Scope(String id, long granteeUserId, String dutyCode, String assignmentId, String authorityId,
-                        String rootAssignmentId,
-                        String selection, String memberBindings, long grantedBy, LocalDateTime grantedAt,
-                        LocalDateTime expiresAt, String changeId,
-                        LocalDateTime revokedAt, Long revokedBy, String revocationReason) {
-    }
 
-    public record Roster(String verification, String version, String membershipDigest, String sourceReference) {
-    }
 
-    public record MemberRef(String personId, String membershipId) {
-    }
+
+
+
 
     private final PersonBusinessMapper mapper;
     private final PersonMapper facts;
@@ -71,8 +65,7 @@ public class PersonBusinessScopes {
         return facts.now();
     }
 
-    public record DeliveryBinding(String status, Long userId, String bindingId) {
-    }
+
 
     /**
      * Current Person lifecycle and binding; caller must already hold the common Person gate.
@@ -98,11 +91,9 @@ public class PersonBusinessScopes {
         return binding == null ? null : binding.getPersonId();
     }
 
-    public record AccountBinding(String personId, String bindingId) {
-    }
 
-    public record Lifecycle(String status) {
-    }
+
+
 
     public AccountBinding currentAccountBinding(long userId) {
         var binding = managed.accountBinding(userId);
@@ -233,8 +224,7 @@ public class PersonBusinessScopes {
         }
     }
 
-    public record OrganizationFact(String organizationId, String name, String status) {
-    }
+
 
     public OrganizationFact organizationFact(String id) {
         var org = facts.organization(id);
@@ -244,7 +234,7 @@ public class PersonBusinessScopes {
     public boolean isActivePartyOrganization(String id) {
         if (id == null) return false;
         var org = facts.organization(id);
-        return org != null && cn.jualn.miniapp.module.person.service.roster.RosterAccess.activePartyType(org.getStatus(), org.getType());
+        return org != null && cn.jualn.miniapp.module.person.service.facts.PersonCatalog.activePartyType(org.getStatus(), org.getType());
     }
 
     public String organizationName(String id) {
@@ -336,8 +326,7 @@ public class PersonBusinessScopes {
         if (!"ACTIVE".equals(p.getStatus())) throw conflict();
     }
 
-    public record MemberBinding(String personId, String bindingId, String membershipId) {
-    }
+
 
     public MemberBinding memberBinding(long user, String org, LocalDateTime at) {
         var binding = managed.accountBinding(user);

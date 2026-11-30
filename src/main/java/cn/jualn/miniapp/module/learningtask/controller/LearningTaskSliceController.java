@@ -151,7 +151,7 @@ public class LearningTaskSliceController {
     @PostMapping("/v1/admin/learning-tasks/{taskId}:adjust-deadline")
     public ResponseEntity<LearningTaskAdminVO.Detail> deadline(@PathVariable String taskId, @RequestBody LearningTaskSliceRequest.Lifecycle request,
                                                                @RequestHeader(value = "If-Match", required = false) String tag, @RequestHeader(value = "Idempotency-Key", required = false) String key) {
-        if (request.firstDeadline() == null || request.participationPresent()) {
+        if (request.firstDeadline() == null) {
             throw cn.jualn.miniapp.module.learningtask.LearningTaskProblems.invalid("firstDeadline");
         }
         return taskResponse(tasks.deadline(drafts.taskId(taskId), new LearningTaskBO.Deadline(request.firstDeadline().atZoneSameInstant(java.time.ZoneId.of("Asia/Shanghai")).toLocalDateTime(), request.reason()), tag, key));
@@ -160,7 +160,7 @@ public class LearningTaskSliceController {
     @PostMapping("/v1/admin/learning-tasks/{taskId}:cancel")
     public ResponseEntity<LearningTaskAdminVO.Detail> cancel(@PathVariable String taskId, @RequestBody LearningTaskSliceRequest.Lifecycle request,
                                                              @RequestHeader(value = "If-Match", required = false) String tag, @RequestHeader(value = "Idempotency-Key", required = false) String key) {
-        if (request.firstDeadline() != null || request.participationPresent()) {
+        if (request.firstDeadline() != null) {
             throw cn.jualn.miniapp.module.learningtask.LearningTaskProblems.invalid("body");
         }
         return taskResponse(tasks.cancel(drafts.taskId(taskId), request.reason(), tag, key));
@@ -178,7 +178,7 @@ public class LearningTaskSliceController {
         if (request.firstDeadline() != null) {
             throw cn.jualn.miniapp.module.learningtask.LearningTaskProblems.invalid("body");
         }
-        var result = tasks.revoke(drafts.taskId(taskId), drafts.taskId(assignmentId), new LearningTaskBO.Revoke(request.reason(), request.allowParticipated()), tag, key);
+        var result = tasks.revoke(drafts.taskId(taskId), drafts.taskId(assignmentId), new LearningTaskBO.Revoke(request.reason()), tag, key);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).eTag(LearningTaskEtags.assignment(result.task(), result.assignment())).body(converter.assignment(result.assignment()));
     }
 

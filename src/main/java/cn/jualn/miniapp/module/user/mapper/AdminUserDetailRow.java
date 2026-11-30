@@ -14,7 +14,6 @@ public class AdminUserDetailRow {
     private String avatarUrl;
     private String bio;
     private Integer gender;
-    private Integer role;
     private Integer status;
     private String banReason;
     private LocalDateTime banExpireAt;

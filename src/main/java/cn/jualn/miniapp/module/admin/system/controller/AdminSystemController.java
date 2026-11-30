@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.admin.system.controller;
 
 import cn.jualn.miniapp.common.result.Result;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
-import cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.admin.system.converter.AdminSystemConverter;
 import cn.jualn.miniapp.module.admin.system.service.AdminSystemService;
 import cn.jualn.miniapp.module.admin.system.vo.AdminSystemOverviewVO;
@@ -23,7 +23,7 @@ public class AdminSystemController {
 
     @GetMapping("/overview")
     public ResponseEntity<Result<AdminSystemOverviewVO>> getOverview() {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.SYSTEM_READ);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.SYSTEM_READ);
         Result<AdminSystemOverviewVO> result = Result.ok(
                 adminSystemConverter.toOverviewVO(adminSystemService.getOverview()));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);

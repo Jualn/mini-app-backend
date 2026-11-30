@@ -8,8 +8,7 @@ import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.admin.auth.store.AdminAuthStore;
 import cn.jualn.miniapp.module.admin.auth.config.AdminAuthProperties;
 import cn.jualn.miniapp.module.admin.auth.support.AdminAuthCrypto;
-import cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy;
-import cn.jualn.miniapp.module.admin.auth.vo.AdminIdentityVO;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.user.bo.UserProfileBO;
 import cn.jualn.miniapp.module.user.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -36,7 +35,7 @@ public class AdminTokenService {
 
     private final UserService userService;
     private final cn.jualn.miniapp.module.user.service.UserAccountService userAccounts;
-    private final AdminPermissionPolicy permissionPolicy;
+
     private final AdminAuthStore adminAuthStore;
     private final AdminAuthProperties properties;
     private final AdminQrLoginStore qrStore;
@@ -49,11 +48,6 @@ public class AdminTokenService {
         if (properties.getTokenTtl() == null || properties.getTokenTtl().compareTo(Duration.ofMinutes(5)) <= 0) {
             throw new IllegalArgumentException("Admin token TTL must cover QR login recovery");
         }
-    }
-
-    public AdminIdentityVO requireValidLogin() {
-        requireAdminAccess();
-        throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict("admin-identity-representation-required","Use the RBAC identity representation");
     }
 
     public long requireAdminAccess() {
@@ -167,11 +161,6 @@ public class AdminTokenService {
     }
 
     public AdminQrCandidateBO prepareQrCandidate(long userId, String sessionId, UserProfileBO profile, long now) {
-        return prepareQrCandidate(userId,sessionId,profile,now,"RBAC_V1");
-    }
-    public AdminQrCandidateBO prepareQrCandidate(long userId, String sessionId, UserProfileBO profile, long now,String representation) {
-        if (!"RBAC_V1".equals(representation)) throw cn.jualn.miniapp.common.exception.ContractProblemException.validation(
-            new cn.jualn.miniapp.common.exception.ContractProblemException.Violation("header","X-Admin-Identity-Representation","INVALID","Unsupported representation"));
         var current=authorization.current(userId);
         if(!current.canUseAdmin()) throw new BusinessException(ResultCode.UNAUTHORIZED);
         qrStore.requireSameTokenStorage();

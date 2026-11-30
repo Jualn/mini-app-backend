@@ -6,7 +6,7 @@ import cn.jualn.miniapp.common.web.AdminQuery;
 
 import cn.jualn.miniapp.common.result.Result;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
-import cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.user.converter.AdminUserConverter;
 import cn.jualn.miniapp.module.user.dto.admin.AdminUserPageQuery;
 import cn.jualn.miniapp.module.user.dto.admin.AdminUserRestrictionRequest;
@@ -45,8 +45,9 @@ public class AdminUserController {
     }
 
     @GetMapping
-    public Result<AdminUserPageVO> pageUsers(@Valid AdminUserPageQuery query) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.USER_READ);
+    public Result<AdminUserPageVO> pageUsers(@Valid AdminUserPageQuery query, jakarta.servlet.http.HttpServletRequest request) {
+        if (request.getParameterMap().containsKey("role")) throw cn.jualn.miniapp.common.exception.ContractProblemException.validation(new cn.jualn.miniapp.common.exception.ContractProblemException.Violation("query","role","RETIRED","Use managementKind or dutyCode"));
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.USER_READ);
         return Result.ok(adminUserConverter.toPageVO(
                 userService.pageAdminUsers(adminUserConverter.toQueryBO(query))));
     }
@@ -54,7 +55,7 @@ public class AdminUserController {
     @GetMapping("/{id}")
     public Result<AdminUserDetailVO> getUser(
             @PathVariable @Positive(message = "用户ID必须大于0") Long id) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.USER_READ);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.USER_READ);
         return Result.ok(adminUserConverter.toDetailVO(userService.getAdminUserDetail(id)));
     }
 
@@ -62,7 +63,7 @@ public class AdminUserController {
     public Result<Void> muteUser(
             @PathVariable @Positive(message = "用户ID必须大于0") Long id,
             @Valid @RequestBody AdminUserRestrictionRequest request) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.USER_MANAGE);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.USER_MANAGE);
         userAccounts.muteUser(adminUserConverter.toRestrictionBO(
                 AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), id, request));
         return Result.ok(null);
@@ -72,7 +73,7 @@ public class AdminUserController {
     public Result<Void> banUser(
             @PathVariable @Positive(message = "用户ID必须大于0") Long id,
             @Valid @RequestBody AdminUserRestrictionRequest request) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.USER_MANAGE);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.USER_MANAGE);
         userAccounts.banUser(adminUserConverter.toRestrictionBO(
                 AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), id, request));
         return Result.ok(null);
@@ -82,7 +83,7 @@ public class AdminUserController {
     public Result<Void> restoreUser(
             @PathVariable @Positive(message = "用户ID必须大于0") Long id,
             @Valid @RequestBody AdminUserRestrictionRequest request) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.USER_MANAGE);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.USER_MANAGE);
         userAccounts.restoreUser(adminUserConverter.toRestrictionBO(
                 AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), id, request));
         return Result.ok(null);

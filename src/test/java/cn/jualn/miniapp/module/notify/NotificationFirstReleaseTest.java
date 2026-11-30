@@ -146,14 +146,14 @@ class NotificationFirstReleaseTest {
         var platform=new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target("PLATFORM",null,null);
         var wrong=new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target("ORGANIZATION",null,"1");
         for(var grant:List.of(new Grant("g","NOTICE_MONITOR","NOTIFICATION","GLOBAL",List.of("notice:read"),null),new Grant("g","NOTICE_MONITOR","NOTIFICATION","GLOBAL",List.of("notice:read"),null,"NOTICE_MONITOR",wrong))){
-            when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(),List.of(grant),List.of()));
-            assertThrows(BusinessException.class,()->auth.requirePlatform(9,"notice:read","NOTIFICATION","NOTICE_MONITOR","notice:read"));
+            when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(grant),List.of()));
+            assertThrows(BusinessException.class,()->auth.requirePlatform(9,"NOTIFICATION","NOTICE_MONITOR","notice:read"));
         }
         var valid=new Grant("g","NOTICE_MONITOR","NOTIFICATION","GLOBAL",List.of("notice:read"),null,"NOTICE_MONITOR",platform);
-        when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(),List.of(valid),List.of()));
-        assertDoesNotThrow(()->auth.requirePlatform(9,"notice:read","NOTIFICATION","NOTICE_MONITOR","notice:read"));
-        when(reader.read(9)).thenReturn(new Decision(9,Source.LEGACY,"v","c",LocalDateTime.now(),true,List.of("*"),List.of(),List.of()));
-        assertThrows(BusinessException.class,()->auth.requirePlatform(9,"notice:read","NOTIFICATION","NOTICE_MONITOR","notice:read"));
+        when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(valid),List.of()));
+        assertDoesNotThrow(()->auth.requirePlatform(9,"NOTIFICATION","NOTICE_MONITOR","notice:read"));
+        when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(),List.of()));
+        assertThrows(BusinessException.class,()->auth.requirePlatform(9,"NOTIFICATION","NOTICE_MONITOR","notice:read"));
     }
     @Test void personBindingMustStillMatchBeforePointsOrLearningDelivery(){
         var persons=mock(cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.class);
@@ -163,11 +163,11 @@ class NotificationFirstReleaseTest {
         var evidence=Map.<String,Object>of("recipientPersonId","person-1","recipientBindingId","binding-original");
         var point=new NotificationDeliveryBO(NotifyType.POINT_APPLICATION_APPROVED.getCode(),null,null,2L,false,null);
         var task=new NotificationDeliveryBO(NotifyType.LEARNING_TASK_ASSIGNED.getCode(),null,null,2L,false,null);
-        when(persons.deliveryBinding("person-1")).thenReturn(new cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.DeliveryBinding("ACTIVE",2L,"binding-original"));
+        when(persons.deliveryBinding("person-1")).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("ACTIVE",2L,"binding-original"));
         assertTrue(points.isEligible(point,evidence));assertTrue(learning.isEligible(task,evidence));
-        when(persons.deliveryBinding("person-1")).thenReturn(new cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.DeliveryBinding("ACTIVE",2L,"new-binding"));
+        when(persons.deliveryBinding("person-1")).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("ACTIVE",2L,"new-binding"));
         assertFalse(points.isEligible(point,evidence));assertFalse(learning.isEligible(task,evidence));
-        when(persons.deliveryBinding("person-1")).thenReturn(new cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.DeliveryBinding("VERIFICATION_REQUIRED",null,null));
+        when(persons.deliveryBinding("person-1")).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("VERIFICATION_REQUIRED",null,null));
         assertThrows(IllegalStateException.class,()->points.isEligible(point,evidence));
         assertFalse(points.isEligible(point,Map.of()));
         assertTrue(learning.isEligible(task,Map.of())); // ACCOUNT responsibility retains its own account check.
@@ -175,18 +175,18 @@ class NotificationFirstReleaseTest {
     @Test void onlyTheCurrentRootOwnerCapabilityAuthorizesMonitoring(){
         var reader=mock(RbacAuthorizationReader.class);var auth=new CurrentAuthorization(reader);
         var capability=new OwnerCapability("root","NOTIFICATION","GLOBAL",List.of("notice:read"));
-        when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(),List.of(),List.of(capability)));
-        assertThrows(BusinessException.class,()->auth.requirePlatform(9,"notice:read","NOTIFICATION","NOTICE_MONITOR","notice:read"));
+        when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(),List.of(capability)));
+        assertThrows(BusinessException.class,()->auth.requirePlatform(9,"NOTIFICATION","NOTICE_MONITOR","notice:read"));
         var root=new Grant("root","ROOT","AUTHORIZATION","GLOBAL",List.of("authorization:root-manage"),null);
-        when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(),List.of(root),List.of(capability)));
-        assertDoesNotThrow(()->auth.requirePlatform(9,"notice:read","NOTIFICATION","NOTICE_MONITOR","notice:read"));
+        when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(root),List.of(capability)));
+        assertDoesNotThrow(()->auth.requirePlatform(9,"NOTIFICATION","NOTICE_MONITOR","notice:read"));
     }
     @Test void monitoringKeepsUnknownSeparateAndNeverReturnsFalseZeroOnDependencyFailure()throws Exception{
         var auth=mock(CurrentAuthorization.class);var mapper=mock(NotificationMonitoringMapper.class);var service=new NotificationMonitoringService(auth,new NotificationCatalogQueries(channels(configuration())),mapper);
         var from=OffsetDateTime.now().minusHours(1);var until=from.plusHours(1);
         when(mapper.summary(any(),any(),any(),any())).thenReturn(List.of(Map.of("notificationType",19,"channel","WECHAT_MINI_PROGRAM","status","UNKNOWN","total",1L)));
         var result=service.summary(9L,from,until,null,null);assertEquals("UNKNOWN",result.items().get(0).outcome());assertEquals("PROVIDER_OUTCOME_UNKNOWN",result.items().get(0).reason());
-        verify(auth).requirePlatform(9L,"notice:read","NOTIFICATION","NOTICE_MONITOR","notice:read");
+        verify(auth).requirePlatform(9L,"NOTIFICATION","NOTICE_MONITOR","notice:read");
         when(mapper.unknown(any(),any(),any())).thenReturn(1L);assertThrows(ContractProblemException.class,()->service.summary(9L,from,until,null,null));
         when(mapper.unknown(any(),any(),any())).thenThrow(new org.springframework.dao.DataAccessResourceFailureException("synthetic"));assertThrows(ContractProblemException.class,()->service.summary(9L,from,until,null,null));
         assertThrows(ContractProblemException.class,()->service.summary(9L,until,from,null,null));

@@ -31,32 +31,6 @@ public class ManagedArticleMediaInspector {
     @Value("${app.article.ffprobe-path:}")
     private String ffprobePath = "";
 
-    public boolean verifiedVideoAvailable() {
-//        return !ffprobePath.isBlank() && Path.of(ffprobePath).isAbsolute() && Files.isRegularFile(Path.of(ffprobePath));
-        return true; // Always true for now, since ffprobe is not required for basic inspection.目前没有配置ffprobe
-    }
-
-    public void requireVerifiedVideoAvailable() {
-        if (!verifiedVideoAvailable()) throw unavailable(null);
-        Process process = null;
-        try {
-            process = new ProcessBuilder(ffprobePath, "-version").redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
-            if (!process.waitFor(5, TimeUnit.SECONDS) || process.exitValue() != 0) throw unavailable(null);
-        } catch (IOException failure) {
-            throw unavailable(failure);
-        } catch (InterruptedException failure) {
-            Thread.currentThread().interrupt();
-            throw unavailable(failure);
-        } finally {
-            if (process != null && process.isAlive()) process.destroyForcibly();
-        }
-    }
-
-    public Metadata verifiedVideo(Path file, long size) throws IOException {
-        if (!verifiedVideoAvailable()) throw unavailable(null);
-        return video(file, size);
-    }
-
     public Metadata inspect(String key, String kind, String declaredType, long declaredSize) {
         Path file = null;
         try {

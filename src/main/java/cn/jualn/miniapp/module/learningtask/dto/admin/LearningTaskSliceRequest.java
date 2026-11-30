@@ -29,14 +29,13 @@ public final class LearningTaskSliceRequest {
     }
 
     @JsonDeserialize(using = LifecycleJson.class)
-    public record Lifecycle(java.time.OffsetDateTime firstDeadline, String reason, boolean allowParticipated,
-                            boolean participationPresent) {
+    public record Lifecycle(java.time.OffsetDateTime firstDeadline, String reason) {
     }
 
     public static class LifecycleJson extends JsonDeserializer<Lifecycle> {
         public Lifecycle deserialize(JsonParser parser, DeserializationContext context) throws IOException {
             JsonNode root = parser.getCodec().readTree(parser);
-            closed(root, Set.of("firstDeadline", "reason", "allowParticipated"));
+            closed(root, Set.of("firstDeadline", "reason"));
             if (!root.path("reason").isTextual()) {
                 throw invalid("reason");
             }
@@ -44,10 +43,7 @@ public final class LearningTaskSliceRequest {
             if (reason.codePointCount(0, reason.length()) > 1000 || reason.codePoints().allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c) || c == 0xFEFF)) {
                 throw invalid("reason");
             }
-            if (root.has("allowParticipated") && !root.get("allowParticipated").isBoolean()) {
-                throw invalid("allowParticipated");
-            }
-            return new Lifecycle(root.has("firstDeadline") ? LearningTaskDraftJson.time(root.get("firstDeadline")) : null, reason, root.path("allowParticipated").asBoolean(), root.has("allowParticipated"));
+            return new Lifecycle(root.has("firstDeadline") ? LearningTaskDraftJson.time(root.get("firstDeadline")) : null, reason);
         }
     }
 

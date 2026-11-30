@@ -1,6 +1,5 @@
 package cn.jualn.miniapp.module.user.service;
 
-import cn.jualn.miniapp.module.user.enums.UserRole;
 import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.user.converter.UserConverter;
@@ -42,7 +41,7 @@ public class UserWechatIdentityService {
         UserProfile userProfile = userProfileMapper.selectOne(
                 new LambdaQueryWrapper<UserProfile>()
                         .select(UserProfile::getId, UserProfile::getNickname,
-                                UserProfile::getAvatarUrl, UserProfile::getRole)
+                                UserProfile::getAvatarUrl)
                         .eq(UserProfile::getOpenid, openid)
         );
 
@@ -52,7 +51,7 @@ public class UserWechatIdentityService {
             userProfile = UserProfile.builder()
                     .openid(openid)
                     .nickname(defaultUserName)
-                    .role(UserRole.USER.getCode())  // 只会回填 id，这里设置避免下方转化拿到null
+
                     .build();
             userProfileMapper.insert(userProfile);
             authorities.initializeNewUser(userProfile.getId());

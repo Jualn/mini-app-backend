@@ -33,7 +33,6 @@ public class AdminReviewItemBO {
         private Long id;
         private String nickname;
         private String avatarUrl;
-        private String roleCode;
         private String accountStatus;
         private LocalDateTime joinedAt;
     }

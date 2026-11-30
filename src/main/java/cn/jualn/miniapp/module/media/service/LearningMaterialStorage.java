@@ -38,8 +38,6 @@ public class LearningMaterialStorage {
     private final UserWechatIdentityService users;
     private final TransactionTemplate tx;
 
-    @Value("${app.learning-task.private-image-audit-enabled:}")
-    private Boolean imageAuditEnabled;
 
     public LearningMaterialStorage(COSClient cos, CosProperties properties, ObjectMapper json, ManagedArticleMediaInspector inspector,
                                    LearningMaterialMapper files, AuditLogService logs, AuditService audits, UserWechatIdentityService users, PlatformTransactionManager manager,
@@ -58,16 +56,12 @@ public class LearningMaterialStorage {
     public List<String> kinds() {
         if (bucket == null || bucket.isBlank()) return List.of();
         transport.requireReady();
-        // 不判断 ffprobePath 是否可用，目前没有配置
-//        if (inspector.verifiedVideoAvailable()) inspector.requireVerifiedVideoAvailable();
         return configuredKinds();
     }
 
     public List<String> configuredKinds() {
         if (bucket == null || bucket.isBlank()) return List.of();
-        var kinds = new ArrayList<>(List.of("IMAGE", "PDF", "WORD"));
-        if (inspector.verifiedVideoAvailable()) kinds.add("VIDEO");
-        return List.copyOf(kinds);
+        return List.of("IMAGE", "PDF", "WORD", "VIDEO");
     }
 
     public Credentials credentials(String upload, List<String> keys, LocalDateTime expiryUtc) {
@@ -96,15 +90,13 @@ public class LearningMaterialStorage {
         }
         if ("VIDEO".equals(declaration.kind())) {
             try {
-                inspector.verifiedVideo(snapshot, declaration.sizeBytes());
+                inspector.video(snapshot, declaration.sizeBytes());
                 return;
             } catch (java.io.IOException failure) {
                 throw PointMaterialProblems.unavailable(PointMaterialProblems.Dependency.PRIVATE_MEDIA);
             }
         }
         if (!"IMAGE".equals(declaration.kind())) return;
-        // 关闭时 跳过微信审核
-        if (!imageAuditEnabled) return;
         String openid = users.getMiniOpenid(owner);
         if (openid == null || openid.isBlank())
             throw PointMaterialProblems.unavailable(PointMaterialProblems.Dependency.CONTENT_SAFETY);

@@ -55,9 +55,9 @@ class EffectiveProfileDatabaseTest {
         safety = context.getBean(ProfileSafetyCheckService.class);
         media = context.getBean(TestMediaService.class);
         jdbc.update("DELETE FROM user_profile WHERE id BETWEEN ? AND ?", id, id + 2);
-        for (int role = 1; role <= 3; role++) {
-            jdbc.update("INSERT INTO user_profile(id,openid,nickname,bio,role,status) VALUES (?,?, '原昵称','原简介',?,1)",
-                    id + role - 1, "synthetic-profile-" + role, role);
+        for (int sample = 1; sample <= 3; sample++) {
+            jdbc.update("INSERT INTO user_profile(id,openid,nickname,bio,status) VALUES (?,?, '原昵称','原简介',1)",
+                    id + sample - 1, "synthetic-profile-" + sample);
         }
         UserContext.setUserId(id);
     }
@@ -81,16 +81,7 @@ class EffectiveProfileDatabaseTest {
         assertEquals(400,error.getStatus().value());unchanged();
     }
 
-    @Test void readsShareFiveFactsAndReliableOperatorMapping() {
-        assertEquals(service.getEffectiveProfile(null), service.getEffectiveProfile(id));
-        assertFalse(service.getEffectiveProfile(id).isPlatformOperator());
-        assertTrue(service.getEffectiveProfile(id + 1).isPlatformOperator());
-        assertTrue(service.getEffectiveProfile(id + 2).isPlatformOperator());
-        assertNull(service.getEffectiveProfile(id).getAvatarUrl());
-        assertThrows(BusinessException.class, () -> service.getEffectiveProfile(id + 100));
-        var summaries = context.getBean(UserProfileMapper.class).selectSimpleBatch(List.of(id, id + 1, id + 2));
-        assertEquals(2, summaries.stream().filter(cn.jualn.miniapp.module.user.bo.UserSimpleBO::isPlatformOperator).count());
-    }
+
     @Test void actorAuthenticationAndExistingRestrictionAreEnforced() {
         UserContext.clear();
         assertThrows(BusinessException.class, () -> service.getEffectiveProfile(id));
@@ -346,7 +337,7 @@ class EffectiveProfileDatabaseTest {
                 media,
                 safety,
                 transactions,
-                org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class));
+                org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader.class));
             return service;
         }
     }

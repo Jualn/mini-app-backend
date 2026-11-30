@@ -44,7 +44,7 @@ public class AdminContentServiceImpl implements AdminContentService {
     @org.springframework.beans.factory.annotation.Autowired private cn.jualn.miniapp.module.content.service.GrowthManagementTargets growthTargets;
     @Override public void authorizeDisposal(AdminContentType type,Long id,long actor) {
         if(growthTargets.require(type.getCode(),id,actor,"POST_MODERATE","content:read",type==AdminContentType.POST?"post:dispose":"comment:dispose"))return;
-        authorization.require(actor,"content:manage",type==AdminContentType.POST?"POST":commentService.managementNamespace(id),
+        authorization.require(actor, type==AdminContentType.POST?"POST":commentService.managementNamespace(id),
                 type==AdminContentType.POST?"post:dispose":"comment:dispose");
     }
 
@@ -72,12 +72,12 @@ public class AdminContentServiceImpl implements AdminContentService {
         if(growth && query.getGrowthType()!=null && !java.util.Set.of("ALL","GROWTH","POLITICAL_BIRTHDAY").contains(query.getGrowthType()))throw cn.jualn.miniapp.module.post.PostProblems.invalid("growthType","INVALID_VALUE","Invalid growth type");
         java.util.List<String> namespaces=null;
         if(growth) namespaces=List.of("POST");
-        else if(decision.source()==cn.jualn.miniapp.module.authorization.model.RbacModels.Source.LEGACY) authorization.require(actor,"content:read","POST","content:read");
+
         else {
             namespaces=java.util.stream.Stream.concat(decision.grants().stream().map(g->g.namespace()),decision.ownerCapabilities().stream().map(c->c.namespace()))
                     .distinct().filter(n->!"ARTICLE".equals(n)&&decision.allows("content:read",n)).toList();
             if(namespaces.isEmpty()) throw new BusinessException(ResultCode.FORBIDDEN);
-            if(query!=null && "post".equals(query.getType())) authorization.require(actor,"content:read","POST","content:read");
+            if(query!=null && "post".equals(query.getType())) authorization.require(actor, "POST","content:read");
         }
 
         AdminContentQueryBO actual = query == null ? AdminContentQueryBO.builder().build() : query;
@@ -115,7 +115,7 @@ public class AdminContentServiceImpl implements AdminContentService {
         }
         if(!growth && authorization.current(actor).source()==cn.jualn.miniapp.module.authorization.model.RbacModels.Source.ASSIGNMENT) {
             for(var row:rows) if("comment".equals(row.getType()))
-                authorization.require(actor,"content:read",commentService.managementNamespace(row.getId()),"content:read");
+                authorization.require(actor, commentService.managementNamespace(row.getId()),"content:read");
         }
         List<AdminContentListBO> items = rows.stream().map(this::toListBO).toList();
         var locations=growthTargets.locations(items.stream().map(i->new cn.jualn.miniapp.module.content.bo.ManagementTarget.Reference(i.getType(),i.getId())).toList());
@@ -155,12 +155,12 @@ public class AdminContentServiceImpl implements AdminContentService {
     @Override
     public AdminContentDetailBO getContentDetail(AdminContentType type, Long contentId) {
         if(growthTargets.require(type.getCode(),contentId,cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),"POST_MODERATE","content:read"))return detail(type,contentId);
-        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),"content:read",type==AdminContentType.POST?"POST":commentService.managementNamespace(contentId),"content:read");
+        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), type==AdminContentType.POST?"POST":commentService.managementNamespace(contentId),"content:read");
         return detail(type,contentId);
     }
     @Override public AdminContentDetailBO getContentDetailForReport(AdminContentType type,Long contentId) {
         if(growthTargets.require(type.getCode(),contentId,cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),"REPORT_HANDLE","report:read"))return detail(type,contentId,true);
-        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),"report:read","REPORT","report:read");
+        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "REPORT","report:read");
         return detail(type,contentId,true);
     }
     private AdminContentDetailBO detail(AdminContentType type,Long contentId) {

@@ -36,7 +36,7 @@ public class AdminSystemServiceImpl implements AdminSystemService {
 
     @Override
     public AdminSystemOverviewBO getOverview() {
-        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),"system:read","SYSTEM","system:read");
+        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "SYSTEM","system:read");
 
         OffsetDateTime checkedAt = OffsetDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
         List<AdminSystemOverviewBO.ServiceHealthBO> services = new ArrayList<>();

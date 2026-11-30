@@ -166,7 +166,7 @@ node tools/validate-managed-person.mjs
 完整应用链路必须另用独占 Redis（显式 `POINTS_INTEGRATION_REDIS_PORT`）和全新 `points_integration_test_<suffix>`，核对相同实例 UUID。`unified.r3.fixture` 仅是已有测试夹具的确认值，明确标记合成目录就绪状态与批准来源，应用不以该值或库名选择政策，不扩张 Role/Permission/31项 Duty 定义。
 
 ```powershell
-.\mvnw.cmd -B -ntp '-Dtest=PointsIntegrationHttpTest#v66*' '-Dpoints.integration.jdbcUrl=jdbc:mysql://127.0.0.1:<approved-port>/points_integration_test_<new-suffix>' '-Dpoints.integration.serverUuid=<verified-instance-uuid>' '-Dunified.r3.fixture=EXPLICIT_SYNTHETIC_R3_APPROVAL' test
+.\mvnw.cmd -B -ntp '-Dtest=UnifiedR3IntegrationHttpTest' '-Dpoints.integration.jdbcUrl=jdbc:mysql://127.0.0.1:<approved-port>/points_integration_test_<new-suffix>' '-Dpoints.integration.serverUuid=<verified-instance-uuid>' '-Dunified.r3.fixture=EXPLICIT_SYNTHETIC_R3_APPROVAL' test
 ```
 
 完整应用运行后再执行 `node tools/validate-managed-person.mjs --full`，对捕获的业务响应另做当前契约校验；已脱敏凭证不计入。该组合实际执行完整 Spring 应用、Sa/扫码会话、Redis、RBAC、Person、Points、私有材料 owner、Learning 和通知持久化。外部微信、COS/STS、安全供应商仍是显式替身；不是设备或真实 Provider 端到端验收。既有目录未授调整/批准能力时冲正保持403；同人换号自审的服务专项与真实目录拒绝分别留证。Learning 通知用首版结构化响应核对 assignmentId 和原实际投递账号。
@@ -190,7 +190,7 @@ node tools/validate-people-qualification.mjs
 
 Provider wire 与覆盖结果写入 `target/people-qualification/http.json` / `wire-validation.json`，包含当前24个 operation 的表示及强版本核对页；Mini MVC 与真实 HTTP 的边界须分开说明。另在新的 schema 运行下文 Person 全量专项，以及 RBAC / role namespace 回归。Points 阶段资格和 Learning 所用 Person 阶段 Reader 可消费真实标明来源的名单身份，不意味着受理组织/完整花名册或实际积分、任务链路已获授权。
 
-实际联调需要 V64 目标迁移/validate 证据、稳定独立的加密与匹配密钥、独占可用 Redis、普通/admin 会话、既有目录的逐能力 readiness/合法 Assignment、精确组织/整人目标范围，以及管理员核对过的来源。真实数据库、目录发布、微信会话、Admin/Mini 消费、完整 Comment 审核/通知与业务验收分别记录；不可用上述 fixture 宣称部署完成。
+实际联调需要 V64 目标迁移/validate 证据、稳定独立的加密与匹配密钥、独占可用 Redis、普通/admin 会话、既有目录的正式目录和合法 Assignment、精确组织/整人目标范围，以及管理员核对过的来源。真实数据库、正式目录一致性、微信会话、Admin/Mini 消费、完整 Comment 审核/通知与业务验收分别记录；不可用上述 fixture 宣称部署完成。
 
 ## Admin query focused validation
 
@@ -207,125 +207,27 @@ node tools/validate-admin-query.mjs
 
 必须保留 `#query*` 选择器，以免执行继承的其他 Points 用例。测试将真实 wire 写入 `target/points-integration/http.json`；schema/投影精确对应校验写入 `target/query-optimization/wire-validation.json`。附件比较在同一合成数据下实际请求旧单项路由和新 batch，记录请求数、响应字节、Mapper 查询数和单次耗时至 `attachment-comparison.json`；不代表生产延迟或全页面性能。仅测试拦截器在父事务提交后的展开查询注入故障，以验证已保存主体仍返回成功和 ETag。运行后保留测试结果与隔离环境身份，部署、真实授权目录及外部 Provider 另验。
 
-## Unified local membership focused validation
+## Person 与统一职责验证
 
-先执行下节 Person 命令（包含三个局部成员 HTTP 和全量/局部事务竞争用例），再生成同一 canonical bundle：
+正式目录/ROOT/Duty 的数据库回归使用下节 Authorization V1 命令。Person/Points 业务专项使用各自测试类与明确独占资源前提；`PersonFoundationTestFixture` 和 `AuthorizationIntegrationFixture` 只是共享夹具，不是可运行或发布目录的工具。旧独立任命/来源切换的专项入口已退役。业务专项的真实数据库、Redis、外部替身与未验证范围分别报告。
 
-```powershell
-node ../contracts/node_modules/@redocly/cli/bin/cli.js bundle ../contracts/api/openapi.yaml --config ../contracts/redocly.yaml --dereferenced --output target/person-foundation/openapi.json
-node tools/validate-unified-local-membership.mjs
-node tools/validate-rbac-foundation.mjs
-```
+## Authorization V1 正式验证
 
-局部validator检查局部成员接口的实际wire/no-store；不代替完整Person政策副本、受限委派、Points r3、Learning新范围或发布验收。`validate-person-foundation.mjs`已对齐Person r3 / 20操作，包含listOrganizationMembers的实际OrganizationMemberPage表示及UNKNOWN不影响已登记关系的数据库回归；`validate-unified-authorization.mjs`同时核对七个授权接口和实际Points/Learning wire，逐项列出未验证成功表示。RBAC回归选`RbacDatabaseTest,RbacRoleNamespaceTest`，数据库前提与原专项一致；禁止并行Maven写共享target。
+先核对固定 Contracts：`node tools/validate-authorization-v1.mjs`。正常 CI 执行 Maven verify，不跳过测试。
 
-
-完整应用 r3 与新 Learning 范围的实际集成用例使用 `PointsIntegrationHttpTest`，`points.integration.jdbcUrl` 必须为全新独占 `jdbc:mysql://127.0.0.1:<owned-port>/points_integration_test_<suffix>`，并显式设置 `POINTS_INTEGRATION_REDIS_PORT` 为本任务独占 Redis；不可使用共享 Redis 或业务库。该测试通过实际扫码/Sa、主库 RBAC/Person/Points/Learning 和通知持久化，外部微信、COS 与候选文本安全明确使用 Adapter 替身。测试 profile 明确包含本次文本任务权限，不发布生产目录。
+专项使用独占 MySQL 8.4、明确 loopback 端口与实时 server_uuid；测试创建本轮随机 schema，不指向业务库。使用 Java 17：
 
 ```powershell
-.\mvnw.cmd -B -ntp '-Dtest=PointsIntegrationHttpTest' '-Dpoints.integration.jdbcUrl=jdbc:mysql://127.0.0.1:<owned-port>/points_integration_test_<new-suffix>' test
-node tools/validate-unified-authorization.mjs
+.\mvnw.cmd '-Dtest=AuthorizationV1MigrationTest' '-Dauthorization.test.jdbcUrl=jdbc:mysql://127.0.0.1:<owned-port>' '-Dauthorization.test.serverUuid=<owned-uuid>' test
 ```
 
-## Person foundation focused validation
+DB 身份通过 AUTHORIZATION_TEST_DB_USER/PASSWORD 提供。报告必须包含至少 4 项、失败/错误/跳过均为零；覆盖空库、历史目录差异、未知授权阻断与实际 ROOT/Duty 生命周期。测试后清理本轮独占资源。真实环境只读盘点使用 `src/main/resources/db/validation/authorization_v1_preflight.sql`，实际执行迁移按 runbook 和 Operations 流程。
 
-使用本任务独占 MySQL 8.4、root/空密码、显式 loopback 端口。`person_foundation_test_<suffix>` 和对应 `person_foundation_upgrade_<suffix>` 必须全新，不复用业务/共享库，测试不 DROP 已有库。Java17：
-
-```powershell
-$env:JAVA_HOME = '<本机 Java17 目录>'
-.\mvnw.cmd -B -ntp '-Dtest=PersonFoundationDatabaseHttpTest,PersonAuthenticationBoundaryTest' '-Dperson.test.jdbcUrl=jdbc:mysql://127.0.0.1:<owned-port>/person_foundation_test_<new-suffix>' test
-node ../contracts/node_modules/@redocly/cli/bin/cli.js bundle ../contracts/api/openapi.yaml --config ../contracts/redocly.yaml --dereferenced --output target/person-foundation/openapi.json
-node tools/validate-person-foundation.mjs
-```
-
-真实 MySQL、Flyway 空库/升级、Service 代理、Reader、范围控制执行器和 loopback HTTP；会话/capability adapter 是合成替身，TestCatalog可人为撤回确认以验证失败关闭，不改变现已CONFIRMED的正式受控目录。HTTP原始响应与校验输出在target/person-foundation。正式Sa/Redis/微信扫码及真实人员授权另验。
-
-线下 `cn.jualn.miniapp.module.person.service.bootstrap.PersonInitialAuthority` 不是应用 Bean。先通过受控运维调用其 `inspect` 保存原计划，需明确已有 ROOT、独立接收者、domain/actions/目标、批准文件 SHA/引用、执行引用、原因/期限和 JDBC tunnel；不读取应用默认库，不迁移、不建立 ROOT。运行 classpath 用 main classes 加 Maven runtime dependencies。CLI `<jdbc-url> inspect <preparation.json>` 只读生成计划；`<jdbc-url> <plan.json>` 默认只验证，执行需附 `--execute <approved-plan-sha256>`。数据库身份只从 `PERSON_AUTHORITY_DB_USER/PASSWORD` 环境读取，不能放入 URL/参数/计划。撤销控制需新的批准计划及 revokeScopeGrantId，不能在线改 ADMINISTER。
-
-本任务仅授权隔离验证，没有任何真实名单/批准文件/执行授权；不得把测试 fixture 或示例命令当作生产批准。恢复先关闭新入口，保留事件/收据并用原 key 查询/恢复结果，不删事实。完整约束见 [人员基础](../docs/person-foundation.md)。
-
-## RBAC offline governance validation
-
-指定初始 ROOT 的实际运维迁移见 [离线治理 §8](../docs/rbac-offline-governance.md#8-指定初始-root-的运维迁移)，不使用下文仅合成库的旧双签 CLI。Windows入口为 `tools/invoke-rbac-initial-migration.ps1`：显式 `-JdbcUrl`、`-RuntimeClasspath`；`-Mode Inspect` 另需环境 ID、ROOT User ID、执行/批准引用和批准文件；默认 `-Mode DryRun -PlanPath` 只验清单，执行还需 `-Mode Execute -ApprovedPlanSha256`。可显式 `-EnvironmentFile .env` 仅临时读取 MYSQL_USER/PASSWORD，或预设 RBAC_INITIAL_DB_USER/PASSWORD；不打印凭据。输出 Inspect 的 JSON 需原样保存为 plan 再计算文件 SHA-256，不重建 operationId。生产包提供等价 `tools/invoke-rbac-initial-migration.sh`。服务器不需要 Java/Maven 或 MySQL端口映射：脚本复用`jualncampus-app`镜像的Java17，通过`container:jualncampus-mysql`共享网络命名空间，挂载经独立SHA256校验的候选JAR，用嵌套运行依赖执行小型离线CLI；不会使用镜像内旧JAR或启动第二个Spring Boot。
-
-运行 classpath 用已编译 main classes + `mvnw.cmd dependency:build-classpath '-DincludeScope=runtime' '-Dmdep.outputFile=target/rbac-initial-runtime-classpath.txt'` 的依赖。工具不执行 DDL；V45及当前匹配目录迁移按已批准目标单独执行。隔离验证 `RbacInitialMigrationTest` 只接受全新独占 `jdbc:mysql://127.0.0.1:<port>/rbac_initial_test`，会从含102个历史User的V40升级到当前V101、验证零Authority事实、真实LEGACY回填、Dry Run、唯一ROOT初始迁移、102条effect及普通账号零管理任命，并覆盖事务/审计失败回滚、原计划重放、过期/账号/目录变化拒绝；不能指向业务库。
-
-服务器首次历史用户切换按[首次生产切换](../docs/operations/runbook.md#已有历史用户的首次生产切换)执行：`release.sh --prepare-rbac`→preflight/backfill→同包Inspect/DryRun→带精确计划SHA256的正式`release.sh`。后续 ROOT 初始化（已全量ASSIGNMENT且从未有ROOT）、计划交接、应急恢复及旧任命盘点使用 [ROOT 运维流程](../docs/operations/runbook.md#root-运维与旧任命退出)。通过生产发布包内的 shell 脚本及同包应用 JAR 运行。
-
-先运行`node tools/validate-rbac-offline-plan.mjs`，只核对ROOT/NOTICE_MONITOR完整成员及namespace交集、V41与Catalog哈希、生产support仍空和V43仅建两表，输出`target/rbac-offline-support-plan.json`；不执行SQL、不启用目录。
-
-`RbacOfflineDatabaseTest`只接受本次独占可销毁MySQL8.4的`jdbc:mysql://127.0.0.1:<显式端口>/rbac_offline_test`、root/空密码；`rbac_offline_test`及`rbac_offline_upgrade`必须不存在。测试创建合成User、测试专有guard、临时Ed25519批准密钥，真实重放/升级V43、并发/失败trigger/commit确认丢失/CLI子进程。不能用业务实例或复用共享MySQL。使用既有选择测试入口：
-
-```powershell
-.\tools\validate-event-information.ps1 -Maven .\mvnw.cmd -JavaHome 'D:\Jualn\Java\jdk-17.0.18+8' -JdbcUrl 'jdbc:mysql://127.0.0.1:<disposable port>/rbac_offline_test' -TestNames RbacOfflineDatabaseTest,CurrentAuthorizationTest
-```
-
-普通RBAC机制回归另用`RbacDatabaseTest`及其原专有三个schema，不能因同一次传入offline URL导致其跳过就称通过。
-
-独立类`cn.jualn.miniapp.module.authorization.service.RbacOfflineTool`通过Java17和显式运行classpath调用（正常编译输出及Maven runtime依赖）；不启动SpringBoot、不读application配置、不迁移数据库、不创建guard。CLI参数为`<synthetic-jdbc-url> <signed-request.json>`，默认dry-run；仅末尾显式`--execute`执行。`<url> inspect <userId[,userId]>`读取版本/Subject指纹及当前事实。DB身份仅从显式`RBAC_OFFLINE_DB_USER`和`RBAC_OFFLINE_DB_PASSWORD`环境读取；签名请求不含密码/Token/私钥。当前仅能在测试fixture已建立guard和完整目录的专用库运行；没有生产模式/启用开关。请求/签名格式与恢复边界见[离线治理](../docs/rbac-offline-governance.md)。
-
-## RBAC offline to online integration validation
-
-`RbacOfflineOnlineHttpTest`只接受独占MySQL8.4的`jdbc:mysql://127.0.0.1:<port>/rbac_offline_test`、root/空密码及环境变量`RBAC_ONLINE_REDIS_PORT`指定的空独占Redis；schema必须不存在，不与P0测试同批创建。测试先迁移V1–V43、合成guard/双签，调用真实独立CLI，再以完整MiniAppApplication随机loopback端口运行真实QR/Token/Redis/九HTTP与当前主库事务。仅WxClient外部身份/码图和受控完整Catalog支持视图是测试fixture；不替换Reader、权限缓存、治理或业务Service。
-
-```powershell
-$env:RBAC_ONLINE_REDIS_PORT = '<owned empty Redis port>'
-.\tools\validate-event-information.ps1 -Maven .\mvnw.cmd -JavaHome 'D:\Jualn\Java\jdk-17.0.18+8' -JdbcUrl 'jdbc:mysql://127.0.0.1:<owned MySQL port>/rbac_offline_test' -TestNames RbacOfflineOnlineHttpTest
-```
-
-Source Switch的测试子进程包装JDBC真实commit后抛确认丢失，正式CLI/guard/签名/事务代码不带failpoint。负例只修改本次合成库，finally恢复原事实；不暂停共享数据库、Redis或应用。输出`target/rbac-offline-online/http.json`（普通登录/QR/token响应脱敏、幂等key仅hash）、steps/facts与unknown日志，不输出私钥。全链是一个连续集成测试，不把各HTTP请求算成独立JUnit数量。
-
-从本次canonical entry重新生成bundle，再验证九操作的实际响应/写请求，全部只写Backend/target：
-
-```powershell
-node ../contracts/node_modules/@redocly/cli/bin/cli.js bundle ../contracts/api/openapi.yaml --config ../contracts/redocly.yaml --dereferenced --output target/rbac-offline-online/openapi.json
-node tools/validate-rbac-offline-online.mjs
-```
-
-完整HTTP与P0数据库回归须分别留存XML/日志；P0会创建相同schema，不能直接在已有闭环库中运行。数据/日志先保留，再仅清理本次拥有的测试库或容器。未提供专用条件而跳过不算PASS；真微信、设备、生产执行/发布与全库恢复另列。
-
-## RBAC foundation focused validation
-
-授权证明性能比较使用`RbacProofPerformanceTest`。它只通过测试fixture创建合成数据，走loopback HTTP测试桥接到真实Reader/QueryService代理和MySQL，**不是完整Controller/身份管线耗时**；完整九HTTP另跑P1和Offline→Online。使用独占MySQL8.4、root/空密码，固定`rbac_offline_test`/`rbac_offline_upgrade`库及`codex.task=rbac-proof-p11`标签；容器名须`codex-p1-mysql-<8 hex>`，通过`RBAC_PERF_MYSQL_CONTAINER`显式传入。测试会校验所有权并重启该容器，重新读取随机host端口；不得指向共享实例。建容器时关闭`innodb_buffer_pool_load_at_startup`及`innodb_buffer_pool_dump_at_shutdown`，固定buffer pool和资源；首请求仅代表MySQL重启后的InnoDB冷状态，不声称OS缓存清空。
-
-使用Java17与Wrapper执行`mvnw.cmd -B -ntp -Dtest=RbacProofPerformanceTest -Drbac.perf.phase=before -Devent.test.jdbcUrl=jdbc:mysql://127.0.0.1:<port>/rbac_offline_test test`；首次两库须不存在，保留数据后以待比较源码重新编译，改`phase=after`读取相同数据。phase只是输出/建库标签，不会自动切换旧实现，须保存两份真实源码hash，不能同一实现换标签声称优化。`rbac.perf.reuse=true`仅供明确拥有的既有合成基线库恢复测量，不重建数据。每场景重启、首请求、3次预热、12个暖样本，输出`target/rbac-proof-p11/performance-<phase>.json`中的Mapper查询数、原始耗时、参数化SQL执行计划、固定数据身份/版本和数据库配置/状态。Mapper计数不含BEGIN/COMMIT，不能推导生产p95；操作前核对测试源码与目标，测量期间不并发运行其他回归。全仓默认跳过此类，必须单列实际性能运行。
-
-先运行 `node tools/validate-rbac-foundation.mjs` 核对相邻canonical目录与应用受控副本、阶段输入hash、9操作及29/34候选追溯，输出 `target/rbac-g0-evidence.json`、`target/rbac-d07-candidates.csv`。历史输入位置来自canonical `rbac-v1-inputs.json`，文件不可用或变化时停止对应静态核验，不生成批准结论。
-
-`RbacDatabaseTest` 只接受独占一次性MySQL的固定schema名称；四个库 `rbac_foundation_test`、`rbac_foundation_upgrade`、`rbac_foundation_baseline`、`rbac_owner_catalog_upgrade` 必须尚不存在。测试使用root/空密码，创建并迁移合成数据库，包含审计失败trigger、表暂时改名故障与并发事务；不可使用业务实例。沿用既有选定测试脚本：
-
-```powershell
-.\tools\validate-event-information.ps1 -Maven .\mvnw.cmd `
-  -JavaHome 'D:\Jualn\Java\jdk-17.0.18+8' `
-  -JdbcUrl 'jdbc:mysql://127.0.0.1:<disposable port>/rbac_foundation_test' `
-  -TestNames RbacDatabaseTest
-```
-
-上述RbacDatabaseTest覆盖六表及内部主库Reader/事务，不是九个RBAC HTTP或人员迁移验收。ROOT 平台所有者增量同时覆盖 V51→V52 目录升级保留人员/授权/可用状态、派生能力精确域和真实来源、停用/受限/撤权收敛。非数据库定向回归使用已有 Surefire 模板选择 `CurrentAuthorizationTest,RbacHttpAdapterTest,AdminContentOwnerScopeTest,ArticleAuthorizationTest,AdminReviewAuthorizationTest,OfficialContentAuthorizationTest,PostDictionaryAuthorizationTest,LearningTaskAuthorizationPolicyTest,PersonAuthenticationBoundaryTest,PointsBoundaryTest`；这些测试不能代替真实登录、目标环境运行目录发布和 Provider 验收。G2另按下述方法验证Sa/QR及旧owner。专用Redis不得复用业务6379实例。已实现能力默认提供运行支持，没有Bootstrap或source切换入口，见[RBAC基础](../docs/rbac-foundation.md)。
-
-G2静态检查使用 `node tools/validate-rbac-integration.mjs`，只读相邻Contracts/历史产物，输出target下211入口/132动作/29+34候选对照及消费者行/hash，不修改其他工作区。显式回填和启动门禁见[RBAC基础](../docs/rbac-foundation.md#g-authority-建立部署顺序与验证)及[DB说明](../src/main/resources/db/README.md#rbac-v41-与-authority-启动门禁)。validation下回填SQL是需明确目标批准的手动写，不能按示例推导生产授权。
-
-定向接入测试选择 `P1SecurityDatabaseHttpTest,CurrentAuthorizationTest,AdminQrLoginRedisTest,AdminQrLoginMvcTest,ReportServiceImplTest,ActivityServiceImplTest,PublicEventServiceImplTest,MediaServiceImplTest,CommentServiceImplTest,PostServiceImplTest,UserServiceImplRoleChangeTest,AdminQrLoginConfigurationTest,PostDictionaryAuthorizationTest,ArticleAuthorizationTest,PostOrganizationPolicyTest,LearningTaskHttpGateTest,AttachmentReadServiceTest,ActivityRegistrationContractTest,OfficialContentAuthorizationTest`。P1需独占MySQL/Redis及登记的容器pause授权，不能和其他数据库测试并行暂停同一实例。QR额外提供JVM system property `admin.qr.test.port`（例如临时JAVA_TOOL_OPTIONS，须恢复原值），未提供会跳过。指定固定专用AOF容器的重启测试未满足条件时单列SKIPPED。Mock、真实Redis状态机、真实HTTP/DB及生产验收分开报告。
-
-旧入口收口另选 `AdminReviewAuthorizationTest,MediaAuthorizationTest,InteractServiceImplTest,ActivityFormVersionServiceTest,AdminSystemServiceImplTest,UserServiceImplAdminCursorTest,ProfileSafetyCheckTest,ProfileCallbackIsolationTest,UserProfileUpdateTest`。P1含混合审核队列列表/计数/summary/跨域决定、当前撤权和未绑定附件精确上传登记关系；每轮P1使用新schema和空的独占Redis，换schema但复用上一轮计数会污染结果。QR AOF重启与P1故障pause须使用不同专用Redis，不能对业务实例清空或重启。全仓测试编译已恢复，可直接用标准Maven生命周期；未提供各专用环境而跳过的测试不算通过。
-
-Phase 3-C九接口实际验证沿用`P1SecurityDatabaseHttpTest`及`RbacHttpAdapterTest`，使用上述P1专用schema/容器属性。P1每个case会清空该独占Redis DB，隔离合成会话、计数及真实QR限流预算，不得给业务Redis端口；测试专用filter在commit后制造503，仅在测试源注册，不提供生产failpoint。新HTTP场景只启用合成ROOT及完整NOTICE_MONITOR；原P1旧入口回归保留各自明确的合成角色fixture。
-
-`MiniAppApplicationTests`只在显式`-Dcontext.test.jdbcUrl=jdbc:mysql://127.0.0.1:<port>/application_context_test`和`-Dcontext.test.redisPort=<专用端口>`时运行，schema必须不存在。完整应用使用真实MySQL/Redis、合成COS初始化参数和正常Provider门禁，无测试替身替换业务Bean；DirtiesContext关闭上下文并沿既有executor等待策略清理。无该属性时全仓测试跳过上下文，必须单独报告实际上下文验证，不能运行默认业务配置冒充隔离测试。
-
-Contract静态与wire验证只写Backend/target，不改相邻源码：
-
-```powershell
-node ../contracts/node_modules/@redocly/cli/bin/cli.js lint ../contracts/api/openapi.yaml --config ../contracts/redocly.yaml
-node ../contracts/node_modules/@redocly/cli/bin/cli.js bundle ../contracts/api/openapi.yaml --config ../contracts/redocly.yaml --dereferenced --output target/rbac-3c-openapi.json
-node tools/validate-rbac-http.mjs
-```
-
-最后命令读取实际P1的`target/p1-security-http-responses.json`，要求九操作有成功记录，逐条校验canonical响应/状态、媒体类型、no-store及Location，输出`target/rbac-3c-wire-validation.json`。先运行本次源码的HTTP测试及重新bundle，不能用历史响应或旧bundle替代。当前覆盖有期限授予0–6位、超精度400、等价offset/尾零重放、1微秒冲突、真实DB到期及撤销后收据恢复；canonical官方样例的请求正反例与响应同时校验。依赖相邻Contracts已安装的锁定校验工具，缺依赖按BLOCKED记录，不自动改版本。
+ROOT 生命周期保留 `tools/invoke-root-operations.ps1` / `.sh`，仅 BOOTSTRAP、TRANSFER、RECOVERY；凭据为 RBAC_ROOT_DB_USER/PASSWORD。旧来源切换、本地目录发布和一次性双签工具已退役。
 
 ## Account and interaction security focused validation
 
-`P1SecurityDatabaseHttpTest` 使用真实 loopback HTTP、MySQL 8.4、Redis/Sa 登录存储及 Spring 事务。必须提供两个独占一次性容器：MySQL root/空密码、空 Redis；不得复用业务实例或其他测试仍在使用的 Redis。JDBC 只接受 `jdbc:mysql://127.0.0.1:<port>/p1_security_test` 或带小写字母/数字后缀的同名测试库，库必须不存在，测试创建库并重放现有迁移。
+`SecurityFoundationDatabaseHttpTest` 使用真实 loopback HTTP、MySQL 8.4、Redis/Sa 登录存储及 Spring 事务。必须提供两个独占一次性容器：MySQL root/空密码、空 Redis；不得复用业务实例或其他测试仍在使用的 Redis。JDBC 只接受 `jdbc:mysql://127.0.0.1:<port>/p1_security_test` 或带小写字母/数字后缀的同名测试库，库必须不存在，测试创建库并重放现有迁移。
 
 ```powershell
 $env:P1_REDIS_PORT = '<disposable Redis port>'
@@ -334,7 +236,7 @@ $env:P1_MYSQL_CONTAINER = 'codex-p1-mysql-<8 hex characters>'
 .\tools\validate-event-information.ps1 -Maven .\mvnw.cmd `
   -JavaHome 'D:\Jualn\Java\jdk-17.0.18+8' `
   -JdbcUrl 'jdbc:mysql://127.0.0.1:<port>/p1_security_test' `
-  -TestNames P1SecurityDatabaseHttpTest,CommentServiceImplTest,LikeOwnershipTest,LikeNotificationProducerTest,UserServiceImplRoleChangeTest,PostServiceImplTest,ActivityServiceImplTest,PublicEventServiceImplTest
+  -TestNames SecurityFoundationDatabaseHttpTest,CommentServiceImplTest,LikeOwnershipTest,LikeNotificationProducerTest,PostServiceImplTest,ActivityServiceImplTest,PublicEventServiceImplTest
 ```
 
 故障用例会暂停并在 finally 恢复显式指定、名称匹配的专用容器；不得传入共享实例。输出 `target/p1-security-http-responses.json`（不保存请求 Token，成功登录凭证脱敏）。微信、安全检查、媒体、通知使用替身；订阅/报名使用真实 Controller、资格拦截器及替身业务 Service，只证明认证入口资格，不证明其完整业务持久化。该测试不是生产/设备验收。相邻 Post/Article 定向回归分别使用下述已有测试入口；新 canonical 互动目前只支持 Article，不借安全修复扩展其 targetType。
@@ -357,7 +259,7 @@ Java17、Maven Wrapper、独占一次性 MySQL8.4 和 Redis。所有数据库测
 
 ```powershell
 $env:POINTS_INTEGRATION_REDIS_PORT='<owned-redis-port>'
-.\mvnw.cmd -B -ntp '-Dtest=PointsIntegrationHttpTest,PointsIntegrationCatalogTest,PointsOwnershipQueryDatabaseTest,PointsNotificationDatabaseTest,PointMaterialDatabaseTest,PointMaterialInspectionTest,PointsDatabaseHttpTest' `
+.\mvnw.cmd -B -ntp '-Dtest=UnifiedR3IntegrationHttpTest,PointsIntegrationCatalogTest,PointsOwnershipQueryDatabaseTest,PointsNotificationDatabaseTest,PointMaterialDatabaseTest,PointMaterialInspectionTest,PointsDatabaseHttpTest' `
   '-Dpoints.integration.jdbcUrl=jdbc:mysql://127.0.0.1:<owned-mysql-port>/points_integration_test_<new-suffix>' `
   '-Dperson.points.test.jdbcUrl=jdbc:mysql://127.0.0.1:<owned-mysql-port>/person_foundation_test_pointsb<new-suffix>' `
   '-Dpoints.notice.jdbcUrl=jdbc:mysql://127.0.0.1:<owned-mysql-port>/points_notice_test_<new-suffix>' `
@@ -368,7 +270,7 @@ node tools/validate-points-http.mjs
 node tools/validate-points-http.mjs target/points-integration/http.json
 ```
 
-`PointsIntegrationHttpTest` 是完整应用、真实MySQL/Redis/QR/Sa/RBAC source与普通治理、人员owner/Reader、Points、私有材料owner的HTTP闭环；外部微信及COS/内容安全Adapter明确为替身，不能证明设备或真实存储就绪。精确points-integration profile只允许明确指定的loopback测试库及测试确认值；身份目录使用现已CONFIRMED的四阶段政策，审计明确区分正式政策与旧隔离政策。运行前查独占容器label/端口；测试fixture可准备合成账号/批准及隔离catalog状态，不能复制为真实人员授权脚本。
+`UnifiedR3IntegrationHttpTest` 是完整应用、真实MySQL/Redis/QR/Sa/RBAC source与普通治理、人员owner/Reader、Points、私有材料owner的HTTP闭环；外部微信及COS/内容安全Adapter明确为替身，不能证明设备或真实存储就绪。精确points-integration profile只允许明确指定的loopback测试库及测试确认值；身份目录使用现已CONFIRMED的四阶段政策，审计明确区分正式政策与旧隔离政策。运行前查独占容器label/端口；测试fixture可准备合成账号/批准及隔离catalog状态，不能复制为真实人员授权脚本。
 
 `PointMaterialDatabaseTest` 验 V48→最新升级保留 V47 摘要与空库；`PointsDatabaseHttpTest` 保留账务唯一性/冲正/重放和18操作 wire，身份、范围、文件及通知是旧测试替身。`PointsOwnershipQueryDatabaseTest` 使用真实 owner/SQL，session/capability 是基础测试替身；其他作用域见各测试类注释。通知单独验证真实 Job Worker/DB/收件箱和 UTC/+08 session 下租约；不代表已发布客户端兼容。缺数据库属性时相应测试 SKIPPED，不能写 PASS。
 
@@ -467,7 +369,7 @@ node tools/validate-learning-task-http.mjs
 
 ### User/Profile focused validation
 
-复用 `tools/validate-event-information.ps1` 并显式选择 `EffectiveProfileDatabaseTest,EffectiveProfileMvcTest,UserProfileUpdateTest,UserServiceImplRoleChangeTest,UserServiceImplAdminCursorTest,MediaServiceImplTest,ProfileSafetyCheckTest,ProfileCallbackIsolationTest,LikeOwnershipTest,MediaProfileSnapshotTest,ProfileMediaCallbackTest,AuditResultPersistenceServiceTest,AuditCompletedEventHandlerTest`。
+复用 `tools/validate-event-information.ps1` 并显式选择 `EffectiveProfileDatabaseTest,EffectiveProfileMvcTest,UserProfileUpdateTest,UserServiceImplAdminCursorTest,MediaServiceImplTest,ProfileSafetyCheckTest,ProfileCallbackIsolationTest,LikeOwnershipTest,MediaProfileSnapshotTest,ProfileMediaCallbackTest,AuditResultPersistenceServiceTest,AuditCompletedEventHandlerTest`。
 数据库测试只接受 `jdbc:mysql://127.0.0.1:<port>/user_profile_contract_*` 的专用一次性数据库（已执行测试所需迁移），使用 root/空密码并提交 synthetic fixture；没有 JdbcUrl 时会跳过，不得报告数据库 PASS。测试替换微信、COS、Redis，使用真实 MySQL/Mapper/Spring 事务验证资料原子生效与并发；不证明真实 provider、鉴权或设备展示。
 
 协调工作区的消费者 HTTP 验证可选 `EffectiveProfileMvcTest,ProfileConsumerHttpTest,ProfileSafetyCheckTest,ProfileCallbackIsolationTest`。ProfileConsumerHttpTest 需 Node 和相邻 `../mini-program/scripts/test-profile-http-flow.mjs` 及其已安装依赖；缺消费者脚本会跳过。测试自动启动并停止 loopback HTTP 服务，经真实客户端 Page/Action/Store/Service/request 与后端 MVC 验证 POST；UserService、平台、鉴权和媒体为替身，不证明数据库或微信/COS 联调。
@@ -522,15 +424,15 @@ Environment: 使用仓库 Wrapper / 已配置 Java 17 环境；未额外探测
 ArticleContentDatabaseTest 包含原 Article 回归，补充真实 Mapper/事务/MVC 的场景/搜索、文件来源保存与旧字段省略、收藏和删除/任务引用保护；身份、COS、文字/图片检查是显式替身。ArticleDocumentInspectorTest 使用真实 PDFBox/POI 验证可解析内容和不合格文件，不访问 COS。ArticleOrganizationDatabaseTest 使用真实职责 Reader/写事务，包含跨组织材料选项、媒体隔离和删除恢复。专项响应先从已校验固定包以既有 Redocly bundle 生成 `target/article-content-v1-r1/openapi.json`，再运行 `node tools/validate-article-contract.mjs --organization --article-content`；它读取原 Article/组织响应及 `target/article-content-http-responses.json`，不改 Contracts。结果记录在 target；真实 COS/微信、安全供应商、DOC 设备打开和目标环境部署仍须分别记录。
 
 
-组织署名 V2 使用 Java17 和本轮独占 MySQL8.4/root空密码，串行执行既有 `tools/validate-event-information.ps1`。先以 `article_contract_test` 的 loopback URL 单独选择 `ArticleOrganizationMigrationTest`：拒绝已存在的 `article_org_upgrade_test` / `article_contract_test`，验证 V60→V61 合成旧文/评论/点赞升级及空库重放、validate/重复 migrate。随后在该库选择 `ArticleOrganizationDatabaseTest,ArticleDatabaseTest,ArticleRbacDatabaseTest,ArticleAuthorizationTest,ArticleBodyCodecTest,ArticleSafetyCheckTest,ArticlePublisherBootstrapTest,CurrentAuthorizationTest,RbacRoleNamespaceTest,AttachmentReadServiceTest`。新组织数据库类依赖原 ArticleDatabaseTest.Config，须同批编译该类；全部仅用于本轮 disposable 实例。
+组织署名 V2 使用 Java17 和本轮独占 MySQL8.4/root空密码，串行执行既有 `tools/validate-event-information.ps1`。先以 `article_contract_test` 的 loopback URL 单独选择 `ArticleOrganizationMigrationTest`：拒绝已存在的 `article_org_upgrade_test` / `article_contract_test`，验证 V60→V61 合成旧文/评论/点赞升级及空库重放、validate/重复 migrate。随后在该库选择 `ArticleOrganizationDatabaseTest,ArticleDatabaseTest,AuthorizationV1MigrationTest,ArticleAuthorizationTest,ArticleBodyCodecTest,ArticleSafetyCheckTest,CurrentAuthorizationTest,RbacRoleNamespaceTest,AttachmentReadServiceTest`。新组织数据库类依赖原 ArticleDatabaseTest.Config，须同批编译该类；全部仅用于本轮 disposable 实例。
 
-ArticleOrganizationDatabaseTest 使用真实 Unified options/preview/commit、委派/来源/当前 Reader、组织 owner、Article Writer、审计、MySQL 事务和 MVC。账号会话、完整能力/角色就绪清单是显式 synthetic fixture；安全、COS、Redis、通知仍用替身。原 ArticleDatabaseTest 的组织范围是测试替身，仅承担原正文/分类/ETag/媒体/互动回归；ArticleRbacDatabaseTest 测当前 capability 与完整角色，真实精确组织拒绝由组织数据库类验证。Bootstrap 测试只覆盖退役类直接调用，不能表明启动仍执行初始化。
+ArticleOrganizationDatabaseTest 使用真实 Unified options/preview/commit、委派/来源/当前 Reader、组织 owner、Article Writer、审计、MySQL 事务和 MVC。账号会话、完整能力/角色就绪清单是显式 synthetic fixture；安全、COS、Redis、通知仍用替身。原 ArticleDatabaseTest 的组织范围是测试替身，仅承担原正文/分类/ETag/媒体/互动回归；AuthorizationV1MigrationTest 测当前 capability 与完整角色，真实精确组织拒绝由组织数据库类验证。Bootstrap 测试只覆盖退役类直接调用，不能表明启动仍执行初始化。
 
 实际新旧响应另存 `target/article-org-http-responses.json`；`node tools/validate-article-contract.mjs --organization` 比较该文件及原 `target/article-contract-responses.json` 与当前 canonical bundle。只有实际执行的边界可报告 PASS；真实账号/组织、成员周期集成、消费者双读切换、provider 与目标迁移/恢复仍需各自证据，不把 synthetic 就绪事实发布到业务库。
 
-两层分类增量先在本轮独占 MySQL 8.4 空实例、root/空密码上，以原定向脚本和 `article_contract_test` URL 单独选择 `ArticleCategoryMigrationTest`。它拒绝已存在的 `article_category_upgrade_test`、`article_category_replay_test`、`article_contract_test`，执行真实 V59→V60 与 V1→V60、validate/重复 migrate，并建立 Article 回归所需的合成旧 Post。随后串行选择 `ArticleDatabaseTest,ArticleAuthorizationTest,ArticleBodyCodecTest,ArticleSafetyCheckTest,ArticlePublisherBootstrapTest`，再按需单独运行 `ArticleRbacDatabaseTest`。迁移测试不可与回归类同批运行，不能对共享实例运行或删库重跑。ArticleDatabaseTest 使用真实 MySQL/Mapper/事务/MVC，包含两层、启停历史、分页游标、并发上限/ETag及写事务最终状态复核；授权、审核、COS/Redis 等边界仍有替身。
+两层分类增量先在本轮独占 MySQL 8.4 空实例、root/空密码上，以原定向脚本和 `article_contract_test` URL 单独选择 `ArticleCategoryMigrationTest`。它拒绝已存在的 `article_category_upgrade_test`、`article_category_replay_test`、`article_contract_test`，执行真实 V59→V60 与 V1→V60、validate/重复 migrate，并建立 Article 回归所需的合成旧 Post。随后串行选择 `ArticleDatabaseTest,ArticleAuthorizationTest,ArticleBodyCodecTest,ArticleSafetyCheckTest`，再按需单独运行 `AuthorizationV1MigrationTest`。迁移测试不可与回归类同批运行，不能对共享实例运行或删库重跑。ArticleDatabaseTest 使用真实 MySQL/Mapper/事务/MVC，包含两层、启停历史、分页游标、并发上限/ETag及写事务最终状态复核；授权、审核、COS/Redis 等边界仍有替身。
 
-Article RBAC 增量选择 `ArticleRbacDatabaseTest,ArticleDatabaseTest,ArticleAuthorizationTest,ArticleBodyCodecTest,CurrentAuthorizationTest,AttachmentReadServiceTest`。`ArticleRbacDatabaseTest` 复用下述独占 `article_contract_test`，须完整执行当前迁移；会清理该库 Article/分类/主体及 RBAC 授权数据，绝不能指向业务库或共享测试库。使用真实主库 Reader、完整角色目录、MySQL、Article Service/Writer 与 MVC，管理会话为 synthetic，安全审核/COS 为替身。缺 JdbcUrl 时跳过，不报告 DB/接口 PASS；不证明真实登录、provider、运行目录发布或人员授权。
+Article RBAC 增量选择 `AuthorizationV1MigrationTest,ArticleDatabaseTest,ArticleAuthorizationTest,ArticleBodyCodecTest,CurrentAuthorizationTest,AttachmentReadServiceTest`。`AuthorizationV1MigrationTest` 复用下述独占 `article_contract_test`，须完整执行当前迁移；会清理该库 Article/分类/主体及 RBAC 授权数据，绝不能指向业务库或共享测试库。使用真实主库 Reader、完整角色目录、MySQL、Article Service/Writer 与 MVC，管理会话为 synthetic，安全审核/COS 为替身。缺 JdbcUrl 时跳过，不报告 DB/接口 PASS；不证明真实登录、provider、运行目录发布或人员授权。
 
 使用既有选择测试脚本与 Java 17。数据库仅为专用一次性 `jdbc:mysql://127.0.0.1:<port>/article_contract_test`，root / 空密码，先完整迁移到 V35，加载 synthetic `official-content-v34-fixture.sql`（只包含旧 Post 与 Activity 附件），再执行 V36。另一专用 schema 进行 V1–V36 空库重放和 validate；迁移和恢复约束见 [数据库说明](../src/main/resources/db/README.md#article-v36)。fixture 传入 MySQL 时显式使用 utf8mb4，不以控制台编码判断内容是否一致。
 
@@ -548,21 +450,6 @@ COS 视频审核增量选择 `CosVideoAuditClientTest,CosVideoSafetyCheckTest,Co
 
 Client 测试只运行合成 XML、签名请求的 loopback HTTP 和重定向拒绝，不访问腾讯云；数据库测试用真实 MySQL / Mapper / Job / 事务及 provider 替身验证原子预占、并发去重、策略变化、结果身份、UNKNOWN 和过期租约隔离。真实 CI 的收费提交、权限、画面 / 音频效果和 ffprobe 运行仍须按 [Runbook](../docs/operations/runbook.md#article-cos-video-audit) 在指定环境另验，不因测试通过就开启配置。
 
-## 本地管理测试目录发布
-
-适用已批准的本机开发数据库，属于 C2；不是生产发布或人员授权命令。后端已实现能力默认提供运行支持，无需管理开关或额外集成 profile；数据库目录和真实授权仍须满足。前端若需资讯与 Post 字典，在 `.env.development.local` 设置 `VITE_ARTICLE_ENABLED=true`、`VITE_POST_ORGANIZATION_ENABLED=true`。读取 `../.env.dev` 的启动器须保留这些变量。
-
-在 Backend 根目录执行只读检查；端口、库名及 server UUID 均须取自已核验目标，不可照搬其他环境：
-
-```powershell
-powershell -File tools/publish-local-admin-test-catalog.ps1 -DatabaseName '<本地库名>' -Port <端口> -ExpectedServerUuid '<已核验的server UUID>'
-```
-
-确认目标后用相同参数加 `-Apply` 执行。脚本固定连接 127.0.0.1，校验目录摘要、Authority 完整性、清单完整角色和禁用项，保存旧元数据及 `restore-catalog.sql`，持 ROOT 互斥锁发布；只更新清单中的 Permission/Role，不增删 Authority/Assignment，并比对前后指纹。重启后端并在页面刷新当前权限，验收 ROOT capabilities 与真实业务请求。
-
-已实现能力无运行支持总开关；需要止损时先按受影响入口停流量或停止应用。恢复目录须先停服务并核验同一目标、无后续目录变更，再以该目标的 mysql 客户端执行本次证据目录内 `restore-catalog.sql`；脚本未自动回滚业务数据或后续授权，不要覆盖后续发布。代码支持与运行目录边界见 [RBAC 基础](../docs/rbac-foundation.md#实现支持与运行可用性)。
-
-
 ## 统一业务职责验证
 
 先核本任务独占 MySQL/Redis 容器标签与 loopback 端口。禁止复用业务 schema 或业务 Redis，禁止以清库让固定测试名复用。Java17 下完整构建使用 `mvnw.cmd package`；默认未配置专用属性的数据库/真实会话类应 SKIPPED，不能把这个构建写成全部集成 PASS。
@@ -577,7 +464,7 @@ $env:POINTS_INTEGRATION_REDIS_PORT='<owned-redis-port>'
  '-Devent.test.jdbcUrl=jdbc:mysql://127.0.0.1:<owned-mysql-port>/rbac_foundation_test_<new-suffix>' test
 ```
 
-UnifiedR3IntegrationHttpTest 仅在专用数据库发布 synthetic Role/Permission，使用正式 UnifiedDutyCatalog，不替换其 ready() 判定；它不改主资源的 NOT_READY、不调用本地目录发布脚本、不批准真人授权。完整 MySQL/Redis/QR activation/HTTP 与来源、委派、零写检查是真实本地执行，微信身份/二维码生成、COS、内容安全是显式替身。迁移类使用新随机 schema 验 V1→V62 和 V61 升级；不调用 clean/drop。PointsR3SingleSourceDatabaseTest 的有效来源输入是 double，Person 存储、事务 handle 与 R3 Mapper SQL 是真实的；不能把这个边界写成完整授权链集成。全应用另有真实来源与撤权用例。保留 `target/unified-authorization-implementation-2026-10-23/` 下日志、HTTP、摘要与逐场景状态；真实生产/Provider/浏览器/设备验收另行标明。
+UnifiedR3IntegrationHttpTest 仅在专用数据库发布 synthetic Role/Permission，使用正式 UnifiedDutyCatalog，不修改版本定义，不批准真人授权。历史专项结果不代表当前分支已经重跑。完整 MySQL/Redis/QR activation/HTTP 与来源、委派、零写检查是真实本地执行，微信身份/二维码生成、COS、内容安全是显式替身。迁移类使用新随机 schema 验 V1→V62 和 V61 升级；不调用 clean/drop。PointsR3SingleSourceDatabaseTest 的有效来源输入是 double，Person 存储、事务 handle 与 R3 Mapper SQL 是真实的；不能把这个边界写成完整授权链集成。全应用另有真实来源与撤权用例。保留 `target/unified-authorization-implementation-2026-10-23/` 下日志、HTTP、摘要与逐场景状态；真实生产/Provider/浏览器/设备验收另行标明。
 
 
 ## 微信模板离线预览

@@ -40,7 +40,7 @@ class PostDictionaryAuthorizationTest {
         } finally {SaTokenContextMockUtil.clearContext();}
     }
     private Decision decision(String namespace,List<String> permissions) {
-        return new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(),
+        return new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,
                 List.of(new Grant("a","POST_DICTIONARY_ADMIN",namespace,"GLOBAL",permissions,null)));
     }
 }

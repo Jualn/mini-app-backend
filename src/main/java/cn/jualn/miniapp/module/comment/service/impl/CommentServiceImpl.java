@@ -240,6 +240,6 @@ public class CommentServiceImpl implements CommentService {
         if (Objects.equals(operatorId, comment.getUserId())) {
             return;
         }
-        authorization.requireLegacyEntry(operatorId, "content:manage", cn.jualn.miniapp.module.comment.service.CommentTargetAccess.namespace(comment.getTargetType()), "comment:dispose");
+        throw new BusinessException(ResultCode.FORBIDDEN);
     }
 }

@@ -28,6 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Inherits the existing Article regression; new facts use real MySQL/transactions/MVC.
  * Identity, safety and COS are explicit doubles. No provider or device acceptance is claimed. */
+@org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="event.test.jdbcUrl",matches="jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/article_contract_test")
 class ArticleContentDatabaseTest extends ArticleDatabaseTest {
  @BeforeAll static void migrateOwnedBusinessFixture() {
   String expected=System.getProperty("learning.business.test.serverUuid");if(expected==null)return;

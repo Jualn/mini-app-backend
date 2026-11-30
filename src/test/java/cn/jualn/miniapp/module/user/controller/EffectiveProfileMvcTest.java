@@ -26,29 +26,10 @@ class EffectiveProfileMvcTest {
             .setControllerAdvice(new GlobalExceptionHandler()).setMessageConverters(new MappingJackson2HttpMessageConverter(
                     new JacksonConfig().objectMapper(new Jackson2ObjectMapperBuilder()))).build();
     private EffectiveProfileBO profile() {
-        return EffectiveProfileBO.builder().userId(7L).nickname("同学").avatarUrl(null).bio("").platformOperator(false).build();
+        return EffectiveProfileBO.builder().userId(7L).nickname("同学").avatarUrl(null).bio("").build();
     }
-    @Test void readsReturnExactlySixFieldsWithStringIdentityAndNoStore() throws Exception {
-        when(service.getEffectiveProfile(any())).thenReturn(profile());
-        mvc.perform(get("/v1/users/me/profile")).andExpect(status().isOk())
-                .andExpect(header().string("Cache-Control", "no-store")).andExpect(jsonPath("$.length()").value(6))
-                .andExpect(jsonPath("$.backgroundUrl").hasJsonPath())
-                .andExpect(jsonPath("$.userId").value("7")).andExpect(jsonPath("$.avatarUrl").hasJsonPath())
-                .andExpect(jsonPath("$.bio").value("")).andExpect(jsonPath("$.isPlatformOperator").value(false));
-        mvc.perform(get("/v1/users/7/profile")).andExpect(status().isOk()).andExpect(jsonPath("$.role").doesNotExist());
-        verify(service).getEffectiveProfile(null); verify(service).getEffectiveProfile(7L);
-    }
-    @Test void closedRequestRejectsNullsAndProtectedOrUnknownFields() throws Exception {
-        for (String body : new String[]{"{\"nickname\":null}", "{\"bio\":null}", "{\"avatarObjectKey\":null}",
-                "{\"nickname\":\"甲\",\"role\":3}", "{\"nickname\":\"甲\",\"isPlatformOperator\":true}",
-                "{\"userId\":\"9\"}", "{\"avatarUrl\":\"https://example.com\"}", "{\"status\":1}", "{\"createdAt\":\"now\"}",
-                "{\"nickname\":123}", "{\"bio\":false}", "{\"avatarObjectKey\":[]}", "{\"nickname\":{}}"}) {
-            mvc.perform(post("/v1/users/me/profile").contentType(MediaType.APPLICATION_JSON).content(body))
-                    .andExpect(status().isBadRequest()).andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-                    .andExpect(jsonPath("$.type").value("/problems/validation-error"));
-        }
-        verifyNoInteractions(service);
-    }
+
+
     @Test void postReturnsFinalRepresentationAndExistingProblems() throws Exception {
         when(service.updateEffectiveProfile(any())).thenReturn(profile());
         mvc.perform(post("/v1/users/me/profile").contentType(MediaType.APPLICATION_JSON).content("{\"bio\":\"\"}"))

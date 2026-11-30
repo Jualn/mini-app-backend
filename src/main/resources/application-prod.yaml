@@ -5,7 +5,6 @@ logging:
 
 app:
   article:
-    wechat-image-audit-enabled: true
   cors:
     allowed-origin-patterns: ${CORS_ALLOWED_ORIGIN_PATTERNS}
 

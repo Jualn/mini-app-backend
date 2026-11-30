@@ -49,7 +49,7 @@ public class ActivityDraftService {
 
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public Long createAdminActivity(AdminActivitySaveBO command) {
-        authorization.require(command.getOperatorId(), "activity:edit", "ACTIVITY", "activity:edit");
+        authorization.require(command.getOperatorId(), "ACTIVITY", "activity:edit");
 
         validateAdminSave(command);
         Activity activity = toAdminEntity(command);
@@ -69,7 +69,7 @@ public class ActivityDraftService {
 
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void updateAdminActivity(AdminActivitySaveBO command) {
-        authorization.require(command.getOperatorId(), "activity:edit", "ACTIVITY", "activity:edit");
+        authorization.require(command.getOperatorId(), "ACTIVITY", "activity:edit");
 
         validateAdminSave(command);
         if (command.getId() == null) {
@@ -78,7 +78,7 @@ public class ActivityDraftService {
         Activity current = activityMapper.selectForUpdate(command.getId());
         assertAdminEditable(current);
         if (lifecycle.publication(current) == 1) {
-            authorization.require(command.getOperatorId(), "activity:edit", "ACTIVITY", "activity:publish");
+            authorization.require(command.getOperatorId(), "ACTIVITY", "activity:publish");
             lifecycle.requireExplicitParticipantMode(command.isCanonicalFullReplacement() || command.getParticipantMode() != null
                     ? command.getParticipantMode() : current.getParticipantMode());
         }

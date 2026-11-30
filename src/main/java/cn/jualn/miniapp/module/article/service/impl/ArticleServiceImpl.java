@@ -356,28 +356,7 @@ public class ArticleServiceImpl implements ArticleService {
         return categoryBO(writer.saveCategory(id, command, ifMatch));
     }
 
-    @Override
-    public List<ArticlePublisherBO> publishers() {
-        authorization.require(ArticleAuthorization.Capability.PUBLISHER_READ);
-        return publishers.selectList(new LambdaQueryWrapper<cn.jualn.miniapp.module.article.entity.ArticlePublisher>().orderByAsc(cn.jualn.miniapp.module.article.entity.ArticlePublisher::getId)).stream().map(this::publisherBO).toList();
-    }
 
-    @Override
-    public ArticlePublisherBO publisher(long id) {
-        authorization.require(ArticleAuthorization.Capability.PUBLISHER_READ);
-        return publisherBO(ArticleWriter.require(publishers.selectById(id)));
-    }
-
-    @Override
-    public ArticlePublisherBO replacePublisher(long id, String name, String ifMatch) {
-        long operator = authorization.require(ArticleAuthorization.Capability.PUBLISHER_MANAGE);
-        if (name == null || ArticleBodyCodec.blank(name) || ArticleBodyCodec.length(name) > 120)
-            ArticleBodyCodec.invalid("#/displayName", "Invalid publisher name");
-        var current = ArticleWriter.require(publishers.selectById(id));
-        StrongEtag.requireStrict(ifMatch, "article-publisher", id, current.getRevision());
-        safety.text(operator, ArticleBodyCodec.trim(name));
-        return publisherBO(writer.renamePublisher(id, name, ifMatch));
-    }
 
     private long organizationCapability(ArticleAuthorization.Capability capability) {
         try {

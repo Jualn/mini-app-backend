@@ -22,11 +22,8 @@ app:
   points:
     # Environment-owned private storage. Never fall back to the public media bucket.
     private-bucket: ${COS_PRIVATE_BUCKET:}
-    private-image-check-enabled: ${COS_IMAGE_CHECK_ENABLED:false}
   learning-task:
-    # Enable only after this LearningTask private chain and supported consumers have been verified.
     private-bucket: ${COS_PRIVATE_BUCKET:}
-    private-image-audit-enabled: ${COS_PRIVATE_IMAGE_AUDIT_ENABLED:false}
 
 admin-auth:
   token-ttl: 8h

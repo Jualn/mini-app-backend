@@ -24,7 +24,7 @@ class PointsResultNotificationsTest {
         var app = new Application(101, 7, "title", "description", List.of(), Status.REJECTED,
                 LocalDateTime.now(), 9L, LocalDateTime.now(), "note", null, null);
         var persons=mock(cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.class);
-        when(persons.deliveryBinding(any())).thenReturn(new cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.DeliveryBinding("ACTIVE",17L,"current-binding"));
+        when(persons.deliveryBinding(any())).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("ACTIVE",17L,"current-binding"));
         org.springframework.test.util.ReflectionTestUtils.setField(service,"persons",persons);
         service.accept(app, null);
         var intent = ArgumentCaptor.forClass(JobDefinition.class);
@@ -44,7 +44,7 @@ class PointsResultNotificationsTest {
         var points=mock(cn.jualn.miniapp.module.points.mapper.PointsMapper.class);
         org.springframework.test.util.ReflectionTestUtils.setField(service,"persons",persons);
         org.springframework.test.util.ReflectionTestUtils.setField(service,"points",points);
-        when(persons.deliveryBinding("person")).thenReturn(new cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.DeliveryBinding("ACTIVE",17L,"binding"));
+        when(persons.deliveryBinding("person")).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("ACTIVE",17L,"binding"));
         var time=LocalDateTime.of(2026,11,20,18,30);
         var result=new PointsResultNotifications.Result(101,17L,"POINT_APPLICATION_REJECTED","application:101:REJECTED","person","binding","BOUND",time);
         service.deliver(result,mock(cn.jualn.miniapp.infrastructure.async.job.JobExecutionContext.class));
@@ -65,10 +65,10 @@ class PointsResultNotificationsTest {
         org.springframework.test.util.ReflectionTestUtils.setField(service,"points",points);
         var context=mock(cn.jualn.miniapp.infrastructure.async.job.JobExecutionContext.class);
         var result=new PointsResultNotifications.Result(101,17L,"POINT_GRANT_CORRECTED","correction:c1","person","old","BOUND");
-        when(persons.deliveryBinding("person")).thenReturn(new cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.DeliveryBinding("ACTIVE",18L,"new"));
+        when(persons.deliveryBinding("person")).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("ACTIVE",18L,"new"));
         service.deliver(result,context);
         verify(points).notificationResolution(eq("correction:c1"),eq("BINDING_CHANGED"),any());verifyNoInteractions(inbox);
-        when(persons.deliveryBinding("person")).thenReturn(new cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.DeliveryBinding("VERIFICATION_REQUIRED",null,null));
+        when(persons.deliveryBinding("person")).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("VERIFICATION_REQUIRED",null,null));
         assertThrows(IllegalStateException.class,()->service.deliver(result,context));
         var unbound=new PointsResultNotifications.Result(101,null,"POINT_GRANT_CORRECTED","correction:c2","person",null,"NO_BINDING");
         service.deliver(unbound,context);verify(points).notificationResolution(eq("correction:c2"),eq("NO_BINDING"),any());

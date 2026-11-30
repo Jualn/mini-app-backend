@@ -6,7 +6,6 @@ import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.activity.enums.ActivityStatus;
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.module.user.enums.UserRole;
 import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.activity.bo.ActivityCreateBO;
@@ -158,7 +157,7 @@ class ActivityServiceImplTest {
                 .label("start").startPrecision(2).startTime(LocalDateTime.of(2030, 1, 1, 17, 0)).build();
         when(activityMapper.selectForUpdate(102L)).thenReturn(previous, saved);
         when(activityMapper.update(org.mockito.ArgumentMatchers.<Activity>isNull(), any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(1);
-        when(timelineService.listTimelinesByTarget(TargetType.ACTIVITY, 102L)).thenReturn(List.of(oldNode), List.of(newNode));
+        when(timelineService.listTimelinesByTarget(TargetType.ACTIVITY, 102L)).thenReturn(List.of(oldNode), List.of(oldNode), List.of(newNode));
         service.drafts().updateAdminActivity(cn.jualn.miniapp.module.activity.bo.AdminActivitySaveBO.builder()
                 .id(102L).operatorId(9L).title("frozen title").location("new room").build());
         var snapshot = org.mockito.ArgumentCaptor.forClass(cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Snapshot.class);
@@ -332,7 +331,3 @@ class ActivityServiceImplTest {
 
     @org.junit.jupiter.api.AfterEach void clearAdminContext(){cn.jualn.miniapp.security.AdminContextFixture.close();}
 }
-
-
-
-

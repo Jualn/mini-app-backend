@@ -1,6 +1,5 @@
 package cn.jualn.miniapp.module.user.bo;
 
-import cn.jualn.miniapp.module.user.enums.UserRole;
 import cn.jualn.miniapp.module.user.enums.UserStatus;
 import lombok.Builder;
 import lombok.Data;
@@ -11,6 +10,7 @@ import java.time.LocalDateTime;
 @Builder
 public class AdminUserDetailBO {
 
+    private cn.jualn.miniapp.module.user.bo.AccountManagement management;
     private Long id;
     private String nickname;
     private String avatarUrl;
@@ -18,7 +18,6 @@ public class AdminUserDetailBO {
     private Integer gender;
     private String openid;
     private Boolean unionidLinked;
-    private UserRole role;
     private UserStatus status;
     private Boolean deactivated;
     private String restrictionReason;

@@ -35,8 +35,8 @@ class LearningTaskConfigurationScopeTest {
         when(tasks.selectById(11L)).thenReturn(row);
         when(duties.decode("trusted-target", Target.class)).thenReturn(new Target("ORGANIZATION", null, "owner"));
         var at = LocalDateTime.of(2026, 11, 22, 18, 0);
-        when(auth.currentNow(9)).thenReturn(new Decision(9, Source.ASSIGNMENT, "v", "c", at, true, List.of(), List.of()));
-        when(persons.organizationFact("owner")).thenReturn(new PersonBusinessScopes.OrganizationFact("owner", "负责组织", "ACTIVE"));
+        when(auth.currentNow(9)).thenReturn(new Decision(9, Source.ASSIGNMENT, "v", "c", at, true, List.of()));
+        when(persons.organizationFact("owner")).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.OrganizationFact("owner", "负责组织", "ACTIVE"));
         var policy = new LearningTaskScopePolicy(persons, auth, duties, tasks, mock(UserLearningTaskRecipientService.class),
                 mock(UserCurrentLoginAccess.class), mock(LearningTaskResponsibilities.class));
         TransactionSynchronizationManager.setActualTransactionActive(true);

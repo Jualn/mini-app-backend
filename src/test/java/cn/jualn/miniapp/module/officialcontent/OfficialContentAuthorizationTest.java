@@ -45,7 +45,7 @@ class OfficialContentAuthorizationTest {
         assertDoesNotThrow(()->replace(OfficialContentStatus.UNPUBLISHED));verify(mapper).replace(any());
     }
     void allow(String... permissions) {
-        when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(),
+        when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,
                 List.of(new Grant("a","fixture","OFFICIAL_CONTENT","GLOBAL",List.of(permissions),null))));
     }
     void replace(OfficialContentStatus status) {

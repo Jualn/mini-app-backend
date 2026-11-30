@@ -9,10 +9,10 @@ import java.time.LocalDateTime;
 @Builder
 public class AdminUserListVO {
 
+    private cn.jualn.miniapp.module.user.bo.AccountManagement management;
     private String id;
     private String nickname;
     private String avatarUrl;
-    private String role;
     private String status;
     private String restrictionReason;
     private LocalDateTime restrictionExpiresAt;

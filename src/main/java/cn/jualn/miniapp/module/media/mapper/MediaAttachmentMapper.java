@@ -17,7 +17,7 @@ public interface MediaAttachmentMapper extends BaseMapper<MediaAttachment> {
     MediaAttachment lock(@Param("id") long id);
 
     List<MediaAttachment> selectMine(com.baomidou.mybatisplus.extension.plugins.pagination.Page<MediaAttachment> page,
-            @Param("actor") long actor,@Param("legacy") boolean legacy,@Param("types") List<Integer> types,@Param("articleAllowed") boolean articleAllowed,@Param("orgs") List<String> orgs);
+            @Param("actor") long actor,@Param("types") List<Integer> types,@Param("articleAllowed") boolean articleAllowed,@Param("orgs") List<String> orgs);
 
     List<Long> readableArticleMedia(@Param("ids") List<Long> ids,@Param("actor") long actor,@Param("articleAllowed") boolean allowed,@Param("orgs") List<String> orgs);
     List<AttachmentAccessRow> selectBatchAccess(@Param("ids") Collection<Long> ids, @Param("actor") long actor);

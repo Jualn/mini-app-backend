@@ -1,4 +1,6 @@
 package cn.jualn.miniapp.module.person.service.roster;
+import static cn.jualn.miniapp.module.person.service.facts.PersonCatalog.PARTY_ORGANIZATION_TYPES;
+import static cn.jualn.miniapp.module.person.service.facts.PersonCatalog.activePartyType;
 
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Decision;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Grant;
@@ -21,7 +23,7 @@ public class RosterAccess {
     public static final String DUTY = "PARTY_ORG_PERSONNEL_MANAGE";
     private static final String NAMESPACE = "ORGANIZATION";
     private static final String PERMISSION = "party-personnel:manage";
-    static final List<String> PARTY_ORGANIZATION_TYPES = List.of("PARTY_COMMITTEE", "PARTY_GENERAL_BRANCH", "PARTY_BRANCH");
+
 
     private final PersonAuthentication authentication;
     private final TransactionalAuthorization authorization;
@@ -93,9 +95,7 @@ public class RosterAccess {
         return d.accountEligible() && d.source()==cn.jualn.miniapp.module.authorization.model.RbacModels.Source.ASSIGNMENT && allows(d,organization,PERMISSION);
     }
 
-    public static boolean activePartyType(String status, String type) {
-        return "ACTIVE".equals(status) && type != null && PARTY_ORGANIZATION_TYPES.contains(type);
-    }
+
 
     static boolean platform(Decision decision) {
         return java.util.stream.Stream.concat(java.util.stream.Stream.of(PERMISSION),OPERATIONS.values().stream()).anyMatch(p -> decision.managementOwner(NAMESPACE,p)!=null)

@@ -101,7 +101,7 @@ class AdminQrLoginMvcTest {
         mvc.perform(get("/v1/admin/auth/qr-sessions/synthetic")).andExpect(status().isNotFound());
         mvc.perform(delete("/v1/admin/auth/qr-sessions/synthetic")).andExpect(status().isNotFound());
         mvc.perform(post("/v1/admin/auth/qr-confirmations/synthetic")).andExpect(status().isNotFound());
-        mvc.perform(get("/v1/admin/auth/me")).andExpect(status().isOk());
+        mvc.perform(get("/v1/admin/auth/me")).andExpect(status().isNotFound());
         mvc.perform(post("/v1/admin/auth/logout")).andExpect(status().isOk());
         verify(tokens).logoutCurrent();
         verifyNoInteractions(service);
@@ -119,13 +119,13 @@ class AdminQrLoginMvcTest {
         when(service.readCode(any(), any(), any())).thenReturn(new byte[]{1,2,3});
         mvc.perform(get(root + "/synthetic-session/code").header("X-Admin-Login-Secret", "owner"))
                 .andExpect(status().isOk()).andExpect(content().contentType("image/png")).andExpect(content().bytes(new byte[]{1,2,3}));
-        when(service.consumeSession(any(), any(), any(), any())).thenReturn(new AdminQrLoginResultBO("synthetic-token",
+        when(service.consumeSession(any(), any(), any())).thenReturn(new AdminQrLoginResultBO("synthetic-token",
                 new AdminQrIdentityBO("9", "同学", "同", null, null, null, "ASSIGNMENT"), System.currentTimeMillis() + 60_000));
         mvc.perform(post(root + "/synthetic-session:consume").header("X-Admin-Login-Secret", "owner"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.token").value("synthetic-token")).andExpect(jsonPath("$.profile.id").value("9")).andExpect(jsonPath("$.profile.authorizationModel").value("ASSIGNMENT"))
                 .andExpect(jsonPath("$.profile.roleCode").doesNotExist()).andExpect(jsonPath("$.profile.permissions").doesNotExist())
                 .andExpect(header().doesNotExist("Set-Cookie"));
-        verify(service).consumeSession(any(), any(), any(), eq("RBAC_V1"));
+        verify(service).consumeSession(any(), any(), any());
         when(service.cancelSession(any(), any(), any())).thenReturn(state(CANCELLED));
         mvc.perform(post(root + "/synthetic-session:cancel").header("X-Admin-Login-Secret", "owner"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
@@ -136,7 +136,7 @@ class AdminQrLoginMvcTest {
         var result = new AdminQrLoginResultBO("synthetic-token",
                 new AdminQrIdentityBO("9", "同学", "同", null, null, null, "ASSIGNMENT"), System.currentTimeMillis() + 60_000);
         var cookie = new Cookie(AdminBrowserSession.COOKIE, result.token());
-        when(service.consumeSession(any(), any(), any(), any())).thenReturn(result);
+        when(service.consumeSession(any(), any(), any())).thenReturn(result);
         when(tokens.resumeBrowserSession(result.token())).thenReturn(result);
         mvc.perform(post(root + "/synthetic-session:consume")
                         .header(AdminBrowserSession.HEADER, "1").header("Sec-Fetch-Site", "same-site"))
@@ -226,7 +226,7 @@ class AdminQrLoginMvcTest {
         var qr = mock(AdminQrLoginStore.class);
         var authorization = mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class);
         var actual = new AdminTokenService(users, accounts,
-                new cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy(), revoked,
+                revoked,
                 new cn.jualn.miniapp.module.admin.auth.config.AdminAuthProperties(), qr,
                 context.getBean(com.fasterxml.jackson.databind.ObjectMapper.class), authorization);
         when(tokens.requireAdminAccess()).thenAnswer(call -> actual.requireAdminAccess());
@@ -264,7 +264,7 @@ class AdminQrLoginMvcTest {
         when(users.getUserProfile(9L)).thenReturn(profile);
         when(authorization.current(9L)).thenReturn(new cn.jualn.miniapp.module.authorization.model.RbacModels.Decision(
                 9, cn.jualn.miniapp.module.authorization.model.RbacModels.Source.ASSIGNMENT,
-                "v", "c", java.time.LocalDateTime.now(), true, List.of(), List.of()));
+                "v", "c", java.time.LocalDateTime.now(), true, List.of()));
         mvc.perform(get(path).header("Authorization", "Bearer " + token))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").doesNotExist());
 

@@ -24,10 +24,4 @@ public class AdminArticleTaxonomyController {
   @RequestHeader(value="If-Match",required=false) String ifMatch,@RequestBody ArticleCategorySaveRequest request) {
   var c=service.replaceCategory(ArticleConverter.lookupId(categoryId),request.command(),ifMatch); return ResponseEntity.ok().cacheControl(CacheControl.noStore()).eTag(StrongEtag.of("article-category",c.id(),c.revision())).body(converter.category(c));
  }
- @GetMapping("/v1/admin/article-publishers") public ResponseEntity<Publishers> publishers() {
-  return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Publishers(service.publishers().stream().map(converter::publisher).toList()));
- }
- @GetMapping("/v1/admin/article-publishers/{publisherId}") public ResponseEntity<Publisher> publisher(@PathVariable String publisherId) {
-  var p=service.publisher(ArticleConverter.lookupId(publisherId)); return ResponseEntity.ok().cacheControl(CacheControl.noStore()).eTag(StrongEtag.of("article-publisher",p.id(),p.revision())).body(converter.publisher(p));
- }
 }

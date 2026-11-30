@@ -1,6 +1,5 @@
 package cn.jualn.miniapp.module.user.bo;
 
-import cn.jualn.miniapp.module.user.enums.UserRole;
 import cn.jualn.miniapp.module.user.enums.UserStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -19,7 +18,6 @@ import java.time.LocalDateTime;
 public class UserAuthBO {
 
     private Long id;
-    private UserRole role;
     private UserStatus status;
     private String banReason;
     private LocalDateTime banExpireAt;

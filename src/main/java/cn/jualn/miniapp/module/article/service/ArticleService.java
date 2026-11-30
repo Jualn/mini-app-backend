@@ -100,9 +100,6 @@ public interface ArticleService {
 
     ArticleCategoryBO replaceCategory(long id, ArticleCategorySaveBO command, String ifMatch);
 
-    List<ArticlePublisherBO> publishers();
 
-    ArticlePublisherBO publisher(long id);
 
-    ArticlePublisherBO replacePublisher(long id, String name, String ifMatch);
 }

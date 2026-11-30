@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Full local HTTP/authentication/owner/MySQL evidence. Provider doubles and synthetic publication are inherited explicitly. */
 @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="points.integration.jdbcUrl",
         matches="jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/points_integration_test_[a-z0-9]+")
-class AdminQueryIntegrationHttpTest extends PointsIntegrationHttpTest {
+class AdminQueryIntegrationHttpTest extends AuthorizationIntegrationFixture {
     private final QueryCounts counts = new QueryCounts();
     private final Path evidence = Path.of("target/query-optimization");
 

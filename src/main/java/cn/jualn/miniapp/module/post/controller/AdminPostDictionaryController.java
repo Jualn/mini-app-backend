@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.post.controller;
 
 import cn.jualn.miniapp.common.security.AdminStpUtil;
-import cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.post.bo.PostCategoryBO;
 import cn.jualn.miniapp.module.post.bo.PostTopicBO;
 import cn.jualn.miniapp.module.post.dto.request.PostDictionaryRequest;

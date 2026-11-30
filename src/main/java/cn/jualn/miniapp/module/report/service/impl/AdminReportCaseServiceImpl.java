@@ -60,7 +60,7 @@ public class AdminReportCaseServiceImpl implements AdminReportCaseService {
         boolean growthQuery=query!=null && cn.jualn.miniapp.module.post.service.GrowthRecordAccess.growthFilter(query.getGrowthType(),query.getGrowthOrganizationId());
         long actor=cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong();var growthOrgs=growthQuery?growthAccess.organizations(actor,"REPORT_HANDLE","report:read"):List.<String>of();
         if(growthQuery && (growthOrgs.isEmpty() || query.getGrowthOrganizationId()!=null && !growthOrgs.contains(query.getGrowthOrganizationId())))throw cn.jualn.miniapp.module.post.GrowthProblems.missing();
-        if(!growthQuery)authorization.require(actor,"report:read","REPORT","report:read");
+        if(!growthQuery)authorization.require(actor, "REPORT","report:read");
 
         AdminReportCaseQueryBO actual = query == null ? AdminReportCaseQueryBO.builder().build() : query;
         int pageSize = normalizePageSize(actual.getPageSize());
@@ -97,7 +97,7 @@ public class AdminReportCaseServiceImpl implements AdminReportCaseService {
 
     @Override
     public AdminReportCaseDetailBO getCaseDetail(String targetType, Long targetId) {
-        if(!growth.require(targetType,targetId,cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),"REPORT_HANDLE","report:read"))authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),"report:read","REPORT","report:read");
+        if(!growth.require(targetType,targetId,cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),"REPORT_HANDLE","report:read"))authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "REPORT","report:read");
 
         AdminReportCaseRow row = reportMapper.selectAdminCase(targetType, targetId);
         if (row == null) {
@@ -136,7 +136,7 @@ public class AdminReportCaseServiceImpl implements AdminReportCaseService {
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void resolveCase(AdminReportCaseDecisionBO command) {
         if(command==null || command.getOperatorId()==null) throw new BusinessException(ResultCode.INVALID_OPERATION);
-        if(!growth.require(command.getTargetType(),command.getTargetId(),command.getOperatorId(),"REPORT_HANDLE","report:read","report:handle"))authorization.require(command.getOperatorId(),"report:handle","REPORT","report:handle");
+        if(!growth.require(command.getTargetType(),command.getTargetId(),command.getOperatorId(),"REPORT_HANDLE","report:read","report:handle"))authorization.require(command.getOperatorId(), "REPORT","report:handle");
 
         if (command == null || command.getOperatorId() == null || command.getTargetId() == null
                 || command.getDecision() == null) {

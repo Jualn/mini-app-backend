@@ -72,7 +72,6 @@ class ArticleSafetyCheckTest {
   assertEquals(503,assertThrows(ContractProblemException.class,()->checks.media(9,1,List.of(unverified))).getStatus().value());
   verifyNoInteractions(reservations);
 
-  org.springframework.test.util.ReflectionTestUtils.setField(checks,"wechatImageAuditEnabled",true);
   assertEquals(503,assertThrows(ContractProblemException.class,()->checks.media(9,1,List.of(image))).getStatus().value());
   verify(reservations).reserveAuditLogs(any());
  }

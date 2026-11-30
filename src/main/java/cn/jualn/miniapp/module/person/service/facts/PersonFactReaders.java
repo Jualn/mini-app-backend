@@ -285,7 +285,7 @@ public class PersonFactReaders {
         if (action == Action.MAINTAIN && managed.everBound(person, actor))
             return new ScopeDecision(context, Decision.DENY, "SELF_GOVERNANCE");
         try {
-            if (mapper.corruptScopes(actor) != 0 || mapper.corruptPerson(person) != 0)
+            if (mapper.corruptPerson(person) != 0)
                 return new ScopeDecision(context, Decision.INDETERMINATE, "SOURCE_CORRUPT");
             if (!authorization.current(actor, now).accountEligible())
                 return new ScopeDecision(context, Decision.DENY, "ACCOUNT_BLOCKED");
@@ -385,7 +385,6 @@ public class PersonFactReaders {
     public PointsPlanResult pointsPlan(long actor, String personId, String organizationId, PersonReadContext context) {
         context.requireUser(actor);
         try {
-            if (mapper.corruptScopes(actor) != 0) return new PointsPlanResult("INDETERMINATE", "SOURCE_CORRUPT", null);
             if (!authorization.current(actor, context.evaluatedAt()).accountEligible() || !hasOperate(actor, Domain.POINTS, Action.READ, context.evaluatedAt()))
                 return new PointsPlanResult("DENIED", "NO_EFFECTIVE_SCOPE", null);
         } catch (DataAccessException failure) {
@@ -450,28 +449,23 @@ public class PersonFactReaders {
     }
 
     public boolean hasOperate(long actor, Domain domain, Action action, LocalDateTime now) {
-        if (mapper.corruptScopes(actor) != 0) throw unavailable();
         if (rootOperation(actor, domain.name(), action.name(), now)) return true;
         if (identityDuties(actor, now).stream().anyMatch(t -> domain.name().equals(t.domain()) && java.util.Arrays.asList(t.actions().split(",")).contains(action.name())))
             return true;
-        return mapper.actorScopes(actor).stream().anyMatch(s -> "OPERATE".equals(s.getMode()) && domain.name().equals(s.getDomain()) && actions(s).contains(action)
-                && live(s, now) && ("ROOT_OWNER".equals(s.getSource()) || live(mapper.scope(s.getAuthorityGrantId()), now)));
+        return false;
     }
 
     /**
      * Exact source target for a roster row without a User. It grants no whole-person access.
      */
     public boolean rosterOrganizationTarget(long actor, String organization, Domain domain, Action action, LocalDateTime now) {
-        if (mapper.corruptScopes(actor) != 0) throw unavailable();
         if (rootOperation(actor, domain.name(), action.name(), now)) return true;
         if (domain == Domain.ORGANIZATION && localOrganizationDuty(actor, organization, action == Action.MAINTAIN, now))
             return true;
         if (identityDuties(actor, now).stream().anyMatch(t -> domain.name().equals(t.domain()) && "ORGANIZATION".equals(t.targetType())
                 && organization.equals(t.targetId()) && java.util.Arrays.asList(t.actions().split(",")).contains(action.name())))
             return true;
-        return mapper.actorScopes(actor).stream().anyMatch(s -> "OPERATE".equals(s.getMode()) && domain.name().equals(s.getDomain())
-                && "ORGANIZATION".equals(s.getTargetType()) && organization.equals(s.getTargetId()) && actions(s).contains(action) && live(s, now)
-                && ("ROOT_OWNER".equals(s.getSource()) || live(mapper.scope(s.getAuthorityGrantId()), now)));
+        return false;
     }
 
     /**

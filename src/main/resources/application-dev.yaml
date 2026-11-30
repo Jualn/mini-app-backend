@@ -3,7 +3,7 @@ logging:
     # Show connector/container startup locally, without enabling request/SQL/debug dumps.
     org.apache.catalina: INFO
     org.apache.coyote: INFO
-    cn.jualn.miniapp: DEBUG
+    cn.jualn.miniapp: INFO
 
 admin-auth:
   qr-login-v2:

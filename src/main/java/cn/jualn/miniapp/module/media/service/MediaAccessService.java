@@ -71,9 +71,6 @@ public class MediaAccessService implements MediaAccess {
         if (!decision.accountEligible()) {
             return false;
         }
-        if (decision.source() == cn.jualn.miniapp.module.authorization.model.RbacModels.Source.LEGACY) {
-            return decision.legacyPermissions().contains("*") || decision.legacyPermissions().contains("content:manage");
-        }
         return types.stream().anyMatch(type -> (type == TargetType.ACTIVITY || type == TargetType.EXAM || type == TargetType.OFFICIAL_CONTENT || type == TargetType.ARTICLE)
                 && decision.allows("media:read", cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.namespace(type)));
     }
@@ -91,10 +88,6 @@ public class MediaAccessService implements MediaAccess {
         if (currentTargets.isEmpty() && !Objects.equals(readable.getRegisteredBy(), actor))
             throw new BusinessException(ResultCode.MEDIA_ATTACHMENT_NOT_FOUND);
         var decision = authorization.current(actor);
-        if (decision.source() == cn.jualn.miniapp.module.authorization.model.RbacModels.Source.LEGACY) {
-            authorization.require(actor, "content:manage", "OFFICIAL_CONTENT", "media:read");
-            return;
-        }
         if (!decision.accountEligible()) {
             throw new BusinessException(ResultCode.FORBIDDEN);
         }
@@ -103,7 +96,7 @@ public class MediaAccessService implements MediaAccess {
         for (var target : targets) {
             types.add(TargetType.fromCode(target.targetType()));
         }
-        if (Objects.equals(readable.getRegisteredBy(),actor) && decision.source() != cn.jualn.miniapp.module.authorization.model.RbacModels.Source.LEGACY && decision.accountEligible()) {
+        if (Objects.equals(readable.getRegisteredBy(),actor) && decision.accountEligible()) {
             types.add(uploadRecordService.registeredPurpose(attachmentId, actor));
         }
         if (!reusableAllowed(decision, types)) {

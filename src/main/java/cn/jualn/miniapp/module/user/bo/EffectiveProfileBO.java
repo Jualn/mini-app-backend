@@ -12,5 +12,5 @@ public class EffectiveProfileBO {
     String avatarUrl;
     String backgroundUrl;
     String bio;
-    boolean platformOperator;
+
 }

@@ -13,9 +13,9 @@ public final class RbacModels {
     private RbacModels() {
     }
 
-    public enum Source {LEGACY, ASSIGNMENT}
+    public enum Source {ASSIGNMENT}
 
-    public record AuthorityCoverage(long users, long missing, long legacy, long assignment, long corrupt) {
+    public record AuthorityCoverage(long users, long missing, long authorities, long corrupt) {
     }
 
     public record InitialControlOrigin(long ordinaryGrants, long offlineGrants) {
@@ -25,7 +25,6 @@ public final class RbacModels {
     public static class Subject {
         private Long userId;
         private Integer status;
-        private Integer legacyRole;
         private LocalDateTime banExpireAt;
         private LocalDateTime deletedAt;
         private String source;
@@ -36,10 +35,6 @@ public final class RbacModels {
     public static class Definition {
         private String code;
         private String namespaces;
-        private String lifecycle;
-        private String readiness;
-        private boolean grantable;
-        private String unavailableReason;
         private String catalogDigest;
     }
 
@@ -55,7 +50,7 @@ public final class RbacModels {
     @Data
     public static class Assignment {
         @JsonIgnore
-        private String originKind = "STANDALONE";
+        private boolean dutyAssignment;
         private String id;
         private Long userId;
         private String roleCode;
@@ -99,23 +94,22 @@ public final class RbacModels {
 
     public record Decision(long userId, Source source, String authorizationVersion, String catalogVersion,
                            LocalDateTime evaluatedAt,
-                           boolean accountEligible, List<String> legacyPermissions, List<Grant> grants,
+                           boolean accountEligible, List<Grant> grants,
                            List<OwnerCapability> ownerCapabilities,
                            @JsonIgnore boolean delegationEligible) {
         public Decision {
-            legacyPermissions = List.copyOf(legacyPermissions);
             grants = List.copyOf(grants);
             ownerCapabilities = List.copyOf(ownerCapabilities);
         }
 
         public Decision(long userId, Source source, String authorizationVersion, String catalogVersion, LocalDateTime evaluatedAt,
-                        boolean accountEligible, List<String> legacyPermissions, List<Grant> grants) {
-            this(userId, source, authorizationVersion, catalogVersion, evaluatedAt, accountEligible, legacyPermissions, grants, List.of());
+                        boolean accountEligible, List<Grant> grants) {
+            this(userId, source, authorizationVersion, catalogVersion, evaluatedAt, accountEligible, grants, List.of());
         }
 
         public Decision(long userId, Source source, String authorizationVersion, String catalogVersion, LocalDateTime evaluatedAt,
-                        boolean accountEligible, List<String> legacyPermissions, List<Grant> grants, List<OwnerCapability> ownerCapabilities) {
-            this(userId, source, authorizationVersion, catalogVersion, evaluatedAt, accountEligible, legacyPermissions, grants, ownerCapabilities, false);
+                        boolean accountEligible, List<Grant> grants, List<OwnerCapability> ownerCapabilities) {
+            this(userId, source, authorizationVersion, catalogVersion, evaluatedAt, accountEligible, grants, ownerCapabilities, false);
         }
 
         public boolean owns(String assignmentId) {
@@ -125,7 +119,7 @@ public final class RbacModels {
         }
 
         /**
-         * Only ASSIGNMENT witnesses can authorize a new scoped operation. LEGACY is separate.
+         * Only current Assignment witnesses authorize scoped operations.
          */
         public boolean allows(String permission, String namespace) {
             return accountEligible && source == Source.ASSIGNMENT && (grants.stream().anyMatch(g -> g.allows(permission, namespace))
@@ -134,7 +128,7 @@ public final class RbacModels {
         }
 
         public String managementOwner(String namespace, String... permissions) {
-            if (!accountEligible || source != Source.ASSIGNMENT || permissions.length == 0) return null;
+            if (!accountEligible || source != Source.ASSIGNMENT || namespace == null || permissions.length == 0) return null;
             return ownerCapabilities.stream().filter(c -> owns(c.rootAssignmentId()) && "GLOBAL".equals(c.scopeType())
                     && namespace.equals(c.namespace()) && c.permissionCodes().containsAll(java.util.Arrays.asList(permissions)))
                     .map(OwnerCapability::rootAssignmentId).findFirst().orElse(null);
@@ -147,7 +141,7 @@ public final class RbacModels {
         }
 
         public boolean allowsAll(String namespace, String... permissions) {
-            if (!accountEligible || source != Source.ASSIGNMENT || permissions.length == 0) return false;
+            if (!accountEligible || source != Source.ASSIGNMENT || namespace == null || permissions.length == 0) return false;
             return grants.stream().anyMatch(g -> java.util.Arrays.stream(permissions).allMatch(p -> g.allows(p, namespace)))
                     || ownerCapabilities.stream().anyMatch(c -> owns(c.rootAssignmentId()) && "GLOBAL".equals(c.scopeType())
                     && namespace.equals(c.namespace()) && c.permissionCodes().containsAll(java.util.Arrays.asList(permissions)));

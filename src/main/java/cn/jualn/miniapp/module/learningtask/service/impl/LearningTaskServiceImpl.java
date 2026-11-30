@@ -525,9 +525,6 @@ public class LearningTaskServiceImpl implements LearningTaskService {
         LearningTask t = task(taskId);
         LearningAssignment a = assignment(taskId, assignmentId);
         long actor = providers.authorize(Action.REVOKE, taskId, a.getUserId());
-        if (c.allowParticipated()) {
-            providers.authorize(Action.REVOKE_PARTICIPATED, taskId, a.getUserId());
-        }
         return once(actor, false, "revokeLearningTaskAssignment", assignmentId, key, c, () -> {
             checkAssignment(tag, t, a);
             published(t);
@@ -535,7 +532,7 @@ public class LearningTaskServiceImpl implements LearningTaskService {
             if (!active(a)) {
                 throw conflict("revocation-conflict");
             }
-            if (!c.allowParticipated() && (a.getConfirmedAt() != null || a.getFirstSubmittedAt() != null || a.getCompletedAt() != null)) {
+            if (a.getConfirmedAt() != null || a.getFirstSubmittedAt() != null || a.getCompletedAt() != null) {
                 throw conflict("revocation-conflict");
             }
             LocalDateTime now = now();
@@ -544,7 +541,7 @@ public class LearningTaskServiceImpl implements LearningTaskService {
             a.setRevokedBy(actor);
             a.setRevocationReason(c.reason());
             saveAssignment(a);
-            ledger.audit(taskId, assignmentId, actor, "revokeLearningTaskAssignment", c.reason(), "ACTIVE", "REVOKED", c.allowParticipated(), now);
+            ledger.audit(taskId, assignmentId, actor, "revokeLearningTaskAssignment", c.reason(), "ACTIVE", "REVOKED", false, now);
             providers.accept(List.of(notice(t, a, "ASSIGNMENT_REVOKED", assignmentId + ":REVOKED", null)));
             providers.reconcile(taskId, now);
             return result(t, a, null, null, now);

@@ -12,7 +12,7 @@ import cn.jualn.miniapp.module.authorization.service.*;
 import cn.jualn.miniapp.module.admin.auth.service.*;
 import cn.jualn.miniapp.module.admin.auth.store.*;
 import cn.jualn.miniapp.module.admin.auth.config.*;
-import cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.module.user.bo.AdminUserRestrictionBO;
@@ -78,19 +78,17 @@ class SecurityFoundationDatabaseHttpTest {
                     "--sa-token.is-log=false", "--logging.level.root=WARN");
         assertTrue(SaManager.getSaTokenDao().getClass().getName().contains("Redis"),"Real Sa Redis DAO required");
         jdbc=new JdbcTemplate(context.getBean(DataSource.class)); users=context.getBean(UserService.class); userAccounts=context.getBean(UserAccountService.class); userIdentities=context.getBean(UserWechatIdentityService.class);
-        jdbc.update("INSERT INTO user_profile(id,openid,nickname,role,status) VALUES (42,'p1-user42','P1 user',1,1),(43,'p1-user43','other',1,1),(9,'p1-admin','operator',3,1)");
-        context.getBean(cn.jualn.miniapp.module.authorization.service.AuthorizationAuthorityService.class).backfillLegacy();
+        jdbc.update("INSERT INTO user_profile(id,openid,nickname,status) VALUES(42,'p1-user42','P1 user',1),(43,'p1-user43','other',1),(9,'p1-admin','operator',1)");
+        cn.jualn.miniapp.module.authorization.service.AuthorizationTestRoot.initializeSubjects(jdbc);
     }
 
     @BeforeEach void reset() {
         context.getBean(org.springframework.data.redis.core.StringRedisTemplate.class).execute(
             (org.springframework.data.redis.core.RedisCallback<Object>) connection->{connection.serverCommands().flushDb();return null;});
         jdbc.update("DELETE FROM rbac_authorization_change");jdbc.update("DELETE FROM rbac_user_role_assignment");
-        jdbc.update("UPDATE rbac_authorization_authority SET source='LEGACY',version=UUID()");
-        jdbc.update("UPDATE user_profile SET status=1,ban_reason=NULL,ban_expire_at=NULL,role=IF(id=9,3,1) WHERE id IN (42,43,9)");
+        jdbc.update("UPDATE rbac_authorization_authority SET version=UUID()");
+        jdbc.update("UPDATE user_profile SET status=1,ban_reason=NULL,ban_expire_at=NULL WHERE id IN (42,43,9)");
         token=loginToken(42);otherToken=loginToken(43);
-        // Synthetic readiness only; actual ROOT must still own the capability.
-        enableRole("USER_GOVERNOR");
     }
     String loginToken(long id) {
         String token=StpUtil.getStpLogic().createTokenValue(id,"default-device",3600,
@@ -147,8 +145,7 @@ class SecurityFoundationDatabaseHttpTest {
         assertThrows(BusinessException.class,()->userAccounts.requireSessionVersion(9,before+1));
     }
 
-    @Test void foundationLegacyAdminCannotSuspendPeerAndOrdinaryManagementStaysClosed() throws Exception {
-        jdbc.update("UPDATE user_profile SET role=3 WHERE id=43");
+    @Test void foundationAccountWithoutDutyCannotSuspendPeerAndOrdinaryManagementStaysClosed() throws Exception {
         assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->userAccounts.banUser(
             AdminUserRestrictionBO.builder().operatorId(9L).targetUserId(43L).reason("Untrusted legacy administrator").build()));
         String legacy=loginToken(9);
@@ -177,19 +174,10 @@ class SecurityFoundationDatabaseHttpTest {
 
     @Test void foundationStandaloneAccountRoleCannotInventPlatformDuty() {
         assignment(43,"USER_GOVERNOR","USER");
-        assertTrue(context.getBean(CurrentAuthorization.class).current(43).canUseAdmin());
+        assertFalse(context.getBean(CurrentAuthorization.class).current(43).canUseAdmin());
         assertThrows(BusinessException.class,()->userAccounts.banUser(AdminUserRestrictionBO.builder()
             .operatorId(43L).targetUserId(42L).reason("Synthetic GLOBAL is not PLATFORM").build()));
         assertEquals(1,jdbc.queryForObject("SELECT status FROM user_profile WHERE id=42",Integer.class));
-    }
-
-    @Test void foundationShadowAssignmentDoesNotElevateALegacyAccount() {
-        assignment(43,"ROOT","AUTHORIZATION");
-        jdbc.update("UPDATE rbac_authorization_authority SET source='LEGACY',version=UUID() WHERE user_id=43");
-        assertFalse(context.getBean(CurrentAuthorization.class).current(43).canUseAdmin());
-        userAccounts.banUser(AdminUserRestrictionBO.builder().operatorId(9L).targetUserId(43L)
-            .reason("Synthetic legacy account with inactive shadow assignment").build());
-        assertEquals(3,jdbc.queryForObject("SELECT status FROM user_profile WHERE id=43",Integer.class));
     }
 
     @Test void foundationHeaderIsTheOnlyCredentialSourceAndEmptyGrantCanStillLogout() throws Exception {
@@ -199,27 +187,16 @@ class SecurityFoundationDatabaseHttpTest {
             .header("Cookie","Authorization="+token).GET().build();
         assertEquals(401,client.send(cookie,java.net.http.HttpResponse.BodyHandlers.ofString()).statusCode());
         String admin=activatedAdmin();
-        jdbc.update("UPDATE rbac_authorization_authority SET source='ASSIGNMENT',version=UUID() WHERE user_id=9");
+        jdbc.update("UPDATE rbac_authorization_authority SET version=UUID() WHERE user_id=9");
         assertEquals(200,request("POST","/v1/admin/auth/logout",admin,null).statusCode());
         assertEquals(200,request("POST","/v1/admin/auth/logout",admin,null).statusCode());
         assertEquals(401,request("GET","/v1/admin/p1-probe",admin,null).statusCode());
     }
 
-    @Test void foundationConcurrentRootSuspensionsLeaveOneEffectiveRoot() throws Exception {
-        assignment(42,"ROOT","AUTHORIZATION");assignment(43,"ROOT","AUTHORIZATION");
-        var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
-        var start=new java.util.concurrent.CountDownLatch(1);
-        java.util.function.BiFunction<Long,Long,Boolean> suspend=(actor,target)->{
-            try {start.await();userAccounts.banUser(cn.jualn.miniapp.module.user.bo.AdminUserRestrictionBO.builder()
-                    .operatorId(actor).targetUserId(target).reason("Synthetic competing ROOT suspension").build());return true;}
-            catch(Exception rejected){return false;}
-        };
-        try {
-            var first=pool.submit(()->suspend.apply(42L,43L));var second=pool.submit(()->suspend.apply(43L,42L));start.countDown();
-            int successes=(first.get(10,java.util.concurrent.TimeUnit.SECONDS)?1:0)+(second.get(10,java.util.concurrent.TimeUnit.SECONDS)?1:0);
-            assertEquals(1,successes);
-            assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM user_profile WHERE id IN (42,43) AND status=1",Integer.class));
-        } finally {pool.shutdownNow();}
+    @Test void foundationDatabaseRejectsASecondCurrentRoot() {
+        assignment(42,"ROOT","AUTHORIZATION");
+        assertThrows(Exception.class,()->jdbc.update("INSERT INTO rbac_user_role_assignment(id,user_id,role_code,namespace,granted_at,version,grant_change_id) VALUES(UUID(),43,'ROOT','AUTHORIZATION',UTC_TIMESTAMP(6),UUID(),UUID())"));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM rbac_user_role_assignment WHERE role_code='ROOT' AND revoked_at IS NULL",Integer.class));
     }
 
     String activatedAdmin() {
@@ -243,14 +220,15 @@ class SecurityFoundationDatabaseHttpTest {
         assertEquals(0,new ProcessBuilder("docker","pause",name).redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor());
         try {check.run();} finally {assertEquals(0,new ProcessBuilder("docker","unpause",name).redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor());}
     }
-    void enableRole(String role) {
-        jdbc.update("UPDATE rbac_permission_definition p JOIN rbac_role_permission m ON m.permission_code=p.code SET p.lifecycle='ENABLED',p.readiness='READY',p.grantable=1,p.unavailable_reason=NULL WHERE m.role_code=?",role);
-        jdbc.update("UPDATE rbac_role SET lifecycle='ENABLED',readiness='READY',grantable=1,unavailable_reason=NULL WHERE code=?",role);
-    }
     String assignment(long user,String role,String space) {
-        enableRole(role);String id=java.util.UUID.randomUUID().toString();
-        jdbc.update("UPDATE rbac_authorization_authority SET source='ASSIGNMENT',version=UUID() WHERE user_id=?",user);
-        jdbc.update("INSERT INTO rbac_user_role_assignment(id,user_id,role_code,namespace,scope_type,granted_at,version,grant_change_id) VALUES(?,?,?,?,'GLOBAL',UTC_TIMESTAMP(6)-INTERVAL 1 SECOND,UUID(),UUID())",id,user,role,space);
+        if("ROOT".equals(role)) {
+            try {cn.jualn.miniapp.module.authorization.service.AuthorizationTestRoot.bootstrap(url,context.getBean(DataSource.class),user);}
+            catch(Exception failure){throw new IllegalStateException(failure);}
+            return jdbc.queryForObject("SELECT id FROM rbac_user_role_assignment WHERE role_code='ROOT' AND revoked_at IS NULL",String.class);
+        }
+        // Explicit unpaired historical fact: it cannot confer current Duty privileges.
+        String id=java.util.UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO rbac_user_role_assignment(id,user_id,role_code,namespace,granted_at,version,grant_change_id) VALUES(?,?,?,?,UTC_TIMESTAMP(6)-INTERVAL 1 SECOND,UUID(),UUID())",id,user,role,space);
         return id;
     }
     record Challenge(String id,String secret,String scene) {}
@@ -294,7 +272,7 @@ class SecurityFoundationDatabaseHttpTest {
     @Import({WebMvcConfig.class,cn.jualn.miniapp.web.ContextInterceptor.class,SaTokenConfig.class,RedisConfig.class,RedisService.class,
         UserAccountService.class,CurrentAuthorization.class,RbacAuthorizationReader.class,RbacCatalog.class,RbacGovernanceService.class,
         TransactionalAuthorization.class,BusinessAuthorizationLease.class,PersonAuthorityGate.class,AuthorizationAuthorityService.class,
-        AdminTokenService.class,AdminAuthStore.class,AdminQrLoginStore.class,AdminPermissionPolicy.class,
+        AdminTokenService.class,AdminAuthStore.class,AdminQrLoginStore.class,AuthorizationPermissions.class,
         cn.jualn.miniapp.module.admin.auth.service.impl.AdminQrLoginServiceImpl.class,
         cn.jualn.miniapp.module.admin.auth.controller.AdminAuthController.class,
         cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class,
@@ -321,7 +299,7 @@ class SecurityFoundationDatabaseHttpTest {
         @Bean UserService profiles(UserAccountService accounts) {
             var users=mock(UserService.class);
             when(users.getUserProfile(anyLong())).thenAnswer(call->{long user=call.getArgument(0);var auth=accounts.getUserAuthInfo(user);
-                return UserProfileBO.builder().id(user).nickname("Synthetic account").role(auth.getRole()).status(auth.getStatus()).build();});
+                return UserProfileBO.builder().id(user).nickname("Synthetic account").status(auth.getStatus()).build();});
             return users;
         }
         @Bean UserWechatIdentityService identities() {return mock(UserWechatIdentityService.class);}

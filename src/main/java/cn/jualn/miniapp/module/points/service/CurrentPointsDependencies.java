@@ -89,7 +89,7 @@ public class CurrentPointsDependencies extends UnavailablePointsDependencies {
     @Override
     public Subject subject(long user) {
         if (profiles == null) throw unavailable(Dependency.PERSON_RESOLVER);
-        PersonBusinessScopes.AccountBinding binding;
+        cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.AccountBinding binding;
         try {
             binding = profiles.currentAccountBinding(user);
         } catch (ContractProblemException failure) {
@@ -281,7 +281,7 @@ public class CurrentPointsDependencies extends UnavailablePointsDependencies {
     @Override
     public Eligibility eligibility(long user, LocalDateTime at) {
         if (profiles == null) throw unavailable(Dependency.PERSON_RESOLVER);
-        PersonBusinessScopes.AccountBinding binding;
+        cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.AccountBinding binding;
         try {
             binding = profiles.currentAccountBinding(user);
         } catch (ContractProblemException failure) {

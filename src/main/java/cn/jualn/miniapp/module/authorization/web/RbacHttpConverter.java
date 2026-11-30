@@ -11,14 +11,13 @@ import static cn.jualn.miniapp.module.authorization.web.RbacHttpModels.*;
 @Component
 public class RbacHttpConverter {
     public PermissionCatalog permissions(RbacQueryService.CatalogBO c) {
-        return new PermissionCatalog(c.version(),c.permissions().stream().map(p->{var a=p.availability();
-            return new Permission(p.code(),p.description(),p.namespaces(),a.lifecycle(),a.readiness(),a.grantable(),a.unavailableReason());}).toList());
+        return new PermissionCatalog(c.version(),c.permissions().stream().map(p -> new Permission(p.code(),p.description(),p.namespaces(),p.assignmentPolicy())).toList());
     }
-    public Role role(RbacQueryService.RoleBO r) {var a=r.availability();return new Role(r.code(),r.name(),r.permissionCodes(),r.namespaces(),a.lifecycle(),a.readiness(),a.grantable(),a.unavailableReason());}
+    public Role role(RbacQueryService.RoleBO r) {return new Role(r.code(),r.name(),r.permissionCodes(),r.namespaces(),r.assignmentPolicy());}
     public RoleCatalog roles(RbacQueryService.CatalogBO c) {return new RoleCatalog(c.version(),c.roles().stream().map(this::role).toList());}
     public Assignment assignment(RbacModels.Assignment a,LocalDateTime evaluated) {
         return new Assignment(a.getId(),a.getUserId().toString(),a.getRoleCode(),a.getNamespace(),new Scope(a.getScopeType()),
-                RbacTime.wire(a.getGrantedAt()),RbacTime.wire(a.getExpiresAt()),a.status(evaluated),a.getVersion(),a.getGrantChangeId(),RbacTime.wire(a.getRevokedAt()),a.getRevokeChangeId(),a.getOriginKind());
+                RbacTime.wire(a.getGrantedAt()),RbacTime.wire(a.getExpiresAt()),a.status(evaluated),a.getVersion(),a.getGrantChangeId(),RbacTime.wire(a.getRevokedAt()),a.getRevokeChangeId());
     }
     public AssignmentPage assignments(RbacQueryService.AssignmentPageBO p) {
         return new AssignmentPage(Long.toString(p.userId()),p.authorizationVersion(),p.catalogVersion(),RbacTime.wire(p.evaluatedAt()),
