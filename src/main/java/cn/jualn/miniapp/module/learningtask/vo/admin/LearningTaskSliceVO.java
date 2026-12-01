@@ -2,6 +2,7 @@ package cn.jualn.miniapp.module.learningtask.vo.admin;
 
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO;
+import cn.jualn.miniapp.module.learningtask.service.LearningTaskRecipientOptions;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 
@@ -24,7 +25,7 @@ public final class LearningTaskSliceVO {
                              Boolean onTimeFirstSubmission,
                              String latestSubmissionId, String supplementDeadline, String completedAt, String revokedAt,
                              String revokedBy, String revocationReason, String confirmedByUserId,
-                             String confirmedBindingId) {
+                             String confirmedBindingId, LearningTaskRecipientOptions.Display recipientDisplay) {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -72,7 +73,7 @@ public final class LearningTaskSliceVO {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record AudienceMember(LearningTaskBO.Subject subject,
                                  String availability, String deliveryUserId, String bindingId,
-                                 boolean alreadyAssigned) {
+                                 boolean alreadyAssigned, LearningTaskRecipientOptions.Display recipientDisplay) {
     }
 
     public record PreviewMemberPage(List<AudienceMember> items, int page, int pageSize, int totalItems) {

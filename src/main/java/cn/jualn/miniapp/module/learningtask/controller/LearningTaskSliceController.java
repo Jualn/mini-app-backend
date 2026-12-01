@@ -6,6 +6,7 @@ import cn.jualn.miniapp.module.learningtask.converter.LearningTaskDraftConverter
 import cn.jualn.miniapp.module.learningtask.converter.LearningTaskSliceConverter;
 import cn.jualn.miniapp.module.learningtask.dto.admin.LearningTaskSliceRequest;
 import cn.jualn.miniapp.module.learningtask.service.LearningTaskProviders;
+import cn.jualn.miniapp.module.learningtask.service.LearningTaskRecipientDisplays;
 import cn.jualn.miniapp.module.learningtask.service.LearningTaskService;
 import cn.jualn.miniapp.module.learningtask.service.LearningTaskSliceQueries;
 import cn.jualn.miniapp.module.learningtask.vo.admin.LearningTaskAdminVO;
@@ -32,14 +33,17 @@ public class LearningTaskSliceController {
     private final LearningTaskProviders providers;
     private final LearningTaskDraftConverter drafts;
     private final LearningTaskSliceConverter converter;
+    private final LearningTaskRecipientDisplays recipientDisplays;
 
     public LearningTaskSliceController(LearningTaskService tasks, LearningTaskSliceQueries queries, LearningTaskProviders providers,
-                                       LearningTaskDraftConverter drafts, LearningTaskSliceConverter converter) {
+                                       LearningTaskDraftConverter drafts, LearningTaskSliceConverter converter,
+                                       LearningTaskRecipientDisplays recipientDisplays) {
         this.tasks = tasks;
         this.queries = queries;
         this.providers = providers;
         this.drafts = drafts;
         this.converter = converter;
+        this.recipientDisplays = recipientDisplays;
     }
 
     @ModelAttribute
@@ -117,10 +121,13 @@ public class LearningTaskSliceController {
 
     @GetMapping("/v1/admin/learning-tasks/{taskId}/assignments/{assignmentId}")
     public ResponseEntity<LearningTaskSliceVO.Assignment> assignment(@PathVariable String taskId, @PathVariable String assignmentId) {
-        var result = tasks.adminAssignment(drafts.taskId(taskId), drafts.taskId(assignmentId));
+        long task = drafts.taskId(taskId);
+        var result = tasks.adminAssignment(task, drafts.taskId(assignmentId));
+        long actor = providers.authorize(LearningTaskBO.Action.ASSIGNMENT_READ, task, null);
+        var displays = recipientDisplays.assignments(actor, task, java.util.List.of(result.assignment().subject()));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .eTag(LearningTaskEtags.assignment(result.task(), result.assignment()))
-                .body(converter.assignment(result.assignment()));
+                .body(converter.assignment(result.assignment(), displays.get(result.assignment().subject().key())));
     }
 
     @GetMapping("/v1/admin/learning-tasks/{taskId}/statistics")
@@ -137,9 +144,13 @@ public class LearningTaskSliceController {
     @GetMapping("/v1/admin/learning-tasks/{taskId}/audience-previews/{previewId}/members")
     public ResponseEntity<LearningTaskSliceVO.PreviewMemberPage> members(@PathVariable String taskId, @PathVariable String previewId,
                                                                          @RequestParam(defaultValue = "1") String page, @RequestParam(defaultValue = "20") String pageSize) {
-        var result = tasks.previewMembers(drafts.taskId(taskId), drafts.taskId(previewId), number(page, Integer.MAX_VALUE), number(pageSize, 100));
+        long task = drafts.taskId(taskId);
+        var result = tasks.previewMembers(task, drafts.taskId(previewId), number(page, Integer.MAX_VALUE), number(pageSize, 100));
+        long actor = providers.authorize(LearningTaskBO.Action.PREVIEW, task, null);
+        var displays = recipientDisplays.previews(actor, task, result.items().stream().map(LearningTaskBO.AudienceMember::subject).toList());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new LearningTaskSliceVO.PreviewMemberPage(
-                result.items().stream().map(member -> new LearningTaskSliceVO.AudienceMember(member.subject(), member.availability(), member.deliveryUserId() == null ? null : member.deliveryUserId().toString(), member.bindingId(), member.alreadyAssigned())).toList(), result.page(), result.pageSize(), result.totalItems()));
+                result.items().stream().map(member -> converter.audienceMember(member, displays.get(member.subject().key()))).toList(),
+                result.page(), result.pageSize(), result.totalItems()));
     }
 
     @PostMapping("/v1/admin/learning-tasks/{taskId}/assignments")

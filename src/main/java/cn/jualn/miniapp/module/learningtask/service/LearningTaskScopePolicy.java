@@ -248,6 +248,12 @@ public class LearningTaskScopePolicy {
         return recipientCeilings(actor, taskTarget(task), "learning-task:read");
     }
 
+    public List<Target> previewRecipientCeilings(long actor, long task) {
+        begin(actor);
+        requireTask(actor, Action.PREVIEW, task);
+        return optionCeilings(actor, taskTarget(task), draftOptions(task));
+    }
+
     // Options are a search of known candidates, not an expansion of the entire roster.
     public List<Target> optionCeilings(long actor, Target target, boolean draft) {
         var result = new ArrayList<>(recipientCeilings(actor, target, "learning-task:assign"));

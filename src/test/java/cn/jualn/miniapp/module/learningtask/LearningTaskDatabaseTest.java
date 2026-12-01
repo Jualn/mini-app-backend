@@ -125,7 +125,7 @@ class LearningTaskDatabaseTest {
         var rules=new Requirements(false,0,1,1,List.of(FileKind.VIDEO));var current=ready(rules,true);
         var ids=new cn.jualn.miniapp.module.learningtask.converter.LearningTaskDraftConverter();
         var converter=new cn.jualn.miniapp.module.learningtask.converter.LearningTaskSliceConverter(ids);
-        var queries=new cn.jualn.miniapp.module.learningtask.service.LearningTaskSliceQueries(service,provider,context.getBean(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskSliceMapper.class),context.getBean(LearningTaskLedgerMapper.class),converter,clock);
+        var queries=new cn.jualn.miniapp.module.learningtask.service.LearningTaskSliceQueries(service,provider,context.getBean(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskSliceMapper.class),context.getBean(LearningTaskLedgerMapper.class),converter,org.mockito.Mockito.mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskRecipientDisplays.class),clock);
         var files=new cn.jualn.miniapp.module.learningtask.service.LearningTaskFiles(service,queries,provider,media,org.mockito.Mockito.mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskAuthorizationPolicy.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskScopePolicy.class),context.getBean(DataSourceTransactionManager.class));
         var errors=new cn.jualn.miniapp.common.exception.GlobalExceptionHandler();
         var wireJson=new cn.jualn.miniapp.config.JacksonConfig().objectMapper(new org.springframework.http.converter.json.Jackson2ObjectMapperBuilder());

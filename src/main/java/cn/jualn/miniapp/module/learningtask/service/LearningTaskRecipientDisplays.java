@@ -1,0 +1,100 @@
+package cn.jualn.miniapp.module.learningtask.service;
+
+import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
+import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Subject;
+import cn.jualn.miniapp.module.learningtask.service.LearningTaskRecipientOptions.Display;
+import cn.jualn.miniapp.module.learningtask.service.LearningTaskRecipientOptions.Organization;
+import cn.jualn.miniapp.module.learningtask.service.LearningTaskRecipientOptions.Stage;
+import cn.jualn.miniapp.module.person.service.access.LearningRecipientReader;
+import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
+import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Current, operation-scoped recipient summaries for assignment and preview reads. */
+@Service
+@RequiredArgsConstructor
+@Transactional(isolation = Isolation.REPEATABLE_READ)
+public class LearningTaskRecipientDisplays {
+    private final LearningTaskScopePolicy scopes;
+    private final PersonBusinessScopes persons;
+    private final PersonCatalog catalog;
+    private final LearningRecipientReader names;
+
+    public Map<String, Display> assignments(long actor, long task, List<Subject> subjects) {
+        return read(subjects, scopes.selectedRecipientCeilings(actor, task), false);
+    }
+
+    public Map<String, Display> previews(long actor, long task, List<Subject> subjects) {
+        return read(subjects, scopes.previewRecipientCeilings(actor, task), true);
+    }
+
+    private Map<String, Display> read(List<Subject> subjects, List<Target> ceilings, boolean preview) {
+        var disclosed = subjects.stream().distinct()
+                .filter(subject -> preview
+                        ? scopes.optionCovered(subject.type(), id(subject), ceilings)
+                        : scopes.selectedRecipientCovered(subject, ceilings))
+                .toList();
+        var personNames = names(false, disclosed);
+        var accountNames = names(true, disclosed);
+        boolean platform = ceilings.stream().anyMatch(target -> "PLATFORM".equals(target.type()));
+        var visibleOrganizations = ceilings.stream().filter(target -> "ORGANIZATION".equals(target.type()))
+                .map(Target::organizationId).distinct().sorted().toList();
+        var result = new LinkedHashMap<String, Display>();
+        for (var subject : disclosed) {
+            var name = "PERSON".equals(subject.type())
+                    ? personNames.get(subject.personId()) : accountNames.get(subject.userId());
+            if (name == null || !displayable(name.name(), 120)) continue;
+            var organizations = new ArrayList<Organization>();
+            Stage stage = null;
+            if (name.personId() != null) {
+                if (platform || !visibleOrganizations.isEmpty()) {
+                    var positive = persons.positiveOrganizations(name.personId(), persons.now());
+                    for (String organization : positive) {
+                        if ((platform || visibleOrganizations.contains(organization)) && organizations.size() < 100) {
+                            organizations.add(new Organization(organization, persons.organizationName(organization)));
+                        }
+                    }
+                }
+                String stageId = persons.developmentStageForDisplay(name.personId(), persons.now());
+                stage = catalog.value().stages().stream()
+                        .filter(candidate -> candidate.stageId().equals(stageId) && catalog.confirmed(candidate.stageId()))
+                        .map(candidate -> new Stage(candidate.stageId(), candidate.displayName()))
+                        .findFirst().orElse(null);
+            }
+            String disambiguation = displayable(name.disambiguation(), 200) ? name.disambiguation() : null;
+            result.put(subject.key(), new Display(name.name(), List.copyOf(organizations), stage, disambiguation));
+        }
+        return Map.copyOf(result);
+    }
+
+    private Map<String, LearningRecipientReader.Item> names(boolean account, List<Subject> subjects) {
+        var ids = subjects.stream()
+                .filter(subject -> account ? subject.userId() != null : subject.personId() != null)
+                .map(subject -> account ? subject.userId() : subject.personId())
+                .distinct().toList();
+        var result = new LinkedHashMap<String, LearningRecipientReader.Item>();
+        for (int start = 0; start < ids.size(); start += 50) {
+            var batch = ids.subList(start, Math.min(start + 50, ids.size()));
+            result.putAll(names.selectedNames(account, batch).stream()
+                    .collect(Collectors.toMap(LearningRecipientReader.Item::id, Function.identity())));
+        }
+        return result;
+    }
+
+    private String id(Subject subject) {
+        return "PERSON".equals(subject.type()) ? subject.personId() : subject.userId();
+    }
+
+    private static boolean displayable(String value, int maximum) {
+        return value != null && !value.isBlank() && value.codePointCount(0, value.length()) <= maximum;
+    }
+}

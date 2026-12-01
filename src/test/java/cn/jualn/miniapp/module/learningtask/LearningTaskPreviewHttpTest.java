@@ -23,7 +23,8 @@ class LearningTaskPreviewHttpTest {
         when(service.preview(eq(1L),any(LearningTaskBO.PreviewRequest.class),anyString(),anyString())).thenReturn(result);
         when(service.preview(1L,7L)).thenReturn(result);
         var mvc=MockMvcBuilders.standaloneSetup(new LearningTaskSliceController(service,mock(LearningTaskSliceQueries.class),
-                mock(LearningTaskProviders.class),new LearningTaskDraftConverter(),new LearningTaskSliceConverter(new LearningTaskDraftConverter()))).build();
+                mock(LearningTaskProviders.class),new LearningTaskDraftConverter(),new LearningTaskSliceConverter(new LearningTaskDraftConverter()),
+                mock(LearningTaskRecipientDisplays.class))).build();
         for(int attempt=0;attempt<2;attempt++) {
             mvc.perform(post("/v1/admin/learning-tasks/1/audience-previews").contentType("application/json").accept("application/json")
                     .header("If-Match","\"learning-task-1-v2\"").header("Idempotency-Key","same-request")
