@@ -41,65 +41,54 @@ class AsyncInfrastructureIntegrationTest {
     @Test
     @EnabledIfSystemProperty(named = "mysql.it", matches = "true")
     void mysqlMigrationTransactionsClaimsAndPlansUseRealEngine() throws Exception {
-        String host = System.getProperty("mysql.it.host", "127.0.0.1");
-        int port = Integer.parseInt(System.getProperty("mysql.it.port", "3306"));
-        String user = System.getProperty("mysql.it.user", "root");
-        String password = System.getProperty("mysql.it.password", "");
-        String schema = "jualn_async_it_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
-        String serverUrl = "jdbc:mysql://" + host + ":" + port
-                + "/?sslMode=DISABLED&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai";
-        String schemaUrl = "jdbc:mysql://" + host + ":" + port + "/" + schema
-                + "?sslMode=DISABLED&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai";
-        try (Connection server = DriverManager.getConnection(serverUrl, user, password)) {
-            server.createStatement().execute("CREATE DATABASE `" + schema + "`");
-            try (Connection connection = DriverManager.getConnection(schemaUrl, user, password)) {
-                connection.createStatement().execute("CREATE TABLE notification (id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, user_id BIGINT UNSIGNED NOT NULL, type TINYINT NOT NULL, title VARCHAR(128) NOT NULL, content VARCHAR(512) NOT NULL, target_type TINYINT NULL, target_id BIGINT UNSIGNED NULL, sender_id BIGINT UNSIGNED NULL, is_read TINYINT NOT NULL DEFAULT 0, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB");
-                connection.createStatement().execute("CREATE TABLE notify_plan (id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, source_type TINYINT NOT NULL, source_id BIGINT UNSIGNED NULL, notify_type TINYINT NOT NULL, title VARCHAR(128) NOT NULL, content VARCHAR(512) NOT NULL, scope TINYINT NOT NULL DEFAULT 0, scene VARCHAR(64) NULL, send_at DATETIME NOT NULL, status TINYINT NOT NULL, created_by BIGINT UNSIGNED NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB");
-                connection.createStatement().execute("INSERT INTO notify_plan(source_type,source_id,notify_type,title,content,scope,send_at,status) VALUES (1,10,4,'t','c',0,NOW(),0),(1,10,4,'t','c',0,NOW(),1)");
-                applySql(connection, Path.of("src/main/resources/db/migration/V17__add_async_processing_foundation.sql"));
-                applySql(connection, Path.of("src/main/resources/db/migration/V18__backfill_pending_notification_jobs.sql"));
-                applySql(connection, Path.of("src/main/resources/db/migration/V19__add_async_dead_message_evidence.sql"));
-                applySql(connection, Path.of("src/main/resources/db/migration/V20__expand_reminder_notification_delivery.sql"));
-                assertEquals(1, scalar(connection,
-                        "SELECT COUNT(*) FROM async_job WHERE job_type='notification.plan.fanout' AND dedupe_key='plan:1:fanout'"));
-                seedForPlans(connection);
+        var source = cn.jualn.miniapp.support.ProjectTestResources.database();
+        try (Connection connection = source.getConnection()) {
+            var forbidden = assertThrows(java.sql.SQLException.class, () -> connection.createStatement()
+                    .executeQuery("SELECT 1 FROM jualncampus.user_profile LIMIT 0"));
+            org.junit.jupiter.api.Assertions.assertTrue(forbidden.getErrorCode() == 1142 || forbidden.getErrorCode() == 1044,
+                    "The fixture account must be denied access to the shared application schema");
+            String schemaUrl = connection.getMetaData().getURL();
+            String user = System.getenv("JUALN_TEST_DB_USER"), password = System.getenv("JUALN_TEST_DB_PASSWORD");
+            connection.createStatement().execute("CREATE TABLE notification (id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, user_id BIGINT UNSIGNED NOT NULL, type TINYINT NOT NULL, title VARCHAR(128) NOT NULL, content VARCHAR(512) NOT NULL, target_type TINYINT NULL, target_id BIGINT UNSIGNED NULL, sender_id BIGINT UNSIGNED NULL, is_read TINYINT NOT NULL DEFAULT 0, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB");
+            connection.createStatement().execute("CREATE TABLE notify_plan (id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, source_type TINYINT NOT NULL, source_id BIGINT UNSIGNED NULL, notify_type TINYINT NOT NULL, title VARCHAR(128) NOT NULL, content VARCHAR(512) NOT NULL, scope TINYINT NOT NULL DEFAULT 0, scene VARCHAR(64) NULL, send_at DATETIME NOT NULL, status TINYINT NOT NULL, created_by BIGINT UNSIGNED NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB");
+            connection.createStatement().execute("INSERT INTO notify_plan(source_type,source_id,notify_type,title,content,scope,send_at,status) VALUES (1,10,4,'t','c',0,NOW(),0),(1,10,4,'t','c',0,NOW(),1)");
+            applySql(connection, Path.of("src/main/resources/db/migration/V17__add_async_processing_foundation.sql"));
+            applySql(connection, Path.of("src/main/resources/db/migration/V18__backfill_pending_notification_jobs.sql"));
+            applySql(connection, Path.of("src/main/resources/db/migration/V19__add_async_dead_message_evidence.sql"));
+            applySql(connection, Path.of("src/main/resources/db/migration/V20__expand_reminder_notification_delivery.sql"));
+            assertEquals(1, scalar(connection,
+                    "SELECT COUNT(*) FROM async_job WHERE job_type='notification.plan.fanout' AND dedupe_key='plan:1:fanout'"));
+            seedForPlans(connection);
 
-                assertEquals("idx_outbox_due", explainKey(connection,
-                        "SELECT * FROM outbox_event WHERE status='PENDING' AND next_attempt_at <= NOW(3) AND (lease_until IS NULL OR lease_until < NOW(3)) ORDER BY next_attempt_at,id LIMIT 20 FOR UPDATE SKIP LOCKED"));
-                assertEquals("idx_job_due", explainKey(connection,
-                        "SELECT * FROM async_job WHERE status='PENDING' AND next_run_at <= NOW(3) ORDER BY next_run_at,id LIMIT 2 FOR UPDATE SKIP LOCKED"));
-                assertEquals("idx_job_lease", explainKey(connection,
-                        "SELECT * FROM async_job WHERE status='RUNNING' AND lease_until < NOW(3) ORDER BY lease_until,id LIMIT 20 FOR UPDATE SKIP LOCKED"));
-                assertEquals("idx_job_finished", explainKey(connection,
-                        "SELECT id FROM async_job WHERE status='SUCCEEDED' AND finished_at < NOW(3) ORDER BY finished_at,id LIMIT 200"));
-                connection.createStatement().execute("INSERT INTO async_dead_message(stream_key,group_name,record_id,message_id,topic,error_category,error_detail,delivery_count) VALUES ('jualn:async:events:v1','backend-events-v1','1-0','11111111111111111111111111111111','sample','validation','invalid envelope',1)");
-                assertEquals(1, scalar(connection, "SELECT COUNT(*) FROM async_dead_message WHERE message_id='11111111111111111111111111111111'"));
-                connection.createStatement().execute("INSERT INTO notification(user_id,type,title,content,is_read,source_key,content_schema_version,content_payload) VALUES (1,4,'t','c',0,'it:notification',1,JSON_OBJECT('subjectTitle','t'))");
-                connection.createStatement().execute("INSERT INTO notification_delivery(notification_id,channel,status) VALUES (LAST_INSERT_ID(),'WECHAT_OFFICIAL_ACCOUNT','PENDING')");
-                assertThrows(java.sql.SQLIntegrityConstraintViolationException.class, () -> connection.createStatement().execute(
-                        "INSERT INTO notification_delivery(notification_id,channel,status) SELECT notification_id,channel,status FROM notification_delivery LIMIT 1"));
-                verifyDeadNotificationDeliveryRepairUsesBoundedCandidates(connection);
+            assertEquals("idx_outbox_due", explainKey(connection,
+                    "SELECT * FROM outbox_event WHERE status='PENDING' AND next_attempt_at <= NOW(3) AND (lease_until IS NULL OR lease_until < NOW(3)) ORDER BY next_attempt_at,id LIMIT 20 FOR UPDATE SKIP LOCKED"));
+            assertEquals("idx_job_due", explainKey(connection,
+                    "SELECT * FROM async_job WHERE status='PENDING' AND next_run_at <= NOW(3) ORDER BY next_run_at,id LIMIT 2 FOR UPDATE SKIP LOCKED"));
+            assertEquals("idx_job_lease", explainKey(connection,
+                    "SELECT * FROM async_job WHERE status='RUNNING' AND lease_until < NOW(3) ORDER BY lease_until,id LIMIT 20 FOR UPDATE SKIP LOCKED"));
+            assertEquals("idx_job_finished", explainKey(connection,
+                    "SELECT id FROM async_job WHERE status='SUCCEEDED' AND finished_at < NOW(3) ORDER BY finished_at,id LIMIT 200"));
+            connection.createStatement().execute("INSERT INTO async_dead_message(stream_key,group_name,record_id,message_id,topic,error_category,error_detail,delivery_count) VALUES ('jualn:async:events:v1','backend-events-v1','1-0','11111111111111111111111111111111','sample','validation','invalid envelope',1)");
+            assertEquals(1, scalar(connection, "SELECT COUNT(*) FROM async_dead_message WHERE message_id='11111111111111111111111111111111'"));
+            connection.createStatement().execute("INSERT INTO notification(user_id,type,title,content,is_read,source_key,content_schema_version,content_payload) VALUES (1,4,'t','c',0,'it:notification',1,JSON_OBJECT('subjectTitle','t'))");
+            connection.createStatement().execute("INSERT INTO notification_delivery(notification_id,channel,status) VALUES (LAST_INSERT_ID(),'WECHAT_OFFICIAL_ACCOUNT','PENDING')");
+            assertThrows(java.sql.SQLIntegrityConstraintViolationException.class, () -> connection.createStatement().execute(
+                    "INSERT INTO notification_delivery(notification_id,channel,status) SELECT notification_id,channel,status FROM notification_delivery LIMIT 1"));
+            verifyDeadNotificationDeliveryRepairUsesBoundedCandidates(connection);
 
-                verifyRollbackKeepsBusinessAndOutboxAtomic(connection);
-                verifyExpiredJobLeaseRecoversAndStaleOwnerCannotComplete(connection);
-                verifyDuplicateConsumptionCannotRepeatEffect(connection);
-            }
+            verifyRollbackKeepsBusinessAndOutboxAtomic(connection);
+            verifyExpiredJobLeaseRecoversAndStaleOwnerCannotComplete(connection);
+            verifyDuplicateConsumptionCannotRepeatEffect(connection);
             verifySkipLockedClaimsDifferentRows(schemaUrl, user, password);
-        } finally {
-            try (Connection server = DriverManager.getConnection(serverUrl, user, password)) {
-                server.createStatement().execute("DROP DATABASE IF EXISTS `" + schema + "`");
-            }
         }
     }
 
     @Test
     @EnabledIfSystemProperty(named = "redis.it", matches = "true")
     void redisConsumerGroupPendingClaimAndAckUseRealServer() {
-        String key = "jualn:async:it:" + UUID.randomUUID().toString().replace("-", "");
+        String key = cn.jualn.miniapp.support.ProjectTestResources.redisKeyPrefix() + UUID.randomUUID().toString().replace("-", "");
         String group = "it-group";
-        LettuceConnectionFactory factory = new LettuceConnectionFactory("127.0.0.1", 6379);
-        factory.afterPropertiesSet();
-        factory.start();
+        LettuceConnectionFactory factory = cn.jualn.miniapp.support.ProjectTestResources.redis();
         RedisTemplate<String, Object> redis = new RedisTemplate<>();
         redis.setConnectionFactory(factory);
         redis.setKeySerializer(StringRedisSerializer.UTF_8);
@@ -107,6 +96,8 @@ class AsyncInfrastructureIntegrationTest {
         redis.setHashValueSerializer(StringRedisSerializer.UTF_8);
         redis.afterPropertiesSet();
         try {
+            assertThrows(org.springframework.dao.DataAccessException.class,
+                    () -> redis.opsForValue().get("__outside_test_acl"));
             redis.opsForStream().createGroup(key, ReadOffset.from("0-0"), group);
             assertThrows(RuntimeException.class,
                     () -> redis.opsForStream().createGroup(key, ReadOffset.from("0-0"), group));

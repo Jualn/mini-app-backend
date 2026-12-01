@@ -57,8 +57,7 @@ class AdminQrLoginRedisTest {
         Assumptions.assumeTrue(supplied != null, "Disposable Redis port required");
         int port = Integer.parseInt(supplied);
         assertTrue(port >= 1024 && port <= 65535);
-        factory = new LettuceConnectionFactory("127.0.0.1", port);
-        factory.afterPropertiesSet(); factory.start();
+        factory = cn.jualn.miniapp.support.ProjectTestResources.redis();
         redis = new StringRedisTemplate(factory);
         oldDao = SaManager.getSaTokenDao(); oldConfig = SaManager.getConfig();
         oldJson = SaManager.getSaJsonTemplate();
@@ -342,8 +341,7 @@ class AdminQrLoginRedisTest {
     }
 
     @Test void disposableRedisRestartRetainsConsumedResultAndActivation() throws Exception {
-        String container = System.getProperty("admin.qr.test.container");
-        Assumptions.assumeTrue("jualn-admin-qr-v2-test".equals(container), "Explicit disposable container required");
+        String container = cn.jualn.miniapp.support.ProjectTestResources.exclusiveRedisContainer();
         long subject = subjects.incrementAndGet(); Fixture f = confirmed(subject);
         var original = service.consumeSession(f.id(), f.secret(), "synthetic-redis-restart");
         Process restart = new ProcessBuilder("docker", "restart", container).redirectOutput(ProcessBuilder.Redirect.DISCARD)
@@ -351,8 +349,8 @@ class AdminQrLoginRedisTest {
         try { assertTrue(restart.waitFor(25, TimeUnit.SECONDS)); assertEquals(0, restart.exitValue()); }
         finally { if (restart.isAlive()) restart.destroyForcibly(); }
         factory.destroy();
-        factory = new LettuceConnectionFactory("127.0.0.1", Integer.parseInt(System.getProperty("admin.qr.test.port")));
-        factory.afterPropertiesSet(); factory.start(); redis = new StringRedisTemplate(factory);
+        factory = cn.jualn.miniapp.support.ProjectTestResources.redis();
+        redis = new StringRedisTemplate(factory);
         var dao = new SaTokenDaoForRedisTemplate(); dao.init(factory); SaManager.setSaTokenDao(dao);
         store = new AdminQrLoginStore(redis, registry);
         tokens = new AdminTokenService(users, mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), new AdminAuthStore(redis),
@@ -457,8 +455,7 @@ class AdminQrLoginRedisTest {
     /** Child dies without shutdown hooks, between real Redis/Sa-Token effects and acknowledgement. */
     public static class CrashProcess {
         public static void main(String[] args) {
-            LettuceConnectionFactory connection = new LettuceConnectionFactory("127.0.0.1", Integer.parseInt(args[0]));
-            connection.afterPropertiesSet(); connection.start();
+            LettuceConnectionFactory connection = cn.jualn.miniapp.support.ProjectTestResources.redis();
             StringRedisTemplate redis = new StringRedisTemplate(connection);
             SaTokenDaoForRedisTemplate dao = new SaTokenDaoForRedisTemplate() {
                 @Override public void set(String key, String value, long timeout) {

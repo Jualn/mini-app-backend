@@ -98,7 +98,7 @@ Linux/CI 等价入口：
 | 资源生命周期 | 目标身份、隔离/重置能力、创建者、可保留或清理的范围 | 复用合格专用服务；测试数据按测试契约隔离 |
 
 - **现有本地测试数据库并不天然授权自动化使用。** 先核对它是任务获准使用的专用测试实例、实际 loopback 端口/身份、schema 所有权和与其他测试的冲突。不得选业务库/生产库；不得以 `test` 命名或 root/空密码作为安全证明。
-- 普通 Mapper/事务/迁移验证若用例允许，**复用专用 MySQL 服务，创建本次独占的全新 schema**。新的 schema 不等于新 MySQL 服务器或新 Docker 容器。要求固定 schema 不存在、完整迁移、实例 UUID、独占实例或一次性数据库的专项，按其当前真实前提执行；未经修改并验证测试夹具，不放宽为复用脏库。
+- 普通自动化回归若用例允许，**优先复用独立 TEST 实例中已迁移且可可靠隔离/重置数据的结构**，先校验迁移状态，避免重复全量迁移。空库迁移、历史重放、实例故障及重启恢复按需创建临时专项资源。需要新 schema 时复用合格专用服务；新 schema 不等于新服务器或新容器。要求固定 schema 不存在、完整迁移、实例 UUID、独占实例或一次性数据库的专项，按其当前真实前提执行；未经修改并验证测试夹具，不放宽为复用脏库。
 - Redis 用专用测试实例；只有现有测试明确支持隔离的 DB/key namespace、可靠重置和并发安全时才复用测试状态。涉及 flush、AOF 重启、pause、配置变更、实例级故障注入时须有独占、可销毁、明确归属的实例；不对共享/业务 Redis 做实例级操作。
 - **按任务/资源所有权，而不是按聊天创建环境**。常驻测试 MySQL/Redis 服务可保留给后续任务；本次临时 schema/容器应记录创建者、用途、目标和清理边界，成功后先保留需要的证据，再在**已授权且测试契约允许**时清理本次拥有的资源。不要自动 DROP 现存库，也不要停止或删除非本次创建的实例。失败或 Unknown Outcome 先保留现场与报告，不为求干净不断新建容器；排查后再决定受控清理。
 - 默认使用已有 Maven Wrapper、Surefire 报告和已登记的 validator；不要为每项需求新建 `validate-xxx` 或环境脚本。只有已证明反复高成本、现有工具无法覆盖且具稳定复用价值时，才考虑统一的轻量环境准备/清理机制。首次失败只读取相关报告、真实运行目标和前提错误，定点修复后优先复测；无关失败与环境阻断按 Backend §9.13 区分。
@@ -108,13 +108,31 @@ Linux/CI 等价入口：
 
 本地依赖由 [Operations 环境管理](../../operations/environments/local/README.md) 编排。Backend 的 `tools/local-dev.ps1` 兼容转发，默认 DEV，支持 `-Environment Test` 和 `-Environment Special -Instance <名称>`。Start 仅启动依赖。Info 与 Validate 用于读取状态与校验。Prepare、Migrate 和 Baseline 有数据库写入，按[数据库说明](../src/main/resources/db/README.md#本地开发容器管理)核对目标及前提。
 
+### 自动管理测试资源
+
+已接入的真实机制套件使用统一入口；无需手填端口、root密码、UUID或手动建容器：
+
+```powershell
+.\tools\test.ps1 -Suite AdminAudit
+.\tools\test.ps1 -Suite Async
+.\tools\test.ps1 -Suite AdminQr -TestSelector 'AdminQrLoginRedisTest#disposableRedisRestartRetainsConsumedResultAndActivation'
+```
+
+AdminAudit 复用 TEST 中专属的 `campus_audit_test_auth1`，Flyway 只执行待应用迁移并校验。Async 复用 TEST 实例，每次使用临时 schema 及随机 Stream Key。AdminQr 的重启和进程崩溃测试使用独占 Special。三者在 Java 端验证实例身份和专用凭据。Async Redis 账号只能访问夹具的 key。
+
+整个测试持有环境租约，其他管理入口不得同时迁移、停库或删除；同环境测试串行，编译产物也串行使用。入口只停止本次按需启动的服务，保留原已运行服务及TEST卷。临时Schema/账号和独占Special默认在成功或失败后清理，先保存本次日志、XML与结果摘要到`%LOCALAPPDATA%\JualnCampus\logs\test-runs\<runId>\`。显式`-KeepFailedResources`仅在失败时保留现场，但仍停止本次启动的服务；Schema、Special实例及后续清理目标见该runId的resources.json。不要对常规TEST执行down -v。
+
+强制结束PowerShell进程/宿主机断电不能保证finally执行；此时按资源摘要核对实际进程、实例及归属后恢复/清理，不能凭超时自动删除。其他旧专项尚未接入此入口，继续遵守各自严格前提，不因TEST存在而把旧连接改到DEV或忽略权限错误。纯单元测试继续用Wrapper/Surefire，不准备基础设施。
+
+显式保留的Async临时Schema通过Operations的`./scripts/local/test-session.ps1 -Suite Async -CleanupRunId <runId>`按原记录清理，入口重新校验实际实例，不提供批量删库。Special保留现场使用原环境管理Remove命令及匹配实例确认。详细恢复边界由[Operations环境说明](../../Operations/environments/local/README.md#自动化测试的使用与收尾)维护。
+
 [CI/CD](../.github/workflows/backend-ci-cd.yml) 当前构建命令是：
 
 ```bash
-./mvnw -B -ntp clean package -Dmaven.test.skip=true
+./mvnw -B -ntp clean verify -Dauthorization.test.jdbcUrl=jdbc:mysql://127.0.0.1:<owned-port> -Dauthorization.test.serverUuid=<owned-uuid>
 ```
 
-它跳过测试编译和执行，不能把任务名 Build & Test 当成测试通过证据。
+该命令包含编译和测试。Authorization V1 需要配置独占测试数据库凭据。
 CI 另有临时 MySQL 上的 Flyway migrate/validate；具体参数以 workflow 为执行表示，规则见 [数据库说明](../src/main/resources/db/README.md)。
 
 ## 业务专项使用说明
@@ -541,13 +559,13 @@ Docker 脚本需要 Windows PowerShell/PowerShell、Docker Engine、Compose 2.24
 
 ## 管理业务查询与审计定向验证
 
-`AdminBusinessContractDatabaseTest` 需要任务专属 MySQL 实例及 `admin_business_test_<suffix>` 新 schema，显式核对 server UUID；该夹具仅使用本机 loopback、独占实例内的 root/空密码测试身份，禁止指向开发业务库或共享服务。执行完整 Flyway migrate/validate，并使用真实 MyBatis/Spring 事务、ROOT 合成适配与 MockMvc 验证审计、分页/撤权、答疑节点和固定提交姓名来源。
+`AdminBusinessContractDatabaseTest`通过受管AdminAudit套件复用TEST实例的专属Schema。资源管理器登记Schema归属、核对实例UUID，并提供仅该Schema的账号；Java再次验证实际连接，禁止root/空密码和DEV回退。使用真实MyBatis/Spring事务、ROOT合成适配与MockMvc验证审计、分页/撤权、答疑节点和固定提交姓名来源。
 
 ```powershell
-.\mvnw.cmd -B -ntp '-Dtest=AdminBusinessContractDatabaseTest,AdminContentOwnerScopeTest,ContentSafetyAuthorizationTest,AdminReviewAuthorizationTest,LearningTaskAuthorizationPolicyTest,LearningTaskSubmitterSummaryTest' '-Dadmin.business.test.jdbcUrl=jdbc:mysql://127.0.0.1:<owned-port>/admin_business_test_<suffix>' '-Dadmin.business.test.serverUuid=<verified-uuid>' test
+.\tools\test.ps1 -Suite AdminAudit
 ```
 
-默认要求 schema 不存在；仅排查本次测试已创建并保留的 schema 时可显式使用 `-Dadmin.business.test.reuseSchema=true`，不得借此复用他人的数据。夹具只重置自己约定的合成记录，不 DROP schema；保留报告后按实例所有权停止测试服务。真实登录、其他 owner 的全部命令、前端联调和生产迁移不由该测试证明。扩大到既有 RBAC/业务专项时仍遵守其各自实例与 schema 前提。
+Schema首次创建时完整迁移，后续只增量迁移/validate。夹具串行重置自己约定的合成记录，保留结构和迁移历史，不DROP Schema。相关纯授权测试另按Surefire选择器执行。真实登录、其他owner的全部命令、前端联调和生产迁移不由该测试证明；既有其他RBAC/业务专项仍遵守各自实例与Schema前提。
 
 ## Security foundation focused validation
 
