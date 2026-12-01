@@ -42,11 +42,17 @@ sa-token:
 
 spring:
   flyway:
-    # Local migrations are explicitly run by tools/local-dev.ps1, outside application startup.
+    # Project Operations runs the existing one-shot Flyway container explicitly.
     enabled: false
   datasource:
     username: ${MYSQL_USER}
     password: ${MYSQL_PASSWORD}
+    url: jdbc:mysql://${DEV_MYSQL_HOST:127.0.0.1}:${DEV_MYSQL_PORT:13306}/${DEV_MYSQL_DATABASE:jualncampus}?sslMode=DISABLED&allowPublicKeyRetrieval=true&connectionTimeZone=%2B08:00&forceConnectionTimeZoneToSession=true
+  data:
+    redis:
+      host: ${DEV_REDIS_HOST:127.0.0.1}
+      port: ${DEV_REDIS_PORT:16379}
+      password: ${REDIS_PASSWORD:}
 
 springdoc:
   api-docs:
@@ -61,16 +67,17 @@ knife4j:
     language: zh_cn
 
 server:
-  address: 0.0.0.0
-  port: 8443
+  address: ${DEV_SERVER_ADDRESS:127.0.0.1}
+  port: ${DEV_SERVER_PORT:8080}
   ssl:
+    enabled: ${DEV_SERVER_SSL_ENABLED:false}
     key-store: file:ssl/test.jualn.cn.pfx
     key-store-password: ${SSL_KEY_STORE_PASSWORD}
     key-store-type: PKCS12
 
-# 当开发有启用 https 时，留一个8080 的 HTTP 端口，方便本地调试和测试，部署到生产环境时可以关闭这个端口
+# DEV defaults to loopback HTTP; the project Caddy owns public development TLS.
 http:
-  port: 8080
+  port: ${DEV_HTTP_PORT:8080}
 
 deep-seek:
   api-key: ${DEEP_SEEK_API_KEY}

@@ -320,29 +320,26 @@ V30 不从历史 URL 或目录数字伪造上传归属，也不批量认定 COS 
 
 ## 本地开发容器管理
 
-本地入口为仓库根目录的 `compose.local.yaml` 和 `tools/local-dev.ps1`。MySQL 继续使用 Windows 本机 `localhost:3306/jualncampus`，不搬库、不创建替代 MySQL；Flyway 容器通过 Docker Desktop 的 `host.docker.internal` 连接该本地库，固定 CLI 镜像与迁移只读挂载，使用 `.env.dev` 的 `MYSQL_USER` / `MYSQL_PASSWORD`。容器只接收这两个必要凭据，不加载其他微信 / COS 等秘密。开发 profile 关闭应用内 Flyway，迁移不随 Java 服务启动。
+项目级 DEV、自动化 TEST 和临时专项资源统一由 [Operations 开发与测试环境](../../../../../operations/environments/local/README.md) 编排。MySQL 8.4.13、Redis 7.4 系列分别使用独立实例、连接身份和卷；DEV 为127.0.0.1:13306/16379，TEST为23306/26379。DEV已迁入原项目数据，原Windows数据库及其他项目保留。应用关闭Spring启动时自动Flyway；基础设施Start不再自动迁移。
 
-脚本复用已有 `redis` 容器及其原数据卷，保留原配置；不把它强行纳入 Compose，也不删除或替换。默认 Start 先启动并 PING Redis，再运行 Flyway `migrate info`，执行成功返回 0，失败返回非零并保留控制台输出。Flyway 是一次性任务，Docker Desktop 中 `jualncampus-flyway` 显示 `Exited (0)` 是正常完成；Redis 才是常驻进程。后续每次 Start 会重建这个已结束的 Flyway 容器并读取最新迁移文件，输出保存在 `target/local-dev/flyway-*.log`，不依赖容器旧日志。不要只在 Docker Desktop 中启动上一次 Info/Validate 容器来代替 Start。
+`tools/local-dev.ps1` 保留为兼容转发入口。使用 `-Environment Dev|Test|Special` 选择目标，Special必须带`-Instance`。`-Action Start/Stop/Status/Logs/Health` 管服务；`Info/Validate`通过既有Flyway13.4.0容器查询/校验；`Prepare/Migrate`显式执行迁移。迁移SQL仍唯一维护于本仓库`db/migration/`，Operations只读挂载，无副本。旧Backend Compose已收敛到Operations，不再维护第二套目标。
 
 ```powershell
-# 在启动 IDEA 中的后端前执行；也可以从其他目录用脚本绝对路径调用。
-.\tools\local-dev.ps1
-.\tools\local-dev.ps1 -Action Status
+.\tools\local-dev.ps1 -Action Start
+.\tools\local-dev.ps1 -Environment Test -Action Prepare
+.\tools\local-dev.ps1 -Environment Test -Action Validate
 .\tools\local-dev.ps1 -Action Info
 .\tools\local-dev.ps1 -Action Migrate
-.\tools\local-dev.ps1 -Action Validate
-.\tools\local-dev.ps1 -Action Logs
-.\tools\local-dev.ps1 -Action Stop
-# 可单独控制，不停止或重启 Windows MySQL、IDEA 后端，也不删除数据卷。
 .\tools\local-dev.ps1 -Action Start -Service Redis
-.\tools\local-dev.ps1 -Action Start -Service Flyway
 ```
 
-第一次接管旧手动管理的库：先核对真实实例、完整备份、迁移重放结构（列/默认值/索引/外键/CHECK）及必要的数据迁移事实，再用 `-Action Baseline -BaselineVersion <已核实版本>` 显式建立一次基线。基线只声明此前版本已由外部管理，不会补跑它们，也不会创建每份旧 SQL 的执行记录或校验和；之后新增版本才逐条记录。不能从 `info` 的 Pending、当前文件最大版本或表存在推断旧数据迁移已执行。结构漂移应明确分类与保留证据，不借接管批量重写业务数据；未确认的库先停在 Info。
+普通自动化测试优先复用已迁移的专用TEST结构，按用例隔离数据；完整重放、空库升级、实例故障与重启恢复等专项按需创建独占临时资源。现有测试要求全新schema/实例UUID/独占实例时仍必须满足，不能未经改造就改成共享脏库。具体夹具前提见 [commands](../../../../governance/commands.md#测试范围环境选择与资源生命周期)。
 
-空库不做 baseline，直接 Migrate 从 V1 开始。禁止启用自动 baseline；本入口固定 `cleanDisabled=true`，不提供 clean/repair、批量重试或强制中断正在运行的迁移。失败先看日志和 `flyway_schema_history`，MySQL DDL 可能已经提交，不能通过修历史记录掩盖失败。迁移启动前停止相关业务 writer；脚本不自动关闭 IDEA 或后台应用，也不自动执行各版本需要的业务数据 preflight。备份和本次接管核验证据放在被 Git 忽略的 `target/local-dev/`，自行保留需要的恢复文件，不执行 `mvn clean` 丢弃备份。生产继续使用已有受控运维流程，不运行此本地 Compose。
+MySQL健康后才能运行Flyway，Flyway成功且Redis健康后才能启动容器应用；迁移失败不启动新应用。IDEA本机运行由开发者在目标结构准备后启动。Flyway`Exited(0)`是一次性任务完成；历史留在目标MySQL，不依赖旧容器。显式命令按目标串行，禁止clean/自动baseline/盲repair；失败保留现场。首次接管未知非空库必须检查真实结构、历史、备份和数据迁移事实，不能猜版本或套用本机baseline。
 
-此入口只管理已有 Redis 的进程生命周期，不改变其当前持久化配置。退出 Docker Desktop、机器断电与完整持久化保证需按 Redis 自身配置判断；Flyway 迁移历史存储在 MySQL 的 `flyway_schema_history`，不依赖 Flyway 容器生命周期。机制参考 [Flyway Docker](https://documentation.red-gate.com/flyway/reference/usage/flyway-docker) 与 [Baseline](https://documentation.red-gate.com/flyway/reference/commands/baseline)。
+2026-11-28搬迁保留原DEV完整Flyway历史（至V101），126表行数及checksum匹配；TEST另从空库重放V1–V101并validate，不把其中一个环境的证据用于另一个。备份和真实凭据位于仓库外`%LOCALAPPDATA%\JualnCampus\`受限目录；生产继续使用既有受控发布/迁移脚本，CI重放机制不变。
+
+项目级入口保留显式 Baseline -BaselineVersion 接管能力：先核实非空库结构/数据及备份，无Flyway历史时才能执行；当前DEV/TEST已有历史，不应再次Baseline。每次调用日志及退出码保存在仓库外 %LOCALAPPDATA%\JualnCampus\logs\<环境>\，通过兼容入口 -Action Logs -Service Flyway 查看。
 
 迁移新增或机制变化时按 [maintenance-map](../../../../governance/maintenance-map.md) 检查依赖，只更新受影响来源，不重建旧数据库设计文档。
 

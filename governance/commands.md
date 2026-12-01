@@ -106,7 +106,7 @@ Linux/CI 等价入口：
 
 ## CI 与数据库
 
-本地依赖入口为 `.\tools\local-dev.ps1`（默认 Start）；`-Action Status/Info/Validate/Migrate/Logs/Stop` 分别查看进程、数据库版本、校验、迁移、日志和停止。`-Service Redis/Flyway` 支持单独控制；详细命令与首次旧库 baseline 前提见 [数据库说明](../src/main/resources/db/README.md#本地开发容器管理)。Start / Migrate / Baseline 是本地数据库操作（C2），不是只读构建；Info 是只读版本查看。该入口固定本机开发库，不用于生产，不自动基线或 repair，迁移历史留在 MySQL。复用原 Redis 容器和数据卷，Stop 不删除卷，也不停止 Windows MySQL / IDEA 后端。
+本地依赖由 [Operations 环境管理](../../operations/environments/local/README.md) 编排。Backend 的 `tools/local-dev.ps1` 兼容转发，默认 DEV，支持 `-Environment Test` 和 `-Environment Special -Instance <名称>`。Start 仅启动依赖。Info 与 Validate 用于读取状态与校验。Prepare、Migrate 和 Baseline 有数据库写入，按[数据库说明](../src/main/resources/db/README.md#本地开发容器管理)核对目标及前提。
 
 [CI/CD](../.github/workflows/backend-ci-cd.yml) 当前构建命令是：
 
