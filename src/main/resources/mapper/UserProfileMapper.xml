@@ -9,7 +9,7 @@
     </select>
 
     <select id="selectCurrentLoginForShare" resultType="cn.jualn.miniapp.module.user.mapper.UserAuthRow" flushCache="true" useCache="false">
-        SELECT id,role,status,ban_reason,ban_expire_at,last_login_at
+        SELECT id,status,ban_reason,ban_expire_at,last_login_at
         FROM user_profile WHERE id=#{userId} AND deleted_at IS NULL FOR SHARE
     </select>
     <select id="selectCurrentUtcTime" resultType="java.time.LocalDateTime" flushCache="true" useCache="false">
@@ -19,7 +19,7 @@
     <select id="selectProfileForUpdate" resultType="cn.jualn.miniapp.module.user.entity.UserProfile">
         SELECT id, nickname, bio, avatar_url, avatar_object_key, avatar_snapshot_key,
                background_url, background_object_key, background_snapshot_key, gender,
-               role, status, ban_expire_at, created_at, profile_revision
+               status, ban_expire_at, created_at, profile_revision
         FROM user_profile WHERE id = #{userId} AND deleted_at IS NULL FOR UPDATE
     </select>
 

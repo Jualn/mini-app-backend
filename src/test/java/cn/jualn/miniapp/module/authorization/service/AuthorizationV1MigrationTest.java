@@ -1,6 +1,8 @@
 package cn.jualn.miniapp.module.authorization.service;
 
 import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
+import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
+import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.mybatis.spring.SqlSessionFactoryBean;
@@ -75,10 +77,22 @@ class AuthorizationV1MigrationTest {
         var plan=tool.inspect(RbacRootOperations.Action.BOOTSTRAP,"isolated-acceptance",null,201,"fixture-operator","fixture-approval","a".repeat(64));
         tool.dryRun(plan);var receipt=tool.execute(plan);assertEquals(receipt,tool.execute(plan));
         var root=store.mapper.assignments(201).get(0);
-        var factory=new SqlSessionFactoryBean();factory.setDataSource(source(name));
+        var dataSource = source(name);
+        var factory=new SqlSessionFactoryBean();factory.setDataSource(dataSource);
         var config=new org.apache.ibatis.session.Configuration();config.setMapUnderscoreToCamelCase(true);factory.setConfiguration(config);
-        factory.setMapperLocations(new ClassPathResource("mapper/UnifiedMapper.xml"),new ClassPathResource("mapper/PersonBusinessMapper.xml"),new ClassPathResource("mapper/PersonMapper.xml"));
+        factory.setMapperLocations(new ClassPathResource("mapper/UnifiedMapper.xml"),new ClassPathResource("mapper/PersonBusinessMapper.xml"),new ClassPathResource("mapper/PersonMapper.xml"),new ClassPathResource("mapper/UserProfileMapper.xml"));
         var session=new org.mybatis.spring.SqlSessionTemplate(Objects.requireNonNull(factory.getObject()));
+        var users = session.getMapper(UserProfileMapper.class);
+        var loginAccess = new UserCurrentLoginAccess(users);
+        var userWrites = new org.springframework.transaction.support.TransactionTemplate(
+                new org.springframework.jdbc.datasource.DataSourceTransactionManager(dataSource));
+        userWrites.executeWithoutResult(tx -> {
+            loginAccess.require(201L);
+            var profile = users.selectProfileForUpdate(201L);
+            assertNotNull(profile);
+            assertEquals(201L, profile.getId());
+            assertEquals(1, profile.getStatus());
+        });
         var scopes=new cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes(session.getMapper(cn.jualn.miniapp.module.person.mapper.PersonBusinessMapper.class),null,null,null);
         var unified=new UnifiedDutyReader(session.getMapper(cn.jualn.miniapp.module.authorization.mapper.UnifiedMapper.class),store.mapper,new RbacCatalog(),new UnifiedDutyCatalog(new RbacCatalog()),scopes);
         var reader=new RbacAuthorizationReader(store.mapper,new RbacCatalog());org.springframework.test.util.ReflectionTestUtils.setField(reader,"unified",unified);
