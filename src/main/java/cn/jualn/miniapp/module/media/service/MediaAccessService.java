@@ -76,11 +76,24 @@ public class MediaAccessService implements MediaAccess {
     }
 
     @org.springframework.transaction.annotation.Transactional(isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public void authorizeAdminAttachmentRead(Long attachmentId, long actor) {
+        authorizeReusableAttachment(attachmentId, actor, false);
+    }
+
+    @org.springframework.transaction.annotation.Transactional(isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public void authorizeReusableRead(Long attachmentId, long actor) {
+        authorizeReusableAttachment(attachmentId, actor, true);
+    }
+
+    private void authorizeReusableAttachment(Long attachmentId, long actor, boolean recheckBeforeCommit) {
         var readable = queries.getAttachment(attachmentId);
         var currentTargets = queries.listAttachmentTargets(attachmentId);
         if("VIDEO".equals(readable.getKind()) || readable.getObjectKey()!=null && readable.getObjectKey().startsWith("article/retained/") || currentTargets.stream().anyMatch(t->Integer.valueOf(8).equals(t.targetType()))) {
-            articleMediaService.authorizeRead();
+            // The organization policy checks the current Article media:read permission in this transaction.
+            // Attachment reuse in a writer also registers the authorization check for commit.
+            if (recheckBeforeCommit) {
+                articleMediaService.authorizeRead();
+            }
             var allowed=mediaAttachmentMapper.readableArticleMedia(List.of(attachmentId),actor,true,articleOrganizations.mediaOrganizations());
             if(!allowed.contains(attachmentId)) throw new BusinessException(ResultCode.MEDIA_ATTACHMENT_NOT_FOUND);
             return;
