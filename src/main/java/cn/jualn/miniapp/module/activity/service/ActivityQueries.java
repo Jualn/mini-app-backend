@@ -106,6 +106,8 @@ public class ActivityQueries {
 
     /** Canonical detail read with current visibility, content and participation facts. */
     public ActivityDetailBO getActivityResource(Long id) {
+        var display = cn.jualn.miniapp.web.PublicDisplay.current();
+        if (display != null && !display.activityIds().contains(id)) throw cn.jualn.miniapp.web.PublicDisplay.notFound();
         Activity activity = getVisibleActivityOrThrow(id);
         ActivityDetailBO result = activityConverter.toDetailBO(activity);
         result.setAttachmentItems(mediaQueries.listAttachments(TargetType.ACTIVITY, id));
@@ -129,6 +131,11 @@ public class ActivityQueries {
     }
 
     public ActivityResourcePageBO pageActivityResources(ActivityPageBO query) {
+        var display = cn.jualn.miniapp.web.PublicDisplay.current();
+        if (display != null) {
+            query.setDisplayIds(display.activityIds());
+            if (query.getAudienceFilter() == null) query.setCampusAudienceOnly(false);
+        }
         query.setAudienceUserId(UserContext.getUserId());
         query.setLastId(ActivityPublicCursorCodec.decode(query));
         PageResult<ActivityListBO> page = pageActivityList(query);
@@ -204,6 +211,10 @@ public class ActivityQueries {
     }
 
     public List<StageCard> upcomingPublicCards(LocalDateTime now, int limit) {
+        return upcomingPublicCards(now, limit, null);
+    }
+
+    public List<StageCard> upcomingPublicCards(LocalDateTime now, int limit, List<Long> approvedIds) {
         Comparator<StageCard> order = Comparator.comparing((StageCard row) -> !"ONGOING".equals(row.state()))
                 .thenComparing((first, second) -> {
                     int byStart = first.main().getStartTime().compareTo(second.main().getStartTime());
@@ -216,7 +227,8 @@ public class ActivityQueries {
         List<Activity> rows;
         do {
             if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
-            rows = activityMapper.publicStageCandidates(afterId, batchSize);
+            rows = approvedIds == null ? activityMapper.publicStageCandidates(afterId, batchSize)
+                    : activityMapper.publicStageCandidates(afterId, batchSize, approvedIds);
             var timelines = timelineService.listTimelinesByTargets(TargetType.ACTIVITY,
                     rows.stream().map(Activity::getId).toList());
             for (var row : rows) {
@@ -286,7 +298,8 @@ public class ActivityQueries {
                 command.getLastId(),
                 command.isCampusAudienceOnly(),
                 command.getDepartmentId(),
-                pageSize + 1
+                pageSize + 1,
+                command.getDisplayIds()
         );
         boolean hasMore = activities.size() > pageSize;
         if (hasMore) {

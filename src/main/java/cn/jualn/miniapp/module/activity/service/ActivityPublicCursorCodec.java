@@ -55,6 +55,9 @@ public final class ActivityPublicCursorCodec {
             canonical += "\n" + String.join("\n", query.getAudienceFilter(), value(query.getDepartmentId()),
                     value(query.getAudienceUserId()));
         }
+        if (query.getDisplayIds() != null) {
+            canonical += "\ndisplay\n" + cn.jualn.miniapp.web.PublicDisplay.fingerprint(query.getDisplayIds());
+        }
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
                     .digest(canonical.getBytes(StandardCharsets.UTF_8));

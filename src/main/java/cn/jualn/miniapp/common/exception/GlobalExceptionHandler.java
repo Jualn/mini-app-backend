@@ -229,6 +229,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleException(Exception exception) {
         log.error("result=failure errorCategory=internal exceptionType={}",
                 exception.getClass().getSimpleName(), exception);
+        if (cn.jualn.miniapp.web.PublicDisplay.current() != null
+                && (exception instanceof org.springframework.dao.DataAccessException
+                || exception instanceof org.springframework.transaction.TransactionException)) {
+            return problem(HttpStatus.SERVICE_UNAVAILABLE, "/problems/service-unavailable",
+                    "Display temporarily unavailable", "展示内容暂不可用");
+        }
         return internalError();
     }
 

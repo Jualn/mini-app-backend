@@ -10,6 +10,7 @@ import cn.jualn.miniapp.module.interact.service.InteractionStatisticsService;
 import cn.jualn.miniapp.module.learningtask.service.LearningTaskArticleUsage;
 import cn.jualn.miniapp.module.media.service.ArticleMediaService;
 import cn.jualn.miniapp.module.media.service.MediaQueries;
+import cn.jualn.miniapp.web.PublicDisplay;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -68,8 +69,18 @@ public class ArticleServiceImpl implements ArticleService {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public boolean isDisplayVisible(long id, List<Long> approvedIds) {
+        if (!approvedIds.contains(id) || !isPubliclyVisible(id)) return false;
+        var directory = categories.selectList(new LambdaQueryWrapper<ArticleCategory>());
+        var row = articles.selectById(id);
+        return row != null && inScene(directory, sceneRoots(directory, null), row.getCategoryId());
+    }
+
+    @Override
     public void assertPublic(long id) {
-        if (!isPubliclyVisible(id)) ArticleWriter.require(null);
+        var display = PublicDisplay.current();
+        if (display == null ? !isPubliclyVisible(id) : !isDisplayVisible(id, display.articleIds())) ArticleWriter.require(null);
     }
 
     @Override
@@ -122,10 +133,14 @@ public class ArticleServiceImpl implements ArticleService {
             ArticleBodyCodec.invalidQuery("#/q", "Invalid search text");
         if (sceneCode != null && !ArticleContentFields.SCENES.contains(sceneCode))
             ArticleBodyCodec.invalidQuery("#/sceneCode", "Unknown scene");
-        var directory = sceneCode == null ? List.<ArticleCategory>of() : categories.selectList(new LambdaQueryWrapper<ArticleCategory>());
-        List<Long> roots = sceneCode == null ? null : sceneRoots(directory, sceneCode);
+        var display = PublicDisplay.current();
+        var directory = sceneCode == null && display == null ? List.<ArticleCategory>of()
+                : categories.selectList(new LambdaQueryWrapper<ArticleCategory>());
+        List<Long> roots = sceneCode == null && display == null ? null : sceneRoots(directory, sceneCode);
+        if (display != null && categoryId != null && !inScene(directory, roots, categoryId)) throw PublicDisplay.notFound();
         var effectiveScene = roots == null ? null : directory.stream().filter(c -> roots.contains(c.getId()) || roots.contains(c.getParentId())).map(c -> Arrays.asList(c.getId(), c.getParentId())).sorted(Comparator.comparing(row -> row.get(0))).toList();
         String context = "public/" + cn.jualn.miniapp.common.constant.UserContext.getUserId() + "/" + categoryId + "/" + Boolean.TRUE.equals(includeChildren) + "/-publishedAt/" + ArticleCursor.fingerprint(java.util.Arrays.asList(q, sceneCode, effectiveScene));
+        if (display != null) context += "/display/" + ArticleCursor.fingerprint(display.articleIds());
         String position = ArticleCursor.decode(cursor, context);
         LocalDateTime before = null;
         Long beforeId = null;
@@ -138,7 +153,9 @@ public class ArticleServiceImpl implements ArticleService {
         } catch (IllegalArgumentException e) {
             throw ArticleCursor.invalid();
         }
-        var rows = articles.publicPage(categoryId, Boolean.TRUE.equals(includeChildren), before, beforeId, size + 1, q, roots);
+        var rows = display == null
+                ? articles.publicPage(categoryId, Boolean.TRUE.equals(includeChildren), before, beforeId, size + 1, q, roots)
+                : articles.publicPage(categoryId, Boolean.TRUE.equals(includeChildren), before, beforeId, size + 1, q, roots, display.articleIds());
         boolean more = rows.size() > size;
         var page = more ? rows.subList(0, size) : rows;
         String next = null;
@@ -164,11 +181,24 @@ public class ArticleServiceImpl implements ArticleService {
                 .stream().map(this::publicCard).toList();
     }
 
+    @Override
+    public List<PublicCard> recentPublicCards(String scene, int limit, List<Long> approvedIds) {
+        var directory = categories.selectList(new LambdaQueryWrapper<ArticleCategory>());
+        return articles.publicPage(null, false, null, null, limit, null, sceneRoots(directory, scene), approvedIds)
+                .stream().map(this::publicCard).toList();
+    }
+
     private List<Long> sceneRoots(List<ArticleCategory> directory, String scene) {
         return directory.stream()
                 .filter(c -> c.getParentId() == null && Boolean.TRUE.equals(c.getEnabled())
-                        && ArticleStoredFields.scenes(c.getSceneCodes(), json).contains(scene))
+                        && ArticleStoredFields.scenes(c.getSceneCodes(), json).stream()
+                        .anyMatch(code -> scene == null ? ArticleContentFields.SCENES.contains(code) : scene.equals(code)))
                 .map(ArticleCategory::getId).sorted().toList();
+    }
+
+    private boolean inScene(List<ArticleCategory> directory, List<Long> roots, Long categoryId) {
+        return directory.stream().anyMatch(c -> c.getId().equals(categoryId)
+                && (roots.contains(c.getId()) || roots.contains(c.getParentId())));
     }
 
     @Override
@@ -322,6 +352,11 @@ public class ArticleServiceImpl implements ArticleService {
     public List<ArticleCategoryBO> categories(boolean controlled) {
         if (controlled) authorization.require(ArticleAuthorization.Capability.CATEGORY_READ);
         var directory = categories.selectList(new LambdaQueryWrapper<ArticleCategory>().orderByAsc(ArticleCategory::getDisplayOrder, ArticleCategory::getId));
+        if (!controlled && PublicDisplay.current() != null) {
+            var roots = sceneRoots(directory, null);
+            return directory.stream().filter(c -> Boolean.TRUE.equals(c.getEnabled())
+                    && (roots.contains(c.getId()) || roots.contains(c.getParentId()))).map(this::categoryBO).toList();
+        }
         Set<Long> enabledRoots = new HashSet<>();
         directory.stream().filter(c -> c.getParentId() == null && Boolean.TRUE.equals(c.getEnabled())).forEach(c -> enabledRoots.add(c.getId()));
         return directory.stream().filter(c -> controlled || (Boolean.TRUE.equals(c.getEnabled()) && (c.getParentId() == null || enabledRoots.contains(c.getParentId())))).map(this::categoryBO).toList();

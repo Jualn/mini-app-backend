@@ -14,6 +14,7 @@ import cn.jualn.miniapp.module.officialcontent.entity.OfficialContent;
 import cn.jualn.miniapp.module.officialcontent.enums.*;
 import cn.jualn.miniapp.module.officialcontent.mapper.OfficialContentMapper;
 import cn.jualn.miniapp.module.officialcontent.service.*;
+import cn.jualn.miniapp.web.PublicDisplay;
 
 import java.time.*;
 import java.util.*;
@@ -44,8 +45,12 @@ public class OfficialContentServiceImpl implements OfficialContentService {
         if (size < 1 || size > 50) invalid("#/pageSize", "INVALID_VALUE", "pageSize must be 1..50");
         String selectedStatus = admin ? (status == null ? null : status.name()) : "PUBLISHED";
         String context = (admin ? "admin" : "public") + "/" + (category == null ? "*" : category.name()) + "/" + (selectedStatus == null ? "*" : selectedStatus);
-        List<OfficialContent> rows = mapper.list(category == null ? null : category.name(), selectedStatus,
-                OfficialContentCursor.decode(cursor, context), size + 1);
+        var display = admin ? null : PublicDisplay.current();
+        if (display != null) context += "/display/" + PublicDisplay.fingerprint(display.officialIds());
+        Long lastId = OfficialContentCursor.decode(cursor, context);
+        String categoryCode = category == null ? null : category.name();
+        List<OfficialContent> rows = display == null ? mapper.list(categoryCode, selectedStatus, lastId, size + 1)
+                : mapper.list(categoryCode, selectedStatus, lastId, size + 1, display.officialIds());
         boolean more = rows.size() > size;
         List<OfficialContent> page = more ? rows.subList(0, size) : rows;
         return new OfficialContentPageBO(page.stream().map(v -> result(v, List.of())).toList(), more,
@@ -57,6 +62,8 @@ public class OfficialContentServiceImpl implements OfficialContentService {
     public OfficialContentBO get(long id, boolean admin) {
         if (admin)
             authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "OFFICIAL_CONTENT", "official-content:read");
+        var display = admin ? null : PublicDisplay.current();
+        if (display != null && !display.officialIds().contains(id)) throw PublicDisplay.notFound();
         OfficialContent entity = mapper.selectById(id);
         requireVisible(entity, admin);
         return result(entity, mediaQueries.listLinkedAttachments(TargetType.OFFICIAL_CONTENT, id));

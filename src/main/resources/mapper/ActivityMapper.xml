@@ -28,6 +28,16 @@
     <sql id="campusAudience">
         (audience_department_ids IS NULL OR JSON_LENGTH(audience_department_ids) = 0)
     </sql>
+    <sql id="approvedDisplayIds">
+        <if test="approvedIds != null">
+            <choose>
+                <when test="approvedIds.size() > 0">
+                    AND id IN <foreach collection="approvedIds" item="approvedId" open="(" separator="," close=")">#{approvedId}</foreach>
+                </when>
+                <otherwise>AND 1=0</otherwise>
+            </choose>
+        </if>
+    </sql>
     <sql id="publicOptionFilter">
         WHERE <include refid="publicActivity"/>
         <if test="campusOnly">AND <include refid="campusAudience"/></if>
@@ -46,7 +56,9 @@
     <select id="publicStageCandidates" resultType="cn.jualn.miniapp.module.activity.entity.Activity">
         SELECT id, title, cover_attachment_id, lifecycle_status
         FROM activity
-        WHERE <include refid="publicActivity"/> AND <include refid="campusAudience"/>
+        WHERE <include refid="publicActivity"/>
+        <if test="approvedIds == null">AND <include refid="campusAudience"/></if>
+        <include refid="approvedDisplayIds"/>
           AND lifecycle_status = 0 AND id &gt; #{afterId}
         ORDER BY id LIMIT #{limit}
     </select>
@@ -58,6 +70,7 @@
                organizer, published_at, location
         FROM activity
         WHERE <include refid="publicActivity"/>
+        <include refid="approvedDisplayIds"/>
         <if test="category != null">
             AND category = #{category}
         </if>

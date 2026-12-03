@@ -66,6 +66,14 @@
         <include refid="organizationRepresentation"/>
         AS organization_representation FROM article WHERE
         <include refid="publicArticle"/>
+        <if test="approvedIds != null">
+            <choose>
+                <when test="approvedIds.size() > 0">
+                    AND id IN <foreach collection="approvedIds" item="approvedId" open="(" separator="," close=")">#{approvedId}</foreach>
+                </when>
+                <otherwise>AND 1=0</otherwise>
+            </choose>
+        </if>
         <if test="q != null">
             AND (LOCATE(#{q},title)>0 OR LOCATE(#{q},plain_text)>0)
         </if>
