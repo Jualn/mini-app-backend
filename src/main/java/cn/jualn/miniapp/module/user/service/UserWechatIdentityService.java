@@ -46,19 +46,46 @@ public class UserWechatIdentityService {
         );
 
         if (userProfile == null) {
-            // 首次登录自动注册。
-            String defaultUserName = "用户" + UUID.randomUUID().toString().substring(0, 6);
-            userProfile = UserProfile.builder()
-                    .openid(openid)
-                    .nickname(defaultUserName)
-
-                    .build();
-            userProfileMapper.insert(userProfile);
-            authorities.initializeNewUser(userProfile.getId());
-            eventPublisher.publishEvent(new UserCreatedEvent(userProfile.getId()));
+            userProfile = create(openid);
         }
 
         return userConverter.toUserInfoDTO(userProfile);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public UserInfoDTO createMobileAccount() {
+        return userConverter.toUserInfoDTO(create(null));
+    }
+
+    public UserInfoDTO findByMiniOpenid(String openid) {
+        var user = userProfileMapper.selectOne(new LambdaQueryWrapper<UserProfile>().eq(UserProfile::getOpenid, openid));
+        return user == null ? null : userConverter.toUserInfoDTO(user);
+    }
+
+    public UserInfoDTO mobileAccount(long userId) {
+        var user = userProfileMapper.selectById(userId);
+        if (user == null || user.getDeletedAt() != null) throw new BusinessException(ResultCode.UNAUTHORIZED);
+        return userConverter.toUserInfoDTO(user);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void replaceMiniOpenid(long userId, String openid) {
+        try {
+            if (userProfileMapper.replaceMiniOpenid(userId, openid) != 1)
+                throw new BusinessException(ResultCode.UNAUTHORIZED);
+        } catch (DuplicateKeyException conflict) {
+            throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict("openid-already-linked",
+                    "This WeChat identity belongs to another account");
+        }
+    }
+
+    private UserProfile create(String openid) {
+        var user = UserProfile.builder().openid(openid)
+                .nickname("用户" + UUID.randomUUID().toString().substring(0, 6)).build();
+        userProfileMapper.insert(user);
+        authorities.initializeNewUser(user.getId());
+        eventPublisher.publishEvent(new UserCreatedEvent(user.getId()));
+        return user;
     }
 
     /**

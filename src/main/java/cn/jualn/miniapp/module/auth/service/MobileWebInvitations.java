@@ -1,0 +1,117 @@
+package cn.jualn.miniapp.module.auth.service;
+
+import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.module.person.service.roster.PartyRosterService;
+import cn.jualn.miniapp.module.person.bo.QualificationBO;
+import cn.jualn.miniapp.module.user.dto.inner.UserInfoDTO;
+import cn.jualn.miniapp.module.user.service.UserAccountService;
+import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+
+@Service
+@RequiredArgsConstructor
+public class MobileWebInvitations {
+    public static final String ENROLL = "/v1/auth/mobile-web/enroll";
+    public static final String BIND = "/v1/auth/mobile-web/wechat-binding";
+
+    private final JdbcTemplate jdbc;
+    private final PartyRosterService roster;
+    private final UserWechatIdentityService identities;
+    private final UserAccountService accounts;
+
+    @Value("${app.mobile-web.enabled:false}")
+    private boolean enabled;
+    @Value("${app.mobile-web.binding-enabled:false}")
+    private boolean bindingEnabled;
+
+    public boolean enabled() {
+        return enabled;
+    }
+
+    public void requireEnrollmentEnabled() {
+        if (!enabled) throw closed();
+    }
+
+    public void requireActiveSession(long userId) {
+        Long count = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM mobile_web_invitation
+                WHERE user_id=? AND expires_at>UTC_TIMESTAMP(6) AND completed_at IS NULL
+                """, Long.class, userId);
+        if (count == null || count != 1)
+            throw new ContractProblemException(HttpStatus.UNAUTHORIZED, "/problems/unauthorized", "Web session closed");
+    }
+
+    public void requireBindingEnabled() {
+        if (!bindingEnabled) throw closed();
+    }
+
+    @Transactional
+    public UserInfoDTO enroll(String invitationCode, String realName, String studentNumber) {
+        requireEnrollmentEnabled();
+        String hash = hash(invitationCode);
+        var invitation = lock(hash);
+        var input = new QualificationBO.Apply(realName, studentNumber);
+        Long userId = roster.invitedAccount(invitation.person(), input);
+        if (invitation.user() != null && !invitation.user().equals(userId)) throw invalid();
+        if (userId == null) {
+            userId = identities.createMobileAccount().getId();
+            roster.apply(userId, input, hash);
+            roster.requireInvitedAccount(invitation.person(), userId);
+        }
+        accounts.assertLoginAllowed(userId);
+        if (invitation.user() == null) {
+            jdbc.update("UPDATE mobile_web_invitation SET user_id=? WHERE code_hash=?", userId, hash);
+        }
+        return identities.mobileAccount(userId);
+    }
+
+    @Transactional
+    public UserInfoDTO bind(String invitationCode, String wechatOpenid) {
+        requireBindingEnabled();
+        String hash = hash(invitationCode);
+        var invitation = lock(hash);
+        if (invitation.user() == null || wechatOpenid == null || wechatOpenid.isBlank()) throw invalid();
+        roster.requireInvitedAccount(invitation.person(), invitation.user());
+        accounts.assertLoginAllowed(invitation.user());
+        identities.replaceMiniOpenid(invitation.user(), wechatOpenid);
+        jdbc.update("UPDATE mobile_web_invitation SET completed_at=UTC_TIMESTAMP(6) WHERE code_hash=?", hash);
+        return identities.mobileAccount(invitation.user());
+    }
+
+    private record Invitation(String person, Long user) {}
+
+    private Invitation lock(String hash) {
+        return jdbc.query("""
+                SELECT person_id,user_id FROM mobile_web_invitation
+                WHERE code_hash=? AND expires_at>UTC_TIMESTAMP(6) AND completed_at IS NULL
+                FOR UPDATE
+                """, (rs, row) -> new Invitation(rs.getString("person_id"), rs.getObject("user_id", Long.class)), hash)
+                .stream().findFirst().orElseThrow(MobileWebInvitations::invalid);
+    }
+
+    private static String hash(String code) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(code.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException failure) {
+            throw new IllegalStateException(failure);
+        }
+    }
+
+    private static ContractProblemException invalid() {
+        return ContractProblemException.conflict("mobile-invitation-invalid", "Invitation invalid or unavailable");
+    }
+
+    private static ContractProblemException closed() {
+        return new ContractProblemException(HttpStatus.NOT_FOUND, "/problems/not-found", "Invitation entry closed");
+    }
+}

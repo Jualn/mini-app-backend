@@ -15,5 +15,7 @@ public interface AuthService {
 	 */
 	LoginVO login(String code);
 
+    String startSession(long userId, boolean mobileWeb);
+
     void logout();
 }

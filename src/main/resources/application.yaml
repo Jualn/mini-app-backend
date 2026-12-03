@@ -24,6 +24,9 @@ app:
     private-bucket: ${COS_PRIVATE_BUCKET:}
   learning-task:
     private-bucket: ${COS_PRIVATE_BUCKET:}
+  mobile-web:
+    enabled: ${MOBILE_WEB_ENABLED:false}
+    binding-enabled: ${MOBILE_WEB_BINDING_ENABLED:false}
 
 admin-auth:
   token-ttl: 8h

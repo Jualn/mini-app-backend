@@ -878,10 +878,7 @@ public class PartyRosterService {
         var c=readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE,user);
         readableAccount(user);String target=Long.toString(user),op="createMyPartyIdentityApplication";
         var replay=journal.replay(user,op,target,key,command,Application.class);if(replay!=null) return replay;
-        String person;
-        try {person=identifiers.rosterPerson(command.studentNumber());}
-        catch(cn.jualn.miniapp.common.exception.ContractProblemException e) {if(e.getStatus()!=HttpStatus.CONFLICT) throw e;throw conflict();}
-        if(person==null || !command.realName().equals(managed.profile(person).getRealName())) throw conflict();
+        String person=matchRosterPerson(command);
         var accountBinding=managed.accountBinding(user);var personBinding=managed.personBinding(person);
         if(accountBinding!=null && !person.equals(accountBinding.getPersonId()) || personBinding!=null && personBinding.getUserId()!=user) throw conflict();
         if(accountBinding!=null) {
@@ -900,6 +897,41 @@ public class PartyRosterService {
             "Exact verified identifier and profile name match",application,"ROSTER_EXACT_MATCH",application,1L,user,c.evaluatedAt(),201,null);
         one(mapper.insertApplication(row));one(facts.advanceEpoch(Long.parseLong(c.authorityVersion())));
         ManagedPersonService.recheckBeforeCommit(()->readableAccount(user));return result;
+    }
+
+    public Long invitedAccount(String invitedPerson, Apply input) {
+        var person = matchRosterPerson(new Apply(text(input.realName(), 100, "realName"),
+                text(input.studentNumber(), 100, "studentNumber")));
+        if (!invitedPerson.equals(person)) throw conflict();
+        var binding = managed.personBinding(person);
+        if (binding == null) return null;
+        var inverse = managed.accountBinding(binding.getUserId());
+        if (inverse == null || !binding.getId().equals(inverse.getId())
+                || !cn.jualn.miniapp.module.person.service.binding.PersonBindingTrust.trusted(binding)) throw conflict();
+        return binding.getUserId();
+    }
+
+    public void requireInvitedAccount(String person, long userId) {
+        var profile = managed.profile(person);
+        var binding = managed.personBinding(person);
+        var inverse = managed.accountBinding(userId);
+        if (profile == null || !"ACTIVE".equals(profile.getStatus()) || binding == null || inverse == null
+                || binding.getUserId() != userId || !binding.getId().equals(inverse.getId())
+                || !cn.jualn.miniapp.module.person.service.binding.PersonBindingTrust.trusted(binding)) throw conflict();
+    }
+
+    private String matchRosterPerson(Apply command) {
+        String person;
+        try { person = identifiers.rosterPerson(command.studentNumber()); }
+        catch (cn.jualn.miniapp.common.exception.ContractProblemException failure) {
+            if (failure.getStatus() != HttpStatus.CONFLICT) throw failure;
+            throw conflict();
+        }
+        if (person == null) throw conflict();
+        var profile = managed.profile(person);
+        if (profile == null || !"ACTIVE".equals(profile.getStatus())
+                || !command.realName().equals(profile.getRealName())) throw conflict();
+        return person;
     }
     public Page<Application> applications(long user, int page, int size) {
         page(page, size);

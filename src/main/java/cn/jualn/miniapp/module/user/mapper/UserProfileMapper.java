@@ -44,6 +44,9 @@ public interface UserProfileMapper extends BaseMapper<UserProfile> {
     @Select("SELECT openid FROM user_profile WHERE id = #{id} AND deleted_at IS NULL")
     String selectMiniOpenid(Long id);
 
+    @Update("UPDATE user_profile SET openid=#{openid} WHERE id=#{userId} AND deleted_at IS NULL")
+    int replaceMiniOpenid(@Param("userId") long userId, @Param("openid") String openid);
+
     @Select("SELECT mp_openid FROM user_profile WHERE id = #{id} AND deleted_at IS NULL")
     String selectMpOpenIdById(Long id);
 

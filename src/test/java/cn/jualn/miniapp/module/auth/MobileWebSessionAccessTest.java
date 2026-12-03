@@ -1,0 +1,49 @@
+package cn.jualn.miniapp.module.auth;
+
+import cn.dev33.satoken.stp.StpLogic;
+import cn.dev33.satoken.stp.StpUtil;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.module.auth.service.MobileWebInvitations;
+import cn.jualn.miniapp.module.auth.service.impl.AuthServiceImpl;
+import cn.jualn.miniapp.web.MobileWebSessionAccess;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.mock.web.MockHttpServletRequest;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class MobileWebSessionAccessTest {
+    @Test
+    void mobileCredentialsCannotActivateAdminLoginAndStopWorkingWhenWebCloses() {
+        var invitations = mock(MobileWebInvitations.class);
+        var access = new MobileWebSessionAccess(invitations);
+        var original = StpUtil.getStpLogic();
+        var logic = mock(StpLogic.class);
+        when(logic.getTokenValue()).thenReturn("web-session");
+        when(logic.getExtra("web-session", AuthServiceImpl.CHANNEL)).thenReturn(AuthServiceImpl.MOBILE_WEB);
+        when(logic.getLoginIdAsLong()).thenReturn(42L);
+        when(invitations.enabled()).thenReturn(true);
+        StpUtil.setStpLogic(logic);
+        try {
+            assertDoesNotThrow(() -> check(access, "POST", "/v1/activities/8/registrations"));
+            verify(invitations).requireActiveSession(42L);
+            for (String path : new String[]{"/v1/admin/auth/qr-login-scans:confirm", "/v1/post", "/v1/users/me/profile"}) {
+                assertEquals(HttpStatus.FORBIDDEN,
+                        assertThrows(ContractProblemException.class, () -> check(access, "POST", path)).getStatus());
+            }
+            when(invitations.enabled()).thenReturn(false);
+            assertEquals(HttpStatus.UNAUTHORIZED,
+                    assertThrows(ContractProblemException.class, () -> check(access, "GET", "/v1/users/me/activity-registrations")).getStatus());
+            assertDoesNotThrow(() -> check(access, "POST", "/v1/auth/logout"));
+        } finally {
+            StpUtil.setStpLogic(original);
+        }
+    }
+
+    private static void check(MobileWebSessionAccess access, String method, String path) {
+        var request = new MockHttpServletRequest(method, path);
+        request.addHeader("Authorization", "Bearer web-session");
+        access.check(request, path);
+    }
+}
