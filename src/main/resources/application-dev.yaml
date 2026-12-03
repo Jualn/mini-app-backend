@@ -1,3 +1,7 @@
+app:
+  public-display:
+    enabled: ${DEV_PUBLIC_DISPLAY_ENABLED:true}
+
 logging:
   level:
     # Show connector/container startup locally, without enabling request/SQL/debug dumps.

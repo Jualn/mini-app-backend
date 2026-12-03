@@ -47,7 +47,7 @@ public class ContextInterceptor implements AsyncHandlerInterceptor {
             return true;
         }
         String path = request.getRequestURI().substring(request.getContextPath().length());
-        if (PublicDisplay.current() != null) return true;
+        if (PublicDisplay.isAnonymousRead()) return true;
         if (request.getMethod().equals("POST") && (path.equals("/v1/auth/logout")
                 || path.equals("/v1/admin/auth/logout") || path.equals(AdminBrowserSession.PATH)))
             return true;

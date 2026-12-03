@@ -8,7 +8,6 @@ import cn.jualn.miniapp.module.home.mapper.HomeBannerMapper.Row;
 import cn.jualn.miniapp.module.home.model.HomeContent.*;
 import cn.jualn.miniapp.module.media.service.PublicImageReuse;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
-import cn.jualn.miniapp.web.PublicDisplay;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -28,24 +27,23 @@ public class HomeSummaryQueries {
     private final PublicImageReuse images;
 
     public List<Banner> banners() {
-        return banners(null);
+        return banners(false);
     }
 
-    public List<Banner> banners(PublicDisplay.Scope display) {
+    public List<Banner> banners(boolean display) {
         if (banners.revision() == null) throw AdminQuery.unavailable();
         List<Banner> result = new ArrayList<>();
         for (var row : banners.items()) {
             if (!row.enabled()) continue;
             Banner banner = switch (row.targetType()) {
                 case ARTICLE -> {
-                    if (display != null && !articles.isDisplayVisible(row.targetId(), display.articleIds())) yield null;
+                    if (display && !articles.isDisplayVisible(row.targetId())) yield null;
                     var article = articles.publicCard(row.targetId(), false);
-                    yield article == null ? null : banner(row, article.title(), article.coverAttachmentId(), display == null);
+                    yield article == null ? null : banner(row, article.title(), article.coverAttachmentId(), !display);
                 }
                 case ACTIVITY -> {
-                    if (display != null && !display.activityIds().contains(row.targetId())) yield null;
-                    var activity = activities.publicCard(row.targetId(), display == null, false);
-                    yield activity == null ? null : banner(row, activity.title(), activity.coverAttachmentId(), display == null);
+                    var activity = activities.publicCard(row.targetId(), !display, false);
+                    yield activity == null ? null : banner(row, activity.title(), activity.coverAttachmentId(), !display);
                 }
             };
             if (banner != null) result.add(banner);
@@ -54,26 +52,18 @@ public class HomeSummaryQueries {
     }
 
     public List<Article> latestArticles(OffsetDateTime at) {
-        return latestArticles(at, null);
-    }
-
-    public List<Article> latestArticles(OffsetDateTime at, PublicDisplay.Scope display) {
-        var cards = display == null ? articles.recentPublicCards("PARTY_NEWS", 5)
-                : articles.recentPublicCards("PARTY_NEWS", 5, display.articleIds());
-        return cards.stream()
+        return articles.recentPublicCards("PARTY_NEWS", 5).stream()
                 .map(card -> new Article(Long.toString(card.id()), card.title(), card.summary(),
                         card.publishedAt().atOffset(at.getOffset()), cover(images.publicUrl(card.coverAttachmentId()))))
                 .toList();
     }
 
     public List<Activity> upcomingActivities(OffsetDateTime at) {
-        return upcomingActivities(at, null);
+        return upcomingActivities(at, false);
     }
 
-    public List<Activity> upcomingActivities(OffsetDateTime at, PublicDisplay.Scope display) {
-        var cards = display == null ? activities.upcomingPublicCards(at.toLocalDateTime(), 2)
-                : activities.upcomingPublicCards(at.toLocalDateTime(), 2, display.activityIds());
-        return cards.stream()
+    public List<Activity> upcomingActivities(OffsetDateTime at, boolean display) {
+        return activities.upcomingPublicCards(at.toLocalDateTime(), 2, display).stream()
                 .map(row -> new Activity(Long.toString(row.card().id()), row.card().title(), new Stage(row.state(), at),
                         schedule(row.main(), at), cover(images.publicUrl(row.card().coverAttachmentId()))))
                 .toList();

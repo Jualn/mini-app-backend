@@ -8,14 +8,6 @@
       <if test="category != null">category=#{category}</if>
       <if test="status != null">AND publish_status=#{status}</if>
       <if test="lastId != null">AND id &lt; #{lastId}</if>
-      <if test="approvedIds != null">
-        <choose>
-          <when test="approvedIds.size() > 0">
-            AND id IN <foreach collection="approvedIds" item="approvedId" open="(" separator="," close=")">#{approvedId}</foreach>
-          </when>
-          <otherwise>AND 1=0</otherwise>
-        </choose>
-      </if>
     </where>
     ORDER BY id DESC LIMIT #{limit}
   </select>

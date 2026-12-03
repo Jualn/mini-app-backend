@@ -33,16 +33,16 @@ public class AttachmentReadServiceImpl implements AttachmentReadService {
     public MediaAttachmentBO getPublicAttachment(Long attachmentId) {
         MediaAttachmentBO value = mediaService.getAttachment(attachmentId);
         if("CANDIDATE".equals(value.getRetention())) throw new BusinessException(ResultCode.MEDIA_ATTACHMENT_NOT_FOUND);
-        var display = cn.jualn.miniapp.web.PublicDisplay.current();
+        boolean display = cn.jualn.miniapp.web.PublicDisplay.isAnonymousRead();
         boolean visible = false;
         for (var target : mediaService.listAttachmentTargets(attachmentId)) {
-            if (display != null) {
+            if (display) {
                 if (Objects.equals(TargetType.ARTICLE.getCode(), target.targetType()))
-                    visible = articleService.isDisplayVisible(target.targetId(), display.articleIds());
+                    visible = articleService.isDisplayVisible(target.targetId());
                 else if (Objects.equals(TargetType.ACTIVITY.getCode(), target.targetType()))
-                    visible = display.activityIds().contains(target.targetId()) && activityService.isPubliclyVisible(target.targetId());
+                    visible = activityService.isPubliclyVisible(target.targetId());
                 else if (Objects.equals(TargetType.OFFICIAL_CONTENT.getCode(), target.targetType()))
-                    visible = display.officialIds().contains(target.targetId()) && officialContentService.isPubliclyVisible(target.targetId());
+                    visible = officialContentService.isPubliclyVisible(target.targetId());
                 if (visible) break;
                 continue;
             }

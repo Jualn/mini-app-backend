@@ -47,13 +47,7 @@ public interface ArticleMapper extends BaseMapper<Article> {
     int replace(Article article);
 
     List<Article> publicPage(@Param("categoryId") Long categoryId, @Param("includeChildren") boolean includeChildren, @Param("beforeTime") LocalDateTime beforeTime,
-                             @Param("beforeId") Long beforeId, @Param("size") int size, @Param("q") String q,
-                             @Param("sceneRoots") List<Long> sceneRoots, @Param("approvedIds") List<Long> approvedIds);
-
-    default List<Article> publicPage(Long categoryId, boolean children, LocalDateTime at, Long id, int size,
-                                    String q, List<Long> roots) {
-        return publicPage(categoryId, children, at, id, size, q, roots, null);
-    }
+                             @Param("beforeId") Long beforeId, @Param("size") int size, @Param("q") String q, @Param("sceneRoots") List<Long> sceneRoots);
 
     default List<Article> publicPage(Long c, boolean children, LocalDateTime at, Long id, int size) {
         return publicPage(c, children, at, id, size, null, null);

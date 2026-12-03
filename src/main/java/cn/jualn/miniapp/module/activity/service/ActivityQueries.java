@@ -106,15 +106,14 @@ public class ActivityQueries {
 
     /** Canonical detail read with current visibility, content and participation facts. */
     public ActivityDetailBO getActivityResource(Long id) {
-        var display = cn.jualn.miniapp.web.PublicDisplay.current();
-        if (display != null && !display.activityIds().contains(id)) throw cn.jualn.miniapp.web.PublicDisplay.notFound();
         Activity activity = getVisibleActivityOrThrow(id);
         ActivityDetailBO result = activityConverter.toDetailBO(activity);
         result.setAttachmentItems(mediaQueries.listAttachments(TargetType.ACTIVITY, id));
         result.setTimelineItems(timelineService.listTimelinesByTarget(TargetType.ACTIVITY, id));
         result.setSections(eventContentService.sections(TargetType.ACTIVITY, id));
         result.setActions(eventContentService.actions(TargetType.ACTIVITY, id));
-        result.setContacts(eventContactCodec.read(result.getContactsJson(), null, null, null));
+        result.setContacts(cn.jualn.miniapp.web.PublicDisplay.isAnonymousRead()
+                ? List.of() : eventContactCodec.read(result.getContactsJson(), null, null, null));
         LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
         result.setCardTimeline(CardTimelinePolicy.select(result.getTimelineItems(), now));
         if (participationPolicy.platform(result.getRegistrationMode())) {
@@ -131,9 +130,8 @@ public class ActivityQueries {
     }
 
     public ActivityResourcePageBO pageActivityResources(ActivityPageBO query) {
-        var display = cn.jualn.miniapp.web.PublicDisplay.current();
-        if (display != null) {
-            query.setDisplayIds(display.activityIds());
+        if (cn.jualn.miniapp.web.PublicDisplay.isAnonymousRead()) {
+            query.setAnonymousDisplay(true);
             if (query.getAudienceFilter() == null) query.setCampusAudienceOnly(false);
         }
         query.setAudienceUserId(UserContext.getUserId());
@@ -211,10 +209,10 @@ public class ActivityQueries {
     }
 
     public List<StageCard> upcomingPublicCards(LocalDateTime now, int limit) {
-        return upcomingPublicCards(now, limit, null);
+        return upcomingPublicCards(now, limit, false);
     }
 
-    public List<StageCard> upcomingPublicCards(LocalDateTime now, int limit, List<Long> approvedIds) {
+    public List<StageCard> upcomingPublicCards(LocalDateTime now, int limit, boolean display) {
         Comparator<StageCard> order = Comparator.comparing((StageCard row) -> !"ONGOING".equals(row.state()))
                 .thenComparing((first, second) -> {
                     int byStart = first.main().getStartTime().compareTo(second.main().getStartTime());
@@ -227,8 +225,7 @@ public class ActivityQueries {
         List<Activity> rows;
         do {
             if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
-            rows = approvedIds == null ? activityMapper.publicStageCandidates(afterId, batchSize)
-                    : activityMapper.publicStageCandidates(afterId, batchSize, approvedIds);
+            rows = activityMapper.publicStageCandidates(afterId, batchSize, !display);
             var timelines = timelineService.listTimelinesByTargets(TargetType.ACTIVITY,
                     rows.stream().map(Activity::getId).toList());
             for (var row : rows) {
@@ -298,8 +295,7 @@ public class ActivityQueries {
                 command.getLastId(),
                 command.isCampusAudienceOnly(),
                 command.getDepartmentId(),
-                pageSize + 1,
-                command.getDisplayIds()
+                pageSize + 1
         );
         boolean hasMore = activities.size() > pageSize;
         if (hasMore) {

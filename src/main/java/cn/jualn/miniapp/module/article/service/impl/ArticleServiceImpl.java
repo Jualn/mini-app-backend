@@ -70,8 +70,8 @@ public class ArticleServiceImpl implements ArticleService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public boolean isDisplayVisible(long id, List<Long> approvedIds) {
-        if (!approvedIds.contains(id) || !isPubliclyVisible(id)) return false;
+    public boolean isDisplayVisible(long id) {
+        if (!isPubliclyVisible(id)) return false;
         var directory = categories.selectList(new LambdaQueryWrapper<ArticleCategory>());
         var row = articles.selectById(id);
         return row != null && inScene(directory, sceneRoots(directory, null), row.getCategoryId());
@@ -79,8 +79,7 @@ public class ArticleServiceImpl implements ArticleService {
 
     @Override
     public void assertPublic(long id) {
-        var display = PublicDisplay.current();
-        if (display == null ? !isPubliclyVisible(id) : !isDisplayVisible(id, display.articleIds())) ArticleWriter.require(null);
+        if (PublicDisplay.isAnonymousRead() ? !isDisplayVisible(id) : !isPubliclyVisible(id)) ArticleWriter.require(null);
     }
 
     @Override
@@ -133,14 +132,14 @@ public class ArticleServiceImpl implements ArticleService {
             ArticleBodyCodec.invalidQuery("#/q", "Invalid search text");
         if (sceneCode != null && !ArticleContentFields.SCENES.contains(sceneCode))
             ArticleBodyCodec.invalidQuery("#/sceneCode", "Unknown scene");
-        var display = PublicDisplay.current();
-        var directory = sceneCode == null && display == null ? List.<ArticleCategory>of()
+        boolean display = PublicDisplay.isAnonymousRead();
+        var directory = sceneCode == null && !display ? List.<ArticleCategory>of()
                 : categories.selectList(new LambdaQueryWrapper<ArticleCategory>());
-        List<Long> roots = sceneCode == null && display == null ? null : sceneRoots(directory, sceneCode);
-        if (display != null && categoryId != null && !inScene(directory, roots, categoryId)) throw PublicDisplay.notFound();
+        List<Long> roots = sceneCode == null && !display ? null : sceneRoots(directory, sceneCode);
+        if (display && categoryId != null && !inScene(directory, roots, categoryId)) throw PublicDisplay.notFound();
         var effectiveScene = roots == null ? null : directory.stream().filter(c -> roots.contains(c.getId()) || roots.contains(c.getParentId())).map(c -> Arrays.asList(c.getId(), c.getParentId())).sorted(Comparator.comparing(row -> row.get(0))).toList();
         String context = "public/" + cn.jualn.miniapp.common.constant.UserContext.getUserId() + "/" + categoryId + "/" + Boolean.TRUE.equals(includeChildren) + "/-publishedAt/" + ArticleCursor.fingerprint(java.util.Arrays.asList(q, sceneCode, effectiveScene));
-        if (display != null) context += "/display/" + ArticleCursor.fingerprint(display.articleIds());
+        if (display) context += "/display";
         String position = ArticleCursor.decode(cursor, context);
         LocalDateTime before = null;
         Long beforeId = null;
@@ -153,9 +152,7 @@ public class ArticleServiceImpl implements ArticleService {
         } catch (IllegalArgumentException e) {
             throw ArticleCursor.invalid();
         }
-        var rows = display == null
-                ? articles.publicPage(categoryId, Boolean.TRUE.equals(includeChildren), before, beforeId, size + 1, q, roots)
-                : articles.publicPage(categoryId, Boolean.TRUE.equals(includeChildren), before, beforeId, size + 1, q, roots, display.articleIds());
+        var rows = articles.publicPage(categoryId, Boolean.TRUE.equals(includeChildren), before, beforeId, size + 1, q, roots);
         boolean more = rows.size() > size;
         var page = more ? rows.subList(0, size) : rows;
         String next = null;
@@ -178,13 +175,6 @@ public class ArticleServiceImpl implements ArticleService {
     public List<PublicCard> recentPublicCards(String scene, int limit) {
         var directory = categories.selectList(new LambdaQueryWrapper<ArticleCategory>());
         return articles.publicPage(null, false, null, null, limit, null, sceneRoots(directory, scene))
-                .stream().map(this::publicCard).toList();
-    }
-
-    @Override
-    public List<PublicCard> recentPublicCards(String scene, int limit, List<Long> approvedIds) {
-        var directory = categories.selectList(new LambdaQueryWrapper<ArticleCategory>());
-        return articles.publicPage(null, false, null, null, limit, null, sceneRoots(directory, scene), approvedIds)
                 .stream().map(this::publicCard).toList();
     }
 
@@ -352,7 +342,7 @@ public class ArticleServiceImpl implements ArticleService {
     public List<ArticleCategoryBO> categories(boolean controlled) {
         if (controlled) authorization.require(ArticleAuthorization.Capability.CATEGORY_READ);
         var directory = categories.selectList(new LambdaQueryWrapper<ArticleCategory>().orderByAsc(ArticleCategory::getDisplayOrder, ArticleCategory::getId));
-        if (!controlled && PublicDisplay.current() != null) {
+        if (!controlled && PublicDisplay.isAnonymousRead()) {
             var roots = sceneRoots(directory, null);
             return directory.stream().filter(c -> Boolean.TRUE.equals(c.getEnabled())
                     && (roots.contains(c.getId()) || roots.contains(c.getParentId()))).map(this::categoryBO).toList();

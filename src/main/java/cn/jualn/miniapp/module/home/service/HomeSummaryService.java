@@ -39,12 +39,11 @@ public class HomeSummaryService {
         long deadline = Math.min(deadline(requestStarted), System.nanoTime() + MODULE_BUDGET);
         if (System.nanoTime() >= deadline) throw AdminQuery.unavailable();
 
-        var display = cn.jualn.miniapp.web.PublicDisplay.current();
-        var bannerTask = submit(banners, "banners", () -> display == null ? queries.banners() : queries.banners(display));
-        var articleTask = submit(articles, "latestArticles",
-                () -> display == null ? queries.latestArticles(at) : queries.latestArticles(at, display));
+        boolean display = cn.jualn.miniapp.web.PublicDisplay.isAnonymousRead();
+        var bannerTask = submit(banners, "banners", () -> display ? queries.banners(true) : queries.banners());
+        var articleTask = submit(articles, "latestArticles", () -> queries.latestArticles(at));
         var activityTask = submit(activities, "upcomingActivities",
-                () -> display == null ? queries.upcomingActivities(at) : queries.upcomingActivities(at, display));
+                () -> display ? queries.upcomingActivities(at, true) : queries.upcomingActivities(at));
         var bannerResult = await(bannerTask, deadline);
         var articleResult = await(articleTask, deadline);
         var activityResult = await(activityTask, deadline);

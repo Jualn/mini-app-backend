@@ -41,11 +41,7 @@ public interface ActivityMapper extends BaseMapper<Activity> {
                                  @Param("size") int size, @Param("lock") boolean lock);
     long countPublicOptions(@Param("id") Long id, @Param("q") String q, @Param("campusOnly") boolean campusOnly);
     List<Activity> publicStageCandidates(@Param("afterId") long afterId, @Param("limit") int limit,
-                                         @Param("approvedIds") List<Long> approvedIds);
-
-    default List<Activity> publicStageCandidates(long afterId, int limit) {
-        return publicStageCandidates(afterId, limit, null);
-    }
+                                         @Param("campusOnly") boolean campusOnly);
 
     Activity selectForUpdate(@org.apache.ibatis.annotations.Param("id") Long id);
 
@@ -87,8 +83,7 @@ public interface ActivityMapper extends BaseMapper<Activity> {
                                         @Param("lastId") Long lastId,
                                         @Param("campusAudienceOnly") boolean campusAudienceOnly,
                                         @Param("departmentId") String departmentId,
-                                        @Param("limit") Integer limit,
-                                        @Param("approvedIds") List<Long> approvedIds);
+                                        @Param("limit") Integer limit);
 
     List<AdminActivityListRow> selectAdminActivityPage(
             @Param("deleted") boolean deleted,

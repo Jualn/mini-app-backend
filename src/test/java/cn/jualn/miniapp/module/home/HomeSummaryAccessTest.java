@@ -99,8 +99,8 @@ class HomeSummaryAccessTest {
 
     @Test
     void temporaryDisplayAdmitsOnlyCredentialFreeReadsFromTheSelectedSurface() {
-        var disabled = new PublicDisplay(false, "7", "", "");
-        var enabled = new PublicDisplay(true, "7", "", "");
+        var disabled = new PublicDisplay(false);
+        var enabled = new PublicDisplay(true);
         var original = StpUtil.getStpLogic();
         var logic = mock(StpLogic.class);
         StpUtil.setStpLogic(logic);
