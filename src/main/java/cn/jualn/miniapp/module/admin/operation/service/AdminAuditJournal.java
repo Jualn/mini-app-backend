@@ -3,7 +3,6 @@ package cn.jualn.miniapp.module.admin.operation.service;
 import cn.jualn.miniapp.module.admin.operation.bo.AdminAuditBO.*;
 import cn.jualn.miniapp.module.admin.operation.mapper.AdminAuditMapper;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
-import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.*;
 
@@ -201,7 +200,7 @@ public class AdminAuditJournal {
                 "GRANT".equals(action) ? null : state, after, at, refs);
     }
 
-    public void unifiedScope(PersonBusinessScopes.Scope scope,
+    public void unifiedScope(cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope scope,
                              UnifiedModels.Selection selection,
                              List<UnifiedModels.Binding> bindings,
                              long actor, String group, String action, LocalDateTime at) {

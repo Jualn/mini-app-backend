@@ -14,7 +14,7 @@ import java.util.*;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.*;
 
 /**
- * Source dispatcher. Legacy codes describe existing effects, never new grants.
+ * Current authorization facade. Business targets are verified by their owning policies.
  */
 @Service
 @RequiredArgsConstructor
@@ -45,7 +45,7 @@ public class CurrentAuthorization {
 
     /** Platform business effects need one explicit duty witness or a current ROOT owner capability.
      * GLOBAL alone never supplies a business target. */
-    public void requirePlatform(long user, String legacyPermission, String namespace, String duty, String... permissions) {
+    public void requirePlatform(long user, String namespace, String duty, String... permissions) {
         if (permissions.length == 0) throw new BusinessException(ResultCode.FORBIDDEN);
         java.util.function.Consumer<Decision> check = decision -> {
             boolean owner = decision.ownerCapabilities().stream().anyMatch(capability ->
@@ -86,23 +86,12 @@ public class CurrentAuthorization {
         if (lease == null) check.accept(reader.read(user)); else lease.require(user, check);
     }
 
-    public void requireLegacyOnly(long user, String legacyPermission) {
-        throw RbacProblems.problem(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "authorization-capability-not-ready");
+    public void require(long user, String namespace, String... permissions) {
+        if (lease == null) check(reader.read(user), namespace, permissions);
+        else lease.require(user, d -> check(d, namespace, permissions));
     }
 
-    public void require(long user, String legacyPermission, String namespace, String... permissions) {
-        if (lease == null) check(reader.read(user), legacyPermission, namespace, permissions);
-        else lease.require(user, d -> check(d, legacyPermission, namespace, permissions));
-    }
-
-    /**
-     * Retired ordinary-token management paths always deny; management requires independent Admin endpoints.
-     */
-    public void requireLegacyEntry(long user, String legacyPermission, String namespace, String... permissions) {
-        throw new BusinessException(ResultCode.FORBIDDEN, "Use the independent Admin management endpoint");
-    }
-
-    private void check(Decision decision, String legacyPermission, String namespace, String[] permissions) {
+    private void check(Decision decision, String namespace, String[] permissions) {
         // Article operations use ArticleAuthorization; generic content/review/disposal entry points stay closed.
         if (decision.source() == Source.ASSIGNMENT && "ARTICLE".equals(namespace))
             throw new BusinessException(ResultCode.FORBIDDEN);
@@ -112,7 +101,7 @@ public class CurrentAuthorization {
     }
 
     /**
-     * Sa candidates are prefilters only; aliases never enter Decision.grants or authorize resources.
+     * Sa candidates are exact Permission prefilters; resource policies remain authoritative.
      */
     public List<String> candidates(Decision d) {
         if (!d.canUseAdmin()) return List.of();
@@ -120,13 +109,6 @@ public class CurrentAuthorization {
         Set<String> values = new TreeSet<>();
         d.grants().forEach(g -> values.addAll(g.permissionCodes()));
         d.ownerCapabilities().stream().filter(c -> d.owns(c.rootAssignmentId())).forEach(c -> values.addAll(c.permissionCodes()));
-        if (values.contains("official-content:read")) values.add("content:read");
-        if (d.allows("media:write", "ACTIVITY")) values.add("activity:edit");
-        if (d.allows("media:write", "PUBLIC_EVENT")) values.add("public-event:edit");
-        if (values.stream().anyMatch(p -> p.startsWith("activity:") && !p.endsWith(":read") && !p.contains(":registration:")))
-            values.add("activity:edit");
-        if (values.stream().anyMatch(p -> p.startsWith("public-event:") && !p.endsWith(":read")))
-            values.add("public-event:edit");
         return List.copyOf(values);
     }
 

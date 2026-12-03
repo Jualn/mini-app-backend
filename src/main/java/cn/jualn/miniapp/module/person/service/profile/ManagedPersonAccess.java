@@ -81,7 +81,6 @@ public class ManagedPersonAccess {
         if (decision.grants().stream().anyMatch(g -> g.businessTarget() != null
                 && "PLATFORM".equals(g.businessTarget().type()) && g.allows("identity:read", "IDENTITY")
                 && (!write || g.allows("identity:map-manage", "IDENTITY")))) return true;
-        if (facts.corruptScopes(actor) != 0) throw unavailable();
         var checks = new java.util.ArrayList<PersonMapper.Check>();
         checks.add(new PersonMapper.Check("IDENTITY", "READ"));
         if (write) checks.add(new PersonMapper.Check("IDENTITY", "MAINTAIN"));
@@ -101,12 +100,6 @@ public class ManagedPersonAccess {
             if(decision.grants().stream().anyMatch(g->g.businessTarget()!=null && ("PLATFORM".equals(g.businessTarget().type())
                 || "PERSON".equals(g.businessTarget().type()) && person.equals(g.businessTarget().personId()))
                 && g.allows("identity:read","IDENTITY") && (!write || g.allows("identity:map-manage","IDENTITY")))) return;
-            if(facts.corruptScopes(actor)!=0) throw unavailable();
-            if(facts.actorScopes(actor).stream().anyMatch(s->"OPERATE".equals(s.getMode()) && "IDENTITY".equals(s.getDomain())
-                && "PERSON".equals(s.getTargetType()) && person.equals(s.getTargetId()) && PersonFactReaders.live(s,at)
-                && PersonFactReaders.actions(s).contains(cn.jualn.miniapp.module.person.bo.PersonBO.Action.READ)
-                && (!write || PersonFactReaders.actions(s).contains(cn.jualn.miniapp.module.person.bo.PersonBO.Action.MAINTAIN))
-                && ("ROOT_OWNER".equals(s.getSource()) || PersonFactReaders.live(facts.scope(s.getAuthorityGrantId()),at)))) return;
             throw missing();
         }
         authentication.require(actor, "ORGANIZATION", "organization:read", at);

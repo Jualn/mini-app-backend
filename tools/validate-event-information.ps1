@@ -1,5 +1,5 @@
 param(
-    [string]$Maven = "mvn.cmd",
+    [string]$Maven = "",
     [string]$JavaHome = $env:JAVA_HOME,
     [string]$JdbcUrl = "",
     [string[]]$TestNames = @(),
@@ -13,6 +13,7 @@ if ($JdbcUrl -and $JdbcUrl -notmatch '^jdbc:mysql://127\.0\.0\.1:[0-9]+/[a-zA-Z0
     throw "JdbcUrl must identify the dedicated disposable local test database."
 }
 $projectDirectory = Split-Path $PSScriptRoot -Parent
+if (-not $Maven) { $Maven = Join-Path $projectDirectory 'mvnw.cmd' }
 $temporaryPom = Join-Path $projectDirectory (".event-validation-" + [guid]::NewGuid().ToString('N') + ".pom.xml")
 $tests = @('ActivityFormPolicyTest','ActivityRegistrationDatabaseTest','EventContentServiceImplTest','MediaAttachmentIdentityTest','TimelineIdentityTest',
     'AdminActivityConverterTest','MediaServiceImplTest','TimelineServiceImplTest',
@@ -29,6 +30,9 @@ if ($TestNames.Count -gt 0) {
     $tests += 'ActivitySubscriptionControllerTest'
 }
 $previousJavaHome = $env:JAVA_HOME
+$outputRoot=Join-Path $projectDirectory 'target'
+New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
+$buildLock=[IO.File]::Open((Join-Path $outputRoot 'event-validation.lock'),'OpenOrCreate','ReadWrite','None')
 Push-Location $projectDirectory
 try {
     if ($JavaHome) { $env:JAVA_HOME = $JavaHome }
@@ -45,6 +49,9 @@ try {
     $directory.InnerText = '${project.basedir}/target/event-validation'
     $config = $pom.SelectSingleNode('//m:plugin[m:artifactId="maven-compiler-plugin"]/m:configuration', $ns)
     $includes = $pom.CreateElement('testIncludes', $pom.DocumentElement.NamespaceURI)
+    $support = $pom.CreateElement('testInclude', $pom.DocumentElement.NamespaceURI)
+    $support.InnerText = '**/support/ProjectTestResources.java'
+    [void]$includes.AppendChild($support)
     foreach ($testName in $tests) {
         $include = $pom.CreateElement('testInclude', $pom.DocumentElement.NamespaceURI)
         $include.InnerText = "**/$testName.java"
@@ -65,6 +72,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Event information validation failed ($LASTEXITCODE)." }
 } finally {
     $env:JAVA_HOME = $previousJavaHome
+    $buildLock.Dispose()
     if (Test-Path -LiteralPath $temporaryPom) { Remove-Item -LiteralPath $temporaryPom }
     Pop-Location
 }

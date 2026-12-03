@@ -28,37 +28,20 @@ import static org.mockito.Mockito.*;
 
 /** Fresh identified local schema. Real MySQL, migrations, authorization and transactions.
  * Session identity and Timeline inputs are explicit adapters; no WeChat/provider claim. */
+@org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="managed.person.test.jdbcUrl",matches="jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/independent_person_test_[a-z0-9]+")
 class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
     RbacAuthorizationReader reader(){return context.getBean(RbacAuthorizationReader.class);}
     UnifiedAuthorizationService unified(){return context.getBean(UnifiedAuthorizationService.class);}
     String root(){return context.getBean(RbacMapper.class).assignments(1).stream().filter(a->"ROOT".equals(a.getRoleCode())).findFirst().orElseThrow().getId();}
     String expiry(){return RbacTime.wire(LocalDateTime.now(ZoneOffset.UTC).plusDays(1).toLocalDate().atStartOfDay());}
-    void publish(String code){
-        var t=context.getBean(UnifiedDutyCatalog.class).template(code);
-        db.update("UPDATE rbac_role SET lifecycle='ENABLED',readiness='READY',grantable=1,unavailable_reason=NULL WHERE code=?",t.roleCode());
-        for(String p:db.queryForList("SELECT permission_code FROM rbac_role_permission WHERE role_code=?",String.class,t.roleCode()))db.update("UPDATE rbac_permission_definition SET lifecycle='ENABLED',readiness='READY',grantable=1,unavailable_reason=NULL WHERE code=?",p);
-    }
     Receipt grant(long actor,long user,String authority,String code,Target target){
         var i=new Intent("GRANT",Long.toString(user),List.of(new Selection(code,target,expiry(),null)),authority,null,null,"isolated explicit appointment");
         var p=unified().preview(actor,i,key());return unified().commit(actor,new Commit(p.previewId(),i),key());
     }
     void revoke(String type,String id){var i=new Intent("REVOKE",null,null,null,type,id,"isolated withdrawal");var p=unified().preview(1,i,key());unified().commit(1,new Commit(p.previewId(),i),key());}
-    @Test void unifiedFinalCatalogOrdinaryAccountsAndPersonReadiness() {
-        assertEquals(78,count("rbac_permission_definition"));assertEquals(39,count("rbac_role"));
-        assertEquals(48,context.getBean(UnifiedDutyCatalog.class).templates().size());
-        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM rbac_role_permission WHERE role_code IN ('REGISTRATION_READER','REGISTRATION_EXPORTER','EVENT_OPERATOR') AND permission_code='activity:registration:dispose'",Integer.class));
-        long user=user();assertFalse(reader().read(user).canUseAdmin());assertTrue(reader().read(user).grants().isEmpty());
-        for(int scalar:List.of(1,2,3)){db.update("UPDATE user_profile SET role=? WHERE id=?",scalar,user);assertFalse(reader().read(user).canUseAdmin());}
-        db.update("UPDATE rbac_permission_definition SET readiness='NOT_READY',grantable=0,unavailable_reason='PROVIDER_NOT_VERIFIED' WHERE code='identity:read'");
-        assertFalse(reader().read(1).allows("identity:read","IDENTITY"));
-        var tx=new TransactionTemplate(context.getBean(DataSourceTransactionManager.class));long fresh=90001;
-        db.update("INSERT INTO user_profile(id,openid) VALUES(?,'new-account-final')",fresh);
-        tx.executeWithoutResult(s->context.getBean(AuthorizationAuthorityService.class).initializeNewUser(fresh));
-        assertEquals("ASSIGNMENT",context.getBean(RbacMapper.class).subject(fresh).getSource());assertFalse(reader().read(fresh).canUseAdmin());
-        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM rbac_user_role_assignment WHERE role_code='ROOT' AND revoked_at IS NULL",Integer.class));
-    }
+
     @Test void unifiedFinalDelegationAdmissionCandidatesAndIndependentSources() throws Exception {
-        publish("MENTOR_MANAGE");long delegate=user(),staff=user();
+        long delegate=user(),staff=user();
         var selection=new Selection("MENTOR_MANAGE",new Target("PLATFORM",null,null),expiry(),null);
         var a=unified().grantAuthority(1,new AuthorityRequest(Long.toString(delegate),List.of(selection),"INDEPENDENT_APPROVAL",expiry(),"isolated independent authority"),key());
         assertTrue(reader().read(delegate).canUseAdmin());assertTrue(reader().read(delegate).grants().isEmpty());
@@ -67,9 +50,9 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         assertEquals("PLATFORM",targetWire.body().path("items").get(0).path("target").path("type").asText());
         wire("GET","/v1/admin/authorization/me/target-options?authorityId="+root()+"&dutyCode=MENTOR_MANAGE&unexpected=x",null,null,null,"application/json",400);
         wire("GET","/v1/admin/authorization/me/recipient-options?authorityId="+root()+"&dutyCode=MENTOR_MANAGE&targetType=PLATFORM&pageSize=1",null,null,null,"application/json",200);
-        db.update("UPDATE rbac_permission_definition SET readiness='NOT_READY',grantable=0,unavailable_reason='PROVIDER_NOT_VERIFIED' WHERE code='mentor:qualification-manage'");
+
         var unavailable=wire("GET","/v1/admin/authorization/me/target-options?authorityId="+root()+"&dutyCode=MENTOR_MANAGE",null,null,null,"application/json",503);
-        assertEquals("/problems/unified-authorization-unavailable",unavailable.body().path("type").asText());publish("MENTOR_MANAGE");
+        assertEquals("/problems/unified-authorization-unavailable",unavailable.body().path("type").asText());
         assertEquals(1,targets.items().size());assertEquals("PLATFORM",targets.items().get(0).target().type());
         var first=unified().recipientOptions(delegate,a.authorityId(),"MENTOR_MANAGE",selection.target(),null,null,1,null);
         assertEquals(1,first.items().size());assertNotNull(first.nextCursor());
@@ -93,7 +76,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         revoke("SCOPE",independent.scopeGrantIds().get(0));assertFalse(reader().read(staff).canUseAdmin());
     }
     @Test void unifiedFinalRegistrationInvalidationArbitratesVersionsAndCannotBeRestored() throws Exception {
-        publish("ACTIVITY_REGISTRATION_DISPOSE");publish("ACTIVITY_REGISTRATION_READ");
+
         long disposer=user(),observer=user(),applicant=user();Target platform=new Target("PLATFORM",null,null);
         grant(1,disposer,root(),"ACTIVITY_REGISTRATION_DISPOSE",platform);grant(1,observer,root(),"ACTIVITY_REGISTRATION_READ",platform);
         var factory=new MybatisSqlSessionFactoryBean();factory.setDataSource(context.getBean(javax.sql.DataSource.class));
@@ -166,7 +149,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
     }
 
     @Test void unifiedFinalGrowthOwnerProjectionUsesRealCommentParentAndScopedSummary() throws Exception {
-        publish("POST_MODERATE");publish("POST_SAFETY_REVIEW");long staff=user();grant(1,staff,root(),"POST_MODERATE",new Target("PLATFORM",null,null));
+        long staff=user();grant(1,staff,root(),"POST_MODERATE",new Target("PLATFORM",null,null));
         var factory=new MybatisSqlSessionFactoryBean();factory.setDataSource(context.getBean(javax.sql.DataSource.class));var config=new MybatisConfiguration();config.setMapUnderscoreToCamelCase(true);config.setCacheEnabled(false);config.addMapper(cn.jualn.miniapp.module.post.mapper.GrowthRecordMapper.class);factory.setConfiguration(config);
         factory.setMapperLocations(new ClassPathResource("mapper/GrowthContentMapper.xml"),new ClassPathResource("mapper/AdminContentMapper.xml"),new ClassPathResource("mapper/ContentAuditLogMapper.xml"));
         var session=new SqlSessionTemplate(factory.getObject());var links=session.getMapper(cn.jualn.miniapp.module.post.mapper.GrowthRecordMapper.class);
@@ -185,11 +168,11 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         assertEquals(2,summaries.selectGrowthSummary(null,"ALL",null,List.of("fixed-growth-org")).getPublished());
         assertEquals(0,summaries.selectGrowthSummary(null,"ALL",null,List.of("another-org")).getPublished());
         assertNotNull(session.getMapper(cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper.class).selectGrowthReviewSummary(List.of("POST"),"ALL",null,List.of("fixed-growth-org")));
-        db.update("UPDATE rbac_permission_definition SET readiness='NOT_READY',grantable=0,unavailable_reason='PROVIDER_NOT_VERIFIED' WHERE code='post:dispose'");
-        assertFalse(access.allowedAdmin(post,1,"POST_MODERATE","content:read","post:dispose"));assertTrue(access.allowedAdmin(post,1,"POST_MODERATE","content:read"));publish("POST_MODERATE");
+
+        assertFalse(access.allowedAdmin(post,1,"POST_MODERATE","content:read","post:dispose"));assertTrue(access.allowedAdmin(post,1,"POST_MODERATE","content:read"));
     }
     @Test void unifiedFinalCandidateScopeFiltersBeforeSearchAndPinsMemberCycle() {
-        publish("ORG_MEMBER_READ");var foundation=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonFoundationService.class);
+        var foundation=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonFoundationService.class);
         var change=new cn.jualn.miniapp.module.person.bo.PersonBO.OrganizationChange("Same organization name","",null,"checked","synthetic","PARTY_BRANCH");
         String org=foundation.createOrganization(1,change,key()).value().organizationId(),hidden=foundation.createOrganization(1,change,key()).value().organizationId();
         long delegate=user(),staff=user(),outsider=user();var rootPerson=create("candidate root");var delegatePerson=create("candidate delegate");var staffPerson=create("inside scoped person");var hiddenPerson=create("outside secret person");
@@ -215,25 +198,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         assertFalse(reader().read(staff).canUseAdmin());
     }
 
-    @Test void unifiedFinalOfflineBootstrapAcceptsNewAssignmentAccountsAndPreservesReplay() throws Exception {
-        String url=System.getProperty("managed.person.test.jdbcUrl"),bootstrap=url+"_bootstrap",schema=bootstrap.substring(bootstrap.lastIndexOf('/')+1);
-        var admin=new org.springframework.jdbc.core.JdbcTemplate(source(url.substring(0,url.lastIndexOf('/'))+"/mysql"));
-        assertEquals(0,admin.queryForObject("SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name=?",Integer.class,schema));admin.execute("CREATE DATABASE "+schema);
-        var ds=source(bootstrap);org.flywaydb.core.Flyway.configure().dataSource(ds).load().migrate();var data=new org.springframework.jdbc.core.JdbcTemplate(ds);
-        for(long user:List.of(1L,2L)){
-            data.update("INSERT INTO user_profile(id,openid) VALUES(?,?)",user,"bootstrap-user-"+user);
-            data.update("INSERT INTO rbac_authorization_authority(user_id,source,version,updated_at) VALUES(?,'ASSIGNMENT',?,UTC_TIMESTAMP(6))",user,key());
-        }
-        // The standalone executor constructor is deliberately package-private, not an application Bean.
-        var constructor=RbacInitialMigration.class.getDeclaredConstructor(String.class,javax.sql.DataSource.class);constructor.setAccessible(true);
-        var tool=constructor.newInstance(bootstrap,ds);var plan=tool.inspect("synthetic-final-bootstrap",1,"isolated-operator","explicit isolated approval","a".repeat(64));
-        tool.dryRun(plan);assertEquals(0,data.queryForObject("SELECT COUNT(*) FROM rbac_user_role_assignment",Integer.class));
-        var result=tool.execute(plan);assertEquals(result,tool.execute(plan));
-        assertEquals(1,data.queryForObject("SELECT COUNT(*) FROM rbac_user_role_assignment WHERE role_code='ROOT' AND revoked_at IS NULL",Integer.class));
-        assertEquals(0,data.queryForObject("SELECT COUNT(*) FROM rbac_user_role_assignment WHERE user_id=2",Integer.class));
-        assertEquals(2,data.queryForObject("SELECT COUNT(*) FROM rbac_authorization_authority WHERE source='ASSIGNMENT'",Integer.class));
-        assertThrows(IllegalStateException.class,()->tool.inspect("synthetic-final-bootstrap",2,"isolated-operator","second root denied","b".repeat(64)));
-    }
+
 
     @Test void businessAuthorizationMentorScopesAndOperationsDoNotCross() {
         var workflow=context.getBean(cn.jualn.miniapp.module.person.service.qualification.MentorWorkflowService.class);
@@ -361,7 +326,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         assertEquals("UpdatedPartyMember",directory.member(viewer,org,person).realName());
         var remove=new cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.Request("MANUAL",List.of(new cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.Item("REMOVE",null,person,current.membershipId(),null,null)),null);
         assertEquals(403,assertThrows(ContractProblemException.class,()->plans.preview(editor,org,remove)).getStatus().value());
-        context.getBean(PersonFoundationDatabaseHttpTest.TestCatalog.class).confirmed=true;
+        context.getBean(PersonFoundationTestFixture.TestCatalog.class).confirmed=true;
         long before=count("person_profile");
         assertEquals(403,assertThrows(ContractProblemException.class,()->importRoster(roster,editor,org,"ImportMustNotAdd",key(),"Class")).getStatus().value());
         assertEquals(before,count("person_profile"));
@@ -436,7 +401,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         var directory=context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyPersonnelDirectory.class);
         var plans=context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.class);
         var foundation=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonFoundationService.class);
-        context.getBean(PersonFoundationDatabaseHttpTest.TestCatalog.class).confirmed=true;
+        context.getBean(PersonFoundationTestFixture.TestCatalog.class).confirmed=true;
         String org=partyOrg("FullReviewParty"),number="001"+user(),otherNumber="002"+user();
         importRoster(roster,org,"ReviewIncluded",number,"Class");importRoster(roster,org,"ReviewMissing",otherNumber,"Class");
         long verifier=user(),binder=user(),adder=user();

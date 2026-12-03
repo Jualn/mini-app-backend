@@ -30,11 +30,11 @@ class MediaAuthorizationTest {
         when(converter.toBO(entity)).thenReturn(cn.jualn.miniapp.module.media.bo.MediaAttachmentBO.builder().id(21L).registeredBy(9L).build());
     }
     final MediaServiceImpl service=new MediaServiceImpl(new CurrentAuthorization(reader),converter,
-            attachments,mock(SubjectExistenceService.class),cos,uploads,mock(ArticleMediaService.class));
+            attachments,mock(SubjectExistenceService.class),cos,null,null,uploads,mock(ArticleMediaService.class));
     final MediaAccess access=new MediaAccessService(new CurrentAuthorization(reader),attachments,
             new MediaQueriesService(converter,attachments,mock(SubjectExistenceService.class),mock(ArticleMediaService.class)),uploads,mock(ArticleMediaService.class));
     void grants(String space) {
-        when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(),
+        when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,
                 List.of(new Grant("a","test",space,"GLOBAL",List.of("media:read","media:write"),null))));
     }
     @Test void registeredUploaderNeedsCurrentPermissionInTheDurablePurpose() {

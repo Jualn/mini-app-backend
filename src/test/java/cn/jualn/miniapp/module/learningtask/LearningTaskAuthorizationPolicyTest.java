@@ -35,7 +35,7 @@ class LearningTaskAuthorizationPolicyTest {
     final LearningTaskAuthorizationPolicy policy = new LearningTaskAuthorizationPolicy(reader,catalog,mock(UserAccountService.class),mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskScopePolicy.class));
 
     Decision decision(Source source, boolean eligible, List<Grant> grants) {
-        return new Decision(9,source,"version","catalog",LocalDateTime.now(),eligible,List.of("*","content:manage"),grants);
+        return new Decision(9,source,"version","catalog",LocalDateTime.now(),eligible,grants);
     }
     Grant grant(String namespace, String scope, String... permissions) {
         return new Grant("fixture","fixture",namespace,scope,List.of(permissions),null);
@@ -48,12 +48,13 @@ class LearningTaskAuthorizationPolicyTest {
         var production = new RbacCatalog();
         for (Action action : Action.values()) {
             if (Set.of(Action.MY_READ,Action.CONFIRM,Action.SUBMIT).contains(action)) { continue; }
-            assertEquals(action != Action.REVOKE_PARTICIPATED, production.supports("LEARNING_TASK",LearningTaskAuthorizationPolicy.permissions(action)));
+            assertTrue(production.supports("LEARNING_TASK",LearningTaskAuthorizationPolicy.permissions(action)));
         }
     }
 
-    @Test void legacyWildcardAndContentPermissionsCannotAuthorize() {
-        when(reader.current(9)).thenReturn(decision(Source.LEGACY,true,List.of()));
+    @Test void ordinaryAccountWithoutDutyCannotAuthorize() {
+        when(catalog.supports(eq("LEARNING_TASK"),any())).thenReturn(true);
+        when(reader.current(9)).thenReturn(decision(Source.ASSIGNMENT,true,List.of()));
         assertThrows(BusinessException.class,() -> policy.requireAdmin(9,Action.CREATE));
     }
     @Test void catalogNotReleasedIsCanonicalDependency503EvenWithSyntheticGrant() {
@@ -80,11 +81,9 @@ class LearningTaskAuthorizationPolicyTest {
         ready(grant("LEARNING_TASK","GLOBAL","learning-submission:review"));
         assertThrows(BusinessException.class,() -> policy.requireAdmin(9,Action.REVIEW));
     }
-    @Test void rootAndOrdinaryRevokeCannotGrantExceptionalRevoke() {
+    @Test void rootAdministrationPermissionCannotInventLearningDuty() {
         ready(grant("AUTHORIZATION","GLOBAL","authorization:manage"));
         assertThrows(BusinessException.class,() -> policy.requireAdmin(9,Action.CREATE));
-        ready(grant("LEARNING_TASK","GLOBAL","learning-task:revoke"));
-        assertThrows(BusinessException.class,() -> policy.requireAdmin(9,Action.REVOKE_PARTICIPATED));
     }
     @Test void revocationAccountStateAndSourceFailureAreRechecked() {
         ready(grant("LEARNING_TASK","GLOBAL","learning-task:edit"));

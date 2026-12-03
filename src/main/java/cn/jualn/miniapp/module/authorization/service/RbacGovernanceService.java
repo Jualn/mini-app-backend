@@ -59,16 +59,15 @@ public class RbacGovernanceService {
         if (targetSubject != null) {
             if (targetSubject.getVersion() == null || targetSubject.getVersion().isBlank())
                 throw RbacProblems.unavailable();
-            if (!"LEGACY".equals(targetSubject.getSource()) && !"ASSIGNMENT".equals(targetSubject.getSource()))
+            if (!"ASSIGNMENT".equals(targetSubject.getSource()))
                 throw RbacProblems.unavailable();
             // Account safety is separate from old scalar-role immunity. Protect every account
-            // carrying legacy management authority or Assignment governance history.
+            // carrying Assignment governance history or delegation authority.
             if ("ASSIGNMENT".equals(targetSubject.getSource()) && (!mapper.assignments(target).isEmpty()
                         || reader.readCurrent(target, mapper.now()).delegationEligible())) {
                 requireRoot(actor, mapper.now());
                 if (actor == target) throw RbacProblems.problem(HttpStatus.FORBIDDEN, "authorization-self-change-forbidden");
             }
-            if ("LEGACY".equals(targetSubject.getSource())) return; // Shadow ROOT is not active.
         }
         if (!mapper.rootUsers().contains(target)) return;
         LocalDateTime now = mapper.now();

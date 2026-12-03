@@ -80,10 +80,11 @@ public class UnifiedDutyReader {
         if (rbac.rootUsers().size() > 1) throw RbacProblems.unavailable();
         if (!eligible(user, at)) return false;
         var a = rbac.assignments(user).stream().filter(x -> id.equals(x.getId())).findFirst().orElse(null);
-        return a != null && "ROOT".equals(a.getRoleCode()) && "STANDALONE".equals(a.getOriginKind())
+        if(a != null && "ROOT".equals(a.getRoleCode()) && a.getRevokedAt()==null) RootGrantEvidence.require(rbac,a);
+        return a != null && "ROOT".equals(a.getRoleCode()) && !a.isDutyAssignment()
                 && "AUTHORIZATION".equals(a.getNamespace()) && "GLOBAL".equals(a.getScopeType()) && a.getExpiresAt() == null
                 && a.getRevokedAt() == null && !a.getGrantedAt().isAfter(at)
-                && catalog.roleReady("ROOT", RbacAuthorizationReader.index(rbac.roles()), RbacAuthorizationReader.index(rbac.permissions()));
+                && catalog.roleDefined("ROOT", RbacAuthorizationReader.index(rbac.roles()), RbacAuthorizationReader.index(rbac.permissions()));
     }
 
     public String authorityStatus(AuthorityRow a, LocalDateTime at) {
@@ -96,7 +97,7 @@ public class UnifiedDutyReader {
         return "ACTIVE";
     }
 
-    public String reason(PersonBusinessScopes.Scope s, LocalDateTime at) {
+    public String reason(cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope s, LocalDateTime at) {
         proof(s);
         if (s.revokedAt() != null) return "SOURCE_REVOKED";
         if (!s.expiresAt().isAfter(at)) return "SOURCE_EXPIRED";
@@ -110,7 +111,7 @@ public class UnifiedDutyReader {
             if (a.getGranteeUserId() != s.grantedBy()) throw RbacProblems.unavailable();
         } else if (!root(s.grantedBy(), s.rootAssignmentId(), at)) return "SOURCE_REVOKED";
         var a = assignment(s.granteeUserId(), s.assignmentId());
-        if (!"UNIFIED".equals(a.getOriginKind()) || !s.grantedAt().equals(a.getGrantedAt()) || !s.expiresAt().equals(a.getExpiresAt()))
+        if (!a.isDutyAssignment() || !s.grantedAt().equals(a.getGrantedAt()) || !s.expiresAt().equals(a.getExpiresAt()))
             throw RbacProblems.unavailable();
         if (a.getRevokedAt() != null) return "SOURCE_REVOKED";
         var t = duties.template(s.dutyCode());
@@ -119,9 +120,9 @@ public class UnifiedDutyReader {
         var selection = decode(s.selection(), Selection.class);
         if (selection.target() == null || !t.targetTypes().contains(selection.target().type())
                 || !s.expiresAt().equals(RbacTime.expiry(selection.expiresAt()))) throw RbacProblems.unavailable();
-        if (PlatformDutyPolicy.supports(s.dutyCode()) && !PlatformDutyPolicy.matches(t, selection))
+        if (!PlatformDutyPolicy.matches(t, selection))
             throw RbacProblems.unavailable();
-        return duties.ready(s.dutyCode(), rbac.permissions(), rbac.roles()) ? "EFFECTIVE" : "NOT_READY";
+        return duties.ready(s.dutyCode(), rbac.permissions(), rbac.roles()) ? "EFFECTIVE" : "DUTY_RETIRED";
     }
 
     public String runtimeVersion(String rbacVersion) {
@@ -152,11 +153,11 @@ public class UnifiedDutyReader {
                 .filter(Objects::nonNull).findFirst().orElse(null);
     }
 
-    public List<PersonBusinessScopes.Scope> effective(long user, String duty, LocalDateTime at) {
+    public List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope> effective(long user, String duty, LocalDateTime at) {
         return persons.forUser(user).stream().filter(s -> duty.equals(s.dutyCode()) && "EFFECTIVE".equals(reason(s, at))).toList();
     }
 
-    public List<PersonBusinessScopes.Scope> effectiveOperations(long user, String family, LocalDateTime at, String... permissions) {
+    public List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope> effectiveOperations(long user, String family, LocalDateTime at, String... permissions) {
         return persons.forUser(user).stream()
                 .filter(s -> DutyOperations.matches(family, s.dutyCode()))
                 .filter(s -> duties.template(s.dutyCode()).permissions().containsAll(java.util.Arrays.asList(permissions)))
@@ -170,7 +171,7 @@ public class UnifiedDutyReader {
         return true;
     }
 
-    public LocalDateTime refreshBoundary(PersonBusinessScopes.Scope scope, LocalDateTime at, LocalDateTime limit) {
+    public LocalDateTime refreshBoundary(cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope scope, LocalDateTime at, LocalDateTime limit) {
         var result = earlier(at, limit, scope.grantedAt(), scope.expiresAt());
         result = accountBoundary(scope.granteeUserId(), at, result);
         result = accountBoundary(scope.grantedBy(), at, result);
@@ -234,11 +235,11 @@ public class UnifiedDutyReader {
             throw RbacProblems.unavailable();
     }
 
-    private void proof(PersonBusinessScopes.Scope s) {
+    private void proof(cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope s) {
         var c = mapper.commandById(s.changeId());
         if (c == null || !"commitDutyChange".equals(c.getOperation()) || c.getActor() != s.grantedBy())
             throw RbacProblems.unavailable();
-        var original = list(c.getAuditJson(), PersonBusinessScopes.Scope.class).stream().filter(x -> x.id().equals(s.id())).findFirst().orElseThrow(RbacProblems::unavailable);
+        var original = list(c.getAuditJson(), cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope.class).stream().filter(x -> x.id().equals(s.id())).findFirst().orElseThrow(RbacProblems::unavailable);
         if (original.granteeUserId() != s.granteeUserId() || original.grantedBy() != s.grantedBy() || !original.dutyCode().equals(s.dutyCode()) || !original.changeId().equals(s.changeId())
                 || !s.dutyCode().equals(decode(s.selection(), Selection.class).dutyCode()) || !sameJson(original.selection(), s.selection()) || !original.assignmentId().equals(s.assignmentId())
                 || !Objects.equals(original.authorityId(), s.authorityId()) || !Objects.equals(original.rootAssignmentId(), s.rootAssignmentId())

@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.activity.controller.admin;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.activity.service.ActivityStatisticsQueries;
 import cn.jualn.miniapp.module.activity.vo.admin.ActivityStatisticsVO;
-import cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -15,7 +15,7 @@ public class ActivityStatisticsController {
     private final ActivityStatisticsQueries queries;
     @GetMapping("/v1/admin/activities/{activityId}/statistics")
     public ResponseEntity<ActivityStatisticsVO> read(@PathVariable long activityId) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.ACTIVITY_REGISTRATION_READ);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_REGISTRATION_READ);
         var result = queries.read(activityId, AdminStpUtil.STP_LOGIC.getLoginIdAsLong());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new ActivityStatisticsVO(
                 result.submittedCount(), result.cancelledCount(), result.registrationTotal(), result.subscriberCount(),

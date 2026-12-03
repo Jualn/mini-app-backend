@@ -3,7 +3,6 @@ package cn.jualn.miniapp.module.auth.service.impl;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
 import cn.jualn.miniapp.module.user.service.UserAccountService;
 import cn.dev33.satoken.stp.StpUtil;
-import cn.jualn.miniapp.module.user.enums.UserRole;
 import cn.jualn.miniapp.common.exception.SystemException;
 import cn.jualn.miniapp.module.auth.vo.LoginVO;
 import cn.jualn.miniapp.module.auth.service.AuthService;
@@ -61,7 +60,7 @@ public class AuthServiceImpl implements AuthService {
         userAccounts.assertLoginAllowed(userId);
         userAccounts.requireSessionVersion(userId, version);
         // 将当前用户角色写入会话，供后续鉴权扩展使用。
-        StpUtil.getSession().set("role", UserRole.fromCode(userInfo.getRole()));
+
 
         log.info("result=success operation=login userId={} costMs={}", userId, System.currentTimeMillis() - start);
 

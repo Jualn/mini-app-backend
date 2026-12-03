@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.report.controller.admin;
 
 import cn.jualn.miniapp.common.result.Result;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
-import cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.report.converter.AdminReportCaseConverter;
 import cn.jualn.miniapp.module.report.dto.admin.AdminReportCaseDecisionRequest;
 import cn.jualn.miniapp.module.report.dto.admin.AdminReportCasePageQuery;
@@ -31,7 +31,7 @@ public class AdminReportCaseController {
 
     @GetMapping
     public Result<AdminReportCasePageVO> pageCases(@Valid AdminReportCasePageQuery query) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.REPORT_READ);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.REPORT_READ);
         return Result.ok(adminReportCaseConverter.toPageVO(
                 adminReportCaseService.pageCases(adminReportCaseConverter.toQueryBO(query))));
     }
@@ -40,7 +40,7 @@ public class AdminReportCaseController {
     public Result<AdminReportCaseDetailVO> getCaseDetail(
             @PathVariable @Pattern(regexp = "post|comment", message = "举报目标类型不合法") String targetType,
             @PathVariable @Positive(message = "举报目标ID必须大于0") Long targetId) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.REPORT_READ);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.REPORT_READ);
         return Result.ok(adminReportCaseConverter.toDetailVO(
                 adminReportCaseService.getCaseDetail(targetType, targetId)));
     }
@@ -50,7 +50,7 @@ public class AdminReportCaseController {
             @PathVariable @Pattern(regexp = "post|comment", message = "举报目标类型不合法") String targetType,
             @PathVariable @Positive(message = "举报目标ID必须大于0") Long targetId,
             @Valid @RequestBody AdminReportCaseDecisionRequest request) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.REPORT_HANDLE);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.REPORT_HANDLE);
         adminReportCaseService.resolveCase(adminReportCaseConverter.toDecisionBO(
                 AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), targetType, targetId, request));
         return Result.ok(null);

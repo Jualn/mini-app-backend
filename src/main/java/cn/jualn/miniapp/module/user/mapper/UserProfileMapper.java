@@ -15,7 +15,7 @@ import java.util.Collection;
 
 
 public interface UserProfileMapper extends BaseMapper<UserProfile> {
-    @Select("SELECT id,role,status,ban_reason,ban_expire_at,last_login_at FROM user_profile WHERE id=#{id} AND deleted_at IS NULL FOR UPDATE")
+    @Select("SELECT id,status,ban_reason,ban_expire_at,last_login_at FROM user_profile WHERE id=#{id} AND deleted_at IS NULL FOR UPDATE")
     UserAuthRow lockContentAccount(long id);
     @Select("SELECT session_version FROM user_profile WHERE id=#{userId} AND deleted_at IS NULL")
     Long selectSessionVersion(@Param("userId") long userId);
@@ -63,7 +63,7 @@ public interface UserProfileMapper extends BaseMapper<UserProfile> {
     @Select("SELECT status FROM user_profile WHERE id = #{id} AND deleted_at IS NULL")
     Integer selectStatusById(Long id);
 
-    @Select("SELECT id, nickname, avatar_url, (role IN (2, 3)) AS platform_operator " +
+    @Select("SELECT id, nickname, avatar_url " +
             "FROM user_profile WHERE id = #{userId} AND deleted_at IS NULL")
     UserSimpleBO selectUserSimpleBOById(Long userId);
 
@@ -73,14 +73,15 @@ public interface UserProfileMapper extends BaseMapper<UserProfile> {
             "FROM user_profile WHERE id = #{id} AND deleted_at IS NULL")
     UserPublicProfileBO selectPublicProfileBOById(Long id);
 
-    @Select("SELECT id, role, status, ban_reason, ban_expire_at, last_login_at " +
+    @Select("SELECT id, status, ban_reason, ban_expire_at, last_login_at " +
             "FROM user_profile WHERE id = #{userId} AND deleted_at IS NULL")
     UserAuthRow selectUserAuthRowByUserId(Long userId);
 
     List<AdminUserListRow> selectAdminUserPage(
             @Param("status") Integer status,
             @Param("deactivated") Boolean deactivated,
-            @Param("role") Integer role,
+            @Param("allowedIds") List<Long> allowedIds,
+            @Param("excludedIds") List<Long> excludedIds,
             @Param("keyword") String keyword,
             @Param("keywordId") Long keywordId,
             @Param("sort") String sort,

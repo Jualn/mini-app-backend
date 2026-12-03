@@ -1,0 +1,179 @@
+package cn.jualn.miniapp.module.learningtask;
+
+import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
+import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO;
+import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Allocation;
+import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Assignment;
+import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.AudienceMember;
+import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.PreviewMemberPage;
+import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Progress;
+import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Result;
+import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Status;
+import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Subject;
+import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Task;
+import cn.jualn.miniapp.module.learningtask.controller.LearningTaskSliceController;
+import cn.jualn.miniapp.module.learningtask.converter.LearningTaskDraftConverter;
+import cn.jualn.miniapp.module.learningtask.converter.LearningTaskSliceConverter;
+import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
+import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskSliceMapper;
+import cn.jualn.miniapp.module.learningtask.service.LearningTaskProviders;
+import cn.jualn.miniapp.module.learningtask.service.LearningTaskRecipientDisplays;
+import cn.jualn.miniapp.module.learningtask.service.LearningTaskRecipientOptions.Display;
+import cn.jualn.miniapp.module.learningtask.service.LearningTaskRecipientOptions.Organization;
+import cn.jualn.miniapp.module.learningtask.service.LearningTaskScopePolicy;
+import cn.jualn.miniapp.module.learningtask.service.LearningTaskService;
+import cn.jualn.miniapp.module.learningtask.service.LearningTaskSliceQueries;
+import cn.jualn.miniapp.module.person.service.access.LearningRecipientReader;
+import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
+import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class LearningTaskRecipientDisplayTest {
+    @Test
+    void assignmentPageContainsMappedRecipientDisplay() throws Exception {
+        var tasks = mock(LearningTaskService.class);
+        var providers = mock(LearningTaskProviders.class);
+        var mapper = mock(LearningTaskSliceMapper.class);
+        var displays = mock(LearningTaskRecipientDisplays.class);
+        var subject = Subject.person("person-1");
+        var assignment = assignment(subject);
+        var display = new Display("张三", List.of(new Organization("org-1", "第一党支部")), null);
+        when(providers.authorize(LearningTaskBO.Action.ASSIGNMENT_READ, 1L, null)).thenReturn(9L);
+        when(mapper.page(1L, null, null, null, 0L, 20)).thenReturn(List.of(7L));
+        when(tasks.adminAssignment(1L, 7L)).thenReturn(new Result(null, assignment, null, null, 0, 0));
+        when(displays.assignments(9L, 1L, List.of(subject))).thenReturn(Map.of(subject.key(), display));
+        var drafts = new LearningTaskDraftConverter();
+        var queries = new LearningTaskSliceQueries(tasks, providers, mapper, mock(LearningTaskLedgerMapper.class),
+                new LearningTaskSliceConverter(drafts), displays,
+                Clock.fixed(Instant.parse("2026-11-26T00:00:00Z"), ZoneOffset.UTC));
+
+        var body = new ObjectMapper().readTree(new ObjectMapper().writeValueAsString(
+                queries.assignments(1L, 1, 20, null, null, null)));
+
+        assertEquals("张三", body.path("items").path(0).path("recipientDisplay").path("displayName").asText());
+        assertEquals("第一党支部", body.path("items").path(0).path("recipientDisplay")
+                .path("organizations").path(0).path("displayName").asText());
+        assertEquals("org-1", body.path("items").path(0).path("recipientDisplay")
+                .path("organizations").path(0).path("organizationId").asText());
+    }
+
+    @Test
+    void assignmentDetailContainsMappedRecipientDisplay() throws Exception {
+        var tasks = mock(LearningTaskService.class);
+        var providers = mock(LearningTaskProviders.class);
+        var displays = mock(LearningTaskRecipientDisplays.class);
+        var subject = Subject.person("person-1");
+        var assignment = assignment(subject);
+        when(tasks.adminAssignment(1L, 7L)).thenReturn(new Result(task(), assignment, null, null, 0, 0));
+        when(providers.authorize(any(), any(), any())).thenReturn(9L);
+        when(displays.assignments(9L, 1L, List.of(subject)))
+                .thenReturn(Map.of(subject.key(), new Display("张三", List.of(new Organization("org-1", "第一党支部")), null)));
+        var drafts = new LearningTaskDraftConverter();
+        var mvc = MockMvcBuilders.standaloneSetup(new LearningTaskSliceController(tasks, mock(LearningTaskSliceQueries.class),
+                providers, drafts, new LearningTaskSliceConverter(drafts), displays)).build();
+
+        var response = mvc.perform(get("/v1/admin/learning-tasks/1/assignments/7").accept("application/json"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        var body = new ObjectMapper().readTree(response);
+        assertEquals("张三", body.path("recipientDisplay").path("displayName").asText(), response);
+        assertEquals("第一党支部", body.path("recipientDisplay").path("organizations").path(0).path("displayName").asText());
+    }
+
+    @Test
+    void previewMembersContainMappedRecipientDisplay() throws Exception {
+        var tasks = mock(LearningTaskService.class);
+        var providers = mock(LearningTaskProviders.class);
+        var displays = mock(LearningTaskRecipientDisplays.class);
+        var subject = Subject.account(42L);
+        var member = new AudienceMember(subject, "AVAILABLE", 42L, null, false);
+        when(tasks.previewMembers(1L, 7L, 1, 20)).thenReturn(new PreviewMemberPage(List.of(member), 1, 20, 1));
+        when(providers.authorize(any(), any(), any())).thenReturn(9L);
+        when(displays.previews(eq(9L), eq(1L), eq(List.of(subject))))
+                .thenReturn(Map.of(subject.key(), new Display("学习账号", List.of(), null)));
+        var drafts = new LearningTaskDraftConverter();
+        var mvc = MockMvcBuilders.standaloneSetup(new LearningTaskSliceController(tasks, mock(LearningTaskSliceQueries.class),
+                providers, drafts, new LearningTaskSliceConverter(drafts), displays)).build();
+
+        var response = mvc.perform(get("/v1/admin/learning-tasks/1/audience-previews/7/members").accept("application/json"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        var body = new ObjectMapper().readTree(response);
+        assertTrue(body.path("items").path(0).has("recipientDisplay"), response);
+        assertEquals("学习账号", body.path("items").path(0).path("recipientDisplay").path("displayName").asText());
+        assertTrue(body.path("items").path(0).path("recipientDisplay").path("organizations").isArray());
+        assertTrue(body.path("items").path(0).path("recipientDisplay").path("organizations").isEmpty());
+    }
+
+    @Test
+    void displayReaderFiltersOrganizationsAndOmitsUnavailableNames() {
+        var scopes = mock(LearningTaskScopePolicy.class);
+        var persons = mock(PersonBusinessScopes.class);
+        var catalog = mock(PersonCatalog.class);
+        var names = mock(LearningRecipientReader.class);
+        var reader = new LearningTaskRecipientDisplays(scopes, persons, catalog, names);
+        var person = Subject.person("person-1");
+        var account = Subject.account(42L);
+        var unavailable = Subject.person("person-4");
+        var hidden = Subject.person("person-5");
+        var ceilings = List.of(new Target("ORGANIZATION", null, "org-1"));
+        var now = LocalDateTime.of(2026, 11, 26, 9, 0);
+        when(scopes.selectedRecipientCeilings(9L, 1L)).thenReturn(ceilings);
+        when(scopes.selectedRecipientCovered(person, ceilings)).thenReturn(true);
+        when(scopes.selectedRecipientCovered(account, ceilings)).thenReturn(true);
+        when(scopes.selectedRecipientCovered(unavailable, ceilings)).thenReturn(true);
+        when(scopes.selectedRecipientCovered(hidden, ceilings)).thenReturn(false);
+        when(names.selectedNames(false, List.of("person-1", "person-4"))).thenReturn(List.of(
+                new LearningRecipientReader.Item("person-1", "person-1", "张三", "软件 1 班"),
+                new LearningRecipientReader.Item("person-4", "person-4", " ", null)));
+        when(names.selectedNames(true, List.of("42"))).thenReturn(List.of(
+                new LearningRecipientReader.Item("42", null, "学习账号", null)));
+        when(persons.now()).thenReturn(now);
+        when(persons.positiveOrganizations("person-1", now)).thenReturn(List.of("org-1", "org-2"));
+        when(persons.organizationName("org-1")).thenReturn("第一党支部");
+        when(persons.developmentStageForDisplay("person-1", now)).thenReturn(null);
+        when(catalog.value()).thenReturn(new PersonCatalog.Catalog("test", "PROPOSED", List.of()));
+
+        var result = reader.assignments(9L, 1L, List.of(person, account, unavailable, hidden));
+
+        assertEquals("张三", result.get(person.key()).displayName());
+        assertEquals(List.of(new Organization("org-1", "第一党支部")), result.get(person.key()).organizations());
+        assertEquals("软件 1 班", result.get(person.key()).disambiguation());
+        assertEquals("学习账号", result.get(account.key()).displayName());
+        assertTrue(result.get(account.key()).organizations().isEmpty());
+        assertFalse(result.containsKey(unavailable.key()));
+        assertFalse(result.containsKey(hidden.key()));
+        verify(names).selectedNames(false, List.of("person-1", "person-4"));
+    }
+
+    private Task task() {
+        var at = LocalDateTime.of(2026, 11, 26, 8, 0);
+        return new Task(1L, "学习任务", "说明", null, Status.PUBLISHED,
+                new LearningTaskBO.Requirements(true, 0, 0, 0, List.of()), false, at.plusDays(1), 1L,
+                null, 1L, 9L, at, at, at, null, null, null, null, null,
+                new Target("ORGANIZATION", null, "org-1"));
+    }
+
+    private Assignment assignment(Subject subject) {
+        return new Assignment(7L, 1L, 42L, Allocation.ACTIVE, Progress.NOT_STARTED, "NOT_STARTED", 1L, 9L,
+                LocalDateTime.of(2026, 11, 26, 8, 0), null, null, null, null, null, null, null, null, null,
+                subject, null, null);
+    }
+}

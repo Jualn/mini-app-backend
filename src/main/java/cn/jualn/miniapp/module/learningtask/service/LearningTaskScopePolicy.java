@@ -97,7 +97,7 @@ public class LearningTaskScopePolicy {
         return authorization.now();
     }
 
-    private List<PersonBusinessScopes.Scope> sources(long actor, String code, String... permissions) {
+    private List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope> sources(long actor, String code, String... permissions) {
         return duties.effectiveOperations(actor, code, now(), permissions);
     }
 
@@ -120,7 +120,7 @@ public class LearningTaskScopePolicy {
         return s.audienceTargets() == null ? List.of(s.target()) : s.audienceTargets();
     }
 
-    private Selection selection(PersonBusinessScopes.Scope s) {
+    private Selection selection(cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope s) {
         return duties.decode(s.selection(), Selection.class);
     }
 
@@ -246,6 +246,12 @@ public class LearningTaskScopePolicy {
         begin(actor);
         requireTask(actor, Action.READ, task);
         return recipientCeilings(actor, taskTarget(task), "learning-task:read");
+    }
+
+    public List<Target> previewRecipientCeilings(long actor, long task) {
+        begin(actor);
+        requireTask(actor, Action.PREVIEW, task);
+        return optionCeilings(actor, taskTarget(task), draftOptions(task));
     }
 
     // Options are a search of known candidates, not an expansion of the entire roster.

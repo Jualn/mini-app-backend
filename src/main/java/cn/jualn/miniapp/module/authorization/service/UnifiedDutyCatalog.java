@@ -25,15 +25,13 @@ public class UnifiedDutyCatalog {
     private final Map<String, Template> templates;
     private final RbacCatalog rbac;
     private final String digest;
-    private static final Set<String> SCOPED = Set.of("PARTY_ORG_PERSONNEL_MANAGE", "PERSON_IDENTITY_MAINTAIN", "ORG_MEMBER_MAINTAIN", "POINTS_REVIEW", "POINTS_CORRECTION", "POINTS_APPLICATION_READ", "POINTS_LEDGER_READ", "POINTS_GRANT_CORRECT", "POINTS_GRANT_REVOKE", "POINTS_PERSON_LEDGER", "POINTS_STATS_CURRENT", "POINTS_STATS_ACCEPTING", "LEARNING_MANAGE", "LEARNING_REVIEW", "ARTICLE_EDIT", "ARTICLE_PUBLISH", "PERSON_IDENTITY_READ", "ORG_MEMBER_READ", "PERSON_ORGANIZATION_READ", "ARTICLE_READ", "LEARNING_READ", "LEARNING_EDIT", "LEARNING_AUDIENCE_MANAGE", "LEARNING_PUBLISH", "LEARNING_LIFECYCLE_MANAGE", "LEARNING_ASSIGNMENT_REVOKE", "LEARNING_SUBMISSION_READ");
 
     public boolean supported(String code) {
-        return SCOPED.contains(code) || PlatformDutyPolicy.supports(code);
+        return templates.containsKey(code);
     }
 
     public String runtimeVersion(String rbacVersion) {
-        return RbacCatalog.hash((rbacVersion + "|" + digest + "|owning-policies-r4-root-management-v1|" +
-                templates().stream().filter(t -> supported(t.dutyCode())).map(Template::dutyCode).toList() + "|runtime-publication-v1").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return RbacCatalog.hash((rbacVersion + "|" + digest).getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     public UnifiedDutyCatalog(RbacCatalog rbac) {
@@ -71,12 +69,10 @@ public class UnifiedDutyCatalog {
 
     public boolean ready(String code, List<RbacModels.Definition> ps, List<RbacModels.Definition> rs) {
         var t = template(code);
-        var pi = RbacAuthorizationReader.index(ps);
-        var ri = RbacAuthorizationReader.index(rs);
-        // Template registration is not Provider readiness. Add a duty only with its tested owning policy.
+        var pi = ps.stream().collect(java.util.stream.Collectors.toMap(RbacModels.Definition::getCode,java.util.function.Function.identity()));
+        var ri = rs.stream().collect(java.util.stream.Collectors.toMap(RbacModels.Definition::getCode,java.util.function.Function.identity()));
+        // A formal Duty must resolve all dependencies in the same release.
         if (!supported(code)) return false;
-        // Canonical template readiness records registration evidence, not environment publication.
-        return rbac.roleReady(t.roleCode(), ri, pi) && ri.get(t.roleCode()).isGrantable()
-                && rbac.role(t.roleCode()).permissions().stream().allMatch(p -> pi.get(p).isGrantable());
+        return rbac.roleDefined(t.roleCode(), ri, pi);
     }
 }

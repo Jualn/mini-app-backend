@@ -48,7 +48,7 @@ class PartyPersonnelDirectoryTest {
         when(mapper.corruptOrganizationMembers(any())).thenReturn(0L);
         when(mapper.partyMemberCount(any())).thenReturn(1L);
         when(mapper.partyMembers(any())).thenReturn(List.of(
-                new PartyPersonnelDirectory.MemberRow("person", "membership", "organization", "张同学")));
+                new cn.jualn.miniapp.module.person.entity.PersonRows.PartyMember("person", "membership", "organization", "张同学")));
         when(readers.identity("person", context)).thenReturn(new PersonFactReaders.IdentityFact(context,
                 PersonFactReaders.Outcome.KNOWN, null, "RECORDED", "FULL_PARTY_MEMBER", "ACTIVE",
                 null, null, "1", "test"));

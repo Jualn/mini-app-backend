@@ -147,7 +147,7 @@ class LearningTaskDraftHttpTest {
         for(String table:List.of("learning_task_request","learning_task_audit","learning_task_preview","learning_task_submission","learning_task_assignment","learning_task")) {
             db.update("DELETE FROM "+table);
         }
-        db.update("INSERT INTO user_profile(id,openid,role,status) VALUES(9,'lt-http-admin',3,1),(10,'lt-http-reader',2,1),(42,'learning-user42',1,1) ON DUPLICATE KEY UPDATE role=VALUES(role),status=1");
+        db.update("INSERT INTO user_profile(id,openid,status) VALUES(9,'lt-http-admin',1),(10,'lt-http-reader',1),(42,'learning-user42',1) ON DUPLICATE KEY UPDATE status=1");
     }
     @AfterAll void stopServer() throws Exception {
         try {
@@ -209,7 +209,7 @@ class LearningTaskDraftHttpTest {
         var catalog=org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.RbacCatalog.class);
         org.mockito.Mockito.when(catalog.supports(org.mockito.ArgumentMatchers.eq("LEARNING_TASK"),org.mockito.ArgumentMatchers.any())).thenReturn(true);
         var decision=new cn.jualn.miniapp.module.authorization.model.RbacModels.Decision(9,
-                cn.jualn.miniapp.module.authorization.model.RbacModels.Source.ASSIGNMENT,"fixture","fixture",LocalDateTime.now(),true,List.of(),
+                cn.jualn.miniapp.module.authorization.model.RbacModels.Source.ASSIGNMENT,"fixture","fixture",LocalDateTime.now(),true,
                 List.of(new cn.jualn.miniapp.module.authorization.model.RbacModels.Grant("fixture","fixture","LEARNING_TASK","GLOBAL",
                         List.of("learning-task:read","learning-task:edit"),null)));
         org.mockito.Mockito.when(authorization.current(9)).thenReturn(decision);
@@ -231,7 +231,7 @@ class LearningTaskDraftHttpTest {
         var replay=create(body(),key); status(201,replay); assertEquals(created.body(),replay.body());
         status(401,call("GET",path,null,user,Map.of()));
         org.mockito.Mockito.when(authorization.current(9)).thenReturn(new cn.jualn.miniapp.module.authorization.model.RbacModels.Decision(9,
-                decision.source(),"revoked","fixture",LocalDateTime.now(),true,List.of(),List.of()));
+                decision.source(),"revoked","fixture",LocalDateTime.now(),true,List.of()));
         var denied=create(body(),key); status(403,denied);
         assertEquals("no-store",denied.headers().firstValue("Cache-Control").orElseThrow());
         org.mockito.Mockito.when(authorization.current(9)).thenThrow(new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE,"/problems/authorization-source-unavailable","unavailable"));
@@ -244,12 +244,12 @@ class LearningTaskDraftHttpTest {
                 .time(LocalDateTime.of(2026,10,17,8,0)));
         verticalExchanges.clear();
         db.update("DELETE FROM rbac_user_role_assignment WHERE user_id=10");
-        db.update("INSERT INTO user_profile(id,openid,role,status) VALUES(43,'lt-second-user',1,1),(44,'lt-outsider',1,1) ON DUPLICATE KEY UPDATE status=1,deleted_at=NULL");
+        db.update("INSERT INTO user_profile(id,openid,status) VALUES(43,'lt-second-user',1),(44,'lt-outsider',1) ON DUPLICATE KEY UPDATE status=1,deleted_at=NULL");
         for(long id:List.of(9L,10L,42L,43L,44L)) {
-            db.update("INSERT INTO rbac_authorization_authority(user_id,source,version,updated_at) VALUES(?,'ASSIGNMENT',UUID(),UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE source='ASSIGNMENT',version=UUID()",id);
+            db.update("INSERT INTO rbac_authorization_authority(user_id,version,updated_at) VALUES(?,UUID(),UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE version=UUID()",id);
         }
-        db.update("UPDATE rbac_permission_definition p JOIN rbac_role_permission m ON p.code=m.permission_code SET p.lifecycle='ENABLED',p.readiness='READY',p.grantable=1,p.unavailable_reason=NULL WHERE m.role_code='LEARNING_MANAGER'");
-        db.update("UPDATE rbac_role SET lifecycle='ENABLED',readiness='READY',grantable=1,unavailable_reason=NULL WHERE code='LEARNING_MANAGER'");
+
+
         db.update("DELETE FROM rbac_user_role_assignment WHERE user_id=9 AND role_code='LEARNING_MANAGER'");
         String grant=boundLearningDuty(9,"LEARNING_MANAGE");
         provider.integrated=context.getBean(UnavailableLearningTaskProviders.class);
@@ -340,7 +340,7 @@ class LearningTaskDraftHttpTest {
         String ownId=tree(completed).path("assignment").path("assignmentId").asText();
         var adminAssignment=call("GET",taskPath+"/assignments/"+ownId,null,admin,Map.of()); status(200,adminAssignment);
         status(409,call("POST",taskPath+"/assignments/"+ownId+":revoke","{\"reason\":\"普通撤销不能删除完成\"}",admin,Map.of("If-Match",etag(adminAssignment),"Idempotency-Key",key())));
-        status(403,call("POST",taskPath+"/assignments/"+ownId+":revoke","{\"reason\":\"例外另权\",\"allowParticipated\":true}",admin,Map.of("If-Match",etag(adminAssignment),"Idempotency-Key",key())));
+        status(400,call("POST",taskPath+"/assignments/"+ownId+":revoke","{\"reason\":\"例外另权\",\"allowParticipated\":true}",admin,Map.of("If-Match",etag(adminAssignment),"Idempotency-Key",key())));
         status(403,call("GET",taskPath,null,reader,Map.of()));
         var unavailableSafety=new cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse(); unavailableSafety.setErrcode(50001);
         org.mockito.Mockito.when(wx.msgSecCheck(org.mockito.ArgumentMatchers.any())).thenReturn(unavailableSafety);
@@ -362,7 +362,7 @@ class LearningTaskDraftHttpTest {
         org.mockito.Mockito.when(wx.msgSecCheck(org.mockito.ArgumentMatchers.any())).thenReturn(passing);
         verifyNotificationRollback(command);
         verifyManagerRemainder(command);
-        db.update("UPDATE rbac_user_role_assignment SET revoked_at=UTC_TIMESTAMP(6),current_slot=NULL,version=UUID(),revoke_change_id=UUID() WHERE id=?",grant);
+        db.update("UPDATE rbac_user_role_assignment SET revoked_at=UTC_TIMESTAMP(6),version=UUID(),revoke_change_id=UUID() WHERE id=?",grant);
         status(403,call("GET",taskPath,null,admin,Map.of()));
         // Same production provider remains in place: current primary-DB revocation blocks command replay.
         status(403,create(command,key()));
@@ -534,13 +534,16 @@ class LearningTaskDraftHttpTest {
     }
 
     String boundLearningDuty(long recipient,String duty) {
-        long root=11;db.update("INSERT INTO user_profile(id,openid,role,status) VALUES(11,'lt-explicit-source-root',1,1) ON DUPLICATE KEY UPDATE status=1,deleted_at=NULL");
-        db.update("INSERT INTO rbac_authorization_authority VALUES(11,'ASSIGNMENT',UUID(),UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE source='ASSIGNMENT'");
-        db.update("UPDATE rbac_permission_definition p JOIN rbac_role_permission m ON p.code=m.permission_code SET p.lifecycle='ENABLED',p.readiness='READY',p.grantable=1,p.unavailable_reason=NULL WHERE m.role_code='ROOT'");
-        db.update("UPDATE rbac_role SET lifecycle='ENABLED',readiness='READY',grantable=1,unavailable_reason=NULL WHERE code='ROOT'");
+        long root=11;db.update("INSERT INTO user_profile(id,openid,status) VALUES(11,'lt-explicit-source-root',1) ON DUPLICATE KEY UPDATE status=1,deleted_at=NULL");
+        db.update("INSERT INTO rbac_authorization_authority VALUES(11,UUID(),UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE version=UUID()");
+
+
         var roots=db.queryForList("SELECT id FROM rbac_user_role_assignment WHERE user_id=11 AND role_code='ROOT' AND revoked_at IS NULL",String.class);
-        String rootId=roots.isEmpty()?UUID.randomUUID().toString():roots.get(0);
-        if(roots.isEmpty())db.update("INSERT INTO rbac_user_role_assignment(id,user_id,role_code,namespace,scope_type,granted_at,version,grant_change_id) VALUES(?,11,'ROOT','AUTHORIZATION','GLOBAL',UTC_TIMESTAMP(6)-INTERVAL 1 SECOND,UUID(),UUID())",rootId);
+        if(roots.isEmpty()) {
+            try {cn.jualn.miniapp.module.authorization.service.AuthorizationTestRoot.bootstrap(System.getProperty("event.test.jdbcUrl"),context.getBean(javax.sql.DataSource.class),root);}
+            catch(Exception failure){throw new IllegalStateException(failure);}
+        }
+        String rootId=db.queryForObject("SELECT id FROM rbac_user_role_assignment WHERE user_id=11 AND role_code='ROOT' AND revoked_at IS NULL",String.class);
         var target=new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target("PLATFORM",null,null);
         var selection=new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Selection(duty,target,cn.jualn.miniapp.module.authorization.support.RbacTime.wire(LocalDateTime.now(ZoneOffset.UTC).plusDays(2).withNano(0)),null);
         var intent=new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Intent("GRANT",Long.toString(recipient),List.of(selection),rootId,null,null,"explicit isolated Learning source");
@@ -550,11 +553,11 @@ class LearningTaskDraftHttpTest {
     void textPorts() {
         db.update("DELETE d FROM notification_delivery d JOIN notification n ON n.id=d.notification_id WHERE n.type IN (29,30)");
         db.update("DELETE FROM notification WHERE type IN (29,30)");
-        db.update("INSERT INTO user_profile(id,openid,role,status) VALUES(43,'lt-text-second',1,1),(44,'lt-text-outsider',1,1) ON DUPLICATE KEY UPDATE status=1,deleted_at=NULL");
-        for(long id:List.of(9L,10L,42L,43L,44L)) db.update("INSERT INTO rbac_authorization_authority(user_id,source,version,updated_at) VALUES(?,'ASSIGNMENT',UUID(),UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE source='ASSIGNMENT',version=UUID()",id);
+        db.update("INSERT INTO user_profile(id,openid,status) VALUES(43,'lt-text-second',1),(44,'lt-text-outsider',1) ON DUPLICATE KEY UPDATE status=1,deleted_at=NULL");
+        for(long id:List.of(9L,10L,42L,43L,44L)) db.update("INSERT INTO rbac_authorization_authority(user_id,version,updated_at) VALUES(?,UUID(),UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE version=UUID()",id);
         for(String role:List.of("LEARNING_MANAGER","LEARNING_REVIEWER")) {
-            db.update("UPDATE rbac_permission_definition p JOIN rbac_role_permission m ON p.code=m.permission_code SET p.lifecycle='ENABLED',p.readiness='READY',p.grantable=1,p.unavailable_reason=NULL WHERE m.role_code=?",role);
-            db.update("UPDATE rbac_role SET lifecycle='ENABLED',readiness='READY',grantable=1,unavailable_reason=NULL WHERE code=?",role);
+
+
         }
         db.update("DELETE FROM rbac_user_role_assignment WHERE user_id IN (9,10)");
         boundLearningDuty(9,"LEARNING_MANAGE");boundLearningDuty(10,"LEARNING_REVIEW");

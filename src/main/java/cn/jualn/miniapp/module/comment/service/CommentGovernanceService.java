@@ -57,7 +57,7 @@ public class CommentGovernanceService {
     private void requireGrowthOrPlatform(long comment,long actor,String permission) {
         var c=community.get(comment);
         if(c!=null && c.getTargetType()==1 && growth.link(c.getTargetId())!=null)growth.requireAdmin(c.getTargetId(),actor,"POST_MODERATE","content:read",permission);
-        else authorization.require(actor,"content:manage",managementNamespace(comment),permission);
+        else authorization.require(actor, managementNamespace(comment),permission);
     }
     public boolean canRestore(long id) {
         var c=community.get(id);if(c==null)return false;

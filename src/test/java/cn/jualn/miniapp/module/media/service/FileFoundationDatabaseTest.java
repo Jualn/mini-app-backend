@@ -238,7 +238,7 @@ class FileFoundationDatabaseTest {
   assertTrue(second.getObjectKey().startsWith("exam/retained/9/"));
   media.replaceAttachmentLinks(TargetType.EXAM,102L,List.of(new AttachmentLinkBO(second.getId(),0)));
   var auth=context.getBean(CurrentAuthorization.class);
-  when(auth.current(9)).thenReturn(new RbacModels.Decision(9,RbacModels.Source.ASSIGNMENT,"v","c",now(),true,List.of(),
+  when(auth.current(9)).thenReturn(new RbacModels.Decision(9,RbacModels.Source.ASSIGNMENT,"v","c",now(),true,
    List.of(new RbacModels.Grant("source","test","ACTIVITY","GLOBAL",List.of("media:read"),null))));
   assertDoesNotThrow(()->access.authorizeReusableRead(first.getId(),9));
   var page=management.list(9,1,1);assertEquals(1,page.totalItems());assertEquals(List.of(first.getId()),page.items().stream().map(MediaAttachmentBO::getId).toList());
@@ -266,7 +266,7 @@ class FileFoundationDatabaseTest {
   @Bean ObjectMapper json() {return new ObjectMapper();}
   @Bean CosClient cos() {var cos=mock(CosClient.class);when(cos.buildPublicUrl(anyString())).thenAnswer(i->"https://cdn.example/"+i.getArgument(0));return cos;}
   @Bean CosService cosService(CosClient cos,ObjectMapper json) {return new CosService(cos,new CosProperties("unused","unused","campus-123","ap-test","https://cdn.example",600,"cdn.example"),json);}
-  @Bean CurrentAuthorization authorization() {var auth=mock(CurrentAuthorization.class);when(auth.current(anyLong())).thenAnswer(i->new RbacModels.Decision(i.getArgument(0),RbacModels.Source.LEGACY,"v","c",now(),true,List.of("*"),List.of()));return auth;}
+  @Bean CurrentAuthorization authorization() {var auth=mock(CurrentAuthorization.class);when(auth.current(anyLong())).thenAnswer(i->new RbacModels.Decision(i.getArgument(0),RbacModels.Source.ASSIGNMENT,"v","c",now(),true,List.of()));return auth;}
   @Bean MediaUploadRecordService lifecycle(MediaUploadRecordMapper uploads,CosService cos) {return new MediaUploadRecordService(uploads,cos);}
   @Bean cn.jualn.miniapp.module.article.service.ArticleAuthorization articleAuthorization() {
    var auth=mock(cn.jualn.miniapp.module.article.service.ArticleAuthorization.class);
@@ -284,7 +284,7 @@ class FileFoundationDatabaseTest {
    return new ArticleMediaService(a,u,c,cos,l,w,i,auth);
   }
   @Bean ManagedAttachmentInspector inspector() {var inspector=mock(ManagedAttachmentInspector.class);when(inspector.inspect(anyString(),anyString())).thenReturn(new ManagedAttachmentInspector.Metadata("application/pdf",10));return inspector;}
-  @Bean MediaService media(CurrentAuthorization auth,MediaConverter c,MediaAttachmentMapper a,CosService cos,MediaUploadRecordService l,ArticleMediaService article) {return new MediaServiceImpl(auth,c,a,mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class),cos,l,article);}
+  @Bean MediaService media(CurrentAuthorization auth,MediaConverter c,MediaAttachmentMapper a,CosService cos,MediaUploadRecordService l,ArticleMediaService article) {return new MediaServiceImpl(auth,c,a,mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class),cos,null,null,l,article);}
   @Bean AttachmentRegistrationService registration(AttachmentRegistrationMapper i,MediaAttachmentMapper a,MediaUploadRecordMapper u,MediaUploadRecordService l,ArticleMediaService article,ManagedAttachmentInspector inspector,CurrentAuthorization auth,CosService cos,MediaConverter c,ObjectMapper json,DataSourceTransactionManager tx) {return new AttachmentRegistrationService(i,a,u,l,article,inspector,auth,cos,c,json,tx);}
   @Bean cn.jualn.miniapp.module.audit.service.AttachmentHistoryReader history() {return mock(cn.jualn.miniapp.module.audit.service.AttachmentHistoryReader.class);}
   @Bean MapperFactoryBean<cn.jualn.miniapp.module.content.mapper.AttachmentReferenceMapper> referencesMapper(SqlSessionFactory s) {return mapper(cn.jualn.miniapp.module.content.mapper.AttachmentReferenceMapper.class,s);}

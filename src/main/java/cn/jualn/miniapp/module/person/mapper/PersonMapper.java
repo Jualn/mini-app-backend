@@ -13,7 +13,6 @@ import cn.jualn.miniapp.module.person.bo.PersonBO.Summary;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import cn.jualn.miniapp.module.person.service.roster.PartyPersonnelDirectory;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -98,7 +97,7 @@ public interface PersonMapper {
 
     long partyMemberCount(PartyMembers query);
 
-    List<PartyPersonnelDirectory.MemberRow> partyMembers(PartyMembers query);
+    List<cn.jualn.miniapp.module.person.entity.PersonRows.PartyMember> partyMembers(PartyMembers query);
 
     long localHistoryCount(@Param("person") String person, @Param("organization") String organization);
 

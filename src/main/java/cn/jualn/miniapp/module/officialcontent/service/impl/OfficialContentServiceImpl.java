@@ -40,7 +40,7 @@ public class OfficialContentServiceImpl implements OfficialContentService {
     @Override
     public OfficialContentPageBO list(OfficialContentCategory category, OfficialContentStatus status, String cursor, int size, boolean admin) {
         if (admin)
-            authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "content:read", "OFFICIAL_CONTENT", "official-content:read");
+            authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "OFFICIAL_CONTENT", "official-content:read");
         if (size < 1 || size > 50) invalid("#/pageSize", "INVALID_VALUE", "pageSize must be 1..50");
         String selectedStatus = admin ? (status == null ? null : status.name()) : "PUBLISHED";
         String context = (admin ? "admin" : "public") + "/" + (category == null ? "*" : category.name()) + "/" + (selectedStatus == null ? "*" : selectedStatus);
@@ -56,7 +56,7 @@ public class OfficialContentServiceImpl implements OfficialContentService {
     @Transactional(readOnly = true)
     public OfficialContentBO get(long id, boolean admin) {
         if (admin)
-            authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "content:read", "OFFICIAL_CONTENT", "official-content:read");
+            authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "OFFICIAL_CONTENT", "official-content:read");
         OfficialContent entity = mapper.selectById(id);
         requireVisible(entity, admin);
         return result(entity, mediaQueries.listLinkedAttachments(TargetType.OFFICIAL_CONTENT, id));
@@ -95,9 +95,9 @@ public class OfficialContentServiceImpl implements OfficialContentService {
         managementAudit.confirmed(operator, "replaceOfficialContent", "OFFICIAL_CONTENT", Long.toString(id));
         StrongEtag.require(ifMatch, "official-content", id, entity.getRevision());
         if (command.publishStatus() == OfficialContentStatus.PUBLISHED)
-            authorization.require(operator, "content:manage", "OFFICIAL_CONTENT", "official-content:publish");
+            authorization.require(operator, "OFFICIAL_CONTENT", "official-content:publish");
         if ("PUBLISHED".equals(entity.getPublishStatus()) && command.publishStatus() != OfficialContentStatus.PUBLISHED)
-            authorization.require(operator, "content:manage", "OFFICIAL_CONTENT", "official-content:unpublish");
+            authorization.require(operator, "OFFICIAL_CONTENT", "official-content:unpublish");
         if (entity.getPublishedAt() != null && command.publishStatus() == OfficialContentStatus.DRAFT)
             throw ContractProblemException.conflict("official-content-state-conflict", "Published content cannot return to DRAFT");
         List<AttachmentLinkBO> links = validate(command);
@@ -121,7 +121,7 @@ public class OfficialContentServiceImpl implements OfficialContentService {
             throw ContractProblemException.conflict("official-content-state-conflict", "Cannot unpublish a draft");
         var attachments = mediaQueries.listLinkedAttachments(TargetType.OFFICIAL_CONTENT, id);
         if (publish && !"PUBLISHED".equals(saved.getPublishStatus())) {
-            authorization.require(actor, "content:read", "OFFICIAL_CONTENT", "media:read");
+            authorization.require(actor, "OFFICIAL_CONTENT", "media:read");
             var images = attachments.stream().filter(a -> !Objects.equals(a.getId(), saved.getVideoAttachmentId())).map(MediaAttachmentBO::getId).toList();
             var candidate = new OfficialContentSaveBO(saved.getTitle(), saved.getSummary(), saved.getBody(), saved.getPublisher(),
                     OfficialContentCategory.valueOf(saved.getCategory()), OfficialContentStatus.PUBLISHED, images, saved.getVideoAttachmentId());
@@ -143,7 +143,7 @@ public class OfficialContentServiceImpl implements OfficialContentService {
     }
 
     private long requireEditor() {
-        authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "content:manage", "OFFICIAL_CONTENT", "official-content:edit");
+        authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "OFFICIAL_CONTENT", "official-content:edit");
         return AdminStpUtil.STP_LOGIC.getLoginIdAsLong();
     }
 

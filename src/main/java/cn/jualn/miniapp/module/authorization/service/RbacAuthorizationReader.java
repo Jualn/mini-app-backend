@@ -4,7 +4,7 @@ import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
 import cn.jualn.miniapp.module.authorization.support.RbacProblems;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
 
-import cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,7 +31,6 @@ import cn.jualn.miniapp.module.authorization.model.RbacModels.*;
 public class RbacAuthorizationReader {
     private final RbacMapper mapper;
     private final RbacCatalog catalog;
-    private final AdminPermissionPolicy legacy;
     private UnifiedDutyReader unified;
 
     @Autowired
@@ -48,13 +47,21 @@ public class RbacAuthorizationReader {
         }
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.REPEATABLE_READ)
-    public Decision readLegacyEntry(long userId) {
-        try {
-            return readCurrent(userId, mapper.now());
-        } catch (DataAccessException e) {
-            throw RbacProblems.unavailable();
-        }
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Decision readInTransaction(long userId, LocalDateTime at) {
+        try { return readCurrent(userId, at); }
+        catch (DataAccessException failure) { throw RbacProblems.unavailable(); }
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Decision readInTransaction(long user) { return readCurrent(user,mapper.now()); }
+
+    /** Account-directory projection, evaluated once in the caller's current snapshot. Candidate SQL never grants access. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Map<Long,Decision> managementDirectory() {
+        var at=mapper.now();var result=new LinkedHashMap<Long,Decision>();
+        for(long id:mapper.managementCandidates(at)) result.put(id,readCurrent(id,at));
+        return Map.copyOf(result);
     }
 
     // Governance invokes within its own READ_COMMITTED transaction after taking its mutex.
@@ -80,9 +87,8 @@ public class RbacAuthorizationReader {
         Map<String, Definition> permissions = index(permissionRows), roles = index(roleRows);
         List<Grant> grants = new ArrayList<>();
         var assignments = mapper.currentAssignments(userId, now).stream()
-                .filter(a -> !"STANDALONE".equals(a.getOriginKind()) || "ROOT".equals(a.getRoleCode()))
+                .filter(a -> a.isDutyAssignment() || "ROOT".equals(a.getRoleCode()))
                 .toList();
-        RbacOfflineAudit.verify(mapper, assignments);
         if (assignments.stream().anyMatch(a->"ROOT".equals(a.getRoleCode())) && mapper.rootUsers().size()!=1) throw RbacProblems.unavailable();
         for (Assignment assignment : assignments) {
             RbacCatalog.Entry role = catalog.role(assignment.getRoleCode());
@@ -91,19 +97,20 @@ public class RbacAuthorizationReader {
                     || "ROOT".equals(assignment.getRoleCode()) && assignment.getExpiresAt() != null)
                 throw RbacProblems.unavailable();
             if (!eligible || !"ACTIVE".equals(assignment.status(now)) || assignment.getGrantedAt().isAfter(now)
-                    || !catalog.roleReady(role.code(), roles, permissions)) continue;
+                    || !catalog.roleDefined(role.code(), roles, permissions)) continue;
+            if ("ROOT".equals(assignment.getRoleCode())) RootGrantEvidence.require(mapper, assignment);
             UnifiedModels.Selection selection = null;
-            if ("UNIFIED".equals(assignment.getOriginKind())) {
+            if (assignment.isDutyAssignment()) {
                 if (unified == null) throw RbacProblems.unavailable();
                 selection = unified.assignmentSelection(assignment, now);
                 if (selection == null) continue;
-            } else if (!"STANDALONE".equals(assignment.getOriginKind())) throw RbacProblems.unavailable();
+            }
             List<String> codes = catalog.rolePermissions(role.code(), assignment.getNamespace()).stream()
-                    .filter(p -> catalog.permissionReady(p, permissions)).sorted().toList();
+                    .filter(p -> catalog.permissionDefined(p, permissions)).sorted().toList();
             if (!codes.isEmpty())
                 grants.add(new Grant(assignment.getId(), role.code(), assignment.getNamespace(), "GLOBAL", codes, assignment.getExpiresAt(), selection == null ? null : selection.dutyCode(), selection == null ? null : selection.target()));
         }
-        return new Decision(userId, source, subject.getVersion(), (unified == null ? catalog.runtimeVersion(permissionRows, roleRows) : unified.runtimeVersion(catalog.runtimeVersion(permissionRows, roleRows))), now, eligible, List.of(), grants, catalog.ownerCapabilities(grants, permissions),
+        return new Decision(userId, source, subject.getVersion(), (unified == null ? catalog.runtimeVersion(permissionRows, roleRows) : unified.runtimeVersion(catalog.runtimeVersion(permissionRows, roleRows))), now, eligible, grants, catalog.ownerCapabilities(grants, permissions),
                 eligible && unified != null && unified.hasAuthority(userId, now));
     }
 
@@ -114,7 +121,7 @@ public class RbacAuthorizationReader {
             catalog.verify(permissions, roles, mapper.members());
             var definitions = index(permissions);
             boolean root = decision.grants().stream().anyMatch(g -> decision.owns(g.assignmentId()));
-            return root ? catalog.supports(namespace, Set.of(permission)) && catalog.permissionReady(permission, definitions)
+            return root ? catalog.supports(namespace, Set.of(permission)) && catalog.permissionDefined(permission, definitions)
                     : unified != null && unified.dutyReady(duty, permissions, roles);
         } catch (DataAccessException e) {
             throw RbacProblems.unavailable();

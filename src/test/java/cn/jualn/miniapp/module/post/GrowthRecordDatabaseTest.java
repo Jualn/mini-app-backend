@@ -110,9 +110,9 @@ class GrowthRecordDatabaseTest {
     }
     @Test void exactOrganizationDutyCannotBeReplacedByPlatformOrAnotherSource() {
         long id=create("growth-duty-key-00001");var at=LocalDateTime.now();
-        when(authorization.current(99802)).thenReturn(new Decision(99802,Source.ASSIGNMENT,"v","c",at,true,List.of(),List.of(new Grant("platform","POST_MODERATOR_V1","POST","GLOBAL",List.of("content:read","post:dispose"),null,"POST_MODERATE",new Target("PLATFORM",null,null)))));
+        when(authorization.current(99802)).thenReturn(new Decision(99802,Source.ASSIGNMENT,"v","c",at,true,List.of(new Grant("platform","POST_MODERATOR_V1","POST","GLOBAL",List.of("content:read","post:dispose"),null,"POST_MODERATE",new Target("PLATFORM",null,null)))));
         assertFalse(access.allowedAdmin(id,99802,"POST_MODERATE","content:read"));
-        when(authorization.current(99802)).thenReturn(new Decision(99802,Source.ASSIGNMENT,"v","c",at,true,List.of(),List.of(new Grant("org","POST_MODERATOR_V1","POST","GLOBAL",List.of("content:read"),null,"POST_MODERATE",new Target("ORGANIZATION",null,"org-A")),new Grant("other","POST_MODERATOR_V1","POST","GLOBAL",List.of("post:dispose"),null,"POST_MODERATE",new Target("ORGANIZATION",null,"org-A")))));
+        when(authorization.current(99802)).thenReturn(new Decision(99802,Source.ASSIGNMENT,"v","c",at,true,List.of(new Grant("org","POST_MODERATOR_V1","POST","GLOBAL",List.of("content:read"),null,"POST_MODERATE",new Target("ORGANIZATION",null,"org-A")),new Grant("other","POST_MODERATOR_V1","POST","GLOBAL",List.of("post:dispose"),null,"POST_MODERATE",new Target("ORGANIZATION",null,"org-A")))));
         assertTrue(access.allowedAdmin(id,99802,"POST_MODERATE","content:read"));assertFalse(access.allowedAdmin(id,99802,"POST_MODERATE","content:read","post:dispose"));
     }
     @Test void concurrentSameKeyProducesOneAssociationAndOneReceipt() throws Exception {

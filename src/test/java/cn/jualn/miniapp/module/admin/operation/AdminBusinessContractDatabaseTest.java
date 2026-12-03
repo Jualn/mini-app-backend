@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /** Real isolated MySQL/Flyway/MyBatis/Spring transactions. ROOT identity is an explicit synthetic adapter. */
-@EnabledIfSystemProperty(named="admin.business.test.jdbcUrl",matches="jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/admin_business_test_[a-z0-9]+")
+@EnabledIfSystemProperty(named="jualn.project.test",matches="true")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class AdminBusinessContractDatabaseTest {
     static DataSource source;
@@ -43,15 +43,11 @@ class AdminBusinessContractDatabaseTest {
     static boolean root=true;
     static final ObjectMapper JSON=new ObjectMapper().findAndRegisterModules().disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
     @BeforeAll void start() throws Exception {
-        String url=System.getProperty("admin.business.test.jdbcUrl");String schema=url.substring(url.lastIndexOf('/')+1);
-        var admin=new JdbcTemplate(new DriverManagerDataSource(url.substring(0,url.lastIndexOf('/'))+"/mysql","root",""));
-        assertEquals(System.getProperty("admin.business.test.serverUuid"),admin.queryForObject("SELECT @@server_uuid",String.class));
-        int existing=admin.queryForObject("SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name=?",Integer.class,schema);
-        if(existing==0)admin.execute("CREATE DATABASE "+schema);else assertTrue(Boolean.getBoolean("admin.business.test.reuseSchema"),"Existing schema requires explicit task-owned reuse");
-        source=new DriverManagerDataSource(url+"?sslMode=DISABLED&allowPublicKeyRetrieval=true&connectionTimeZone=%2B08:00&forceConnectionTimeZoneToSession=true","root","");
+        source=cn.jualn.miniapp.support.ProjectTestResources.database();
         var flyway=Flyway.configure().dataSource(source).load();flyway.migrate();flyway.validate();
         context=new AnnotationConfigApplicationContext(Config.class);jdbc=new JdbcTemplate(source);
         jdbc.update("INSERT IGNORE INTO user_profile(id,openid,nickname) VALUES(1,'audit-actor','Actor'),(991,'admin-business-test','Synthetic')");
+        jdbc.update("INSERT IGNORE INTO rbac_authorization_authority(user_id,version,updated_at) VALUES (1,'audit-actor',UTC_TIMESTAMP(6)),(991,'admin-business-test',UTC_TIMESTAMP(6))");
         tx=new TransactionTemplate(context.getBean(org.springframework.transaction.PlatformTransactionManager.class));
         journal=context.getBean(AdminAuditJournal.class);queries=context.getBean(AdminAuditQueries.class);
     }
@@ -136,7 +132,9 @@ class AdminBusinessContractDatabaseTest {
             @SuppressWarnings("unchecked") var attempts=(List<AdminAuditAttemptContext.Attempt>)request.getAttribute(AdminAuditAttemptContext.ATTRIBUTE);
             sink.accept(attempts.get(0),400);
             var unknown=AdminAuditAttemptContext.confirmed(1,"publishArticle","ARTICLE","92");sink.accept(unknown,500);
-            var page=queries.page(query("OPERATION",null,null,20),null);
+            // Attempt timestamps are produced by the real journal, not the fixed historical fixture clock.
+            var now=LocalDateTime.now(ZoneOffset.UTC);
+            var page=queries.page(new Query("OPERATION",1,now.minusDays(1),now.plusDays(1),null,null,null,null,null,null,null,null,20),null);
             assertTrue(page.items().stream().anyMatch(n->"REJECTED".equals(n.path("result").asText())));
             assertTrue(page.items().stream().anyMatch(n->"UNKNOWN".equals(n.path("result").asText())));
         } finally {org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();}
@@ -202,7 +200,7 @@ class AdminBusinessContractDatabaseTest {
         @Bean CurrentAuthorization authorization() {
             var auth=mock(CurrentAuthorization.class);
             when(auth.current(anyLong())).thenAnswer(i->{var grant=new RbacModels.Grant("root","ROOT","AUTHORIZATION","GLOBAL",List.of("authorization:root-manage"),null);
-                return new RbacModels.Decision(i.getArgument(0),RbacModels.Source.ASSIGNMENT,"v","catalog",LocalDateTime.now(),true,List.of(),root?List.of(grant):List.of());});
+                return new RbacModels.Decision(i.getArgument(0),RbacModels.Source.ASSIGNMENT,"v","catalog",LocalDateTime.now(),true,root?List.of(grant):List.of());});
             return auth;
         }
     }

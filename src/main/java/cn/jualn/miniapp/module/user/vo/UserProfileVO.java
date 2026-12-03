@@ -25,9 +25,7 @@ public class UserProfileVO {
 
     private Integer gender;
 
-    private Integer role;
 
-    private String roleDesc;
 
     private Integer status;
 
@@ -41,4 +39,3 @@ public class UserProfileVO {
 
     private LocalDateTime createdAt;
 }
-

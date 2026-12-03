@@ -252,7 +252,7 @@ public class UnifiedAuthorizationService {
             if (subject == null || !RbacAuthorizationReader.accountEligible(subject, at)) {
                 throw new ContractProblemException(HttpStatus.UNAUTHORIZED, "/problems/admin-authentication-required", "Management session required");
             }
-            if (subject.getSource() == null || !Set.of("ASSIGNMENT", "LEGACY").contains(subject.getSource())) {
+            if (subject.getSource() == null || !Set.of("ASSIGNMENT").contains(subject.getSource())) {
                 throw AdminQuery.unavailable();
             }
             var permissions = rbac.permissions();
@@ -407,7 +407,7 @@ public class UnifiedAuthorizationService {
         String change = id();
         var assignments = new ArrayList<String>();
         var scopes = new ArrayList<String>();
-        var audit = new ArrayList<PersonBusinessScopes.Scope>();
+        var audit = new ArrayList<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope>();
         long changedUser;
         if ("GRANT".equals(intent.kind()) || "REPLACE".equals(intent.kind())) {
             long user = user(intent.granteeUserId());
@@ -429,14 +429,14 @@ public class UnifiedAuthorizationService {
                 a.setExpiresAt(expiry(s.expiresAt()));
                 a.setVersion(id());
                 a.setGrantChangeId(id());
-                a.setOriginKind("UNIFIED");
+                a.setDutyAssignment(true);
                 one(mapper.insertAssignment(a));
                 rbacAudit(actor, a, null, change, c.at());
                 assignments.add(a.getId());
                 var bindings = new ArrayList<Binding>();
                 if (authority != null && "SAME_ORGANIZATION_MEMBERS".equals(authority.getRecipientRule()))
                     bind(bindings, user, s.target().organizationId(), c.at());
-                var scope = new PersonBusinessScopes.Scope(id(), user, s.dutyCode(), a.getId(), authority == null ? null : authority.getId(), root == null ? null : root.assignmentId(),
+                var scope = new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope(id(), user, s.dutyCode(), a.getId(), authority == null ? null : authority.getId(), root == null ? null : root.assignmentId(),
                         reader.encode(s), reader.encode(bindings), actor, c.at(), a.getExpiresAt(), change, null, null, null);
                 persons.grant(scope);
                 scopes.add(scope.id());
@@ -547,12 +547,12 @@ public class UnifiedAuthorizationService {
                 self(actor, a.getGranteeUserId());
                 if (future && a.getRevokedAt() != null) throw stale();
             } else {
-                PersonBusinessScopes.Scope scope;
+                cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope scope;
                 if (Set.of("SCOPE", "AUTHORIZATION").contains(intent.sourceType())) scope = persons.scope(intent.sourceId());
                 else if ("ASSIGNMENT".equals(intent.sourceType())) {
                     var a = rbac.assignment(intent.sourceId());
                     if (a == null) throw missing();
-                    if (!"UNIFIED".equals(a.getOriginKind())) throw forbidden();
+                    if (!a.isDutyAssignment()) throw forbidden();
                     self(actor, a.getUserId());
                     if (future && !"ACTIVE".equals(a.status(at))) throw stale();
                     scope = persons.assignmentScope(a.getId());
@@ -566,7 +566,7 @@ public class UnifiedAuthorizationService {
         } else throw RbacProblems.invalid("kind");
     }
 
-    private boolean canGovern(long actor, PersonBusinessScopes.Scope s, LocalDateTime at) {
+    private boolean canGovern(long actor, cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope s, LocalDateTime at) {
         if (s.grantedBy() != actor || s.authorityId() == null) return false;
         var a = mapper.authority(s.authorityId());
         return a != null && a.getGranteeUserId() == actor && "ACTIVE".equals(reader.authorityStatus(a, at))
@@ -581,7 +581,7 @@ public class UnifiedAuthorizationService {
                 && !persons.isActivePartyOrganization(s.target().organizationId())) throw missing();
         if ("MENTOR".equals(t.namespace()) && "PERSON".equals(s.target().type())) persons.requireMentor(s.target().personId());
         if (checkFuture) future(expiry(s.expiresAt()), at);
-        if (PlatformDutyPolicy.supports(s.dutyCode()) && !PlatformDutyPolicy.matches(t, s))
+        if (!PlatformDutyPolicy.matches(t, s))
             throw RbacProblems.invalid("target");
         if(Set.of("POINTS_CORRECTION", "POINTS_GRANT_CORRECT", "POINTS_GRANT_REVOKE", "POINTS_LEDGER_READ", "POINTS_APPLICATION_READ").contains(s.dutyCode())) {
             // Correction targets retained historical ownership, including archived persons/inactive organizations.
@@ -622,11 +622,11 @@ public class UnifiedAuthorizationService {
         return new Intent("GRANT", intent.granteeUserId(), intent.items(), intent.authorityId(), null, null, intent.reason());
     }
 
-    private void revokeComplete(long actor, PersonBusinessScopes.Scope scope, String reason, String change, LocalDateTime at) {
+    private void revokeComplete(long actor, cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope scope, String reason, String change, LocalDateTime at) {
         if (scope == null) throw missing();
         var assignment = rbac.assignment(scope.assignmentId());
         var paired = assignment == null ? null : persons.assignmentScope(assignment.getId());
-        if (assignment == null || paired == null || !"UNIFIED".equals(assignment.getOriginKind())
+        if (assignment == null || paired == null || !assignment.isDutyAssignment()
                 || assignment.getUserId() != scope.granteeUserId()
                 || !scope.id().equals(paired.id())) throw unavailable();
         persons.revoke(scope.id(), actor, reason, at);
@@ -640,7 +640,7 @@ public class UnifiedAuthorizationService {
         managementAudit.unifiedScope(scope, reader.decode(scope.selection(), Selection.class), reader.list(scope.memberBindings(), Binding.class), actor, change, "REVOKE", at);
     }
 
-    private List<PersonBusinessScopes.Scope> affected(Intent intent) {
+    private List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope> affected(Intent intent) {
         if ("GRANT".equals(intent.kind())) return List.of();
         if ("DELEGATION_AUTHORITY".equals(intent.sourceType())) return persons.forAuthority(intent.sourceId());
         var s = "REPLACE".equals(intent.kind()) || "SCOPE".equals(intent.sourceType()) || "AUTHORIZATION".equals(intent.sourceType()) ? persons.scope(intent.sourceId()) : persons.assignmentScope(intent.sourceId());
@@ -649,9 +649,9 @@ public class UnifiedAuthorizationService {
 
     private List<Impact> impacts(Intent intent, LocalDateTime at) {
         var affected = affected(intent);
-        var ids = affected.stream().map(PersonBusinessScopes.Scope::id).collect(java.util.stream.Collectors.toSet());
+        var ids = affected.stream().map(cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope::id).collect(java.util.stream.Collectors.toSet());
         var result = new ArrayList<Impact>();
-        for (long user : affected.stream().mapToLong(PersonBusinessScopes.Scope::granteeUserId).distinct().toArray()) {
+        for (long user : affected.stream().mapToLong(cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope::granteeUserId).distinct().toArray()) {
             for (var s : persons.forUser(user))
                 if ("EFFECTIVE".equals(reader.reason(s, at))) {
                     var selection = reader.decode(s.selection(), Selection.class);
@@ -704,13 +704,13 @@ public class UnifiedAuthorizationService {
         return new Preview(row.getId(), d.authorizationVersion(), RbacTime.wire(row.getCreatedAt()), RbacTime.wire(row.getExpiresAt()), true, "ATOMIC", p.items(), p.next());
     }
 
-    private EffectiveDuty effective(PersonBusinessScopes.Scope s, LocalDateTime at) {
+    private EffectiveDuty effective(cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope s, LocalDateTime at) {
         var selection = reader.decode(s.selection(), Selection.class);
         String reason = reader.reason(s, at);
         return new EffectiveDuty(s.dutyCode(), selection.target(), "EFFECTIVE".equals(reason), reason, source(s), selection.expiresAt(), selection.audienceTargets());
     }
 
-    private Source source(PersonBusinessScopes.Scope s) {
+    private Source source(cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope s) {
         var selection = reader.decode(s.selection(), Selection.class);
         var member = reader.list(s.memberBindings(), Binding.class).stream()
                 .filter(b -> b.userId() == s.granteeUserId() && Objects.equals(b.organizationId(), selection.target().organizationId())).findFirst().orElse(null);

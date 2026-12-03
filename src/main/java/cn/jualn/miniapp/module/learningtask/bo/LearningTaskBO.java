@@ -29,7 +29,7 @@ public final class LearningTaskBO {
 
     public enum Action {
         CREATE, READ, EDIT, PREVIEW, PUBLISH, ADD, DEADLINE, CANCEL, CLOSE,
-        ASSIGNMENT_READ, REVOKE, REVOKE_PARTICIPATED, REVIEW_READ, REVIEW, STATISTICS, MY_READ, CONFIRM, SUBMIT
+        ASSIGNMENT_READ, REVOKE, REVIEW_READ, REVIEW, STATISTICS, MY_READ, CONFIRM, SUBMIT
     }
 
     public record Requirements(boolean confirmationRequired, int minimumTextLength, int minimumFiles,
@@ -128,7 +128,7 @@ public final class LearningTaskBO {
     public record Deadline(LocalDateTime firstDeadline, String reason) {
     }
 
-    public record Revoke(String reason, boolean allowParticipated) {
+    public record Revoke(String reason) {
     }
 
     public record Review(Decision decision, String reason) {

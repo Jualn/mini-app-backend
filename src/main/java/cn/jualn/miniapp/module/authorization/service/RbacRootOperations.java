@@ -13,7 +13,7 @@ import java.util.UUID;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 import static cn.jualn.miniapp.module.authorization.model.RbacModels.*;
-import static cn.jualn.miniapp.module.authorization.service.RbacOfflineTool.*;
+import static cn.jualn.miniapp.module.authorization.service.RbacHistoricalEvidence.*;
 
 /** Runs only from the operator CLI with explicit database credentials and a reviewed plan. */
 public final class RbacRootOperations {
@@ -29,9 +29,9 @@ public final class RbacRootOperations {
     record Receipt(int version, String operationId, String environmentId, String kind,
                    LocalDateTime committedAt, List<Effect> effects) {}
 
-    private final RbacInitialMigration db;
+    private final RbacRootStore db;
 
-    RbacRootOperations(RbacInitialMigration db) {
+    RbacRootOperations(RbacRootStore db) {
         this.db = db;
     }
 
@@ -58,7 +58,7 @@ public final class RbacRootOperations {
             if (prior != null) return restore(plan, prior);
             validateCurrent(plan);
 
-            if (plan.action() == Action.BOOTSTRAP && !rootReady(db.mapper.permissions(), db.mapper.roles())) publishRoot();
+            if (plan.action() == Action.BOOTSTRAP && !rootReady(db.mapper.permissions(), db.mapper.roles())) throw rejected("Formal catalog mismatch; run normal migrations");
             var now = db.mapper.now();
             var effects = new ArrayList<Effect>();
             if (plan.previousUserId() != null) {
@@ -103,21 +103,13 @@ public final class RbacRootOperations {
         if (!until.isAfter(now.toInstant(ZoneOffset.UTC))) throw rejected("Plan expired");
         if (!db.offline.serverVersion().matches("8[.]4[.].*")) throw rejected("MySQL 8.4 required");
         var coverage = db.mapper.coverage();
-        if (coverage.missing() != 0 || coverage.corrupt() != 0 || coverage.legacy() != 0)
+        if (coverage.missing() != 0 || coverage.corrupt() != 0)
             throw rejected("Complete ASSIGNMENT authority coverage required");
 
         var permissions = db.mapper.permissions();
         var roles = db.mapper.roles();
         db.catalog.verify(permissions, roles, db.mapper.members());
-        if (!rootReady(permissions, roles)) {
-            var root = RbacAuthorizationReader.index(roles).get("ROOT");
-            var definitions = RbacAuthorizationReader.index(permissions);
-            var members = db.catalog.role("ROOT").permissions();
-            if (action != Action.BOOTSTRAP || !untouched(root)
-                    || !db.catalog.supports("AUTHORIZATION", members)
-                    || members.stream().anyMatch(code -> !untouched(definitions.get(code))))
-                throw rejected("ROOT catalog must be ready or completely untouched for initialization");
-        }
+        if (!rootReady(permissions, roles)) throw rejected("Formal ROOT definition mismatch");
 
         var nextState = db.state(next);
         if (!"ASSIGNMENT".equals(nextState.subject().getSource()) || nextState.subject().getDeletedAt() != null
@@ -150,7 +142,7 @@ public final class RbacRootOperations {
                 throw rejected("Outgoing ROOT fact is ambiguous");
             previousAssignment = candidates.get(0);
             if (!"AUTHORIZATION".equals(previousAssignment.getNamespace()) || !"GLOBAL".equals(previousAssignment.getScopeType())
-                    || !"STANDALONE".equals(previousAssignment.getOriginKind())
+                    || previousAssignment.isDutyAssignment()
                     || previousAssignment.getExpiresAt() != null || previousAssignment.getGrantedAt().isAfter(now))
                 throw rejected("Outgoing ROOT fact is malformed");
             RbacOfflineAudit.verify(db.mapper, previousAssignment);
@@ -162,27 +154,7 @@ public final class RbacRootOperations {
     }
 
     private boolean rootReady(List<Definition> permissions, List<Definition> roles) {
-        return db.catalog.roleReady("ROOT", RbacAuthorizationReader.index(roles), RbacAuthorizationReader.index(permissions));
-    }
-
-    private boolean untouched(Definition row) {
-        return row != null && "REGISTERED".equals(row.getLifecycle()) && "NOT_READY".equals(row.getReadiness())
-                && !row.isGrantable() && "PROVIDER_NOT_VERIFIED".equals(row.getUnavailableReason());
-    }
-
-    private void publishRoot() {
-        for (String code : db.catalog.role("ROOT").permissions())
-            requireOne(db.jdbc.update("""
-                    UPDATE rbac_permission_definition
-                    SET lifecycle='ENABLED', readiness='READY', grantable=1, unavailable_reason=NULL
-                    WHERE code=? AND lifecycle='REGISTERED' AND readiness='NOT_READY' AND grantable=0
-                      AND unavailable_reason='PROVIDER_NOT_VERIFIED'
-                    """, code));
-        requireOne(db.jdbc.update("""
-                UPDATE rbac_role SET lifecycle='ENABLED', readiness='READY', grantable=1, unavailable_reason=NULL
-                WHERE code='ROOT' AND lifecycle='REGISTERED' AND readiness='NOT_READY' AND grantable=0
-                  AND unavailable_reason='PROVIDER_NOT_VERIFIED'
-                """));
+        return db.catalog.roleDefined("ROOT", RbacAuthorizationReader.index(roles), RbacAuthorizationReader.index(permissions));
     }
 
     private List<Impact> impacts(String root, LocalDateTime now) {
@@ -274,7 +246,7 @@ public final class RbacRootOperations {
         return db.reads.execute(tx -> db.jdbc.query("""
                 SELECT role_code, id, user_id, expires_at
                 FROM rbac_user_role_assignment
-                WHERE origin_kind='STANDALONE' AND role_code<>'ROOT' AND revoked_at IS NULL
+                WHERE role_code<>'ROOT' AND revoked_at IS NULL AND NOT EXISTS (SELECT 1 FROM person_business_scope s WHERE s.assignment_id=rbac_user_role_assignment.id)
                   AND granted_at<=UTC_TIMESTAMP(6) AND (expires_at IS NULL OR expires_at>UTC_TIMESTAMP(6))
                 ORDER BY user_id, role_code, id
                 """, (rs, row) -> new Impact(rs.getString(1), rs.getString(2), rs.getLong(3),
@@ -299,10 +271,10 @@ public final class RbacRootOperations {
 
     public static void main(String[] args) throws Exception {
         if (args.length < 2) throw rejected("Usage: <loopback-jdbc-url> inventory | inspect ... | <plan.json> [--execute <sha256>]");
-        String user = Objects.requireNonNull(System.getenv("RBAC_INITIAL_DB_USER"), "RBAC_INITIAL_DB_USER required");
-        String password = Objects.requireNonNull(System.getenv("RBAC_INITIAL_DB_PASSWORD"), "RBAC_INITIAL_DB_PASSWORD required");
+        String user = Objects.requireNonNull(System.getenv("RBAC_ROOT_DB_USER"), "RBAC_ROOT_DB_USER required");
+        String password = Objects.requireNonNull(System.getenv("RBAC_ROOT_DB_PASSWORD"), "RBAC_ROOT_DB_PASSWORD required");
         var ds = new DriverManagerDataSource(args[0] + "?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true", user, password);
-        var tool = new RbacRootOperations(new RbacInitialMigration(args[0], ds, new RbacCatalog()));
+        var tool = new RbacRootOperations(new RbacRootStore(args[0], ds, new RbacCatalog()));
         if ("inventory".equals(args[1]) && args.length == 2) {
             System.out.println(encode(tool.independentAssignments()));
         } else if ("inspect".equals(args[1]) && args.length == 9) {

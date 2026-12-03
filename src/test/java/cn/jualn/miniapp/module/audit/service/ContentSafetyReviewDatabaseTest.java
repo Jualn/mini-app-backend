@@ -106,7 +106,7 @@ class ContentSafetyReviewDatabaseTest {
         SaManager.getSaTokenContext().setContext(mock(cn.dev33.satoken.context.model.SaRequest.class),mock(cn.dev33.satoken.context.model.SaResponse.class),storage);AdminStpUtil.STP_LOGIC.switchTo(9L);
     }
     @AfterEach void clear() {UserContext.clear();SaManager.getSaTokenContext().clearContext();}
-    static void grant(long actor,String space) {decisions.put(actor,new Decision(actor,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(),List.of(new Grant("source-"+actor,"CONTENT_REVIEWER",space,"GLOBAL",List.of("review:read","review:decide"),null,ContentSafetyAuthorization.duty(space),new UnifiedModels.Target("PLATFORM",null,null)))));}
+    static void grant(long actor,String space) {decisions.put(actor,new Decision(actor,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(new Grant("source-"+actor,"CONTENT_REVIEWER",space,"GLOBAL",List.of("review:read","review:decide"),null,ContentSafetyAuthorization.duty(space),new UnifiedModels.Target("PLATFORM",null,null)))));}
     long post() {long id=ids.incrementAndGet();jdbc.update("INSERT INTO post(id,user_id,title,content,status,audit_status) VALUES(?,1,'Title','Original content',2,0)",id);return id;}
     AuditReserveResultBO reserve(long id,boolean media) {
         UserContext.setUserId(1L);
@@ -185,7 +185,7 @@ class ContentSafetyReviewDatabaseTest {
         assertEquals(0,logs.selectScopedReviewSummary(List.of("ACTIVITY")).getPending());assertEquals(0,logs.countAdminReviews(null,null,null,"pending",null));
         grant(9,"ACTIVITY");assertThrows(RuntimeException.class,()->admin.getReviewDetail(task));assertThrows(RuntimeException.class,()->admin.decide(command(task,9,"cross-domain-key")));
         grant(9,"POST");assertEquals(logs.countAdminReviews(null,null,null,"pending",List.of("POST")),logs.selectScopedReviewSummary(List.of("POST")).getPending());
-        var d=decisions.get(9L);decisions.put(9L,new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(),List.of(new Grant("standalone","CONTENT_REVIEWER","POST","GLOBAL",List.of("review:read","review:decide"),null))));
+        var d=decisions.get(9L);decisions.put(9L,new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(new Grant("standalone","CONTENT_REVIEWER","POST","GLOBAL",List.of("review:read","review:decide"),null))));
         assertThrows(RuntimeException.class,()->admin.decide(command(task,9,"standalone-request-key")));decisions.put(9L,d);
     }
     @Test void legacyIdentityAndReceiptsAreNotReboundToCurrentContent() {
@@ -216,7 +216,7 @@ class ContentSafetyReviewDatabaseTest {
         jdbc.update("UPDATE post SET audit_status=1,comment_count=2 WHERE id=?",post);
         jdbc.update("INSERT INTO comment(id,target_type,target_id,user_id,content,status,audit_status,reply_count) VALUES(?,1,?,2,'Root',1,1,1)",root,post);
         jdbc.update("INSERT INTO comment(id,target_type,target_id,user_id,parent_id,content,status,audit_status) VALUES(?,1,?,2,?,'Reply',1,1)",reply,post,root);
-        decisions.put(9L,new Decision(9,Source.LEGACY,"v","c",LocalDateTime.now(),true,List.of("*"),List.of()));
+        decisions.put(9L,new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of()));
         var governance=context.getBean(CommentGovernanceService.class);
         var command=cn.jualn.miniapp.module.comment.bo.AdminCommentActionBO.builder().operatorId(9L).commentId(reply).reason("test moderation").build();
         assertThrows(org.springframework.transaction.IllegalTransactionStateException.class,
@@ -352,7 +352,7 @@ class ContentSafetyReviewDatabaseTest {
         @Bean JobService jobsService(AsyncJobMapper m,ObjectMapper j) {return new JobService(m,j);}
         @Bean OutboxService outbox(OutboxMapper m,ObjectMapper j) {return new OutboxService(m,j);}
         @Bean RbacAuthorizationReader reader() {var r=mock(RbacAuthorizationReader.class);when(r.read(anyLong())).thenAnswer(i->decision(i.getArgument(0)));return r;}
-        static Decision decision(long actor) {return decisions.getOrDefault(actor,new Decision(actor,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),false,List.of(),List.of()));}
+        static Decision decision(long actor) {return decisions.getOrDefault(actor,new Decision(actor,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),false,List.of()));}
         @Bean BusinessAuthorizationLease authorizationLease(RbacAuthorizationReader reader) {
             var locks=mock(TransactionalAuthorization.class);when(locks.currentNow(anyLong())).thenAnswer(i->decision(i.getArgument(0)));
             return new BusinessAuthorizationLease(locks,reader);

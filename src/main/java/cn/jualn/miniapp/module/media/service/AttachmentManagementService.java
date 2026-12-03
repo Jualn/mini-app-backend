@@ -44,8 +44,6 @@ public class AttachmentManagementService {
         authorize(actor);
         if (page < 1 || size < 1 || size > 100) throw AdminQuery.invalid("page/pageSize");
         var decision = authorization.current(actor);
-        boolean legacy = decision.source() == RbacModels.Source.LEGACY
-                && (decision.legacyPermissions().contains("*") || decision.legacyPermissions().contains("content:manage"));
         var types = java.util.stream.Stream.of(TargetType.ACTIVITY,
                         TargetType.EXAM, TargetType.OFFICIAL_CONTENT,
                         TargetType.ARTICLE).filter(type -> decision.allows("media:read", CurrentAuthorization.namespace(type)))
@@ -53,7 +51,7 @@ public class AttachmentManagementService {
         var paging = new com.baomidou.mybatisplus.extension.plugins.pagination.Page<MediaAttachment>(page, size);
         // MySQL byte-exact COS identity is not parsed by JSqlParser; count the complete authorized query.
         paging.setOptimizeCountSql(false);
-        var values = attachments.selectMine(paging, actor, legacy, types,types.contains(8),types.contains(8)?articleOrganizations.mediaOrganizations():List.of());
+        var values = attachments.selectMine(paging, actor, types,types.contains(8),types.contains(8)?articleOrganizations.mediaOrganizations():List.of());
         return new Page(converter.toBOList(values), page, size, paging.getTotal());
     }
 

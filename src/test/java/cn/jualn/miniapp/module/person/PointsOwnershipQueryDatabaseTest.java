@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @EnabledIfSystemProperty(named="person.points.test.jdbcUrl",matches="jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/person_foundation_test_pointsb[a-z0-9]+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class PointsOwnershipQueryDatabaseTest {
-    final PersonFoundationDatabaseHttpTest f=new PersonFoundationDatabaseHttpTest();
+    final PersonFoundationTestFixture f=new PersonFoundationTestFixture();
     PointsMapper points;
     @BeforeAll void start() throws Exception {
         System.setProperty("person.test.jdbcUrl",System.getProperty("person.points.test.jdbcUrl"));f.start();
@@ -98,9 +98,9 @@ class PointsOwnershipQueryDatabaseTest {
         long manager=f.user(),user=f.user();known(user);
         f.grant(9,user,Domain.IDENTITY,Action.READ,Action.MAINTAIN);f.catalog.confirmed=true;
         var target=new Target("PERSON",f.subject(user),null);
-        f.bootstrap(Domain.POINTS,List.of(Action.READ,Action.REVIEW),target);
+
         var until=LocalDateTime.now(ZoneOffset.UTC).plusSeconds(4).withNano(0);
-        f.service.grant(2,new ScopeChange(Long.toString(manager),target,new ActionSet(Domain.POINTS,List.of(Action.READ,Action.REVIEW)),until,"bounded test","case-ref"),f.key());
+        cn.jualn.miniapp.module.authorization.service.AuthorizationTestDuty.grant(f.context,1,new ScopeChange(Long.toString(manager),target,new ActionSet(Domain.POINTS,List.of(Action.READ,Action.REVIEW)),until,"bounded test","case-ref"),f.key());
         f.service.changeIdentity(9,f.subject(user),new IdentityChange(ChangeKind.RECORD,"PARTY_ACTIVIST",until,null,"bounded identity","case-ref"),f.key(),f.service.identity(9,f.subject(user)).etag());
         f.tx.execute(status->{
             var context=f.readers.open(manager,user);

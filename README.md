@@ -36,7 +36,7 @@
 
 ## 开发顺序
 
-本地 Redis 与 Flyway 使用统一入口：在启动 IDEA 后端前执行 `.\tools\local-dev.ps1`。它复用现有 Redis，使用独立 Flyway 容器管理 Windows 本机开发库并输出版本 / 执行结果；详情、单独控制命令及旧手动 SQL 库的首次接管见 [数据库说明](src/main/resources/db/README.md#本地开发容器管理)。
+本地 MySQL、Redis 和 Flyway 由 [Operations 开发与测试环境](../operations/environments/local/README.md) 管理。Backend 保留 `tools/local-dev.ps1` 入口。使用 `-Action Start` 启动依赖、`-Action Info` 查看迁移状态、`-Action Migrate` 显式执行迁移。首次接管手工管理旧库的前提见[数据库说明](src/main/resources/db/README.md#本地开发容器管理)。
 
 先定位相关实现、现有能力和适用指令，再按实际决策读取上表主题的必要章节，不默认通读架构或全部标准。涉及跨组件协议读 [contracts](../contracts/README.md)，涉及表结构读 [迁移历史](src/main/resources/db/migration/)。命令查 commands；验证范围按 Backend §9.12–9.13 选择。
 通用标准中的高级机制按实际场景使用，不要求提前建设。规范适用于新增与本次修改的链路，现有代码是否符合仍需检查。

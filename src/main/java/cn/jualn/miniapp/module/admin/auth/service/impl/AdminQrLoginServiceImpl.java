@@ -32,7 +32,7 @@ public class AdminQrLoginServiceImpl implements AdminQrLoginService {
     private final AdminQrLoginStore store;
     private final AdminTokenService tokens;
     private final UserService users;
-    private final AdminPermissionPolicy policy;
+
     private final AdminQrLoginProperties properties;
     private final WxClient wx;
     private final MeterRegistry meters;
@@ -40,9 +40,9 @@ public class AdminQrLoginServiceImpl implements AdminQrLoginService {
     private final cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization;
 
     public AdminQrLoginServiceImpl(AdminQrLoginStore store, AdminTokenService tokens, UserService users,
-            AdminPermissionPolicy policy, AdminQrLoginProperties properties, WxClient wx, MeterRegistry meters,
+            AdminQrLoginProperties properties, WxClient wx, MeterRegistry meters,
             cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization) {
-        this.store = store; this.tokens = tokens; this.users = users; this.policy = policy;
+        this.store = store; this.tokens = tokens; this.users = users;
         this.properties = properties; this.wx = wx; this.meters = meters;
         this.authorization=authorization;
         generation = new Semaphore(properties.getGenerationConcurrency());
@@ -120,11 +120,6 @@ public class AdminQrLoginServiceImpl implements AdminQrLoginService {
     }
 
     @Override public AdminQrLoginResultBO consumeSession(String id, String secret, String ip) {
-        return consumeSession(id,secret,ip,"RBAC_V1");
-    }
-    @Override public AdminQrLoginResultBO consumeSession(String id, String secret, String ip,String representation) {
-        if(!"RBAC_V1".equals(representation)) throw ContractProblemException.validation(
-            new ContractProblemException.Violation("header","X-Admin-Identity-Representation","INVALID","Unsupported representation"));
         var previous = ObservabilityContext.capture();
         try {
             Snapshot state = owner("consume", id, secret, ip, 60, 20);
@@ -132,13 +127,11 @@ public class AdminQrLoginServiceImpl implements AdminQrLoginService {
             assertUsable(state);
             if (state.session().status() != CONFIRMED && state.session().status() != CONSUMED) throw problem(HttpStatus.CONFLICT, "invalid-state");
             UserProfileBO current = requireAdmission(state, hash(secret));
-            representation(state,representation);
             if (state.session().status() == CONSUMED) return replay(state, hash(secret));
             boolean recovering = state.candidate() != null;
             AdminQrCandidateBO candidate = recovering ? state.candidate()
-                    : tokens.prepareQrCandidate(state.userId(), id, current, state.now(),representation);
+                    : tokens.prepareQrCandidate(state.userId(), id, current, state.now());
             state = store.web("reserve", id, hash(secret), candidate, null);
-            representation(state,representation);
             if (state.session().status() == CONSUMED) return replay(state, hash(secret));
             candidate = state.candidate();
             // Only the reserved candidate may materialize. Unknown results retain this candidate for the next request.
@@ -147,11 +140,9 @@ public class AdminQrLoginServiceImpl implements AdminQrLoginService {
             discardUncommitted(state);
             assertUsable(state);
             requireAdmission(state, hash(secret));
-            representation(state,representation);
             if (state.session().status() == CONSUMED) return replay(state, hash(secret));
             state = store.web("finalize", id, hash(secret), candidate, tokens.qrMappingKey(candidate));
             requireAdmission(state, hash(secret));
-            representation(state,representation);
             if (!tokens.validQrResult(state.userId(), id, state.candidate(), state.now())) throw problem(HttpStatus.CONFLICT, "session-already-consumed");
             String outcome = state.outcome().equals("COMMITTED") ? (recovering ? "recovered" : "committed") : "replayed";
             count(outcome);
@@ -184,13 +175,6 @@ public class AdminQrLoginServiceImpl implements AdminQrLoginService {
         if (state.session().status() == CONFIRMED) discardUncommitted(
                 store.web("denyWeb", state.session().sessionId(), secretHash, null, null));
         throw denied();
-    }
-
-    private void representation(Snapshot state,String selected) {
-        var source=authorization.current(state.userId()).source();
-        boolean frozen=state.candidate()==null || "ASSIGNMENT".equals(tokens.qrResult(state.candidate()).profile().authorizationModel());
-        if(source!=cn.jualn.miniapp.module.authorization.model.RbacModels.Source.ASSIGNMENT || !"RBAC_V1".equals(selected) || !frozen)
-            throw ContractProblemException.conflict("admin-identity-representation-required","Use the original ASSIGNMENT identity representation");
     }
 
     private void discardUncommitted(Snapshot state) {

@@ -35,6 +35,8 @@ class PersonEntryRoutingTest {
     @Configuration @EnableWebMvc
     @Import({WebMvcConfig.class,ContextInterceptor.class,PersonController.class,PersonProblemAdvice.class,GlobalExceptionHandler.class})
     static class Config {
+        @Bean cn.jualn.miniapp.module.person.service.roster.RosterAccess roster(){return mock(cn.jualn.miniapp.module.person.service.roster.RosterAccess.class);}
+
         @Bean cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal audit() {return mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class);}
         @Bean AdminTokenService tokens() { return mock(AdminTokenService.class); }
         @Bean UserAccountService users() { return mock(UserAccountService.class); }

@@ -14,7 +14,7 @@ import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse;
 /** Owned MySQL/Redis/full HTTP/real Duty writer and Reader; only external providers are doubles. */
 @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="points.integration.jdbcUrl",
         matches="jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/points_integration_test_[a-z0-9]+")
-class ContentSafetyCrossHttpTest extends PointsIntegrationHttpTest {
+class ContentSafetyCrossHttpTest extends AuthorizationIntegrationFixture {
  @Override @BeforeAll void start() throws Exception {System.setProperty("unified.r3.fixture","EXPLICIT_SYNTHETIC_R3_APPROVAL");super.start();}
  @Override @AfterAll void stop() throws Exception {
   try {if(db!=null) {Files.createDirectories(Path.of("target/safety-cross-evidence"));JSON.writerWithDefaultPrettyPrinter().writeValue(Path.of("target/safety-cross-evidence/final-facts.json").toFile(),Map.of("rounds",db.queryForList("SELECT * FROM content_safety_review"),"checks",db.queryForList("SELECT * FROM content_safety_check"),"posts",db.queryForList("SELECT id,status,audit_status,revision FROM post"),"comments",db.queryForList("SELECT id,status,audit_status FROM comment")));}}

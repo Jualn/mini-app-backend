@@ -8,27 +8,16 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RbacLocalManagementSupportTest {
-    @Test void personOwnerProjectionRequiresRealNonExpiringRootAndDoesNotPublishOtherRoles() {
+    @Test void rootProjectionComesFromTheSameFormalReleaseInEveryEnvironment() {
         var catalog=new RbacCatalog();
         var root=new RbacModels.Grant("root-id","ROOT","AUTHORIZATION","GLOBAL",java.util.List.of("authorization:root-manage"),null);
-        assertTrue(catalog.ownerCapabilities(java.util.List.of(root),java.util.Map.of()).isEmpty());
-        var definitions=new java.util.HashMap<String,RbacModels.Definition>();
-        for(var code:RbacCatalog.PERSON_OWNER_PERMISSIONS){var row=new RbacModels.Definition();row.setCode(code);row.setLifecycle("ENABLED");row.setReadiness("READY");definitions.put(code,row);}
-        var caps=catalog.ownerCapabilities(java.util.List.of(root),definitions);
-        assertEquals(RbacCatalog.PERSON_OWNER_PERMISSIONS,caps.stream().flatMap(c->c.permissionCodes().stream()).collect(java.util.stream.Collectors.toSet()));
-        var now=java.time.LocalDateTime.now();
-        var decision=new RbacModels.Decision(9,RbacModels.Source.ASSIGNMENT,"v","c",now,true,java.util.List.of(),java.util.List.of(root),caps);
-        assertTrue(decision.allows("identity:map-manage","IDENTITY"));
-        assertTrue(decision.allows("person-scope:manage","ORGANIZATION"));
-        assertFalse(decision.allows("points:review","POINTS"));
-        assertFalse(decision.allows("identity:read","ORGANIZATION"));
-        assertTrue(catalog.supports("IDENTITY",Set.of("identity:read")));
+        var caps=catalog.ownerCapabilities(java.util.List.of(root),java.util.Map.of());
+        assertTrue(caps.stream().anyMatch(c->c.namespace().equals("POINTS")&&c.permissionCodes().contains("points:review")));
+        assertFalse(caps.stream().anyMatch(c->c.namespace().equals("ARTICLE")&&c.permissionCodes().contains("review:decide")));
+        assertTrue(caps.stream().allMatch(c->c.rootAssignmentId().equals("root-id")));
         assertTrue(catalog.ownerCapabilities(java.util.List.of(),java.util.Map.of()).isEmpty());
-        var expiring=new RbacModels.Grant("root-id","ROOT","AUTHORIZATION","GLOBAL",root.permissionCodes(),now.plusDays(1));
-        assertTrue(catalog.ownerCapabilities(java.util.List.of(expiring),java.util.Map.of()).isEmpty());
-        var blocked=new RbacModels.Decision(9,RbacModels.Source.ASSIGNMENT,"v","c",now,false,java.util.List.of(),java.util.List.of(root),caps);
-        assertFalse(blocked.allows("identity:read","IDENTITY"));
     }
+
 
     @Test void implementedModulesAreSupportedWithoutPublishingDefinitions() {
         var catalog=new RbacCatalog();

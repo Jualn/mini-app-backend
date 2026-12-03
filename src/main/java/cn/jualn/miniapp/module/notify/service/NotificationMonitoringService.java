@@ -24,7 +24,7 @@ public class NotificationMonitoringService {
     private final CurrentAuthorization authorization;
     private final NotificationCatalogQueries catalog;
     private final NotificationMonitoringMapper mapper;
-    private void authorize(long user){authorization.requirePlatform(user,"notice:read","NOTIFICATION","NOTICE_MONITOR","notice:read");}
+    private void authorize(long user){authorization.requirePlatform(user, "NOTIFICATION","NOTICE_MONITOR","notice:read");}
     public NotificationCatalogBO.Status status(long user){
         try {authorize(user);return catalog.status();}
         catch(org.springframework.dao.DataAccessException unavailable){throw NotificationCatalogQueries.unavailable();}

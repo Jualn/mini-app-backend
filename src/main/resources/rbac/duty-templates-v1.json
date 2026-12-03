@@ -1,9 +1,8 @@
 {
-  "catalogVersion": "unified-duty-v1-final-r15",
-  "rbacCatalogVersion": "rbac-v1-unified-final-r13",
+  "catalogVersion": "authorization-duty-v1-r1",
+  "rbacCatalogVersion": "authorization-v1-r1",
   "businessConfirmation": "docs/coordination/person-identity-org-auth-unified-v1.md",
-  "readiness": "NOT_READY",
-  "description": "模板仅映射既有Role×namespace和逐职责业务范围；不是授权事实，不开放Role/Permission编辑。新POINTS_READER_V1只含points:read，不改变旧组合。正式可用性按每个目标环境逐切片验收，不整体开启NOT_READY。 Article组织发布增量仅新增旧内容角色的ARTICLE_EDIT/ARTICLE_PUBLISH组织目标映射，不增加Role/Permission；旧GLOBAL Assignment不自动获组织范围。 2026-10-23全面收口：新增日常工作仅为非生效定义；scopeActions是各业务owning policy执行义务，不是通用权限裁剪器。旧Role/Duty成员与语义保留；新PLATFORM仅该职责明确业务模块，需同源目标，旧GLOBAL不自动获得。 Points V1复用POINTS_MANAGER作为单管理员纠错组合，POINTS_CORRECTION独立按原受理组织或显式PERSON/PLATFORM授权；不改变其他角色/职责。Points切片READY是目标目录定义，实际可用性仍需Provider支持、目标环境匹配发布和验收。 成长记录仅为POST_MODERATE、POST_SAFETY_REVIEW、REPORT_HANDLE增加精确ORGANIZATION目标，原PLATFORM不自动获得成长范围；实际支持仍由Provider目标环境计算。 V1正式来源仅ASSIGNMENT；单ROOT无需普通Duty，但只消费本期支持且运行ENABLED/READY的能力。MENTOR_MANAGE复用既有导师角色，ACTIVITY_REGISTRATION_DISPOSE为独立报名作废职责；两者登记NOT_READY，不自动发布。 积分工作台按记录的历史归属授权；POINTS_APPLICATION_READ、POINTS_LEDGER_READ、POINTS_GRANT_CORRECT、POINTS_GRANT_REVOKE分别表示查看申请、查看账务、修改积分、撤销积分，各含必要受限读取。POINTS_CORRECTION保留既有组合能力，不作为新建授权首选；旧完整个人账务不改为局部组织账务。不同范围的操作独立生效，不跨范围拼接。",
+  "description": "正式日常职责，按业务目标与来源独立授权；无环境发布或开发进度状态。",
   "templates": [
     {
       "dutyCode": "PARTY_ORG_PERSONNEL_MANAGE",
@@ -25,8 +24,7 @@
       "permissionCodes": [
         "party-personnel:manage"
       ],
-      "readiness": "READY",
-      "grantable": true
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "HOME_BANNER_MANAGE",
@@ -43,8 +41,7 @@
       "permissionCodes": [
         "home-banner:manage"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "PERSON_IDENTITY_MAINTAIN",
@@ -63,8 +60,7 @@
         "identity:map-manage",
         "identity:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "ORG_MEMBER_MAINTAIN",
@@ -81,8 +77,7 @@
         "organization:map-manage",
         "organization:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "POINTS_REVIEW",
@@ -100,8 +95,7 @@
         "points:read",
         "points:review"
       ],
-      "readiness": "READY",
-      "grantable": true
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "POINTS_PERSON_LEDGER",
@@ -118,8 +112,7 @@
       "permissionCodes": [
         "points:read"
       ],
-      "readiness": "READY",
-      "grantable": true
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "POINTS_STATS_CURRENT",
@@ -135,8 +128,7 @@
       "permissionCodes": [
         "points:read"
       ],
-      "readiness": "READY",
-      "grantable": true
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "POINTS_STATS_ACCEPTING",
@@ -152,8 +144,7 @@
       "permissionCodes": [
         "points:read"
       ],
-      "readiness": "READY",
-      "grantable": true
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "LEARNING_MANAGE",
@@ -175,8 +166,7 @@
         "learning-task:read",
         "learning-task:revoke"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "LEARNING_REVIEW",
@@ -195,8 +185,7 @@
         "learning-submission:review",
         "learning-task:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "ARTICLE_EDIT",
@@ -211,15 +200,12 @@
       ],
       "permissionCodes": [
         "article-category:read",
-        "article-publisher:read",
         "article:edit",
         "article:read",
-        "content:read",
         "media:read",
         "media:write"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "ARTICLE_PUBLISH",
@@ -239,8 +225,7 @@
         "article:unpublish",
         "media:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "ARTICLE_CATEGORY_MAINTAIN",
@@ -257,8 +242,7 @@
         "article-category:manage",
         "article-category:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "POST_DICTIONARY_MAINTAIN",
@@ -275,8 +259,7 @@
         "post-dictionary:manage",
         "post-dictionary:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "POST_MODERATE",
@@ -298,9 +281,8 @@
         "post:curate",
         "post:dispose"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "description": " ORGANIZATION仅覆盖固定组织的GrowthRecord及其评论/审核/举报；PLATFORM保留原普通Post/QA范围，不自动包含成长。组织精确匹配且不得跨独立来源借权；不授Person资料维护或读取。"
+      "description": " ORGANIZATION仅覆盖固定组织的GrowthRecord及其评论/审核/举报；PLATFORM保留原普通Post/QA范围，不自动包含成长。组织精确匹配且不得跨独立来源借权；不授Person资料维护或读取。",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "OFFICIAL_CONTENT_EDIT",
@@ -322,8 +304,7 @@
         "official-content:edit",
         "official-content:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "OFFICIAL_CONTENT_PUBLISH",
@@ -344,8 +325,7 @@
         "official-content:read",
         "official-content:unpublish"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "ACTIVITY_MANAGE",
@@ -372,8 +352,7 @@
         "media:read",
         "media:write"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "PUBLIC_EVENT_MANAGE",
@@ -400,8 +379,7 @@
         "public-event:read",
         "public-event:unpublish"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "ACTIVITY_REGISTRATION_READ",
@@ -416,8 +394,7 @@
       "permissionCodes": [
         "activity:registration:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "ACTIVITY_REGISTRATION_EXPORT",
@@ -434,8 +411,7 @@
         "activity:registration:export",
         "activity:registration:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "PERSON_IDENTITY_READ",
@@ -452,8 +428,7 @@
       "permissionCodes": [
         "identity:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "ORG_MEMBER_READ",
@@ -468,8 +443,7 @@
       "permissionCodes": [
         "organization:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "PERSON_ORGANIZATION_READ",
@@ -486,8 +460,7 @@
       "permissionCodes": [
         "organization:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "USER_ACCOUNT_GOVERN",
@@ -504,8 +477,7 @@
         "user:manage",
         "user:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "REPORT_HANDLE",
@@ -523,9 +495,8 @@
         "report:handle",
         "report:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "description": " ORGANIZATION仅覆盖固定组织的GrowthRecord及其评论/审核/举报；PLATFORM保留原普通Post/QA范围，不自动包含成长。组织精确匹配且不得跨独立来源借权；不授Person资料维护或读取。"
+      "description": " ORGANIZATION仅覆盖固定组织的GrowthRecord及其评论/审核/举报；PLATFORM保留原普通Post/QA范围，不自动包含成长。组织精确匹配且不得跨独立来源借权；不授Person资料维护或读取。",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "NOTICE_MONITOR",
@@ -540,8 +511,7 @@
       "permissionCodes": [
         "notice:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "SYSTEM_MONITOR",
@@ -556,8 +526,7 @@
       "permissionCodes": [
         "system:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "POST_SAFETY_REVIEW",
@@ -575,9 +544,8 @@
         "review:decide",
         "review:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false,
-      "description": " ORGANIZATION仅覆盖固定组织的GrowthRecord及其评论/审核/举报；PLATFORM保留原普通Post/QA范围，不自动包含成长。组织精确匹配且不得跨独立来源借权；不授Person资料维护或读取。"
+      "description": " ORGANIZATION仅覆盖固定组织的GrowthRecord及其评论/审核/举报；PLATFORM保留原普通Post/QA范围，不自动包含成长。组织精确匹配且不得跨独立来源借权；不授Person资料维护或读取。",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "ACTIVITY_SAFETY_REVIEW",
@@ -594,8 +562,7 @@
         "review:decide",
         "review:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "PUBLIC_EVENT_COMMENT_REVIEW",
@@ -612,8 +579,7 @@
         "review:decide",
         "review:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "ACTIVITY_COMMENT_MODERATE",
@@ -630,8 +596,7 @@
         "comment:dispose",
         "content:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "PUBLIC_EVENT_COMMENT_MODERATE",
@@ -648,8 +613,7 @@
         "comment:dispose",
         "content:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "POINTS_ACCEPTANCE_MANAGE",
@@ -665,8 +629,7 @@
       "permissionCodes": [
         "points:acceptance-manage"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "POINTS_CORRECTION",
@@ -686,8 +649,7 @@
         "points:adjust-approve",
         "points:read"
       ],
-      "readiness": "READY",
-      "grantable": true
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "MENTOR_MANAGE",
@@ -704,8 +666,7 @@
       "permissionCodes": [
         "mentor:qualification-manage"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "ACTIVITY_REGISTRATION_DISPOSE",
@@ -722,8 +683,7 @@
         "activity:registration:dispose",
         "activity:registration:read"
       ],
-      "readiness": "NOT_READY",
-      "grantable": false
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "MENTOR_READ",
@@ -739,8 +699,7 @@
       "permissionCodes": [
         "mentor:read"
       ],
-      "readiness": "READY",
-      "grantable": true
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "MENTOR_CREATE",
@@ -755,8 +714,7 @@
       "permissionCodes": [
         "mentor:create"
       ],
-      "readiness": "READY",
-      "grantable": true
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "MENTOR_PROFILE_MAINTAIN",
@@ -772,8 +730,7 @@
       "permissionCodes": [
         "mentor:profile-maintain"
       ],
-      "readiness": "READY",
-      "grantable": true
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "MENTOR_QUALIFICATION_MANAGE",
@@ -789,8 +746,7 @@
       "permissionCodes": [
         "mentor:qualification-decide"
       ],
-      "readiness": "READY",
-      "grantable": true
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "MENTOR_BINDING_MANAGE",
@@ -806,8 +762,7 @@
       "permissionCodes": [
         "mentor:binding-manage"
       ],
-      "readiness": "READY",
-      "grantable": true
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "PARTY_PERSONNEL_READ",
@@ -826,8 +781,7 @@
       "permissionCodes": [
         "party-personnel:read"
       ],
-      "readiness": "READY",
-      "grantable": true
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "PARTY_PERSONNEL_ADD",
@@ -846,8 +800,7 @@
       "permissionCodes": [
         "party-personnel:add"
       ],
-      "readiness": "READY",
-      "grantable": true
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "PARTY_PERSONNEL_PROFILE_MAINTAIN",
@@ -866,8 +819,7 @@
       "permissionCodes": [
         "party-personnel:profile-maintain"
       ],
-      "readiness": "READY",
-      "grantable": true
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "PARTY_PERSONNEL_REMOVE",
@@ -886,8 +838,7 @@
       "permissionCodes": [
         "party-personnel:remove"
       ],
-      "readiness": "READY",
-      "grantable": true
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "PARTY_PERSONNEL_ROSTER_VERIFY",
@@ -906,8 +857,7 @@
       "permissionCodes": [
         "party-personnel:roster-verify"
       ],
-      "readiness": "READY",
-      "grantable": true
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "PARTY_PERSONNEL_BINDING_MANAGE",
@@ -926,8 +876,7 @@
       "permissionCodes": [
         "party-personnel:binding-manage"
       ],
-      "readiness": "READY",
-      "grantable": true
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "ACTIVITY_READ",
@@ -943,9 +892,8 @@
         "activity:read",
         "media:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "ACTIVITY_MANAGE"
+      "operationOf": "ACTIVITY_MANAGE",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "ACTIVITY_EDIT",
@@ -963,9 +911,8 @@
         "media:read",
         "media:write"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "ACTIVITY_MANAGE"
+      "operationOf": "ACTIVITY_MANAGE",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "ACTIVITY_PUBLICATION_MANAGE",
@@ -983,9 +930,8 @@
         "activity:unpublish",
         "media:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "ACTIVITY_MANAGE"
+      "operationOf": "ACTIVITY_MANAGE",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "ACTIVITY_LIFECYCLE_MANAGE",
@@ -1002,9 +948,8 @@
         "activity:read",
         "media:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "ACTIVITY_MANAGE"
+      "operationOf": "ACTIVITY_MANAGE",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "PUBLIC_EVENT_READ",
@@ -1020,9 +965,8 @@
         "media:read",
         "public-event:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "PUBLIC_EVENT_MANAGE"
+      "operationOf": "PUBLIC_EVENT_MANAGE",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "PUBLIC_EVENT_EDIT",
@@ -1040,9 +984,8 @@
         "public-event:edit",
         "public-event:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "PUBLIC_EVENT_MANAGE"
+      "operationOf": "PUBLIC_EVENT_MANAGE",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "PUBLIC_EVENT_PUBLICATION_MANAGE",
@@ -1060,9 +1003,8 @@
         "public-event:read",
         "public-event:unpublish"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "PUBLIC_EVENT_MANAGE"
+      "operationOf": "PUBLIC_EVENT_MANAGE",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "PUBLIC_EVENT_LIFECYCLE_MANAGE",
@@ -1079,9 +1021,8 @@
         "public-event:lifecycle",
         "public-event:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "PUBLIC_EVENT_MANAGE"
+      "operationOf": "PUBLIC_EVENT_MANAGE",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "POST_READ",
@@ -1097,9 +1038,8 @@
       "permissionCodes": [
         "content:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "POST_MODERATE"
+      "operationOf": "POST_MODERATE",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "POST_CURATE",
@@ -1116,9 +1056,8 @@
         "content:read",
         "post:curate"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "POST_MODERATE"
+      "operationOf": "POST_MODERATE",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "POST_DISPOSE",
@@ -1135,9 +1074,8 @@
         "content:read",
         "post:dispose"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "POST_MODERATE"
+      "operationOf": "POST_MODERATE",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "POST_COMMENT_MODERATE",
@@ -1154,9 +1092,8 @@
         "comment:dispose",
         "content:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "POST_MODERATE"
+      "operationOf": "POST_MODERATE",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "OFFICIAL_CONTENT_READ",
@@ -1173,9 +1110,8 @@
         "media:read",
         "official-content:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "OFFICIAL_CONTENT_EDIT"
+      "operationOf": "OFFICIAL_CONTENT_EDIT",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "ARTICLE_READ",
@@ -1192,9 +1128,8 @@
         "article:read",
         "media:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "ARTICLE_EDIT"
+      "operationOf": "ARTICLE_EDIT",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "ARTICLE_CATEGORY_READ",
@@ -1209,9 +1144,8 @@
       "permissionCodes": [
         "article-category:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "ARTICLE_CATEGORY_MAINTAIN"
+      "operationOf": "ARTICLE_CATEGORY_MAINTAIN",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "POST_DICTIONARY_READ",
@@ -1226,9 +1160,8 @@
       "permissionCodes": [
         "post-dictionary:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "POST_DICTIONARY_MAINTAIN"
+      "operationOf": "POST_DICTIONARY_MAINTAIN",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "USER_ACCOUNT_READ",
@@ -1243,9 +1176,8 @@
       "permissionCodes": [
         "user:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "USER_ACCOUNT_GOVERN"
+      "operationOf": "USER_ACCOUNT_GOVERN",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "LEARNING_READ",
@@ -1261,9 +1193,8 @@
       "permissionCodes": [
         "learning-task:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "LEARNING_MANAGE"
+      "operationOf": "LEARNING_MANAGE",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "LEARNING_EDIT",
@@ -1280,9 +1211,8 @@
         "learning-task:edit",
         "learning-task:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "LEARNING_MANAGE"
+      "operationOf": "LEARNING_MANAGE",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "LEARNING_AUDIENCE_MANAGE",
@@ -1299,9 +1229,8 @@
         "learning-task:assign",
         "learning-task:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "LEARNING_MANAGE"
+      "operationOf": "LEARNING_MANAGE",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "LEARNING_PUBLISH",
@@ -1319,9 +1248,8 @@
         "learning-task:publish",
         "learning-task:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "LEARNING_MANAGE"
+      "operationOf": "LEARNING_MANAGE",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "LEARNING_LIFECYCLE_MANAGE",
@@ -1338,9 +1266,8 @@
         "learning-task:lifecycle",
         "learning-task:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "LEARNING_MANAGE"
+      "operationOf": "LEARNING_MANAGE",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "LEARNING_ASSIGNMENT_REVOKE",
@@ -1357,9 +1284,8 @@
         "learning-task:read",
         "learning-task:revoke"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "LEARNING_MANAGE"
+      "operationOf": "LEARNING_MANAGE",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "LEARNING_SUBMISSION_READ",
@@ -1375,9 +1301,8 @@
       "permissionCodes": [
         "learning-submission:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "LEARNING_REVIEW"
+      "operationOf": "LEARNING_REVIEW",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "REPORT_READ",
@@ -1393,9 +1318,8 @@
       "permissionCodes": [
         "report:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "REPORT_HANDLE"
+      "operationOf": "REPORT_HANDLE",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "POST_SAFETY_READ",
@@ -1411,9 +1335,8 @@
       "permissionCodes": [
         "review:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "POST_SAFETY_REVIEW"
+      "operationOf": "POST_SAFETY_REVIEW",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "ACTIVITY_SAFETY_READ",
@@ -1428,9 +1351,8 @@
       "permissionCodes": [
         "review:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "ACTIVITY_SAFETY_REVIEW"
+      "operationOf": "ACTIVITY_SAFETY_REVIEW",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "PUBLIC_EVENT_COMMENT_REVIEW_READ",
@@ -1445,9 +1367,8 @@
       "permissionCodes": [
         "review:read"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "PUBLIC_EVENT_COMMENT_REVIEW"
+      "operationOf": "PUBLIC_EVENT_COMMENT_REVIEW",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "REPORT_RESOLVE",
@@ -1467,9 +1388,8 @@
         "report:read",
         "report:target-dispose"
       ],
-      "readiness": "READY",
-      "grantable": true,
-      "operationOf": "REPORT_HANDLE"
+      "operationOf": "REPORT_HANDLE",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "POINTS_APPLICATION_READ",
@@ -1486,8 +1406,7 @@
       "permissionCodes": [
         "points:read"
       ],
-      "readiness": "READY",
-      "grantable": true
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "POINTS_LEDGER_READ",
@@ -1505,8 +1424,7 @@
       "permissionCodes": [
         "points:read"
       ],
-      "readiness": "READY",
-      "grantable": true
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "POINTS_GRANT_CORRECT",
@@ -1526,8 +1444,7 @@
         "points:adjust-approve",
         "points:read"
       ],
-      "readiness": "READY",
-      "grantable": true
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
       "dutyCode": "POINTS_GRANT_REVOKE",
@@ -1547,34 +1464,7 @@
         "points:adjust-approve",
         "points:read"
       ],
-      "readiness": "READY",
-      "grantable": true
-    }
-  ],
-  "excludedDailyCombinations": [
-    {
-      "roleCode": "CONTENT_PUBLISHER",
-      "namespaces": [
-        "ACTIVITY",
-        "PUBLIC_EVENT"
-      ],
-      "reason": "仅media:read，无发布权；活动发布使用已定义EVENT_OPERATOR相应域完整职责，不能冒充窄发布。"
-    },
-    {
-      "roleCode": "EVENT_OPERATOR",
-      "namespaces": [
-        "ARTICLE",
-        "OFFICIAL_CONTENT"
-      ],
-      "reason": "仅媒体读写，不是文章编辑/发布；文章需CONTENT_EDITOR/CONTENT_PUBLISHER相应域独立授予。"
-    },
-    {
-      "roleCode": "IDENTITY_ORG_STEWARD",
-      "namespaces": [
-        "IDENTITY",
-        "ORGANIZATION"
-      ],
-      "reason": "旧map-manage不含read；新日常模板使用PERSON_FACT_STEWARD_V1分别授予各域，审计迁移，不原地扩权。"
+      "delegationPolicy": "BOUNDED_AUTHORITY"
     }
   ],
   "constraints": {
@@ -1585,8 +1475,6 @@
     "permissionCustomization": false,
     "taskOwnersPerTask": 1,
     "namespaceGlobalImpliesPlatformTarget": false,
-    "authorizationSource": "ASSIGNMENT",
     "maximumRootSubjects": 1
-  },
-  "previousRbacCatalogVersion": "rbac-v1-draft-2026-10-15"
+  }
 }

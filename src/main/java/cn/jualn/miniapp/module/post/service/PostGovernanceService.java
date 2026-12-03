@@ -181,7 +181,7 @@ public class PostGovernanceService {
 
     private void requireGrowthOrPlatform(long post,long actor,String permission) {
         if(growth.link(post)!=null)growth.requireAdmin(post,actor,"POST_MODERATE","content:read",permission);
-        else authorization.require(actor,"content:manage","POST",permission);
+        else authorization.require(actor, "POST",permission);
     }
     private void validateAdminAction(AdminPostActionBO command, boolean reasonRequired) {
         if (command == null || command.getOperatorId() == null || command.getPostId() == null) {

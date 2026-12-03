@@ -54,6 +54,9 @@ class EventCapabilitiesSpringTest {
             PublicEventAdminQueries.class, PublicEventDraftService.class, PublicEventLifecycleService.class,
             ActivityInteractionSubject.class, PublicEventInteractionSubject.class, CommentCounters.class})
     static class Config {
+        @Bean cn.jualn.miniapp.module.activity.service.ActivityPublicHistory history(){return mock(cn.jualn.miniapp.module.activity.service.ActivityPublicHistory.class);}
+        @Bean cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal managementAudit(){return mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class);}
+
         @Bean DataSource dataSource() throws Exception {
             var source = mock(DataSource.class);
             when(source.getConnection()).thenAnswer(invocation -> {

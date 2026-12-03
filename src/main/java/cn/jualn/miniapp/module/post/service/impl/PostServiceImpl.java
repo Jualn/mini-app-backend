@@ -202,7 +202,7 @@ public class PostServiceImpl implements PostService {
             return;
         }
 
-        authorization.requireLegacyEntry(operatorId,"content:manage","POST","post:dispose");
+        throw new BusinessException(ResultCode.FORBIDDEN);
     }
 
     private String buildPostDetailCacheKey(Long postId) {

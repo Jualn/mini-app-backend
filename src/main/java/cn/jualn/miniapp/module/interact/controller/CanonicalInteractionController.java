@@ -32,7 +32,7 @@ public class CanonicalInteractionController {
  private final CanonicalCommentService comments;
  private final CommentTargetAccess targets;
  public record Like(boolean liked,long likeCount) {}
- public record Author(String userId,String nickname,@JsonInclude(JsonInclude.Include.ALWAYS) String avatarUrl,boolean isPlatformOperator) {}
+ public record Author(String userId,String nickname,@JsonInclude(JsonInclude.Include.ALWAYS) String avatarUrl) {}
  @JsonInclude(JsonInclude.Include.NON_NULL)
  public record Comment(String id,String targetType,String targetId,String content,Author author,String createdAt,
   String parentId,String replyToCommentId,long likeCount,boolean liked,long replyCount) {}
@@ -73,7 +73,7 @@ public class CanonicalInteractionController {
  private void articleType(String type) { if(!"ARTICLE".equals(type)) ArticleBodyCodec.invalid("#/targetType","Article target required"); }
  private Comment comment(ArticleCommentBO c) {
   var a=c.author(); return new Comment(c.id().toString(),"ARTICLE",c.articleId().toString(),c.content(),
-   new Author(a.getId().toString(),a.getNickname(),a.getAvatarUrl(),a.isPlatformOperator()),ArticleConverter.time(c.createdAt()),
+   new Author(a.getId().toString(),a.getNickname(),a.getAvatarUrl()),ArticleConverter.time(c.createdAt()),
    ArticleConverter.id(c.parentId()),ArticleConverter.id(c.replyToCommentId()),c.likeCount(),c.liked(),c.replyCount());
  }
  private <T> ResponseEntity<T> response(T value) { return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(value); }

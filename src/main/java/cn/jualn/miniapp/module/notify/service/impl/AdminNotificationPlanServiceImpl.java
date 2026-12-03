@@ -30,7 +30,7 @@ public class AdminNotificationPlanServiceImpl implements AdminNotificationPlanSe
 
     @Override
     public AdminNotificationPlanPageBO pagePlans(AdminNotificationPlanQueryBO query) {
-        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),"notice:read","NOTIFICATION","notice:read");
+        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "NOTIFICATION","notice:read");
 
         AdminNotificationPlanQueryBO actual = query == null
                 ? AdminNotificationPlanQueryBO.builder().pageSize(20).build()
@@ -90,7 +90,7 @@ public class AdminNotificationPlanServiceImpl implements AdminNotificationPlanSe
 
     @Override
     public AdminNotificationPlanItemBO getPlan(Long planId) {
-        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),"notice:read","NOTIFICATION","notice:read");
+        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "NOTIFICATION","notice:read");
 
         NotifyPlan plan = notifyPlanMapper.selectById(planId);
         if (plan == null) {

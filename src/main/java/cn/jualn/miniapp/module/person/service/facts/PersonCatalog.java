@@ -9,6 +9,10 @@ import org.springframework.stereotype.Component;
 /** Controlled release artifact only. Never infers transition or Points policy from stage order. */
 @Component
 public class PersonCatalog {
+    public static final List<String> PARTY_ORGANIZATION_TYPES=List.of("PARTY_COMMITTEE","PARTY_GENERAL_BRANCH","PARTY_BRANCH");
+    public static boolean activePartyType(String status, String type) {
+        return "ACTIVE".equals(status) && type != null && PARTY_ORGANIZATION_TYPES.contains(type);
+    }
     public record Stage(String stageId,String displayName,String confirmationStatus) {}
     public record Catalog(String catalogVersion,String policyConfirmationStatus,List<Stage> stages) {
         public Catalog { stages=List.copyOf(stages); }

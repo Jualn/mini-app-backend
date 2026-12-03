@@ -5,8 +5,7 @@ import crypto from 'node:crypto';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
-const handoff=read('../contracts/docs/coordination/unified-v1/handoff.json');
-for(const f of handoff.files) assert.equal(crypto.createHash('sha256').update(fs.readFileSync('../contracts/'+f.path)).digest('hex'),f.sha256,f.path);
+import {canonicalInputs} from './contract-input.mjs';
 const require=createRequire(resolve('../contracts/package.json'));
 const Ajv=require('ajv/dist/2020.js').default,formats=require('ajv-formats').default;
 const ajv=new Ajv({strict:false,allErrors:true});formats(ajv);
@@ -32,4 +31,4 @@ for(const [name,file,evidence] of groups) {
  assert(count>0,name+' missing actual wire evidence');
  results.push({module:name,declared:ops.size,validated:count,redacted,successfulOperations:[...success].sort(),unvalidatedSuccessOperations:[...ops.values()].filter(id=>!success.has(id))});
 }
-fs.mkdirSync('target/unified-v1',{recursive:true});fs.writeFileSync('target/unified-v1/wire-validation.json',JSON.stringify({status:'PASS',manifestFiles:handoff.files.length,results},null,2)+'\n');console.log(JSON.stringify(results));
+fs.mkdirSync('target/unified-v1',{recursive:true});fs.writeFileSync('target/unified-v1/wire-validation.json',JSON.stringify({status:'PASS',manifestFiles:canonicalInputs.files.length,results},null,2)+'\n');console.log(JSON.stringify(results));

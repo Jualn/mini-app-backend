@@ -9,14 +9,16 @@ import lombok.Data;
 @Data
 public class AdminUserPageQuery {
 
+    @Pattern(regexp = "ROOT|DUTY|DELEGATION|NONE")
+    private String managementKind;
+    @Size(min = 1, max = 128)
+    private String dutyCode;
     @Size(max = 64, message = "关键词不能超过64字")
     private String keyword;
 
     @Pattern(regexp = "normal|muted|banned|deactivated", message = "用户状态不合法")
     private String status;
 
-    @Pattern(regexp = "user|operator|admin", message = "用户角色不合法")
-    private String role;
 
     @Pattern(regexp = "latest-login|latest-created", message = "排序方式不合法")
     private String sort = "latest-login";

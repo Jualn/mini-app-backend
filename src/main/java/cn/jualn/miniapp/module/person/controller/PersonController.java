@@ -159,11 +159,6 @@ public class PersonController {
         return ok(PersonConverter.page(service.scopes(authentication.actor(), page(page), size(pageSize), granteeUserId == null ? null : PersonFoundationService.userId(granteeUserId), d), PersonConverter::scope));
     }
 
-    @PostMapping("/v1/admin/person-management-scopes")
-    public ResponseEntity<?> grant(@RequestBody PersonRequests.Grant body, @RequestHeader(value = "Idempotency-Key", required = false) String key) {
-        return resource(service.grant(authentication.actor(), body.command(), key), PersonConverter::scope);
-    }
-
     @GetMapping("/v1/admin/person-management-scopes/{scopeGrantId}")
     public ResponseEntity<?> scope(@PathVariable String scopeGrantId) {
         return resource(service.scope(authentication.actor(), scopeGrantId), PersonConverter::scope);

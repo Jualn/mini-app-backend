@@ -36,7 +36,7 @@ public class PublicEventDraftService {
 
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public PublicEventDetailBO createAdminPublicEvent(AdminPublicEventSaveBO command) {
-        authorization.require(command.getOperatorId(),"public-event:edit","PUBLIC_EVENT","public-event:edit");
+        authorization.require(command.getOperatorId(), "PUBLIC_EVENT","public-event:edit");
 
         validateOperationsSave(command);
         PublicEvent exam = examConverter.toOperationsEntity(command);
@@ -51,11 +51,11 @@ public class PublicEventDraftService {
 
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public PublicEventDetailBO replaceAdminPublicEvent(AdminPublicEventSaveBO command, String ifMatch) {
-        authorization.require(command.getOperatorId(),"public-event:edit","PUBLIC_EVENT","public-event:edit");
+        authorization.require(command.getOperatorId(), "PUBLIC_EVENT","public-event:edit");
 
         validateOperationsSave(command);
         PublicEvent current = lockedEvent(command.getId());
-        if(Integer.valueOf(1).equals(current.getPublishStatus())) authorization.require(command.getOperatorId(),"public-event:edit","PUBLIC_EVENT","public-event:publish");
+        if(Integer.valueOf(1).equals(current.getPublishStatus())) authorization.require(command.getOperatorId(), "PUBLIC_EVENT","public-event:publish");
         boolean notifyActionableChange = Integer.valueOf(1).equals(current.getPublishStatus())
                 && Integer.valueOf(0).equals(current.getLifecycleStatus());
         List<cn.jualn.miniapp.module.timeline.bo.TimelineFactBO> previousTimeline = notifyActionableChange

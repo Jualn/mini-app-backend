@@ -54,8 +54,7 @@ class AuthorizationStructureTest {
                 .getResultMaps().get(0).getType());
         assertEquals(UnifiedModels.AuthorityRow.class, configuration.getMappedStatement(UnifiedMapper.class.getName() + ".authority")
                 .getResultMaps().get(0).getType());
-        assertEquals(RbacOfflineTool.Environment.class, configuration.getMappedStatement(RbacOfflineMapper.class.getName() + ".environment")
-                .getResultMaps().get(0).getType());
+
     }
 
     @Test void applicationMapperScanExcludesTheExplicitOfflineWriterAndExecutors() {
@@ -63,10 +62,7 @@ class AuthorizationStructureTest {
             assertNotNull(context.getBean(RbacMapper.class));
             assertNotNull(context.getBean(UnifiedMapper.class));
             assertTrue(context.getBeansOfType(RbacOfflineMapper.class).isEmpty());
-            assertTrue(context.getBeansOfType(RbacOfflineTool.class).isEmpty());
-            assertTrue(context.getBeansOfType(RbacInitialMigration.class).isEmpty());
-            assertTrue(context.getBeansOfType(RbacInitialCorrection.class).isEmpty());
-            for (var executor : new Class<?>[]{RbacOfflineTool.class, RbacInitialMigration.class, RbacInitialCorrection.class, RbacRootOperations.class}) {
+            for (var executor : new Class<?>[]{RbacRootOperations.class}) {
                 assertFalse(org.springframework.core.annotation.AnnotatedElementUtils.hasAnnotation(
                         executor, org.springframework.stereotype.Component.class), executor.getName());
             }
@@ -77,7 +73,7 @@ class AuthorizationStructureTest {
     @Test void snapshotAndProofCollaborationsRemainPackagePrivate() throws Exception {
         assertFalse(Modifier.isPublic(RbacAuthorizationReader.class.getDeclaredMethod("readCurrent", long.class,
                 java.time.LocalDateTime.class).getModifiers()));
-        assertFalse(Modifier.isPublic(RbacCatalog.class.getDeclaredConstructor(java.util.Set.class).getModifiers()));
+        assertTrue(Modifier.isPublic(RbacCatalog.class.getDeclaredConstructor().getModifiers()));
         assertFalse(Modifier.isPublic(RbacOfflineAudit.class.getModifiers()));
         assertFalse(Modifier.isPublic(RbacOfflineMapper.class.getModifiers()));
         assertFalse(Modifier.isPublic(RbacJson.class.getModifiers()));

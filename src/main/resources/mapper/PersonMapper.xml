@@ -121,21 +121,15 @@
  (FALSE <foreach collection="dutyTargets" item="dt"> OR (#{dt.domain}=#{check.domain} AND FIND_IN_SET(#{check.action},#{dt.actions})&gt;0
  AND (#{dt.targetType}='PLATFORM' OR #{dt.targetType}='PERSON' AND #{dt.targetId}=CAST(u.id AS CHAR)))</foreach>)
 </sql>
-<!-- Prove complete membership against ONE scope row or ONE DutySelection, then union people. -->
+<!-- Prove complete membership against ONE DutySelection, then union people. -->
 <sql id="personAllowed">
  <foreach collection="checks" item="check" separator=" AND ">
  ((#{check.action}&lt;&gt;'MAINTAIN' OR NOT EXISTS(SELECT 1 FROM person_account_binding self_binding WHERE self_binding.person_id=u.id AND self_binding.user_id=#{actor})) AND (
   (#{rootOwner} AND #{check.domain} IN ('IDENTITY','ORGANIZATION'))
-  OR EXISTS(SELECT 1 FROM person_scope_grant s LEFT JOIN person_scope_grant a ON a.id=s.authority_grant_id
-   WHERE <include refid="cn.jualn.miniapp.module.person.mapper.PersonMapper.validOperate"/>
-   AND s.target_type='PERSON' AND s.target_id=CAST(u.id AS CHAR)
-   AND (#{check.domain}&lt;&gt;'POINTS' OR (<include refid="cn.jualn.miniapp.module.person.mapper.PersonMapper.knownMembership"/>)))
   OR <include refid="cn.jualn.miniapp.module.person.mapper.PersonMapper.dutyDirect"/>
   OR ((<include refid="cn.jualn.miniapp.module.person.mapper.PersonMapper.knownMembership"/>)
    AND EXISTS(SELECT 1 FROM person_membership m WHERE m.person_id=u.id AND m.ended_event_id IS NULL AND m.valid_from&lt;=#{now} AND (m.valid_until IS NULL OR m.valid_until&gt;#{now}))
-   AND (EXISTS(SELECT 1 FROM person_scope_grant s LEFT JOIN person_scope_grant a ON a.id=s.authority_grant_id
-    WHERE <include refid="cn.jualn.miniapp.module.person.mapper.PersonMapper.validOperate"/> AND s.target_type='ORGANIZATION'
-    AND NOT EXISTS(SELECT 1 FROM person_membership m WHERE m.person_id=u.id AND m.ended_event_id IS NULL AND m.valid_from&lt;=#{now} AND (m.valid_until IS NULL OR m.valid_until&gt;#{now}) AND m.organization_id&lt;&gt;s.target_id))
+   AND (FALSE
     <foreach collection="dutyTargets" item="dt"> OR (#{dt.domain}=#{check.domain} AND FIND_IN_SET(#{check.action},#{dt.actions})&gt;0 AND #{dt.targetType}='ORGANIZATION'
      AND NOT EXISTS(SELECT 1 FROM person_membership m WHERE m.person_id=u.id AND m.ended_event_id IS NULL AND m.valid_from&lt;=#{now} AND (m.valid_until IS NULL OR m.valid_until&gt;#{now}) AND m.organization_id&lt;&gt;#{dt.targetId}))</foreach>))
  ))
@@ -365,7 +359,7 @@
 <select id="partyMemberCount" resultType="long" flushCache="true" useCache="false">
  SELECT COUNT(*) <include refid="partyMemberFilter"/>
 </select>
-<select id="partyMembers" resultType="cn.jualn.miniapp.module.person.service.roster.PartyPersonnelDirectory$MemberRow" flushCache="true" useCache="false">
+<select id="partyMembers" resultType="cn.jualn.miniapp.module.person.entity.PersonRows$PartyMember" flushCache="true" useCache="false">
  SELECT m.person_id,m.id membership_id,m.organization_id,profile.real_name
  <include refid="partyMemberFilter"/>
  ORDER BY profile.real_name,m.person_id LIMIT #{limit} OFFSET #{offset}

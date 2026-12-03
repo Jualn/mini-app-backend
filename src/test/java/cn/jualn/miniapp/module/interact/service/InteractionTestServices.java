@@ -42,7 +42,9 @@ public class InteractionTestServices {
             ViewLogMapper viewLogMapper,
             ArticleCommentNotifications articleCommentNotifications) {
         var access = new InteractionAccess(userAccounts, commentTargetAccess);
-        var notifications = new LikeNotifications(postNotificationFacts, commentNotificationFacts, userService, notifyService, articleService, commentTargetAccess, articleCommentNotifications, org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.PostPublicAccess.class));
+        var publicPosts=org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.PostPublicAccess.class);
+        org.mockito.Mockito.lenient().when(publicPosts.require(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(new cn.jualn.miniapp.module.post.bo.PostCommentAccessBO(8L,"GROWTH"));
+        var notifications = new LikeNotifications(postNotificationFacts, commentNotificationFacts, userService, notifyService, articleService, commentTargetAccess, articleCommentNotifications, publicPosts);
         var cache = new LikeCache(redisService);
         likes = new InteractionLikes(likeRecordMapper, articleService, access, notifications, cache);
         likeQueries = new InteractionLikeQueries(likeRecordMapper, redisService, access);

@@ -8,7 +8,7 @@ import cn.jualn.miniapp.module.media.vo.AdminAttachmentQueryVO;
 
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.web.StrongEtag;
-import cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.publicevent.converter.AdminPublicEventConverter;
 import cn.jualn.miniapp.module.publicevent.dto.admin.AdminPublicEventPageQuery;
 import cn.jualn.miniapp.module.publicevent.dto.admin.AdminPublicEventSaveRequest;
@@ -45,7 +45,7 @@ public class AdminPublicEventController {
 
     @GetMapping
     public ResponseEntity<AdminPublicEventPageVO> list(@Valid AdminPublicEventPageQuery query) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.PUBLIC_EVENT_READ);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.PUBLIC_EVENT_READ);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(converter.toPageVO(publicEventAdminQueries.pageAdminPublicEvents(converter.toQueryBO(query))));
     }
@@ -53,7 +53,7 @@ public class AdminPublicEventController {
     @PostMapping
     public ResponseEntity<AdminPublicEventDetailResourceVO> create(
             @RequestBody @Valid AdminPublicEventSaveRequest request) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.PUBLIC_EVENT_EDIT);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.PUBLIC_EVENT_EDIT);
         var value = publicEventDraftService.createAdminPublicEvent(converter.toSaveBO(
                 request, null, AdminStpUtil.STP_LOGIC.getLoginIdAsLong()));
         return ResponseEntity.created(URI.create("/v1/admin/public-events/" + value.getId()))
@@ -63,7 +63,7 @@ public class AdminPublicEventController {
     @GetMapping("/{publicEventId}")
     public ResponseEntity<AdminPublicEventDetailResourceVO> get(
             @PathVariable @Positive Long publicEventId) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.PUBLIC_EVENT_READ);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.PUBLIC_EVENT_READ);
         var value = publicEventAdminQueries.getAdminPublicEvent(publicEventId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .eTag(etag(value)).body(detail(value));
@@ -74,7 +74,7 @@ public class AdminPublicEventController {
             @PathVariable @Positive Long publicEventId,
             @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @RequestBody @Valid AdminPublicEventSaveRequest request) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.PUBLIC_EVENT_EDIT);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.PUBLIC_EVENT_EDIT);
         var value = publicEventDraftService.replaceAdminPublicEvent(converter.toSaveBO(
                 request, publicEventId, AdminStpUtil.STP_LOGIC.getLoginIdAsLong()), ifMatch);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())

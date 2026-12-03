@@ -9,6 +9,6 @@ public class AdminUserSummaryRow {
     private Long active;
     private Long muted;
     private Long banned;
-    private Long operators;
+    private Long administrators;
     private Long deactivated;
 }

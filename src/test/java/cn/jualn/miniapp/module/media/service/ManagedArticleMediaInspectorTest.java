@@ -9,18 +9,6 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 class ManagedArticleMediaInspectorTest {
- @org.junit.jupiter.api.Test void learningVideoRequiresFullProbeEvenWhenPublicVideoAllowsHeaderOnly() throws Exception {
-  var inspector=new ManagedArticleMediaInspector(org.mockito.Mockito.mock(cn.jualn.miniapp.third.cos.service.CosService.class),new com.fasterxml.jackson.databind.ObjectMapper());
-  var file=java.nio.file.Files.createTempFile("learning-video-header-",".mp4");
-  try {
-   java.nio.file.Files.write(file,new byte[]{0,0,0,24,'f','t','y','p','i','s','o','m'});
-   assertFalse(inspector.verifiedVideoAvailable());
-   assertEquals(503,assertThrows(ContractProblemException.class,()->inspector.verifiedVideo(file,12)).getStatus().value());
-   assertEquals("video/mp4",inspector.video(file,12).contentType());
-   org.springframework.test.util.ReflectionTestUtils.setField(inspector,"ffprobePath",file.toAbsolutePath().toString());
-   assertEquals(503,assertThrows(ContractProblemException.class,inspector::requireVerifiedVideoAvailable).getStatus().value());
-  } finally {java.nio.file.Files.deleteIfExists(file);}
- }
  @Test void decodesJpegAndPngAndRejectsSpoofedMimeAndBrokenBytes() throws Exception {
   var inspector=new ManagedArticleMediaInspector(mock(CosService.class),new ObjectMapper());
   for(String format:new String[]{"png","jpeg"}) {

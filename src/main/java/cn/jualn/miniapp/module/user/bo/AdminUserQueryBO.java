@@ -7,10 +7,11 @@ import lombok.Data;
 @Builder
 public class AdminUserQueryBO {
 
+    private String managementKind;
+    private String dutyCode;
     private String keyword;
     private Integer status;
     private Boolean deactivated;
-    private Integer role;
     private String sort;
     private String cursor;
     private Integer pageSize;

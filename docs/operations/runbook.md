@@ -402,123 +402,21 @@ Post V40 的 preflight、升级和旧 writer/reader/审核 worker 切换以 [数
 PATCH 失败按 [canonical Post contract](../../../contracts/api/paths/post.yaml) 的 Problem Details 处理：412 保留草稿、重读 view=edit 并人工合并；422/503 保留旧有效内容，不通过审核回调后台发布候选。独立 POST_EDIT 审核记录及 Job/Outbox 是检查证据，不能把完成状态当作有效 Post 已修改。只有明确批准且完成身份、真实媒体/审核及三端验收后才能开放正式导师回答；现有隔离测试不授予生产操作权限。
 
 
-## RBAC 发布与恢复
+## Authorization V1 发布与恢复
 
-### 已有历史用户的首次生产切换
+正式语义见 [授权基础](../rbac-foundation.md)，ROOT 工具保护见 [ROOT 生命周期](../rbac-offline-governance.md)。Operations 的发布手册负责五端协调与宿主机入口。此次为不兼容切换：V102 后不得启动旧后端，旧客户端退出支持。
 
-仅当目标库**从未有 ROOT Assignment/首次引导历史、普通账号没有 Assignment、ROOT 与 LEARNING_MANAGER 仍为原始登记状态**时使用本节。真实 ROOT ID、批准文件、执行身份和环境 ID必须当次审批，不能复制测试值。已有 ROOT 历史或普通 Assignment 的环境需要另行设计增量迁移，不能套用本节。
+### 目标盘点与迁移
 
-实际拓扑为 `/opt/jualncampus`、数据库 `jualncampus_db`、MySQL 容器 `jualncampus-mysql`、应用容器 `jualncampus-app`、网络 `jualncampus_app-net`。MySQL 不配置 `ports`，以下命令也不新增端口。宿主机不需要 Java：包装器从 `jualncampus-app` 的现有镜像取得 OpenJDK 17，通过 `--network container:jualncampus-mysql` 共享网络命名空间，以 `127.0.0.1:3306` 连接。**镜像只提供 Java，运行的是另行挂载且独立核对 SHA256 的候选 JAR，不是镜像内的旧 `/app/app.jar`。** Inspect、Dry Run 和 Execute 都只启动小型离线 CLI，不启动第二个 Spring Boot；容器限制384 MiB内存/512 MiB内存+Swap、JVM最大堆192 MiB，适应1.6 GiB物理内存和2 GiB Swap。
+1. 明确每个目标的实例 UUID、数据库、V101 历史、目录摘要和真实授权；在各环境执行只读 `db/validation/authorization_v1_preflight.sql`，分类 ROOT、正常 Duty、结束历史、目录阻塞任命、测试/退役及未知依据，并核对原始审批和范围。不能把开发库作为生产权威。
+2. 保留当前有效 ROOT，不复制人员任命、不重新初始化。无法确认的活动历史授权在迁移前处理，不能因为目录开放而复活。没有异常时无需另建治理机制。
+3. 校验同一版本的 Contracts lock、CI、制品摘要和迁移历史；建立备份及恢复点，停止旧 writer，再由正常 release.sh 执行 Pending 迁移和部署匹配 JAR。无 prepare-rbac 或本地权限发布阶段。
+4. V102 保留授权历史和真实人员事实。MySQL DDL 部分失败时保持停写，检查已完成阶段，前向修复或按批准的整库恢复方案处理，禁止盲目 repair。
+5. generation 1 首次部署仅使旧 Sa-Token 登录会话失效，两端重新登录；不清空业务 Redis。部署脚本拒绝跨授权代际自动回退旧 JAR。
 
-#### 1. 替换生产运维脚本
+### ROOT 正式工具
 
-先将审阅后的 `release.sh`、`db-migrate.sh`、`deploy.sh`、`accept-release-upload.sh` 和对应 `SHA256SUMS` 放到受限的 `/root/rbac-operations`。不要从当前旧 JAR或运行容器提取脚本。目标路径如下：
-
-| 来源 | 生产目标 | 动作 |
-|---|---|---|
-| `release.sh` | `/opt/jualncampus/release.sh` | 替换 |
-| `scripts/db-migrate.sh` | `/opt/jualncampus/scripts/db-migrate.sh` | 替换 |
-| `deploy.sh` | `/opt/jualncampus/deploy.sh` | 替换，保留既有超时配置 |
-| `scripts/accept-release-upload.sh` | `/opt/jualncampus/scripts/accept-release-upload.sh` | 新增；维护期间保护候选不被其他 CD 上传覆盖 |
-| Backend `tools/invoke-rbac-initial-migration.sh` | 发布包内 `tools/invoke-rbac-initial-migration.sh` | 随不可变发布包提供，不单独安装 |
-
-```sh
-sudo -i
-umask 077
-cd /root/rbac-operations
-sha256sum -c SHA256SUMS
-install -o root -g root -m 0755 release.sh /opt/jualncampus/release.sh
-install -o root -g root -m 0755 db-migrate.sh /opt/jualncampus/scripts/db-migrate.sh
-install -o root -g root -m 0755 deploy.sh /opt/jualncampus/deploy.sh
-install -o root -g root -m 0755 accept-release-upload.sh /opt/jualncampus/scripts/accept-release-upload.sh
-bash -n /opt/jualncampus/release.sh
-bash -n /opt/jualncampus/scripts/db-migrate.sh
-bash -n /opt/jualncampus/scripts/accept-release-upload.sh
-bash -n /opt/jualncampus/deploy.sh
-```
-
-Backend Workflow 已提供 `prepare_rbac_only` 输入。选择目标 commit 手工运行 **Backend CI/CD**，设置 `prepare_rbac_only=true`，完成 production Environment 审核。等价的已有 GitHub CLI 命令为：
-
-```sh
-gh workflow run backend-ci-cd.yml -R Jualn/mini-app-backend --ref main -f prepare_rbac_only=true
-```
-
-该任务仍构建、验证、上传 `release.tar.gz` 和外部摘要，但服务器只执行 `release.sh --prepare-rbac`，不部署新应用。它核验包和历史 SQL、应用 Pending 迁移并写入 `PREPARED <commit>` 维护标记；普通 push 的后续 release 会被该标记阻断。若制品已经上传但尚未准备，可直接执行：
-
-```sh
-/opt/jualncampus/release.sh --prepare-rbac
-/opt/jualncampus/scripts/db-migrate.sh --rbac-authority-preflight
-/opt/jualncampus/scripts/db-migrate.sh --rbac-authority-backfill
-/opt/jualncampus/scripts/db-migrate.sh --rbac-authority-preflight
-```
-
-回填命令要求输入实际数据库名 `jualncampus_db` 和 `BACKFILL_LEGACY`，先备份，再只给缺行补 LEGACY；保留批次和输出。此时 `legacy` 等于历史用户数是正常的，不能直接启动新应用。
-
-#### 2. 使用候选 JAR Inspect 和 Dry Run
-
-```sh
-cd /opt/jualncampus/incoming
-sha256sum -c release.tar.gz.sha256
-RBAC_TOOLS_DIR="$(mktemp -d /opt/jualncampus/incoming/rbac-initial.XXXXXX)"
-tar -xzf release.tar.gz -C "$RBAC_TOOLS_DIR"
-cd "$RBAC_TOOLS_DIR"
-sha256sum -c SHA256SUMS
-
-CANDIDATE_JAR_SHA256="$(sha256sum app.jar | awk '{print $1}')"
-export RBAC_INITIAL_JAR_SHA256="$CANDIDATE_JAR_SHA256"
-JDBC_URL='jdbc:mysql://127.0.0.1:3306/jualncampus_db'
-ENVIRONMENT_ID='<本次批准的生产环境标识>'
-ROOT_USER_ID='<本次批准的 ROOT 用户 ID>'
-EXECUTOR_REF='<本次主机运维执行身份>'
-APPROVAL_REF='<本次批准记录引用>'
-APPROVAL_FILE='/secure/path/to/approval.txt'
-RBAC_INITIAL_DB_USER='<独立运维数据库身份>'
-read -r -s -p 'RBAC DB password: ' RBAC_INITIAL_DB_PASSWORD; printf '\n'
-export RBAC_INITIAL_DB_USER RBAC_INITIAL_DB_PASSWORD
-
-bash tools/invoke-rbac-initial-migration.sh app.jar "$JDBC_URL" \
-  inspect "$ENVIRONMENT_ID" "$ROOT_USER_ID" "$EXECUTOR_REF" \
-  "$APPROVAL_REF" "$APPROVAL_FILE" > /opt/jualncampus/incoming/rbac-initial-plan.json
-bash tools/invoke-rbac-initial-migration.sh app.jar "$JDBC_URL" \
-  /opt/jualncampus/incoming/rbac-initial-plan.json
-APPROVED_PLAN_SHA256="$(sha256sum /opt/jualncampus/incoming/rbac-initial-plan.json | awk '{print $1}')"
-printf 'Candidate JAR SHA256: %s\nApproved plan SHA256: %s\n' \
-  "$CANDIDATE_JAR_SHA256" "$APPROVED_PLAN_SHA256"
-```
-
-Inspect 最多接受1000个账号。Dry Run 不写库、不生成成功审计；必须核对计划覆盖全部历史账号、服务器 UUID、`jualncampus_db`、目录摘要、唯一 ROOT，以及其他账号无角色。包装器默认容器名就是上述生产名称；不要设置 `RBAC_JAVA_IMAGE` 或改用旧 JAR。每次调用使用 `--rm` 清理临时容器，数据库密码仅通过环境传入，不出现在参数或计划中。
-
-#### 3. 批准并正式执行
-
-```sh
-export RBAC_INITIAL_PLAN='/opt/jualncampus/incoming/rbac-initial-plan.json'
-export RBAC_INITIAL_APPROVED_PLAN_SHA256="$APPROVED_PLAN_SHA256"
-export RBAC_INITIAL_JDBC_URL="$JDBC_URL"
-/opt/jualncampus/release.sh
-unset RBAC_INITIAL_DB_PASSWORD
-curl --fail --silent --show-error http://127.0.0.1:8080/actuator/health
-/opt/jualncampus/scripts/db-migrate.sh --rbac-authority-preflight
-```
-
-正式 release 再次核验发布包、候选 JAR、计划和摘要，以相同临时容器方式执行 `RbacInitialMigration`，再部署同包 JAR。它只发布 ROOT 四项和 LEARNING_MANAGER 六项权限，只给批准的 ROOT 创建任命，其他账号仅切为 ASSIGNMENT。成功后再完成真实 ROOT 扫码、当前能力读取和必要业务探测。健康 UP 单独不证明目录兼容。
-
-#### 4. 并发、失败重放和恢复 CD
-
-- GitHub 使用 `production-deploy` concurrency group，新任务排队而不取消正在执行的任务。上传先写 `.next`，再由现有唯一 sudo 入口 `release.sh --accept-upload` 调用 `accept-release-upload.sh`，在同一 release 锁内核对外部 SHA256 和维护标记后原子接收；人工迁移中的其他 CD 不会覆盖原候选。
-- `/run/lock/jualncampus-release.lock` 覆盖完整正式 release；`/opt/jualncampus/.mysql-maintenance.lock` 串行每次 Flyway/SQL维护；`/run/lock/jualncampus-deploy.lock` 串行应用切换。
-- `/opt/jualncampus/incoming/.rbac-initial-maintenance` 跨越人工步骤保持 `PREPARED/EXECUTING <commit>`。普通 release、直接 deploy 和其他数据库写操作被拒绝；preflight保持只读可用。正式 release 必须匹配同一 commit，成功后才自动删除标记。不得为绕过阻断手工删除它。
-- 首次计划提交后若部署失败，保持停机并向前修复，**不得恢复 pre-RBAC JAR**。数据库写入或 RBAC 来源切换后的 `DEPLOY_NO_ROLLBACK=1` 保持生效。提交结果未知或重跑时保留原计划、operationId和摘要，使用同一正式 release 命令恢复固定回执，不换计划、不重复执行 `RbacRootOperations BOOTSTRAP`；同一操作不会新增第二份 operation/effect或任命。
-- 应用恢复健康且 preflight 为 `missing=0/corrupt=0/legacy=0` 后，**新启动一次普通** `workflow_dispatch`，设置 `prepare_rbac_only=false`，或对目标 main 发起正常 push；不要 Re-run 输入仍为 true 的准备任务。恢复后普通发布不需要 `RBAC_INITIAL_*`，维护标记已解除，也不执行人员迁移。
-
-```sh
-gh workflow run backend-ci-cd.yml -R Jualn/mini-app-backend --ref main -f prepare_rbac_only=false
-```
-
-### ROOT 运维与旧任命退出
-
-服务器使用生产发布包中的 `tools/invoke-root-operations.sh` 和同包 `app.jar`，要求 Java 17。连接明确的 MySQL 8.4 主库，通过受控本地转发使用 loopback 连接。独立运维身份通过环境变量提供 `RBAC_INITIAL_DB_USER` 与 `RBAC_INITIAL_DB_PASSWORD`。执行 ROOT 生命周期前应用 V96，再校验 ROOT 目录和账号来源。
-
-在已解包并通过 `sha256sum -c SHA256SUMS` 的发布目录运行。设置 `JDBC_URL` 为明确的 loopback JDBC 地址，再执行对应命令。以下以计划交接为例，首次初始化传 `BOOTSTRAP` 和原账号参数 `-`；应急恢复传 `RECOVERY`，原任命不存在时同样传 `-`。
+只使用同包 `app.jar` 和 `tools/invoke-root-operations.sh`，Java 17，明确的 MySQL 主库与受控连接。数据库身份来自 `RBAC_ROOT_DB_USER` / `RBAC_ROOT_DB_PASSWORD`，不得写入计划或日志。Windows 对应 `tools/invoke-root-operations.ps1`。
 
 ```sh
 umask 077
@@ -529,44 +427,13 @@ sh tools/invoke-root-operations.sh app.jar "$JDBC_URL" root-plan.json
 sh tools/invoke-root-operations.sh app.jar "$JDBC_URL" root-plan.json --execute "$APPROVED_PLAN_SHA256"
 ```
 
-执行参数中的摘要使用审阅批准的计划文件摘要。本地 Windows 开发可继续使用 `tools/invoke-root-operations.ps1`。
+BOOTSTRAP 只用于从未有 ROOT 历史的新库；TRANSFER 用于正常交接；RECOVERY 用于有历史的应急恢复。Inspect 绑定服务器、数据库、当前状态和审批文件，计划首次提交有效期 30 分钟。复核 dependentAuthorizations，再批准精确摘要。未知结果使用原计划重放；交接后验证旧 ROOT 派生权限失效、新 ROOT 正常登录，依赖旧任命的职责/委派按原规则失效。历史审计解析不执行授权。
 
+### 验收与恢复
 
-| 操作 | 前提与结果 |
-| --- | --- |
-| `BOOTSTRAP` | 从未有 ROOT。提供正常候选账号，建立第一条 ROOT 任命。ROOT 目录可已就绪，或全部处于原始登记状态，由工具在同一事务启用 ROOT 四项权限。旧库的 LEGACY 来源初始化仍按历史迁移处理。 |
-| `TRANSFER` | 正常计划交接。明确当前有效 ROOT 与新账号，确认接任账号可使用正常登录渠道。 |
-| `RECOVERY` | 已有 ROOT 历史、原账号或凭据不可用。审批材料记录事故与处置依据。仍有未撤销 ROOT 时填写该账号，无当前任命则省略；新账号必须正常。 |
+校验正式目录一致、无进度/来源/旧角色列；真实 ROOT 及普通 Duty 的正反操作、撤权/到期、范围、禁止自审和内容安全；无管理资格账号拒绝。Admin Web 的列表/筛选/统计使用当前 RBAC；Mini 无公开运营标识，独立导师资格不变。真实外部 Provider 和设备验收另记，不以测试替身或 Actuator UP 代替。
 
-`Inspect` 生成绑定目标服务器 UUID、数据库、授权状态和审批证据的计划。保存为 UTF-8 JSON，复核目标账号、操作类型及 `dependentAuthorizations`，再用 `DryRun -PlanPath <plan.json>` 获取精确摘要。批准后用 `Execute -PlanPath <plan.json> -ApprovedPlanSha256 <摘要>` 执行。计划只在生成后 30 分钟内可首次提交。未知提交时保留原计划和摘要重放。工具在同一事务内更新 ROOT、版本和离线审计。交接与恢复后，旧 ROOT 任命依赖的职责和委派按原规则失效；按已批准的范围重新签发，检查原账号失去所有者能力和新账号扫码成功。
-
-部署统一授权收口之前，使用 `Inventory` 获取尚在期限内的独立普通任命，核对每笔用途，在旧服务仍可用时补发明确等价的统一职责。从前的独立任命在新服务中只供历史查询。没有等价职责或缺少范围证据时由业务负责人确认。完成后先发布兼容读取旧任命响应的 Admin Web，再更新后端，验证原任命写接口退出、旧独立权限失效、统一职责照常生效。生产环境保留已审批计划、固定收据和核验记录。
-
-
-### 放行条件与未决项
-
-| 责任 | 发布前所需事实 |
-|---|---|
-| 业务与授权 owner | 明确目标环境、真实人员、完整角色/namespace/业务范围、允许收紧的旧效果、期限与替补责任；不把旧 ADMIN/OPR 候选码表直接作为 grant |
-| 数据与目录 | Authority 无缺行/损坏、无未解释 shadow，受控字节/摘要与运行支持及完整角色一致；旧 writer 已停止；当前 Person/绑定及业务资格单独核对 |
-| Provider 与消费者 | 所选切片的真实 QR/会话、撤权/到期、客户端版本与普通 Token 兼容、安全/微信/COS 证据；未接通业务明确排除，不以 ROOT 绕过 |
-| 执行与发布 | 不可变制品、目标/窗口/执行与复核人、批准清单、迁移前备份及恢复责任，先预发布；生产首次切源/更正不沿用旧测试批准 |
-| 审计保留 | 现有成功事实/原 key/指纹/版本/原收据无清理入口。D06 的合规依据、保留/删除/匿名化、访问名单、备份过期和复审日期仍需数据责任人确认；不自定法定期限 |
-| 备份与拓扑 | 独立故障域备份、最新撤销/来源/key 水位及恢复演练；RPO/RTO、频率、密钥、成本、单/多实例和跨节点续页均由实际发布方案明确，不把候选目标写成已达成保证 |
-
-当前在线保留行为不代表已满足合规。若要归档后裁剪，先解决历史查询、原成功收据与永久去重域，必要时先改契约；不能直接 DELETE。现有审计 HTTP 只对当前 ROOT 且具 audit-log:read 开放，不能借 user:read 或数据库导出扩大访问。
-
-首次 Authority 建立按 [RBAC 基础 §G](../rbac-foundation.md#g-authority-建立部署顺序与验证)；无 ROOT 首次迁移/更正按 [离线治理 §8](../rbac-offline-governance.md#8-指定初始-root-的运维迁移)。目标无 Flyway history 不自动 baseline/repair，不重复首次引导。缺失 effect、原收据或不可解释来源保持拒绝，不补占位审计。
-
-### 从旧备份恢复
-
-1. 保持管理流量、治理及相关 writer 关闭，保全故障库、日志和唯一较新证据；确定恢复时间/GTID/binlog 水位。
-2. 在独立目标恢复全库及 history、账号限制、Authority、Assignment、Change、offline operation/effect、目录与永久收据；核对事务一致性、唯一域及引用。
-3. 对照独立批准/差异清单、旧库与 binlog，逐项核对最新撤销、封禁、离职、到期、目录停用和切源。到期按当前主库时间判断，旧 role 和 ACTIVE 不能直接恢复权限。
-4. 无法证明最新授权或去重身份完整性时保持受影响入口维护；范围不明则关闭整个管理面。只能通过获准工具补齐可靠事实，不重放成功收据为新 grant，不删旧成功事实。
-5. Redis 旧快照可能复活 Token/activation；受控使受影响会话失效并重新真实登录，不泛删共享 Redis。按最终制品验证当前 Reader、目录、权限拒绝及恢复链路后再开放。
-
-旧评审原始输入、逐效果 CSV 和检查 JSON 保存在 `rbac-v1-release-review/`，仅用于回溯采集时点，不提供当前 Go/No-Go 或新执行授权。
+整库恢复必须与相应旧制品和维护窗口配套，明确恢复点后的数据损失。保留审计及审批材料，处理快照可能恢复的旧会话后再开放流量。普通发布无需额外目录工具、手工改状态或业务发布开关。
 
 ## 活动发现切换
 

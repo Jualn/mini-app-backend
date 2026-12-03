@@ -2,13 +2,6 @@ package cn.jualn.miniapp.config;
 
 import cn.dev33.satoken.jwt.StpLogicJwtForSimple;
 import cn.dev33.satoken.stp.StpLogic;
-import cn.dev33.satoken.json.SaJsonTemplate;
-import cn.dev33.satoken.json.SaJsonTemplateForJackson;
-import cn.jualn.miniapp.module.user.enums.UserRole;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.deser.DeserializationProblemHandler;
-import com.fasterxml.jackson.databind.jsontype.TypeIdResolver;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -27,24 +20,6 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  */
 @Configuration
 public class SaTokenConfig implements WebMvcConfigurer {
-
-    /** Read sessions written before UserRole moved to its owning module. */
-    @Bean
-    public SaJsonTemplate saJsonTemplate() {
-        SaJsonTemplateForJackson template = new SaJsonTemplateForJackson();
-        template.objectMapper.addHandler(new DeserializationProblemHandler() {
-            @Override
-            public JavaType handleUnknownTypeId(DeserializationContext context, JavaType baseType,
-                    String subTypeId, TypeIdResolver resolver, String failureMessage) {
-                if ("cn.jualn.miniapp.common.enums.UserRole".equals(subTypeId)
-                        && baseType.getRawClass().isAssignableFrom(UserRole.class)) {
-                    return context.constructType(UserRole.class);
-                }
-                return null;
-            }
-        });
-        return template;
-    }
 
     /**
      * 使用 JWT Simple 生成逻辑，保留 Sa-Token 登录映射及 Session 存储。

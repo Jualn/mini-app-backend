@@ -14,6 +14,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -45,9 +46,10 @@ class WxBindServiceTest {
         qrResponse.setTicket("ticket-123");
         when(wxClient.createQrSceneTicket(anyString(), eq(600))).thenReturn(qrResponse);
 
-        LocalDateTime before = LocalDateTime.now();
+        ZoneId shanghai = ZoneId.of("Asia/Shanghai");
+        LocalDateTime before = LocalDateTime.now(shanghai);
         WxBindService.BindQrInfo qrInfo = wxBindService.createBindQr(42L);
-        LocalDateTime after = LocalDateTime.now();
+        LocalDateTime after = LocalDateTime.now(shanghai);
 
         ArgumentCaptor<String> keyCaptor = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> valueCaptor = ArgumentCaptor.forClass(String.class);

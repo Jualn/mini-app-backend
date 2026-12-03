@@ -24,6 +24,6 @@ public class PostMediaContentPolicy implements MediaContentPolicy {
         var p=posts.includingDeleted(id);if(p==null)return false;
         if(growth.getObject().link(id)!=null)return growth.getObject().allowedAdmin(id,operator,"POST_MODERATE","content:read") || growth.getObject().allowedAdmin(id,operator,"POST_SAFETY_REVIEW","review:read") || growth.getObject().allowedAdmin(id,operator,"REPORT_HANDLE","report:read");
         var d=authorization.current(operator);
-        return d.source()==cn.jualn.miniapp.module.authorization.model.RbacModels.Source.LEGACY && d.accountEligible() && (d.legacyPermissions().contains("*") || d.legacyPermissions().contains("content:read") || d.legacyPermissions().contains("review:read")) || d.allows("content:read","POST") || d.allowsWork("POST_SAFETY_REVIEW","POST","review:read");
+        return d.allows("content:read","POST") || d.allowsWork("POST_SAFETY_REVIEW","POST","review:read");
     }
 }

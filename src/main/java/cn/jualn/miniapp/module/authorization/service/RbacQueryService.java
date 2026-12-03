@@ -22,16 +22,8 @@ import static cn.jualn.miniapp.module.authorization.model.RbacModels.*;
 @RequiredArgsConstructor
 @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.REPEATABLE_READ, readOnly = true)
 public class RbacQueryService {
-    public record AvailabilityBO(String lifecycle, String readiness, boolean grantable, String unavailableReason) {
-    }
-
-    public record PermissionBO(String code, String description, List<String> namespaces, AvailabilityBO availability) {
-    }
-
-    public record RoleBO(String code, String name, List<String> permissionCodes, List<String> namespaces,
-                         AvailabilityBO availability) {
-    }
-
+    public record PermissionBO(String code, String description, List<String> namespaces, String assignmentPolicy) {}
+    public record RoleBO(String code, String name, List<String> permissionCodes, List<String> namespaces, String assignmentPolicy) {}
     public record CatalogBO(String version, List<PermissionBO> permissions, List<RoleBO> roles) {
     }
 
@@ -67,33 +59,14 @@ public class RbacQueryService {
         var ps = mapper.permissions();
         var rs = mapper.roles();
         catalog.verify(ps, rs, mapper.members());
-        var pi = RbacAuthorizationReader.index(ps);
-        var ri = RbacAuthorizationReader.index(rs);
-        List<PermissionBO> permissions = ps.stream().map(p -> new PermissionBO(p.getCode(), catalog.permission(p.getCode()).description(),
-                sorted(catalog.permission(p.getCode()).namespaces()), availability(p, catalog.permissionReady(p.getCode(), pi), p.isGrantable()))).toList();
-        List<RoleBO> roles = rs.stream().map(r -> {
-            var e = catalog.role(r.getCode());
-            boolean ready = catalog.roleReady(e.code(), ri, pi);
-            boolean grantable = r.isGrantable() && e.permissions().stream().allMatch(p -> pi.get(p).isGrantable());
-            return new RoleBO(e.code(), e.name(), sorted(e.permissions()), sorted(e.namespaces()), availability(r, ready, grantable));
-        }).toList();
+        List<PermissionBO> permissions = catalog.permissions().stream().map(p -> new PermissionBO(p.code(), p.description(), sorted(p.namespaces()), p.assignmentPolicy())).toList();
+        List<RoleBO> roles = catalog.roles().stream().map(e -> new RoleBO(e.code(), e.name(), sorted(e.permissions()), sorted(e.namespaces()), e.assignmentPolicy())).toList();
         return new CatalogBO(d.catalogVersion(), permissions, roles);
     }
 
     public RoleBO role(long actor, String code) {
         return catalog(actor).roles().stream().filter(r -> r.code().equals(code)).findFirst()
                 .orElseThrow(() -> RbacProblems.problem(HttpStatus.NOT_FOUND, "not-found"));
-    }
-
-    private AvailabilityBO availability(Definition d, boolean ready, boolean rawGrantable) {
-        String reason = d.getUnavailableReason();
-        if (reason != null && !Set.of("PROVIDER_NOT_VERIFIED", "DEFERRED", "LEGACY_ONLY", "DISABLED").contains(reason))
-            throw RbacProblems.unavailable();
-        boolean grantable = ready && rawGrantable;
-        if (grantable) reason = null;
-        else if (reason == null && !ready)
-            reason = "DISABLED".equals(d.getLifecycle()) ? "DISABLED" : "PROVIDER_NOT_VERIFIED";
-        return new AvailabilityBO(d.getLifecycle(), ready ? "READY" : "NOT_READY", grantable, reason);
     }
 
     public AssignmentPageBO assignments(long actor, long user, AssignmentQuery q, String cursor) {
@@ -142,8 +115,6 @@ public class RbacQueryService {
 
     public CapabilitiesBO capabilities(long actor) {
         Decision d = reader.readCurrent(actor, mapper.now());
-        if (d.source() == Source.LEGACY)
-            throw RbacProblems.problem(HttpStatus.CONFLICT, "authorization-source-migration-required");
         LocalDateTime refresh = d.evaluatedAt().plusSeconds(60);
         for (var grant : d.grants())
             if (grant.expiresAt() != null && grant.expiresAt().isBefore(refresh)) refresh = grant.expiresAt();
@@ -200,8 +171,6 @@ public class RbacQueryService {
         if (s == null || s.getDeletedAt() != null) throw RbacProblems.problem(HttpStatus.NOT_FOUND, "not-found");
         if (s.getVersion() == null || s.getVersion().isBlank() || s.getSource() == null)
             throw RbacProblems.unavailable();
-        if ("LEGACY".equals(s.getSource()))
-            throw RbacProblems.problem(HttpStatus.CONFLICT, "authorization-source-migration-required");
         if (!"ASSIGNMENT".equals(s.getSource())) throw RbacProblems.unavailable();
         return s;
     }
@@ -209,7 +178,6 @@ public class RbacQueryService {
     private void assignmentFact(Assignment a) {
         if (a == null || a.getId() == null || a.getUserId() == null || a.getVersion() == null || a.getVersion().isEmpty()
                 || a.getGrantedAt() == null || a.getGrantChangeId() == null || !"GLOBAL".equals(a.getScopeType())
-                || catalog.role(a.getRoleCode()) == null || !catalog.role(a.getRoleCode()).namespaces().contains(a.getNamespace())
                 || "ROOT".equals(a.getRoleCode()) && a.getExpiresAt() != null
                 || (a.getRevokedAt() == null) != (a.getRevokeChangeId() == null)) throw RbacProblems.unavailable();
     }

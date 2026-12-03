@@ -1,5 +1,11 @@
 # 数据库演进入口
 
+## 正式授权 V102
+
+V102 将空库、V101 开发目录和生产目录收敛为版本唯一的能力定义，删除 scalar role、在线来源及目录进度列，保留真实 ROOT/Duty/Scope/版本和历史。先运行只读 [任命盘点](validation/authorization_v1_preflight.sql)，核实目录阻塞授权的原始审批与范围；未知授权不会自动激活。整个维护窗口停止旧服务，迁移后仅启动匹配制品。结构失败按 MySQL 已提交阶段处理，不能自动启动旧 JAR或盲目 repair。正常部署不再单独发布目录。
+
+以下条目为已应用历史迁移的解释，不是当前运行模型或可重用的授权操作步骤；旧工具已退役。
+
 ## 日常业务独立操作 V101
 
 `V101__add_independent_business_operations.sql` 发布29项细分操作角色及举报目标处置权限，更新受控目录摘要，不改写旧角色成员、既有授权、Authority、人员或委派上限。与对应Provider和管理端目录投影匹配发布；旧Provider不能与新摘要混用。新增角色仍依赖其使用权限在目标环境真实可用，不能由静态READY推定数据库已经发布。
@@ -215,7 +221,7 @@ V48 同步 canonical RBAC 的四个权限和三个角色，新条目保持 NOT_R
 
 ## Explicit Initial ROOT V45
 
-`V45__support_explicit_initial_root_migration.sql` 仅向前扩展离线 operation 的 version/approval CHECK，保留 v1 双签，支持 v2 指定初始 ROOT 的真实运维清单批准。DDL 不选择人员、不启用权限、不改 User 或 Authority；人员及两个完整角色的受控状态由独立 `RbacInitialMigration` 在一个事务提交，见 [离线治理 §8](../../../../docs/rbac-offline-governance.md#8-指定初始-root-的运维迁移)。不重写 V41/V43，不将初始 ROOT 写成伪造的普通 GRANT actor。
+`V45__support_explicit_initial_root_migration.sql` 仅向前扩展离线 operation 的 version/approval CHECK，保留 v1 双签，支持 v2 指定初始 ROOT 的真实运维清单批准。DDL 不选择人员、不启用权限、不改 User 或 Authority；人员及两个完整角色的受控状态由独立 `RbacInitialMigration` 在一个事务提交，见 [ROOT 历史证据](../../../../docs/rbac-offline-governance.md)。不重写 V41/V43，不将初始 ROOT 写成伪造的普通 GRANT actor。
 
 先准备新 v2 Reader 再执行实际人员迁移；旧 Reader 不能理解新收据，不能在已切源后回退。V45 可先 expand，失败停止、保留证据，不自动 repair/baseline。线上重新批准人员、环境与支持制品；本次仅当前测试环境获准。
 
@@ -314,70 +320,32 @@ V30 不从历史 URL 或目录数字伪造上传归属，也不批量认定 COS 
 
 ## 本地开发容器管理
 
-本地入口为仓库根目录的 `compose.local.yaml` 和 `tools/local-dev.ps1`。MySQL 继续使用 Windows 本机 `localhost:3306/jualncampus`，不搬库、不创建替代 MySQL；Flyway 容器通过 Docker Desktop 的 `host.docker.internal` 连接该本地库，固定 CLI 镜像与迁移只读挂载，使用 `.env.dev` 的 `MYSQL_USER` / `MYSQL_PASSWORD`。容器只接收这两个必要凭据，不加载其他微信 / COS 等秘密。开发 profile 关闭应用内 Flyway，迁移不随 Java 服务启动。
+项目级 DEV、自动化 TEST 和临时专项资源统一由 [Operations 开发与测试环境](../../../../../operations/environments/local/README.md) 编排。MySQL 8.4.13、Redis 7.4 系列分别使用独立实例、连接身份和卷；DEV 为127.0.0.1:13306/16379，TEST为23306/26379。DEV已迁入原项目数据，原Windows数据库及其他项目保留。应用关闭Spring启动时自动Flyway；基础设施Start不再自动迁移。
 
-脚本复用已有 `redis` 容器及其原数据卷，保留原配置；不把它强行纳入 Compose，也不删除或替换。默认 Start 先启动并 PING Redis，再运行 Flyway `migrate info`，执行成功返回 0，失败返回非零并保留控制台输出。Flyway 是一次性任务，Docker Desktop 中 `jualncampus-flyway` 显示 `Exited (0)` 是正常完成；Redis 才是常驻进程。后续每次 Start 会重建这个已结束的 Flyway 容器并读取最新迁移文件，输出保存在 `target/local-dev/flyway-*.log`，不依赖容器旧日志。不要只在 Docker Desktop 中启动上一次 Info/Validate 容器来代替 Start。
+`tools/local-dev.ps1` 保留为兼容转发入口。使用 `-Environment Dev|Test|Special` 选择目标，Special必须带`-Instance`。`-Action Start/Stop/Status/Logs/Health` 管服务；`Info/Validate`通过既有Flyway13.4.0容器查询/校验；`Prepare/Migrate`显式执行迁移。迁移SQL仍唯一维护于本仓库`db/migration/`，Operations只读挂载，无副本。旧Backend Compose已收敛到Operations，不再维护第二套目标。
 
 ```powershell
-# 在启动 IDEA 中的后端前执行；也可以从其他目录用脚本绝对路径调用。
-.\tools\local-dev.ps1
-.\tools\local-dev.ps1 -Action Status
+.\tools\local-dev.ps1 -Action Start
+.\tools\local-dev.ps1 -Environment Test -Action Prepare
+.\tools\local-dev.ps1 -Environment Test -Action Validate
 .\tools\local-dev.ps1 -Action Info
 .\tools\local-dev.ps1 -Action Migrate
-.\tools\local-dev.ps1 -Action Validate
-.\tools\local-dev.ps1 -Action Logs
-.\tools\local-dev.ps1 -Action Stop
-# 可单独控制，不停止或重启 Windows MySQL、IDEA 后端，也不删除数据卷。
 .\tools\local-dev.ps1 -Action Start -Service Redis
-.\tools\local-dev.ps1 -Action Start -Service Flyway
 ```
 
-第一次接管旧手动管理的库：先核对真实实例、完整备份、迁移重放结构（列/默认值/索引/外键/CHECK）及必要的数据迁移事实，再用 `-Action Baseline -BaselineVersion <已核实版本>` 显式建立一次基线。基线只声明此前版本已由外部管理，不会补跑它们，也不会创建每份旧 SQL 的执行记录或校验和；之后新增版本才逐条记录。不能从 `info` 的 Pending、当前文件最大版本或表存在推断旧数据迁移已执行。结构漂移应明确分类与保留证据，不借接管批量重写业务数据；未确认的库先停在 Info。
+普通自动化测试优先复用已迁移的专用TEST结构，按用例隔离数据；完整重放、空库升级、实例故障与重启恢复等专项按需创建独占临时资源。现有测试要求全新schema/实例UUID/独占实例时仍必须满足，不能未经改造就改成共享脏库。具体夹具前提见 [commands](../../../../governance/commands.md#测试范围环境选择与资源生命周期)。
 
-空库不做 baseline，直接 Migrate 从 V1 开始。禁止启用自动 baseline；本入口固定 `cleanDisabled=true`，不提供 clean/repair、批量重试或强制中断正在运行的迁移。失败先看日志和 `flyway_schema_history`，MySQL DDL 可能已经提交，不能通过修历史记录掩盖失败。迁移启动前停止相关业务 writer；脚本不自动关闭 IDEA 或后台应用，也不自动执行各版本需要的业务数据 preflight。备份和本次接管核验证据放在被 Git 忽略的 `target/local-dev/`，自行保留需要的恢复文件，不执行 `mvn clean` 丢弃备份。生产继续使用已有受控运维流程，不运行此本地 Compose。
+MySQL健康后才能运行Flyway，Flyway成功且Redis健康后才能启动容器应用；迁移失败不启动新应用。IDEA本机运行由开发者在目标结构准备后启动。Flyway`Exited(0)`是一次性任务完成；历史留在目标MySQL，不依赖旧容器。显式命令按目标串行，禁止clean/自动baseline/盲repair；失败保留现场。首次接管未知非空库必须检查真实结构、历史、备份和数据迁移事实，不能猜版本或套用本机baseline。
 
-此入口只管理已有 Redis 的进程生命周期，不改变其当前持久化配置。退出 Docker Desktop、机器断电与完整持久化保证需按 Redis 自身配置判断；Flyway 迁移历史存储在 MySQL 的 `flyway_schema_history`，不依赖 Flyway 容器生命周期。机制参考 [Flyway Docker](https://documentation.red-gate.com/flyway/reference/usage/flyway-docker) 与 [Baseline](https://documentation.red-gate.com/flyway/reference/commands/baseline)。
+2026-11-28搬迁保留原DEV完整Flyway历史（至V101），126表行数及checksum匹配；TEST另从空库重放V1–V101并validate，不把其中一个环境的证据用于另一个。备份和真实凭据位于仓库外`%LOCALAPPDATA%\JualnCampus\`受限目录；生产继续使用既有受控发布/迁移脚本，CI重放机制不变。
+
+项目级入口保留显式 Baseline -BaselineVersion 接管能力：先核实非空库结构/数据及备份，无Flyway历史时才能执行；当前DEV/TEST已有历史，不应再次Baseline。每次调用日志及退出码保存在仓库外 %LOCALAPPDATA%\JualnCampus\logs\<环境>\，通过兼容入口 -Action Logs -Service Flyway 查看。
 
 迁移新增或机制变化时按 [maintenance-map](../../../../governance/maintenance-map.md) 检查依赖，只更新受影响来源，不重建旧数据库设计文档。
 
-## RBAC V41 与 Authority 启动门禁
+## 当前授权升级入口
 
-V41只登记六表和73项Permission/18个候选Role，全部NOT_READY且不可授予，不初始化人员或回填Authority；不得修改已执行V41。G2本身没有新Flyway版本；V48另行增量登记人员基础权限/角色及更新目录摘要，仍不创建人员Assignment。新User与无 Grant 的 ASSIGNMENT Authority 在同一事务建立；历史User必须在启动强制Reader的新二进制前显式初始化。缺失、损坏或 LEGACY 来源以及不唯一的未撤销 ROOT 都会使 `AuthorizationReadinessGate` 阻止启动，不存在缺行默认来源。
-
-首次且无 ROOT 历史的目标环境须批准、备份并静默旧User writer：V41及匹配目录迁移→[只读preflight](validation/rbac_authority_preflight.sql)→[显式LEGACY回填](validation/rbac_authority_legacy_backfill.sql)→提交后核对missing=0/corrupt=0→`RbacInitialMigration` Inspect/Dry Run/按精确计划SHA256 Execute→新二进制启动门禁→开放流量。初始迁移在同一事务把整批账号切为ASSIGNMENT，只给批准的一个账号建立ROOT，并写operation/effect；不能只回填LEGACY就启动，也不再执行`RbacRootOperations BOOTSTRAP`。保留目标、批次、计划、回执及缺失/冲突计数；回填重复no-op且绝不覆盖ASSIGNMENT及version。已有ROOT历史或普通Assignment的环境不属于此首次流程，不能用工具拼接冒充通用增量修复。本文不批准任何真实环境执行、ROOT引导或来源切换。实际隔离测试/兼容约束及未来旧reader回滚限制见[RBAC基础](../../../../docs/rbac-foundation.md)。
-
-当前异步实现的可执行结构由 `V17__add_async_processing_foundation.sql` 创建：`outbox_event`、`async_job`、局部消费者幂等表 `async_event_consumption` 以及 `notification.source_key` 唯一约束。其状态含义、保留期与恢复责任由 [Async Processing Architecture](../../../../docs/async-processing.md) 定义；目标环境是否已执行 V17 仍以 `flyway_schema_history` 和真实结构为准。
-
-`V18__backfill_pending_notification_jobs.sql` 只把 `notify_plan.status=0` 的 durable schedule 幂等回填为 fan-out Job；已有 `content_audit_log.final_result=0` 不能仅凭状态判断是否应重新提交外部审核，必须先运行 `validation/async_migration_preflight.sql` 分类并人工处理 unknown。
-
-`V19__add_async_dead_message_evidence.sql` 增加 `async_dead_message`，持久保存 Redis Stream terminal/poison delivery 的记录身份、关联 ID、受控错误分类和投递次数，不保存原始 payload。它是定位和受控 replay 的运行证据，不改变 Outbox 已完成发布的事实。
-
-`V20__expand_reminder_notification_delivery.sql` 是 Reminder/Notification/Delivery 的 expand migration：以 nullable 新列兼容历史 `notify_plan`/broadcast，为新 Notification 增加渠道无关冻结快照，并创建带渠道唯一约束和明确终态的 `notification_delivery`。它不从旧 plan 或 Job 状态推断外部送达，也不自动生成历史 Delivery。目标环境升级前先运行只读 `validation/reminder_delivery_preflight.sql` 分类，切换并 drain v1 Job 后才可设计后续 backfill/contract migration。
-
-`V21__add_notification_preferences_and_inbox_generation.sql` 为 canonical 通知接口增加 Category × Channel sparse override，并把 Notification 明确分为 `LEGACY` 与后续 producer 才可写入的 `CANONICAL` 世代。默认值保持尚未切换的旧 writer 自动归入明确旧集合；迁移不制造 `IN_APP` Delivery，也不切换 producer 或旧设置 owner。canonical reader 的共同集合为明确旧集合与具有已生效 `IN_APP` Delivery 的新集合并集。D1 已明确不追溯历史消息；目标环境切换仍受 contracts 协调文档的 D2 preflight 和 D3 逐用户 owner 切换门槛约束。
-
-`V22__add_notification_preference_owner.sql` 增加偏好来源 `USER_OVERRIDE/LEGACY_MIGRATION` 和逐用户 canonical owner 标记。无 owner 的历史用户不能由 canonical GET/PATCH 伪装为默认值；旧 activity/exam 有效布尔值须在锁定 `user_setting` 后原子导入服务号组合并切 owner，已有偏好冲突时停止而非覆盖。新用户创建时直接建立 canonical owner。V22 只提供结构，不自动批量迁移历史用户；历史批量回填由 V24 承接，两者的结构与数据效果不能混为一谈。
-
-`V23__enforce_unique_official_account_identity.sql` 用唯一键保护服务号 `mp_openid` 不能关联多个用户；应用层对重复同一关联保持幂等，对替换和争用一律拒绝，不自动合并用户。升级前运行只读 `validation/wechat_identity_preflight.sql`；重复或空身份必须由身份 owner 明确处理，不能在迁移中静默选择任一用户。实际执行版本按目标库 migration history 核对，部署确认见运维手册。
-
-`V24__backfill_notification_preference_owners.sql` 在旧设置写入已静默的发布边界内迁移历史用户：把 activity/exam 的有效布尔值仅导入对应的服务号组合，来源记为 `LEGACY_MIGRATION`，再在同一事务切换为 canonical owner；缺少 `user_setting` 时采用已核实的旧 DDL 缺省 `false`。已有 canonical owner 保持不变；存在“已有偏好但没有 owner”的冲突或非法旧布尔值时迁移直接失败，不覆盖或猜测。该迁移不改变 IN_APP/小程序偏好，不表示微信授权，也不替代 D2 producer/reader 切换证据。
-
-`V25__freeze_reminder_subject_delivery_fields.sql` 为 ReminderPlan 增加渠道无关的开始时间与地点快照，使 Notification fan-out 能在不回查可变 Activity/Timeline 数据的前提下生成外部投递内容。迁移只对可由 `timeline_id` 明确关联的现有 `notify_type=8` 计划补值；无法关联的历史计划保持 NULL，并继续只生成站内通知，不制造服务号 Delivery。
-
-Timeline 的业务 semantic 继续使用既有 `timeline.node_type VARCHAR(32)`；POINT/RANGE/DATE/TEXT 结构由 precision/time 字段表达，label 仅用于展示。正式启用 ReminderPolicy 前运行只读 `validation/timeline_semantic_preflight.sql`，分类未知/重复/非精确/缺失 START 与 orphan 节点。不得按 label、排序或首个 EXACT 节点自动回填 semantic；当前没有新增 Timeline schema migration。
-
-`V26__expand_notification_read_and_inbox_stream.sql` 增加 canonical `read_at`、nullable `inbox_seq`、逐用户 counter 与未读/类别分页索引。`V27__backfill_notification_read_and_inbox_stream.sql` 在旧 Notification/read/Delivery 写入静默后执行：历史已读采用迁移确认时间；只对明确 LEGACY 或已 DELIVERED IN_APP 的行按 createdAt/id 建立一次性历史 baseline，external-only 保持无 sequence，不制造 Delivery。新写入的顺序由用户 counter 锁到提交保障。
-
-`V28__version_unread_projection_and_complete_pending_anchors.sql` 增加 durable read_version 和历史 occurrence 查找索引；仅对 pending 当前代次、可靠 Timeline 节点关联的 type 9–11 补冻结 anchor。其他缺 anchor 的 canonical 计划需由业务 reconcile/运维分类，不能从 sendAt 或当前主体伪造历史。升级前运行只读 [notification_contract_preflight.sql](validation/notification_contract_preflight.sql)；该文件前半用于 V25，后半用于 V28 验收。
-
-切换必须停止旧应用的通知创建、read、fan-out 与 Delivery 写入，完成 V26–V28 后启动新应用，再开放消费者。不能让旧 `is_read` writer 与新 `read_at` writer 并存。保留 is_read 列仅提供结构兼容，不保证旧 JAR 可安全回滚阅读事实；回滚需停写并制定 shadow/readAt 数据兼容方案，不能直接恢复旧 JAR 即称已恢复。MySQL DDL 非全事务回滚；备份、失败停止与恢复按既有发布流程执行。版本切换与恢复结果记录在对应发布证据中。
-
-
-`V34__freeze_wechat_delivery_templates.sql` 是 additive migration：为 notification_delivery 增加 nullable `template_snapshot_version SMALLINT UNSIGNED` 与 `template_snapshot JSON`。JSON 冻结渠道、非敏感账号引用/AppID、产品、模板及绑定版本、已渲染 data、已解析跳转和配置摘要；不含 openid、Secret、AccessToken。已有行保留 NULL，不回填当前配置。新外部意图在同一事务写 Notification/Delivery/Job；无效模板保存 FAILED 且不开 Job，IN_APP 不受影响。新 reader 对旧 PENDING 安全 SKIPPED，旧 PROCESSING UNKNOWN；终局不复活。
-
-升级前盘点 `SELECT channel,status,COUNT(*) FROM notification_delivery GROUP BY channel,status;` 并明确历史待发送任务的处置。停止旧 writer/worker后执行 V34 再启动新版；旧 JAR 虽可读取 additive 结构，却会继续创建无快照意图或绕过冻结规则，不支持直接混跑/业务回滚。旧任务结果恢复仍遵循既有 UNKNOWN/DEAD 流程，不提供自动补发。空库 V1–V34 重放、带 PENDING/PROCESSING 旧行的 V33→V34 升级和快照 JSON/事务/DEAD 修复在隔离 MySQL 8.4 验证；具体运行证据见本次交付测试结果。
-
-`V35__add_official_content.sql` 创建官方宣传内容主表，并扩展已有附件引用的 CHECK 约束允许 target_type=7；不更新任何旧表数据。媒体使用已有 event_attachment_link 的 target_type=7 引用已登记资源，目录 official-content 表示上传业务种类。先执行受控迁移并部署提供方，再启用两端入口；旧业务保持兼容。迁移文件存在不表示运行环境已迁移。
+执行完整迁移至 V102，按 [授权基础](../../../../docs/rbac-foundation.md) 与 [runbook](../../../../docs/operations/runbook.md#authorization-v1-发布与恢复) 验证。旧 V41–V101 的说明仅解释当时历史 SQL；相关进度状态、LEGACY 回填和来源切换执行路径已退役，不能作为当前操作指引。
 
 ## Article V37 视频审核
 

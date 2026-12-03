@@ -1,6 +1,10 @@
 package cn.jualn.miniapp.module.article;
 import cn.jualn.miniapp.common.exception.*;
 import cn.jualn.miniapp.module.article.service.ArticleSafetyChecks;
+import cn.jualn.miniapp.module.audit.bo.AuditReserveResultBO;
+import cn.jualn.miniapp.module.audit.entity.ContentAuditLog;
+import cn.jualn.miniapp.module.audit.enums.AuditScene;
+import cn.jualn.miniapp.module.audit.enums.AuditStatus;
 import cn.jualn.miniapp.module.audit.service.*;
 import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
@@ -15,7 +19,8 @@ class ArticleSafetyCheckTest {
  final WxClient wx=mock(WxClient.class); final UserWechatIdentityService users=mock(UserWechatIdentityService.class);
  final AuditReservationService reservations=mock(AuditReservationService.class);
  final VideoSafetyChecks videos=mock(VideoSafetyChecks.class);
- final ArticleSafetyChecks checks=new ArticleSafetyCheckService(wx,users,reservations,mock(ContentAuditLogMapper.class),videos);
+ final ContentAuditLogMapper logs=mock(ContentAuditLogMapper.class);
+ final ArticleSafetyChecks checks=new ArticleSafetyCheckService(wx,users,reservations,logs,videos);
  WxMsgSecCheckResponse decision(String result) { var r=new WxMsgSecCheckResponse(); r.setErrcode(0); var info=new WxMsgSecCheckResponse.ResultInfo(); info.setSuggest(result); r.setResult(info); return r; }
  @Test void onlyExplicitCompleteProviderPassCanAuthorizeText() {
   when(users.getMiniOpenid(9L)).thenReturn("synthetic-openid");
@@ -65,15 +70,21 @@ class ArticleSafetyCheckTest {
   assertEquals(503,assertThrows(ContractProblemException.class,()->checks.media(9,1,List.of(video))).getStatus().value()); verifyNoInteractions(reservations,wx);
   var callback=new ArticleCandidateAuditCallback(); assertDoesNotThrow(()->callback.onPass(1L,2L)); assertDoesNotThrow(()->callback.onReject(1L,2L,"late"));
  }
- @Test void imageAuditCanBeDisabledWhileKeepingImageVerification() {
+ @Test void imageAuditRequiresVerifiedMediaAndMatchingPassedAudit() {
   var image=MediaAttachmentBO.builder().kind("IMAGE").verified(true).objectKey("article/retained/image").build();
-  assertDoesNotThrow(()->checks.media(9,1,List.of(image)));
   var unverified=MediaAttachmentBO.builder().kind("IMAGE").verified(false).objectKey("article/retained/image").build();
   assertEquals(503,assertThrows(ContractProblemException.class,()->checks.media(9,1,List.of(unverified))).getStatus().value());
   verifyNoInteractions(reservations);
 
-  org.springframework.test.util.ReflectionTestUtils.setField(checks,"wechatImageAuditEnabled",true);
   assertEquals(503,assertThrows(ContractProblemException.class,()->checks.media(9,1,List.of(image))).getStatus().value());
   verify(reservations).reserveAuditLogs(any());
+  when(reservations.reserveAuditLogs(any())).thenReturn(AuditReserveResultBO.builder()
+      .mediaItems(List.of(AuditReserveResultBO.MediaItem.builder().auditLogId(17L).build())).build());
+  when(logs.selectById(17L)).thenReturn(ContentAuditLog.builder().targetId(2L)
+      .targetType(AuditScene.ARTICLE.getCode()).finalResult(AuditStatus.PASS.getCode()).build());
+  assertEquals(503,assertThrows(ContractProblemException.class,()->checks.media(9,1,List.of(image))).getStatus().value());
+  when(logs.selectById(17L)).thenReturn(ContentAuditLog.builder().targetId(1L)
+      .targetType(AuditScene.ARTICLE.getCode()).finalResult(AuditStatus.PASS.getCode()).build());
+  assertDoesNotThrow(()->checks.media(9,1,List.of(image)));
  }
 }

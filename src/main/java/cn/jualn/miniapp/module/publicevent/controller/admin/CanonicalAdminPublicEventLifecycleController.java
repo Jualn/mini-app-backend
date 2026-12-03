@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.publicevent.controller.admin;
 
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.web.StrongEtag;
-import cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.publicevent.converter.AdminPublicEventConverter;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventLifecycleService;
 import cn.jualn.miniapp.module.publicevent.vo.admin.AdminPublicEventDetailResourceVO;
@@ -48,7 +48,7 @@ public class CanonicalAdminPublicEventLifecycleController {
 
     private ResponseEntity<AdminPublicEventDetailResourceVO> transition(
             Long publicEventId, String ifMatch, String action) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.PUBLIC_EVENT_EDIT);
+        AdminStpUtil.STP_LOGIC.checkLogin();
         var value = service.transitionAdminPublicEvent(publicEventId,
                 AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), ifMatch, action);
         long version = value.getContractVersion() == null ? 1L : value.getContractVersion();

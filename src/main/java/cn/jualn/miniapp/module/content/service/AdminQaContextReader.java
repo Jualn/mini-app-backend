@@ -18,9 +18,7 @@ public class AdminQaContextReader {
         Relation relation="post".equals(type)?mapper.postRelation(id):mapper.commentRelation(id);
         if(relation==null) return null;
         var d=authorization.current(AdminStpUtil.STP_LOGIC.getLoginIdAsLong());
-        boolean allowed=d.source()==cn.jualn.miniapp.module.authorization.model.RbacModels.Source.LEGACY
-            ?d.accountEligible() && (d.legacyPermissions().contains("*") || d.legacyPermissions().contains("content:read"))
-            :d.allows("content:read","POST");
+        boolean allowed=d.allows("content:read","POST");
         return project(relation,allowed);
     }
     /** Report owner has authorized the case target; only return its fixed question/answer context. */

@@ -99,7 +99,6 @@ public class LearningTaskAuthorizationPolicy {
             case PUBLISH -> Set.of("learning-task:publish", "learning-task:assign");
             case DEADLINE, CANCEL, CLOSE -> Set.of("learning-task:lifecycle");
             case REVOKE -> Set.of("learning-task:revoke");
-            case REVOKE_PARTICIPATED -> Set.of("learning-task:revoke", "learning-task:revoke-participated");
             case REVIEW_READ -> Set.of("learning-submission:read");
             case REVIEW -> Set.of("learning-submission:read", "learning-submission:review");
             case MY_READ, CONFIRM, SUBMIT ->

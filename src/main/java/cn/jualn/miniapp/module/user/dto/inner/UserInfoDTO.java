@@ -23,5 +23,4 @@ public class UserInfoDTO {
     /** 头像 URL。 */
     private String avatarUrl;
 
-    private Integer role;
 }

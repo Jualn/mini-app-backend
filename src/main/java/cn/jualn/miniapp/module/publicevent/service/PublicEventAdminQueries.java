@@ -22,7 +22,7 @@ public class PublicEventAdminQueries {
     private final PublicEventQueries queries;
 
     public AdminPublicEventPageBO pageAdminPublicEvents(AdminPublicEventQueryBO query) {
-        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),"public-event:read","PUBLIC_EVENT","public-event:read");
+        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "PUBLIC_EVENT","public-event:read");
 
         int page = query.getPage() == null ? 1 : query.getPage();
         int size = query.getPageSize() == null ? 20 : query.getPageSize();
@@ -35,7 +35,7 @@ public class PublicEventAdminQueries {
     }
 
     public PublicEventDetailBO getAdminPublicEvent(Long id) {
-        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),"public-event:read","PUBLIC_EVENT","public-event:read");
+        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "PUBLIC_EVENT","public-event:read");
  return queries.loadPublicEventDetail(requireExam(id)); }
 
     private PublicEvent requireExam(Long examId) {

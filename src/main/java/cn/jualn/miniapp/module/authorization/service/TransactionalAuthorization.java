@@ -48,9 +48,8 @@ public class TransactionalAuthorization {
      * Runtime capability readiness is owned here, not by a consumer reading RbacMapper.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public boolean permissionReady(String permission) {
-        return mapper.permissions().stream().anyMatch(p -> permission.equals(p.getCode())
-                && "READY".equals(p.getReadiness()) && "ENABLED".equals(p.getLifecycle()));
+    public boolean permissionDefined(String permission) {
+        return mapper.permissions().stream().anyMatch(p -> permission.equals(p.getCode()));
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

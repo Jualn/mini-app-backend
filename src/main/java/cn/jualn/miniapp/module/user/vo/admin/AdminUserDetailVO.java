@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 @Builder
 public class AdminUserDetailVO {
 
+    private cn.jualn.miniapp.module.user.bo.AccountManagement management;
     private String id;
     private String nickname;
     private String avatarUrl;
@@ -16,7 +17,6 @@ public class AdminUserDetailVO {
     private String gender;
     private String openidMasked;
     private Boolean unionidLinked;
-    private String role;
     private String status;
     private String restrictionReason;
     private LocalDateTime restrictionExpiresAt;

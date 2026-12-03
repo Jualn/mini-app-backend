@@ -1,11 +1,10 @@
 package cn.jualn.miniapp.module.person.mapper;
 
-import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import java.time.LocalDateTime;
 import java.util.List;
-import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.Scope;
+import cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope;
 @Mapper public interface PersonBusinessMapper {
     cn.jualn.miniapp.module.person.entity.PersonRows.RosterCompleteness completeness(String organization);
     int saveCompleteness(cn.jualn.miniapp.module.person.entity.PersonRows.RosterCompleteness row);
@@ -15,8 +14,8 @@ import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.Scope;
     long mentorExists(String person);
     List<String> activeOrganizations();
     List<String> allOrganizations();
-    cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.Roster roster(String organization);
-    List<cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.MemberRef> currentMembers(@Param("organization") String organization,@Param("at") LocalDateTime at);
+    cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Roster roster(String organization);
+    List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.MemberRef> currentMembers(@Param("organization") String organization,@Param("at") LocalDateTime at);
     Scope scope(String id);
     Scope assignmentScope(String id);
     List<Scope> forUser(long user);

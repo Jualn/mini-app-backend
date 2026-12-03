@@ -4,7 +4,6 @@ import org.springframework.transaction.annotation.Propagation;
 
 import cn.dev33.satoken.stp.StpUtil;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
-import cn.jualn.miniapp.module.user.enums.UserRole;
 import cn.jualn.miniapp.module.user.enums.UserStatus;
 import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.result.ResultCode;
@@ -160,14 +159,6 @@ public class UserAccountService {
                 command.getOperatorId(), target.getId());
     }
 
-    @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
-    public void changeUserRole(AdminUserRoleChangeBO command) {
-        validateRoleChangeCommand(command);
-        // Retain the historical adapter, but no source may write the single-role authority.
-        throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict(
-                "authorization-source-migration-required", "Use RBAC assignment governance; legacy role writes are frozen");
-    }
-
     private void changeRestriction(
             AdminUserRestrictionBO command,
             UserStatus targetStatus,
@@ -213,20 +204,8 @@ public class UserAccountService {
 
     private void authorizeAccountChange(AdminUserRestrictionBO command) {
         validateRestrictionCommand(command);
-        authorization.requirePlatform(command.getOperatorId(), "user:manage", "USER", "USER_ACCOUNT_GOVERN", "user:read", "user:manage");
+        authorization.requirePlatform(command.getOperatorId(), "USER", "USER_ACCOUNT_GOVERN", "user:read", "user:manage");
         rootGuard.protectAccountChange(command.getOperatorId(), command.getTargetUserId());
-    }
-
-    private void validateRoleChangeCommand(AdminUserRoleChangeBO command) {
-        if (command == null
-                || command.getOperatorId() == null
-                || command.getTargetUserId() == null
-                || command.getTargetRole() == null) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "角色调整参数不能为空");
-        }
-        if (!StringUtils.hasText(command.getReason()) || command.getReason().length() > 255) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "角色调整原因不能为空且不能超过255字");
-        }
     }
 
     private UserProfile requireManageableUser(AdminUserRestrictionBO command) {
@@ -261,7 +240,7 @@ public class UserAccountService {
         if (updated > 0) {
             return UserAuthBO.builder()
                     .id(auth.getId())
-                    .role(auth.getRole())
+
                     .status(UserStatus.NORMAL)
                     .lastLoginAt(auth.getLastLoginAt())
                     .build();
@@ -284,7 +263,7 @@ public class UserAccountService {
         }
         return UserAuthBO.builder()
                 .id(row.getId())
-                .role(UserRole.fromCode(row.getRole()))
+
                 .status(UserStatus.fromCode(row.getStatus()))
                 .banReason(row.getBanReason())
                 .banExpireAt(row.getBanExpireAt())

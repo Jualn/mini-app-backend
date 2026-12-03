@@ -28,7 +28,7 @@ public class CommentMediaContentPolicy implements MediaContentPolicy {
         var c=comments.get(id);if(c==null || !key.equals(c.getImageObjectKey()))return false;
         if(c.getTargetType()==1 && growth.link(c.getTargetId())!=null)return growth.allowedAdmin(c.getTargetId(),operator,"POST_MODERATE","content:read") || growth.allowedAdmin(c.getTargetId(),operator,"POST_SAFETY_REVIEW","review:read") || growth.allowedAdmin(c.getTargetId(),operator,"REPORT_HANDLE","report:read");
         String space=CommentTargetAccess.namespace(c.getTargetType());var d=authorization.current(operator);
-        return d.source()==cn.jualn.miniapp.module.authorization.model.RbacModels.Source.LEGACY && d.accountEligible() && (d.legacyPermissions().contains("*") || d.legacyPermissions().contains("content:read") || d.legacyPermissions().contains("review:read")) || d.allows("content:read",space) || d.allowsWork(ContentSafetyAuthorization.duty(space),space,"review:read");
+        return d.allows("content:read",space) || d.allowsWork(ContentSafetyAuthorization.duty(space),space,"review:read");
     }
     @org.springframework.beans.factory.annotation.Autowired private cn.jualn.miniapp.module.post.service.GrowthRecordAccess growth;
 }

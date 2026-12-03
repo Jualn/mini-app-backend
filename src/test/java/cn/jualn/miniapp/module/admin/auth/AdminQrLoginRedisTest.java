@@ -7,7 +7,6 @@ import cn.dev33.satoken.context.mock.*;
 import cn.dev33.satoken.dao.SaTokenDaoForRedisTemplate;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.enums.*;
-import cn.jualn.miniapp.module.user.enums.UserRole;
 import cn.jualn.miniapp.module.user.enums.UserStatus;
 import cn.jualn.miniapp.common.exception.*;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
@@ -58,8 +57,7 @@ class AdminQrLoginRedisTest {
         Assumptions.assumeTrue(supplied != null, "Disposable Redis port required");
         int port = Integer.parseInt(supplied);
         assertTrue(port >= 1024 && port <= 65535);
-        factory = new LettuceConnectionFactory("127.0.0.1", port);
-        factory.afterPropertiesSet(); factory.start();
+        factory = cn.jualn.miniapp.support.ProjectTestResources.redis();
         redis = new StringRedisTemplate(factory);
         oldDao = SaManager.getSaTokenDao(); oldConfig = SaManager.getConfig();
         oldJson = SaManager.getSaJsonTemplate();
@@ -73,13 +71,12 @@ class AdminQrLoginRedisTest {
         users = mock(UserService.class);
         when(users.getUserProfile(anyLong())).thenAnswer(inv -> profile(inv.getArgument(0)));
         authorization = assignmentAuthorization(users);
-        tokens = new AdminTokenService(users, mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), new AdminPermissionPolicy(), new AdminAuthStore(redis),
+        tokens = new AdminTokenService(users, mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), new AdminAuthStore(redis),
                 new AdminAuthProperties(), store, new ObjectMapper().findAndRegisterModules(), authorization);
         service = service(tokens);
     }
     private AdminQrLoginService service(AdminTokenService tokenService) {
-        return new AdminQrLoginServiceImpl(store, tokenService, users, new AdminPermissionPolicy(),
-                new AdminQrLoginProperties(), mock(WxClient.class), registry, authorization);
+        return new AdminQrLoginServiceImpl(store, tokenService, users, new AdminQrLoginProperties(), mock(WxClient.class), registry, authorization);
     }
     @AfterAll void teardown() {
         if (oldDao != null) SaManager.setSaTokenDao(oldDao);
@@ -90,7 +87,7 @@ class AdminQrLoginRedisTest {
     }
     @AfterEach void context() { SaTokenContextMockUtil.clearContext(); }
     private UserProfileBO profile(long id) {
-        return UserProfileBO.builder().id(id).nickname("Synthetic operator").role(UserRole.ADMIN).status(UserStatus.NORMAL).build();
+        return UserProfileBO.builder().id(id).nickname("Synthetic operator").status(UserStatus.NORMAL).build();
     }
     /** Synthetic Assignment fixture: Redis state-machine tests do not assert database authorization. */
     private static cn.jualn.miniapp.module.authorization.service.CurrentAuthorization assignmentAuthorization(UserService users) {
@@ -102,7 +99,7 @@ class AdminQrLoginRedisTest {
             var grants=List.of(new cn.jualn.miniapp.module.authorization.model.RbacModels.Grant("synthetic-grant","NOTICE_MONITOR","SYSTEM","GLOBAL",List.of("system:read"),null));
             return new cn.jualn.miniapp.module.authorization.model.RbacModels.Decision(id,
                     cn.jualn.miniapp.module.authorization.model.RbacModels.Source.ASSIGNMENT,"fixture","fixture",
-                    java.time.LocalDateTime.now(),eligible,List.of(),grants);
+                    java.time.LocalDateTime.now(),eligible,grants);
         });
         return auth;
     }
@@ -161,7 +158,7 @@ class AdminQrLoginRedisTest {
         String token = AdminStpUtil.STP_LOGIC.createLoginSession(subject);
         SaTokenContextMockUtil.setMockContext();
         ((SaRequestForMock) SaHolder.getRequest()).headerMap.put("Authorization", "Bearer " + token);
-        assertThrows(BusinessException.class, tokens::requireValidLogin);
+        assertThrows(BusinessException.class, tokens::requireAdminAccess);
     }
 
     @Test void hundredConsumersReserveOneTokenAndCommitOneActivation() throws Exception {
@@ -191,7 +188,7 @@ class AdminQrLoginRedisTest {
         assertEquals(Long.toString(subject), String.valueOf(AdminStpUtil.STP_LOGIC.getLoginIdByToken(existing)));
         SaTokenContextMockUtil.setMockContext();
         ((SaRequestForMock) SaHolder.getRequest()).headerMap.put("Authorization", "Bearer " + existing);
-        assertEquals(Long.toString(subject), tokens.requireValidLogin().getId());
+        assertEquals(Long.toString(subject), Long.toString(tokens.requireAdminAccess()));
     }
 
     @Test void materializedButUncommittedCandidateIsRejectedThenNewServiceRecoversSameResult() {
@@ -201,7 +198,7 @@ class AdminQrLoginRedisTest {
         tokens.materializeQrCandidate(subject, candidate, web(f, "read").now());
         SaTokenContextMockUtil.setMockContext();
         ((SaRequestForMock) SaHolder.getRequest()).headerMap.put("Authorization", "Bearer " + candidate.token());
-        assertThrows(BusinessException.class, tokens::requireValidLogin);
+        assertThrows(BusinessException.class, tokens::requireAdminAccess);
         SaTokenContextMockUtil.clearContext();
         var recovered = service(tokens).consumeSession(f.id(), f.secret(), "synthetic-recovery");
         assertEquals(candidate.token(), recovered.token());
@@ -209,7 +206,7 @@ class AdminQrLoginRedisTest {
         assertEquals(recovered, replayed);
         SaTokenContextMockUtil.setMockContext();
         ((SaRequestForMock) SaHolder.getRequest()).headerMap.put("Authorization", "Bearer " + candidate.token());
-        assertEquals(Long.toString(subject), tokens.requireValidLogin().getId());
+        assertEquals(Long.toString(subject), Long.toString(tokens.requireAdminAccess()));
         tokens.logoutCurrent();
         SaTokenContextMockUtil.clearContext();
         // A late in-flight materialization cannot recreate activation or restore replay after logout.
@@ -297,7 +294,7 @@ class AdminQrLoginRedisTest {
         var bytes = new java.io.ByteArrayOutputStream();
         javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(430, 430, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", bytes);
         when(wx.generateMiniProgramCode(any(), any(), any(), anyBoolean())).thenReturn(bytes.toByteArray());
-        var enabled = new AdminQrLoginServiceImpl(store, tokens, users, new AdminPermissionPolicy(), props, wx, registry, authorization);
+        var enabled = new AdminQrLoginServiceImpl(store, tokens, users, props, wx, registry, authorization);
         var created = enabled.createSession("synthetic-create");
         assertEquals(22, created.session().sessionId().length()); assertEquals(43, created.pollSecret().length());
         var captor = org.mockito.ArgumentCaptor.forClass(String.class);
@@ -344,8 +341,7 @@ class AdminQrLoginRedisTest {
     }
 
     @Test void disposableRedisRestartRetainsConsumedResultAndActivation() throws Exception {
-        String container = System.getProperty("admin.qr.test.container");
-        Assumptions.assumeTrue("jualn-admin-qr-v2-test".equals(container), "Explicit disposable container required");
+        String container = cn.jualn.miniapp.support.ProjectTestResources.exclusiveRedisContainer();
         long subject = subjects.incrementAndGet(); Fixture f = confirmed(subject);
         var original = service.consumeSession(f.id(), f.secret(), "synthetic-redis-restart");
         Process restart = new ProcessBuilder("docker", "restart", container).redirectOutput(ProcessBuilder.Redirect.DISCARD)
@@ -353,11 +349,11 @@ class AdminQrLoginRedisTest {
         try { assertTrue(restart.waitFor(25, TimeUnit.SECONDS)); assertEquals(0, restart.exitValue()); }
         finally { if (restart.isAlive()) restart.destroyForcibly(); }
         factory.destroy();
-        factory = new LettuceConnectionFactory("127.0.0.1", Integer.parseInt(System.getProperty("admin.qr.test.port")));
-        factory.afterPropertiesSet(); factory.start(); redis = new StringRedisTemplate(factory);
+        factory = cn.jualn.miniapp.support.ProjectTestResources.redis();
+        redis = new StringRedisTemplate(factory);
         var dao = new SaTokenDaoForRedisTemplate(); dao.init(factory); SaManager.setSaTokenDao(dao);
         store = new AdminQrLoginStore(redis, registry);
-        tokens = new AdminTokenService(users, mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), new AdminPermissionPolicy(), new AdminAuthStore(redis),
+        tokens = new AdminTokenService(users, mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), new AdminAuthStore(redis),
                 new AdminAuthProperties(), store, new ObjectMapper().findAndRegisterModules(), authorization); service = service(tokens);
         assertEquals(original, service.consumeSession(f.id(), f.secret(), "synthetic-redis-restart"));
         assertEquals(CONSUMED, web(f, "read").session().status());
@@ -412,7 +408,7 @@ class AdminQrLoginRedisTest {
         assertTrue(tokens.validQrResult(subject, f.id(), candidate, System.currentTimeMillis()));
         SaTokenContextMockUtil.setMockContext();
         ((SaRequestForMock) SaHolder.getRequest()).headerMap.put("Authorization", "Bearer " + result.token());
-        assertEquals(Long.toString(subject), tokens.requireValidLogin().getId());
+        assertEquals(Long.toString(subject), Long.toString(tokens.requireAdminAccess()));
         assertEquals("/problems/qr-login-invalid-web-credential", assertThrows(ContractProblemException.class, () -> web(f, "read")).getType());
     }
 
@@ -424,7 +420,7 @@ class AdminQrLoginRedisTest {
         SaManager.getSaTokenDao().set(AdminStpUtil.STP_LOGIC.splicingKeyTokenValue(forged), Long.toString(subject), 60);
         SaTokenContextMockUtil.setMockContext();
         ((SaRequestForMock) SaHolder.getRequest()).headerMap.put("Authorization", "Bearer " + forged);
-        assertThrows(BusinessException.class, tokens::requireValidLogin);
+        assertThrows(BusinessException.class, tokens::requireAdminAccess);
         SaTokenContextMockUtil.clearContext();
         redis.delete(RedisKeyConstant.adminQrActivation(f.id()));
         assertEquals("/problems/qr-login-session-already-consumed", assertThrows(ContractProblemException.class,
@@ -459,8 +455,7 @@ class AdminQrLoginRedisTest {
     /** Child dies without shutdown hooks, between real Redis/Sa-Token effects and acknowledgement. */
     public static class CrashProcess {
         public static void main(String[] args) {
-            LettuceConnectionFactory connection = new LettuceConnectionFactory("127.0.0.1", Integer.parseInt(args[0]));
-            connection.afterPropertiesSet(); connection.start();
+            LettuceConnectionFactory connection = cn.jualn.miniapp.support.ProjectTestResources.redis();
             StringRedisTemplate redis = new StringRedisTemplate(connection);
             SaTokenDaoForRedisTemplate dao = new SaTokenDaoForRedisTemplate() {
                 @Override public void set(String key, String value, long timeout) {
@@ -475,10 +470,9 @@ class AdminQrLoginRedisTest {
             SaManager.setConfig(new SaTokenConfig().setTokenName("Authorization").setTokenPrefix("Bearer")
                     .setJwtSecretKey("synthetic-isolated-admin-qr-test-secret-1234567890").setIsConcurrent(true).setIsShare(false));
             AdminQrLoginStore store = new AdminQrLoginStore(redis, new SimpleMeterRegistry());
-            AdminTokenService tokens = new AdminTokenService(mock(UserService.class), mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), new AdminPermissionPolicy(),
-                    new AdminAuthStore(redis), new AdminAuthProperties(), store, new ObjectMapper(), assignmentAuthorization(null));
+            AdminTokenService tokens = new AdminTokenService(mock(UserService.class), mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), new AdminAuthStore(redis), new AdminAuthProperties(), store, new ObjectMapper(), assignmentAuthorization(null));
             long subject = Long.parseLong(args[3]);
-            UserProfileBO user = UserProfileBO.builder().id(subject).nickname("Synthetic operator").role(UserRole.ADMIN).status(UserStatus.NORMAL).build();
+            UserProfileBO user = UserProfileBO.builder().id(subject).nickname("Synthetic operator").status(UserStatus.NORMAL).build();
             var current = store.web("read", args[1], args[2], null, null);
             var prepared = tokens.prepareQrCandidate(subject, args[1], user, current.now());
             var reserved = store.web("reserve", args[1], args[2], prepared, null);

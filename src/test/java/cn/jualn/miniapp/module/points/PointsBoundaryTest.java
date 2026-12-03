@@ -60,14 +60,14 @@ class PointsBoundaryTest {
         var now=LocalDateTime.now();
         var wrong=new Grant("a","ANY","ACTIVITY","GLOBAL",List.of("points:read","points:review"),null);
         var scopeOnly=new Grant("b","ANY","POINTS","GLOBAL",List.of(),null);
-        when(auth.current(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",now,true,List.of(),List.of(wrong,scopeOnly)));
+        when(auth.current(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",now,true,List.of(wrong,scopeOnly)));
         assertThrows(BusinessException.class,()->policy.requireAdmin(9,Action.REVIEW));
         var reviewer=new Grant("a","POINTS_REVIEWER","POINTS","GLOBAL",List.of("points:read","points:review"),null);
-        when(auth.current(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",now,true,List.of(),List.of(reviewer)));
+        when(auth.current(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",now,true,List.of(reviewer)));
         policy.requireAdmin(9,Action.REVIEW);
         assertEquals(9,policy.actor(Action.REVIEW));verify(tokens).requireAuthenticatedSession();
         assertThrows(BusinessException.class,()->policy.requireAdmin(9,Action.REVERSE));
-        when(auth.current(9)).thenReturn(new Decision(9,Source.LEGACY,"v","c",now,true,List.of("*"),List.of(reviewer)));
+        when(auth.current(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",now,true,List.of()));
         assertThrows(BusinessException.class,()->policy.requireAdmin(9,Action.READ));
         assertEquals("BUSINESS_ELIGIBILITY",assertThrows(ContractProblemException.class,()->policy.eligible(42)).getMessage());
         assertEquals("PERSON_RESOLVER",assertThrows(ContractProblemException.class,()->policy.subject(42)).getMessage());

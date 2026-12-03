@@ -24,7 +24,7 @@ class BusinessOperationAuthorizationTest {
         return new Grant(duty,"role",namespace,"GLOBAL",List.of(permissions),null,duty,target);
     }
     private Decision decision(Grant... grants) {
-        return new Decision(9,Source.ASSIGNMENT,"a","c",LocalDateTime.now(),true,List.of(),List.of(grants));
+        return new Decision(9,Source.ASSIGNMENT,"a","c",LocalDateTime.now(),true,List.of(grants));
     }
     @Test void publicationOperationIncludesNecessaryReadButCannotEdit() {
         var d=decision(grant("ACTIVITY_PUBLICATION_MANAGE","ACTIVITY",new Target("PLATFORM",null,null),"activity:read","activity:publish","activity:unpublish","media:read"));

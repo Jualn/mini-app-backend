@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.module.learningtask.converter;
 
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO;
+import cn.jualn.miniapp.module.learningtask.service.LearningTaskRecipientOptions;
 import cn.jualn.miniapp.module.learningtask.vo.admin.LearningTaskSliceVO;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -30,9 +31,16 @@ public class LearningTaskSliceConverter {
                 t.publishedAt(),t.closedAt(),t.cancelledAt(),t.cancelledBy(),t.cancellationReason(),t.managementTarget()),assignment(r.assignment()));
     }
     public LearningTaskSliceVO.Assignment assignment(LearningTaskBO.Assignment a) {
+        return assignment(a, null);
+    }
+    public LearningTaskSliceVO.Assignment assignment(LearningTaskBO.Assignment a, LearningTaskRecipientOptions.Display recipientDisplay) {
         return new LearningTaskSliceVO.Assignment(id(a.assignmentId()),id(a.taskId()),a.subject(),a.allocationStatus().name(),a.progress().name(),
                 a.displayStatus(),time(a.assignedAt()),id(a.assignedBy()),time(a.confirmedAt()),time(a.firstSubmittedAt()),a.onTimeFirstSubmission(),
-                nullable(a.latestSubmissionId()),time(a.supplementDeadline()),time(a.completedAt()),time(a.revokedAt()),nullable(a.revokedBy()),a.revocationReason(),nullable(a.confirmedByUserId()),a.confirmedBindingId());
+                nullable(a.latestSubmissionId()),time(a.supplementDeadline()),time(a.completedAt()),time(a.revokedAt()),nullable(a.revokedBy()),a.revocationReason(),nullable(a.confirmedByUserId()),a.confirmedBindingId(),recipientDisplay);
+    }
+    public LearningTaskSliceVO.AudienceMember audienceMember(LearningTaskBO.AudienceMember member, LearningTaskRecipientOptions.Display recipientDisplay) {
+        return new LearningTaskSliceVO.AudienceMember(member.subject(), member.availability(), nullable(member.deliveryUserId()),
+                member.bindingId(), member.alreadyAssigned(), recipientDisplay);
     }
     public String time(LocalDateTime value) { return value==null?null:value.atZone(ZoneId.of("Asia/Shanghai")).format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME); }
     private String id(long value) { return Long.toString(value); }

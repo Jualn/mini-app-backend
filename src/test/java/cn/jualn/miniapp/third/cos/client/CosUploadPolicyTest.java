@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 class CosUploadPolicyTest {
  COSClient sdk=mock(COSClient.class);
- CosClient client=new CosClient(sdk,new CosProperties("unused","unused","campus-123","ap-test","https://cdn.example",600,"cdn.example"),null);
+ CosClient client=new CosClient(sdk,new CosProperties("unused","unused","campus-123","ap-test","https://cdn.example",600,"cdn.example"),null,new ObjectMapper());
  @Test void everyObjectCreatingActionRequiresHeaderAndResourcesAreExact() throws Exception {
   var policy=new ObjectMapper().readTree(client.uploadPolicy(List.of("article/upload/9/a.mp4","activity/upload/9/b.png")));
   var actions=new HashSet<String>();

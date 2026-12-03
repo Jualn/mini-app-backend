@@ -2,7 +2,6 @@ package cn.jualn.miniapp.module.report.service.impl;
 
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.module.user.enums.UserRole;
 import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.result.PageResult;
 import cn.jualn.miniapp.common.result.ResultCode;
@@ -83,46 +82,9 @@ public class ReportServiceImpl implements ReportService {
         return pageReportsInternal(actualQuery);
     }
 
-    @Override
-    public PageResult<ReportBO> pageReports(ReportPageBO query) {
-        authorization.requireLegacyEntry(requireUserId(),"report:read","REPORT","report:read");
-        return pageReportsInternal(query);
-    }
 
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public ReportBO handleReport(Long reportId, ReportHandleBO request) {
-        authorization.requireLegacyEntry(requireUserId(),"report:handle","REPORT","report:handle");
 
-        if (reportId == null) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "reportId 不能为空");
-        }
 
-        Report report = reportMapper.lockReport(reportId);
-
-        if (report == null) {
-            throw new BusinessException(ResultCode.REPORT_NOT_FOUND);
-        }
-        if (report.getStatus() != ReportStatus.PENDING.getCode()) {
-            throw new BusinessException(ResultCode.REPORT_ALREADY_HANDLED);
-        }
-
-        report.setId(reportId);
-        report.setStatus(request.getStatus().getCode());
-        report.setHandlerId(requireUserId());
-        report.setHandleRemark(request.getHandleRemark());
-        report.setHandledAt(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")));
-        reportMapper.updateById(report);
-        if(report.getTargetType()==1 || report.getTargetType()==4) {
-            String outcome=request.getStatus()==ReportStatus.VIOLATION_HANDLED?"UPHELD_RETAINED":"NOT_UPHELD";
-            facts.accept(report.getTargetType()==1?"post":"comment",report.getTargetId(),List.of(reportId),request.getStatus()==ReportStatus.VIOLATION_HANDLED?"violation":"normal","NONE",outcome,requireUserId(),java.util.Objects.toString(request.getHandleRemark(),"历史单条举报处理"),report.getHandledAt());
-            report.setOutcome(outcome);
-            audit.operation(java.util.UUID.randomUUID().toString(),requireUserId(),"resolveAdminReportCase","REPORT_CASE",report.getTargetType()+":"+report.getTargetId(),LocalDateTime.now(java.time.ZoneOffset.UTC));
-        }
-
-        log.info("[ReportService.handleReport][完成] reportId={}, status={}", reportId, request.getStatus());
-        return reportConverter.toBO(report);
-    }
 
     private PageResult<ReportBO> pageReportsInternal(ReportPageBO query) {
         ReportPageBO actualQuery = query == null ? new ReportPageBO() : query;
@@ -177,7 +139,3 @@ public class ReportServiceImpl implements ReportService {
         }
     }
 }
-
-
-
-

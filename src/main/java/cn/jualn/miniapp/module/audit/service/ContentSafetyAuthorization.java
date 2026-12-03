@@ -18,17 +18,13 @@ public class ContentSafetyAuthorization {
         };
     }
     public void checkCurrent(long actor,String space,boolean decide) {var d=authorization.current(actor);if(!d.allowsWork(duty(space),space,decide?new String[]{"review:read","review:decide"}:new String[]{"review:read"}))throw new BusinessException(ResultCode.FORBIDDEN);}
-    public void require(long actor,String space,boolean decide,boolean legacy) {
-        if(legacy && authorization.current(actor).source()==RbacModels.Source.LEGACY) {
-            authorization.requireLegacyOnly(actor,decide?"review:decide":"review:read");return;
-        }
+    public void require(long actor,String space,boolean decide) {
+
         authorization.requireWork(actor,duty(space),space,decide?new String[]{"review:read","review:decide"}:new String[]{"review:read"});
     }
     public List<String> readable(long actor) {
         var d=authorization.current(actor);
-        if(d.source()==RbacModels.Source.LEGACY) {
-            authorization.requireLegacyOnly(actor,"review:read");return null;
-        }
+
         var spaces=List.of("POST","ACTIVITY","PUBLIC_EVENT").stream().filter(s->d.allowsWork(duty(s),s,"review:read")).toList();
         if(spaces.isEmpty()) throw new BusinessException(ResultCode.FORBIDDEN);
         return spaces;

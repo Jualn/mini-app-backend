@@ -12,7 +12,7 @@ import static org.mockito.Mockito.*;
 class CosPrivateStorageTest {
     COSClient sdk=mock(COSClient.class);
     CosProperties properties=new CosProperties("unused","unused","public-123","ap-test","https://cdn.example",600,"cdn.example");
-    CosStorageBuckets buckets=new CosStorageBuckets(properties,sdk);
+    CosStorageBuckets buckets=new CosStorageBuckets(properties,sdk,new com.fasterxml.jackson.databind.ObjectMapper());
     CosPrivateStorageTest(){ReflectionTestUtils.setField(buckets,"privateBucket","private-123");}
     void privateEvidence() {
         var acl=new AccessControlList();acl.setOwner(new Owner("123","owner"));when(sdk.getBucketAcl("private-123")).thenReturn(acl);
@@ -20,7 +20,7 @@ class CosPrivateStorageTest {
     }
     CosClient client() {
         var provider=mock(org.springframework.beans.factory.ObjectProvider.class);when(provider.getObject()).thenReturn(buckets);when(provider.getIfAvailable()).thenReturn(buckets);
-        return new CosClient(sdk,properties,provider);
+        return new CosClient(sdk,properties,provider,new com.fasterxml.jackson.databind.ObjectMapper());
     }
     @Test void privateNamespaceNeverFallsBackOrCreatesPublicUrl() {
         assertEquals("public-123",buckets.forKey("user/avatar"));assertEquals("private-123",buckets.forKey("post/upload/a"));

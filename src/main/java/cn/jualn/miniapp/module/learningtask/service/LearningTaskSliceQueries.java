@@ -25,10 +25,13 @@ public class LearningTaskSliceQueries {
     private final LearningTaskSliceMapper mapper;
     private final LearningTaskLedgerMapper ledger;
     private final LearningTaskSliceConverter converter;
+    private final LearningTaskRecipientDisplays recipientDisplays;
     private final Clock clock;
     public LearningTaskSliceQueries(LearningTaskService tasks,LearningTaskProviders providers,LearningTaskSliceMapper mapper,
-            LearningTaskLedgerMapper ledger,LearningTaskSliceConverter converter,@Qualifier("learningTaskClock") Clock clock) {
-        this.tasks=tasks; this.providers=providers; this.mapper=mapper; this.ledger=ledger; this.converter=converter; this.clock=clock;
+            LearningTaskLedgerMapper ledger,LearningTaskSliceConverter converter,LearningTaskRecipientDisplays recipientDisplays,
+            @Qualifier("learningTaskClock") Clock clock) {
+        this.tasks=tasks; this.providers=providers; this.mapper=mapper; this.ledger=ledger; this.converter=converter;
+        this.recipientDisplays=recipientDisplays; this.clock=clock;
     }
     public long ownTask(long assignment) {
         providers.authorize(LearningTaskBO.Action.MY_READ,null,null);
@@ -60,10 +63,12 @@ public class LearningTaskSliceQueries {
     }
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public LearningTaskSliceVO.AssignmentPage assignments(long task,int page,int size,String allocation,String progress,Long user) {
-        providers.authorize(LearningTaskBO.Action.ASSIGNMENT_READ,task,null);
+        long actor=providers.authorize(LearningTaskBO.Action.ASSIGNMENT_READ,task,null);
         tasks.get(task);
-        var items=mapper.page(task,allocation,progress,user,((long)page-1)*size,size).stream()
-                .map(id -> converter.assignment(tasks.adminAssignment(task,id).assignment())).toList();
+        var assignments=mapper.page(task,allocation,progress,user,((long)page-1)*size,size).stream()
+                .map(id -> tasks.adminAssignment(task,id).assignment()).toList();
+        var displays=recipientDisplays.assignments(actor,task,assignments.stream().map(LearningTaskBO.Assignment::subject).toList());
+        var items=assignments.stream().map(assignment -> converter.assignment(assignment,displays.get(assignment.subject().key()))).toList();
         return new LearningTaskSliceVO.AssignmentPage(items,page,size,mapper.count(task,allocation,progress,user));
     }
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)

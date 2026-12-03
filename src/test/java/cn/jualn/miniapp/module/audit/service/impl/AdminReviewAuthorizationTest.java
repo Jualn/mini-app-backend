@@ -37,7 +37,7 @@ class AdminReviewAuthorizationTest {
         org.springframework.test.util.ReflectionTestUtils.setField(service,"reviewAccess",new cn.jualn.miniapp.module.audit.service.ContentSafetyAuthorization(new CurrentAuthorization(reader)));
     }
     void grants(String space,String... codes) {
-        when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(),
+        when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,
                 List.of(new Grant("a","test",space,"GLOBAL",List.of(codes),null,List.of("POST","ACTIVITY","PUBLIC_EVENT").contains(space)?cn.jualn.miniapp.module.audit.service.ContentSafetyAuthorization.duty(space):"UNSUPPORTED_REVIEW",new UnifiedModels.Target("PLATFORM",null,null)))));
     }
     AdminReviewDecisionBO command(int scene) {
@@ -79,7 +79,7 @@ class AdminReviewAuthorizationTest {
         var command=command(4);rounds.find(7L).setResourceNamespace("ARTICLE");when(comments.managementNamespace(21L)).thenReturn("ARTICLE");
         grants("ARTICLE","review:read","review:decide");
         assertThrows(BusinessException.class,()->service.decide(command));
-        when(reader.read(9)).thenReturn(new Decision(9,Source.LEGACY,"v","c",LocalDateTime.now(),true,List.of("*"),List.of()));
+        when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of()));
         assertThrows(BusinessException.class,()->service.decide(command));
         verify(logs,never()).insert(any(ContentAuditLog.class));
     }

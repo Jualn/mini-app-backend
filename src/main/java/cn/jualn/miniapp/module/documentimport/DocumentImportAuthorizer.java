@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.documentimport;
 
 import cn.jualn.miniapp.common.security.AdminStpUtil;
-import cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import org.springframework.stereotype.Component;
 
 @Component

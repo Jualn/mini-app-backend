@@ -13,7 +13,7 @@ import cn.jualn.miniapp.module.activity.dto.admin.AdminActivityPageQuery;
 import cn.jualn.miniapp.module.activity.dto.admin.AdminActivitySaveRequest;
 import cn.jualn.miniapp.module.activity.vo.admin.AdminActivityDetailResourceVO;
 import cn.jualn.miniapp.module.activity.vo.admin.AdminActivityPageVO;
-import cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import java.net.URI;
@@ -45,14 +45,14 @@ public class AdminActivityController {
 
     @GetMapping
     public ResponseEntity<AdminActivityPageVO> list(@Valid AdminActivityPageQuery query) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.ACTIVITY_READ);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_READ);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(converter.toPageVO(activityAdminQueries.pageAdminActivities(converter.toQueryBO(query))));
     }
 
     @PostMapping
     public ResponseEntity<AdminActivityDetailResourceVO> create(@RequestBody @Valid AdminActivitySaveRequest request) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.ACTIVITY_EDIT);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_EDIT);
         long operatorId = AdminStpUtil.STP_LOGIC.getLoginIdAsLong();
         Long id = activityDraftService.createAdminActivity(converter.toSaveBO(request, null, operatorId));
         var value = activityAdminQueries.getAdminActivityDetail(id);
@@ -62,7 +62,7 @@ public class AdminActivityController {
 
     @GetMapping("/{activityId}")
     public ResponseEntity<AdminActivityDetailResourceVO> get(@PathVariable @Positive Long activityId) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.ACTIVITY_READ);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_READ);
         var value = activityAdminQueries.getAdminActivityDetail(activityId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .eTag(StrongEtag.of("activity", activityId, version(value))).body(detail(value));
@@ -72,7 +72,7 @@ public class AdminActivityController {
     public ResponseEntity<AdminActivityDetailResourceVO> replace(@PathVariable @Positive Long activityId,
             @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @RequestBody @Valid AdminActivitySaveRequest request) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AdminPermissionPolicy.ACTIVITY_EDIT);
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_EDIT);
         var value = activityDraftService.replaceAdminActivity(
                 converter.toSaveBO(request, activityId, AdminStpUtil.STP_LOGIC.getLoginIdAsLong()), ifMatch);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())

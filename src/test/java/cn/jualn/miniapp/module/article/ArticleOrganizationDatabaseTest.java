@@ -19,7 +19,7 @@ import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.*;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.web.StrongEtag;
-import cn.jualn.miniapp.module.admin.auth.support.AdminPermissionPolicy;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.article.bo.*;
 import cn.jualn.miniapp.module.article.controller.ArticleController;
 import cn.jualn.miniapp.module.article.controller.admin.*;
@@ -58,8 +58,8 @@ class ArticleOrganizationDatabaseTest {
  @BeforeEach void start() throws Exception {
   context=new AnnotationConfigApplicationContext(Config.class);db=new JdbcTemplate(context.getBean(DataSource.class));articles=context.getBean(ArticleService.class);
   unified=context.getBean(UnifiedAuthorizationService.class);policy=context.getBean("realPolicy",ArticleOrganizationPolicy.class);safety=context.getBean(ArticleSafetyChecks.class);
-  db.update("UPDATE rbac_permission_definition SET lifecycle='ENABLED',readiness='READY',grantable=1,unavailable_reason=NULL");
-  db.update("UPDATE rbac_role SET lifecycle='ENABLED',readiness='READY',grantable=1,unavailable_reason=NULL");
+
+
   db.update("DELETE FROM article_publisher_migration_evidence");db.update("DELETE FROM article_organization_audit");db.update("DELETE FROM article_publisher_organization_mapping");db.update("DELETE FROM event_attachment_link WHERE target_type=8");db.update("DELETE FROM article");db.update("DELETE FROM article_category WHERE parent_id IS NOT NULL");db.update("DELETE FROM article_category WHERE scene_codes IS NULL OR JSON_LENGTH(scene_codes)=0"); db.update("UPDATE article_category SET enabled=TRUE");db.update("DELETE FROM article_publisher");
   root=user();editor=user();rootAssignment=assignment(root,"ROOT","AUTHORIZATION");a=org("Same name");b=org("Same name");
   db.update("INSERT INTO article_category(name,display_order,enabled,created_by,updated_by,created_at,updated_at) VALUES(?,0,1,?,?,NOW(6),NOW(6))",UUID.randomUUID().toString(),root,root);
@@ -73,7 +73,7 @@ class ArticleOrganizationDatabaseTest {
  }
  @AfterEach void close() throws Exception {UserContext.clear();SaManager.getSaTokenContext().clearContext();context.close();java.nio.file.Files.createDirectories(java.nio.file.Path.of("target"));new ObjectMapper().writerWithDefaultPrettyPrinter().writeValue(java.nio.file.Path.of("target/article-org-http-responses.json").toFile(),evidence);}
  void record(String schema,org.springframework.mock.web.MockHttpServletResponse response)throws Exception {evidence.add(Map.of("schema",schema,"status",response.getStatus(),"body",new ObjectMapper().readTree(response.getContentAsByteArray())));}
- long user(){long id=ids.incrementAndGet();db.update("INSERT INTO user_profile(id,openid,status) VALUES(?,?,1)",id,"article-org-"+id);db.update("INSERT INTO rbac_authorization_authority(user_id,source,version,updated_at) VALUES(?,'ASSIGNMENT',?,UTC_TIMESTAMP(6))",id,key());return id;}
+ long user(){long id=ids.incrementAndGet();db.update("INSERT INTO user_profile(id,openid,status) VALUES(?,?,1)",id,"article-org-"+id);db.update("INSERT INTO rbac_authorization_authority(user_id,version,updated_at) VALUES(?,?,UTC_TIMESTAMP(6))",id,key());return id;}
  String key(){return UUID.randomUUID().toString();}
  String assignment(long user,String role,String namespace){String id=key();db.update("INSERT INTO rbac_user_role_assignment(id,user_id,role_code,namespace,scope_type,granted_at,version,grant_change_id) VALUES(?,?,?,?,'GLOBAL',UTC_TIMESTAMP(6)-INTERVAL 5 SECOND,?,?)",id,user,role,namespace,key(),key());return id;}
  String org(String name){String id=key(),event=key();db.update("INSERT INTO person_foundation_event(id,aggregate_type,aggregate_id,aggregate_version,operation,after_json,operator_user_id,recorded_at,reason,verification_reference,source,receipt_id) VALUES(?,'ORGANIZATION',?,1,'createPersonOrganization','{}',?,UTC_TIMESTAMP(6),'synthetic','test-only','LOCAL_MANUAL',?)",event,id,root,key());db.update("INSERT INTO person_organization(id,name,description,status,revision,created_at,updated_at,last_change_id) VALUES(?,?,'','ACTIVE',1,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6),?)",id,name,event);return id;}
@@ -122,7 +122,7 @@ class ArticleOrganizationDatabaseTest {
   assertEquals(rootAssignment,db.queryForObject("SELECT JSON_UNQUOTE(JSON_EXTRACT(authorization_sources,'$[0].rootAssignmentId')) FROM article_organization_audit WHERE article_id=? AND operation='PUBLISH'",String.class,first.id()));
   db.update("UPDATE person_organization SET status='INACTIVE' WHERE id=?",b);
   problem("article-publisher-organization-inactive",()->articles.publish(second.id(),tag(second)));
-  db.update("UPDATE rbac_user_role_assignment SET revoked_at=UTC_TIMESTAMP(6),revoke_change_id=?,current_slot=NULL,version=? WHERE id=?",key(),key(),rootAssignment);
+  db.update("UPDATE rbac_user_role_assignment SET revoked_at=UTC_TIMESTAMP(6),revoke_change_id=?,version=? WHERE id=?",key(),key(),rootAssignment);
   mvc.perform(get("/v1/admin/articles/"+first.id())).andExpect(status().isForbidden());
   assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM person_business_scope WHERE grantee_user_id=?",Integer.class,root));
  }
@@ -308,7 +308,7 @@ class ArticleOrganizationDatabaseTest {
   @Bean MapperFactoryBean<PersonBusinessMapper> businessMapper(SqlSessionFactory s){return mapper(PersonBusinessMapper.class,s);}
   @Bean cn.jualn.miniapp.module.media.service.AttachmentManagementService attachmentManagement(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization auth,cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper attachments,cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper uploads,cn.jualn.miniapp.module.media.converter.MediaConverter converter) {return new cn.jualn.miniapp.module.media.service.AttachmentManagementService(auth,attachments,uploads,converter,mock(cn.jualn.miniapp.module.content.service.AttachmentReferenceReader.class),mock(cn.jualn.miniapp.module.audit.service.AttachmentHistoryReader.class));}
   @Bean RbacCatalog catalog()throws Exception {var constructor=RbacCatalog.class.getDeclaredConstructor(Set.class);constructor.setAccessible(true);var codes=new HashSet<String>();try(var in=new ClassPathResource("rbac/rbac-v1.json").getInputStream()){for(var n:new ObjectMapper().readTree(in).get("permissions"))codes.add(n.get("code").asText());}return constructor.newInstance(codes);}
-  @Bean RbacAuthorizationReader reader(RbacMapper mapper,RbacCatalog catalog){return new RbacAuthorizationReader(mapper,catalog,new AdminPermissionPolicy());}
+  @Bean RbacAuthorizationReader reader(RbacMapper mapper,RbacCatalog catalog){return new RbacAuthorizationReader(mapper,catalog);}
   @Bean @Primary ArticleAuthorization actualAuthorization(RbacAuthorizationReader reader){return new ArticleAuthorization(reader);}
   @Bean @Primary ArticleOrganizationPolicy realPolicy(PersonBusinessScopes p,TransactionalAuthorization a,UnifiedDutyReader d,ArticleMapper m){return new ArticleOrganizationPolicy(p,a,d,m);}
  }

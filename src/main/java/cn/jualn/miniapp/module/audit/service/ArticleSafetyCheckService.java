@@ -14,7 +14,6 @@ import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 import org.springframework.web.reactive.function.client.WebClientException;
@@ -27,8 +26,6 @@ public class ArticleSafetyCheckService implements ArticleSafetyChecks {
     private final ContentAuditLogMapper logs;
     private final VideoSafetyChecks videoSafety;
 
-    @Value("${app.article.wechat-image-audit-enabled:false}")
-    private boolean wechatImageAuditEnabled;
 
     @Override @Transactional(propagation=Propagation.NEVER)
     public void text(long authenticatedAccountId,String content) {
@@ -61,7 +58,6 @@ public class ArticleSafetyCheckService implements ArticleSafetyChecks {
         attachments=attachments.stream().filter(a->!"VIDEO".equals(a.getKind())).toList();
         if(attachments.isEmpty()) return;
         if(attachments.stream().anyMatch(image->!Boolean.TRUE.equals(image.getVerified()) || image.getObjectKey()==null)) throw ArticleSafetyChecks.unavailable();
-        if(!wechatImageAuditEnabled) return;
         var reserved=reservations.reserveAuditLogs(AuditReserveBO.builder().auditScene(AuditScene.ARTICLE)
                 .authenticatedActorAccountId(authenticatedAccountId).targetId(articleId)
                 .mediaItems(attachments.stream().map(image->AuditReserveBO.MediaItem.builder()

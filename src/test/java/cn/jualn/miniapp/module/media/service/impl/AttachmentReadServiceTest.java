@@ -21,6 +21,10 @@ class AttachmentReadServiceTest {
         var post=cn.jualn.miniapp.module.post.entity.Post.builder().id(55L).status(2).auditStatus(1).postType("NORMAL").adminHidden(false).build();
         when(mapper.selectById(55L)).thenReturn(post);
         var service=new AttachmentReadServiceImpl(media,media,mock(ActivityPublicAccess.class),mock(PublicEventPublicAccess.class),mock(cn.jualn.miniapp.module.officialcontent.service.OfficialContentService.class),mock(cn.jualn.miniapp.module.article.service.ArticleService.class),new cn.jualn.miniapp.module.post.service.PostPublicAccess(mapper));
+        var access=(cn.jualn.miniapp.module.post.service.PostPublicAccess)org.springframework.test.util.ReflectionTestUtils.getField(service,"posts");
+        var growth=mock(org.springframework.beans.factory.ObjectProvider.class);
+        when(growth.getObject()).thenReturn(mock(cn.jualn.miniapp.module.post.service.GrowthRecordAccess.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(access,"growth",growth);
         var file=MediaAttachmentBO.builder().id(91L).retention("FORMAL").build();when(media.getAttachment(91L)).thenReturn(file);when(media.listAttachmentTargets(91L)).thenReturn(List.of(new AttachmentTargetBO(1,55L)));
         assertSame(file,service.getPublicAttachment(91L));post.setAdminHidden(true);assertThrows(BusinessException.class,()->service.getPublicAttachment(91L));
         post.setAdminHidden(false);post.setAuditStatus(0);post.setCommunityVersion(true);post.setTemporaryVisibleUntil(java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).minusSeconds(1));assertThrows(BusinessException.class,()->service.getPublicAttachment(91L));

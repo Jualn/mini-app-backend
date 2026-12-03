@@ -1,5 +1,5 @@
 param(
-    [string]$Maven = "mvn.cmd",
+    [string]$Maven = "",
     [string]$JavaHome = $env:JAVA_HOME,
     [switch]$IncludeIntegration,
     [switch]$MysqlIntegration,
@@ -11,6 +11,10 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $projectDirectory = Split-Path $PSScriptRoot -Parent
+if (-not $Maven) { $Maven = Join-Path $projectDirectory 'mvnw.cmd' }
+if ($MysqlIntegration -or $RedisIntegration -or $IncludeIntegration) {
+    throw 'Use tools/test.ps1 -Suite Async for managed infrastructure and automatic cleanup. This legacy entry runs unit tests only.'
+}
 $temporaryPom = Join-Path $projectDirectory (".async-validation-" + [guid]::NewGuid().ToString('N') + ".pom.xml")
 $tests = @(
     'MapperScanConfigurationTest',

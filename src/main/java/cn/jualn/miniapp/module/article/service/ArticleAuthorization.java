@@ -16,7 +16,7 @@ public class ArticleAuthorization {
     @org.springframework.beans.factory.annotation.Autowired
     void current(org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.authorization.service.CurrentAuthorization> provider) {current=provider.getIfAvailable();}
     public enum Capability { READ, CREATE, EDIT, PUBLISH, UNPUBLISH, CATEGORY_READ, CATEGORY_MANAGE,
-        PUBLISHER_READ, PUBLISHER_MANAGE, MEDIA_READ, MEDIA }
+        MEDIA_READ, MEDIA }
 
     public long require(Capability capability) {
         AdminStpUtil.STP_LOGIC.checkLogin();
@@ -28,8 +28,6 @@ public class ArticleAuthorization {
             case UNPUBLISH -> "article:unpublish";
             case CATEGORY_READ -> "article-category:read";
             case CATEGORY_MANAGE -> "article-category:manage";
-            case PUBLISHER_READ -> "article-publisher:read";
-            case PUBLISHER_MANAGE -> "article-publisher:manage";
             case MEDIA_READ -> "media:read";
             case MEDIA -> "media:write";
         };

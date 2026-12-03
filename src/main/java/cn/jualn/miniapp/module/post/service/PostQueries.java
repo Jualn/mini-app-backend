@@ -246,7 +246,7 @@ public class PostQueries {
     }
 
     private void requireOperatorOrAdmin() {
-        authorization.requireLegacyEntry(requireUserId(), "content:read", "POST", "content:read");
+        throw new BusinessException(ResultCode.FORBIDDEN);
     }
 
     private Post requireExistingPost(Long postId) {

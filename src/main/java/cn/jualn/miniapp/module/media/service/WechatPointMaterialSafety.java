@@ -41,8 +41,6 @@ public class WechatPointMaterialSafety implements PointMaterialSafety {
     private final TransactionTemplate tx;
     private final long waitMillis;
 
-    @Value("${app.points.private-image-check-enabled:}")
-    private Boolean imageAuditEnabled;
 
     public WechatPointMaterialSafety(PointMaterialSafetyMapper files, AuditLogService logs,
                                      AuditService audits, UserWechatIdentityService users, COSClient cos, PlatformTransactionManager manager,
@@ -69,7 +67,6 @@ public class WechatPointMaterialSafety implements PointMaterialSafety {
             return;
         if (!"IMAGE".equals(declaration.kind())) throw unavailable(CONTENT_SAFETY);
 
-        if (!imageAuditEnabled) return;
 
         try {
             // Resolve the real uploader's mini-program identity, never the Person or current bound account.

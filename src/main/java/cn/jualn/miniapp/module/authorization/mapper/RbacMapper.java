@@ -15,6 +15,7 @@ import cn.jualn.miniapp.module.authorization.model.RbacModels.*;
 @Mapper
 public interface RbacMapper {
     LocalDateTime now();
+    List<Long> managementCandidates(@Param("at") LocalDateTime at);
 
     Subject subject(long userId);
 
@@ -54,7 +55,6 @@ public interface RbacMapper {
 
     String lockGovernance();
 
-    int releaseExpired(@Param("userId") long userId, @Param("now") LocalDateTime now);
 
     int insertAssignment(Assignment assignment);
 
@@ -69,12 +69,11 @@ public interface RbacMapper {
     int insertChange(Change change);
 
     List<Long> rootUsers();
+    long rootHistory();
 
     int initializeAssignment(@Param("userId") long userId, @Param("version") String version);
 
-    int backfillLegacy(@Param("version") String version);
 
-    long initializedInBatch(String version);
 
     AuthorityCoverage coverage();
 }

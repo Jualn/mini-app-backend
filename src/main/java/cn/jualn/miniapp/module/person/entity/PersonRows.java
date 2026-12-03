@@ -10,6 +10,8 @@ import lombok.Data;
  * Internal persistence only; all writes are owned by PersonFoundationService.
  */
 public final class PersonRows {
+    public record PartyMember(String personId,String membershipId,String organizationId,String realName) {}
+
     private PersonRows() {
     }
 

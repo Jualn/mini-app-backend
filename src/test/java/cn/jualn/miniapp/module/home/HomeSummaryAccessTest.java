@@ -53,19 +53,19 @@ class HomeSummaryAccessTest {
                     .setControllerAdvice(new GlobalExceptionHandler())
                     .addInterceptors(interceptors.toArray(HandlerInterceptor[]::new)).build();
 
-            mvc.perform(get(HomeController.SUMMARY)).andExpect(status().isUnauthorized())
+            mvc.perform(get(HomeController.SUMMARY).accept(org.springframework.http.MediaType.APPLICATION_JSON)).andExpect(status().isUnauthorized())
                     .andExpect(header().string("Cache-Control", "no-store"));
             when(logic.getTokenValue()).thenReturn("unmapped");
-            mvc.perform(get(HomeController.SUMMARY)).andExpect(status().isUnauthorized());
+            mvc.perform(get(HomeController.SUMMARY).accept(org.springframework.http.MediaType.APPLICATION_JSON)).andExpect(status().isUnauthorized());
 
             when(logic.getTokenValue()).thenReturn("current");
             when(logic.getLoginIdByToken("current")).thenReturn("7");
             when(logic.getExtra("current", UserAccountService.SESSION_VERSION)).thenReturn("2");
             doThrow(new BusinessException(ResultCode.USER_BANNED)).when(accounts).assertLoginAllowed(7L);
-            mvc.perform(get(HomeController.SUMMARY)).andExpect(status().isForbidden());
+            mvc.perform(get(HomeController.SUMMARY).accept(org.springframework.http.MediaType.APPLICATION_JSON)).andExpect(status().isForbidden());
             doNothing().when(accounts).assertLoginAllowed(7L);
             doThrow(new BusinessException(ResultCode.UNAUTHORIZED)).when(accounts).requireSessionVersion(7L, "2");
-            mvc.perform(get(HomeController.SUMMARY)).andExpect(status().isUnauthorized());
+            mvc.perform(get(HomeController.SUMMARY).accept(org.springframework.http.MediaType.APPLICATION_JSON)).andExpect(status().isUnauthorized());
             doNothing().when(accounts).requireSessionVersion(7L, "2");
 
             var stopped = new CountDownLatch(1);
@@ -77,7 +77,7 @@ class HomeSummaryAccessTest {
                     stopped.countDown();
                 }
             });
-            mvc.perform(get(HomeController.SUMMARY)).andExpect(status().isServiceUnavailable());
+            mvc.perform(get(HomeController.SUMMARY).accept(org.springframework.http.MediaType.APPLICATION_JSON)).andExpect(status().isServiceUnavailable());
             assertTrue(stopped.await(2, TimeUnit.SECONDS));
             verifyNoInteractions(queries);
 
@@ -88,7 +88,7 @@ class HomeSummaryAccessTest {
             });
             when(queries.latestArticles(any())).thenReturn(List.of());
             when(queries.upcomingActivities(any())).thenReturn(List.of());
-            mvc.perform(get(HomeController.SUMMARY)).andExpect(status().isOk())
+            mvc.perform(get(HomeController.SUMMARY).accept(org.springframework.http.MediaType.APPLICATION_JSON)).andExpect(status().isOk())
                     .andExpect(jsonPath("$.banners.status").value("EMPTY"));
         } finally {
             StpUtil.setStpLogic(original);

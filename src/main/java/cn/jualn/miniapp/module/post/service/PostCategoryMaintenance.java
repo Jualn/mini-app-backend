@@ -21,7 +21,7 @@ public class PostCategoryMaintenance {
     public PostVersionedBO<?> set(long id,Long category,String tag) {
         long actor=AdminStpUtil.STP_LOGIC.getLoginIdAsLong();
         boolean isGrowth=growth.link(id)!=null;
-        if(isGrowth)growth.requireAdmin(id,actor,"POST_MODERATE","content:read","post:curate");else authorization.require(actor,"content:manage","POST","content:read","post:curate");
+        if(isGrowth)growth.requireAdmin(id,actor,"POST_MODERATE","content:read","post:curate");else authorization.require(actor, "POST","content:read","post:curate");
         var p=posts.lockPost(id);
         if(p==null || !java.util.Set.of("NORMAL","MENTOR_QA").contains(p.getPostType()))throw new cn.jualn.miniapp.common.exception.BusinessException(cn.jualn.miniapp.common.result.ResultCode.POST_NOT_FOUND);
         PostProblems.match(tag,(isGrowth?growthRecords.version(p):editing.version(p)).etag());

@@ -125,7 +125,7 @@ class LearningTaskDatabaseTest {
         var rules=new Requirements(false,0,1,1,List.of(FileKind.VIDEO));var current=ready(rules,true);
         var ids=new cn.jualn.miniapp.module.learningtask.converter.LearningTaskDraftConverter();
         var converter=new cn.jualn.miniapp.module.learningtask.converter.LearningTaskSliceConverter(ids);
-        var queries=new cn.jualn.miniapp.module.learningtask.service.LearningTaskSliceQueries(service,provider,context.getBean(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskSliceMapper.class),context.getBean(LearningTaskLedgerMapper.class),converter,clock);
+        var queries=new cn.jualn.miniapp.module.learningtask.service.LearningTaskSliceQueries(service,provider,context.getBean(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskSliceMapper.class),context.getBean(LearningTaskLedgerMapper.class),converter,org.mockito.Mockito.mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskRecipientDisplays.class),clock);
         var files=new cn.jualn.miniapp.module.learningtask.service.LearningTaskFiles(service,queries,provider,media,org.mockito.Mockito.mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskAuthorizationPolicy.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskScopePolicy.class),context.getBean(DataSourceTransactionManager.class));
         var errors=new cn.jualn.miniapp.common.exception.GlobalExceptionHandler();
         var wireJson=new cn.jualn.miniapp.config.JacksonConfig().objectMapper(new org.springframework.http.converter.json.Jackson2ObjectMapperBuilder());
@@ -208,7 +208,7 @@ class LearningTaskDatabaseTest {
         var approved=review(pending,Decision.APPROVE);assertEquals(Progress.COMPLETED,approved.assignment().progress());
         var changed=service.deadline(current.task().taskId(),new Deadline(start.plusDays(2),"调整截止"),taskTag(approved),key());
         var assignment=service.adminAssignment(current.task().taskId(),current.assignment().assignmentId());
-        service.revoke(current.task().taskId(),current.assignment().assignmentId(),new Revoke("责任撤销",true),assignmentTag(assignment),key());
+        problem(409,()->service.revoke(current.task().taskId(),current.assignment().assignmentId(),new Revoke("责任撤销"),assignmentTag(assignment),key()));
         assertEquals("ACCOUNT_UNAVAILABLE",provider.lastNotices.get(0).availability());
         var cancelled=service.cancel(current.task().taskId(),"停止任务",taskTag(changed),key());
         assertEquals(Status.CANCELLED,cancelled.task().status());
@@ -249,18 +249,18 @@ class LearningTaskDatabaseTest {
     ContractProblemException problem(int status,Runnable action) {
         var e=assertThrows(ContractProblemException.class,action::run); assertEquals(status,e.getStatus().value()); return e;
     }
-    @Test void confirmationHasNoSubmissionAndCompletionSurvivesExceptionalRevocationAndCancellation() {
+    @Test void confirmationHasNoSubmissionAndCompletionSurvivesDeniedRevocationAndCancellation() {
         var r=ready(rules(true,0,true),false);
         var done=service.confirm(r.task().taskId(),r.assignment().assignmentId(),assignmentTag(r),key());
         assertEquals(Progress.COMPLETED,done.assignment().progress()); assertNull(done.assignment().firstSubmittedAt());
         assertEquals(0,count("learning_task_submission")); assertNotNull(done.assignment().confirmedAt());
-        problem(409,()->service.revoke(done.task().taskId(),done.assignment().assignmentId(),new Revoke("普通撤销",false),assignmentTag(done),key()));
-        var revoked=service.revoke(done.task().taskId(),done.assignment().assignmentId(),new Revoke("例外撤销",true),assignmentTag(done),key());
-        assertEquals(done.assignment().completedAt(),revoked.assignment().completedAt()); assertEquals("COMPLETED",revoked.assignment().displayStatus());
+        problem(409,()->service.revoke(done.task().taskId(),done.assignment().assignmentId(),new Revoke("普通撤销"),assignmentTag(done),key()));
+        var unchanged=service.adminAssignment(done.task().taskId(),done.assignment().assignmentId());
+        assertEquals(done.assignment().completedAt(),unchanged.assignment().completedAt()); assertEquals("COMPLETED",unchanged.assignment().displayStatus());
         var cancelled=service.cancel(done.task().taskId(),"取消任务",taskTag(done),key());
         var history=service.mine(done.task().taskId(),done.assignment().assignmentId());
         assertEquals(Status.CANCELLED,cancelled.task().status()); assertEquals("COMPLETED",history.assignment().displayStatus());
-        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM learning_task_audit WHERE exceptional=1",Integer.class));
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM learning_task_audit WHERE exceptional=1",Integer.class));
     }
     @Test void combinedConfirmationCannotBypassMaterialsAndCodePointsAreNotUtf16Units() {
         var r=ready(rules(true,2,false),true);
@@ -439,7 +439,7 @@ class LearningTaskDatabaseTest {
     @Test void ordinaryRevocationAndSubmissionCompeteOnTheSameParentLock() throws Exception {
         for(int n=0;n<8;n++) {
             var r=ready(rules(false,1,false),true);
-            List<Integer> result=race(()->material(r,"提交"),()->service.revoke(r.task().taskId(),r.assignment().assignmentId(),new Revoke("撤销",false),assignmentTag(r),key()));
+            List<Integer> result=race(()->material(r,"提交"),()->service.revoke(r.task().taskId(),r.assignment().assignmentId(),new Revoke("撤销"),assignmentTag(r),key()));
             assertTrue(result.equals(List.of(200,409))||result.equals(List.of(200,412)));
             var a=service.mine(r.task().taskId(),r.assignment().assignmentId()).assignment();
             if(a.allocationStatus()==Allocation.REVOKED) { assertNull(a.firstSubmittedAt()); }
@@ -448,7 +448,7 @@ class LearningTaskDatabaseTest {
     }
     @Test void revokedUserIsSkippedByAddAndNoNewAssignmentOrNotificationIsCreated() {
         var r=ready(rules(true,0,false),false);
-        service.revoke(r.task().taskId(),r.assignment().assignmentId(),new Revoke("撤销",false),assignmentTag(r),key());
+        service.revoke(r.task().taskId(),r.assignment().assignmentId(),new Revoke("撤销"),assignmentTag(r),key());
         var p=service.preview(r.task().taskId(),new PreviewRequest(Purpose.ADD,new Audience(List.of(),List.of("42","43"),null,null)),taskTag(r),key());
         assertEquals(1,p.preview().alreadyAssignedCount()); assertEquals(1,p.preview().newAssignmentCount());
         var added=service.apply(r.task().taskId(),new Apply(p.preview().previewId(),"追加"),Purpose.ADD,taskTag(r),key());

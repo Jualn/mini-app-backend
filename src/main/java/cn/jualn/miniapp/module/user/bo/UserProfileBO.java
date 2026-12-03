@@ -1,6 +1,5 @@
 package cn.jualn.miniapp.module.user.bo;
 
-import cn.jualn.miniapp.module.user.enums.UserRole;
 import cn.jualn.miniapp.module.user.enums.UserStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -27,7 +26,6 @@ public class UserProfileBO {
 
     private Integer gender;
 
-    private UserRole role;
 
     private UserStatus status;
 

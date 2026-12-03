@@ -18,7 +18,7 @@ class PostMediaContentPolicyTest {
     CurrentAuthorization authorization=mock(CurrentAuthorization.class);
     void decision(String space,String permission,String duty,String target) {
         var grant=new RbacModels.Grant("synthetic","role",space,"GLOBAL",List.of(permission),null,duty,new UnifiedModels.Target(target,null,null));
-        when(authorization.current(9)).thenReturn(new RbacModels.Decision(9,RbacModels.Source.ASSIGNMENT,"v","c",java.time.LocalDateTime.now(),true,List.of(),List.of(grant)));
+        when(authorization.current(9)).thenReturn(new RbacModels.Decision(9,RbacModels.Source.ASSIGNMENT,"v","c",java.time.LocalDateTime.now(),true,List.of(grant)));
     }
     @Test void postPreviewNeedsActualPostContentOrPlatformReviewScope() {
         var rows=mock(PostMapper.class);when(rows.includingDeleted(1)).thenReturn(new Post());var policy=new PostMediaContentPolicy(rows,mock(PostPublicAccess.class),authorization);

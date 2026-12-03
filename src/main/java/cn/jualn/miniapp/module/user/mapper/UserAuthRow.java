@@ -8,7 +8,6 @@ import java.time.LocalDateTime;
 public class UserAuthRow {
 
     private Long id;
-    private Integer role;
     private Integer status;
     private String banReason;
     private LocalDateTime banExpireAt;

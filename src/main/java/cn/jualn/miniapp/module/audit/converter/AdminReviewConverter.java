@@ -134,7 +134,6 @@ public class AdminReviewConverter {
         author.setId(stringValue(source.getAuthor().getId()));
         author.setNickname(source.getAuthor().getNickname());
         author.setAvatarUrl(source.getAuthor().getAvatarUrl());
-        author.setRoleCode(source.getAuthor().getRoleCode());
         author.setAccountStatus(source.getAuthor().getAccountStatus());
         author.setJoinedAt(source.getAuthor().getJoinedAt());
         target.setAuthor(author);

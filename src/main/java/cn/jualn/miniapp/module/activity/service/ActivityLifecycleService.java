@@ -50,7 +50,7 @@ public class ActivityLifecycleService {
 
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void publishAdminActivity(Long activityId, Long operatorId) {
-        authorization.require(operatorId,"activity:edit","ACTIVITY","activity:publish");
+        authorization.require(operatorId, "ACTIVITY","activity:publish");
 
         validateAdminAction(activityId, operatorId, null, false);
         Activity current = activityMapper.selectForUpdate(activityId);
@@ -67,7 +67,7 @@ public class ActivityLifecycleService {
 
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void takeDownAdminActivity(Long activityId, Long operatorId, String reason) {
-        authorization.require(operatorId,"activity:edit","ACTIVITY","activity:unpublish");
+        authorization.require(operatorId, "ACTIVITY","activity:unpublish");
 
         validateAdminAction(activityId, operatorId, reason, true);
         Activity current = activityMapper.selectForUpdate(activityId);
@@ -85,7 +85,7 @@ public class ActivityLifecycleService {
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public AdminActivityDetailBO transitionAdminActivity(Long activityId, Long operatorId, String ifMatch, String action) {
         String permission=switch(action){case "publish"->"activity:publish";case "unpublish"->"activity:unpublish";case "cancel","end"->"activity:lifecycle";default->throw new BusinessException(ResultCode.FORBIDDEN);};
-        authorization.require(operatorId,"activity:edit","ACTIVITY",permission);
+        authorization.require(operatorId, "ACTIVITY",permission);
 
         validateAdminAction(activityId, operatorId, null, false);
         Activity current = activityMapper.selectForUpdate(activityId);
@@ -161,7 +161,7 @@ public class ActivityLifecycleService {
 
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void cancelAdminActivity(Long activityId, Long operatorId, String reason) {
-        authorization.require(operatorId,"activity:edit","ACTIVITY","activity:lifecycle");
+        authorization.require(operatorId, "ACTIVITY","activity:lifecycle");
 
         validateAdminAction(activityId, operatorId, reason, true);
         Activity current = activityMapper.selectForUpdate(activityId);
@@ -184,7 +184,7 @@ public class ActivityLifecycleService {
 
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void endAdminActivityEarly(Long activityId, Long operatorId, String reason) {
-        authorization.require(operatorId,"activity:edit","ACTIVITY","activity:lifecycle");
+        authorization.require(operatorId, "ACTIVITY","activity:lifecycle");
 
         validateAdminAction(activityId, operatorId, reason, true);
         Activity current = activityMapper.selectForUpdate(activityId);
@@ -206,7 +206,7 @@ public class ActivityLifecycleService {
 
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public AdminActivityDetailBO recycle(Long id, Long operator, String ifMatch, boolean restore) {
-        authorization.require(operator, "activity:edit", "ACTIVITY", restore ? "activity:edit" : "activity:unpublish");
+        authorization.require(operator, "ACTIVITY", restore ? "activity:edit" : "activity:unpublish");
         Activity current = activityMapper.lockRegistrationActivity(id);
         if (current == null) throw new BusinessException(ResultCode.ACTIVITY_NOT_FOUND);
         managementAudit.confirmed(operator, restore ? "restoreActivity" : "deleteActivity", "ACTIVITY", id.toString());

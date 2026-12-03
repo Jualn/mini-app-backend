@@ -73,10 +73,10 @@ public class AttachmentRegistrationService {
  private void authorize(long actor,String kind,String url) {
   if(article.handles(kind,url)) { article.authorizeWrite();return; }
   String source=cos.resolveManagedObjectKey(url);
-  if(source==null) {authorization.requireLegacyOnly(actor,"content:manage");return;}
+  if(source==null) {throw new cn.jualn.miniapp.common.exception.BusinessException(cn.jualn.miniapp.common.result.ResultCode.FORBIDDEN);}
   var upload=uploads.selectOne(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<MediaUploadRecord>().eq(MediaUploadRecord::getObjectKey,source));
   if(upload==null || !source.equals(upload.getObjectKey()) || !Long.valueOf(actor).equals(upload.getUserId())) throw new ContractProblemException(HttpStatus.FORBIDDEN,"/problems/forbidden","Use an upload owned by this administrator");
-  authorization.require(actor,"content:manage",CurrentAuthorization.namespace(TargetType.fromCode(upload.getTargetType())),"media:write");
+  authorization.require(actor, CurrentAuthorization.namespace(TargetType.fromCode(upload.getTargetType())),"media:write");
  }
  private Supplier<MediaAttachmentBO> prepare(long actor,String kind,String name,String url) {
   if(!Set.of("IMAGE","POSTER","QR_CODE","PDF","WORD","LINK").contains(kind) || name==null || name.isBlank() || name.trim().length()>200 || url==null || !url.matches("^https?://.+")) throw ContractProblemException.validation(new ContractProblemException.Violation("body","#","INVALID_VALUE","Invalid attachment"));

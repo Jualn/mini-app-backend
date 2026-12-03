@@ -1,6 +1,5 @@
 package cn.jualn.miniapp.module.admin.operation.service.impl;
 
-import cn.jualn.miniapp.module.user.enums.UserRole;
 import cn.jualn.miniapp.module.admin.operation.entity.AdminOperationLog;
 import cn.jualn.miniapp.module.admin.operation.mapper.AdminOperationLogMapper;
 import cn.jualn.miniapp.module.admin.operation.service.AdminOperationLogService;
@@ -33,22 +32,4 @@ public class AdminOperationLogServiceImpl implements AdminOperationLogService {
         managementAudit.operation(java.util.UUID.randomUUID().toString(),operatorId,(before==null?"create":"edit")+("post-category".equals(kind)?"PostCategory":"PostTopic"),kind,Long.toString(id),java.time.LocalDateTime.now(java.time.ZoneOffset.UTC));
     }
 
-    @Override
-    public void recordUserRoleChange(
-            Long operatorId,
-            Long targetUserId,
-            UserRole previousRole,
-            UserRole targetRole,
-            String reason) {
-        adminOperationLogMapper.insert(AdminOperationLog.builder()
-                .operatorId(operatorId)
-                .action("user.role.update")
-                .targetType("user")
-                .targetId(targetUserId)
-                .reason(reason)
-                .beforeValue(previousRole.name())
-                .afterValue(targetRole.name())
-                .traceId(MDC.get("traceId"))
-                .build());
-    }
 }
