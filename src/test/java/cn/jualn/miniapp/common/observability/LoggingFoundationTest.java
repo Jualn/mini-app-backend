@@ -27,6 +27,7 @@ import java.io.PrintStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -301,9 +302,15 @@ class LoggingFoundationTest {
             while (async.getNumberOfElementsInQueue() > 0 && System.nanoTime() < deadline) Thread.onSpinWait();
         }
         logger.warn("rotation-finished");
+        Path activeLog = directory.resolve("mini-app.log");
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (System.nanoTime() < deadline) {
-            boolean written = Files.readString(directory.resolve("mini-app.log")).contains("rotation-finished");
+            boolean written = false;
+            try {
+                written = Files.readString(activeLog).contains("rotation-finished");
+            } catch (NoSuchFileException ignored) {
+                // Rollover can rename the active file before opening its replacement.
+            }
             var pool = (java.util.concurrent.ThreadPoolExecutor) context.getExecutorService();
             var alternate = (java.util.concurrent.ThreadPoolExecutor) context.getAlternateExecutorService();
             if (written && pool.getActiveCount() == 0 && pool.getQueue().isEmpty()
@@ -311,6 +318,7 @@ class LoggingFoundationTest {
             Thread.sleep(10);
         }
         context.stop();
+        assertTrue(Files.readString(activeLog).contains("rotation-finished"));
         // Compression and size-cap cleanup run independently. A subsequent real startup must
         // converge already-compressed archives to the cap, without further log writes.
         initialize("prod", "log-file");
@@ -338,7 +346,7 @@ class LoggingFoundationTest {
             }
         }
         assertTrue(bytes <= 24 * 1024, "archive bytes=" + bytes);
-        assertTrue(Files.size(directory.resolve("mini-app.log")) < 8 * 1024);
+        assertTrue(Files.size(activeLog) < 8 * 1024);
         assertNotNull(file);
     }
 }
