@@ -52,6 +52,7 @@ class MobileWebInvitationsTest {
                     return 1;
                 });
         var user = UserInfoDTO.builder().id(42L).nickname("体验用户").build();
+        when(jdbc.queryForObject(contains("FROM user_profile WHERE id=?"), eq(Long.class), eq(42L))).thenReturn(42L);
         when(identities.createMobileAccount()).thenReturn(user);
         when(identities.mobileAccount(42)).thenReturn(user);
     }
@@ -65,6 +66,7 @@ class MobileWebInvitationsTest {
         verify(identities).createMobileAccount();
         verify(roster).apply(eq(42L), any(), anyString());
         verify(identities).replaceMiniOpenid(42L, "wechat-openid");
+        verify(jdbc).update(contains("INSERT INTO mobile_web_wechat_handoff"), eq(PERSON), eq("wechat-openid"), eq(42L));
         verify(jdbc).update(startsWith("UPDATE mobile_web_invitation SET completed_at"), anyString());
     }
 

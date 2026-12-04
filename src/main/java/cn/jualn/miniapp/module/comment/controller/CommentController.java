@@ -45,6 +45,10 @@ public class CommentController {
     @PostMapping
     public Object createComment(@Valid @RequestBody CommentCreateRequest request, @org.springframework.web.bind.annotation.RequestHeader(value="Idempotency-Key",required=false) String key) {
         var command = commentConverter.toCreateBO(request);
+        if (cn.jualn.miniapp.common.web.MobileWebRequest.active()
+                && (command.getTargetType() != TargetType.POST || !posts.isQa(command.getTargetId())))
+            throw new cn.jualn.miniapp.common.exception.ContractProblemException(org.springframework.http.HttpStatus.FORBIDDEN,
+                    "/problems/forbidden", "Only mentor answers and discussions are available to this Web session");
         if(command.getTargetType()==TargetType.POST && posts.isNormal(command.getTargetId())) {
             var submission=community.create(command,key);var result=Result.ok(submission.id());
             return new CreationResult(result.getCode(),result.getMessage(),result.getData(),result.getTimestamp(),result.getTraceId(),submission);

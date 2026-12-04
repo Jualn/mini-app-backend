@@ -216,7 +216,11 @@ public class CosPointMaterialProvider implements PointMaterialProvider {
             }
             if ("VIDEO".equals(declaration.kind())) inspectVideo(snapshot, declaration);
             else inspect(snapshot, declaration);
-            (directSafety == null ? safety.getObject() : directSafety).requireSafe(owner, retained, snapshot, declaration);
+            if (directSafety != null) {
+                directSafety.requireSafe(owner, retained, snapshot, declaration);
+            } else if (!cn.jualn.miniapp.common.web.MobileWebRequest.active()) {
+                safety.getObject().requireSafe(owner, retained, snapshot, declaration);
+            }
         } catch (ContractProblemException e) {
             throw e;
         } catch (IOException | RuntimeException e) {

@@ -16,6 +16,7 @@ import java.util.List;
 public class AuditReserveResultBO {
 
     private Long textAuditLogId;
+    private Long manualTaskId;
     @Builder.Default
     private List<Long> textAuditLogIds = Collections.emptyList();
 
@@ -23,7 +24,7 @@ public class AuditReserveResultBO {
     private List<MediaItem> mediaItems = Collections.emptyList();
 
     public boolean hasAuditTask() {
-        return textAuditLogId != null || (mediaItems != null && !mediaItems.isEmpty());
+        return manualTaskId != null || textAuditLogId != null || (mediaItems != null && !mediaItems.isEmpty());
     }
 
     @Data

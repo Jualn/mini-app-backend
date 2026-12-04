@@ -38,7 +38,8 @@ public class MobileWebAuthController {
         invitations.requireEnrollmentEnabled();
         limiter.require(RequestPeer.address(request));
         var user = invitations.enroll(input.invitationCode(), input.realName(), input.studentNumber());
-        return response(LoginVO.builder().token(auth.startSession(user.getId(), true)).userInfo(user).build());
+        return response(LoginVO.builder().token(auth.startSession(user.getId(), MobileWebInvitations.hash(input.invitationCode())))
+                .userInfo(user).build());
     }
 
     @PostMapping(MobileWebInvitations.BIND)
@@ -47,7 +48,7 @@ public class MobileWebAuthController {
         limiter.require(RequestPeer.address(request));
         var openid = wechat.getMiniSession(input.code()).getOpenid();
         var user = invitations.bind(input.invitationCode(), openid);
-        return response(LoginVO.builder().token(auth.startSession(user.getId(), false)).userInfo(user).build());
+        return response(LoginVO.builder().token(auth.startSession(user.getId(), null)).userInfo(user).build());
     }
 
     private static ResponseEntity<Result<LoginVO>> response(LoginVO token) {

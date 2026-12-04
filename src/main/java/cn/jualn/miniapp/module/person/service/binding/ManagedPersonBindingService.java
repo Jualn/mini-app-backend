@@ -246,6 +246,12 @@ public class ManagedPersonBindingService {
             PersonnelAccountBO.BindingChange input,String key,String match) {
         return changeBusinessBinding(actor,null,person,input,key,match);
     }
+
+    public void associateInvitedMentor(long actor, String person, PersonnelAccountBO.BindingChange input, String key) {
+        var current = accountBinding(person, facts.now());
+        if (current.userId() != null || !"ASSOCIATE".equals(input.action())) throw bindingConflict();
+        changeBusinessBinding(actor, null, person, input, key, "\"" + current.version() + "\"");
+    }
     private Result<PersonnelAccountBO.BindingView> changeBusinessBinding(long actor,String organization,String person,
             PersonnelAccountBO.BindingChange input,String key,String match) {
         key(key);

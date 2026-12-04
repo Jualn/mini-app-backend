@@ -17,6 +17,7 @@ public class ContentSafetyReview {
     private String snapshotQaRelation;
     private String growthOrganizationId;
     private Integer expectedChecks;
+    private boolean manualIntake;
     private String state;
     private Long previousTaskId;
     private Long supersededByTaskId;

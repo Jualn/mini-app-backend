@@ -17,6 +17,7 @@ public class CommentMediaContentPolicy implements MediaContentPolicy {
     public boolean mayRead(long id,String key,Long actor) {
         var c=comments.get(id);
         if(c==null || !key.equals(c.getImageObjectKey()) || c.getDeletedAt()!=null || c.getStatus()==3)return false;
+        if(cn.jualn.miniapp.common.web.MobileWebRequest.active() && !targets.isQaPostComment(id)) return false;
         if(actor!=null && actor.equals(c.getUserId())) {
             try {targets.requireSubject(TargetType.fromCode(c.getTargetType()),c.getTargetId(),false);return true;}
             catch(cn.jualn.miniapp.common.exception.BusinessException missing){return false;}

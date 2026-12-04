@@ -133,6 +133,7 @@ public class CommentServiceImpl implements CommentService {
         AuditReserveResultBO reserveResult = auditReservationService.reserveAuditLogs(
                 AuditReserveBO.builder()
                         .auditScene(AuditScene.COMMENT)
+                        .manualOnly(cn.jualn.miniapp.common.web.MobileWebRequest.active())
                         .targetId(comment.getId())
                         .textContent(comment.getContent())
                         .mediaItems(buildCommentAuditMediaItems(comment.getImageUrl()))

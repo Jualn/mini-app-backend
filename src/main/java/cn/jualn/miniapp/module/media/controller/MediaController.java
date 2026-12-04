@@ -33,6 +33,12 @@ public class MediaController {
      */
     @PostMapping("/upload/credential")
     public Result<CosUploadCredentialDTO> getUploadCredential(@Valid @RequestBody MediaUploadCredentialRequest req) {
+        if (cn.jualn.miniapp.common.web.MobileWebRequest.active()
+                && req.getTargetType() != cn.jualn.miniapp.common.enums.TargetType.POST
+                && req.getTargetType() != cn.jualn.miniapp.common.enums.TargetType.COMMENT) {
+            throw new cn.jualn.miniapp.common.exception.ContractProblemException(org.springframework.http.HttpStatus.FORBIDDEN,
+                    "/problems/forbidden", "Upload target unavailable to this Web session");
+        }
         return Result.ok(mediaService.generateUploadCredential(req.getTargetType(), req.getFileNames()));
     }
 }

@@ -44,6 +44,7 @@ WHERE p.id='$person' AND p.status='ACTIVE'
 ON DUPLICATE KEY UPDATE
   code_hash=IF(person_id='$person' AND completed_at IS NULL AND purpose='$purpose',VALUES(code_hash),code_hash),
   expires_at=IF(person_id='$person' AND completed_at IS NULL AND code_hash='$digest',VALUES(expires_at),expires_at),
+  revoked_at=IF(person_id='$person' AND completed_at IS NULL AND code_hash='$digest',NULL,revoked_at),
   user_id=IF(person_id='$person' AND completed_at IS NULL AND code_hash='$digest' AND purpose<>'PARTY_WEB',VALUES(user_id),user_id);
 SELECT COUNT(*) FROM mobile_web_invitation WHERE person_id='$person' AND code_hash='$digest';
 "@

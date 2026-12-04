@@ -12,19 +12,21 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class UserLearningTaskRecipientService {
     private final UserProfileMapper users;
+    @org.springframework.beans.factory.annotation.Value("${app.mobile-web.enabled:false}")
+    private boolean webEnabled;
     public UserLearningTaskRecipientService(UserProfileMapper users) { this.users=users; }
 
     @Transactional(propagation=Propagation.MANDATORY)
-    public List<Long> directory() {return users.selectLearningTaskEligibleDirectory();}
+    public List<Long> directory() {return users.selectLearningTaskEligibleDirectory(webEnabled);}
 
     @Transactional(propagation=Propagation.MANDATORY)
-    public List<Long> available(List<Long> ids) {return ids.isEmpty()?List.of():users.selectLearningTaskEligibleForShare(ids.stream().distinct().sorted().toList());}
+    public List<Long> available(List<Long> ids) {return ids.isEmpty()?List.of():users.selectLearningTaskEligibleForShare(ids.stream().distinct().sorted().toList(),webEnabled);}
 
     @Transactional(propagation=Propagation.MANDATORY)
     public List<Long> requireEligible(List<Long> ids) {
         List<Long> expected=ids.stream().distinct().sorted().toList();
         if(expected.isEmpty()) { return expected; }
-        List<Long> eligible=users.selectLearningTaskEligibleForShare(expected);
+        List<Long> eligible=users.selectLearningTaskEligibleForShare(expected,webEnabled);
         if(!expected.equals(eligible)) { throw new BusinessException(ResultCode.FORBIDDEN); }
         return eligible;
     }

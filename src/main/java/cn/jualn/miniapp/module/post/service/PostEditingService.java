@@ -37,6 +37,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class PostEditingService {
     @org.springframework.beans.factory.annotation.Autowired private org.springframework.beans.factory.ObjectProvider<MentorQuestions> mentorQuestions;
+    @org.springframework.beans.factory.annotation.Autowired private cn.jualn.miniapp.module.audit.service.AuditReservationService reviews;
     private final PostMapper posts;
     private final PostPublicAccess access;
     private final PostOrganizationService organization;
@@ -81,7 +82,8 @@ public class PostEditingService {
         var auditSnapshot = posts.selectById(id);
         boolean pending = auditSnapshot != null && !Integer.valueOf(AuditStatus.PASS.getCode()).equals(auditSnapshot.getAuditStatus());
         boolean checked = pending || fields.contains("content") || fields.contains("title") || !changedMedia.isEmpty();
-        if (checked) {
+        boolean manual = checked && cn.jualn.miniapp.common.web.MobileWebRequest.active();
+        if (checked && !manual) {
             safety.check(actor, id, (pending || fields.contains("content") || fields.contains("title")) ? Objects.toString(title, "") + "\n" + content : null, pending ? candidate : changedMedia);
         }
         return new TransactionTemplate(transactions).execute(status -> {
@@ -102,10 +104,13 @@ public class PostEditingService {
             if (fields.contains("topicIds")) {
                 organization.replaceTopics(id, topics);
             }
-            int count = posts.applyEdit(new PostEffectiveEditBO(id, title, content, category, post.getRevision(), checked));
+            var edit = new PostEffectiveEditBO(id, title, content, category, post.getRevision(), checked);
+            int count = manual ? posts.applyManualEdit(edit) : posts.applyEdit(edit);
             if (count != 1) {
                 throw ContractProblemException.preconditionFailed();
             }
+            if (manual) reviews.reserveAuditLogs(cn.jualn.miniapp.module.audit.bo.AuditReserveBO.builder()
+                    .auditScene(cn.jualn.miniapp.module.audit.enums.AuditScene.POST).targetId(id).manualOnly(true).build());
             post.setTitle(title);
             post.setContent(content);
             post.setCategoryId(category);

@@ -18,7 +18,8 @@ public enum AuditSourceEnum {
     /**
      * 管理员人工审核。
      */
-    ADMIN_MANUAL(2, "管理员人工");
+    ADMIN_MANUAL(2, "管理员人工"),
+    WEB_MANUAL_INTAKE(3, "Web 人工待审");
 
     private final int code;
     private final String desc;

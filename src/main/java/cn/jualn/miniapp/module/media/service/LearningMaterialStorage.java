@@ -96,7 +96,7 @@ public class LearningMaterialStorage {
                 throw PointMaterialProblems.unavailable(PointMaterialProblems.Dependency.PRIVATE_MEDIA);
             }
         }
-        if (!"IMAGE".equals(declaration.kind())) return;
+        if (!"IMAGE".equals(declaration.kind()) || cn.jualn.miniapp.common.web.MobileWebRequest.active()) return;
         String openid = users.getMiniOpenid(owner);
         if (openid == null || openid.isBlank())
             throw PointMaterialProblems.unavailable(PointMaterialProblems.Dependency.CONTENT_SAFETY);

@@ -17,18 +17,26 @@ class MobileWebSessionAccessTest {
     @Test
     void mobileCredentialsCannotActivateAdminLoginAndStopWorkingWhenWebCloses() {
         var invitations = mock(MobileWebInvitations.class);
-        var access = new MobileWebSessionAccess(invitations);
+        var posts = mock(cn.jualn.miniapp.module.post.service.PostPublicAccess.class);
+        when(posts.isQa(22L)).thenReturn(true);
+        var access = new MobileWebSessionAccess(invitations, posts, mock(cn.jualn.miniapp.module.comment.service.CommentTargetAccess.class));
         var original = StpUtil.getStpLogic();
         var logic = mock(StpLogic.class);
         when(logic.getTokenValue()).thenReturn("web-session");
         when(logic.getExtra("web-session", AuthServiceImpl.CHANNEL)).thenReturn(AuthServiceImpl.MOBILE_WEB);
+        when(logic.getExtra("web-session", AuthServiceImpl.MOBILE_INVITATION)).thenReturn("old-invitation-hash");
         when(logic.getLoginIdAsLong()).thenReturn(42L);
         when(invitations.enabled()).thenReturn(true);
         StpUtil.setStpLogic(logic);
         try {
             assertDoesNotThrow(() -> check(access, "POST", "/v1/activities/8/registrations"));
-            verify(invitations).requireActiveSession(42L);
-            for (String path : new String[]{"/v1/admin/auth/qr-login-scans:confirm", "/v1/post", "/v1/users/me/profile"}) {
+            verify(invitations).requireActiveSession(42L, "old-invitation-hash");
+            assertDoesNotThrow(() -> check(access, "GET", "/v1/post/22"));
+            assertEquals(HttpStatus.FORBIDDEN,
+                    assertThrows(ContractProblemException.class, () -> check(access, "GET", "/v1/post/23")).getStatus());
+            assertDoesNotThrow(() -> check(access, "POST", "/v1/users/me/learning-task-assignments/14:confirm"));
+            assertDoesNotThrow(() -> check(access, "GET", "/v1/users/me/points/files/00000000-0000-0000-0000-000000000004/access"));
+            for (String path : new String[]{"/v1/admin/auth/qr-login-scans:confirm", "/v1/users/me/profile"}) {
                 assertEquals(HttpStatus.FORBIDDEN,
                         assertThrows(ContractProblemException.class, () -> check(access, "POST", path)).getStatus());
             }

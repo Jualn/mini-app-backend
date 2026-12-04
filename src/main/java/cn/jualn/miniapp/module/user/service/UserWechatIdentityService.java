@@ -73,6 +73,8 @@ public class UserWechatIdentityService {
         try {
             if (userProfileMapper.replaceMiniOpenid(userId, openid) != 1)
                 throw new BusinessException(ResultCode.UNAUTHORIZED);
+            if (userProfileMapper.invalidateSessions(userId) != 1)
+                throw new BusinessException(ResultCode.UNAUTHORIZED);
         } catch (DuplicateKeyException conflict) {
             throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict("openid-already-linked",
                     "This WeChat identity belongs to another account");

@@ -912,6 +912,7 @@ public class PartyRosterService {
     }
 
     public void requireInvitedAccount(String person, long userId) {
+        readers.open(userId);
         var profile = managed.profile(person);
         var binding = managed.personBinding(person);
         var inverse = managed.accountBinding(userId);

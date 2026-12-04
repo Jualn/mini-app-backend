@@ -72,17 +72,18 @@ public class PostServiceImpl implements PostService {
         var topicIds = command.getTopicIds() == null ? List.<Long>of() : command.getTopicIds();
         organization.validateReferences(command.getPostType().name(), command.getCategoryId(), topicIds);
         var acceptedAt=LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        boolean manual = cn.jualn.miniapp.common.web.MobileWebRequest.active();
         Post post = Post.builder()
                 .postType(command.getPostType().name()).categoryId(command.getCategoryId()).revision(0L).auditRevision(0L)
                 .questionVersion(command.getPostType()==cn.jualn.miniapp.module.post.PostType.MENTOR_QA?java.util.UUID.randomUUID().toString():null).questionContentLocked(false)
                 .communityVersion(true).adminHidden(false)
                 .acceptedAt(acceptedAt)
-                .temporaryVisibleUntil(acceptedAt.plusMinutes(10))
+                .temporaryVisibleUntil(manual ? null : acceptedAt.plusMinutes(10))
                 .userId(userId)
                 .title(command.getTitle())
                 .content(command.getContent())
                 // 乐观发布：创建后先可见
-                .status(PostStatus.PUBLISHED.getCode())
+                .status(manual ? PostStatus.AUDITING.getCode() : PostStatus.PUBLISHED.getCode())
                 // 默认先置为 PENDING，后面根据是否真的有审核任务修正
                 .auditStatus(AuditStatus.PENDING.getCode())
                 .publishedAt(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")))
@@ -101,6 +102,7 @@ public class PostServiceImpl implements PostService {
         AuditReserveResultBO reserveResult = auditReservationService.reserveAuditLogs(
                 AuditReserveBO.builder()
                         .auditScene(AuditScene.POST)
+                        .manualOnly(manual)
                         .targetId(post.getId())
                         .textContent((post.getTitle()==null?"":post.getTitle()+"\n")+post.getContent())
                         .mediaItems(buildAuditReserveMediaItems(command.getAttachmentItems()))

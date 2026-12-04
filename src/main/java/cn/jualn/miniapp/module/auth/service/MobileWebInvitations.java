@@ -44,11 +44,12 @@ public class MobileWebInvitations {
         if (!enabled) throw closed();
     }
 
-    public void requireActiveSession(long userId) {
+    public void requireActiveSession(long userId, String invitationHash) {
         Long count = jdbc.queryForObject("""
                 SELECT COUNT(*) FROM mobile_web_invitation
-                WHERE user_id=? AND purpose IN ('PARTY_WEB', 'MENTOR_WEB') AND expires_at>UTC_TIMESTAMP(6) AND completed_at IS NULL
-                """, Long.class, userId);
+                WHERE user_id=? AND code_hash=? AND purpose IN ('PARTY_WEB', 'MENTOR_WEB')
+                  AND expires_at>UTC_TIMESTAMP(6) AND completed_at IS NULL AND revoked_at IS NULL
+                """, Long.class, userId, invitationHash);
         if (count == null || count != 1)
             throw new ContractProblemException(HttpStatus.UNAUTHORIZED, "/problems/unauthorized", "Web session closed");
     }
@@ -57,7 +58,7 @@ public class MobileWebInvitations {
         if (!bindingEnabled) throw closed();
     }
 
-    @Transactional
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public UserInfoDTO enroll(String invitationCode, String realName, String studentNumber) {
         requireEnrollmentEnabled();
         String hash = hash(invitationCode);
@@ -77,23 +78,29 @@ public class MobileWebInvitations {
         if (userId == null) {
             userId = identities.createMobileAccount().getId();
             roster.apply(userId, input, hash);
-            roster.requireInvitedAccount(invitation.person(), userId);
         }
-        accounts.assertLoginAllowed(userId);
+        roster.requireInvitedAccount(invitation.person(), userId);
+        accounts.assertLoginAllowedInCurrentTransaction(userId);
         if (invitation.user() == null) {
             jdbc.update("UPDATE mobile_web_invitation SET user_id=? WHERE code_hash=?", userId, hash);
         }
         return identities.mobileAccount(userId);
     }
 
-    @Transactional
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public UserInfoDTO bind(String invitationCode, String wechatOpenid) {
         requireBindingEnabled();
         String hash = hash(invitationCode);
         var invitation = lock(hash);
         if (invitation.user() == null || wechatOpenid == null || wechatOpenid.isBlank()) throw invalid();
         roster.requireInvitedAccount(invitation.person(), invitation.user());
-        accounts.assertLoginAllowed(invitation.user());
+        accounts.assertLoginAllowedInCurrentTransaction(invitation.user());
+        if (jdbc.queryForObject("SELECT id FROM user_profile WHERE id=? AND deleted_at IS NULL FOR UPDATE",
+                Long.class, invitation.user()) == null) throw invalid();
+        jdbc.update("""
+                INSERT INTO mobile_web_wechat_handoff(user_id,person_id,previous_openid,applied_openid,applied_at)
+                SELECT id,?,openid,?,UTC_TIMESTAMP(6) FROM user_profile WHERE id=? AND deleted_at IS NULL
+                """, invitation.person(), wechatOpenid, invitation.user());
         identities.replaceMiniOpenid(invitation.user(), wechatOpenid);
         jdbc.update("UPDATE mobile_web_invitation SET completed_at=UTC_TIMESTAMP(6) WHERE code_hash=?", hash);
         return identities.mobileAccount(invitation.user());
@@ -104,14 +111,14 @@ public class MobileWebInvitations {
     private Invitation lock(String hash) {
         return jdbc.query("""
                 SELECT person_id,user_id,purpose FROM mobile_web_invitation
-                WHERE code_hash=? AND expires_at>UTC_TIMESTAMP(6) AND completed_at IS NULL
+                WHERE code_hash=? AND expires_at>UTC_TIMESTAMP(6) AND completed_at IS NULL AND revoked_at IS NULL
                 FOR UPDATE
                 """, (rs, row) -> new Invitation(rs.getString("person_id"), rs.getObject("user_id", Long.class),
                         rs.getString("purpose")), hash)
                 .stream().findFirst().orElseThrow(MobileWebInvitations::invalid);
     }
 
-    private static String hash(String code) {
+    public static String hash(String code) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(code.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException failure) {

@@ -40,6 +40,12 @@
         WHERE id=#{id} AND revision=#{revision} AND admin_hidden=FALSE AND deleted_at IS NULL
     </update>
 
+    <update id="applyManualEdit">
+        UPDATE post SET title=#{title},content=#{content},category_id=#{categoryId},revision=revision+1,
+            audit_revision=audit_revision+1,audit_status=0,status=1,reject_reason=NULL,accepted_at=NOW(6),temporary_visible_until=NULL
+        WHERE id=#{id} AND revision=#{revision} AND admin_hidden=FALSE AND deleted_at IS NULL
+    </update>
+
     <select id="selectPostListBatchByIds" resultType="cn.jualn.miniapp.module.post.bo.PostListBO">
         SELECT id, title, content, like_count, comment_count, view_count, published_at
         FROM post
