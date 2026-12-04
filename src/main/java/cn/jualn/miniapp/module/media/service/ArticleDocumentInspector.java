@@ -14,7 +14,7 @@ import java.util.zip.*;
 /** Bounded passive parsing of public Article documents; never fetches relationships or executes content. */
 public final class ArticleDocumentInspector {
     private static final long PDF_STREAM_LIMIT = 40L * 1024 * 1024;
-    private static final long PDF_IMAGE_TOTAL_LIMIT = 160L * 1024 * 1024;
+    private static final long PDF_IMAGE_TOTAL_LIMIT = 1024L * 1024 * 1024;
     private static final long PDF_IMAGE_PIXEL_LIMIT = 16_000_000;
 
     public static final String DOCX="application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -176,7 +176,7 @@ public final class ArticleDocumentInspector {
                         }
                         imageBytes += length;
                         if (imageBytes > PDF_IMAGE_TOTAL_LIMIT) {
-                            invalid("PDF images exceed the 160 MiB total decoded size limit. Optimize or split the PDF.");
+                            invalid("PDF images exceed the 1 GiB total decoded size limit. Optimize or split the PDF.");
                         }
                     }
                 }, stream, 0);

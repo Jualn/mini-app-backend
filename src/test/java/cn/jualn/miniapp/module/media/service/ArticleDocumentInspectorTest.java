@@ -61,19 +61,19 @@ class ArticleDocumentInspectorTest {
   Path bomb=temporary.resolve("bomb.docx");try(var zip=new ZipOutputStream(Files.newOutputStream(bomb))) {zip.putNextEntry(new ZipEntry("word/document.xml"));zip.write(new byte[10485761]);zip.closeEntry();}
   assertThrows(ContractProblemException.class,()->inspector.extract(bomb,ArticleDocumentInspector.DOCX));
  }
- @Test void scannedPagesCanExceedTheOrdinaryStreamBudget() throws Exception {
-     var pdf = scannedPdf("scan.pdf", 30, 1587, 2245, false);
+ @Test void longScannedPdfCanExceedThePrevious160MiBLimit() throws Exception {
+     var pdf = scannedPdf("scan.pdf", 250, 1587, 2245, false);
      assertEquals("", inspector.extract(pdf, "application/pdf"));
  }
 
  @Test void oversizedImageAndImageAccumulationHaveDifferentDetails() throws Exception {
      var single = scannedPdf("single.pdf", 1, 4000, 3750, true);
-     var tooMany = scannedPdf("many.pdf", 48, 1587, 2245, false);
+     var tooMany = scannedPdf("many.pdf", 302, 1587, 2245, false);
      var singleFailure = assertThrows(ContractProblemException.class, () -> inspector.extract(single, "application/pdf"));
      var totalFailure = assertThrows(ContractProblemException.class, () -> inspector.extract(tooMany, "application/pdf"));
      assertEquals("INVALID_VALUE", singleFailure.getErrors().get(0).code());
      assertTrue(singleFailure.getErrors().get(0).detail().contains("40 MiB"));
-     assertTrue(totalFailure.getErrors().get(0).detail().contains("160 MiB"));
+     assertTrue(totalFailure.getErrors().get(0).detail().contains("1 GiB"));
  }
 
  @Test void ordinaryPageContentRetainsThe40MiBLimit() throws Exception {
