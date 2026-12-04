@@ -79,6 +79,10 @@ public class UserAccountService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void assertLoginAllowed(Long userId) {
+        assertLoginAllowedInCurrentTransaction(userId);
+    }
+
+    public void assertLoginAllowedInCurrentTransaction(Long userId) {
         if (getUserAuthInfo(userId).getStatus() == UserStatus.BANNED) {
             throw new BusinessException(ResultCode.USER_BANNED);
         }

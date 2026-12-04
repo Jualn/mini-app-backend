@@ -27,18 +27,23 @@ public class HomeSummaryQueries {
     private final PublicImageReuse images;
 
     public List<Banner> banners() {
+        return banners(false);
+    }
+
+    public List<Banner> banners(boolean display) {
         if (banners.revision() == null) throw AdminQuery.unavailable();
         List<Banner> result = new ArrayList<>();
         for (var row : banners.items()) {
             if (!row.enabled()) continue;
             Banner banner = switch (row.targetType()) {
                 case ARTICLE -> {
+                    if (display && !articles.isDisplayVisible(row.targetId())) yield null;
                     var article = articles.publicCard(row.targetId(), false);
-                    yield article == null ? null : banner(row, article.title(), article.coverAttachmentId());
+                    yield article == null ? null : banner(row, article.title(), article.coverAttachmentId(), !display);
                 }
                 case ACTIVITY -> {
-                    var activity = activities.publicCard(row.targetId(), true, false);
-                    yield activity == null ? null : banner(row, activity.title(), activity.coverAttachmentId());
+                    var activity = activities.publicCard(row.targetId(), !display, false);
+                    yield activity == null ? null : banner(row, activity.title(), activity.coverAttachmentId(), !display);
                 }
             };
             if (banner != null) result.add(banner);
@@ -54,15 +59,19 @@ public class HomeSummaryQueries {
     }
 
     public List<Activity> upcomingActivities(OffsetDateTime at) {
-        return activities.upcomingPublicCards(at.toLocalDateTime(), 2).stream()
+        return upcomingActivities(at, false);
+    }
+
+    public List<Activity> upcomingActivities(OffsetDateTime at, boolean display) {
+        return activities.upcomingPublicCards(at.toLocalDateTime(), 2, display).stream()
                 .map(row -> new Activity(Long.toString(row.card().id()), row.card().title(), new Stage(row.state(), at),
                         schedule(row.main(), at), cover(images.publicUrl(row.card().coverAttachmentId()))))
                 .toList();
     }
 
-    private Banner banner(Row row, String title, Long targetCover) {
-        String configured = row.coverAttachmentId() == null ? null : images.reusableUrl(row.coverAttachmentId());
-        return new Banner(HomeBannerService.target(row.targetType(), row.targetId()), row.titleOverride() == null ? title : row.titleOverride(),
+    private Banner banner(Row row, String title, Long targetCover, boolean useOverride) {
+        String configured = useOverride && row.coverAttachmentId() != null ? images.reusableUrl(row.coverAttachmentId()) : null;
+        return new Banner(HomeBannerService.target(row.targetType(), row.targetId()), !useOverride || row.titleOverride() == null ? title : row.titleOverride(),
                 cover(configured == null ? images.publicUrl(targetCover) : configured));
     }
 

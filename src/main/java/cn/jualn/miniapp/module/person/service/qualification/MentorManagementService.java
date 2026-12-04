@@ -63,6 +63,14 @@ public class MentorManagementService {
     private final RbacCatalog catalog;
     private final MentorOperationAccess mentorAccess;
 
+    public boolean matchesInvitedAccount(String personId, long userId, String name) {
+        var person = profiles.profile(personId);
+        var binding = profiles.personBinding(personId);
+        return person != null && "ACTIVE".equals(person.getStatus()) && person.getRealName().equals(name)
+                && mapper.mentor(personId) != null && mapper.mentorCorruption(personId) == 0
+                && binding != null && binding.getUserId() == userId && profiles.confirmedAdminBinding(binding.getId()) == 1;
+    }
+
     private void authorized(long actor,LocalDateTime at) {
         if(!catalog.supports("MENTOR",Set.of("mentor:qualification-manage"))) throw unavailable();
         if(!accounts.permissionDefined("mentor:qualification-manage")) throw unavailable();

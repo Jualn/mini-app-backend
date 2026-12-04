@@ -66,6 +66,17 @@ public class AuditReservationServiceImpl implements AuditReservationService {
             throw new BusinessException(ResultCode.AUDIT_PARAM_INVALID, "targetId 不能为空");
         }
 
+        if (bo.isManualOnly()) {
+            if (!cn.jualn.miniapp.module.audit.service.ContentSafetyReviewService.supported(bo.getAuditScene()))
+                throw new BusinessException(ResultCode.AUDIT_SCENE_UNSUPPORTED);
+            var intake = ContentAuditLog.builder().targetType(bo.getAuditScene().getCode()).targetId(bo.getTargetId())
+                    .auditSource(AuditSourceEnum.WEB_MANUAL_INTAKE.getCode()).finalResult(AuditStatus.PENDING.getCode()).build();
+            contentAuditLogMapper.insert(intake);
+            var result = AuditReserveResultBO.builder().manualTaskId(intake.getId()).build();
+            reviews.reserve(bo, result);
+            return result;
+        }
+
         Long textAuditLogId = null;
         List<Long> textAuditLogIds = new ArrayList<>();
         List<AuditReserveResultBO.MediaItem> mediaResults = new ArrayList<>();

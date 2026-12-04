@@ -20,6 +20,7 @@ public class AuditReserveBO {
     private Long targetId;
     /** Only Article's trusted admin orchestration supplies this; never mapped from a client request. */
     private Long authenticatedActorAccountId;
+    private boolean manualOnly;
 
     /**
      * 文本内容。为空则不预占文本审核记录。

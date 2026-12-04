@@ -60,7 +60,7 @@ public class PostCommunityService {
         {
             PostContentRules.validate(command.getContent(), command.getAttachmentItems());
             String text = Objects.toString(command.getTitle(), "") + "\n" + Objects.toString(command.getContent(), "");
-            safety.check(actor, 0, text.isBlank() ? null : text, List.of());
+            if (!cn.jualn.miniapp.common.web.MobileWebRequest.active()) safety.check(actor, 0, text.isBlank() ? null : text, List.of());
         }
         return new TransactionTemplate(transactions).execute(tx -> {
             Long id = intent("POST", key, hash, () -> writer.createPost(command).getId());

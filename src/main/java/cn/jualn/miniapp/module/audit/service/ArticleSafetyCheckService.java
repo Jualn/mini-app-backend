@@ -41,7 +41,6 @@ public class ArticleSafetyCheckService implements ArticleSafetyChecks {
     private final ContentAuditLogMapper logs;
     private final VideoSafetyChecks videoSafety;
 
-
     @Override
     @Transactional(propagation = Propagation.NEVER)
     public void text(long authenticatedAccountId, String content) {

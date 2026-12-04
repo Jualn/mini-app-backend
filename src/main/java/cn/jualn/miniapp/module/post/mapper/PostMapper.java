@@ -25,6 +25,8 @@ public interface PostMapper extends BaseMapper<Post> {
 
     int applyEdit(cn.jualn.miniapp.module.post.bo.PostEffectiveEditBO command);
 
+    int applyManualEdit(cn.jualn.miniapp.module.post.bo.PostEffectiveEditBO command);
+
     @Select("SELECT user_id FROM post WHERE id = #{id} AND deleted_at IS NULL")
     Long selectUserIdById(Long id);
 

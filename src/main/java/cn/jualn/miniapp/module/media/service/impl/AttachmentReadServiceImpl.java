@@ -33,12 +33,24 @@ public class AttachmentReadServiceImpl implements AttachmentReadService {
     public MediaAttachmentBO getPublicAttachment(Long attachmentId) {
         MediaAttachmentBO value = mediaService.getAttachment(attachmentId);
         if("CANDIDATE".equals(value.getRetention())) throw new BusinessException(ResultCode.MEDIA_ATTACHMENT_NOT_FOUND);
+        boolean display = cn.jualn.miniapp.web.PublicDisplay.isAnonymousRead();
+        boolean web = cn.jualn.miniapp.common.web.MobileWebRequest.active();
         boolean visible = false;
         for (var target : mediaService.listAttachmentTargets(attachmentId)) {
-            if(Objects.equals(TargetType.POST.getCode(),target.targetType())) visible |= posts.isPubliclyVisible(target.targetId());
+            if (display) {
+                if (Objects.equals(TargetType.ARTICLE.getCode(), target.targetType()))
+                    visible = articleService.isDisplayVisible(target.targetId());
+                else if (Objects.equals(TargetType.ACTIVITY.getCode(), target.targetType()))
+                    visible = activityService.isPubliclyVisible(target.targetId());
+                else if (Objects.equals(TargetType.OFFICIAL_CONTENT.getCode(), target.targetType()))
+                    visible = officialContentService.isPubliclyVisible(target.targetId());
+                if (visible) break;
+                continue;
+            }
+            if(Objects.equals(TargetType.POST.getCode(),target.targetType()) && (!web || posts.isQa(target.targetId()))) visible |= posts.isPubliclyVisible(target.targetId());
             if (Objects.equals(TargetType.ACTIVITY.getCode(), target.targetType())) {
                 visible |= activityService.isPubliclyVisible(target.targetId());
-            } else if (Objects.equals(TargetType.EXAM.getCode(), target.targetType())) {
+            } else if (!web && Objects.equals(TargetType.EXAM.getCode(), target.targetType())) {
                 visible |= examService.isPubliclyVisible(target.targetId());
             }
             if (Objects.equals(TargetType.OFFICIAL_CONTENT.getCode(), target.targetType())) {

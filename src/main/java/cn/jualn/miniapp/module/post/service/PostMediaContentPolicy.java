@@ -18,6 +18,7 @@ public class PostMediaContentPolicy implements MediaContentPolicy {
         var p=posts.includingDeleted(id);
         if(p==null || p.getDeletedAt()!=null) return false;
         if(growth.getObject().link(id)!=null)return growth.getObject().readable(p,actor,false);
+        if(cn.jualn.miniapp.common.web.MobileWebRequest.active() && !"MENTOR_QA".equals(p.getPostType())) return false;
         return access.isPubliclyVisible(id) || actor!=null && actor.equals(p.getUserId());
     }
     public boolean mayReadAdmin(long id,String key,long operator) {

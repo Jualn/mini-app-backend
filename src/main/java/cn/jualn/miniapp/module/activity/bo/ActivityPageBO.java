@@ -26,6 +26,7 @@ public class ActivityPageBO {
     private String audienceFilter;
     private String departmentId;
     private Long audienceUserId;
+    private boolean anonymousDisplay;
     /**
      * 关键词，模糊匹配活动标题或简介。
      */

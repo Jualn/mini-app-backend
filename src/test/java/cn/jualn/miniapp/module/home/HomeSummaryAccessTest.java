@@ -13,8 +13,10 @@ import cn.jualn.miniapp.module.home.service.HomeSummaryQueries;
 import cn.jualn.miniapp.module.home.service.HomeSummaryService;
 import cn.jualn.miniapp.module.user.service.UserAccountService;
 import cn.jualn.miniapp.web.ContextInterceptor;
+import cn.jualn.miniapp.web.PublicDisplay;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -90,6 +92,32 @@ class HomeSummaryAccessTest {
             when(queries.upcomingActivities(any())).thenReturn(List.of());
             mvc.perform(get(HomeController.SUMMARY).accept(org.springframework.http.MediaType.APPLICATION_JSON)).andExpect(status().isOk())
                     .andExpect(jsonPath("$.banners.status").value("EMPTY"));
+        } finally {
+            StpUtil.setStpLogic(original);
+        }
+    }
+
+    @Test
+    void temporaryDisplayAdmitsOnlyCredentialFreeReadsFromTheSelectedSurface() {
+        var disabled = new PublicDisplay(false);
+        var enabled = new PublicDisplay(true);
+        var original = StpUtil.getStpLogic();
+        var logic = mock(StpLogic.class);
+        StpUtil.setStpLogic(logic);
+        try {
+            var anonymous = new MockHttpServletRequest("GET", "/v1/articles/7");
+            org.junit.jupiter.api.Assertions.assertFalse(disabled.allowsAnonymous(anonymous, anonymous.getRequestURI()));
+            assertTrue(enabled.allowsAnonymous(anonymous, anonymous.getRequestURI()));
+            for (String route : List.of("/v1/post", "/v1/public-events", "/v1/users/me/activity-registrations",
+                    "/v1/activities/7/subscription", "/v1/admin/articles", "/v1/articles/7/favorite")) {
+                var excluded = new MockHttpServletRequest("GET", route);
+                org.junit.jupiter.api.Assertions.assertFalse(enabled.allowsAnonymous(excluded, route), route);
+            }
+            var write = new MockHttpServletRequest("POST", "/v1/articles/7");
+            org.junit.jupiter.api.Assertions.assertFalse(enabled.allowsAnonymous(write, write.getRequestURI()));
+            var invalidCredential = new MockHttpServletRequest("GET", "/v1/articles/7");
+            invalidCredential.addHeader("Authorization", "Bearer invalid");
+            org.junit.jupiter.api.Assertions.assertFalse(enabled.allowsAnonymous(invalidCredential, invalidCredential.getRequestURI()));
         } finally {
             StpUtil.setStpLogic(original);
         }

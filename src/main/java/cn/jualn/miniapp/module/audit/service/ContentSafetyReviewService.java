@@ -52,7 +52,9 @@ public class ContentSafetyReviewService {
     public void reserve(AuditReserveBO input,AuditReserveResultBO result) {
         if(!supported(input.getAuditScene()) || !result.hasAuditTask()) return;
         var r=new ContentSafetyReview();r.setTargetType(input.getAuditScene().getCode());r.setTargetId(input.getTargetId());
-        r.setSubmissionVersion(UUID.randomUUID().toString());r.setState("checking");
+        r.setSubmissionVersion(UUID.randomUUID().toString());
+        r.setManualIntake(result.getManualTaskId() != null);
+        r.setState(r.isManualIntake() ? "pending" : "checking");
         r.setCreatedAt(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")));
         var attachments=new ArrayList<AdminReviewDetailBO.Attachment>();
         if(input.getAuditScene()==AuditScene.POST) {
@@ -80,7 +82,8 @@ public class ContentSafetyReviewService {
         var ids=new ArrayList<>(textIds);
         for(var item:result.getMediaItems()) ids.add(item.getAuditLogId());
         var growthLink=growth.link(r.getTargetType()==1?"post":"comment",r.getTargetId());if(growthLink!=null)r.setGrowthOrganizationId(growthLink.organizationId());
-        r.setTaskId(ids.get(0));r.setExpectedChecks(ids.size());r.setSnapshotAttachments(encode(attachments));
+        r.setTaskId(result.getManualTaskId()==null?ids.get(0):result.getManualTaskId());
+        r.setExpectedChecks(ids.size());r.setSnapshotAttachments(encode(attachments));
         var previous=mapper.latest(r.getTargetType(),r.getTargetId());if(previous!=null) r.setPreviousTaskId(previous.getTaskId());
         mapper.insert(r);
         if(previous!=null && !terminal(previous.getState())) {previous.setState("superseded");previous.setSupersededByTaskId(r.getTaskId());mapper.save(previous);}
@@ -165,7 +168,7 @@ public class ContentSafetyReviewService {
     /** Called by the durable audit.completed handler, inside its consumption transaction. */
     @Transactional(propagation=Propagation.MANDATORY)
     public void reconcile(long log) {
-        var r=mapper.forCheck(log);if(r==null) return; // Legacy evidence never grants a fresh domain effect.
+        var r=mapper.forCheck(log);if(r==null || r.isManualIntake()) return;
         String inactive=invalidation(r,true);r=mapper.lock(r.getTaskId());if(terminal(r.getState())) return;
         if(inactive!=null) {if(r.getTargetType()==4)mentorAnswers.getObject().invalidateChanged(r.getTargetId());r.setState("invalidated");r.setInvalidationReason(inactive);mapper.save(r);return;}
         var evidence=evidence(r);

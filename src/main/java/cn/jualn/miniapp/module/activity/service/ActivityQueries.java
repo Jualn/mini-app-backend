@@ -112,7 +112,8 @@ public class ActivityQueries {
         result.setTimelineItems(timelineService.listTimelinesByTarget(TargetType.ACTIVITY, id));
         result.setSections(eventContentService.sections(TargetType.ACTIVITY, id));
         result.setActions(eventContentService.actions(TargetType.ACTIVITY, id));
-        result.setContacts(eventContactCodec.read(result.getContactsJson(), null, null, null));
+        result.setContacts(cn.jualn.miniapp.web.PublicDisplay.isAnonymousRead()
+                ? List.of() : eventContactCodec.read(result.getContactsJson(), null, null, null));
         LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
         result.setCardTimeline(CardTimelinePolicy.select(result.getTimelineItems(), now));
         if (participationPolicy.platform(result.getRegistrationMode())) {
@@ -129,6 +130,10 @@ public class ActivityQueries {
     }
 
     public ActivityResourcePageBO pageActivityResources(ActivityPageBO query) {
+        if (cn.jualn.miniapp.web.PublicDisplay.isAnonymousRead()) {
+            query.setAnonymousDisplay(true);
+            if (query.getAudienceFilter() == null) query.setCampusAudienceOnly(false);
+        }
         query.setAudienceUserId(UserContext.getUserId());
         query.setLastId(ActivityPublicCursorCodec.decode(query));
         PageResult<ActivityListBO> page = pageActivityList(query);
@@ -204,6 +209,10 @@ public class ActivityQueries {
     }
 
     public List<StageCard> upcomingPublicCards(LocalDateTime now, int limit) {
+        return upcomingPublicCards(now, limit, false);
+    }
+
+    public List<StageCard> upcomingPublicCards(LocalDateTime now, int limit, boolean display) {
         Comparator<StageCard> order = Comparator.comparing((StageCard row) -> !"ONGOING".equals(row.state()))
                 .thenComparing((first, second) -> {
                     int byStart = first.main().getStartTime().compareTo(second.main().getStartTime());
@@ -216,7 +225,7 @@ public class ActivityQueries {
         List<Activity> rows;
         do {
             if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
-            rows = activityMapper.publicStageCandidates(afterId, batchSize);
+            rows = activityMapper.publicStageCandidates(afterId, batchSize, !display);
             var timelines = timelineService.listTimelinesByTargets(TargetType.ACTIVITY,
                     rows.stream().map(Activity::getId).toList());
             for (var row : rows) {

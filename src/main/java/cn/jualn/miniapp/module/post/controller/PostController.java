@@ -52,6 +52,10 @@ public class PostController {
     public Object createPost(@Valid @RequestBody PostCreateRequest request,
             @RequestHeader(value="Idempotency-Key",required=false) String key) {
         var command = postConverter.toCreateBO(request);
+        if (cn.jualn.miniapp.common.web.MobileWebRequest.active()
+                && command.getPostType() != cn.jualn.miniapp.module.post.PostType.MENTOR_QA)
+            throw new cn.jualn.miniapp.common.exception.ContractProblemException(org.springframework.http.HttpStatus.FORBIDDEN,
+                    "/problems/forbidden", "Only mentor questions are available to this Web session");
         var submission=community.create(command,key);
         var result=Result.ok(community.mine(submission.id()).post());
         return new CreationResult(result.getCode(),result.getMessage(),result.getData(),result.getTimestamp(),result.getTraceId(),submission);

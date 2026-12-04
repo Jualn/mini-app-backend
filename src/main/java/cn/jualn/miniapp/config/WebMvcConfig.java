@@ -50,6 +50,12 @@ public class WebMvcConfig implements WebMvcConfigurer {
     @Value("${app.cors.allowed-origin-patterns:*}")
     private String[] corsAllowedOriginPatterns;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private cn.jualn.miniapp.web.PublicDisplay publicDisplay;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private cn.jualn.miniapp.web.MobileWebSessionAccess mobileWebSessions;
+
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(
@@ -94,6 +100,12 @@ public class WebMvcConfig implements WebMvcConfigurer {
                             return true;
                         }
                         String path = req.getRequestURI().substring(req.getContextPath().length());
+                        if (mobileWebSessions != null) mobileWebSessions.check(req, path);
+                        if (publicDisplay != null && publicDisplay.allowsAnonymous(req, path)) {
+                            res.setHeader("Cache-Control", "no-store");
+                            req.setAttribute(HomeController.REQUEST_STARTED, System.nanoTime());
+                            return true;
+                        }
                         if (path.startsWith("/v1/users/me/notification") || path.equals("/v1/admin/notification-channel-status")
                                 || path.equals("/v1/admin/notification-delivery-summary"))
                             res.setHeader("Cache-Control", "no-store");
@@ -111,6 +123,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         }
                         if (path.startsWith("/v1/auth") || path.startsWith("/v1/admin/auth/"))
                             res.setHeader("Cache-Control", "no-store");
+                        if (req.getMethod().equals("POST") && (path.equals(cn.jualn.miniapp.module.auth.service.MobileWebInvitations.ENROLL)
+                                || path.equals(cn.jualn.miniapp.module.auth.service.MobileWebInvitations.BIND))) return true;
                         if (req.getMethod().equals("POST") && (path.equals("/v1/auth/logout")
                                 || path.equals("/v1/admin/auth/logout")
                                 || path.equals(AdminBrowserSession.PATH))) {

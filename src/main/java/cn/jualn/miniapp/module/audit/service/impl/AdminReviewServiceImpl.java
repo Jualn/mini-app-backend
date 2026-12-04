@@ -162,7 +162,14 @@ public class AdminReviewServiceImpl implements AdminReviewService {
         } else {detail.setContent("");detail.setAttachments(List.of());}
 
         if(detail.getGrowthRecord()!=null)detail.setAttachments(List.of());
-        detail.setMachineAudit(buildMachineAudit(row));
+        if (round == null || !round.isManualIntake()) {
+            detail.setMachineAudit(buildMachineAudit(row));
+        } else {
+            var intake = new AdminReviewDetailBO.MachineAudit();
+            intake.setProvider("manual");
+            intake.setMatchedLabels(List.of());
+            detail.setMachineAudit(intake);
+        }
         AdminReviewDetailBO.TargetContext context = new AdminReviewDetailBO.TargetContext();
         context.setTargetType(targetTypeKey(row.getTargetType()));
         context.setTargetId(row.getTargetId());
@@ -171,7 +178,8 @@ public class AdminReviewServiceImpl implements AdminReviewService {
         detail.setTargetContext(context);
         detail.setHistory(contentAuditLogMapper
                 .selectAdminReviewHistory(row.getTargetType(), row.getTargetId())
-                .stream().map(this::toHistoryBO).toList());
+                .stream().filter(log -> !Objects.equals(log.getAuditSource(), AuditSourceEnum.WEB_MANUAL_INTAKE.getCode()))
+                .map(this::toHistoryBO).toList());
         return detail;
     }
 

@@ -40,7 +40,8 @@ public interface ActivityMapper extends BaseMapper<Activity> {
                                  @Param("campusOnly") boolean campusOnly, @Param("offset") long offset,
                                  @Param("size") int size, @Param("lock") boolean lock);
     long countPublicOptions(@Param("id") Long id, @Param("q") String q, @Param("campusOnly") boolean campusOnly);
-    List<Activity> publicStageCandidates(@Param("afterId") long afterId, @Param("limit") int limit);
+    List<Activity> publicStageCandidates(@Param("afterId") long afterId, @Param("limit") int limit,
+                                         @Param("campusOnly") boolean campusOnly);
 
     Activity selectForUpdate(@org.apache.ibatis.annotations.Param("id") Long id);
 

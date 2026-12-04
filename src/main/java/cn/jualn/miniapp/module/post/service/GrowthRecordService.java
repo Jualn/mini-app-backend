@@ -89,14 +89,15 @@ public class GrowthRecordService {
         if(old!=null){if(!hash.equals(old.fingerprint()))throw conflict();return get(old.targetId());}
         accounts.assertCommunityContentAllowed(actor);String person=qualification.requirePublisher(actor,c.organizationId(),c.recordType());
         Scope scope=new Scope(actor,person,c.organizationId(),c.recordType(),null);var items=media.prepare(scope,c.mediaIds());content(c.content(),items.size());
-        safety.check(actor,0,Objects.toString(c.title(),"")+"\n"+c.content(),List.of());
+        boolean manual=cn.jualn.miniapp.common.web.MobileWebRequest.active();
+        if(!manual)safety.check(actor,0,Objects.toString(c.title(),"")+"\n"+c.content(),List.of());
         long id=execute(status->{
             qualification.guard(actor);publisher(scope);accounts.lockCommunityWriter(actor);
             long created=receipts.intent("GROWTH",intent,hash,()->{
                 organization.validateReferences("NORMAL",c.categoryId(),c.topicIds()==null?List.of():c.topicIds());
-                var now=PostCommunityService.now();var p=Post.builder().userId(actor).postType("NORMAL").title(c.title()).content(c.content()).categoryId(c.categoryId()).revision(0L).auditRevision(0L).communityVersion(true).adminHidden(false).acceptedAt(now).temporaryVisibleUntil(now.plusMinutes(10)).status(2).auditStatus(0).publishedAt(now).build();
+                var now=PostCommunityService.now();var p=Post.builder().userId(actor).postType("NORMAL").title(c.title()).content(c.content()).categoryId(c.categoryId()).revision(0L).auditRevision(0L).communityVersion(true).adminHidden(false).acceptedAt(now).temporaryVisibleUntil(manual?null:now.plusMinutes(10)).status(manual?1:2).auditStatus(0).publishedAt(now).build();
                 posts.insert(p);links.insert(new Link(p.getId(),person,c.organizationId(),c.recordType()));organization.replaceTopics(p.getId(),c.topicIds()==null?List.of():c.topicIds());media.bind(scope,p.getId(),c.mediaIds());
-                var result=audit.reserveAuditLogs(AuditReserveBO.builder().auditScene(AuditScene.POST).targetId(p.getId()).textContent(Objects.toString(c.title(),"")+"\n"+c.content()).mediaItems(items.stream().map(m->AuditReserveBO.MediaItem.builder().mediaType(m.getType()).mediaUrl(m.getUrl()).build()).toList()).build());
+                var result=audit.reserveAuditLogs(AuditReserveBO.builder().auditScene(AuditScene.POST).manualOnly(manual).targetId(p.getId()).textContent(Objects.toString(c.title(),"")+"\n"+c.content()).mediaItems(items.stream().map(m->AuditReserveBO.MediaItem.builder().mediaType(m.getType()).mediaUrl(m.getUrl()).build()).toList()).build());
                 if(!result.hasAuditTask())posts.update(null,new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Post>().eq(Post::getId,p.getId()).set(Post::getAuditStatus,1));
                 return p.getId();
             });
@@ -124,12 +125,15 @@ public class GrowthRecordService {
         if(command==null || command.fields().isEmpty() || command.fields().contains("attachmentItems"))throw PostProblems.invalid("body","INVALID_VALUE","Use growth mediaIds");
         var fields=command.fields();String title=fields.contains("title")?command.title():old.title();String content=fields.contains("content")?command.content():old.content();List<Long> ids=fields.contains("mediaIds")?command.mediaIds():old.mediaIds();Long category=fields.contains("categoryId")?command.categoryId():old.categoryId();List<Long> topics=fields.contains("topicIds")?command.topicIds():old.topicIds();
         validate(new Create(old.organizationId(),old.recordType(),title,content,ids,category,topics));var items=media.prepare(scope,ids);content(content,items.size());
-        safety.check(actor,id,Objects.toString(title,"")+"\n"+content,items);
+        boolean manual=cn.jualn.miniapp.common.web.MobileWebRequest.active();
+        if(!manual)safety.check(actor,id,Objects.toString(title,"")+"\n"+content,items);
         return execute(status->{
             qualification.guard(actor);publisher(scope);var p=posts.lockPost(id);access.original(p,actor,true);PostProblems.match(ifMatch,version(p).etag());if(Boolean.TRUE.equals(p.getAdminHidden()))throw ContractProblemException.conflict("post-moderation-conflict","Managed hidden content cannot be edited");
             organization.validateReferences("NORMAL",fields.contains("categoryId")?category:null,fields.contains("topicIds")?topics:null);
             if(fields.contains("mediaIds"))media.bind(scope,id,ids);if(fields.contains("topicIds"))organization.replaceTopics(id,topics);
-            if(posts.applyEdit(new PostEffectiveEditBO(id,title,content,category,p.getRevision(),true))!=1)throw ContractProblemException.preconditionFailed();
+            var edit = new PostEffectiveEditBO(id,title,content,category,p.getRevision(),true);
+            if((manual?posts.applyManualEdit(edit):posts.applyEdit(edit))!=1)throw ContractProblemException.preconditionFailed();
+            if(manual)audit.reserveAuditLogs(AuditReserveBO.builder().auditScene(AuditScene.POST).targetId(id).manualOnly(true).build());
             beforeCommit(()->publisher(scope));return version(posts.lockPost(id));
         });
     }

@@ -137,7 +137,7 @@ LearningTask 私有成果由 Media 的 LearningMaterialService 拥有专用 allo
 
 按**访问语义**归属文件：允许永久持链接分发的头像、文章等媒体及公开附件进入对应公开媒体桶；帖子与评论图片以及积分证明进入私有桶，各自复用其业务读取授权。不能按 IMAGE/PDF/WORD 扩展名判断公开性，也不能将未发布或待审核文件自动认定为可公开。其他业务的私有附件须由 owning policy 明确授权、留存和 Provider 后接入；本次不改写 Article、LearningTask 等协议或默认暴露其候选材料。
 
-配置保持最小改动：`COS_BUCKET` 继续供既有 `cos.bucket` 使用，含义限定为当前环境的公开媒体桶；`COS_PRIVATE_BUCKET` 显式绑定 `app.points.private-bucket`，不回落到公开桶。两桶当前共用 `COS_REGION` 和该环境的一组 `COS_SECRET_ID` / `COS_SECRET_KEY`，因此部署时使用同一地域、仅限这两个桶的应用身份。生产与测试必须使用不同应用身份；云端巡检/建桶身份与应用运行身份分开。COS 配置直接放在后端 `.env.dev` / `.env.prod` 中，与其他服务配置一起维护，旧桶配置注释保留，不另设 COS 片段。启动器负责加载对应文件中的环境变量，Spring 不因这些文件存在而自动加载。
+配置保持最小改动：`COS_BUCKET` 继续供既有 `cos.bucket` 使用，含义限定为当前环境的公开媒体桶；`COS_PRIVATE_BUCKET` 显式绑定 `app.points.private-bucket`，不回落到公开桶。两桶当前共用 `COS_REGION` 和该环境的一组 `COS_SECRET_ID` / `COS_SECRET_KEY`，因此部署时使用同一地域、仅限这两个桶的应用身份。生产与测试必须使用不同应用身份；云端巡检/建桶身份与应用运行身份分开。COS 配置与同环境的其他服务配置一起维护，旧桶配置注释保留。DEV 输入使用 Backend 的 `.env.dev`，生产运行配置及本机参考位置见 [Operations 本机凭据](../../Operations/inventory/local-credentials.md)。启动器负责加载对应文件中的环境变量，Spring 不因这些文件存在而自动加载。
 
 对象键统一使用 `<业务>/upload/...` 作为客户端原始上传位置、`<业务>/retained/...` 作为服务端核验快照位置。`user`、`activity`、`exam`、`official-content`、`article` 进入当前环境的公开媒体桶；`post`、`comment`、`growth-record` 进入共享私有桶；Points 与 LearningTask 沿用各自私有 Provider 的桶配置和启用边界，均不能降级到公开桶。上传、核验快照和清理必须按同一 key 路由。独立附件登记同样按上传用途生成对应业务的 `retained/` 快照，不使用跨业务资源前缀。`cos.private-bucket` 与既有 Points 的私有桶配置均绑定 COS_PRIVATE_BUCKET，配置归 storage，媒体不依赖 Points service。
 

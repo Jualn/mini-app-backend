@@ -10,6 +10,7 @@ import cn.jualn.miniapp.module.user.dto.inner.UserInfoDTO;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -22,9 +23,15 @@ import org.springframework.stereotype.Service;
 @Slf4j
 public class AuthServiceImpl implements AuthService {
 
+    public static final String CHANNEL = "session_channel";
+    public static final String MOBILE_WEB = "mobile_web";
+    public static final String MOBILE_INVITATION = "mobile_invitation";
+
     private final WxClient wxClient;
     private final UserWechatIdentityService userIdentities;
     private final UserAccountService userAccounts;
+    @Value("${app.mobile-web.binding-enabled:false}")
+    private boolean requireBinding;
 
     /**
      * 小程序登录。
@@ -44,30 +51,30 @@ public class AuthServiceImpl implements AuthService {
         String openid = wxClient.getMiniSession(code).getOpenid();
         log.debug("[AuthService.login] openid={}", maskOpenid(openid));
 
-        UserInfoDTO userInfo = userIdentities.getUserInfo(openid); // 确保用户存在（不存在则创建）
-
+        UserInfoDTO userInfo = requireBinding ? userIdentities.findByMiniOpenid(openid) : userIdentities.getUserInfo(openid);
+        if (userInfo == null)
+            throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict("wechat-binding-required",
+                    "Link your existing account before continuing");
         Long userId = userInfo.getId();
+        if (userId == null) throw new SystemException("登录后用户ID为空");
+        String token = startSession(userId, null);
+        log.info("result=success operation=login userId={} costMs={}", userInfo.getId(), System.currentTimeMillis() - start);
+        return LoginVO.builder().token(token).userInfo(userInfo).build();
+    }
 
-        if (userId == null) {
-            // insert 后仍拿不到主键，属于不应发生的防御性兜底。
-            throw new SystemException("登录后用户ID为空");
-        }
+    @Override
+    public String startSession(long userId, String mobileInvitationHash) {
         userAccounts.assertLoginAllowed(userId);
 
         long version = userAccounts.sessionVersion(userId);
-        StpUtil.login(userId, new cn.dev33.satoken.stp.parameter.SaLoginParameter()
-                .setExtra(UserAccountService.SESSION_VERSION, Long.toString(version)));
+        var parameters = new cn.dev33.satoken.stp.parameter.SaLoginParameter()
+                .setExtra(UserAccountService.SESSION_VERSION, Long.toString(version));
+        if (mobileInvitationHash != null) parameters.setTimeout(8 * 60 * 60).setExtra(CHANNEL, MOBILE_WEB)
+                .setExtra(MOBILE_INVITATION, mobileInvitationHash);
+        StpUtil.login(userId, parameters);
         userAccounts.assertLoginAllowed(userId);
         userAccounts.requireSessionVersion(userId, version);
-        // 将当前用户角色写入会话，供后续鉴权扩展使用。
-
-
-        log.info("result=success operation=login userId={} costMs={}", userId, System.currentTimeMillis() - start);
-
-        return LoginVO.builder()
-                .token(StpUtil.getTokenValue())
-                .userInfo(userInfo)
-                .build();
+        return StpUtil.getTokenValue();
     }
 
     @Override

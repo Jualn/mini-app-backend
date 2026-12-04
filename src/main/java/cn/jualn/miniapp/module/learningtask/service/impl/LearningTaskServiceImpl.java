@@ -595,6 +595,7 @@ public class LearningTaskServiceImpl implements LearningTaskService {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public Result submit(long taskId, long assignmentId, Material c, String tag, String key) {
         long user = providers.authorize(Action.SUBMIT, taskId, null);
+        boolean manual = cn.jualn.miniapp.common.web.MobileWebRequest.active();
         Result replay = writes.execute(status -> {
             providers.authorize(Action.SUBMIT, taskId, null);
             LearningTask t = task(taskId);
@@ -612,6 +613,7 @@ public class LearningTaskServiceImpl implements LearningTaskService {
                 }
             }
             checkMaterialWrite(tag, t, a, now());
+            if (manual && !Boolean.TRUE.equals(t.getReviewRequired())) throw conflict("learning-web-review-required");
             material(c, read(t.getRequirements(), Requirements.class));
             return null;
         });
@@ -619,7 +621,7 @@ public class LearningTaskServiceImpl implements LearningTaskService {
             return replay;
         }
         // Immutable Material carries exactly the checked candidate into the final transaction.
-        if (c.text() != null) {
+        if (c.text() != null && !manual) {
             providers.textSafety(user, c.text());
         }
         return writes.execute(status -> {
@@ -631,6 +633,7 @@ public class LearningTaskServiceImpl implements LearningTaskService {
                 owner(Action.SUBMIT, taskId, a);
                 LocalDateTime now = now();
                 checkMaterialWrite(tag, t, a, now);
+                if (manual && !Boolean.TRUE.equals(t.getReviewRequired())) throw conflict("learning-web-review-required");
                 Requirements r = read(t.getRequirements(), Requirements.class);
                 material(c, r);
                 LearningSubmission s = new LearningSubmission();

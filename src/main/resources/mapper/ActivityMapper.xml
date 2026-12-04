@@ -46,7 +46,8 @@
     <select id="publicStageCandidates" resultType="cn.jualn.miniapp.module.activity.entity.Activity">
         SELECT id, title, cover_attachment_id, lifecycle_status
         FROM activity
-        WHERE <include refid="publicActivity"/> AND <include refid="campusAudience"/>
+        WHERE <include refid="publicActivity"/>
+        <if test="campusOnly">AND <include refid="campusAudience"/></if>
           AND lifecycle_status = 0 AND id &gt; #{afterId}
         ORDER BY id LIMIT #{limit}
     </select>

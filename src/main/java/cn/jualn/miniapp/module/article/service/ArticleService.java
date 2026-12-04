@@ -16,6 +16,7 @@ public interface ArticleService {
     }
 
     List<PublicCard> recentPublicCards(String scene, int limit);
+    boolean isDisplayVisible(long id);
 
     PublicCard publicCard(long id, boolean lock);
 
