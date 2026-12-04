@@ -234,11 +234,13 @@ public class AuditServiceImpl implements AuditService {
                 toJson(message), reason);
         redisService.delete(RedisKeyConstant.wxAuditTrace(message.getTraceId()));
         if (!completed) {
-            log.debug("[AuditService.handleWxMediaCallback] 重复或过期回调，traceId={}", message.getTraceId());
+            log.debug("[AuditService.handleWxMediaCallback] 重复或过期回调，auditLogId={}, traceId={}",
+                    binding.getAuditLogId(), message.getTraceId());
+            return;
         }
 
-        log.info("[AuditService.handleWxMediaCallback] 回调处理完成，traceId={}, auditScene={}, targetId={}, result={}",
-                message.getTraceId(), binding.getAuditScene(), binding.getTargetId(), finalResult.getDesc());
+        log.info("[AuditService.handleWxMediaCallback] 回调处理完成，auditLogId={}, traceId={}, auditScene={}, targetId={}, result={}",
+                binding.getAuditLogId(), message.getTraceId(), binding.getAuditScene(), binding.getTargetId(), finalResult.getDesc());
     }
 
     /**

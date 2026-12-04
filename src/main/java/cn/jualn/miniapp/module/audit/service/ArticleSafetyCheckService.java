@@ -73,7 +73,7 @@ public class ArticleSafetyCheckService implements ArticleSafetyChecks {
         if(logIds.stream().anyMatch(java.util.Objects::isNull) || new java.util.HashSet<>(logIds).size()!=logIds.size()) throw ArticleSafetyChecks.unavailable();
         long started = System.nanoTime();
         do {
-            var results = logs.selectBatchIds(logIds);
+            var results = logs.selectPublicationAuditStates(logIds);
             if (results.size() != logIds.size()) throw ArticleSafetyChecks.unavailable();
 
             int awaitingPass = 0;
