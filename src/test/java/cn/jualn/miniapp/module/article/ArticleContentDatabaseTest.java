@@ -280,7 +280,7 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   assertEquals("CANDIDATE",context.getBean(MediaQueries.class).getAttachment(file.getId()).getRetention());
   assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM article",Integer.class));
   var saved=articles.create(command);assertEquals("FORMAL",context.getBean(MediaQueries.class).getAttachment(file.getId()).getRetention());assertEquals(List.of(file.getId()),articles.getAdmin(saved.id()).attachmentIds());
-  doThrow(ContractProblemException.conflict("publish-validation-failed","No safely extractable text")).when(context.getBean(ManagedArticleMediaInspector.class)).documentText(anyString(),anyString(),anyLong());
+  doThrow(ContractProblemException.validation(new ContractProblemException.Violation("body", "#/attachmentIds", "INVALID_VALUE", "Document integrity changed"))).when(context.getBean(ManagedArticleMediaInspector.class)).documentText(anyString(),anyString(),anyLong());
   assertThrows(ContractProblemException.class,()->articles.publish(saved.id(),etag(saved)));assertEquals(saved.revision(),articles.getAdmin(saved.id()).revision());assertEquals("DRAFT",articles.getAdmin(saved.id()).publishStatus());
  }
  @Configuration @Import({ArticleFavorites.class,ArticleReferenceReadServiceImpl.class,cn.jualn.miniapp.module.learningtask.service.impl.LearningTaskServiceImpl.class})
