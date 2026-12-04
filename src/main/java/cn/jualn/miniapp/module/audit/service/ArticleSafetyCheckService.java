@@ -13,13 +13,19 @@ import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 import org.springframework.web.reactive.function.client.WebClientException;
 
+@Slf4j
 @Service @RequiredArgsConstructor
 public class ArticleSafetyCheckService implements ArticleSafetyChecks {
+    private static final long IMAGE_AUDIT_WAIT_NANOS = TimeUnit.SECONDS.toNanos(40);
+    private static final long IMAGE_AUDIT_POLL_NANOS = TimeUnit.MILLISECONDS.toNanos(250);
+
     private final WxClient wx;
     private final UserWechatIdentityService users;
     private final AuditReservationService reservations;
@@ -65,19 +71,44 @@ public class ArticleSafetyCheckService implements ArticleSafetyChecks {
         if(reserved==null || reserved.getMediaItems()==null || reserved.getMediaItems().size()!=attachments.size()) throw ArticleSafetyChecks.unavailable();
         var logIds=reserved.getMediaItems().stream().map(item->item.getAuditLogId()).toList();
         if(logIds.stream().anyMatch(java.util.Objects::isNull) || new java.util.HashSet<>(logIds).size()!=logIds.size()) throw ArticleSafetyChecks.unavailable();
-        long deadline=System.nanoTime()+10_000_000_000L;
+        long started = System.nanoTime();
         do {
-            boolean complete=true;
-            for(Long logId:logIds) {
-                var result=logs.selectById(logId);
-                if(result==null || !Long.valueOf(articleId).equals(result.getTargetId()) || !Integer.valueOf(AuditScene.ARTICLE.getCode()).equals(result.getTargetType())) throw ArticleSafetyChecks.unavailable();
-                if(Integer.valueOf(AuditStatus.REJECT.getCode()).equals(result.getFinalResult())) throw rejected();
-                complete &= Integer.valueOf(AuditStatus.PASS.getCode()).equals(result.getFinalResult());
+            var results = logs.selectBatchIds(logIds);
+            if (results.size() != logIds.size()) throw ArticleSafetyChecks.unavailable();
+
+            int awaitingPass = 0;
+            int withoutWxTrace = 0;
+            for (var result : results) {
+                if (!Long.valueOf(articleId).equals(result.getTargetId())
+                        || !Integer.valueOf(AuditScene.ARTICLE.getCode()).equals(result.getTargetType())) {
+                    throw ArticleSafetyChecks.unavailable();
+                }
+                if (Integer.valueOf(AuditStatus.REJECT.getCode()).equals(result.getFinalResult())) {
+                    throw rejected();
+                }
+                if (!Integer.valueOf(AuditStatus.PASS.getCode()).equals(result.getFinalResult())) {
+                    awaitingPass++;
+                    if (result.getWxTraceId() == null || result.getWxTraceId().isBlank()) withoutWxTrace++;
+                }
             }
-            if(complete) return;
-            if(System.nanoTime()>=deadline) throw ArticleSafetyChecks.unavailable();
-            try { Thread.sleep(100); } catch(InterruptedException e) { Thread.currentThread().interrupt(); throw ArticleSafetyChecks.unavailable(); }
-        } while(true);
+            if (awaitingPass == 0) return;
+
+            long elapsed = System.nanoTime() - started;
+            if (elapsed >= IMAGE_AUDIT_WAIT_NANOS) {
+                log.atWarn()
+                        .addKeyValue("errorCategory", "timeout")
+                        .addKeyValue("durationMs", TimeUnit.NANOSECONDS.toMillis(elapsed))
+                        .log("Article image audit wait timed out: articleId={}, images={}, awaitingPass={}, withoutWxTrace={}",
+                                articleId, logIds.size(), awaitingPass, withoutWxTrace);
+                throw ArticleSafetyChecks.unavailable();
+            }
+            try {
+                TimeUnit.NANOSECONDS.sleep(Math.min(IMAGE_AUDIT_POLL_NANOS, IMAGE_AUDIT_WAIT_NANOS - elapsed));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw ArticleSafetyChecks.unavailable();
+            }
+        } while (true);
     }
     private ContractProblemException rejected() { return ContractProblemException.conflict("content-rejected","Content was rejected by safety checks"); }
 }

@@ -196,6 +196,8 @@ session TTL 不超过 5 分钟，终态保留至少到 expiresAt 后 5 分钟，
 
 ## 14. 附件与媒体生命周期切换
 
+文章发布读取附件时，快照临时文件使用 JVM 的 `java.io.tmpdir` 和 `jualn-article-document-*.document` 命名。删除失败日志 `Article document temporary file cleanup failed` 给出生成的文件名；若日志中 `retryOnExit=true`，JVM 在正常退出时会重试删除。若异常退出或重试失败，在确认原进程已停止后，按日志核对并删除该 JVM 临时目录中的对应残留文件。
+
 V74 按 file-foundation-v1-r2 区分临时上传、已登记 CANDIDATE、业务已接管 FORMAL、业务绑定媒体和删除墓碑。保存失败保留候选原期限；正式附件解除引用仍保留。本人独立删除先检查引用/历史保留，再持久化删除墓碑及清理意图；现有每 10 分钟任务执行对象回收。软删除业务不产生自动永久清除。
 
 切换先完成新客户端 PUT/分片必带 x-cos-forbid-overwrite:true、退出 PostObject、原键原请求登记恢复与 retention/expiresAt 适配；停止并排空旧 writer/cleanup，迁移 V74 后一致启用登记、接管和清理。新签发凭证使用精确对象及强制头条件，公开直传桶版本控制须为 Off，签发身份需有读取桶版本配置权限；证据不可读或状态不符返回 503，不降级旧授权。同步核对 CORS、微信域名与客户端 SDK 自动分片。

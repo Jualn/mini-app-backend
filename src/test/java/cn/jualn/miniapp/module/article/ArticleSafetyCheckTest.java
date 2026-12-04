@@ -11,6 +11,7 @@ import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.dto.*;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -80,11 +81,34 @@ class ArticleSafetyCheckTest {
   verify(reservations).reserveAuditLogs(any());
   when(reservations.reserveAuditLogs(any())).thenReturn(AuditReserveResultBO.builder()
       .mediaItems(List.of(AuditReserveResultBO.MediaItem.builder().auditLogId(17L).build())).build());
-  when(logs.selectById(17L)).thenReturn(ContentAuditLog.builder().targetId(2L)
-      .targetType(AuditScene.ARTICLE.getCode()).finalResult(AuditStatus.PASS.getCode()).build());
+  when(logs.selectBatchIds(List.of(17L))).thenReturn(List.of(ContentAuditLog.builder().targetId(2L)
+      .targetType(AuditScene.ARTICLE.getCode()).finalResult(AuditStatus.PASS.getCode()).build()));
   assertEquals(503,assertThrows(ContractProblemException.class,()->checks.media(9,1,List.of(image))).getStatus().value());
-  when(logs.selectById(17L)).thenReturn(ContentAuditLog.builder().targetId(1L)
-      .targetType(AuditScene.ARTICLE.getCode()).finalResult(AuditStatus.PASS.getCode()).build());
+  when(logs.selectBatchIds(List.of(17L))).thenReturn(List.of(ContentAuditLog.builder().targetId(1L)
+      .targetType(AuditScene.ARTICLE.getCode()).finalResult(AuditStatus.PASS.getCode()).build()));
   assertDoesNotThrow(()->checks.media(9,1,List.of(image)));
  }
+ @Test void multipleImagesWaitForTheLastCallbackPastTheOldClientDeadline() {
+     var first = MediaAttachmentBO.builder().kind("IMAGE").verified(true)
+             .objectKey("article/retained/first").url("https://example.org/first.png").build();
+     var second = MediaAttachmentBO.builder().kind("IMAGE").verified(true)
+             .objectKey("article/retained/second").url("https://example.org/second.png").build();
+     var ids = List.of(17L, 18L);
+     when(reservations.reserveAuditLogs(any())).thenReturn(AuditReserveResultBO.builder()
+             .mediaItems(ids.stream().map(id -> AuditReserveResultBO.MediaItem.builder().auditLogId(id).build()).toList())
+             .build());
+     var passed = ContentAuditLog.builder().targetId(1L).targetType(AuditScene.ARTICLE.getCode())
+             .finalResult(AuditStatus.PASS.getCode()).build();
+     var pending = ContentAuditLog.builder().targetId(1L).targetType(AuditScene.ARTICLE.getCode())
+             .finalResult(AuditStatus.PENDING.getCode()).build();
+     long started = System.nanoTime();
+     when(logs.selectBatchIds(ids)).thenAnswer(call -> System.nanoTime() - started >= Duration.ofSeconds(13).toNanos()
+             ? List.of(passed, passed)
+             : List.of(passed, pending));
+
+     assertTimeoutPreemptively(Duration.ofSeconds(20), () -> checks.media(9, 1, List.of(first, second)));
+     verify(reservations).reserveAuditLogs(any());
+     verify(logs, atLeast(2)).selectBatchIds(ids);
+ }
+
 }

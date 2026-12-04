@@ -19,6 +19,8 @@
 | 通知 | 只对真实评论用户发送 COMMENT_REPLIED / COMMENT_LIKED；冻结标题和摘录，首次正向事实去重，排除自己；文章点赞、顶层评论不通知官方主体或管理员 |
 | 日志、指标 | 复用 HTTP trace / Problem Details / Micrometer HTTP 指标及既有 async 指标；不建立每文章 ID 的 metric 或第二套审计系统 |
 
+图片审核每 250ms 批量查询，最多等待 40 秒。到期保留原 503 响应，日志 `Article image audit wait timed out` 关联请求 traceId 与作业 operationId，记录文章 ID、图片总数、未通过数及其中尚无微信受理标识的数量。可先用 operationId 查询 `audit.media.submit` 作业，再按审核记录核对迟到回调。管理端的发布和已发布文章保存请求等待 55 秒。
+
 ## 状态、并发与读取
 
 正文保存在版本化 JSON 文档中；ArticleBodyCodec 校验封闭节点、属性、code point 长度、HTTPS 链接、资源种类和集合上限，顺序派生 plainText，不能把 HTML 或编辑器私有 JSON 当正文。媒体 caption 进入阅读文本，alt 和链接只进入安全检查输入。
@@ -108,7 +110,7 @@ Article 内容基础消费自 `article-content-v1-r1`；当前协议权威为 ca
 
 V83 增量存储场景映射、独立文件 ID 顺序、来源、删除标记及 User 收藏。V92 初始化六个固定入口的主栏目，保留已有合法的一对一绑定及启停状态，补齐缺失项。重复绑定、多重绑定或目录容量不足时迁移失败。数据库约束限制每个主栏目至多一个入口，并保证入口唯一。管理写入可省略场景或回传原绑定。入口主栏目停用时查询返回空集。场景游标绑定当前根/子分类集合，q、categoryId、includeChildren 和身份也参与绑定。
 
-独立资料沿 Article 专用凭证和不可变 `article/retained/` 快照登记，复用 Attachment 候选和业务事务接管。ArticleDocumentInspector 使用现有 PDFBox / POI 被动解析：PDF 严格解析，拒绝加密及主动动作/嵌入内容；DOC 拒绝宏、嵌入和加密结构；DOCX 先检查 ZIP 条目、展开量、宏/嵌入及外部关系，再提取正文与表格。解析边界为单文件 10MiB、PDF 1000 页、DOCX 展开总量 40MiB、PDF 常规解码累计 40MiB（宽高为正、最多 1600 万像素、使用单一 FlateDecode 且无解码参数的图片单独计量，单张 40MiB、整份累计 1GiB）、提取文字每文件 20 万字符、每文章 100 万字符。超限拒绝，不截断后冒充完整检查。发布在写事务外重新读取不可变文件，提取为空时当前策略拒绝发布；显示名、来源和提取文字进入既有文字安全检查，正文媒体继续原图片/视频策略。没有新增杀毒或人工审批状态。
+独立资料沿 Article 专用凭证和不可变 `article/retained/` 快照登记，复用 Attachment 候选和业务事务接管。ArticleDocumentInspector 使用现有 PDFBox / POI 被动解析：PDF 严格解析，拒绝加密及主动动作/嵌入内容；DOC 拒绝宏、嵌入和加密结构；DOCX 先检查 ZIP 条目、展开量、宏/嵌入及外部关系，再提取正文与表格。解析边界为单文件 10MiB、PDF 1000 页、DOCX 展开总量 40MiB、PDF 常规解码累计 40MiB（宽高为正、最多 1600 万像素、使用单一 FlateDecode 且无解码参数的图片单独计量，单张 40MiB、整份累计 1GiB）、提取文字每文件 20 万字符、每文章 100 万字符。超限拒绝，不截断后冒充完整检查。发布在写事务外重新读取不可变文件。文件通过技术校验但没有可提取文字时，记录 `NO_EXTRACTABLE_TEXT` 与附件 ID，允许继续发布校验。此记录仅说明文字提取结果，附件显示名、来源和可提取文字仍进入既有文字安全检查，扫描页图像不在该文字检查范围内，正文媒体继续原图片/视频策略。没有新增杀毒或人工审批状态。
 
 旧替换省略 attachmentIds/source 时在同一强版本下保留；显式空附件数组或 null 来源清除。最终写事务重读原字段并维护所有实际引用，错误不部分接管。文件仅进入详情 attachments，正文 media 仍仅 IMAGE/VIDEO。技术核验、文字检查及真实终端打开分别验收。
 
