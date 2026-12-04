@@ -2,11 +2,16 @@ package cn.jualn.miniapp.module.auth.controller;
 
 import cn.jualn.miniapp.common.result.Result;
 import cn.jualn.miniapp.module.auth.dto.LoginRequest;
+import cn.jualn.miniapp.module.auth.service.LoginAttemptLimiter;
 import cn.jualn.miniapp.module.auth.vo.LoginVO;
 import cn.jualn.miniapp.module.auth.service.AuthService;
+import cn.jualn.miniapp.web.RequestPeer;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,13 +28,13 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
-    private final cn.jualn.miniapp.module.auth.service.LoginAttemptLimiter attempts;
+    private final LoginAttemptLimiter attempts;
 
     @PostMapping("/logout")
-    public org.springframework.http.ResponseEntity<Void> logout() {
+    public ResponseEntity<Void> logout() {
         authService.logout();
-        return org.springframework.http.ResponseEntity.noContent()
-                .cacheControl(org.springframework.http.CacheControl.noStore()).build();
+        return ResponseEntity.noContent()
+                .cacheControl(CacheControl.noStore()).build();
     }
 
     /**
@@ -40,8 +45,8 @@ public class AuthController {
      * @return loginRespVO token对象
      */
     @PostMapping({"", "/login"})
-    public Result<LoginVO> login(@Valid @RequestBody LoginRequest req, jakarta.servlet.http.HttpServletRequest request) {
-        attempts.require(cn.jualn.miniapp.web.RequestPeer.address(request));
+    public Result<LoginVO> login(@Valid @RequestBody LoginRequest req, HttpServletRequest request) {
+        attempts.require(RequestPeer.address(request));
         return Result.ok(authService.login(req.getCode()));
     }
 }

@@ -238,7 +238,7 @@ V30 切换需针对目标环境明确授权、备份及恢复边界。先只读�
 
 这两份策略按业务命名空间覆盖对象读写、分片和必要清理：公开桶包含 `user`、`activity`、`exam`、`official-content`、`article`，私有桶包含 `post`、`comment`、`growth-record`、`points`、`learning-task`，均只开放各自的 `upload/*`、`retained/*`；另授予私有桶 ACL/Policy/版本状态读取及公开桶版本状态读取。COPY 按源 GetObject 与目标 PutObject 授权。公开媒体客户端仍由后端按当前上传对象下发更窄的 STS；Points 保持精确 PutObject/私有 ACL/禁止覆盖等会话限制。父用户与 STS 策略共同约束临时密钥，不能只靠临时 policy 弥补父用户的跨环境全权限。策略不额外添加 STS 全权限、KMS、数据万象/视频审核或其他业务存储权限；实际 Provider 需要这些能力时按具体 API 与目标资源补齐，不能称本文件涵盖全部云产品。
 
-后端只维护 `.env.dev` / `.env.prod` 两份完整环境文件，均被 Git 忽略。测试密钥、测试双桶及媒体域名直接填写在 `.env.dev`，生产对应值填写在 `.env.prod`，与数据库、微信等服务配置一起维护，不另设 COS 文件。旧桶配置逐行注释保留，不参与加载；新环境缺失的密钥、域名留空待填，不能借用旧桶密钥补齐。不在聊天、日志、策略 JSON 或受版本控制文件中传递密钥。启动器或部署平台须加载对应文件的环境变量并选择匹配的 Spring profile（dev/prod）；文件本身不会由 Spring 自动读取。配置整理不等于云端切换：仍须核对四桶、两身份、域名和权限，按 §14.1 完成存量引用及公开权限验收后再重启切换。
+DEV 启动测试使用 Backend 的 `.env.dev`，按环境填写测试双桶和相应媒体域名。生产值由目标运行配置提供，本机生产参考文件及维护状态统一见 [Operations 本机凭据](../../../Operations/inventory/local-credentials.md)。各环境的 COS 配置与数据库、微信等服务配置一起维护。旧桶配置逐行注释保留，不参与加载；新环境缺失的密钥、域名留空待填，不能借用旧桶密钥补齐。不在聊天、日志、策略 JSON 或受版本控制文件中传递密钥。启动器或部署平台须加载对应文件的环境变量并选择匹配的 Spring profile（dev/prod）；文件本身不会由 Spring 自动读取。配置整理不等于云端切换：仍须核对四桶、两身份、域名和权限，按 §14.1 完成存量引用及公开权限验收后再重启切换。
 
 测试浏览器 CORS 准备值：仅在测试桶中添加实际开发页面 Origin（当前本地为 `http://127.0.0.1:5173`，如实际使用 `http://localhost:5173` 则另列）；公开测试桶允许 PUT/POST/GET/HEAD/DELETE，支持现有普通及分片上传；私有测试桶只需 PUT/GET/HEAD，Points 不开放 POST/分片。允许请求头可用 `*`，暴露 `ETag`、`x-cos-request-id`，MaxAgeSeconds 可用 600。新增部署域名时精确补充，不给生产桶添加本地 Origin。CORS 不授予对象读取权限，也不代替 bucket policy 或业务鉴权。
 

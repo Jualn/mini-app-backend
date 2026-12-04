@@ -61,4 +61,4 @@ Reminder/Notification/Delivery 的当前设计见上表专题来源，对外协�
 
 当前验证命令统一见 commands，生成结果保留于各命令声明的 `target/` 与 Surefire 目录。旧真人切片、隔离环境、测试替身、真实外部 Provider 和生产分别判断；V66 以前的 User 主体结果不能作为独立 Person 切换验收。新增执行结果不追加到长期正文；发布和恢复所需条件维护于 runbook，已被替代的分析/交接/进度文件不另建归档。
 
-COS 环境与数据分区采用[架构 §2.2](docs/architecture.md#22-cos-环境与访问类别隔离)，云端盘点、四桶准备和混用存量迁移按[运维手册 §14.1](docs/operations/runbook.md#141-cos-环境隔离与混用桶迁移)执行。后端仅维护 `.env.dev` / `.env.prod` 两份完整环境配置，COS 与其他服务配置放在一起，旧桶配置注释保留。启动器须加载对应文件中的环境变量；配置文件修改不代表运行进程或云资源已完成切换。
+COS 环境与数据分区采用[架构 §2.2](docs/architecture.md#22-cos-环境与访问类别隔离)，云端盘点、四桶准备和混用存量迁移按[运维手册 §14.1](docs/operations/runbook.md#141-cos-环境隔离与混用桶迁移)执行。DEV 启动器读取 Backend 的 `.env.dev`。生产实际应用读取服务器的 `/opt/jualncampus/.env`，本机参考配置统一从 [Operations 本机凭据](../Operations/inventory/local-credentials.md)进入。COS 与其他服务配置放在一起，旧桶配置注释保留。启动器须加载对应文件中的环境变量；配置文件修改不代表运行进程或云资源已完成切换。
