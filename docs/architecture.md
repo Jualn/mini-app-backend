@@ -252,6 +252,7 @@ Q0/Q1/Q3 不使用 SELECT *。XML 优先显式列字段；完整 selectById 只�
 - 提交后回调只解决执行顺序，关键消息/外部效果的持久性仍按 Backend §5 设计；不把“提交后入队”写成可靠送达保证。
 - ReminderPlan、Notification、NotificationDelivery 是业务/应用持久事实，不能用 AsyncJob 或 Redis 消息代替；计划/Job 和 Notification/Delivery/Job 能在同一 MySQL 事务创建时不增加 Outbox。IN_APP Delivery 本地完成，微信远程调用在事务外执行并分别回写 Mini Program / Official Account Delivery 状态。
 - Spring 事务、异步、配置和资源生命周期直接遵循 Spring 标准，不在这里维护第二份注解规则。
+- 附件文档的被动技术检查归 `common/document`。公共入口接收本地快照，校验格式和资源预算，返回可提取文字和超链接目标。应用模块包装领域错误、权限和后续内容审核。文档导入、换取地址及私有附件策略按各自用途维护。
 - HTTP trace、MDC 字段、日志/异常责任、metrics 与 health 语义遵循 [Observability Baseline](observability.md)；失败结果、重试、幂等、外部副作用与恢复决策遵循 [Reliability Baseline](reliability.md)；`common/observability` 只承载无业务归属的进程内上下文机制。
 
 ## 7. 维护边界

@@ -62,7 +62,7 @@ class ManagedArticleMediaInspectorTest {
 
      try {
          var failure = assertThrows(ContractProblemException.class,
-                 () -> inspector.documentText("article/retained/9/scan", "application/pdf", -1));
+                 () -> inspector.documentContent("article/retained/9/scan", "application/pdf", -1, new cn.jualn.miniapp.common.document.DocumentInspector.Budget()));
          assertEquals(400, failure.getStatus().value());
          assertEquals("Document integrity changed", failure.getErrors().get(0).detail());
      } finally {

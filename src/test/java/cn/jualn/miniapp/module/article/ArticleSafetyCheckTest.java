@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.article;
 import cn.jualn.miniapp.common.exception.*;
+import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.article.service.ArticleSafetyChecks;
 import cn.jualn.miniapp.module.audit.bo.AuditReserveResultBO;
 import cn.jualn.miniapp.module.audit.entity.ContentAuditLog;
@@ -58,6 +59,27 @@ class ArticleSafetyCheckTest {
   when(wx.msgSecCheck(any())).thenThrow(new ExternalServiceException(cn.jualn.miniapp.common.result.ResultCode.EXTERNAL_SERVICE_ERROR,"wechat","synthetic lost response"));
   assertEquals(503,assertThrows(ContractProblemException.class,()->checks.text(9,"正文")).getStatus().value());
  }
+ @Test void missingIdentityAndTextProviderFailureHaveDistinctPublicDetails() {
+     when(users.getMiniOpenid(9L)).thenThrow(new BusinessException(ResultCode.USER_NOT_FOUND));
+     assertUnavailableDetail("text-identity-required", "A linked WeChat Mini Program identity is required for text safety checks. Check the account binding and try again.", () -> checks.text(9, "synthetic text"));
+     verifyNoInteractions(wx);
+
+     doReturn("synthetic-openid").when(users).getMiniOpenid(9L);
+     when(wx.msgSecCheck(any())).thenThrow(
+             new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", "40001", "synthetic provider diagnostics"));
+     assertUnavailableDetail("text-provider-unavailable", "The WeChat text safety request failed. Try again later or contact support if the problem persists.", () -> checks.text(9, "synthetic text"));
+     doReturn(decision("review")).when(wx).msgSecCheck(any());
+     assertUnavailableDetail("text-review-required", "The WeChat text safety decision requires review. Check the submitted text before trying again.", () -> checks.text(9, "synthetic text"));
+ }
+
+ private void assertUnavailableDetail(String reason, String expected, org.junit.jupiter.api.function.Executable action) {
+     var problem = assertThrows(ContractProblemException.class, action);
+     assertEquals(503, problem.getStatus().value());
+     assertEquals("/problems/content-safety-check-unavailable", problem.getType());
+     assertEquals(reason, problem.getSafetyCheckReason());
+     assertEquals(expected, problem.getMessage());
+ }
+
  @Test void boundedTextChecksPreserveAllUnicodeCodePoints() {
   when(users.getMiniOpenid(9L)).thenReturn("synthetic-openid"); when(wx.msgSecCheck(any())).thenReturn(decision("pass"));
   String content="😀".repeat(2005); checks.text(9,content);
@@ -74,17 +96,17 @@ class ArticleSafetyCheckTest {
  @Test void imageAuditRequiresVerifiedMediaAndMatchingPassedAudit() {
   var image=MediaAttachmentBO.builder().kind("IMAGE").verified(true).objectKey("article/retained/image").build();
   var unverified=MediaAttachmentBO.builder().kind("IMAGE").verified(false).objectKey("article/retained/image").build();
-  assertEquals(503,assertThrows(ContractProblemException.class,()->checks.media(9,1,List.of(unverified))).getStatus().value());
+  assertUnavailableDetail("image-not-verified", "One or more images have not passed attachment verification. Check their upload status.", () -> checks.media(9,1,List.of(unverified)));
   verifyNoInteractions(reservations);
 
-  assertEquals(503,assertThrows(ContractProblemException.class,()->checks.media(9,1,List.of(image))).getStatus().value());
+  assertUnavailableDetail("image-submission-unavailable", "The image safety checks could not be registered. Try again later or contact support if the problem persists.", () -> checks.media(9,1,List.of(image)));
   verify(reservations).reserveAuditLogs(any());
   when(reservations.reserveAuditLogs(any())).thenReturn(AuditReserveResultBO.builder()
       .mediaItems(List.of(AuditReserveResultBO.MediaItem.builder().auditLogId(17L).build())).build());
-  when(logs.selectBatchIds(List.of(17L))).thenReturn(List.of(ContentAuditLog.builder().targetId(2L)
+  when(logs.selectPublicationAuditStates(List.of(17L))).thenReturn(List.of(ContentAuditLog.builder().targetId(2L)
       .targetType(AuditScene.ARTICLE.getCode()).finalResult(AuditStatus.PASS.getCode()).build()));
-  assertEquals(503,assertThrows(ContractProblemException.class,()->checks.media(9,1,List.of(image))).getStatus().value());
-  when(logs.selectBatchIds(List.of(17L))).thenReturn(List.of(ContentAuditLog.builder().targetId(1L)
+  assertUnavailableDetail("image-status-unavailable", "The image safety records are missing or do not match this publication request. Contact support with the request reference.", () -> checks.media(9,1,List.of(image)));
+  when(logs.selectPublicationAuditStates(List.of(17L))).thenReturn(List.of(ContentAuditLog.builder().targetId(1L)
       .targetType(AuditScene.ARTICLE.getCode()).finalResult(AuditStatus.PASS.getCode()).build()));
   assertDoesNotThrow(()->checks.media(9,1,List.of(image)));
  }
@@ -102,13 +124,13 @@ class ArticleSafetyCheckTest {
      var pending = ContentAuditLog.builder().targetId(1L).targetType(AuditScene.ARTICLE.getCode())
              .finalResult(AuditStatus.PENDING.getCode()).build();
      long started = System.nanoTime();
-     when(logs.selectBatchIds(ids)).thenAnswer(call -> System.nanoTime() - started >= Duration.ofSeconds(13).toNanos()
+     when(logs.selectPublicationAuditStates(ids)).thenAnswer(call -> System.nanoTime() - started >= Duration.ofSeconds(13).toNanos()
              ? List.of(passed, passed)
              : List.of(passed, pending));
 
      assertTimeoutPreemptively(Duration.ofSeconds(20), () -> checks.media(9, 1, List.of(first, second)));
      verify(reservations).reserveAuditLogs(any());
-     verify(logs, atLeast(2)).selectBatchIds(ids);
+     verify(logs, atLeast(2)).selectPublicationAuditStates(ids);
  }
 
 }

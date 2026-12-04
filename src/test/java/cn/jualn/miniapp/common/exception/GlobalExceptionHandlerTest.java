@@ -89,6 +89,20 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void articleSafetyProblemSeparatesMachineReasonFromEnglishDetail() throws Exception {
+        MDC.put("traceId", "trace-article-safety");
+        mvc.perform(get("/test/article-safety"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("/problems/content-safety-check-unavailable"))
+                .andExpect(jsonPath("$.status").value(503))
+                .andExpect(jsonPath("$.safetyCheckReason").value("image-acceptance-pending"))
+                .andExpect(jsonPath("$.detail").value("The image safety check timed out. Images without a recorded WeChat acknowledgement: 2."))
+                .andExpect(jsonPath("$.traceId").value("trace-article-safety"))
+                .andExpect(jsonPath("$", not(hasKey("code"))));
+    }
+
+    @Test
     void unexpectedFailureIsSanitized() throws Exception {
         mvc.perform(get("/test/failure"))
                 .andExpect(status().isInternalServerError())
@@ -161,6 +175,12 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/failure")
         void failure() {
             throw new IllegalStateException("internal database topology");
+        }
+
+        @GetMapping("/test/article-safety")
+        void articleSafety() {
+            throw ContractProblemException.articleSafetyUnavailable("image-acceptance-pending",
+                    "The image safety check timed out. Images without a recorded WeChat acknowledgement: 2.");
         }
 
         @GetMapping("/test/external-unavailable")

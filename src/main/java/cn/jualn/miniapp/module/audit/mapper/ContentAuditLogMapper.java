@@ -8,6 +8,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public interface ContentAuditLogMapper extends BaseMapper<ContentAuditLog> {
+    List<ContentAuditLog> selectPublicationAuditStates(@Param("ids") List<Long> ids);
+
     List<AdminReviewRow> selectAdminReviewPage(
             @Param("keyword") String keyword,
             @Param("keywordId") Long keywordId,
