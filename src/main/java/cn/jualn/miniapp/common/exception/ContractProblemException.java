@@ -28,6 +28,15 @@ public final class ContractProblemException extends RuntimeException {
         return problem;
     }
 
+    private String safetyCheckReason;
+
+    public static ContractProblemException articleSafetyUnavailable(String safetyCheckReason, String detail) {
+        var problem = new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE,
+                "/problems/content-safety-check-unavailable", detail);
+        problem.safetyCheckReason = java.util.Objects.requireNonNull(safetyCheckReason);
+        return problem;
+    }
+
     private String restriction;
 
     public static ContractProblemException accountContentRestricted(String restriction) {

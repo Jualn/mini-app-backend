@@ -55,6 +55,9 @@ public class GlobalExceptionHandler {
         ResponseEntity<ProblemDetail> response = problem(exception.getStatus(), exception.getType(),
                 exception.getStatus().getReasonPhrase(), exception.getMessage());
         if (exception.getCode() != null) response.getBody().setProperty("code", exception.getCode());
+        if (exception.getSafetyCheckReason() != null) {
+            response.getBody().setProperty("safetyCheckReason", exception.getSafetyCheckReason());
+        }
         if (exception.getRestriction() != null)
             response.getBody().setProperty("restriction", exception.getRestriction());
         if (!exception.getErrors().isEmpty()) response.getBody().setProperty("errors", exception.getErrors());

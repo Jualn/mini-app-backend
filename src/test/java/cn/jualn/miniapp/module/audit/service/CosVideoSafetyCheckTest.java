@@ -34,18 +34,24 @@ class CosVideoSafetyCheckTest {
         String initial=safety.policyKey(); policy.setPolicyRevision("2"); assertNotEquals(initial,safety.policyKey());
         initial=safety.policyKey(); policy.setSnapshotIntervalSeconds(2); assertNotEquals(initial,safety.policyKey());
         for (var entry : java.util.Map.of(
-                "PENDING", "视频审核尚在处理，请等待审核完成后再提交。",
-                "SUBMITTING", "视频审核尚在处理，请等待审核完成后再提交。",
-                "RUNNING", "视频审核尚在处理，请等待审核完成后再提交。",
-                "UNKNOWN", "暂时无法确认视频审核结果，请联系管理员查看审核任务。",
-                "FAILED", "视频审核执行失败，请联系管理员查看审核任务。",
-                "REVIEW", "视频审核返回需复核，暂时无法确认通过。").entrySet()) {
+                "PENDING", "The video safety review is still pending. Submit again after the review is complete.",
+                "SUBMITTING", "The video safety review is still pending. Submit again after the review is complete.",
+                "RUNNING", "The video safety review is still pending. Submit again after the review is complete.",
+                "UNKNOWN", "The video safety review outcome is unknown. Contact support to check the review task.",
+                "FAILED", "The video safety review failed. Contact support to check the review task.",
+                "REVIEW", "The video safety decision requires review. A passing decision is not available yet.").entrySet()) {
             var row = new MediaVideoAudit();
             row.setState(entry.getKey());
             doReturn(row).when(writer).reserve(any());
             var problem = assertThrows(ContractProblemException.class, () -> safety.requirePassed(video(), 9));
             assertEquals(503, problem.getStatus().value());
             assertEquals("/problems/content-safety-check-unavailable", problem.getType());
+            String reason = switch (entry.getKey()) {
+                case "PENDING", "SUBMITTING", "RUNNING" -> "video-review-pending";
+                case "REVIEW" -> "video-review-required";
+                default -> "video-review-unavailable";
+            };
+            assertEquals(reason, problem.getSafetyCheckReason());
             assertEquals(entry.getValue(), problem.getMessage());
         }
         var rejected=new MediaVideoAudit(); rejected.setState("REJECT"); doReturn(rejected).when(writer).reserve(any());

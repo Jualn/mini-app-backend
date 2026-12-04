@@ -2,6 +2,7 @@ package cn.jualn.miniapp.module.audit.service;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.article.service.ArticleSafetyChecks;
+import cn.jualn.miniapp.module.article.service.ArticleSafetyChecks.Reason;
 import cn.jualn.miniapp.module.audit.entity.MediaVideoAudit;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import cn.jualn.miniapp.third.cos.config.*;
@@ -25,27 +26,27 @@ public class CosVideoSafetyCheckService implements VideoSafetyChecks {
     @Override public void requirePassed(MediaAttachmentBO attachment,long operatorId) {
         if(!Boolean.TRUE.equals(attachment.getVerified()) || !"VIDEO".equals(attachment.getKind())
                 || attachment.getId()==null || attachment.getId()<=0 || attachment.getSizeBytes()==null || attachment.getSizeBytes()<=0
-                || attachment.getObjectKey()==null || attachment.getObjectKey().isBlank()) throw ArticleSafetyChecks.unavailable("视频附件尚未通过基础核验，请检查文件并重新上传。");
+                || attachment.getObjectKey()==null || attachment.getObjectKey().isBlank()) throw ArticleSafetyChecks.unavailable(Reason.VIDEO_NOT_VERIFIED, "The video has not passed attachment verification. Check the file and upload it again.");
         // Basic technical verification permits playback without optional deep inspection or moderation.
         if(!policy.isEnabled()) return;
         if(attachment.getDurationSeconds()==null || !Double.isFinite(attachment.getDurationSeconds())
-                || attachment.getDurationSeconds()<=0) throw ArticleSafetyChecks.unavailable("视频缺少可用的时长信息，暂时无法发起安全审核。");
-        if(attachment.getDurationSeconds()>10000d*policy.getSnapshotIntervalSeconds()) throw ArticleSafetyChecks.unavailable("视频时长超出当前审核范围，请缩短视频后再上传。");
+                || attachment.getDurationSeconds()<=0) throw ArticleSafetyChecks.unavailable(Reason.VIDEO_METADATA_UNAVAILABLE, "The video duration could not be determined. A duration is required before safety review can start.");
+        if(attachment.getDurationSeconds()>10000d*policy.getSnapshotIntervalSeconds()) throw ArticleSafetyChecks.unavailable(Reason.VIDEO_DURATION_EXCEEDED, "The video exceeds the duration covered by the current safety review policy.");
         var row=ensure(attachment.getId(),attachment.getObjectKey(),attachment.getSizeBytes(),operatorId);
         switch (row.getState() == null ? "" : row.getState()) {
             case "PASS" -> { return; }
-            case "REJECT" -> throw ContractProblemException.conflict("content-rejected", "视频未通过内容安全审核，请更换视频后再提交。");
-            case "PENDING", "SUBMITTING", "RUNNING" -> throw ArticleSafetyChecks.unavailable("视频审核尚在处理，请等待审核完成后再提交。");
-            case "REVIEW" -> throw ArticleSafetyChecks.unavailable("视频审核返回需复核，暂时无法确认通过。");
-            case "FAILED" -> throw ArticleSafetyChecks.unavailable("视频审核执行失败，请联系管理员查看审核任务。");
-            default -> throw ArticleSafetyChecks.unavailable("暂时无法确认视频审核结果，请联系管理员查看审核任务。");
+            case "REJECT" -> throw ContractProblemException.conflict("content-rejected", "The video did not pass the safety review. Replace it before submitting again.");
+            case "PENDING", "SUBMITTING", "RUNNING" -> throw ArticleSafetyChecks.unavailable(Reason.VIDEO_REVIEW_PENDING, "The video safety review is still pending. Submit again after the review is complete.");
+            case "REVIEW" -> throw ArticleSafetyChecks.unavailable(Reason.VIDEO_REVIEW_REQUIRED, "The video safety decision requires review. A passing decision is not available yet.");
+            case "FAILED" -> throw ArticleSafetyChecks.unavailable(Reason.VIDEO_REVIEW_UNAVAILABLE, "The video safety review failed. Contact support to check the review task.");
+            default -> throw ArticleSafetyChecks.unavailable(Reason.VIDEO_REVIEW_UNAVAILABLE, "The video safety review outcome is unknown. Contact support to check the review task.");
         }
     }
     private MediaVideoAudit ensure(long attachmentId,String objectKey,long sizeBytes,long operatorId) {
-        if (!policy.isPolicyConfigured()) throw ArticleSafetyChecks.unavailable("视频审核服务尚未就绪，请联系管理员核对审核配置。");
+        if (!policy.isPolicyConfigured()) throw ArticleSafetyChecks.unavailable(Reason.VIDEO_REVIEW_UNAVAILABLE, "The video safety service is not ready. Contact support.");
         if (attachmentId <= 0 || operatorId <= 0 || sizeBytes <= 0 || objectKey == null
                 || !objectKey.matches("article/retained/[0-9]+/[A-Za-z0-9-]+")) {
-            throw ArticleSafetyChecks.unavailable("视频附件尚未通过基础核验，请检查文件并重新上传。");
+            throw ArticleSafetyChecks.unavailable(Reason.VIDEO_NOT_VERIFIED, "The video has not passed attachment verification. Check the file and upload it again.");
         }
         var row=new MediaVideoAudit(); row.setAttachmentId(attachmentId); row.setObjectKey(objectKey); row.setSizeBytes(sizeBytes);
         row.setBucket(cos.getBucket()); row.setRegion(cos.getRegion()); row.setBizType(policy.getBizType());
@@ -54,7 +55,7 @@ public class CosVideoSafetyCheckService implements VideoSafetyChecks {
         try {
             return writer.reserve(row);
         } catch (DataAccessException failure) {
-            var problem = ArticleSafetyChecks.unavailable("暂时无法创建或读取视频审核任务，请联系管理员。");
+            var problem = ArticleSafetyChecks.unavailable(Reason.VIDEO_REVIEW_UNAVAILABLE, "The video safety review task could not be created or retrieved. Contact support.");
             problem.initCause(failure);
             throw problem;
         }

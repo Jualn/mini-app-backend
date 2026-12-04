@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.audit.service;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -7,11 +8,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class ArticleImageAuditTimeoutDetailTest {
     @Test
     void distinguishesMissingAcceptanceFromWaitingForAResult() {
-        assertEquals("图片审核等待超时：还有 3 张图片尚无微信受理记录，请稍后重试。",
-                ArticleSafetyCheckService.imageTimeoutDetail(3, 3));
-        assertEquals("图片审核等待超时：微信已受理，仍有 2 张图片未返回通过结果，请稍后再提交。",
-                ArticleSafetyCheckService.imageTimeoutDetail(2, 0));
-        assertEquals("图片审核等待超时：还有 3 张图片待通过，其中 1 张尚无微信受理记录。请稍后再提交。",
-                ArticleSafetyCheckService.imageTimeoutDetail(3, 1));
+        assertProblem("image-acceptance-pending",
+                "The image safety check timed out. Images without a recorded WeChat acknowledgement: 3.",
+                ArticleSafetyCheckService.imageTimeoutProblem(3, 3));
+        assertProblem("image-result-pending",
+                "The image safety check timed out. Images acknowledged by WeChat and still awaiting a passing decision: 2.",
+                ArticleSafetyCheckService.imageTimeoutProblem(2, 0));
+        assertProblem("image-acceptance-pending",
+                "The image safety check timed out. Images still awaiting a passing decision: 3. Of these, images without a recorded WeChat acknowledgement: 1.",
+                ArticleSafetyCheckService.imageTimeoutProblem(3, 1));
+    }
+
+    private void assertProblem(String reason, String detail, ContractProblemException problem) {
+        assertEquals(503, problem.getStatus().value());
+        assertEquals("/problems/content-safety-check-unavailable", problem.getType());
+        assertEquals(reason, problem.getSafetyCheckReason());
+        assertEquals(detail, problem.getMessage());
     }
 }

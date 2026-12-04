@@ -61,21 +61,22 @@ class ArticleSafetyCheckTest {
  }
  @Test void missingIdentityAndTextProviderFailureHaveDistinctPublicDetails() {
      when(users.getMiniOpenid(9L)).thenThrow(new BusinessException(ResultCode.USER_NOT_FOUND));
-     assertUnavailableDetail("当前账号缺少小程序身份，无法发起微信文字审核。请确认已绑定并登录过小程序。", () -> checks.text(9, "synthetic text"));
+     assertUnavailableDetail("text-identity-required", "A linked WeChat Mini Program identity is required for text safety checks. Check the account binding and try again.", () -> checks.text(9, "synthetic text"));
      verifyNoInteractions(wx);
 
      doReturn("synthetic-openid").when(users).getMiniOpenid(9L);
      when(wx.msgSecCheck(any())).thenThrow(
              new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", "40001", "synthetic provider diagnostics"));
-     assertUnavailableDetail("微信文字审核请求失败，请稍后重试；持续失败时请联系管理员。", () -> checks.text(9, "synthetic text"));
+     assertUnavailableDetail("text-provider-unavailable", "The WeChat text safety request failed. Try again later or contact support if the problem persists.", () -> checks.text(9, "synthetic text"));
      doReturn(decision("review")).when(wx).msgSecCheck(any());
-     assertUnavailableDetail("微信文字审核返回需复核，暂时无法确认通过。请检查待审核文字后再提交。", () -> checks.text(9, "synthetic text"));
+     assertUnavailableDetail("text-review-required", "The WeChat text safety decision requires review. Check the submitted text before trying again.", () -> checks.text(9, "synthetic text"));
  }
 
- private void assertUnavailableDetail(String expected, org.junit.jupiter.api.function.Executable action) {
+ private void assertUnavailableDetail(String reason, String expected, org.junit.jupiter.api.function.Executable action) {
      var problem = assertThrows(ContractProblemException.class, action);
      assertEquals(503, problem.getStatus().value());
      assertEquals("/problems/content-safety-check-unavailable", problem.getType());
+     assertEquals(reason, problem.getSafetyCheckReason());
      assertEquals(expected, problem.getMessage());
  }
 
@@ -95,16 +96,16 @@ class ArticleSafetyCheckTest {
  @Test void imageAuditRequiresVerifiedMediaAndMatchingPassedAudit() {
   var image=MediaAttachmentBO.builder().kind("IMAGE").verified(true).objectKey("article/retained/image").build();
   var unverified=MediaAttachmentBO.builder().kind("IMAGE").verified(false).objectKey("article/retained/image").build();
-  assertUnavailableDetail("有图片尚未完成附件核验，请检查附件状态或重新上传对应图片。", () -> checks.media(9,1,List.of(unverified)));
+  assertUnavailableDetail("image-not-verified", "One or more images have not passed attachment verification. Check their upload status.", () -> checks.media(9,1,List.of(unverified)));
   verifyNoInteractions(reservations);
 
-  assertUnavailableDetail("图片审核任务创建失败，请稍后重试；持续失败时请联系管理员。", () -> checks.media(9,1,List.of(image)));
+  assertUnavailableDetail("image-submission-unavailable", "The image safety checks could not be registered. Try again later or contact support if the problem persists.", () -> checks.media(9,1,List.of(image)));
   verify(reservations).reserveAuditLogs(any());
   when(reservations.reserveAuditLogs(any())).thenReturn(AuditReserveResultBO.builder()
       .mediaItems(List.of(AuditReserveResultBO.MediaItem.builder().auditLogId(17L).build())).build());
   when(logs.selectPublicationAuditStates(List.of(17L))).thenReturn(List.of(ContentAuditLog.builder().targetId(2L)
       .targetType(AuditScene.ARTICLE.getCode()).finalResult(AuditStatus.PASS.getCode()).build()));
-  assertUnavailableDetail("图片审核记录缺失或与本次发布不匹配，请联系管理员按请求编号排查。", () -> checks.media(9,1,List.of(image)));
+  assertUnavailableDetail("image-status-unavailable", "The image safety records are missing or do not match this publication request. Contact support with the request reference.", () -> checks.media(9,1,List.of(image)));
   when(logs.selectPublicationAuditStates(List.of(17L))).thenReturn(List.of(ContentAuditLog.builder().targetId(1L)
       .targetType(AuditScene.ARTICLE.getCode()).finalResult(AuditStatus.PASS.getCode()).build()));
   assertDoesNotThrow(()->checks.media(9,1,List.of(image)));
