@@ -3,6 +3,7 @@ package cn.jualn.miniapp.module.auth;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.auth.service.MobileWebInvitations;
 import cn.jualn.miniapp.module.person.service.roster.PartyRosterService;
+import cn.jualn.miniapp.module.person.service.qualification.MentorManagementService;
 import cn.jualn.miniapp.module.user.dto.inner.UserInfoDTO;
 import cn.jualn.miniapp.module.user.service.UserAccountService;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
@@ -25,10 +26,12 @@ class MobileWebInvitationsTest {
     private static final String PERSON = "person-id";
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final PartyRosterService roster = mock(PartyRosterService.class);
+    private final MentorManagementService mentors = mock(MentorManagementService.class);
     private final UserWechatIdentityService identities = mock(UserWechatIdentityService.class);
     private final UserAccountService accounts = mock(UserAccountService.class);
-    private final MobileWebInvitations service = new MobileWebInvitations(jdbc, roster, identities, accounts);
+    private final MobileWebInvitations service = new MobileWebInvitations(jdbc, roster, mentors, identities, accounts);
     private final AtomicReference<Long> claimedId = new AtomicReference<>();
+    private String purpose = "PARTY_WEB";
 
     @BeforeEach
     void configure() {
@@ -39,6 +42,7 @@ class MobileWebInvitationsTest {
                     var row = mock(ResultSet.class);
                     when(row.getString("person_id")).thenReturn(PERSON);
                     when(row.getObject("user_id", Long.class)).thenReturn(claimedId.get());
+                    when(row.getString("purpose")).thenReturn(purpose);
                     RowMapper<?> mapper = invocation.getArgument(1);
                     return List.of(mapper.mapRow(row, 0));
                 });
@@ -79,6 +83,28 @@ class MobileWebInvitationsTest {
         claimedId.set(42L);
         assertThrows(ContractProblemException.class, () -> service.enroll(CODE, "姓名", "001"));
         assertEquals(42L, service.bind(CODE, "wechat-openid").getId());
+        verify(identities, never()).createMobileAccount();
+    }
+
+    @Test
+    void bindingOnlyInvitationRejectsWebAccessAndReusesTheExistingUser() {
+        purpose = "BIND_ONLY";
+        claimedId.set(42L);
+        assertThrows(ContractProblemException.class, () -> service.enroll(CODE, "姓名", "001"));
+        verify(roster, never()).invitedAccount(anyString(), any());
+        assertEquals(42L, service.bind(CODE, "wechat-openid").getId());
+        verify(roster).requireInvitedAccount(PERSON, 42L);
+        verify(identities, never()).createMobileAccount();
+    }
+
+    @Test
+    void mentorUsesTheInvitedAdminConfirmedAccountWithoutAStudentNumber() {
+        purpose = "MENTOR_WEB";
+        claimedId.set(42L);
+        when(mentors.matchesInvitedAccount(PERSON, 42L, "导师姓名")).thenReturn(true);
+        assertThrows(ContractProblemException.class, () -> service.enroll(CODE, "另一个姓名", null));
+        assertEquals(42L, service.enroll(CODE, "导师姓名", null).getId());
+        verify(roster).requireInvitedAccount(PERSON, 42L);
         verify(identities, never()).createMobileAccount();
     }
 }

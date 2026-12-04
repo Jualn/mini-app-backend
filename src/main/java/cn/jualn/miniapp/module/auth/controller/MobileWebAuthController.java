@@ -28,7 +28,7 @@ public class MobileWebAuthController {
     private final WxClient wechat;
 
     public record Enroll(@NotBlank @Size(max = 100) String realName,
-                         @NotBlank @Size(max = 100) String studentNumber,
+                         @Size(max = 100) String studentNumber,
                          @NotBlank @Pattern(regexp = "[A-Za-z0-9_-]{24,64}") String invitationCode) {}
     public record Bind(@NotBlank @Size(max = 256) String code,
                        @NotBlank @Pattern(regexp = "[A-Za-z0-9_-]{24,64}") String invitationCode) {}
