@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.article;
 import cn.jualn.miniapp.common.exception.*;
+import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.article.service.ArticleSafetyChecks;
 import cn.jualn.miniapp.module.audit.bo.AuditReserveResultBO;
 import cn.jualn.miniapp.module.audit.entity.ContentAuditLog;
@@ -58,6 +59,26 @@ class ArticleSafetyCheckTest {
   when(wx.msgSecCheck(any())).thenThrow(new ExternalServiceException(cn.jualn.miniapp.common.result.ResultCode.EXTERNAL_SERVICE_ERROR,"wechat","synthetic lost response"));
   assertEquals(503,assertThrows(ContractProblemException.class,()->checks.text(9,"正文")).getStatus().value());
  }
+ @Test void missingIdentityAndTextProviderFailureHaveDistinctPublicDetails() {
+     when(users.getMiniOpenid(9L)).thenThrow(new BusinessException(ResultCode.USER_NOT_FOUND));
+     assertUnavailableDetail("当前账号缺少小程序身份，无法发起微信文字审核。请确认已绑定并登录过小程序。", () -> checks.text(9, "synthetic text"));
+     verifyNoInteractions(wx);
+
+     doReturn("synthetic-openid").when(users).getMiniOpenid(9L);
+     when(wx.msgSecCheck(any())).thenThrow(
+             new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", "40001", "synthetic provider diagnostics"));
+     assertUnavailableDetail("微信文字审核请求失败，请稍后重试；持续失败时请联系管理员。", () -> checks.text(9, "synthetic text"));
+     doReturn(decision("review")).when(wx).msgSecCheck(any());
+     assertUnavailableDetail("微信文字审核返回需复核，暂时无法确认通过。请检查待审核文字后再提交。", () -> checks.text(9, "synthetic text"));
+ }
+
+ private void assertUnavailableDetail(String expected, org.junit.jupiter.api.function.Executable action) {
+     var problem = assertThrows(ContractProblemException.class, action);
+     assertEquals(503, problem.getStatus().value());
+     assertEquals("/problems/content-safety-check-unavailable", problem.getType());
+     assertEquals(expected, problem.getMessage());
+ }
+
  @Test void boundedTextChecksPreserveAllUnicodeCodePoints() {
   when(users.getMiniOpenid(9L)).thenReturn("synthetic-openid"); when(wx.msgSecCheck(any())).thenReturn(decision("pass"));
   String content="😀".repeat(2005); checks.text(9,content);
@@ -74,16 +95,16 @@ class ArticleSafetyCheckTest {
  @Test void imageAuditRequiresVerifiedMediaAndMatchingPassedAudit() {
   var image=MediaAttachmentBO.builder().kind("IMAGE").verified(true).objectKey("article/retained/image").build();
   var unverified=MediaAttachmentBO.builder().kind("IMAGE").verified(false).objectKey("article/retained/image").build();
-  assertEquals(503,assertThrows(ContractProblemException.class,()->checks.media(9,1,List.of(unverified))).getStatus().value());
+  assertUnavailableDetail("有图片尚未完成附件核验，请检查附件状态或重新上传对应图片。", () -> checks.media(9,1,List.of(unverified)));
   verifyNoInteractions(reservations);
 
-  assertEquals(503,assertThrows(ContractProblemException.class,()->checks.media(9,1,List.of(image))).getStatus().value());
+  assertUnavailableDetail("图片审核任务创建失败，请稍后重试；持续失败时请联系管理员。", () -> checks.media(9,1,List.of(image)));
   verify(reservations).reserveAuditLogs(any());
   when(reservations.reserveAuditLogs(any())).thenReturn(AuditReserveResultBO.builder()
       .mediaItems(List.of(AuditReserveResultBO.MediaItem.builder().auditLogId(17L).build())).build());
   when(logs.selectPublicationAuditStates(List.of(17L))).thenReturn(List.of(ContentAuditLog.builder().targetId(2L)
       .targetType(AuditScene.ARTICLE.getCode()).finalResult(AuditStatus.PASS.getCode()).build()));
-  assertEquals(503,assertThrows(ContractProblemException.class,()->checks.media(9,1,List.of(image))).getStatus().value());
+  assertUnavailableDetail("图片审核记录缺失或与本次发布不匹配，请联系管理员按请求编号排查。", () -> checks.media(9,1,List.of(image)));
   when(logs.selectPublicationAuditStates(List.of(17L))).thenReturn(List.of(ContentAuditLog.builder().targetId(1L)
       .targetType(AuditScene.ARTICLE.getCode()).finalResult(AuditStatus.PASS.getCode()).build()));
   assertDoesNotThrow(()->checks.media(9,1,List.of(image)));

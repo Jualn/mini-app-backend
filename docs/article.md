@@ -21,6 +21,8 @@
 
 图片审核每 250ms 批量查询已提交的审核行，每轮刷新 MyBatis 会话缓存，最多等待 40 秒。到期保留原 503 响应，日志 `Article image audit wait timed out` 关联请求 traceId 与作业 operationId，记录文章 ID、图片总数、未通过数及其中尚无微信受理标识的数量。可先用 operationId 查询 `audit.media.submit` 作业，再按审核记录核对迟到回调。管理端的发布和已发布文章保存请求等待 55 秒。
 
+内容安全 503 的响应类型保持 `content-safety-check-unavailable`，`detail` 按文字身份与微信结果、图片审核登记与等待、视频核验或任务状态区分。图片等待到期时给出未通过和未获得微信受理标识的数量。业务日志通过 traceId 定位，不返回供应商原始响应或凭据。
+
 ## 状态、并发与读取
 
 正文保存在版本化 JSON 文档中；ArticleBodyCodec 校验封闭节点、属性、code point 长度、HTTPS 链接、资源种类和集合上限，顺序派生 plainText，不能把 HTML 或编辑器私有 JSON 当正文。媒体 caption 进入阅读文本，alt 和链接只进入安全检查输入。

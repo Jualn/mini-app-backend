@@ -14,7 +14,11 @@ public interface ArticleSafetyChecks {
     void media(long authenticatedAccountId, long articleId, List<MediaAttachmentBO> attachments);
 
     static ContractProblemException unavailable() {
+        return unavailable("Content safety checks are unavailable; no content was published");
+    }
+
+    static ContractProblemException unavailable(String detail) {
         return new ContractProblemException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
-                "/problems/content-safety-check-unavailable", "Content safety checks are unavailable; no content was published");
+                "/problems/content-safety-check-unavailable", detail);
     }
 }
