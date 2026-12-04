@@ -41,9 +41,6 @@ public class ArticleSafetyCheckService implements ArticleSafetyChecks {
     private final ContentAuditLogMapper logs;
     private final VideoSafetyChecks videoSafety;
 
-    @Value("${app.article.wechat-image-audit-enabled:false}")
-    private boolean wechatImageAuditEnabled;
-
     @Override
     @Transactional(propagation = Propagation.NEVER)
     public void text(long authenticatedAccountId, String content) {
