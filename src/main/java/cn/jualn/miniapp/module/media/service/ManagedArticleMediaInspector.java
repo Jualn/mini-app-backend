@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.media.service;
 
+import cn.jualn.miniapp.common.document.DocumentInspector;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.article.service.ArticleBodyCodec;
 import cn.jualn.miniapp.third.cos.service.CosService;
@@ -57,14 +58,15 @@ public class ManagedArticleMediaInspector {
         }
     }
 
-    public String documentText(String key, String contentType, long expectedSize) {
+    public DocumentInspector.Result documentContent(String key, String contentType, long expectedSize,
+                                                    DocumentInspector.Budget budget) {
         Path file = null;
         try {
             file = Files.createTempFile("jualn-article-document-", ".document");
             cos.downloadObject(key, file, 10485760L);
             if (Files.size(file) != expectedSize)
                 ArticleBodyCodec.invalid("#/attachmentIds", "Document integrity changed");
-            return documents.extract(file, contentType);
+            return documents.inspect(file, contentType, budget);
         } catch (IOException e) {
             throw unavailable(e);
         } finally {

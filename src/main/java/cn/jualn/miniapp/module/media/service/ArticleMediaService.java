@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.media.service;
 
+import cn.jualn.miniapp.common.document.DocumentInspector;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.ExternalServiceException;
@@ -180,13 +181,15 @@ public class ArticleMediaService {
 
     public String publicationDocumentText(List<MediaAttachmentBO> files) {
         var text = new StringBuilder();
+        var budget = new DocumentInspector.Budget();
         for (var file : files) {
-            String extracted = inspector.documentText(file.getObjectKey(), file.getContentType(), file.getSizeBytes());
-            if (extracted.isBlank()) {
+            var content = inspector.documentContent(file.getObjectKey(), file.getContentType(), file.getSizeBytes(), budget);
+            if (content.text().isBlank()) {
                 log.info("Article document text extraction outcome=NO_EXTRACTABLE_TEXT attachmentId={} contentType={}",
                         file.getId(), file.getContentType());
             }
-            text.append(file.getOriginalName()).append('\n').append(extracted).append('\n');
+            text.append(file.getOriginalName()).append('\n').append(content.text()).append('\n');
+            for (String target : content.linkTargets()) text.append(target).append('\n');
             if (text.length() > 1000000)
                 ArticleBodyCodec.invalid("#/attachmentIds", "Document text exceeds publication inspection limits");
         }
