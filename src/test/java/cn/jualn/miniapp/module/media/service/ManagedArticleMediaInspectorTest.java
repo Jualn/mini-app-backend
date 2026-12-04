@@ -4,6 +4,7 @@ import cn.jualn.miniapp.third.cos.service.CosService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.awt.image.BufferedImage;
 import java.nio.file.*;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -46,4 +47,30 @@ class ManagedArticleMediaInspectorTest {
   org.springframework.test.util.ReflectionTestUtils.setField(inspector,"ffprobePath",Path.of("target/nonexistent-ffprobe").toAbsolutePath().toString());
   assertEquals(503,assertThrows(ContractProblemException.class,()->inspector.inspect("article/retained/9/b","VIDEO","video/mp4",header.length)).getStatus().value());
  }
+ @Test void documentCleanupFailureDoesNotReplaceTheIntegrityError() throws Exception {
+     var cos = mock(CosService.class);
+     var inspector = new ManagedArticleMediaInspector(cos, new ObjectMapper());
+     var retained = new AtomicReference<Path>();
+     doAnswer(call -> {
+         Path file = call.getArgument(1);
+         retained.set(file);
+         Files.delete(file);
+         Files.createDirectory(file);
+         Files.writeString(file.resolve("locked"), "synthetic cleanup blocker");
+         return null;
+     }).when(cos).downloadObject(anyString(), any(Path.class), anyLong());
+
+     try {
+         var failure = assertThrows(ContractProblemException.class,
+                 () -> inspector.documentContent("article/retained/9/scan", "application/pdf", -1, new cn.jualn.miniapp.common.document.DocumentInspector.Budget()));
+         assertEquals(400, failure.getStatus().value());
+         assertEquals("Document integrity changed", failure.getErrors().get(0).detail());
+     } finally {
+         if (retained.get() != null) {
+             Files.deleteIfExists(retained.get().resolve("locked"));
+             Files.deleteIfExists(retained.get());
+         }
+     }
+ }
+
 }

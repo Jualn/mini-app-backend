@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.media.service;
 
+import cn.jualn.miniapp.common.document.DocumentInspector;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.article.service.ArticleBodyCodec;
 import cn.jualn.miniapp.third.cos.service.CosService;
@@ -12,6 +13,7 @@ import java.util.concurrent.TimeUnit;
 import javax.imageio.ImageIO;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -19,6 +21,7 @@ import org.springframework.stereotype.Service;
 /**
  * Inspects server snapshots, never client-supplied dimensions or arbitrary remote URLs.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ManagedArticleMediaInspector {
@@ -55,25 +58,36 @@ public class ManagedArticleMediaInspector {
         }
     }
 
-    public String documentText(String key, String contentType, long expectedSize) {
+    public DocumentInspector.Result documentContent(String key, String contentType, long expectedSize,
+                                                    DocumentInspector.Budget budget) {
         Path file = null;
         try {
             file = Files.createTempFile("jualn-article-document-", ".document");
             cos.downloadObject(key, file, 10485760L);
             if (Files.size(file) != expectedSize)
                 ArticleBodyCodec.invalid("#/attachmentIds", "Document integrity changed");
-            String text = documents.extract(file, contentType);
-            if (text.isBlank())
-                throw ContractProblemException.conflict("publish-validation-failed", "Document has no safely extractable text under the current policy");
-            return text;
+            return documents.inspect(file, contentType, budget);
         } catch (IOException e) {
             throw unavailable(e);
         } finally {
-            if (file != null) try {
-                Files.deleteIfExists(file);
-            } catch (IOException e) {
-                throw unavailable(e);
+            deleteDocumentTempFile(file);
+        }
+    }
+
+    private void deleteDocumentTempFile(Path file) {
+        if (file == null) return;
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException | SecurityException failure) {
+            boolean retryOnExit = false;
+            try {
+                file.toFile().deleteOnExit();
+                retryOnExit = true;
+            } catch (SecurityException ignored) {
+                // The retained file name in the warning allows operators to clean up after shutdown.
             }
+            log.warn("Article document temporary file cleanup failed: temporaryFile={}, exceptionType={}, retryOnExit={}",
+                    file.getFileName(), failure.getClass().getSimpleName(), retryOnExit);
         }
     }
 

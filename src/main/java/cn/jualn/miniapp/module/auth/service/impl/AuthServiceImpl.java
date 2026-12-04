@@ -10,6 +10,7 @@ import cn.jualn.miniapp.module.user.dto.inner.UserInfoDTO;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -29,7 +30,7 @@ public class AuthServiceImpl implements AuthService {
     private final WxClient wxClient;
     private final UserWechatIdentityService userIdentities;
     private final UserAccountService userAccounts;
-    @org.springframework.beans.factory.annotation.Value("${app.mobile-web.binding-enabled:false}")
+    @Value("${app.mobile-web.binding-enabled:false}")
     private boolean requireBinding;
 
     /**

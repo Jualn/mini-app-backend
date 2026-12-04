@@ -1,21 +1,32 @@
 package cn.jualn.miniapp.module.media.service;
 
+import cn.jualn.miniapp.common.document.DocumentInspector;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.common.exception.ExternalServiceException;
+import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.article.service.*;
 import cn.jualn.miniapp.module.media.bo.*;
+import cn.jualn.miniapp.module.media.entity.MediaUploadRecord;
 import cn.jualn.miniapp.module.media.mapper.*;
 import cn.jualn.miniapp.module.media.converter.MediaConverter;
 import cn.jualn.miniapp.third.cos.service.CosService;
 import cn.jualn.miniapp.third.cos.dto.CosUploadCredentialDTO;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.*;
+import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ArticleMediaService {
@@ -50,7 +61,7 @@ public class ArticleMediaService {
             if (file == null || file.fileName() == null || ArticleBodyCodec.blank(file.fileName()) || ArticleBodyCodec.length(file.fileName()) > 255
                     || file.sizeBytes() < 1 || !("IMAGE".equals(file.kind()) ? Set.of("image/jpeg", "image/png", "image/webp").contains(file.contentType()) && file.sizeBytes() <= 10485760L
                     : "VIDEO".equals(file.kind()) ? "video/mp4".equals(file.contentType()) && file.sizeBytes() <= 209715200L
-                    : Set.of("PDF","WORD").contains(file.kind()) && ArticleDocumentInspector.type(file.kind(),file.fileName()).equals(file.contentType()) && file.sizeBytes()<=10485760L))
+                    : Set.of("PDF", "WORD").contains(file.kind()) && ArticleDocumentInspector.type(file.kind(), file.fileName()).equals(file.contentType()) && file.sizeBytes() <= 10485760L))
                 ArticleBodyCodec.invalid("#/files", "Invalid file declaration");
             keys.add("article/upload/" + operator + "/" + UUID.randomUUID() + switch (file.contentType()) {
                 case "image/jpeg" -> ".jpg";
@@ -66,10 +77,10 @@ public class ArticleMediaService {
         if (credential == null || credential.getTmpSecretId() == null || credential.getTmpSecretId().isBlank()
                 || credential.getTmpSecretKey() == null || credential.getTmpSecretKey().isBlank()
                 || credential.getSessionToken() == null || credential.getSessionToken().isBlank()
-                || credential.getExpiredTime() == null || credential.getExpiredTime() <= java.time.Instant.now().getEpochSecond()
+                || credential.getExpiredTime() == null || credential.getExpiredTime() <= Instant.now().getEpochSecond()
                 || !keys.equals(credential.getObjectKeys()))
-            throw new cn.jualn.miniapp.common.exception.ExternalServiceException(
-                    cn.jualn.miniapp.common.result.ResultCode.EXTERNAL_SERVICE_ERROR, "cos", "Article upload credentials are incomplete");
+            throw new ExternalServiceException(
+                    ResultCode.EXTERNAL_SERVICE_ERROR, "cos", "Article upload credentials are incomplete");
         writer.pending(keys, files, operator);
         return credential;
     }
@@ -81,14 +92,24 @@ public class ArticleMediaService {
     public Supplier<MediaAttachmentBO> prepareRegistration(String kind, String name, String url, long operator) {
         if (authorization.require(ArticleAuthorization.Capability.MEDIA) != operator)
             throw new IllegalStateException("Registration operator mismatch");
-        if (!Set.of("IMAGE", "VIDEO", "PDF", "WORD").contains(kind) || name == null || ArticleBodyCodec.blank(name) || ArticleBodyCodec.length(name) > 200)
+
+        if (!Set.of("IMAGE", "VIDEO", "PDF", "WORD").contains(kind)
+                || name == null
+                || ArticleBodyCodec.blank(name)
+                || ArticleBodyCodec.length(name) > 200)
             ArticleBodyCodec.invalid("#", "Invalid Article attachment");
+
         String source = cos.resolveManagedObjectKey(url);
-        if (source == null || !(source.startsWith("article/upload/" + operator + "/") || source.startsWith("article/retained/" + operator + "/")))
+
+        if (source == null || !(source.startsWith("article/upload/" + operator + "/")
+                || source.startsWith("article/retained/" + operator + "/")))
             ArticleBodyCodec.invalid("#/url", "Use this administrator's managed Article upload");
-        var upload = uploads.selectOne(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<cn.jualn.miniapp.module.media.entity.MediaUploadRecord>().eq(cn.jualn.miniapp.module.media.entity.MediaUploadRecord::getObjectKey, source));
+
+        var upload = uploads.selectOne(new LambdaQueryWrapper<MediaUploadRecord>().eq(MediaUploadRecord::getObjectKey, source));
+
         if (upload != null && !source.equals(upload.getObjectKey()))
             ArticleBodyCodec.invalid("#/url", "Object keys are case sensitive");
+
         if (upload != null && upload.getBoundAttachmentId() != null) {
             var existing = attachments.selectById(upload.getBoundAttachmentId());
             AttachmentRegistrationService.requireSame(existing, kind, name);
@@ -100,9 +121,14 @@ public class ArticleMediaService {
             };
         }
         ArticleMediaWriter.requirePending(upload, operator);
+
         if (!kind.equals(upload.getDeclaredKind()))
             ArticleBodyCodec.invalid("#/kind", "Attachment kind differs from upload declaration");
-        if(Set.of("PDF","WORD").contains(kind) && (!ArticleDocumentInspector.type(kind,name).equals(upload.getDeclaredContentType()) || !ArticleDocumentInspector.type(kind,source).equals(upload.getDeclaredContentType()))) ArticleBodyCodec.invalid("#/name","Document extension must match the declared format");
+
+        if (Set.of("PDF", "WORD").contains(kind) && (!ArticleDocumentInspector.type(kind, name).equals(upload.getDeclaredContentType())
+                || !ArticleDocumentInspector.type(kind, source).equals(upload.getDeclaredContentType())))
+            ArticleBodyCodec.invalid("#/name", "Document extension must match the declared format");
+
         String snapshot = "article/retained/" + operator + "/" + UUID.randomUUID();
         // Persist cleanup responsibility before the remote copy; no lost response creates an untracked object.
         lifecycle.recordPending(operator, TargetType.ARTICLE, List.of(snapshot), LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).plusDays(1));
@@ -116,12 +142,18 @@ public class ArticleMediaService {
         var values = attachments.selectBatchIds(references.keySet());
         if (values.size() != references.size()) invalidReference();
         for (var value : values) {
-            if (Boolean.TRUE.equals(value.getDeleted()) || "CANDIDATE".equals(value.getRetention()) && (value.getExpiresAt()==null || !value.getExpiresAt().isAfter(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")))) || !Boolean.TRUE.equals(value.getRegistered()) || !Boolean.TRUE.equals(value.getVerified())
-                    || value.getObjectKey() == null || !value.getObjectKey().startsWith("article/retained/") || !references.get(value.getId()).equals(value.getKind())
-                    || value.getSizeBytes() == null || value.getSizeBytes() <= 0
+            if (Boolean.TRUE.equals(value.getDeleted()) || "CANDIDATE".equals(value.getRetention()) && (value.getExpiresAt() == null
+                    || !value.getExpiresAt().isAfter(LocalDateTime.now(ZoneId.of("Asia/Shanghai"))))
+                    || !Boolean.TRUE.equals(value.getRegistered())
+                    || !Boolean.TRUE.equals(value.getVerified())
+                    || value.getObjectKey() == null
+                    || !value.getObjectKey().startsWith("article/retained/")
+                    || !references.get(value.getId()).equals(value.getKind())
+                    || value.getSizeBytes() == null
+                    || value.getSizeBytes() <= 0
                     || !("IMAGE".equals(value.getKind()) ? Set.of("image/jpeg", "image/png", "image/webp").contains(value.getContentType()) && value.getSizeBytes() <= 10485760L
                     && value.getWidth() != null && value.getWidth() > 0 && value.getHeight() != null && value.getHeight() > 0
-                    : Set.of("PDF","WORD").contains(value.getKind()) ? ArticleDocumentInspector.type(value.getKind(),value.getOriginalName()).equals(value.getContentType()) && value.getSizeBytes()<=10485760L
+                    : Set.of("PDF", "WORD").contains(value.getKind()) ? ArticleDocumentInspector.type(value.getKind(), value.getOriginalName()).equals(value.getContentType()) && value.getSizeBytes() <= 10485760L
                     : "VIDEO".equals(value.getKind()) && "video/mp4".equals(value.getContentType()) && value.getSizeBytes() <= 209715200L
                     && ((value.getWidth() == null && value.getHeight() == null && value.getDurationSeconds() == null)
                     || (value.getWidth() != null && value.getWidth() > 0 && value.getHeight() != null && value.getHeight() > 0
@@ -134,25 +166,36 @@ public class ArticleMediaService {
     }
 
     public List<MediaAttachmentBO> requireDocuments(List<Long> ids) {
-        var refs=new LinkedHashMap<Long,String>();
-        if(ids.isEmpty()) return List.of();
-        var rows=attachments.selectBatchIds(ids);
-        if(rows.size()!=ids.size()) invalidReference();
-        for(var row:rows) {
-            if(!"PDF".equals(row.getKind()) && !"WORD".equals(row.getKind())) invalidReference();
-            refs.put(row.getId(),row.getKind());
+        var refs = new LinkedHashMap<Long, String>();
+        if (ids.isEmpty()) return List.of();
+        var rows = attachments.selectBatchIds(ids);
+        if (rows.size() != ids.size()) invalidReference();
+        for (var row : rows) {
+            if (!"PDF".equals(row.getKind()) && !"WORD".equals(row.getKind())) invalidReference();
+            refs.put(row.getId(), row.getKind());
         }
-        var values=requireAttachments(refs).stream().collect(java.util.stream.Collectors.toMap(MediaAttachmentBO::getId,java.util.function.Function.identity()));
+        var values = requireAttachments(refs).stream().collect(
+                Collectors.toMap(MediaAttachmentBO::getId, Function.identity()));
         return ids.stream().map(values::get).toList();
     }
+
     public String publicationDocumentText(List<MediaAttachmentBO> files) {
-        var text=new StringBuilder();
-        for(var file:files) {
-            text.append(file.getOriginalName()).append('\n').append(inspector.documentText(file.getObjectKey(),file.getContentType(),file.getSizeBytes())).append('\n');
-            if(text.length()>1000000) ArticleBodyCodec.invalid("#/attachmentIds","Document text exceeds publication inspection limits");
+        var text = new StringBuilder();
+        var budget = new DocumentInspector.Budget();
+        for (var file : files) {
+            var content = inspector.documentContent(file.getObjectKey(), file.getContentType(), file.getSizeBytes(), budget);
+            if (content.text().isBlank()) {
+                log.info("Article document text extraction outcome=NO_EXTRACTABLE_TEXT attachmentId={} contentType={}",
+                        file.getId(), file.getContentType());
+            }
+            text.append(file.getOriginalName()).append('\n').append(content.text()).append('\n');
+            for (String target : content.linkTargets()) text.append(target).append('\n');
+            if (text.length() > 1000000)
+                ArticleBodyCodec.invalid("#/attachmentIds", "Document text exceeds publication inspection limits");
         }
         return text.toString();
     }
+
     private void invalidReference() {
         throw ContractProblemException.validation(new ContractProblemException.Violation("body", "#/body", "INVALID_REFERENCE", "Use registered and verified Article media of the correct kind"));
     }

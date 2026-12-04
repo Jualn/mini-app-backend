@@ -9,6 +9,7 @@ import java.util.*;
 /** Access decisions for reusable and administrative media representations. */
 public interface MediaAccess {
     List<AdminAttachmentReadBO> readAdminAttachments(List<Long> ids, long actor);
+    void authorizeAdminAttachmentRead(Long attachmentId, long actor);
     void authorizeReusableRead(Long attachmentId,long actor);
     void authorizeArticleMedia();
 }

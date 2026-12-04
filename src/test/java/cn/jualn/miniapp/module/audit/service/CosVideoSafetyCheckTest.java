@@ -33,9 +33,26 @@ class CosVideoSafetyCheckTest {
         assertDoesNotThrow(()->safety.requirePassed(video(),9));
         String initial=safety.policyKey(); policy.setPolicyRevision("2"); assertNotEquals(initial,safety.policyKey());
         initial=safety.policyKey(); policy.setSnapshotIntervalSeconds(2); assertNotEquals(initial,safety.policyKey());
-        for(String state:new String[]{"PENDING","SUBMITTING","RUNNING","UNKNOWN","FAILED","REVIEW"}) {
-            var row=new MediaVideoAudit(); row.setState(state); doReturn(row).when(writer).reserve(any());
-            assertEquals(503,assertThrows(ContractProblemException.class,()->safety.requirePassed(video(),9)).getStatus().value());
+        for (var entry : java.util.Map.of(
+                "PENDING", "The video safety review is still pending. Submit again after the review is complete.",
+                "SUBMITTING", "The video safety review is still pending. Submit again after the review is complete.",
+                "RUNNING", "The video safety review is still pending. Submit again after the review is complete.",
+                "UNKNOWN", "The video safety review outcome is unknown. Contact support to check the review task.",
+                "FAILED", "The video safety review failed. Contact support to check the review task.",
+                "REVIEW", "The video safety decision requires review. A passing decision is not available yet.").entrySet()) {
+            var row = new MediaVideoAudit();
+            row.setState(entry.getKey());
+            doReturn(row).when(writer).reserve(any());
+            var problem = assertThrows(ContractProblemException.class, () -> safety.requirePassed(video(), 9));
+            assertEquals(503, problem.getStatus().value());
+            assertEquals("/problems/content-safety-check-unavailable", problem.getType());
+            String reason = switch (entry.getKey()) {
+                case "PENDING", "SUBMITTING", "RUNNING" -> "video-review-pending";
+                case "REVIEW" -> "video-review-required";
+                default -> "video-review-unavailable";
+            };
+            assertEquals(reason, problem.getSafetyCheckReason());
+            assertEquals(entry.getValue(), problem.getMessage());
         }
         var rejected=new MediaVideoAudit(); rejected.setState("REJECT"); doReturn(rejected).when(writer).reserve(any());
         assertEquals(409,assertThrows(ContractProblemException.class,()->safety.requirePassed(video(),9)).getStatus().value());

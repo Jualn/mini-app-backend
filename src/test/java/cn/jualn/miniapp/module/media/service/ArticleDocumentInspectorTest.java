@@ -1,6 +1,16 @@
 package cn.jualn.miniapp.module.media.service;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.common.PDStream;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceGray;
+import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.nio.file.*;
 import java.util.zip.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -30,10 +40,12 @@ class ArticleDocumentInspectorTest {
  @Test void encryptedActiveDamagedAndMacroDocumentsAreRejected() throws Exception {
   Path pdf=temporary.resolve("encrypted.pdf");
   try(var document=new org.apache.pdfbox.pdmodel.PDDocument()) {document.addPage(new org.apache.pdfbox.pdmodel.PDPage());document.protect(new org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy("owner","password",new org.apache.pdfbox.pdmodel.encryption.AccessPermission()));document.save(pdf.toFile());}
-  assertThrows(ContractProblemException.class,()->inspector.extract(pdf,"application/pdf"));
+  var encryptedFailure = assertThrows(ContractProblemException.class,()->inspector.extract(pdf,"application/pdf"));
+  assertTrue(encryptedFailure.getErrors().get(0).detail().contains("encryption"));
   Path active=temporary.resolve("active.pdf");
   try(var document=new org.apache.pdfbox.pdmodel.PDDocument()) {document.addPage(new org.apache.pdfbox.pdmodel.PDPage());document.getDocumentCatalog().setOpenAction(new org.apache.pdfbox.pdmodel.interactive.action.PDActionJavaScript("alert(1)"));document.save(active.toFile());}
-  assertThrows(ContractProblemException.class,()->inspector.extract(active,"application/pdf"));
+  var activeFailure = assertThrows(ContractProblemException.class,()->inspector.extract(active,"application/pdf"));
+  assertTrue(activeFailure.getErrors().get(0).detail().contains("actions"));
   Path damaged=temporary.resolve("damaged.doc");Files.writeString(damaged,"not a document");
   for(String type:java.util.List.of("application/pdf","application/msword",ArticleDocumentInspector.DOCX)) assertThrows(ContractProblemException.class,()->inspector.extract(damaged,type));
   for(String entry:java.util.List.of("word/vbaProject.bin","word/embeddings/object.bin","../escape")) {
@@ -49,4 +61,61 @@ class ArticleDocumentInspectorTest {
   Path bomb=temporary.resolve("bomb.docx");try(var zip=new ZipOutputStream(Files.newOutputStream(bomb))) {zip.putNextEntry(new ZipEntry("word/document.xml"));zip.write(new byte[10485761]);zip.closeEntry();}
   assertThrows(ContractProblemException.class,()->inspector.extract(bomb,ArticleDocumentInspector.DOCX));
  }
+ @Test void longScannedPdfCanExceedThePrevious160MiBLimit() throws Exception {
+     var pdf = scannedPdf("scan.pdf", 250, 1587, 2245, false);
+     assertEquals("", inspector.extract(pdf, "application/pdf"));
+ }
+
+ @Test void oversizedImageAndImageAccumulationHaveDifferentDetails() throws Exception {
+     var single = scannedPdf("single.pdf", 1, 4000, 3750, true);
+     var tooMany = scannedPdf("many.pdf", 302, 1587, 2245, false);
+     var singleFailure = assertThrows(ContractProblemException.class, () -> inspector.extract(single, "application/pdf"));
+     var totalFailure = assertThrows(ContractProblemException.class, () -> inspector.extract(tooMany, "application/pdf"));
+     assertEquals("INVALID_VALUE", singleFailure.getErrors().get(0).code());
+     assertTrue(singleFailure.getErrors().get(0).detail().contains("40 MiB"));
+     assertTrue(totalFailure.getErrors().get(0).detail().contains("1 GiB"));
+ }
+
+ @Test void ordinaryPageContentRetainsThe40MiBLimit() throws Exception {
+     var pdf = temporary.resolve("large-page-content.pdf");
+     try (var document = new PDDocument()) {
+         var page = new PDPage();
+         document.addPage(page);
+         var contents = new PDStream(document);
+         page.setContents(contents);
+         var whitespace = new byte[1024 * 1024];
+         java.util.Arrays.fill(whitespace, (byte) ' ');
+         try (var output = contents.createOutputStream(COSName.FLATE_DECODE)) {
+             for (int i = 0; i < 41; i++) output.write(whitespace);
+         }
+         document.save(pdf.toFile());
+     }
+     var failure = assertThrows(ContractProblemException.class, () -> inspector.extract(pdf, "application/pdf"));
+     assertTrue(failure.getErrors().get(0).detail().contains("PDF content exceeds the 40 MiB"));
+ }
+
+ private Path scannedPdf(String fileName, int pages, int width, int height, boolean rgb) throws Exception {
+     var compressed = new ByteArrayOutputStream();
+     var colorSpace = rgb ? PDDeviceRGB.INSTANCE : PDDeviceGray.INSTANCE;
+     var row = new byte[width * colorSpace.getNumberOfComponents()];
+     try (var output = new DeflaterOutputStream(compressed)) {
+         for (int y = 0; y < height; y++) output.write(row);
+     }
+     byte[] imageBytes = compressed.toByteArray();
+     var pdf = temporary.resolve(fileName);
+     try (var document = new PDDocument()) {
+         for (int pageIndex = 0; pageIndex < pages; pageIndex++) {
+             var page = new PDPage();
+             document.addPage(page);
+             try (var encoded = new ByteArrayInputStream(imageBytes);
+                  var content = new PDPageContentStream(document, page)) {
+                 var image = new PDImageXObject(document, encoded, COSName.FLATE_DECODE, width, height, 8, colorSpace);
+                 content.drawImage(image, 0, 0, 300, 400);
+             }
+         }
+         document.save(pdf.toFile());
+     }
+     return pdf;
+ }
+
 }

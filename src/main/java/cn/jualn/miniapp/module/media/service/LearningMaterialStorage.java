@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.media.service;
 
+import cn.jualn.miniapp.common.document.DocumentInspector;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.media.bo.PointMaterialBO.*;
 import cn.jualn.miniapp.module.media.mapper.LearningMaterialMapper;
 import cn.jualn.miniapp.module.audit.service.*;
@@ -85,8 +87,19 @@ public class LearningMaterialStorage {
 
     private void safe(long owner, String retained, Path snapshot, Declaration declaration) {
         if ("PDF".equals(declaration.kind()) || "WORD".equals(declaration.kind())) {
-            new ArticleDocumentInspector().extract(snapshot, declaration.contentType());
-            return;
+            String detail;
+            try {
+                var inspection = new DocumentInspector().inspect(
+                        snapshot, declaration.contentType(), new DocumentInspector.Budget());
+                if (inspection.linkTargets().isEmpty()) return;
+                detail = "External hyperlinks are not permitted in private learning materials.";
+            } catch (DocumentInspector.Rejected failure) {
+                detail = failure.getMessage();
+            } catch (DocumentInspector.Busy failure) {
+                throw PointMaterialProblems.unavailable(PointMaterialProblems.Dependency.PRIVATE_MEDIA);
+            }
+            throw ContractProblemException.validation(
+                    new ContractProblemException.Violation("body", "#/url", "INVALID_VALUE", detail));
         }
         if ("VIDEO".equals(declaration.kind())) {
             try {
@@ -96,7 +109,7 @@ public class LearningMaterialStorage {
                 throw PointMaterialProblems.unavailable(PointMaterialProblems.Dependency.PRIVATE_MEDIA);
             }
         }
-        if (!"IMAGE".equals(declaration.kind()) || cn.jualn.miniapp.common.web.MobileWebRequest.active()) return;
+        if (!"IMAGE".equals(declaration.kind())) return;
         String openid = users.getMiniOpenid(owner);
         if (openid == null || openid.isBlank())
             throw PointMaterialProblems.unavailable(PointMaterialProblems.Dependency.CONTENT_SAFETY);
