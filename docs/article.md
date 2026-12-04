@@ -19,6 +19,8 @@
 | 通知 | 只对真实评论用户发送 COMMENT_REPLIED / COMMENT_LIKED；冻结标题和摘录，首次正向事实去重，排除自己；文章点赞、顶层评论不通知官方主体或管理员 |
 | 日志、指标 | 复用 HTTP trace / Problem Details / Micrometer HTTP 指标及既有 async 指标；不建立每文章 ID 的 metric 或第二套审计系统 |
 
+图片审核每 250ms 批量查询，最多等待 40 秒。到期保留原 503 响应，日志 `Article image audit wait timed out` 关联请求 traceId 与作业 operationId，记录文章 ID、图片总数、未通过数及其中尚无微信受理标识的数量。可先用 operationId 查询 `audit.media.submit` 作业，再按审核记录核对迟到回调。管理端的发布和已发布文章保存请求等待 55 秒。
+
 ## 状态、并发与读取
 
 正文保存在版本化 JSON 文档中；ArticleBodyCodec 校验封闭节点、属性、code point 长度、HTTPS 链接、资源种类和集合上限，顺序派生 plainText，不能把 HTML 或编辑器私有 JSON 当正文。媒体 caption 进入阅读文本，alt 和链接只进入安全检查输入。
