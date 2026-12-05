@@ -101,8 +101,14 @@ public class ActivityDraftService {
                 : command.getFormSchema().isNull() ? null : command.getFormSchema().toString();
         Integer nextCapacity = command.isCanonicalFullReplacement() ? command.getCapacity()
                 : command.getCapacity() == null ? current.getCapacity() : command.getCapacity();
+        Integer nextRegistrationMode = command.isCanonicalFullReplacement() || command.getRegistrationMode() != null
+                ? command.getRegistrationMode() : current.getRegistrationMode();
+        if (current.getRegistrationAudience() != null && !Integer.valueOf(2).equals(nextRegistrationMode)) {
+            throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict(
+                    "registration-configuration-conflict", "受限报名资格仅适用于纯平台报名");
+        }
         activityRegistrationService.validateFormChange(current.getId(), current.getFormSchema(), nextSchema, nextCapacity,
-                current.getRegistrationMode(), command.getRegistrationMode() == null ? current.getRegistrationMode() : command.getRegistrationMode(),
+                current.getRegistrationMode(), nextRegistrationMode,
                 command.getParticipantMode() == null ? current.getParticipantMode() : command.getParticipantMode());
         if (current.getCapacityUnit() != null && current.getCapacityUnit() == 2 && command.getCapacityUnit() == null)
             throw new BusinessException(ResultCode.ACTIVITY_PARAM_INVALID, "此活动按队限制容量，请使用新版编辑器");

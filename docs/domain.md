@@ -25,6 +25,7 @@ Person 是独立业务主体，真实姓名归档案；User 是账号与操作�
 - Timeline 是 Activity/PublicEvent 的唯一业务时间事实。提醒时刻由各自 Policy 从精确 Timeline 节点与已确认偏移推导；不得恢复主体表历史时间列，也不得把主页公共事项倒计时当成 push Reminder。
 - 只有 `PUBLISHED + ACTIVE` 且未自然结束的 Activity 可以产生 Reminder；草稿、下架、取消、结束不产生。Activity 在 sendAt 已到但业务锚点未到时可补当前必要提醒；PublicEvent 保持未来计划规则。重新发布基于当前 Timeline 重新计算。Activity Reminder V1 的完整规则和实现边界统一归 [提醒设计 §2、§11](reminder-notification.md#2-reminder-policy)；PublicEvent 保持独立 Policy，不随 Activity V1 扩张。offset 不进入稳定 rule identity。
 - 订阅与正式报名独立。activity_enrollment、exam_subscription 表示订阅，不能用其人数消耗正式报名名额；报名也不自动建立订阅。
+- 平台报名资格默认 OPEN。首次发布前可为纯平台报名设置 RESTRICTED，首次提交及本人取消后恢复在占位时复核可信 Person 和当前范围。公开详情、已提交报名修改、取消与历史读取沿用原规则。
 - Reminder Plan 是否存在不取决于当时有无接收者；到期 fan-out 再解析当前接收者。具体集合由所属 Policy 与业务 owner 决定并按 userId 去重，不以自动订阅代替报名者的参与提醒资格。PublicEvent 第一版仍面向订阅者。
 - 主页公共事项倒计时以精确的未来 Timeline 节点为候选，订阅仍以事项为单位；每个事项只展示距离当前最近的一个未来节点，该节点到期后重新读取时再推进到后续节点。没有符合条件的 Timeline 节点时不展示倒计时，不回退到主体表历史时间列。
 - 人数容量和团队容量区分单位，未知容量不能解释为零名额。开始、结束、报名窗口分别表达含义；待定或仅日期信息不能伪装成精确时刻。

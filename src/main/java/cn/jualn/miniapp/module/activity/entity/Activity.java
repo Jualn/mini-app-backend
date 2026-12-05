@@ -33,6 +33,11 @@ public class Activity {
     private String summary;
     private String audienceSummary;
     private Integer registrationMode;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @lombok.ToString.Exclude
+    private String registrationAudience;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Long registrationPolicyVersion;
     private Integer participantMode;
     private Integer capacityUnit;
     private Integer capacity;

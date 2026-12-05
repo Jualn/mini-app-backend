@@ -5,7 +5,8 @@
 <mapper namespace="cn.jualn.miniapp.module.activity.mapper.ActivityMapper">
 
     <select id="selectByIdNotDeleted" resultType="cn.jualn.miniapp.module.activity.entity.Activity">
-        SELECT allow_registration_after_start, frozen_form_fields, last_public_summary, deleted_by, contract_version, lifecycle_status, form_version, audience_department_ids, contacts_json,
+        SELECT registration_audience, registration_policy_version,
+               allow_registration_after_start, frozen_form_fields, last_public_summary, deleted_by, contract_version, lifecycle_status, form_version, audience_department_ids, contacts_json,
                form_schema, cancelled_at, cancel_reason, publish_status, summary,
                audience_summary, registration_mode, participant_mode, capacity, capacity_unit,
                cover_attachment_id, id, user_id, title, location, category, organizer,
@@ -216,7 +217,8 @@
     </update>
 
     <select id="selectForUpdate" resultType="cn.jualn.miniapp.module.activity.entity.Activity">
-        SELECT allow_registration_after_start, frozen_form_fields, last_public_summary, deleted_by, contract_version, lifecycle_status, form_version, audience_department_ids, contacts_json,
+        SELECT registration_audience, registration_policy_version,
+               allow_registration_after_start, frozen_form_fields, last_public_summary, deleted_by, contract_version, lifecycle_status, form_version, audience_department_ids, contacts_json,
                form_schema, cancelled_at, cancel_reason, publish_status, summary, audience_summary,
                registration_mode, participant_mode, capacity_unit, capacity, cover_attachment_id,
                id, user_id, title, location, category, organizer,
@@ -257,7 +259,7 @@
         FROM activity WHERE id = #{id}
     </select>
     <select id="lockRegistrationActivity" resultType="cn.jualn.miniapp.module.activity.entity.Activity">
-        SELECT allow_registration_after_start, frozen_form_fields, last_public_summary, deleted_by, id, contract_version, lifecycle_status, form_version, form_schema, capacity,
+        SELECT registration_audience, allow_registration_after_start, frozen_form_fields, last_public_summary, deleted_by, id, contract_version, lifecycle_status, form_version, form_schema, capacity,
                capacity_unit, registration_mode, participant_mode, publish_status, deleted_at, title, category, organizer, location
         FROM activity WHERE id = #{id} FOR UPDATE
     </select>

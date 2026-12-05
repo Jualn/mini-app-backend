@@ -460,6 +460,6 @@ class ActivityRegistrationDatabaseTest {
             return nodes;
         });
         return new ActivityRegistrationServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), activityMapper, registrationMapper,
-                new ActivityParticipationPolicy(), timelineService, mock(ActivityPublicHistory.class), mock(ActivityReminderCatchUp.class));
+                new ActivityParticipationPolicy(), timelineService, mock(ActivityPublicHistory.class), mock(ActivityReminderCatchUp.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.ActivityRegistrationPolicyService.class));
     }
 }

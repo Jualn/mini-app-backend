@@ -20,6 +20,15 @@ import java.util.List;
  */
 @Mapper
 public interface ActivityMapper extends BaseMapper<Activity> {
+    @Update("""
+            UPDATE activity
+            SET registration_audience = #{audience,jdbcType=VARCHAR},
+                registration_policy_version = registration_policy_version + 1
+            WHERE id = #{id} AND registration_policy_version = #{version}
+            """)
+    int replaceRegistrationAudience(@Param("id") long id, @Param("audience") String audience,
+                                    @Param("version") long version);
+
     @org.apache.ibatis.annotations.Select("SELECT id, title, registration_mode, publish_status, lifecycle_status, contract_version " +
             "FROM activity WHERE id = #{id} AND deleted_at IS NULL")
     Activity selectReminderStatus(@Param("id") Long id);

@@ -18,6 +18,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Propagation;
 
@@ -39,6 +40,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
     private final TimelineService timelineService;
     private final ActivityPublicHistory publicHistory;
     private final ActivityReminderCatchUp reminderCatchUp;
+    private final ActivityRegistrationPolicyService registrationPolicy;
 
     @Override
     public ActivityFormBO getForm(Long activityId) {
@@ -70,7 +72,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public ActivityRegistrationBO submit(Long activityId, JsonNode data) {
         Long userId = user();
         Activity a = lock(activityId);
@@ -84,6 +86,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
             return detail(existing, schema);
         }
         require(existing == null || (existing.getStatus() == 2 || existing.getStatus() == 3), "报名已作废，不能重新提交");
+        registrationPolicy.requireEligible(userId, a);
         require("OPEN".equals(state(a, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")))), "当前不在可提交报名的时间或状态");
         require(Integer.valueOf(1).equals(a.getParticipantMode()), "平台表单仅支持个人");
         require(a.getCapacity() == null || count(activityId) < a.getCapacity(), "平台收表名额已满");
@@ -109,7 +112,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public ActivityRegistrationWriteBO submitContract(Long activityId, String formVersion, JsonNode answers, RegistrationVersionBO expectedVersion) {
         Long userId = user();
         Activity activity = lock(activityId);
@@ -126,6 +129,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         registrationConflict(existing == null || (existing.getStatus() == 2 || existing.getStatus() == 3),
                 "registration-state-conflict", "报名状态不允许恢复");
         if (existing != null) requireVersion(expectedVersion, existing);
+        registrationPolicy.requireEligible(userId, activity);
         assertSubmissionOpen(activity);
         LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
         boolean created = existing == null;

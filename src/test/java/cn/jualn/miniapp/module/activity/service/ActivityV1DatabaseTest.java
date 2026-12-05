@@ -15,6 +15,7 @@ import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
 import cn.jualn.miniapp.module.media.service.MediaQueries;
 import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.timeline.converter.TimelineConverter;
 import cn.jualn.miniapp.module.timeline.mapper.TimelineMapper;
@@ -58,6 +59,8 @@ class ActivityV1DatabaseTest {
     ActivityMapper activities;
     ActivityRegistrationMapper records;
     ActivityRegistrationService registrations;
+    ActivityRegistrationPolicyService policies;
+    PersonBusinessScopes people;
     ActivityLifecycleService lifecycle;
     ActivityAdminQueries adminQueries;
     ActivityPublicHistory history;
@@ -114,7 +117,9 @@ class ActivityV1DatabaseTest {
         var jobs = proxy(new JobService(session.getMapper(AsyncJobMapper.class),JSON));
         catchUp = proxy(new ActivityReminderCatchUp(jobs,timeline));
         authorization = mock(CurrentAuthorization.class);
-        registrations = proxy(new ActivityRegistrationServiceImpl(authorization,activities,records,new ActivityParticipationPolicy(),timeline,history,catchUp));
+        people = mock(PersonBusinessScopes.class);
+        policies = proxy(new ActivityRegistrationPolicyService(authorization, activities, people, JSON));
+        registrations = proxy(new ActivityRegistrationServiceImpl(authorization,activities,records,new ActivityParticipationPolicy(),timeline,history,catchUp,policies));
         content = mock(EventContentService.class);
         when(content.actions(eq(TargetType.ACTIVITY),anyLong())).thenReturn(List.of(cn.jualn.miniapp.module.eventcontent.bo.EventActionBO.builder().actionType(7).actionKey("external").label("external").targetValue("https://example.test/join").sortOrder(0).build()));
         adminQueries = new ActivityAdminQueries(authorization,content,activities,mock(ActivityEnrollmentService.class),mock(MediaQueries.class),timeline);
@@ -190,6 +195,71 @@ class ActivityV1DatabaseTest {
     @AfterEach void clearIdentity() { UserContext.clear(); }
     com.fasterxml.jackson.databind.JsonNode answers() { return ActivityFormPolicy.parse("[{\"fieldKey\":\"name\",\"value\":\"001\"}]"); }
     String etag() { return StrongEtag.of("activity",id,activities.selectRegistrationActivity(id).getContractVersion()); }
+
+    @Test void restrictedPolicyRechecksBoundPersonOnSubmissionAndRestore() throws Exception {
+        jdbc.update("UPDATE activity SET publish_status=0 WHERE id=?", id);
+        var initial = policies.get(9, id);
+        assertEquals("OPEN", initial.policy().mode());
+        var restricted = JSON.readTree("""
+                {"mode":"RESTRICTED","audience":{"personIds":["person-42"]}}
+                """);
+        var stored = policies.replace(9, id, initial.etag(), restricted);
+        assertEquals(restricted.get("audience"), policies.get(9, id).policy().audience());
+        assertEquals(412, assertThrows(ContractProblemException.class,
+                () -> policies.replace(9, id, initial.etag(), restricted)).getStatus().value());
+
+        jdbc.update("UPDATE activity SET publish_status=1,published_at=NOW(3) WHERE id=?", id);
+        assertEquals("/problems/service-state-conflict", assertThrows(ContractProblemException.class,
+                () -> policies.replace(9, id, stored.etag(), restricted)).getType());
+        assertEquals("PERSON_BINDING_REQUIRED", policies.eligibility(42, id).reason());
+        assertEquals("/problems/activity-registration-ineligible", assertThrows(ContractProblemException.class,
+                () -> registrations.submitContract(id, "f1", answers(), null)).getType());
+
+        when(people.trustedBoundPerson(42)).thenReturn("person-42");
+        assertEquals("ALLOWED", policies.eligibility(42, id).status());
+        var existing = registrations.submitContract(id, "f1", answers(), null).registration();
+        when(people.trustedBoundPerson(42)).thenReturn(null);
+        var cancelled = registrations.cancelMineContract(id,
+                new RegistrationVersionBO(existing.getId(), existing.getContractVersion()));
+        assertEquals("/problems/activity-registration-ineligible", assertThrows(ContractProblemException.class,
+                () -> registrations.submitContract(id, "f1", answers(),
+                        new RegistrationVersionBO(cancelled.getId(), cancelled.getContractVersion()))).getType());
+        assertEquals(cancelled.getContractVersion(), records.selectById(existing.getId()).getContractVersion());
+    }
+
+    @Test void registrationPolicyCombinesCurrentOrganizationAndStageWithExplicitPeople() throws Exception {
+        jdbc.update("UPDATE activity SET publish_status=0 WHERE id=?", id);
+        var initial = policies.get(9, id);
+        var restricted = JSON.readTree("""
+                {"mode":"RESTRICTED","audience":{
+                    "organizationIds":["org-a","org-b"],"developmentStageIds":["stage-a"],"personIds":["person-43"]
+                }}
+                """);
+        var stored = policies.replace(9, id, initial.etag(), restricted);
+        jdbc.update("UPDATE activity SET publish_status=1 WHERE id=?", id);
+        when(people.trustedBoundPerson(42)).thenReturn("person-42");
+        when(people.trustedBoundPerson(43)).thenReturn("person-43");
+        var now = LocalDateTime.of(2026, 12, 1, 12, 0);
+        when(people.now()).thenReturn(now);
+        when(people.positiveOrganizations("person-42", now)).thenReturn(List.of("org-b"));
+        when(people.developmentStage("person-42", now)).thenReturn("other-stage", "stage-a");
+
+        assertEquals("NOT_IN_AUDIENCE", policies.eligibility(42, id).reason());
+        assertEquals("ALLOWED", policies.eligibility(42, id).status());
+        assertEquals("ALLOWED", policies.eligibility(43, id).status());
+        verify(people, never()).developmentStage("person-43", now);
+
+        when(people.developmentStage("person-42", now)).thenThrow(
+                new ContractProblemException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                        "/problems/person-foundation-unavailable", "facts unavailable"));
+        assertEquals("/problems/service-unavailable", assertThrows(ContractProblemException.class,
+                () -> policies.eligibility(42, id)).getType());
+
+        jdbc.update("UPDATE activity SET publish_status=0 WHERE id=?", id);
+        var open = JSON.readTree("{\"mode\":\"OPEN\"}");
+        assertEquals("OPEN", policies.replace(9, id, stored.etag(), open).policy().mode());
+        assertNull(policies.get(9, id).policy().audience());
+    }
 
     @Test void admissionCancellationAndRetryKeepHistoricalSubmittedFact() {
         var r = registrations.submitContract(id,"f1",answers(),null).registration();
