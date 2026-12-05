@@ -15,7 +15,7 @@
 
 LearningTask V1 的来源事实和固定 T-24h 规则由 LearningTask owner 持有，不能套用 Activity 的订阅人群。`LearningTaskNotifications` 在原业务事务调用既有 `NotifyService.processNotificationPayload`，写入 Notification 和 inbox sequence；九种 LearningTask 类型只走 SYSTEM / IN_APP，旧投影不增加渠道偏好类别。历史 sourceKey 去重与统一已读保持；这证明本地收件箱受理，不表示真人收到或微信送达。未来提醒复用 `learning-task.reminder` Job 和通用 Worker；Job 是任务/分配事实的执行投影，执行时重新锁定来源并检查资格、deadlineRevision/固定补交窗口。完成/撤销/取消/关闭使候选失效，RUNNING 候选也必须重验；写收件箱与 Job ownership fence 同事务。已合法计划但延迟的候选在截止前可恢复，T-24h 已过才创建的任务不即时补发。实现和隔离/真实环境证据分别见 [LearningTask](learning-task.md)，不扩大本文的发布声明。
 
-Points 的批准/驳回/冲正结果使用 `points.result-notification` Job，在账务事务内可靠受理，Worker 在独立本地事务复核当前收件账号及 ownership 后调用 NotifyService 写 POINTS 类通知并统一规划渠道。禁言不等于不可接收；封禁账号不投递、来源未知保留重试。sourceKey 分别为申请+决定或新冲正流水，重投不重复建通知；无 target、材料、签名或审核备注。生产链默认提供；外部仅使用安全通用摘要与当前绑定证据，真实模板和实际外部依赖需独立验收，见 [Points](points.md)。
+服务时长提议的批准和驳回在终审事务内创建 `points.service-proposal-notification` Job。Worker 核验执行所有权、原收件绑定和当前账号，再调用 NotifyService 写入 SYSTEM 收件箱，使用 POINTS 偏好。提议和终审状态共同去重。通知保存服务提议 subject，纯文本只提示查看结果。微信小程序复用通过审核的通用审核结果模板配置，真实模板资格、外部投递和停用回退按目标环境验收。见 [服务时长与积分](points.md)。
 
 Notification owner 写入现有秒精度 `created_at` 前显式截断到秒，避免 MySQL 把小数秒舍入到未来、随后真实已读时间反早于创建。此为写入精度兼容修复，不改变已读规则或历史时间。
 

@@ -18,11 +18,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RestController;
 
 import static cn.jualn.miniapp.module.points.PointsProblems.forbidden;
 
-@RestController
+/** Historical integer-points adapter retained for pre-cutover fixtures. */
 @RequiredArgsConstructor
 public class PointsFileController {
     private final PointsService points;

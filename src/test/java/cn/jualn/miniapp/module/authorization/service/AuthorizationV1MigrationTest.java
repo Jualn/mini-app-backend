@@ -42,7 +42,7 @@ class AuthorizationV1MigrationTest {
         try(var session=Objects.requireNonNull(factory.getObject()).openSession()) {
             var mapper=session.getMapper(RbacMapper.class);var catalog=new RbacCatalog();
             catalog.verify(mapper.permissions(),mapper.roles(),mapper.members());
-            assertEquals(77,catalog.permissions().size());assertEquals(66,catalog.roles().size());
+            assertEquals(81,catalog.permissions().size());assertEquals(71,catalog.roles().size());
         }
     }
     @Test void emptyAndBothHistoricalCatalogStatesConvergeWithoutChangingPersonnel() throws Exception {

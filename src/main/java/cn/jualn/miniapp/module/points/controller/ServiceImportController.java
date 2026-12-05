@@ -1,0 +1,73 @@
+package cn.jualn.miniapp.module.points.controller;
+
+import cn.jualn.miniapp.module.points.service.hours.ServiceHoursImports;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+
+import static cn.jualn.miniapp.module.points.controller.ServiceHoursController.*;
+import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursProtocol.invalid;
+
+@RestController
+@RequiredArgsConstructor
+class ServiceImportController {
+    private static final String IMPORTS = ADMIN_POINTS + "/service-imports";
+    private final ServiceHoursImports imports;
+    private final ObjectMapper json;
+
+    @GetMapping(IMPORTS + "/template")
+    ResponseEntity<byte[]> template() {
+        return workbook("service-hours-template.xlsx", imports.template(admin()));
+    }
+
+    @PostMapping(value = IMPORTS, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    ResponseEntity<?> preview(@RequestHeader(KEY) String key, @RequestPart MultipartFile file,
+                              @RequestParam String format, @RequestParam String organizationId,
+                              @RequestParam(required = false) String sessionId, HttpServletRequest request)
+            throws IOException, jakarta.servlet.ServletException {
+        if (file.isEmpty() || file.getSize() > 20L * 1024 * 1024) throw invalid("file");
+        JsonNode period = null;
+        var part = request.getPart("period");
+        if (part != null) {
+            if (part.getSize() > 2048) throw invalid("period");
+            try (var input = part.getInputStream()) {
+                period = json.readTree(input);
+            } catch (JsonProcessingException failure) {
+                throw invalid("period");
+            }
+        }
+        var result = imports.preview(admin(), key, file.getBytes(), format, organizationId, period, sessionId);
+        return created(IMPORTS + "/" + result.path("importId").asText(), result);
+    }
+
+    @GetMapping(IMPORTS + "/{importId}")
+    ResponseEntity<?> get(@PathVariable String importId) {
+        return ok(imports.get(admin(), importId));
+    }
+
+    @GetMapping(IMPORTS + "/{importId}/rows")
+    ResponseEntity<?> rows(@PathVariable String importId, @RequestParam(defaultValue = "50") int limit,
+                            @RequestParam(required = false) String cursor) {
+        return ok(imports.rows(admin(), importId, limit, cursor));
+    }
+
+    @PostMapping(IMPORTS + "/{importId}:resolve")
+    ResponseEntity<?> resolve(@PathVariable String importId, @RequestHeader(KEY) String key,
+                               @RequestBody JsonNode body) {
+        return ok(imports.resolve(admin(), importId, key, body));
+    }
+
+    @PostMapping(IMPORTS + "/{importId}:commit")
+    ResponseEntity<?> commit(@PathVariable String importId, @RequestHeader(KEY) String key,
+                              @RequestBody JsonNode body) {
+        return ok(imports.commit(admin(), importId, key, body));
+    }
+}

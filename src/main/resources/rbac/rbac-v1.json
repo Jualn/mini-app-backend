@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "authorization-v1-r1",
+  "catalogVersion": "authorization-v1-r3",
   "description": "正式授权版本；当前目录即合法已实现能力，环境没有独立启用状态。真实人员授权与业务条件另行核验。",
   "namespaces": [
     "AUTHORIZATION",
@@ -352,38 +352,6 @@
       "assignmentPolicy": "DUTY"
     },
     {
-      "code": "points:adjust",
-      "description": "对当前有效积分授予发起完整撤销或原子改分，不提供任意加分",
-      "namespaces": [
-        "POINTS"
-      ],
-      "assignmentPolicy": "DUTY"
-    },
-    {
-      "code": "points:adjust-approve",
-      "description": "在同一单管理员操作内确认积分撤销或改分；与points:adjust同时具备，不要求第二人审批",
-      "namespaces": [
-        "POINTS"
-      ],
-      "assignmentPolicy": "DUTY"
-    },
-    {
-      "code": "points:read",
-      "description": "管理查看人员积分",
-      "namespaces": [
-        "POINTS"
-      ],
-      "assignmentPolicy": "DUTY"
-    },
-    {
-      "code": "points:review",
-      "description": "审核积分来源事项",
-      "namespaces": [
-        "POINTS"
-      ],
-      "assignmentPolicy": "DUTY"
-    },
-    {
       "code": "post-dictionary:manage",
       "description": "维护字典",
       "namespaces": [
@@ -650,6 +618,70 @@
         "REPORT"
       ],
       "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "points:service-item-manage",
+      "description": "管理服务事项和场次",
+      "namespaces": [
+        "POINTS"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "points:service-roster-manage",
+      "description": "安排服务人员",
+      "namespaces": [
+        "POINTS"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "points:service-hours-recognize",
+      "description": "认定及登记服务时长",
+      "namespaces": [
+        "POINTS"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "points:service-record-correct",
+      "description": "更正或撤销服务时长",
+      "namespaces": [
+        "POINTS"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "points:service-proposal-review",
+      "description": "审核时长提议和读取证明",
+      "namespaces": [
+        "POINTS"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "points:service-record-import",
+      "description": "预览及提交服务记录导入",
+      "namespaces": [
+        "POINTS"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "points:service-hours-report",
+      "description": "查询及导出原认定组织时长",
+      "namespaces": [
+        "POINTS"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "points:service-person-history-report",
+      "description": "统计指定人员的完整服务时长",
+      "namespaces": [
+        "POINTS"
+      ],
+      "assignmentPolicy": "DUTY"
     }
   ],
   "roles": [
@@ -877,31 +909,6 @@
       "assignmentPolicy": "DUTY"
     },
     {
-      "code": "POINTS_MANAGER",
-      "name": "积分纠错管理员",
-      "permissionCodes": [
-        "points:read",
-        "points:adjust",
-        "points:adjust-approve"
-      ],
-      "namespaces": [
-        "POINTS"
-      ],
-      "assignmentPolicy": "DUTY"
-    },
-    {
-      "code": "POINTS_REVIEWER",
-      "name": "积分事项审核员",
-      "permissionCodes": [
-        "points:read",
-        "points:review"
-      ],
-      "namespaces": [
-        "POINTS"
-      ],
-      "assignmentPolicy": "DUTY"
-    },
-    {
       "code": "PERSON_FACT_READER_V1",
       "name": "人员事实读取员",
       "permissionCodes": [
@@ -926,17 +933,6 @@
       "namespaces": [
         "IDENTITY",
         "ORGANIZATION"
-      ],
-      "assignmentPolicy": "DUTY"
-    },
-    {
-      "code": "POINTS_READER_V1",
-      "name": "积分受控读取员",
-      "permissionCodes": [
-        "points:read"
-      ],
-      "namespaces": [
-        "POINTS"
       ],
       "assignmentPolicy": "DUTY"
     },
@@ -1471,6 +1467,94 @@
         "report:read",
         "report:handle",
         "report:target-dispose"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "SERVICE_ITEM_MANAGE_V1",
+      "name": "管理服务事项和场次",
+      "namespaces": [
+        "POINTS"
+      ],
+      "permissionCodes": [
+        "points:service-item-manage"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "SERVICE_ROSTER_MANAGE_V1",
+      "name": "安排服务人员",
+      "namespaces": [
+        "POINTS"
+      ],
+      "permissionCodes": [
+        "points:service-roster-manage"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "SERVICE_HOURS_RECOGNIZE_V1",
+      "name": "认定及登记服务时长",
+      "namespaces": [
+        "POINTS"
+      ],
+      "permissionCodes": [
+        "points:service-hours-recognize"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "SERVICE_RECORD_CORRECT_V1",
+      "name": "更正或撤销服务时长",
+      "namespaces": [
+        "POINTS"
+      ],
+      "permissionCodes": [
+        "points:service-record-correct"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "SERVICE_PROPOSAL_REVIEW_V1",
+      "name": "审核时长提议和读取证明",
+      "namespaces": [
+        "POINTS"
+      ],
+      "permissionCodes": [
+        "points:service-proposal-review"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "SERVICE_RECORD_IMPORT_V1",
+      "name": "预览及提交服务记录导入",
+      "namespaces": [
+        "POINTS"
+      ],
+      "permissionCodes": [
+        "points:service-record-import"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "SERVICE_HOURS_REPORT_V1",
+      "name": "查询及导出原认定组织时长",
+      "namespaces": [
+        "POINTS"
+      ],
+      "permissionCodes": [
+        "points:service-hours-report"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "SERVICE_PERSON_HISTORY_REPORT_V1",
+      "name": "统计指定人员的完整服务时长",
+      "namespaces": [
+        "POINTS"
+      ],
+      "permissionCodes": [
+        "points:service-person-history-report"
       ],
       "assignmentPolicy": "DUTY"
     }

@@ -1,6 +1,6 @@
 {
-  "catalogVersion": "authorization-duty-v1-r1",
-  "rbacCatalogVersion": "authorization-v1-r1",
+  "catalogVersion": "authorization-duty-v1-r3",
+  "rbacCatalogVersion": "authorization-v1-r3",
   "businessConfirmation": "docs/coordination/person-identity-org-auth-unified-v1.md",
   "description": "正式日常职责，按业务目标与来源独立授权；无环境发布或开发进度状态。",
   "templates": [
@@ -76,73 +76,6 @@
       "permissionCodes": [
         "organization:map-manage",
         "organization:read"
-      ],
-      "delegationPolicy": "BOUNDED_AUTHORITY"
-    },
-    {
-      "dutyCode": "POINTS_REVIEW",
-      "roleCode": "POINTS_REVIEWER",
-      "namespace": "POINTS",
-      "targetTypes": [
-        "ORGANIZATION",
-        "PLATFORM"
-      ],
-      "scopeActions": [
-        "READ_APPLICATION",
-        "REVIEW_APPLICATION"
-      ],
-      "permissionCodes": [
-        "points:read",
-        "points:review"
-      ],
-      "delegationPolicy": "BOUNDED_AUTHORITY"
-    },
-    {
-      "dutyCode": "POINTS_PERSON_LEDGER",
-      "roleCode": "POINTS_READER_V1",
-      "namespace": "POINTS",
-      "targetTypes": [
-        "PERSON",
-        "ORGANIZATION",
-        "PLATFORM"
-      ],
-      "scopeActions": [
-        "READ_PERSON_LEDGER"
-      ],
-      "permissionCodes": [
-        "points:read"
-      ],
-      "delegationPolicy": "BOUNDED_AUTHORITY"
-    },
-    {
-      "dutyCode": "POINTS_STATS_CURRENT",
-      "roleCode": "POINTS_READER_V1",
-      "namespace": "POINTS",
-      "targetTypes": [
-        "ORGANIZATION",
-        "PLATFORM"
-      ],
-      "scopeActions": [
-        "STATISTICS_CURRENT"
-      ],
-      "permissionCodes": [
-        "points:read"
-      ],
-      "delegationPolicy": "BOUNDED_AUTHORITY"
-    },
-    {
-      "dutyCode": "POINTS_STATS_ACCEPTING",
-      "roleCode": "POINTS_READER_V1",
-      "namespace": "POINTS",
-      "targetTypes": [
-        "ORGANIZATION",
-        "PLATFORM"
-      ],
-      "scopeActions": [
-        "STATISTICS_ACCEPTING"
-      ],
-      "permissionCodes": [
-        "points:read"
       ],
       "delegationPolicy": "BOUNDED_AUTHORITY"
     },
@@ -628,26 +561,6 @@
       ],
       "permissionCodes": [
         "points:acceptance-manage"
-      ],
-      "delegationPolicy": "BOUNDED_AUTHORITY"
-    },
-    {
-      "dutyCode": "POINTS_CORRECTION",
-      "roleCode": "POINTS_MANAGER",
-      "namespace": "POINTS",
-      "targetTypes": [
-        "PERSON",
-        "ORGANIZATION",
-        "PLATFORM"
-      ],
-      "scopeActions": [
-        "READ_CORRECTION",
-        "CORRECT_GRANT"
-      ],
-      "permissionCodes": [
-        "points:adjust",
-        "points:adjust-approve",
-        "points:read"
       ],
       "delegationPolicy": "BOUNDED_AUTHORITY"
     },
@@ -1392,77 +1305,142 @@
       "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
-      "dutyCode": "POINTS_APPLICATION_READ",
-      "roleCode": "POINTS_READER_V1",
+      "dutyCode": "SERVICE_ITEM_MANAGE",
+      "roleCode": "SERVICE_ITEM_MANAGE_V1",
       "namespace": "POINTS",
       "targetTypes": [
-        "PERSON",
         "ORGANIZATION",
         "PLATFORM"
       ],
       "scopeActions": [
-        "READ_APPLICATION"
+        "READ_SERVICE_ITEM",
+        "MANAGE_SERVICE_ITEM"
       ],
       "permissionCodes": [
-        "points:read"
+        "points:service-item-manage"
       ],
       "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
-      "dutyCode": "POINTS_LEDGER_READ",
-      "roleCode": "POINTS_READER_V1",
+      "dutyCode": "SERVICE_ROSTER_MANAGE",
+      "roleCode": "SERVICE_ROSTER_MANAGE_V1",
       "namespace": "POINTS",
       "targetTypes": [
-        "PERSON",
         "ORGANIZATION",
         "PLATFORM"
       ],
       "scopeActions": [
-        "READ_APPLICATION",
-        "READ_APPLICATION_LEDGER"
+        "READ_SERVICE_ITEM",
+        "READ_SERVICE_ROSTER",
+        "MANAGE_SERVICE_ROSTER"
       ],
       "permissionCodes": [
-        "points:read"
+        "points:service-roster-manage"
       ],
       "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
-      "dutyCode": "POINTS_GRANT_CORRECT",
-      "roleCode": "POINTS_MANAGER",
+      "dutyCode": "SERVICE_HOURS_RECOGNIZE",
+      "roleCode": "SERVICE_HOURS_RECOGNIZE_V1",
       "namespace": "POINTS",
       "targetTypes": [
-        "PERSON",
         "ORGANIZATION",
         "PLATFORM"
       ],
       "scopeActions": [
-        "READ_CORRECTION",
-        "CORRECT_GRANT"
+        "READ_SERVICE_ITEM",
+        "READ_SERVICE_ROSTER",
+        "READ_SERVICE_RECORD",
+        "RECOGNIZE_SERVICE_HOURS"
       ],
       "permissionCodes": [
-        "points:adjust",
-        "points:adjust-approve",
-        "points:read"
+        "points:service-hours-recognize"
       ],
       "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
-      "dutyCode": "POINTS_GRANT_REVOKE",
-      "roleCode": "POINTS_MANAGER",
+      "dutyCode": "SERVICE_RECORD_CORRECT",
+      "roleCode": "SERVICE_RECORD_CORRECT_V1",
       "namespace": "POINTS",
       "targetTypes": [
-        "PERSON",
         "ORGANIZATION",
         "PLATFORM"
       ],
       "scopeActions": [
-        "READ_CORRECTION",
-        "REVOKE_GRANT"
+        "READ_SERVICE_ITEM",
+        "READ_SERVICE_RECORD",
+        "CORRECT_SERVICE_RECORD"
       ],
       "permissionCodes": [
-        "points:adjust",
-        "points:adjust-approve",
-        "points:read"
+        "points:service-record-correct"
+      ],
+      "delegationPolicy": "BOUNDED_AUTHORITY"
+    },
+    {
+      "dutyCode": "SERVICE_PROPOSAL_REVIEW",
+      "roleCode": "SERVICE_PROPOSAL_REVIEW_V1",
+      "namespace": "POINTS",
+      "targetTypes": [
+        "ORGANIZATION",
+        "PLATFORM"
+      ],
+      "scopeActions": [
+        "READ_SERVICE_PROPOSAL",
+        "REVIEW_SERVICE_PROPOSAL",
+        "READ_SERVICE_PROPOSAL_MATERIAL"
+      ],
+      "permissionCodes": [
+        "points:service-proposal-review"
+      ],
+      "delegationPolicy": "BOUNDED_AUTHORITY"
+    },
+    {
+      "dutyCode": "SERVICE_RECORD_IMPORT",
+      "roleCode": "SERVICE_RECORD_IMPORT_V1",
+      "namespace": "POINTS",
+      "targetTypes": [
+        "ORGANIZATION",
+        "PLATFORM"
+      ],
+      "scopeActions": [
+        "READ_SERVICE_ITEM",
+        "READ_SERVICE_RECORD",
+        "IMPORT_SERVICE_RECORD"
+      ],
+      "permissionCodes": [
+        "points:service-record-import"
+      ],
+      "delegationPolicy": "BOUNDED_AUTHORITY"
+    },
+    {
+      "dutyCode": "SERVICE_HOURS_REPORT",
+      "roleCode": "SERVICE_HOURS_REPORT_V1",
+      "namespace": "POINTS",
+      "targetTypes": [
+        "ORGANIZATION",
+        "PLATFORM"
+      ],
+      "scopeActions": [
+        "READ_SERVICE_RECORD",
+        "REPORT_ORIGIN_SERVICE_HOURS"
+      ],
+      "permissionCodes": [
+        "points:service-hours-report"
+      ],
+      "delegationPolicy": "BOUNDED_AUTHORITY"
+    },
+    {
+      "dutyCode": "SERVICE_PERSON_HISTORY_REPORT",
+      "roleCode": "SERVICE_PERSON_HISTORY_REPORT_V1",
+      "namespace": "POINTS",
+      "targetTypes": [
+        "PLATFORM"
+      ],
+      "scopeActions": [
+        "REPORT_COMPLETE_PERSON_SERVICE_HOURS"
+      ],
+      "permissionCodes": [
+        "points:service-person-history-report"
       ],
       "delegationPolicy": "BOUNDED_AUTHORITY"
     }

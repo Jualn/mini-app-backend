@@ -442,8 +442,8 @@ wx:
           phrase1: {source: reviewResult, formatter: text, overflow: reject}
           thing12: {source: noticeHint, formatter: text, overflow: truncate, default-value: 请进入小程序查看详情}
           date4: {source: reviewTime, formatter: datetime, zone: Asia/Shanghai}
-      mini-review-result-point-application-approved:
-        notification-type: POINT_APPLICATION_APPROVED
+      mini-review-result-service-proposal-approved:
+        notification-type: SERVICE_PROPOSAL_APPROVED
         channel: WECHAT_MINI_PROGRAM
         account-ref: ma-primary
         definition-ref: mini-review-result
@@ -455,8 +455,8 @@ wx:
           phrase1: {source: reviewResult, formatter: text, overflow: reject}
           thing12: {source: noticeHint, formatter: text, overflow: truncate, default-value: 请进入小程序查看详情}
           date4: {source: reviewTime, formatter: datetime, zone: Asia/Shanghai}
-      mini-review-result-point-application-rejected:
-        notification-type: POINT_APPLICATION_REJECTED
+      mini-review-result-service-proposal-rejected:
+        notification-type: SERVICE_PROPOSAL_REJECTED
         channel: WECHAT_MINI_PROGRAM
         account-ref: ma-primary
         definition-ref: mini-review-result

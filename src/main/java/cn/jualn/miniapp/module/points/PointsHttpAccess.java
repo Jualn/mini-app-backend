@@ -8,7 +8,10 @@ import cn.jualn.miniapp.common.result.ResultCode;
 /** Authenticate the real admin User without interpreting absence of Points grants as logout. */
 public final class PointsHttpAccess {
     private PointsHttpAccess() {}
-    public static boolean resource(String path) { return path.startsWith("/v1/admin/points/"); }
+    public static boolean resource(String path) {
+        return path.startsWith("/v1/admin/points/") || path.equals("/v1/admin/service-items")
+                || path.startsWith("/v1/admin/service-items/") || path.startsWith("/v1/admin/service-sessions/");
+    }
     public static long authenticate(AdminTokenService tokens) {
         return authenticate(tokens::requireAuthenticatedSession);
     }

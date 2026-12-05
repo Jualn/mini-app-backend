@@ -77,13 +77,17 @@ public class PointMaterialService {
     }
 
     public Credentials upload(long user, List<Declaration> declarations, String key) {
+        return uploadForBinding(user, declarations, key, null);
+    }
+
+    public Credentials uploadForBinding(long user, List<Declaration> declarations, String key, String binding) {
         outsideTransaction();
         key(key);
         validate(declarations);
         LocalDateTime at = now().withNano(0);
         credentials.entrySet().removeIf(e -> !e.getValue().uploadExpiresAt().isAfter(at));
         if (credentials.size() >= 10000) throw unavailable(Dependency.PRIVATE_MEDIA);
-        String fingerprint = hash(declarations);
+        String fingerprint = binding == null ? hash(declarations) : hash(List.of(binding, declarations));
         String id = UUID.randomUUID().toString();
         LocalDateTime expiry = at.plusMinutes(15);
         Allocation allocation;
@@ -106,6 +110,7 @@ public class PointMaterialService {
                     row.setUploadId(id);
                     row.setFileIndex(index);
                     row.setOwnerUserId(user);
+                    row.setProposalBindingId(binding);
                     row.setFileName(declaration.fileName());
                     row.setKind(declaration.kind());
                     row.setContentType(declaration.contentType());
@@ -144,20 +149,25 @@ public class PointMaterialService {
     }
 
     public File register(long user, String upload, int index, String key) {
+        return registerForBinding(user, upload, index, key, null);
+    }
+
+    public File registerForBinding(long user, String upload, int index, String key, String binding) {
         outsideTransaction();
         key(key);
         if (upload == null || index < 0 || index > 8) throw invalid("uploadId");
-        String fingerprint = hash(List.of(upload, index));
+        String fingerprint = binding == null ? hash(List.of(upload, index)) : hash(List.of(binding, upload, index));
         var candidate = admitted(user, () -> {
             var prior = files.receipt(user, key);
             if (prior != null) {
                 same(prior.fingerprint(), fingerprint);
                 var result = decode(prior.resultJson());
-                owned(user, result.fileId());
+                if (!Objects.equals(owned(user, result.fileId()).getProposalBindingId(), binding)) throw missing();
                 return new Candidate(null, result);
             }
             var row = files.index(upload, index);
-            if (row == null || row.getOwnerUserId() != user || !row.getUploadExpiresAt().plusHours(24).isAfter(now())
+            if (row == null || row.getOwnerUserId() != user || !Objects.equals(row.getProposalBindingId(), binding)
+                    || !row.getUploadExpiresAt().plusHours(24).isAfter(now())
                     || !row.getCleanupAfter().isAfter(now()) || "DELETED".equals(row.getState()) || "CLEANING".equals(row.getState()))
                 throw missing();
             if (!"UPLOADING".equals(row.getState())) return new Candidate(row, null);
@@ -170,7 +180,8 @@ public class PointMaterialService {
         try {
             return admitted(user, () -> {
                 var current = files.file(row.getFileId());
-                if (current == null || current.getOwnerUserId() != user || "DELETED".equals(current.getState()) || "CLEANING".equals(current.getState()))
+                if (current == null || current.getOwnerUserId() != user || !Objects.equals(current.getProposalBindingId(), binding)
+                        || "DELETED".equals(current.getState()) || "CLEANING".equals(current.getState()))
                     throw missing();
                 if ("UPLOADING".equals(current.getState())) {
                     if (files.registered(current.getFileId(), now()) != 1) throw missing();
@@ -269,6 +280,44 @@ public class PointMaterialService {
             if (row == null || row.getOwnerUserId() != user || !Objects.equals(row.getApplicationId(), application) || !"BOUND".equals(row.getState()))
                 throw unavailable(Dependency.PRIVATE_MEDIA);
         }
+    }
+
+    public record ProposalMaterial(File file, String proposalId, String bindingId) {}
+
+    public ProposalMaterial proposalMaterial(String id) {
+        requiredTransaction();
+        var row = files.file(id);
+        if (row == null || row.getProposalBindingId() == null
+                || !("BOUND".equals(row.getState()) || "REGISTERED".equals(row.getState())
+                && row.getUnboundExpiresAt() != null && row.getUnboundExpiresAt().isAfter(now()))) throw missing();
+        return new ProposalMaterial(metadata(row), row.getProposalId(), row.getProposalBindingId());
+    }
+
+    public void bindProposal(long user, String binding, String proposal, List<String> ids) {
+        requiredTransaction();
+        for (String id : ids.stream().sorted().toList()) {
+            if (files.bindProposal(id, user, binding, proposal, now()) != 1) throw invalidReference("fileIds");
+        }
+    }
+
+    public void requireProposalMaterial(String id, String proposal, long user) {
+        var row = proposalMaterial(id);
+        if (row.file().ownerUserId() != user || !proposal.equals(row.proposalId())) throw missing();
+    }
+
+    public Access proposalAccess(long actor, String id, String proposal, long owner) {
+        requireProposalMaterial(id, proposal, owner);
+        var row = files.file(id);
+        var at = now();
+        files.auditProposal(actor, id, proposal, at);
+        return provider.access(row.getRetainedKey(), at.plusMinutes(5));
+    }
+
+    public Access proposalDraftAccess(long user, String id, String binding) {
+        var material = proposalMaterial(id);
+        if (material.proposalId() != null || material.file().ownerUserId() != user
+                || !Objects.equals(material.bindingId(), binding)) throw missing();
+        return provider.access(files.file(id).getRetainedKey(), now().plusMinutes(5));
     }
 
     /**

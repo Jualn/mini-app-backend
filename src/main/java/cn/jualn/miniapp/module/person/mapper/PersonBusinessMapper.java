@@ -16,6 +16,8 @@ import cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope;
     List<String> allOrganizations();
     cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Roster roster(String organization);
     List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.MemberRef> currentMembers(@Param("organization") String organization,@Param("at") LocalDateTime at);
+    List<String> historicalMembers(@Param("organization") String organization, @Param("from") LocalDateTime from,
+                                   @Param("until") LocalDateTime until);
     Scope scope(String id);
     Scope assignmentScope(String id);
     List<Scope> forUser(long user);

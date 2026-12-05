@@ -1,0 +1,107 @@
+package cn.jualn.miniapp.module.points.service.hours;
+
+import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
+import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.observability.ObservabilityContext;
+import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.infrastructure.async.job.JobDefinition;
+import cn.jualn.miniapp.infrastructure.async.job.JobExecutionContext;
+import cn.jualn.miniapp.infrastructure.async.job.JobHandler;
+import cn.jualn.miniapp.infrastructure.async.job.JobService;
+import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
+import cn.jualn.miniapp.module.notify.bo.NotificationCenterBO;
+import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
+import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
+import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
+import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Objects;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+
+@Service
+@RequiredArgsConstructor
+class ServiceProposalNotifications {
+    static final String JOB = "points.service-proposal-notification";
+    record Result(String proposal, String person, Long user, String binding, String status, LocalDateTime decidedAt) {}
+
+    private final JobService jobs;
+    private final ServiceHoursMapper store;
+    private final PersonBusinessScopes people;
+    private final TransactionalAuthorization transactions;
+    private final UserCurrentLoginAccess accounts;
+    private final NotifyService notifications;
+
+    void enqueue(String proposal, String person, String status, LocalDateTime decidedAt) {
+        var binding = people.deliveryBinding(person);
+        var result = new Result(proposal, person, binding == null ? null : binding.userId(),
+                binding == null ? null : binding.bindingId(), status, decidedAt);
+        jobs.create(new JobDefinition(JOB, 1, ObservabilityContext.ensureOperationId(), proposal + ":" + status,
+                "service-proposal", proposal, result, null, 6));
+    }
+
+    @Transactional
+    public void deliver(Result result, JobExecutionContext context) {
+        transactions.begin(PersonAuthorityGate.Access.SHARED);
+        context.requireOwnership();
+        if (result.user() == null) {
+            store.proposalNotification(result.proposal(), "NO_BINDING");
+            return;
+        }
+        var binding = people.deliveryBinding(result.person());
+        if (binding == null || !"ACTIVE".equals(binding.status()) || !Objects.equals(result.user(), binding.userId())
+                || !Objects.equals(result.binding(), binding.bindingId())) {
+            store.proposalNotification(result.proposal(), "BINDING_CHANGED");
+            return;
+        }
+        try {
+            accounts.require(result.user());
+        } catch (BusinessException failure) {
+            if (failure.getResultCode() != ResultCode.USER_BANNED && failure.getResultCode() != ResultCode.USER_NOT_FOUND)
+                throw new IllegalStateException("Service proposal notification recipient could not be verified", failure);
+            store.proposalNotification(result.proposal(), "ACCOUNT_UNAVAILABLE");
+            return;
+        }
+        NotifyType type = "APPROVED".equals(result.status())
+                ? NotifyType.SERVICE_PROPOSAL_APPROVED : NotifyType.SERVICE_PROPOSAL_REJECTED;
+        String content = "请查看服务时长提议的处理结果。";
+        var snapshot = new NotificationCenterBO.Snapshot(
+                new NotificationCenterBO.Presentation(type.getDesc(), content, null, null, null),
+                null, new NotificationCenterBO.Subject("SERVICE_PROPOSAL", result.proposal()), null);
+        notifications.processNotificationPayload(NotifyPayload.builder().receiverId(result.user()).type(type)
+                .title(type.getDesc()).content(content).sourceKey("service-proposal:" + result.proposal() + ":" + result.status())
+                .snapshot(snapshot).recipientPersonId(result.person()).recipientBindingId(result.binding())
+                .contentData(new cn.jualn.miniapp.module.notify.payload.data.AuditResultNoticeData(
+                        "服务时长提议", type == NotifyType.SERVICE_PROPOSAL_APPROVED ? "已通过" : "未通过", "",
+                        result.decidedAt().atOffset(ZoneOffset.UTC)
+                                .atZoneSameInstant(ServiceHoursProtocol.SHANGHAI).toLocalDateTime())).build());
+        store.proposalNotification(result.proposal(), "INBOX_ACCEPTED");
+    }
+}
+
+@Component
+@RequiredArgsConstructor
+class ServiceProposalNotificationHandler implements JobHandler<ServiceProposalNotifications.Result> {
+    private final ServiceProposalNotifications notifications;
+
+    @Override public String jobType() { return ServiceProposalNotifications.JOB; }
+    @Override public int schemaVersion() { return 1; }
+    @Override public Class<ServiceProposalNotifications.Result> payloadType() { return ServiceProposalNotifications.Result.class; }
+
+    @Override
+    public void handle(ServiceProposalNotifications.Result result) {
+        throw new IllegalStateException("Service proposal notification requires owned job execution");
+    }
+
+    @Override
+    public void handle(ServiceProposalNotifications.Result result, JobExecutionContext context) {
+        context.prepareBatch();
+        notifications.deliver(result, context);
+    }
+}

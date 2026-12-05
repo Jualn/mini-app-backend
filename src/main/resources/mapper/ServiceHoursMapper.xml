@@ -1,0 +1,285 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper">
+    <sql id="itemColumns">id, organization_id, category, title, activity_id, status, created_at</sql>
+    <sql id="sessionColumns">
+        id, item_id, title, occurred_from, occurred_through, source_ordinal, attendance_mode,
+        fixed_minutes, starts_at, ends_at, status
+    </sql>
+    <sql id="participantColumns">
+        p.session_id, p.person_id, p.display_name, p.source, p.registration_id, p.state, p.check_in_at,
+        p.check_out_at, p.version, r.id AS record_id
+    </sql>
+    <sql id="recordSelect">
+        SELECT r.id, r.session_id, r.person_id, s.item_id, i.title AS item_title, p.display_name, i.organization_id,
+               i.category, s.occurred_from, s.occurred_through, s.source_ordinal, r.source, r.state,
+               r.minutes, r.version, r.rule_version, r.recognized_at
+        FROM service_record r
+        JOIN service_session s ON s.id = r.session_id
+        JOIN service_item i ON i.id = s.item_id
+        JOIN service_participant p ON p.session_id = r.session_id AND p.person_id = r.person_id
+    </sql>
+    <sql id="proposalColumns">
+        id, person_id, organization_id, submitted_user_id, submitted_binding_id, membership_id, status,
+        submitted_at, submission, resolution, display_name
+    </sql>
+    <select id="now" resultType="java.time.LocalDateTime" flushCache="true" useCache="false">
+        SELECT UTC_TIMESTAMP(6)
+    </select>
+    <select id="item" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Item">
+        SELECT <include refid="itemColumns"/> FROM service_item WHERE id = #{id}
+        <if test="lock">FOR UPDATE</if>
+    </select>
+    <select id="items" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Item">
+        SELECT <include refid="itemColumns"/> FROM service_item
+        <where>
+            <if test="organizations != null">
+                <choose>
+                    <when test="organizations.isEmpty()">AND 1 = 0</when>
+                    <otherwise>
+                        AND organization_id IN
+                        <foreach collection="organizations" item="organization" open="(" separator="," close=")">#{organization}</foreach>
+                    </otherwise>
+                </choose>
+            </if>
+            <if test="category != null">AND category = #{category}</if>
+        </where>
+        ORDER BY created_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <insert id="insertItem">
+        INSERT INTO service_item(id, organization_id, category, title, activity_id, created_at, created_by)
+        VALUES (#{item.id}, #{item.organization}, #{item.category}, #{item.title}, #{item.activityId,jdbcType=BIGINT},
+                #{item.createdAt}, #{actor})
+    </insert>
+    <update id="cancelItem">UPDATE service_item SET status = 'CANCELLED' WHERE id = #{id}</update>
+
+    <select id="session" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Session">
+        SELECT <include refid="sessionColumns"/> FROM service_session WHERE id = #{id}
+        <if test="lock">FOR UPDATE</if>
+    </select>
+    <select id="sessions" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Session">
+        SELECT <include refid="sessionColumns"/> FROM service_session WHERE item_id = #{itemId}
+        ORDER BY occurred_from, id LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <insert id="insertSession">
+        INSERT INTO service_session(id, item_id, title, occurred_from, occurred_through, source_ordinal,
+            attendance_mode, fixed_minutes, starts_at, ends_at, created_by)
+        VALUES (#{session.id}, #{session.itemId}, #{session.title}, #{session.from}, #{session.through},
+                #{session.ordinal,jdbcType=VARCHAR}, #{session.mode}, #{session.fixedMinutes,jdbcType=INTEGER},
+                #{session.starts,jdbcType=TIMESTAMP}, #{session.ends,jdbcType=TIMESTAMP}, #{actor})
+    </insert>
+    <update id="cancelSession">UPDATE service_session SET status = 'CANCELLED' WHERE id = #{id}</update>
+
+    <select id="participant" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Participant">
+        SELECT <include refid="participantColumns"/>
+        FROM service_participant p
+        LEFT JOIN service_record r ON r.session_id = p.session_id AND r.person_id = p.person_id
+        WHERE p.session_id = #{session} AND p.person_id = #{person}
+    </select>
+    <select id="participants" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Participant">
+        SELECT <include refid="participantColumns"/>
+        FROM service_participant p
+        LEFT JOIN service_record r ON r.session_id = p.session_id AND r.person_id = p.person_id
+        WHERE p.session_id = #{session}
+        ORDER BY p.person_id LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="assignments" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Participant">
+        SELECT <include refid="participantColumns"/>
+        FROM service_participant p
+        JOIN service_session s ON s.id = p.session_id
+        LEFT JOIN service_record r ON r.session_id = p.session_id AND r.person_id = p.person_id
+        WHERE p.person_id = #{person} AND p.state &lt;&gt; 'REMOVED' AND p.source IN ('PERSON_SELECTION', 'ACTIVITY_REGISTRATION')
+        ORDER BY s.occurred_from DESC, s.id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <insert id="insertParticipant">
+        INSERT INTO service_participant(session_id, person_id, display_name, source, registration_id, assigned_by, state)
+        VALUES (#{row.sessionId}, #{row.personId}, #{row.name}, #{row.source}, #{row.registrationId,jdbcType=BIGINT},
+                #{actor}, #{row.state})
+    </insert>
+    <update id="changeParticipation">
+        UPDATE service_participant
+        SET state = #{state}, check_in_at = #{checkIn,jdbcType=TIMESTAMP}, check_out_at = #{checkOut,jdbcType=TIMESTAMP},
+            version = version + 1
+        WHERE session_id = #{row.sessionId} AND person_id = #{row.personId} AND version = #{row.version}
+    </update>
+    <update id="absence">
+        UPDATE service_participant SET absent_by = #{actor}, absent_at = #{time}, absence_reason = #{reason}
+        WHERE session_id = #{row.sessionId} AND person_id = #{row.personId}
+    </update>
+
+    <select id="record" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Recognition">
+        <include refid="recordSelect"/> WHERE r.id = #{id}
+    </select>
+    <select id="records" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Recognition">
+        <include refid="recordSelect"/>
+        <where>
+            <if test="filter.organizations != null">
+                <choose>
+                    <when test="filter.organizations.isEmpty()">AND 1 = 0</when>
+                    <otherwise>
+                        AND i.organization_id IN
+                        <foreach collection="filter.organizations" item="org" open="(" separator="," close=")">#{org}</foreach>
+                    </otherwise>
+                </choose>
+            </if>
+            <if test="filter.person != null">AND r.person_id = #{filter.person}</if>
+            <if test="filter.session != null">AND r.session_id = #{filter.session}</if>
+            <if test="filter.category != null">AND i.category = #{filter.category}</if>
+            <if test="filter.from != null">AND s.occurred_through &gt;= #{filter.from}</if>
+            <if test="filter.through != null">AND s.occurred_from &lt;= #{filter.through}</if>
+            <if test="filter.state != null">AND r.state = #{filter.state}</if>
+        </where>
+        ORDER BY s.occurred_from DESC, r.id DESC
+        <if test="limit != null">LIMIT #{limit} OFFSET #{offset}</if>
+    </select>
+    <select id="reportRecords" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Recognition">
+        <include refid="recordSelect"/>
+        WHERE r.state = 'EFFECTIVE' AND s.occurred_through &gt;= #{from} AND s.occurred_from &lt;= #{through}
+        <choose>
+            <when test="people.isEmpty()">AND 1 = 0</when>
+            <otherwise>
+                AND r.person_id IN
+                <foreach collection="people" item="person" open="(" separator="," close=")">#{person}</foreach>
+            </otherwise>
+        </choose>
+        <if test="organization != null">AND i.organization_id = #{organization}</if>
+    </select>
+    <select id="hasRelatedFact" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM service_participant p
+          JOIN service_session s ON s.id = p.session_id JOIN service_item i ON i.id = s.item_id
+          WHERE p.person_id = #{person} AND i.organization_id = #{organization} AND i.category = #{category}
+            AND (LOWER(i.title) = LOWER(#{title}) OR LOWER(s.title) = LOWER(#{title}))
+            AND s.occurred_from &lt;= #{through} AND s.occurred_through &gt;= #{from} AND s.id &lt;&gt; #{excludedSession}
+            AND p.state &lt;&gt; 'REMOVED'
+            <if test="ordinal != null">AND (s.source_ordinal IS NULL OR s.source_ordinal = #{ordinal})</if>)
+    </select>
+    <insert id="recognize">
+        INSERT INTO service_record(id, session_id, person_id, source, state, minutes, rule_version, recognized_at)
+        VALUES (#{id}, #{row.sessionId}, #{row.personId}, #{source}, 'EFFECTIVE', #{minutes}, #{rule}, #{now})
+    </insert>
+    <update id="changeRecord">
+        UPDATE service_record SET state = #{state}, minutes = #{minutes,jdbcType=INTEGER}, version = version + 1
+        WHERE id = #{row.id} AND state = 'EFFECTIVE' AND version = #{row.version}
+    </update>
+    <insert id="revision">
+        INSERT INTO service_record_revision(record_id, version, action, actor_user_id, acted_at, minutes, reason,
+            proposal_id, import_id)
+        VALUES (#{recordId}, #{row.version}, #{row.action}, #{row.actor}, #{row.at}, #{row.minutes,jdbcType=INTEGER},
+                #{row.reason,jdbcType=VARCHAR}, #{row.proposalId,jdbcType=VARCHAR}, #{row.importId,jdbcType=VARCHAR})
+    </insert>
+    <select id="revisions" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Revision">
+        SELECT version, action, actor_user_id, acted_at, minutes, reason, proposal_id, import_id
+        FROM service_record_revision WHERE record_id = #{id} ORDER BY version
+    </select>
+
+    <insert id="insertReport">
+        INSERT INTO service_report(id, organization_id, record_basis, specification, generated_by)
+        VALUES (#{id}, #{organization}, #{basis}, #{metadata}, #{actor})
+    </insert>
+    <insert id="insertReportRows">
+        INSERT INTO service_report_row(report_id, report_position, representation) VALUES
+        <foreach collection="rows" item="row" separator=",">(#{id}, #{row.position}, #{row.representation})</foreach>
+    </insert>
+    <select id="report" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Report">
+        SELECT organization_id, record_basis, specification FROM service_report WHERE id = #{id}
+    </select>
+    <select id="reportRows" resultType="java.lang.String">
+        SELECT representation FROM service_report_row WHERE report_id = #{report}
+        <if test="offset != null">AND report_position &gt; #{offset}</if>
+        ORDER BY report_position
+        <if test="limit != null">LIMIT #{limit}</if>
+    </select>
+
+    <select id="proposal" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Proposal">
+        SELECT <include refid="proposalColumns"/> FROM service_proposal WHERE id = #{id}
+        <if test="lock">FOR UPDATE</if>
+    </select>
+    <select id="proposals" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Proposal">
+        SELECT <include refid="proposalColumns"/> FROM service_proposal
+        <where>
+            <if test="organizations != null">
+                <choose>
+                    <when test="organizations.isEmpty()">AND 1 = 0</when>
+                    <otherwise>
+                        AND organization_id IN
+                        <foreach collection="organizations" item="org" open="(" separator="," close=")">#{org}</foreach>
+                    </otherwise>
+                </choose>
+            </if>
+            <if test="person != null">AND person_id = #{person}</if>
+            <if test="status != null">AND status = #{status}</if>
+        </where>
+        ORDER BY submitted_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <insert id="insertProposal">
+        INSERT INTO service_proposal(id, person_id, organization_id, submitted_user_id, submitted_binding_id,
+            membership_id, status, submitted_at, submission, display_name, target_fingerprint)
+        VALUES (#{row.id}, #{row.person}, #{row.organization}, #{row.user}, #{row.binding}, #{row.membership},
+                'PENDING', #{row.submittedAt}, #{row.submission}, #{row.name}, #{target})
+    </insert>
+    <update id="finishProposal">
+        UPDATE service_proposal SET status = #{status}, resolution = #{resolution} WHERE id = #{id} AND status = 'PENDING'
+    </update>
+    <update id="proposalNotification">
+        UPDATE service_proposal SET notification_outcome = #{outcome} WHERE id = #{id}
+    </update>
+
+    <insert id="insertImport">
+        INSERT INTO service_import(id, organization_id, format, version, status, expires_at, row_count, issued_by)
+        VALUES (#{batch.id}, #{batch.organization}, #{batch.format}, #{batch.version}, #{batch.status}, #{batch.expires},
+                #{batch.count}, #{actor})
+    </insert>
+    <insert id="insertImportRows">
+        INSERT INTO service_import_row(import_id, row_id, source_position, representation, student_number, manually_matched)
+        VALUES
+        <foreach collection="rows" item="entry" separator=",">
+            (#{id}, #{entry.row.id}, #{entry.position}, #{entry.row.representation},
+             #{entry.row.student,jdbcType=BLOB}, #{entry.row.manuallyMatched})
+        </foreach>
+    </insert>
+    <select id="importBatch" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$ImportBatch">
+        SELECT id, organization_id, format, version, status, expires_at, row_count FROM service_import WHERE id = #{id}
+        <if test="lock">FOR UPDATE</if>
+    </select>
+    <select id="importRows" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$ImportRow">
+        SELECT row_id, representation, student_number, manually_matched FROM service_import_row
+        WHERE import_id = #{id} AND source_position &gt; #{offset}
+        ORDER BY source_position LIMIT #{limit}
+    </select>
+    <select id="importRow" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$ImportRow">
+        SELECT row_id, representation, student_number, manually_matched FROM service_import_row
+        WHERE import_id = #{batch} AND row_id = #{row}
+    </select>
+    <update id="updateImportRow">
+        UPDATE service_import_row SET representation = #{row.representation}, manually_matched = #{row.manuallyMatched}
+        WHERE import_id = #{batch} AND row_id = #{row.id}
+    </update>
+    <update id="updateImport">
+        UPDATE service_import SET version = version + 1, status = #{status}
+        WHERE id = #{batch.id} AND version = #{batch.version}
+    </update>
+    <select id="sourceRecord" resultType="java.lang.String">
+        SELECT record_id FROM service_import_source WHERE source_fingerprint = #{fingerprint}
+    </select>
+    <insert id="importSource">
+        INSERT INTO service_import_source(source_fingerprint, record_id, import_id, row_id)
+        VALUES (#{fingerprint}, #{record}, #{batch}, #{row})
+    </insert>
+
+    <insert id="claim">
+        INSERT INTO service_command(actor_user_id, actor_type, operation, target, idempotency_key, fingerprint)
+        VALUES (#{actor}, #{actorType}, #{operation}, #{target}, #{key}, #{fingerprint})
+        ON DUPLICATE KEY UPDATE idempotency_key = service_command.idempotency_key
+    </insert>
+    <select id="lockReceipt" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Command" flushCache="true" useCache="false">
+        SELECT fingerprint, response FROM service_command
+        WHERE actor_user_id = #{actor} AND actor_type = #{actorType} AND operation = #{operation}
+            AND target = #{target} AND idempotency_key = #{key}
+        FOR UPDATE
+    </select>
+    <update id="receipt">
+        UPDATE service_command SET response = #{response}
+        WHERE actor_user_id = #{actor} AND actor_type = #{actorType} AND operation = #{operation}
+            AND target = #{target} AND idempotency_key = #{key}
+    </update>
+</mapper>

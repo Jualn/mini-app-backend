@@ -48,7 +48,9 @@ public enum NotifyType {
     POINT_GRANT_REVERSED(35,"积分授予已冲正"),
     POST_CONTENT_HANDLED(36,"社区内容处理"),
     POST_REPORT_RESOLVED(37,"社区举报结果"),
-    POINT_GRANT_CORRECTED(38,"积分核发已更正");
+    POINT_GRANT_CORRECTED(38,"积分核发已更正"),
+    SERVICE_PROPOSAL_APPROVED(39,"服务时长提议已通过"),
+    SERVICE_PROPOSAL_REJECTED(40,"服务时长提议未通过");
 
     private final int code;
     private final String desc;

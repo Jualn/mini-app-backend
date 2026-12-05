@@ -91,6 +91,7 @@ public class RbacAuthorizationReader {
                 .toList();
         if (assignments.stream().anyMatch(a->"ROOT".equals(a.getRoleCode())) && mapper.rootUsers().size()!=1) throw RbacProblems.unavailable();
         for (Assignment assignment : assignments) {
+            if (retiredPointsRole(assignment, roles)) continue;
             RbacCatalog.Entry role = catalog.role(assignment.getRoleCode());
             if (role == null || !role.namespaces().contains(assignment.getNamespace()) || !"GLOBAL".equals(assignment.getScopeType())
                     || assignment.getGrantedAt() == null || assignment.getVersion() == null
@@ -112,6 +113,12 @@ public class RbacAuthorizationReader {
         }
         return new Decision(userId, source, subject.getVersion(), (unified == null ? catalog.runtimeVersion(permissionRows, roleRows) : unified.runtimeVersion(catalog.runtimeVersion(permissionRows, roleRows))), now, eligible, grants, catalog.ownerCapabilities(grants, permissions),
                 eligible && unified != null && unified.hasAuthority(userId, now));
+    }
+
+    private boolean retiredPointsRole(Assignment assignment, Map<String, Definition> persistedRoles) {
+        return "POINTS".equals(assignment.getNamespace())
+                && Set.of("POINTS_MANAGER", "POINTS_REVIEWER", "POINTS_READER_V1").contains(assignment.getRoleCode())
+                && catalog.role(assignment.getRoleCode()) == null && persistedRoles.containsKey(assignment.getRoleCode());
     }
 
     boolean platformCapabilityReady(String duty, String namespace, String permission, Decision decision) {

@@ -9,5 +9,6 @@ public class PointMaterialRow {
     private long ownerUserId;
     private int fileIndex,sizeBytes;
     private Long applicationId;
+    private String proposalId, proposalBindingId;
     private LocalDateTime uploadExpiresAt,createdAt,unboundExpiresAt,cleanupAfter;
 }

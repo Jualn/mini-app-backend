@@ -23,9 +23,10 @@ class PointsIntegrationCatalogTest {
             for (var stage : people.value().stages()) assertTrue(people.pointsEligibleStage(stage.stageId()));
             assertFalse(people.pointsEligibleStage("UNKNOWN_STAGE"));
             assertEquals("CONFIRMED_LOCAL_PARTY_V1", people.pointsPolicySource());
-            assertTrue(rbac.supports("POINTS", Set.of("points:read", "points:review")));
+            assertTrue(rbac.supports("POINTS", Set.of("points:service-hours-recognize", "points:service-proposal-review")));
+            assertFalse(rbac.supports("POINTS", Set.of("points:read", "points:review")));
             assertFalse(rbac.supports("POINTS", Set.of("points:rule-manage")));
-            assertFalse(rbac.supports("IDENTITY", Set.of("points:read")));
+            assertFalse(rbac.supports("IDENTITY", Set.of("points:service-hours-recognize")));
                     });
         }
     }

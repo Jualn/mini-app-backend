@@ -24,10 +24,17 @@ public enum NotificationCategory {
                  LEARNING_TASK_FIRST_DEADLINE_REMINDER, LEARNING_TASK_SUPPLEMENT_DEADLINE_REMINDER,
                  LEARNING_TASK_REVIEW_APPROVED, LEARNING_TASK_REVIEW_REJECTED, LEARNING_TASK_CANCELLED,
                  LEARNING_TASK_DEADLINE_CHANGED -> LEARNING_TASK;
-            case POINT_APPLICATION_APPROVED, POINT_APPLICATION_REJECTED, POINT_GRANT_REVERSED, POINT_GRANT_CORRECTED -> POINTS;
+            case POINT_APPLICATION_APPROVED, POINT_APPLICATION_REJECTED, POINT_GRANT_REVERSED, POINT_GRANT_CORRECTED,
+                    SERVICE_PROPOSAL_APPROVED, SERVICE_PROPOSAL_REJECTED -> POINTS;
             default -> null;
         };
     }
-    public static List<NotifyType> types() { return Arrays.stream(NotifyType.values()).filter(t -> of(t) != null).toList(); }
+    public static List<NotifyType> types() {
+        return Arrays.stream(NotifyType.values()).filter(t -> switch (t) {
+            case POINT_APPLICATION_APPROVED, POINT_APPLICATION_REJECTED, POINT_GRANT_REVERSED,
+                    POINT_GRANT_CORRECTED -> false;
+            default -> of(t) != null;
+        }).toList();
+    }
     public List<Integer> codes() { return types().stream().filter(t -> of(t) == this).map(NotifyType::getCode).toList(); }
 }

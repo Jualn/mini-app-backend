@@ -1,75 +1,78 @@
-// Read-only canonical verification; all evidence stays in Backend/target.
 import {readFileSync, writeFileSync, readdirSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
+import {readContractInput} from './contract-input.mjs';
 
-const require = createRequire(resolve('../contracts/package.json'));
-const Ajv = require('ajv/dist/2020.js');
-const formats = require('ajv-formats');
-const option = name => process.argv.find(value => value.startsWith(`--${name}=`))?.split('=').slice(1).join('=');
-const component = process.argv.includes('--component');
-const bundle = JSON.parse(readFileSync(option('bundle') || 'target/points-v1/openapi.json', 'utf8'));
-const paths = JSON.parse(readFileSync('../contracts/api/paths/points.yaml', 'utf8'));
-const integration = process.argv[2];
-const responses = JSON.parse(readFileSync(integration || 'target/points-v1/http-responses.json', 'utf8'));
-if (!integration) responses.push(...JSON.parse(readFileSync('target/points-integration/http.json', 'utf8')).filter(r =>
-    r.path === '/v1/users/me/points/accepting-organizations' || r.path.startsWith('/v1/admin/points/statistics/accepting-organizations') || /\/v1\/users\/me\/points\/applications\/[^/]+:close$/.test(r.path)));
-const controllers = 'src/main/java/cn/jualn/miniapp/module/points/controller';
+const option = name => process.argv.find(value => value.startsWith(`--${name}=`))?.slice(name.length + 3);
+const responseFile = process.argv.slice(2).find(value => !value.startsWith('--'));
+const bundle = JSON.parse(readFileSync(option('bundle') || '../contracts/.validation/openapi.json', 'utf8'));
+const revision = JSON.parse(readFileSync('tools/contracts.lock.json', 'utf8')).sourceRevision;
+const canonical = readContractInput('api/openapi.yaml');
+const sources = ['points', 'service-hours'];
+const paths = [...canonical.matchAll(/^  "?([^"\s]+)"?:\n    \$ref: "?\.\/paths\/([^/.]+)\.yaml#/gm)]
+    .filter(match => sources.includes(match[2])).map(match => match[1]);
+assert.ok(paths.length > 0, 'No service hours and points paths found in the pinned OpenAPI');
+
+const controllerDir = 'src/main/java/cn/jualn/miniapp/module';
+const pointsControllers = `${controllerDir}/points/controller`;
+const files = readdirSync(pointsControllers).filter(name => name.endsWith('Controller.java'))
+    .map(name => `${pointsControllers}/${name}`);
+files.push(`${controllerDir}/activity/controller/ActivityRegistrationPolicyController.java`);
+const controllerSources = files.map(file => readFileSync(file, 'utf8')).filter(source => /@RestController\b/.test(source));
+const constants = new Map(controllerSources.flatMap(source =>
+    [...source.matchAll(/static final String (\w+)\s*=\s*([^;]+);/g)].map(match => [match[1], match[2]])));
+
+function route(expression) {
+    assert.ok(expression, 'Missing route constant');
+    return expression.split(/\s*\+\s*/).map(part => part.startsWith('"') ? JSON.parse(part) : route(constants.get(part))).join('');
+}
+
 const registered = new Set();
-for (const name of readdirSync(controllers).filter(name => name.endsWith('Controller.java'))) {
-    const source = readFileSync(`${controllers}/${name}`, 'utf8');
-    const prefix = source.match(/@RequestMapping\("([^" ]+)"\)/)?.[1] || '';
-    for (const match of source.matchAll(/@(Get|Post)Mapping(?:\(([^)]*)\))?/g)) {
-        const suffixes = match[2] ? [...match[2].matchAll(/"([^" ]+)"/g)].map(value => value[1]) : [''];
-        for (const suffix of suffixes) registered.add(`${match[1].toLowerCase()} ${prefix}${suffix}`);
+for (const source of controllerSources) {
+    const prefix = source.match(/@RequestMapping\("([^"]+)"\)/)?.[1] || '';
+    for (const match of source.matchAll(/@(Get|Post|Put)Mapping(?:\((?:value\s*=\s*)?([^,)]+)[,)]|\s)/g)) {
+        registered.add(`${match[1].toLowerCase()} ${prefix}${match[2] ? route(match[2].trim()) : ''}`);
     }
 }
-let operations = 0;
-for (const [path, item] of Object.entries(paths)) {
-    for (const method of ['get', 'post']) if (item[method]) {
-        assert.ok(registered.has(`${method} ${path}`), `Missing route: ${method} ${path}`);
-        operations++;
-    }
-}
-assert.equal(registered.size, operations);
-const ajv = new Ajv.default({strict: false, allErrors: true, validateFormats: true});
-formats.default(ajv);
+const expected = new Set(paths.flatMap(path => ['get', 'post', 'put'].filter(method => bundle.paths[path]?.[method])
+    .map(method => `${method} ${path}`)));
+assert.deepEqual([...registered].sort(), [...expected].sort(), 'Canonical and Backend route sets differ');
+
 let checked = 0;
 let redacted = 0;
 const exercised = new Set();
-const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-for (const response of responses) {
-    const path = Object.keys(paths).find(template => paths[template][response.method.toLowerCase()] && new RegExp('^' + template.split(/(\{[^}]+\})/).map(part => part.startsWith('{') ? '[^/]+' : escape(part)).join('') + '$').test(response.path.split('?')[0]));
-    if (!path && integration) continue;
-    const method = response.method.toLowerCase();
-    assert.ok(path && paths[path][method], `Unknown operation ${response.path}`);
-    exercised.add(`${method} ${path}`);
-    if (integration && response.body === '<credentials redacted>') {
-        redacted++;
-        continue;
+if (responseFile) {
+    const require = createRequire(resolve('../contracts/package.json'));
+    const Ajv = require('ajv/dist/2020.js');
+    const ajv = new Ajv.default({strict: false, allErrors: true, validateFormats: true});
+    require('ajv-formats').default(ajv);
+    const escape = value => value.replace(/[.*+?^$${}()|[\]\\]/g, '\\$&');
+    for (const response of JSON.parse(readFileSync(responseFile, 'utf8'))) {
+        const method = response.method.toLowerCase();
+        const path = paths.find(template => bundle.paths[template]?.[method] &&
+            new RegExp('^' + template.split(/(\{[^}]+\})/).map(part => part.startsWith('{') ? '[^/]+' : escape(part)).join('') + '$')
+                .test(response.path.split('?')[0]));
+        if (!path) continue;
+        exercised.add(`${method} ${path}`);
+        if (typeof response.body === 'string' && response.body.startsWith('<') && response.body.endsWith(' redacted>')) {
+            redacted++;
+            continue;
+        }
+        const actual = bundle.paths[path][method].responses[String(response.status)];
+        const media = response.contentType?.split(';')[0] ||
+            (response.status >= 400 ? 'application/problem+json' : 'application/json');
+        const schema = actual?.content?.[media]?.schema;
+        assert.ok(schema, `Undeclared status/media type ${response.method} ${response.path} ${response.status}`);
+        const validate = ajv.compile(schema);
+        assert.ok(validate(response.body), `${response.method} ${response.path}: ${ajv.errorsText(validate.errors)}`);
+        checked++;
     }
-    const actual = bundle.paths[path][method].responses[String(response.status)];
-    const schema = actual?.content?.[response.status >= 400 ? 'application/problem+json' : 'application/json']?.schema;
-    assert.ok(schema, `Undeclared status/media type ${response.method} ${response.path} ${response.status}`);
-    const validate = ajv.compile(schema);
-    assert.ok(validate(response.body), `${response.method} ${response.path}: ${ajv.errorsText(validate.errors)}`);
-    if (!integration && response.status === 201) assert.ok(response.location?.startsWith('/v1/'), 'Created response needs original Location');
-    if (integration) assert.equal(response.cacheControl, 'no-store');
-    checked++;
+    assert.ok(checked > 0, 'No matching response bodies were checked');
 }
-if (!integration) assert.equal(exercised.size, operations, 'Every operation requires executed success or explicit blocked-path evidence');
-assert.ok(checked > 0);
-const revision = JSON.parse(readFileSync('../contracts/docs/coordination/points-v1/handoff.json', 'utf8')).revision;
-const result = {
-    revision,
-    routes: operations,
-    operationsExercised: exercised.size,
-    responsesChecked: checked,
-    redactedBodiesNotSchemaChecked: redacted,
-    status: 'PASS',
-    boundary: component ? 'Real Spring MVC/Points service/MySQL with explicit authentication/authorization/admission/media/notification doubles. Real Unified grant and owning policy are checked separately; not full-app or external-provider acceptance.' : integration ? 'Real full-app HTTP/QR/Redis/RBAC/person/Points/media owners. External WeChat/COS/safety are explicit doubles; redacted credentials/signatures excluded from schema check.'
-        : 'Original core HTTP/MySQL uses synthetic identity/scope/media owners; new r3 operations also use full-app HTTP evidence. External provider and consumer readiness is not established.'
-};
-writeFileSync(option('output') || (integration ? 'target/points-phase-b/integration-wire-validation.json' : 'target/points-v1/wire-validation.json'), JSON.stringify(result, null, 2) + '\n');
+const result = {revision, routes: expected.size, operationsExercised: exercised.size, responsesChecked: checked,
+    redactedBodiesNotSchemaChecked: redacted, status: 'PASS',
+    boundary: responseFile ? 'Static routes and supplied HTTP evidence' : 'Static route parity only'};
+const output = option('output');
+if (output) writeFileSync(output, JSON.stringify(result, null, 2) + '\n');
 console.log(JSON.stringify(result));

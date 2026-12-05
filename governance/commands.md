@@ -294,6 +294,21 @@ node tools/validate-points-http.mjs target/points-integration/http.json
 
 只读 canonical，派生文件写 Backend target。当前启动、账号/存储/政策限制和执行证据见 [积分实现边界](../docs/points.md)。
 
+## SERVICE-HOURS-TEST — 服务时长与积分
+
+先用 Java 17 和可处置的独占 MySQL 8.4 实例核对迁移和事务行为。使用从未创建的 `service_hours_test<数字>` 库名，夹具在建库前核验实例 UUID。Person、RBAC 与外部材料和通知由用例明确替身，MySQL、Flyway、XLSX、回执和认定写入使用真实机制。
+
+```powershell
+.\mvnw.cmd -B -ntp '-Dtest=ServiceHoursDatabaseTest,ServiceImportWorkbookTest,PointsEntryRoutingTest,UnifiedR3PolicyTest,PointsIntegrationCatalogTest,ArchitectureBoundaryTest,BoundaryGuardRulesTest' `
+  '-Dservice.hours.jdbcUrl=jdbc:mysql://127.0.0.1:<专用端口>/service_hours_test<数字>' `
+  '-Dservice.hours.serverUuid=<已核对的实例UUID>' test
+npm --prefix ../contracts run validate:openapi
+node tools/validate-authorization-v1.mjs
+node tools/validate-points-http.mjs target/service-hours-http.json
+```
+
+最后一条命令校验固定契约与 Spring 控制器路由覆盖，以及夹具捕获的 HTTP JSON 响应。省略响应文件时只校验路由。旧整数积分场景的测试记录用于核对历史迁移，服务时长的行为以新接口与本节验证为准。
+
 ## EVENT-FOCUSED-TEST — 定向活动测试
 
 [专项脚本](../tools/validate-event-information.ps1) 可只编译和执行指定测试，输出在 target/event-validation/，临时 pom 由脚本 finally 清理，不修改主 pom。

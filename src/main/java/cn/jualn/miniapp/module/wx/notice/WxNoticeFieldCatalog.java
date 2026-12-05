@@ -14,7 +14,10 @@ public final class WxNoticeFieldCatalog {
         if(!knownType(type)||source==null)return false;
         if(Set.of("noticeTitle","noticeSummary","eventTime","notificationId","noticeHint").contains(source))return true;
         var value=NotifyType.valueOf(type);
-        if(Set.of("reviewResult","reviewTime").contains(source) && Set.of(NotifyType.AUDIT_RESULT,NotifyType.LEARNING_TASK_REVIEW_APPROVED,NotifyType.LEARNING_TASK_REVIEW_REJECTED,NotifyType.POINT_APPLICATION_APPROVED,NotifyType.POINT_APPLICATION_REJECTED).contains(value))return true;
+        if (Set.of("reviewResult", "reviewTime").contains(source) && Set.of(NotifyType.AUDIT_RESULT,
+                NotifyType.LEARNING_TASK_REVIEW_APPROVED, NotifyType.LEARNING_TASK_REVIEW_REJECTED,
+                NotifyType.POINT_APPLICATION_APPROVED, NotifyType.POINT_APPLICATION_REJECTED,
+                NotifyType.SERVICE_PROPOSAL_APPROVED, NotifyType.SERVICE_PROPOSAL_REJECTED).contains(value)) return true;
         var category=NotificationCategory.of(value);
         return switch(category){
             case ACTIVITY,PUBLIC_EVENT -> Set.of("targetId","subjectTitle","changesText","businessTime","location","activityId","activityTitle","startTime","publicEventStartTime","registrationStartTime","registrationDeadlineTime","cancellationReason").contains(source);

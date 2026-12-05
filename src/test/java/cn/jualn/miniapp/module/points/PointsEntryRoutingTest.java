@@ -7,6 +7,7 @@ import cn.jualn.miniapp.config.WebMvcConfig;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
 import cn.jualn.miniapp.module.points.controller.*;
 import cn.jualn.miniapp.module.points.service.*;
+import cn.jualn.miniapp.module.points.service.hours.ServiceHoursService;
 import cn.jualn.miniapp.module.user.service.UserAccountService;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
 import org.junit.jupiter.api.Test;
@@ -26,9 +27,11 @@ class PointsEntryRoutingTest {
             context.setServletContext(new MockServletContext());context.register(Config.class);context.refresh();
             var tokens=context.getBean(AdminTokenService.class);
             when(tokens.requireAuthenticatedSession()).thenReturn(9L);
-            when(context.getBean(PointsDependencies.class).actor(any())).thenThrow(new BusinessException(ResultCode.FORBIDDEN));
+            when(context.getBean(ServiceHoursService.class).records(eq(9L),eq(true),isNull(),isNull(),isNull(),
+                    isNull(),isNull(),isNull(),isNull(),eq(50),isNull()))
+                    .thenThrow(new BusinessException(ResultCode.FORBIDDEN));
             var mvc=MockMvcBuilders.webAppContextSetup(context).addFilters(new PointsNoStoreFilter()).build();
-            mvc.perform(get("/v1/admin/points/statistics/persons")).andExpect(status().isForbidden())
+            mvc.perform(get("/v1/admin/points/service-records")).andExpect(status().isForbidden())
                     .andExpect(header().string("Cache-Control","no-store")).andExpect(jsonPath("$.type").value("/problems/forbidden"));
             verify(tokens,times(2)).requireAuthenticatedSession();verify(tokens,never()).requireAdminAccess();
             verifyNoInteractions(context.getBean(UserAccountService.class));
@@ -49,8 +52,20 @@ class PointsEntryRoutingTest {
             verifyNoInteractions(context.getBean(PointsDependencies.class),context.getBean(UserAccountService.class));
         }
     }
+    @Test void retiredIntegerPointsEndpointsHaveNoHandler() {
+        try(var context=new AnnotationConfigWebApplicationContext()) {
+            context.setServletContext(new MockServletContext());context.register(Config.class);context.refresh();
+            var routes = context.getBean("requestMappingHandlerMapping",
+                    org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping.class)
+                    .getHandlerMethods().keySet().stream().flatMap(mapping -> mapping.getPatternValues().stream()).toList();
+            org.junit.jupiter.api.Assertions.assertFalse(routes.contains("/v1/admin/points/statistics/persons"));
+            org.junit.jupiter.api.Assertions.assertFalse(routes.contains("/v1/users/me/points/applications"));
+            org.junit.jupiter.api.Assertions.assertTrue(routes.contains("/v1/admin/points/service-records"));
+        }
+    }
     @Configuration @EnableWebMvc
-    @Import({WebMvcConfig.class,ContextInterceptor.class,PointsController.class,PointAcceptanceSettingsController.class,PointsProblemAdvice.class,GlobalExceptionHandler.class})
+    @Import({WebMvcConfig.class,ContextInterceptor.class,PointsController.class,PointAcceptanceSettingsController.class,
+            ServiceHoursController.class,PointsProblemAdvice.class,GlobalExceptionHandler.class})
     static class Config {
         @Bean cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal audit() {return mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class);}
         @Bean AdminTokenService tokens() { return mock(AdminTokenService.class); }
@@ -58,6 +73,7 @@ class PointsEntryRoutingTest {
         @Bean cn.jualn.miniapp.module.points.mapper.PointsR3Mapper queries() {return mock(cn.jualn.miniapp.module.points.mapper.PointsR3Mapper.class);}
         @Bean PointsAcceptancePolicy acceptance() {return mock(PointsAcceptancePolicy.class);}
         @Bean PointsService points() { return mock(PointsService.class); }
+        @Bean ServiceHoursService serviceHours() { return mock(ServiceHoursService.class); }
         @Bean PointsDependencies dependencies() { return mock(PointsDependencies.class); }
         @Bean PointAcceptanceSettingsService settings() { return mock(PointAcceptanceSettingsService.class); }
         @Bean PersonAuthentication authentication() { return mock(PersonAuthentication.class); }

@@ -46,7 +46,7 @@
 | officialcontent | official_content；官方宣传内容的分类、正文及发布状态，附件引用由 media 持久化 |
 | article | article、article_category、Article guard/组织授权审计、安全撤下原因及历史 Publisher/映射证据；统一 Organization 署名由 Person owner 读取，逐职责来源由 UnifiedDutyReader 验证；独立官方富文本资讯，状态与资格归 Article，互动事实和附件引用由各 owner 提供；见 [Article](article.md) |
 | learningtask | 任务领域表、通知责任溯源、不可变提交/预览分类、局部幂等及 V59 唯一管理归属；当前管理/成果审核及完整同源受众由 LearningTaskScopePolicy 校验；受众最小选项、纯确认与文字/私有附件成果、事务外候选安全、IN_APP 与既有 Job 提醒；审核使用独立 read/review 权限，正式目录/真实客户端开放边界见 [LearningTask](learning-task.md) |
-| points | point_application、追加式 point_ledger、永久局部幂等 point_request、不存余额的 point_subject_lock 及 point_authorization_audit；Service 先取得 person gate / User-RBAC 锁，再执行申请/核分/完整冲正事务。受控参与者 SQL 复用 Person owner 的规范谓词；media 拥有独立私有材料生命周期，通知用既有 Job 同事务受理。正式政策、真实 Provider 或 capability 未就绪时关闭对应写入；当前边界与证据见 [积分实现边界](points.md) |
+| points | service_item、service_session、service_participant、service_record 与不可变决定；提议、导入、报表使用同一认定事实及 Person 证据。写入以 person gate / RBAC 和场次锁保护，成功回执与事实同事务。私有材料归 Media，提议终审通知由现有 Job 投递。见 [服务时长与积分实现](points.md) |
 | activity | activity、activity_enrollment、activity_registration |
 | publicevent | public_event、exam_subscription；公共事项及其订阅，Java 类型使用 PublicEvent；既有 TargetType.EXAM、数据库表名和兼容 wire 值保持 |
 | eventcontent | event_section、event_action；共享正文与参与入口 |

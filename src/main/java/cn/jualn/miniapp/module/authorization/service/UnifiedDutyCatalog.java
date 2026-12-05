@@ -67,12 +67,18 @@ public class UnifiedDutyCatalog {
         return t;
     }
 
+    boolean retiredIntegerPointsDuty(String code) {
+        return code != null && Set.of("POINTS_APPLICATION_READ", "POINTS_CORRECTION", "POINTS_GRANT_CORRECT",
+                "POINTS_GRANT_REVOKE", "POINTS_LEDGER_READ", "POINTS_PERSON_LEDGER", "POINTS_REVIEW",
+                "POINTS_STATS_ACCEPTING", "POINTS_STATS_CURRENT").contains(code) && !supported(code);
+    }
+
     public boolean ready(String code, List<RbacModels.Definition> ps, List<RbacModels.Definition> rs) {
+        if (!supported(code)) return false;
         var t = template(code);
         var pi = ps.stream().collect(java.util.stream.Collectors.toMap(RbacModels.Definition::getCode,java.util.function.Function.identity()));
         var ri = rs.stream().collect(java.util.stream.Collectors.toMap(RbacModels.Definition::getCode,java.util.function.Function.identity()));
         // A formal Duty must resolve all dependencies in the same release.
-        if (!supported(code)) return false;
         return rbac.roleDefined(t.roleCode(), ri, pi);
     }
 }

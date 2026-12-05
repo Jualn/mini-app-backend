@@ -106,6 +106,16 @@ public class PersonBusinessScopes {
         return profile == null ? null : new Lifecycle(profile.getStatus());
     }
 
+    public String personName(String personId) {
+        var profile = managed.profile(personId);
+        return profile == null ? null : profile.getRealName();
+    }
+
+    public String registeredClass(String personId) {
+        var registration = managed.registration(personId);
+        return registration == null ? null : registration.getMajorClass();
+    }
+
     public boolean historicallyBound(String personId, long userId) {
         return managed.everBound(personId, userId);
     }
@@ -149,6 +159,12 @@ public class PersonBusinessScopes {
         for (var member : members)
             if (!member.membershipId().equals(cycle(member.personId(), organization, at))) throw unavailable();
         return members;
+    }
+
+    public List<String> historicalMembers(String organization, LocalDateTime from, LocalDateTime until) {
+        if (facts.organization(organization) == null) throw missing();
+        verifyDirectoryFacts();
+        return mapper.historicalMembers(organization, from, until);
     }
 
     public void requireCompletenessEvidence(PersonRows.RosterCompleteness row) {
