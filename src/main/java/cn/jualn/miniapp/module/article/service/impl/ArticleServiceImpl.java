@@ -427,10 +427,10 @@ public class ArticleServiceImpl implements ArticleService {
         }
         var fileAttachments = articleMedia.requireDocuments(command.attachmentIds() == null ? List.of() : command.attachmentIds());
         if (!fileAttachments.isEmpty()) organizationCapability(ArticleAuthorization.Capability.MEDIA_READ);
-        String fileText = articleMedia.publicationDocumentText(fileAttachments);
+        String fileNames = fileAttachments.stream().map(a -> a.getOriginalName()).collect(java.util.stream.Collectors.joining("\n"));
         String sourceText = command.source() == null ? "" : command.source().toString();
         String mediaNames = attachments.stream().map(a -> a.getOriginalName()).filter(Objects::nonNull).collect(java.util.stream.Collectors.joining("\n"));
-        safety.text(operator, command.title() + "\n" + command.summary() + "\n" + document.safetyText() + "\n" + fileText + "\n" + sourceText + "\n" + mediaNames + (signature == null ? "" : "\n" + signature));
+        safety.text(operator, command.title() + "\n" + command.summary() + "\n" + document.safetyText() + "\n" + fileNames + "\n" + sourceText + "\n" + mediaNames + (signature == null ? "" : "\n" + signature));
         safety.media(operator, articleId, attachments);
     }
 

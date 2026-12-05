@@ -1,6 +1,5 @@
 package cn.jualn.miniapp.module.media.service;
 
-import cn.jualn.miniapp.common.document.DocumentInspector;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.ExternalServiceException;
@@ -23,10 +22,8 @@ import java.util.stream.Collectors;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ArticleMediaService {
@@ -61,7 +58,7 @@ public class ArticleMediaService {
             if (file == null || file.fileName() == null || ArticleBodyCodec.blank(file.fileName()) || ArticleBodyCodec.length(file.fileName()) > 255
                     || file.sizeBytes() < 1 || !("IMAGE".equals(file.kind()) ? Set.of("image/jpeg", "image/png", "image/webp").contains(file.contentType()) && file.sizeBytes() <= 10485760L
                     : "VIDEO".equals(file.kind()) ? "video/mp4".equals(file.contentType()) && file.sizeBytes() <= 209715200L
-                    : Set.of("PDF", "WORD").contains(file.kind()) && ArticleDocumentInspector.type(file.kind(), file.fileName()).equals(file.contentType()) && file.sizeBytes() <= 10485760L))
+                    : ArticleDocumentInspector.isDocument(file.kind()) && ArticleDocumentInspector.type(file.kind(), file.fileName()).equals(file.contentType()) && file.sizeBytes() <= ArticleDocumentInspector.MAX_BYTES))
                 ArticleBodyCodec.invalid("#/files", "Invalid file declaration");
             keys.add("article/upload/" + operator + "/" + UUID.randomUUID() + switch (file.contentType()) {
                 case "image/jpeg" -> ".jpg";
@@ -125,7 +122,7 @@ public class ArticleMediaService {
         if (!kind.equals(upload.getDeclaredKind()))
             ArticleBodyCodec.invalid("#/kind", "Attachment kind differs from upload declaration");
 
-        if (Set.of("PDF", "WORD").contains(kind) && (!ArticleDocumentInspector.type(kind, name).equals(upload.getDeclaredContentType())
+        if (ArticleDocumentInspector.isDocument(kind) && (!ArticleDocumentInspector.type(kind, ArticleBodyCodec.trim(name)).equals(upload.getDeclaredContentType())
                 || !ArticleDocumentInspector.type(kind, source).equals(upload.getDeclaredContentType())))
             ArticleBodyCodec.invalid("#/name", "Document extension must match the declared format");
 
@@ -153,7 +150,7 @@ public class ArticleMediaService {
                     || value.getSizeBytes() <= 0
                     || !("IMAGE".equals(value.getKind()) ? Set.of("image/jpeg", "image/png", "image/webp").contains(value.getContentType()) && value.getSizeBytes() <= 10485760L
                     && value.getWidth() != null && value.getWidth() > 0 && value.getHeight() != null && value.getHeight() > 0
-                    : Set.of("PDF", "WORD").contains(value.getKind()) ? ArticleDocumentInspector.type(value.getKind(), value.getOriginalName()).equals(value.getContentType()) && value.getSizeBytes() <= 10485760L
+                    : ArticleDocumentInspector.isDocument(value.getKind()) ? ArticleDocumentInspector.type(value.getKind(), value.getOriginalName()).equals(value.getContentType()) && value.getSizeBytes() <= ArticleDocumentInspector.MAX_BYTES
                     : "VIDEO".equals(value.getKind()) && "video/mp4".equals(value.getContentType()) && value.getSizeBytes() <= 209715200L
                     && ((value.getWidth() == null && value.getHeight() == null && value.getDurationSeconds() == null)
                     || (value.getWidth() != null && value.getWidth() > 0 && value.getHeight() != null && value.getHeight() > 0
@@ -171,29 +168,12 @@ public class ArticleMediaService {
         var rows = attachments.selectBatchIds(ids);
         if (rows.size() != ids.size()) invalidReference();
         for (var row : rows) {
-            if (!"PDF".equals(row.getKind()) && !"WORD".equals(row.getKind())) invalidReference();
+            if (!ArticleDocumentInspector.isDocument(row.getKind())) invalidReference();
             refs.put(row.getId(), row.getKind());
         }
         var values = requireAttachments(refs).stream().collect(
                 Collectors.toMap(MediaAttachmentBO::getId, Function.identity()));
         return ids.stream().map(values::get).toList();
-    }
-
-    public String publicationDocumentText(List<MediaAttachmentBO> files) {
-        var text = new StringBuilder();
-        var budget = new DocumentInspector.Budget();
-        for (var file : files) {
-            var content = inspector.documentContent(file.getObjectKey(), file.getContentType(), file.getSizeBytes(), budget);
-            if (content.text().isBlank()) {
-                log.info("Article document text extraction outcome=NO_EXTRACTABLE_TEXT attachmentId={} contentType={}",
-                        file.getId(), file.getContentType());
-            }
-            text.append(file.getOriginalName()).append('\n').append(content.text()).append('\n');
-            for (String target : content.linkTargets()) text.append(target).append('\n');
-            if (text.length() > 1000000)
-                ArticleBodyCodec.invalid("#/attachmentIds", "Document text exceeds publication inspection limits");
-        }
-        return text.toString();
     }
 
     private void invalidReference() {
