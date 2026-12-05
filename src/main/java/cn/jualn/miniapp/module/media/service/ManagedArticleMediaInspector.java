@@ -1,6 +1,5 @@
 package cn.jualn.miniapp.module.media.service;
 
-import cn.jualn.miniapp.common.document.DocumentInspector;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.article.service.ArticleBodyCodec;
 import cn.jualn.miniapp.third.cos.service.CosService;
@@ -30,47 +29,35 @@ public class ManagedArticleMediaInspector {
 
     private final CosService cos;
     private final ObjectMapper json;
-    private final ArticleDocumentInspector documents = new ArticleDocumentInspector();
     @Value("${app.article.ffprobe-path:}")
     private String ffprobePath = "";
 
     public Metadata inspect(String key, String kind, String declaredType, long declaredSize) {
+        boolean document = ArticleDocumentInspector.isDocument(kind);
+        long limit = document ? ArticleDocumentInspector.MAX_BYTES : "VIDEO".equals(kind) ? 209715200L : 10485760L;
+        if (document && (declaredSize < 1 || declaredSize > limit))
+            ArticleBodyCodec.invalid("#/url", "Document size must be between 1 byte and 50 MiB");
         Path file = null;
         try {
             file = Files.createTempFile("jualn-article-", ".media");
-            cos.downloadObject(key, file, "VIDEO".equals(kind) ? 209715200L : 10485760L);
+            cos.downloadObject(key, file, document ? declaredSize : limit);
             long size = Files.size(file);
-            if (size != declaredSize || size == 0)
+            if (size != declaredSize || size == 0 || size > limit)
                 ArticleBodyCodec.invalid("#/url", "Uploaded size differs from declaration");
-            if (Set.of("PDF", "WORD").contains(kind)) {
-                documents.extract(file, declaredType);
+            if (document) {
+                ArticleDocumentInspector.verify(file, declaredType);
                 return new Metadata(declaredType, size, null, null, null);
             }
             return "VIDEO".equals(kind) ? video(file, size) : image(file, size, declaredType);
         } catch (IOException e) {
             throw unavailable(e);
         } finally {
-            if (file != null) try {
+            if (document) deleteDocumentTempFile(file);
+            else if (file != null) try {
                 Files.deleteIfExists(file);
             } catch (IOException e) {
                 throw unavailable(e);
             }
-        }
-    }
-
-    public DocumentInspector.Result documentContent(String key, String contentType, long expectedSize,
-                                                    DocumentInspector.Budget budget) {
-        Path file = null;
-        try {
-            file = Files.createTempFile("jualn-article-document-", ".document");
-            cos.downloadObject(key, file, 10485760L);
-            if (Files.size(file) != expectedSize)
-                ArticleBodyCodec.invalid("#/attachmentIds", "Document integrity changed");
-            return documents.inspect(file, contentType, budget);
-        } catch (IOException e) {
-            throw unavailable(e);
-        } finally {
-            deleteDocumentTempFile(file);
         }
     }
 
