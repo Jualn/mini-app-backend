@@ -1,5 +1,5 @@
 {
-  "sourceRevision": "4ccc1db91c0998cfd49dba4b0734ab4bd5b83c76",
+  "sourceRevision": "3a5af5572dca2a5bf007c28968a253b30a2b2fdf",
   "candidate": false,
   "catalogs": {
     "rbac": "authorization-v1-r3",
@@ -13,7 +13,7 @@
     "api/examples/document-import-failed.sse": "b037dd0316f02408ca067d48f75d939eefc74bbcf3754b06e34a1141c5445240",
     "api/examples/document-import-public-event.sse": "d6ff7abae82eb0ba4a3115228f0f1aa75f1521e943463cedcd9d35cfb4a86d0b",
     "api/examples/rbac-v1-http.json": "45ad4f3ba9830c05e1b72efa8bd6f2d483305b4118a002190827d30720cbd4ba",
-    "api/openapi.yaml": "0640041d98255ce228475de51abc1030deeb375aab15610422b3758eb27a7b78",
+    "api/openapi.yaml": "1ebd60c0b97799976be1afcc9763468efbf9f6d8dd523e8f7f197f342316e17b",
     "api/paths/admin-audit.yaml": "81062d3c236b85c094c04f55fb70337237ebb87add7cd6bf75b8a6aebcc2b261",
     "api/paths/admin-qr-login.yaml": "d0e63e59b6f39475e4f246e99b9c065ad2e31430933b637d532848d853afacd7",
     "api/paths/admin-query.yaml": "4e33eab201d484b8bdef86e98c79dbf59ed7abd4278d62e3c8a902da942332a6",
@@ -36,7 +36,7 @@
     "api/paths/profile.yaml": "d7c47bbad5a148655a72359e3f1e8853b5038a17a0e14a6e60f66a804f160708",
     "api/paths/rbac.yaml": "2bc13b7d217d8ce67be5972c7416b33717de67bf1897a97650a13e0a64c3abf0",
     "api/paths/security-foundation.yaml": "61a1d6ff8ce8a1daffb15f4c0a0f129896568e8cfcc3a88028fed8fd0bf741e8",
-    "api/paths/service-hours.yaml": "5e903ef30d3b5e712fbb8c406edd967f67b15952075fba29284493ac7c4a9cb2",
+    "api/paths/service-hours.yaml": "f19854a99b59713ca8ff6df4493fa922848181e54e0974a2febf60128d4f3dd9",
     "api/paths/unified-authorization.yaml": "c7ae6266235b9c54375261922d629de69f7dc4a1e4d172541142232c944f7193",
     "api/paths/user.yaml": "e499683e3e0856de2dd5812960f78b346c81ec5e57fd1400e16fbd57384b63d2",
     "api/schemas/activity.yaml": "96063d12bc4834c75b08c69ddce38a1f18fc0c9d4b22dbfd544b30161783d274",
@@ -64,7 +64,7 @@
     "api/schemas/public-event.yaml": "4cecd8110d4225ed65702d49f8e9801fd97de68ff2fba86453fc1e2cf32bdbe4",
     "api/schemas/rbac.yaml": "1ae393c73f53cd403ffba566cce4a562f658a31dd89667d1077b7deea10cd3ea",
     "api/schemas/registration.yaml": "2fd05c08906edb089cf525bf854c7ec70fc4afeec2e922427c3f8eb0de11d6d1",
-    "api/schemas/service-hours.yaml": "f4554338c82941a7e51bd47a8ac4c3c812e41abb2e3f5d1c92726c14f75cf512",
+    "api/schemas/service-hours.yaml": "a2b60db60ef01fe0658189baa91eb312e67423d7ce823de23afbbaeb939571df",
     "api/schemas/shared.yaml": "77620f929c04fe01f5c0e82c4b9cb162e7640544c024e05146019086636247d5",
     "api/schemas/system.yaml": "b56524dde48491a79ae9eb426ef01319c3312f60a7572c1864aeafce79c60d4d",
     "api/schemas/unified-authorization.yaml": "64de9fe120e6b46c2134b5fd134a4b89ea19136c81394bbc6965031c46cf36b5"

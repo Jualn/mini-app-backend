@@ -10,9 +10,11 @@ import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
 import cn.jualn.miniapp.module.media.service.PointMaterialService;
 import cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.AccountBinding;
 import cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding;
+import cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.HistoricalMemberOption;
 import cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.MemberRef;
 import cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.OrganizationFact;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
+import cn.jualn.miniapp.module.person.mapper.PersonBusinessMapper;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.person.service.access.ServiceImportPersonFacts;
 import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
@@ -60,6 +62,7 @@ class ServiceHoursDatabaseTest {
     private static DriverManagerDataSource data;
     private JdbcTemplate db;
     private ServiceHoursMapper store;
+    private PersonBusinessMapper personBusinessMapper;
     private PersonBusinessScopes people;
     private ServiceHoursService core;
     private ServiceHoursReports reports;
@@ -96,9 +99,11 @@ class ServiceHoursDatabaseTest {
         var configuration = new org.apache.ibatis.session.Configuration();
         configuration.setMapUnderscoreToCamelCase(true);
         factory.setConfiguration(configuration);
-        factory.setMapperLocations(new org.springframework.core.io.ClassPathResource("mapper/ServiceHoursMapper.xml"));
-        store = new org.mybatis.spring.SqlSessionTemplate(java.util.Objects.requireNonNull(factory.getObject()))
-                .getMapper(ServiceHoursMapper.class);
+        factory.setMapperLocations(new org.springframework.core.io.ClassPathResource("mapper/ServiceHoursMapper.xml"),
+                new org.springframework.core.io.ClassPathResource("mapper/PersonBusinessMapper.xml"));
+        var session = new org.mybatis.spring.SqlSessionTemplate(java.util.Objects.requireNonNull(factory.getObject()));
+        store = session.getMapper(ServiceHoursMapper.class);
+        personBusinessMapper = session.getMapper(PersonBusinessMapper.class);
         day = shanghaiDate(store.now()).minusDays(2);
         people = mock(PersonBusinessScopes.class);
         when(people.now()).thenAnswer(invocation -> store.now());
@@ -250,6 +255,113 @@ class ServiceHoursDatabaseTest {
         verify(notifications).enqueue(eq(id), eq(PERSON), eq("APPROVED"), any());
         assertEquals("0.50", JSON.valueToTree(core.summary(USER, date, date)).at("/metrics/totalPoints").asText());
         assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM service_record_revision WHERE proposal_id = ?", Integer.class, id));
+    }
+
+    @Test
+    void outOfScopePersonStaysUnmatchedAndEligibleReplacementCanBeCommitted() throws Exception {
+        LocalDate periodStart = day.minusDays(15);
+        LocalDate periodEnd = day.minusDays(12);
+        byte[] book;
+        try (var workbook = new XSSFWorkbook(); var output = new ByteArrayOutputStream()) {
+            var sheet = workbook.createSheet("值班核对");
+            var header = sheet.createRow(0);
+            header.createCell(0).setCellValue("姓名");
+            header.createCell(1).setCellValue("班级");
+            header.createCell(2).setCellValue("第1次值班时长/min");
+            var detail = sheet.createRow(1);
+            detail.createCell(0).setCellValue("待核对");
+            detail.createCell(1).setCellValue("一班");
+            detail.createCell(2).setCellValue(45);
+            workbook.write(output);
+            book = output.toByteArray();
+        }
+        var preview = imports.preview(ADMIN, "preview-person-selection", book, "LEGACY_DUTY", ORG, body("""
+                {"from":"%s","through":"%s"}
+                """.formatted(periodStart, periodEnd)), null);
+        String importId = truth(preview, "importId");
+        var row = JSON.valueToTree(imports.rows(ADMIN, importId, 50, null)).at("/items/0");
+        String rowId = truth(row, "rowId");
+        assertEquals("UNMATCHED_PERSON", truth(row, "status"));
+        when(people.historicalMemberOptions(ORG, ServiceHoursReports.start(periodStart),
+                ServiceHoursReports.start(periodEnd.plusDays(1)), ADMIN, "人员", 0, 51))
+                .thenReturn(List.of(new HistoricalMemberOption(PERSON, "人员", "一班")));
+        var options = JSON.valueToTree(imports.personOptions(ADMIN, importId, rowId, " 人员 ", 50, null));
+        assertEquals(PERSON, options.at("/items/0/personId").asText());
+        assertEquals("一班", options.at("/items/0/majorClass").asText());
+        assertEquals(404, assertThrows(ContractProblemException.class,
+                () -> imports.personOptions(ADMIN, importId, "other-batch-row", null, 50, null)).getStatus().value());
+        assertEquals(403, assertThrows(ContractProblemException.class,
+                () -> imports.personOptions(DENIED_ADMIN, importId, rowId, null, 50, null)).getStatus().value());
+
+        var rejectedSelection = body("""
+                {"expectedVersion":"1","rows":[{"rowId":"%s","personId":"person-outside"}]}
+                """.formatted(rowId));
+        var rejected = imports.resolve(ADMIN, importId, "outside-person-selection", rejectedSelection);
+        assertEquals("2", truth(rejected, "version"));
+        assertEquals(rejected, imports.resolve(ADMIN, importId, "outside-person-selection", rejectedSelection));
+        var unresolved = JSON.valueToTree(imports.rows(ADMIN, importId, 50, null)).at("/items/0");
+        assertEquals("UNMATCHED_PERSON", truth(unresolved, "status"));
+        assertFalse(unresolved.has("personId"));
+        assertTrue(truth(unresolved, "reason").contains("已核实成员记录"));
+        assertEquals("/problems/service-import-not-committable", assertThrows(ContractProblemException.class,
+                () -> imports.commit(ADMIN, importId, "commit-unmatched", body("""
+                        {"expectedVersion":"2","rowIds":["%s"]}
+                        """.formatted(rowId)))).getType());
+
+        var resolved = imports.resolve(ADMIN, importId, "eligible-person-selection", body("""
+                {"expectedVersion":"2","rows":[{"rowId":"%s","personId":"%s"}]}
+                """.formatted(rowId, PERSON)));
+        var recognized = imports.commit(ADMIN, importId, "commit-resolved", body("""
+                {"expectedVersion":"%s","rowIds":["%s"]}
+                """.formatted(truth(resolved, "version"), rowId)));
+        assertEquals(PERSON, recognized.at("/records/0/personId").asText());
+        assertEquals(45, recognized.at("/records/0/minutes").asInt());
+        assertEquals("/problems/service-import-not-committable", assertThrows(ContractProblemException.class,
+                () -> imports.personOptions(ADMIN, importId, rowId, null, 50, null)).getType());
+        verify(people, atLeastOnce()).historicalMembers(ORG, ServiceHoursReports.start(periodStart),
+                ServiceHoursReports.start(periodEnd.plusDays(1)));
+    }
+
+    @Test
+    void candidateQueryUsesHistoricalMembershipAndExcludesPriorOperatorBinding() {
+        var from = ServiceHoursReports.start(day.minusDays(50));
+        var until = from.plusDays(1);
+        db.update("INSERT INTO user_profile(id, openid, status) VALUES (?, 'import-scope-actor', 1)", ADMIN);
+        db.update("""
+                INSERT INTO person_foundation_event(id, aggregate_type, aggregate_id, aggregate_version, operation,
+                    after_json, operator_user_id, recorded_at, reason, verification_reference, source, receipt_id)
+                VALUES ('import-scope-event', 'ORGANIZATION', 'import-scope-org', 1, 'fixture', JSON_OBJECT(),
+                    ?, ?, 'fixture', 'fixture', 'LOCAL_MANUAL', 'import-scope-receipt')
+                """, ADMIN, until.plusDays(1));
+        for (String organization : List.of("import-scope-org", "import-other-org")) {
+            db.update("""
+                    INSERT INTO person_organization(id, name, description, status, revision, created_at, updated_at,
+                        last_change_id, type)
+                    VALUES (?, ?, 'fixture', 'ACTIVE', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP(),
+                        'import-scope-event', 'GENERAL_UNIT')
+                    """, organization, organization);
+        }
+        for (String person : List.of("import-eligible", "import-former-self", "import-later", "import-other")) {
+            db.update("""
+                    INSERT INTO person_profile(id, real_name, status, revision, created_at, updated_at, last_change_id)
+                    VALUES (?, '同名人员', 'ACTIVE', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP(), 'import-scope-event')
+                    """, person);
+            db.update("""
+                    INSERT INTO person_membership(id, person_id, organization_id, valid_from, created_event_id, ended_event_id)
+                    VALUES (?, ?, ?, ?, 'import-scope-event', ?)
+                    """, person, person, person.equals("import-other") ? "import-other-org" : "import-scope-org",
+                    person.equals("import-later") ? until : from.minusDays(1),
+                    person.equals("import-eligible") ? "import-scope-event" : null);
+        }
+        db.update("""
+                INSERT INTO person_account_binding(id, user_id, person_id, status, revision, started_at,
+                    verification_method, source_reference, started_by, ended_at, ended_by, end_reason)
+                VALUES ('import-prior-binding', ?, 'import-former-self', 'ENDED', 2, ?, 'ADMIN_MANUAL',
+                    'fixture', ?, ?, ?, 'fixture')
+                """, ADMIN, from.minusDays(1), ADMIN, until, ADMIN);
+        var suggestions = personBusinessMapper.historicalMemberOptions("import-scope-org", from, until,
+                ADMIN, "同名", 0, 51);
+        assertEquals(List.of("import-eligible"), suggestions.stream().map(HistoricalMemberOption::personId).toList());
     }
 
     @Test

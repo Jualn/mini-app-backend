@@ -167,6 +167,14 @@ public class PersonBusinessScopes {
         return mapper.historicalMembers(organization, from, until);
     }
 
+    public List<HistoricalMemberOption> historicalMemberOptions(String organization, LocalDateTime from,
+                                                               LocalDateTime until, long excludeUser, String keyword,
+                                                               int offset, int limit) {
+        if (facts.organization(organization) == null) throw missing();
+        verifyDirectoryFacts();
+        return mapper.historicalMemberOptions(organization, from, until, excludeUser, keyword, offset, limit);
+    }
+
     public void requireCompletenessEvidence(PersonRows.RosterCompleteness row) {
         if (row == null || row.getRevision() == 0 && "UNCONFIRMED".equals(row.getStatus())) return;
         if (!hasCompletenessEvidence(row)) throw unavailable();

@@ -126,6 +126,27 @@ public class ServiceHoursImports {
                         new com.fasterxml.jackson.core.type.TypeReference<>() {})).toList());
     }
 
+    public Map<String,Object> personOptions(long actor, String importId, String rowId, String keyword,
+                                            int limit, String cursor) {
+        var scope = authorization.read(actor, SERVICE_RECORD_IMPORT);
+        var batch = batch(importId, false);
+        scope.require(batch.organization());
+        if (!"PREVIEW".equals(batch.status()) || !batch.expires().isAfter(store.now())) throw notCommittable();
+        var input = store.importRow(importId, rowId);
+        if (input == null) throw missing();
+        var row = parse(input.representation());
+        if ("INVALID".equals(row.path("status").asText())) throw notCommittable();
+        if (keyword != null && keyword.length() > 100) throw invalid("keyword");
+        String term = keyword == null || keyword.isBlank() ? null : keyword.strip();
+        var page = page("service-import-person-options", actor, limit, cursor, importId, rowId, term);
+        Period span = period(row);
+        people.lock(false);
+        return page.result(people.historicalMemberOptions(batch.organization(), ServiceHoursReports.start(span.from()),
+                        ServiceHoursReports.start(span.through().plusDays(1)), actor, term, page.offset(), page.fetch())
+                .stream().map(option -> wire("personId", option.personId(), "displayName", option.displayName(),
+                        "majorClass", option.majorClass())).toList());
+    }
+
     public JsonNode resolve(long actor, String importId, String key, JsonNode body) {
         fields(body, "expectedVersion", "rows");
         var decision = authorization.begin(actor);
@@ -143,15 +164,24 @@ public class ServiceHoursImports {
                 var previous = row(importId, rowId);
                 var row = parse(previous.representation());
                 if ("INVALID".equals(row.path("status").asText())) throw notCommittable();
-                if (input.has("personId")) {
-                    String person = id(input, "personId");
-                    if (!members(batch.organization(), period(row), memberships).contains(person)) throw missing();
-                    row.put("personId", person);
-                }
                 if (input.has("sessionId")) row.put("sessionId", id(input, "sessionId"));
-                evaluate(batch.organization(), batch.format(), row, memberships);
+                boolean personSelected = input.has("personId");
+                boolean manuallyMatched = previous.manuallyMatched();
+                if (personSelected) {
+                    String person = id(input, "personId");
+                    manuallyMatched = members(batch.organization(), period(row), memberships).contains(person)
+                            && !people.historicallyBound(person, actor);
+                    if (manuallyMatched) row.put("personId", person);
+                    else row.remove("personId");
+                }
+                if (personSelected && !manuallyMatched) {
+                    row.remove("matchingRecordIds");
+                    status(row, "UNMATCHED_PERSON", "所选人员须有该组织在本行服务日期或期间的已核实成员记录，且从未绑定当前操作账号");
+                } else {
+                    evaluate(batch.organization(), batch.format(), row, memberships);
+                }
                 store.updateImportRow(importId, new ImportRow(rowId, row.toString(), previous.student(),
-                        previous.manuallyMatched() || input.has("personId")));
+                        manuallyMatched));
             }
             if (store.updateImport(batch, "PREVIEW") != 1) throw importStale();
             return view(batch(importId, false));

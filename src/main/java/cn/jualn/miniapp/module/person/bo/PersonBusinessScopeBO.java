@@ -14,6 +14,8 @@ public final class PersonBusinessScopeBO {
     }
     public record MemberRef(String personId, String membershipId) {
     }
+    public record HistoricalMemberOption(String personId, String displayName, String majorClass) {
+    }
     public record DeliveryBinding(String status, Long userId, String bindingId) {
     }
     public record AccountBinding(String personId, String bindingId) {

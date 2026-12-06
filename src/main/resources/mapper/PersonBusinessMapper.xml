@@ -7,14 +7,29 @@
  <select id="allOrganizations" resultType="string" flushCache="true" useCache="false">SELECT id FROM person_organization ORDER BY id</select>
  <select id="roster" resultType="cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO$Roster" flushCache="true" useCache="false">SELECT verification,version,membership_digest,source_reference FROM person_roster_completeness WHERE organization_id=#{organization}</select>
  <select id="currentMembers" resultType="cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO$MemberRef" flushCache="true" useCache="false">SELECT person_id,id membership_id FROM person_membership WHERE organization_id=#{organization} AND ended_event_id IS NULL AND valid_from&lt;=#{at} AND (valid_until IS NULL OR valid_until&gt;#{at}) ORDER BY id</select>
- <select id="historicalMembers" resultType="java.lang.String" useCache="false">
-   SELECT DISTINCT m.person_id FROM person_membership m
-   LEFT JOIN person_foundation_event ended ON ended.id = m.ended_event_id
-   WHERE m.organization_id = #{organization}
+ <sql id="historicalMembership">
+   m.organization_id = #{organization}
      AND m.valid_from &lt; #{until}
      AND (m.valid_until IS NULL OR m.valid_until &gt; #{from})
      AND (m.ended_event_id IS NULL OR ended.recorded_at &gt; #{from})
+ </sql>
+ <select id="historicalMembers" resultType="java.lang.String" useCache="false">
+   SELECT DISTINCT m.person_id FROM person_membership m
+   LEFT JOIN person_foundation_event ended ON ended.id = m.ended_event_id
+   WHERE <include refid="historicalMembership"/>
    ORDER BY m.person_id
+ </select>
+ <select id="historicalMemberOptions" resultType="cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO$HistoricalMemberOption" useCache="false">
+   SELECT DISTINCT m.person_id, p.real_name AS display_name, c.major_class
+   FROM person_membership m
+   LEFT JOIN person_foundation_event ended ON ended.id = m.ended_event_id
+   JOIN person_profile p ON p.id = m.person_id
+   LEFT JOIN person_major_class_registration c ON c.person_id = m.person_id
+   WHERE <include refid="historicalMembership"/>
+     AND NOT EXISTS (SELECT 1 FROM person_account_binding b
+                     WHERE b.person_id = m.person_id AND b.user_id = #{excludeUser})
+     <if test="keyword != null">AND LOCATE(#{keyword}, p.real_name) &gt; 0</if>
+   ORDER BY m.person_id LIMIT #{limit} OFFSET #{offset}
  </select>
  <select id="scope" resultType="cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO$Scope" flushCache="true" useCache="false">SELECT <include refid="columns"/> FROM person_business_scope WHERE id=#{id}</select>
  <select id="assignmentScope" resultType="cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO$Scope" flushCache="true" useCache="false">SELECT <include refid="columns"/> FROM person_business_scope WHERE assignment_id=#{id}</select>

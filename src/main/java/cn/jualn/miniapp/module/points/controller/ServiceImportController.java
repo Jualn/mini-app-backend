@@ -59,6 +59,14 @@ class ServiceImportController {
         return ok(imports.rows(admin(), importId, limit, cursor));
     }
 
+    @GetMapping(IMPORTS + "/{importId}/rows/{rowId}/person-options")
+    ResponseEntity<?> personOptions(@PathVariable String importId, @PathVariable String rowId,
+                                    @RequestParam(required = false) String keyword,
+                                    @RequestParam(defaultValue = "50") int limit,
+                                    @RequestParam(required = false) String cursor) {
+        return ok(imports.personOptions(admin(), importId, rowId, keyword, limit, cursor));
+    }
+
     @PostMapping(IMPORTS + "/{importId}:resolve")
     ResponseEntity<?> resolve(@PathVariable String importId, @RequestHeader(KEY) String key,
                                @RequestBody JsonNode body) {
