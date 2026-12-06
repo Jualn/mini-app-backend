@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 public final class PublicDisplay {
     private static final String ATTRIBUTE = PublicDisplay.class.getName();
     private static final Pattern ROUTE = Pattern.compile(
-            "/v1/(home/summary|article-categories|(articles|activities|official-contents)(/[1-9][0-9]{0,18})?|attachments/[1-9][0-9]{0,18})");
+            "/v1/(home/summary|article-categories|(articles|activities|official-contents)(/[1-9][0-9]{0,18})?|attachments/[1-9][0-9]{0,18}|interaction-targets/ARTICLE/[1-9][0-9]{0,18}/comments)");
     private final boolean enabled;
     public PublicDisplay(@Value("${app.public-display.enabled:false}") boolean enabled) {
         this.enabled = enabled;

@@ -40,6 +40,16 @@ public class InteractionCounts {
      * @param targetId   目标 ID
      * @return 点赞数，无记录时返回 0
      */
+    /**
+     * 免登录点赞计数 — 仅验证目标可见性，不要求当前身份。
+     * <p>供匿名展示场景使用（如 Mobile Web 公开评论列表中的逐条点赞数）。
+     * ARTICLE 会校验 assertPublic，COMMENT 由调用方在上层保障可见性。
+     */
+    public long getPublicLikeCount(TargetType targetType, Long targetId) {
+        if (targetType == TargetType.ARTICLE) articleService.assertPublic(targetId);
+        return countLikeFromDB(targetType.getCode(), targetId);
+    }
+
     public long getLikeCount(TargetType targetType, Long targetId) {
         access.guardPublic(targetType, targetId, false);
         if (targetType == TargetType.ARTICLE || access.canRemoveUnavailable(targetType,targetId)) return countLikeFromDB(targetType.getCode(), targetId);
