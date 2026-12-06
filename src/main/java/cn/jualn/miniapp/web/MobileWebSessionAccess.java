@@ -40,6 +40,10 @@ public class MobileWebSessionAccess {
     private static final String LEARNING_ASSIGNMENT = "/v1/users/me/learning-task-assignments/" + ID;
     private static final Pattern LEARNING_READ = Pattern.compile(LEARNING_ASSIGNMENT + "(/submissions(/" + ID + ")?|/files/" + ID + "(/access)?)?");
     private static final Pattern LEARNING_WRITE = Pattern.compile(LEARNING_ASSIGNMENT + "(:confirm|/submissions|/file-upload-credentials|/files)");
+    private static final Pattern INTERACTION_COMMENT = Pattern.compile("/v1/interaction-targets/ARTICLE/" + ID + "/comments");
+    private static final Pattern INTERACTION_COMMENT_ITEM = Pattern.compile("/v1/interaction-targets/ARTICLE/" + ID + "/comments/" + ID);
+    private static final Pattern INTERACTION_LIKE = Pattern.compile("/v1/interaction-targets/(ARTICLE|COMMENT)/" + ID + "/like");
+    private static final Pattern INTERACTION_VIEW = Pattern.compile("/v1/interaction-targets/ARTICLE/" + ID + "/views");
     private final MobileWebInvitations invitations;
     private final PostPublicAccess posts;
     private final CommentTargetAccess comments;
@@ -78,6 +82,11 @@ public class MobileWebSessionAccess {
         if (("GET".equals(method) || "HEAD".equals(method)) && MEDIA_CONTENT.matcher(path).matches()) return;
         if ("DELETE".equals(method) && ownContentDelete(path)) return;
         if (("PATCH".equals(method) && webPost(POST_ITEM.matcher(path))) || ("POST".equals(method) && webPost(POST_EDIT.matcher(path)))) return;
+        if ("GET".equals(method) && INTERACTION_COMMENT.matcher(path).matches()) return;
+        if ("POST".equals(method) && INTERACTION_COMMENT.matcher(path).matches()) return;
+        if ("DELETE".equals(method) && INTERACTION_COMMENT_ITEM.matcher(path).matches()) return;
+        if (("GET".equals(method) || "PUT".equals(method) || "DELETE".equals(method)) && INTERACTION_LIKE.matcher(path).matches()) return;
+        if ("POST".equals(method) && INTERACTION_VIEW.matcher(path).matches()) return;
         throw new ContractProblemException(HttpStatus.FORBIDDEN, "/problems/forbidden", "Operation unavailable to this Web session");
     }
 

@@ -36,6 +36,16 @@ class MobileWebSessionAccessTest {
                     assertThrows(ContractProblemException.class, () -> check(access, "GET", "/v1/post/23")).getStatus());
             assertDoesNotThrow(() -> check(access, "POST", "/v1/users/me/learning-task-assignments/14:confirm"));
             assertDoesNotThrow(() -> check(access, "GET", "/v1/users/me/points/files/00000000-0000-0000-0000-000000000004/access"));
+            // interaction-targets: comment read + write
+            assertDoesNotThrow(() -> check(access, "GET", "/v1/interaction-targets/ARTICLE/8/comments"));
+            assertDoesNotThrow(() -> check(access, "POST", "/v1/interaction-targets/ARTICLE/8/comments"));
+            assertDoesNotThrow(() -> check(access, "DELETE", "/v1/interaction-targets/ARTICLE/8/comments/3"));
+            // interaction-targets: like
+            assertDoesNotThrow(() -> check(access, "GET", "/v1/interaction-targets/ARTICLE/8/like"));
+            assertDoesNotThrow(() -> check(access, "PUT", "/v1/interaction-targets/COMMENT/5/like"));
+            assertDoesNotThrow(() -> check(access, "DELETE", "/v1/interaction-targets/COMMENT/5/like"));
+            // interaction-targets: view
+            assertDoesNotThrow(() -> check(access, "POST", "/v1/interaction-targets/ARTICLE/8/views"));
             for (String path : new String[]{"/v1/admin/auth/qr-login-scans:confirm", "/v1/users/me/profile"}) {
                 assertEquals(HttpStatus.FORBIDDEN,
                         assertThrows(ContractProblemException.class, () -> check(access, "POST", path)).getStatus());

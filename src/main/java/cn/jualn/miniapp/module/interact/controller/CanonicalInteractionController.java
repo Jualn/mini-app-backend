@@ -49,7 +49,9 @@ public class CanonicalInteractionController {
  }
  @GetMapping("/comments") public ResponseEntity<Comments> list(@PathVariable String targetType,@PathVariable("targetId") String resourceId,
   @RequestParam(required=false) String parentId,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int pageSize) {
-  long targetId=ArticleConverter.lookupId(resourceId); articleType(targetType); var page=comments.list(targetId,ArticleConverter.optionalLookupId(parentId),cursor,pageSize); return response(new Comments(page.items().stream().map(this::comment).toList(),page.nextCursor()));
+  long targetId=ArticleConverter.lookupId(resourceId); articleType(targetType); var page=cn.jualn.miniapp.web.PublicDisplay.isAnonymousRead()
+	   ? comments.listAnonymous(targetId,ArticleConverter.optionalLookupId(parentId),cursor,pageSize)
+	   : comments.list(targetId,ArticleConverter.optionalLookupId(parentId),cursor,pageSize); return response(new Comments(page.items().stream().map(this::comment).toList(),page.nextCursor()));
  }
  @PostMapping("/comments") public ResponseEntity<Comment> create(@PathVariable String targetType,@PathVariable("targetId") String resourceId,
   @RequestBody CanonicalCommentRequest request) {
