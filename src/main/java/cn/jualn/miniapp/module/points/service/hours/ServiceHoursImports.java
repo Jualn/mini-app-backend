@@ -33,6 +33,9 @@ import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursService.*
 @Transactional(isolation = Isolation.READ_COMMITTED)
 public class ServiceHoursImports {
     private static final Set<String> FORMATS = Set.of("STANDARD", "LEGACY_VOLUNTEERING", "LEGACY_DUTY");
+    private static final String SOURCE_STUDENT_NUMBER = "SOURCE_STUDENT_NUMBER";
+    private static final String EXACT_NAME_CLASS = "EXACT_NAME_CLASS";
+    private static final Set<String> EXACT_LOOKUPS = Set.of(SOURCE_STUDENT_NUMBER, EXACT_NAME_CLASS);
 
     private final ServiceHoursMapper store;
     private final ServiceHoursService core;
@@ -88,12 +91,12 @@ public class ServiceHoursImports {
                     if (raw.student() != null) student = identifiers.protectStudentNumber(rowId, raw.student());
                     String person = match(organization, row, raw.student(), memberships);
                     if (person != null) row.put("personId", person);
-                    evaluate(organization, format, row, memberships);
+                    evaluate(organization, format, row, memberships, false);
                     if ("NEW".equals(row.path("status").asText()) && !seen.add(factKey(row))) {
                         status(row, "POSSIBLE_DUPLICATE", "同一批存在重复候选");
                     }
                 }
-                rows.add(new ImportRow(rowId, row.toString(), student, false));
+                rows.add(new ImportRow(rowId, row.toString(), student, false, null, null, null));
             }
             var batch = new ImportBatch(batchId, organization, format, 1, "PREVIEW", now.plusHours(1), rows.size());
             store.insertImport(batch, actor);
@@ -127,7 +130,7 @@ public class ServiceHoursImports {
     }
 
     public Map<String,Object> personOptions(long actor, String importId, String rowId, String keyword,
-                                            int limit, String cursor) {
+                                            int limit, String cursor, String lookup, String exactName, String majorClass) {
         var scope = authorization.read(actor, SERVICE_RECORD_IMPORT);
         var batch = batch(importId, false);
         scope.require(batch.organization());
@@ -136,11 +139,23 @@ public class ServiceHoursImports {
         if (input == null) throw missing();
         var row = parse(input.representation());
         if ("INVALID".equals(row.path("status").asText())) throw notCommittable();
+        people.lock(false);
+        if (lookup != null) {
+            if (keyword != null) throw invalid("keyword");
+            if (cursor != null) throw invalid("cursor");
+            var page = page("service-import-person-options", actor, limit, null, importId, rowId);
+            String person = exactPerson(input, lookup, exactName, majorClass);
+            if (person == null || people.historicallyBound(person, actor)) return page.result(List.of());
+            String name = people.personName(person);
+            if (name == null) return page.result(List.of());
+            return page.result(List.of(wire("personId", person, "displayName", name,
+                    "majorClass", people.registeredClass(person))));
+        }
+        if (exactName != null || majorClass != null) throw invalid("lookup");
         if (keyword != null && keyword.length() > 100) throw invalid("keyword");
         String term = keyword == null || keyword.isBlank() ? null : keyword.strip();
         var page = page("service-import-person-options", actor, limit, cursor, importId, rowId, term);
         Period span = period(row);
-        people.lock(false);
         return page.result(people.historicalMemberOptions(batch.organization(), ServiceHoursReports.start(span.from()),
                         ServiceHoursReports.start(span.through().plusDays(1)), actor, term, page.offset(), page.fetch())
                 .stream().map(option -> wire("personId", option.personId(), "displayName", option.displayName(),
@@ -158,34 +173,63 @@ public class ServiceHoursImports {
             var seen = new HashSet<String>();
             var memberships = new HashMap<Period,Set<String>>();
             for (var input : array(body, "rows")) {
-                fields(input, "rowId", "personId", "sessionId");
+                fields(input, "rowId", "personId", "sessionId", "manualVerification");
                 String rowId = id(input, "rowId");
                 if (!seen.add(rowId) || (!input.has("personId") && !input.has("sessionId"))) throw invalid("rowId");
+                if (input.has("manualVerification") && !input.has("personId")) throw invalid("personId");
                 var previous = row(importId, rowId);
                 var row = parse(previous.representation());
                 if ("INVALID".equals(row.path("status").asText())) throw notCommittable();
                 if (input.has("sessionId")) row.put("sessionId", id(input, "sessionId"));
-                boolean personSelected = input.has("personId");
-                boolean manuallyMatched = previous.manuallyMatched();
-                if (personSelected) {
-                    String person = id(input, "personId");
-                    manuallyMatched = members(batch.organization(), period(row), memberships).contains(person)
-                            && !people.historicallyBound(person, actor);
-                    if (manuallyMatched) row.put("personId", person);
-                    else row.remove("personId");
-                }
-                if (personSelected && !manuallyMatched) {
-                    row.remove("matchingRecordIds");
-                    status(row, "UNMATCHED_PERSON", "所选人员须有该组织在本行服务日期或期间的已核实成员记录，且从未绑定当前操作账号");
-                } else {
-                    evaluate(batch.organization(), batch.format(), row, memberships);
-                }
-                store.updateImportRow(importId, new ImportRow(rowId, row.toString(), previous.student(),
-                        manuallyMatched));
+                var selected = resolvePerson(actor, batch, previous, input, row, memberships);
+                store.updateImportRow(importId, selected);
             }
             if (store.updateImport(batch, "PREVIEW") != 1) throw importStale();
             return view(batch(importId, false));
         });
+    }
+
+    private ImportRow resolvePerson(long actor, ImportBatch batch, ImportRow previous, JsonNode input, ObjectNode row,
+                                    Map<Period,Set<String>> memberships) {
+        boolean manuallyMatched = previous.manuallyMatched();
+        String reference = previous.verificationReference();
+        Long verifiedBy = previous.verifiedBy();
+        var verifiedAt = previous.verifiedAt();
+        if (input.has("personId")) {
+            String person = id(input, "personId");
+            reference = null;
+            var verification = input.get("manualVerification");
+            if (verification == null) {
+                manuallyMatched = members(batch.organization(), period(row), memberships).contains(person);
+            } else {
+                String lookup = choice(verification, "lookup", EXACT_LOOKUPS);
+                String suppliedReference = text(verification, "sourceReference", 2000);
+                String exactName = null;
+                String majorClass = null;
+                if (EXACT_NAME_CLASS.equals(lookup)) {
+                    fields(verification, "lookup", "sourceReference", "exactName", "majorClass");
+                    exactName = text(verification, "exactName", 100);
+                    majorClass = text(verification, "majorClass", 200);
+                } else {
+                    fields(verification, "lookup", "sourceReference");
+                }
+                manuallyMatched = person.equals(exactPerson(previous, lookup, exactName, majorClass))
+                        && people.personName(person) != null;
+                if (manuallyMatched) reference = suppliedReference;
+            }
+            manuallyMatched = manuallyMatched && !people.historicallyBound(person, actor);
+            if (manuallyMatched) {
+                row.put("personId", person);
+            } else {
+                row.remove("personId");
+                reference = null;
+            }
+            verifiedBy = reference == null ? null : actor;
+            verifiedAt = reference == null ? null : store.now();
+        }
+        evaluate(batch.organization(), batch.format(), row, memberships, reference != null);
+        return new ImportRow(previous.id(), row.toString(), previous.student(), manuallyMatched,
+                reference, verifiedBy, verifiedAt);
     }
 
     public JsonNode commit(long actor, String importId, String key, JsonNode body) {
@@ -212,7 +256,7 @@ public class ServiceHoursImports {
                     if (!person.equals(match(batch.organization(), row, student, memberships))) throw importStale();
                 }
                 authorization.independentActor(actor, person);
-                evaluate(batch.organization(), batch.format(), row, memberships);
+                evaluate(batch.organization(), batch.format(), row, memberships, saved.verificationReference() != null);
                 if (!"NEW".equals(row.path("status").asText()) || !seen.add(factKey(row))) throw importStale();
                 candidates.add(row);
             }
@@ -243,11 +287,13 @@ public class ServiceHoursImports {
         });
     }
 
-    private void evaluate(String organization, String format, ObjectNode row, Map<Period,Set<String>> memberships) {
+    private void evaluate(String organization, String format, ObjectNode row, Map<Period,Set<String>> memberships,
+                          boolean verified) {
         row.remove("matchingRecordIds");
         String person = row.path("personId").asText(null);
-        if (person == null || !members(organization, period(row), memberships).contains(person)) {
-            status(row, "UNMATCHED_PERSON", "需核对可信人员和组织成员事实");
+        if (person == null || !(verified ? people.personName(person) != null
+                : members(organization, period(row), memberships).contains(person))) {
+            status(row, "UNMATCHED_PERSON", "请从同期成员中选人，或根据原始服务名单人工核对已有人员档案");
             return;
         }
         Period span = period(row);
@@ -295,13 +341,8 @@ public class ServiceHoursImports {
     private String match(String organization, ObjectNode row, String student, Map<Period,Set<String>> memberships) {
         var members = members(organization, period(row), memberships);
         if (student != null) {
-            try {
-                String person = identifiers.personForStudentNumber(student);
-                return members.contains(person) ? person : null;
-            } catch (ContractProblemException failure) {
-                if (failure.getStatus() == HttpStatus.CONFLICT) return null;
-                throw failure;
-            }
+            String person = personForStudentNumber(student);
+            return members.contains(person) ? person : null;
         }
         String name = row.path("sourceName").asText(null);
         String majorClass = row.path("sourceClass").asText(null);
@@ -309,6 +350,31 @@ public class ServiceHoursImports {
         var matches = members.stream().filter(person -> name.equals(people.personName(person))
                 && majorClass.equals(people.registeredClass(person))).limit(2).toList();
         return matches.size() == 1 ? matches.get(0) : null;
+    }
+
+    private String exactPerson(ImportRow row, String lookup, String exactName, String majorClass) {
+        return switch (lookup) {
+            case SOURCE_STUDENT_NUMBER -> {
+                if (exactName != null || majorClass != null) throw invalid("lookup");
+                yield row.student() == null ? null
+                        : personForStudentNumber(identifiers.readStudentNumber(row.id(), row.student()));
+            }
+            case EXACT_NAME_CLASS -> {
+                if (exactName == null || exactName.isBlank() || exactName.length() > 100) throw invalid("exactName");
+                if (majorClass == null || majorClass.isBlank() || majorClass.length() > 200) throw invalid("majorClass");
+                yield people.serviceImportPersonByNameAndClass(exactName, majorClass);
+            }
+            default -> throw invalid("lookup");
+        };
+    }
+
+    private String personForStudentNumber(String student) {
+        try {
+            return identifiers.personForStudentNumber(student);
+        } catch (ContractProblemException failure) {
+            if (failure.getStatus() == HttpStatus.CONFLICT) return null;
+            throw failure;
+        }
     }
 
     private Set<String> members(String organization, Period period, Map<Period,Set<String>> cached) {

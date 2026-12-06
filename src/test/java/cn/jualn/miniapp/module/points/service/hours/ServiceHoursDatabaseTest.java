@@ -83,7 +83,7 @@ class ServiceHoursDatabaseTest {
         data = source(url);
         Flyway.configure().dataSource(data).target("107").load().migrate();
         var migration = Flyway.configure().dataSource(data).load();
-        assertEquals(2, migration.migrate().migrationsExecuted);
+        assertEquals(3, migration.migrate().migrationsExecuted);
         migration.validate();
     }
 
@@ -201,21 +201,7 @@ class ServiceHoursDatabaseTest {
     @Test
     void previewsAndCommitsAStandardWorkbookThenFindsOriginalSource() throws Exception {
         LocalDate date = day.minusDays(10);
-        byte[] book;
-        try (var workbook = new XSSFWorkbook(); var output = new ByteArrayOutputStream()) {
-            var sheet = workbook.createSheet("Detail");
-            String[] header = {"studentNumber", "category", "title", "date", "minutes"};
-            var headings = sheet.createRow(0);
-            for (int i = 0; i < header.length; i++) headings.createCell(i).setCellValue(header[i]);
-            var row = sheet.createRow(1);
-            row.createCell(0).setCellValue("00123");
-            row.createCell(1).setCellValue("DUTY_SERVICE");
-            row.createCell(2).setCellValue("值班");
-            row.createCell(3).setCellValue(date.toString());
-            row.createCell(4).setCellValue(180);
-            workbook.write(output);
-            book = output.toByteArray();
-        }
+        byte[] book = standardBook(date);
         var preview = imports.preview(ADMIN, "spreadsheet", book, "STANDARD", ORG, null, null);
         assertEquals(preview, imports.preview(ADMIN, "spreadsheet", book, "STANDARD", ORG, null, null));
         assertEquals("0.00", JSON.valueToTree(core.summary(USER, date, date)).at("/metrics/totalPoints").asText());
@@ -232,6 +218,75 @@ class ServiceHoursDatabaseTest {
         var duplicate = imports.preview(ADMIN, "spreadsheet-repeat", book, "STANDARD", ORG, null, null);
         assertEquals("EXISTS", JSON.valueToTree(imports.rows(ADMIN, truth(duplicate, "importId"), 50, null))
                 .at("/items/0/status").asText());
+    }
+
+    private static byte[] standardBook(LocalDate date) throws Exception {
+        try (var workbook = new XSSFWorkbook(); var output = new ByteArrayOutputStream()) {
+            var sheet = workbook.createSheet("Detail");
+            String[] header = {"studentNumber", "category", "title", "date", "minutes"};
+            var headings = sheet.createRow(0);
+            for (int i = 0; i < header.length; i++) headings.createCell(i).setCellValue(header[i]);
+            var row = sheet.createRow(1);
+            row.createCell(0).setCellValue("00123");
+            row.createCell(1).setCellValue("DUTY_SERVICE");
+            row.createCell(2).setCellValue("值班");
+            row.createCell(3).setCellValue(date.toString());
+            row.createCell(4).setCellValue(180);
+            workbook.write(output);
+            return output.toByteArray();
+        }
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"SOURCE_STUDENT_NUMBER", "EXACT_NAME_CLASS"})
+    void verifiesAndCommitsHistoricalServicesWithoutMembership(String lookup) throws Exception {
+        boolean byName = "EXACT_NAME_CLASS".equals(lookup);
+        var date = day.minusYears(byName ? 6 : 5);
+        when(people.historicalMembers(eq(ORG), any(), any())).thenReturn(List.of());
+        when(people.registeredClass(PERSON)).thenReturn("一班");
+        when(people.serviceImportPersonByNameAndClass("人员", "一班")).thenReturn(PERSON);
+        var preview = byName
+                ? imports.preview(ADMIN, "preview-history-name", legacyDutyBook(180), "LEGACY_DUTY", ORG,
+                        JSON.createObjectNode().put("from", date.toString()).put("through", date.toString()), null)
+                : imports.preview(ADMIN, "preview-history-student", standardBook(date), "STANDARD", ORG, null, null);
+        String importId = truth(preview, "importId");
+        var row = JSON.valueToTree(imports.rows(ADMIN, importId, 50, null)).at("/items/0");
+        String rowId = truth(row, "rowId");
+        assertEquals("UNMATCHED_PERSON", truth(row, "status"));
+        String name = byName ? "人员" : null;
+        String majorClass = byName ? "一班" : null;
+        var options = JSON.valueToTree(imports.personOptions(ADMIN, importId, rowId, null, 50, null, lookup, name, majorClass));
+        assertEquals(PERSON, options.at("/items/0/personId").asText());
+        when(people.historicallyBound(PERSON, ADMIN)).thenReturn(true);
+        assertTrue(JSON.valueToTree(imports.personOptions(ADMIN, importId, rowId, null, 50, null, lookup, name, majorClass))
+                .path("items").isEmpty());
+        when(people.historicallyBound(PERSON, ADMIN)).thenReturn(false);
+
+        var verification = JSON.createObjectNode().put("lookup", lookup).put("sourceReference", "原始签到表第2行");
+        if (byName) verification.put("exactName", name).put("majorClass", majorClass);
+        var resolution = JSON.createObjectNode().put("expectedVersion", "1");
+        var selection = resolution.putArray("rows").addObject().put("rowId", rowId).put("personId", "wrong-person");
+        selection.set("manualVerification", verification);
+        imports.resolve(ADMIN, importId, "verify-wrong", resolution);
+        var unmatched = store.importRow(importId, rowId);
+        assertEquals("UNMATCHED_PERSON", JSON.readTree(unmatched.representation()).path("status").asText());
+        assertNull(unmatched.verificationReference());
+        resolution.put("expectedVersion", "2");
+        selection.put("personId", PERSON);
+        var resolved = imports.resolve(ADMIN, importId, "verify-history", resolution);
+        assertEquals(resolved, imports.resolve(ADMIN, importId, "verify-history", resolution));
+        var saved = store.importRow(importId, rowId);
+        assertEquals("原始签到表第2行", saved.verificationReference());
+        assertEquals(ADMIN, saved.verifiedBy());
+        assertNotNull(saved.verifiedAt());
+
+        var committed = imports.commit(ADMIN, importId, "commit-history", body("""
+                {"expectedVersion":"3","rowIds":["%s"]}
+                """.formatted(rowId)));
+        assertEquals(PERSON, committed.at("/records/0/personId").asText());
+        assertEquals(rowId, db.queryForObject("SELECT row_id FROM service_import_source WHERE import_id = ?",
+                String.class, importId));
+        assertEquals("1.00", JSON.valueToTree(core.summary(USER, date, date)).at("/metrics/totalPoints").asText());
     }
 
     @Test
@@ -257,11 +312,7 @@ class ServiceHoursDatabaseTest {
         assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM service_record_revision WHERE proposal_id = ?", Integer.class, id));
     }
 
-    @Test
-    void outOfScopePersonStaysUnmatchedAndEligibleReplacementCanBeCommitted() throws Exception {
-        LocalDate periodStart = day.minusDays(15);
-        LocalDate periodEnd = day.minusDays(12);
-        byte[] book;
+    private static byte[] legacyDutyBook(int minutes) throws Exception {
         try (var workbook = new XSSFWorkbook(); var output = new ByteArrayOutputStream()) {
             var sheet = workbook.createSheet("值班核对");
             var header = sheet.createRow(0);
@@ -271,10 +322,17 @@ class ServiceHoursDatabaseTest {
             var detail = sheet.createRow(1);
             detail.createCell(0).setCellValue("待核对");
             detail.createCell(1).setCellValue("一班");
-            detail.createCell(2).setCellValue(45);
+            detail.createCell(2).setCellValue(minutes);
             workbook.write(output);
-            book = output.toByteArray();
+            return output.toByteArray();
         }
+    }
+
+    @Test
+    void outOfScopePersonStaysUnmatchedAndEligibleReplacementCanBeCommitted() throws Exception {
+        LocalDate periodStart = day.minusDays(15);
+        LocalDate periodEnd = day.minusDays(12);
+        byte[] book = legacyDutyBook(45);
         var preview = imports.preview(ADMIN, "preview-person-selection", book, "LEGACY_DUTY", ORG, body("""
                 {"from":"%s","through":"%s"}
                 """.formatted(periodStart, periodEnd)), null);
@@ -285,13 +343,13 @@ class ServiceHoursDatabaseTest {
         when(people.historicalMemberOptions(ORG, ServiceHoursReports.start(periodStart),
                 ServiceHoursReports.start(periodEnd.plusDays(1)), ADMIN, "人员", 0, 51))
                 .thenReturn(List.of(new HistoricalMemberOption(PERSON, "人员", "一班")));
-        var options = JSON.valueToTree(imports.personOptions(ADMIN, importId, rowId, " 人员 ", 50, null));
+        var options = JSON.valueToTree(imports.personOptions(ADMIN, importId, rowId, " 人员 ", 50, null, null, null, null));
         assertEquals(PERSON, options.at("/items/0/personId").asText());
         assertEquals("一班", options.at("/items/0/majorClass").asText());
         assertEquals(404, assertThrows(ContractProblemException.class,
-                () -> imports.personOptions(ADMIN, importId, "other-batch-row", null, 50, null)).getStatus().value());
+                () -> imports.personOptions(ADMIN, importId, "other-batch-row", null, 50, null, null, null, null)).getStatus().value());
         assertEquals(403, assertThrows(ContractProblemException.class,
-                () -> imports.personOptions(DENIED_ADMIN, importId, rowId, null, 50, null)).getStatus().value());
+                () -> imports.personOptions(DENIED_ADMIN, importId, rowId, null, 50, null, null, null, null)).getStatus().value());
 
         var rejectedSelection = body("""
                 {"expectedVersion":"1","rows":[{"rowId":"%s","personId":"person-outside"}]}
@@ -302,7 +360,7 @@ class ServiceHoursDatabaseTest {
         var unresolved = JSON.valueToTree(imports.rows(ADMIN, importId, 50, null)).at("/items/0");
         assertEquals("UNMATCHED_PERSON", truth(unresolved, "status"));
         assertFalse(unresolved.has("personId"));
-        assertTrue(truth(unresolved, "reason").contains("已核实成员记录"));
+        assertTrue(truth(unresolved, "reason").contains("原始服务名单"));
         assertEquals("/problems/service-import-not-committable", assertThrows(ContractProblemException.class,
                 () -> imports.commit(ADMIN, importId, "commit-unmatched", body("""
                         {"expectedVersion":"2","rowIds":["%s"]}
@@ -317,7 +375,7 @@ class ServiceHoursDatabaseTest {
         assertEquals(PERSON, recognized.at("/records/0/personId").asText());
         assertEquals(45, recognized.at("/records/0/minutes").asInt());
         assertEquals("/problems/service-import-not-committable", assertThrows(ContractProblemException.class,
-                () -> imports.personOptions(ADMIN, importId, rowId, null, 50, null)).getType());
+                () -> imports.personOptions(ADMIN, importId, rowId, null, 50, null, null, null, null)).getType());
         verify(people, atLeastOnce()).historicalMembers(ORG, ServiceHoursReports.start(periodStart),
                 ServiceHoursReports.start(periodEnd.plusDays(1)));
     }
@@ -362,6 +420,13 @@ class ServiceHoursDatabaseTest {
         var suggestions = personBusinessMapper.historicalMemberOptions("import-scope-org", from, until,
                 ADMIN, "同名", 0, 51);
         assertEquals(List.of("import-eligible"), suggestions.stream().map(HistoricalMemberOption::personId).toList());
+        db.update("""
+                INSERT INTO person_major_class_registration(person_id, major_class, last_action, source_kind,
+                    source_reference, confirmed_by, confirmed_at, revision)
+                VALUES ('import-later', '一班', 'SET', 'ADMIN_REGISTRATION', 'fixture', ?, UTC_TIMESTAMP(), 1)
+                """, ADMIN);
+        assertEquals(List.of("import-later"), personBusinessMapper.serviceImportPeopleByNameAndClass("同名人员", "一班"));
+        assertTrue(personBusinessMapper.serviceImportPeopleByNameAndClass("同名", "一班").isEmpty());
     }
 
     @Test

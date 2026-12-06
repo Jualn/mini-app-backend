@@ -31,6 +31,13 @@
      <if test="keyword != null">AND LOCATE(#{keyword}, p.real_name) &gt; 0</if>
    ORDER BY m.person_id LIMIT #{limit} OFFSET #{offset}
  </select>
+ <select id="serviceImportPeopleByNameAndClass" resultType="string" useCache="false">
+   SELECT p.id FROM person_profile p
+   JOIN person_major_class_registration c ON c.person_id = p.id
+   WHERE CAST(p.real_name AS BINARY) = CAST(#{name} AS BINARY)
+     AND CAST(c.major_class AS BINARY) = CAST(#{majorClass} AS BINARY)
+   LIMIT 2
+ </select>
  <select id="scope" resultType="cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO$Scope" flushCache="true" useCache="false">SELECT <include refid="columns"/> FROM person_business_scope WHERE id=#{id}</select>
  <select id="assignmentScope" resultType="cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO$Scope" flushCache="true" useCache="false">SELECT <include refid="columns"/> FROM person_business_scope WHERE assignment_id=#{id}</select>
  <select id="forUser" resultType="cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO$Scope" flushCache="true" useCache="false">SELECT <include refid="columns"/> FROM person_business_scope WHERE grantee_user_id=#{user} ORDER BY id</select>

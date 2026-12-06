@@ -242,16 +242,20 @@
         <if test="lock">FOR UPDATE</if>
     </select>
     <select id="importRows" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$ImportRow">
-        SELECT row_id, representation, student_number, manually_matched FROM service_import_row
+        SELECT row_id, representation, student_number, manually_matched, verification_reference, verified_by, verified_at
+        FROM service_import_row
         WHERE import_id = #{id} AND source_position &gt; #{offset}
         ORDER BY source_position LIMIT #{limit}
     </select>
     <select id="importRow" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$ImportRow">
-        SELECT row_id, representation, student_number, manually_matched FROM service_import_row
+        SELECT row_id, representation, student_number, manually_matched, verification_reference, verified_by, verified_at
+        FROM service_import_row
         WHERE import_id = #{batch} AND row_id = #{row}
     </select>
     <update id="updateImportRow">
-        UPDATE service_import_row SET representation = #{row.representation}, manually_matched = #{row.manuallyMatched}
+        UPDATE service_import_row SET representation = #{row.representation}, manually_matched = #{row.manuallyMatched},
+            verification_reference = #{row.verificationReference,jdbcType=VARCHAR},
+            verified_by = #{row.verifiedBy,jdbcType=BIGINT}, verified_at = #{row.verifiedAt,jdbcType=TIMESTAMP}
         WHERE import_id = #{batch} AND row_id = #{row.id}
     </update>
     <update id="updateImport">

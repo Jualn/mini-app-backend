@@ -63,8 +63,11 @@ class ServiceImportController {
     ResponseEntity<?> personOptions(@PathVariable String importId, @PathVariable String rowId,
                                     @RequestParam(required = false) String keyword,
                                     @RequestParam(defaultValue = "50") int limit,
-                                    @RequestParam(required = false) String cursor) {
-        return ok(imports.personOptions(admin(), importId, rowId, keyword, limit, cursor));
+                                    @RequestParam(required = false) String cursor,
+                                    @RequestParam(required = false) String lookup,
+                                    @RequestParam(required = false) String exactName,
+                                    @RequestParam(required = false) String majorClass) {
+        return ok(imports.personOptions(admin(), importId, rowId, keyword, limit, cursor, lookup, exactName, majorClass));
     }
 
     @PostMapping(IMPORTS + "/{importId}:resolve")

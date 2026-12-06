@@ -23,6 +23,7 @@ import cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.HistoricalMemberO
             @Param("organization") String organization, @Param("from") LocalDateTime from,
             @Param("until") LocalDateTime until, @Param("excludeUser") long excludeUser,
             @Param("keyword") String keyword, @Param("offset") int offset, @Param("limit") int limit);
+    List<String> serviceImportPeopleByNameAndClass(@Param("name") String name, @Param("majorClass") String majorClass);
     Scope scope(String id);
     Scope assignmentScope(String id);
     List<Scope> forUser(long user);

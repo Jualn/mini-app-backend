@@ -31,7 +31,8 @@ public interface ServiceHoursMapper {
                     String status, LocalDateTime submittedAt, String submission, String resolution, String name) {}
     record ImportBatch(String id, String organization, String format, long version, String status,
                        LocalDateTime expires, int count) {}
-    record ImportRow(String id, String representation, byte[] student, boolean manuallyMatched) {}
+    record ImportRow(String id, String representation, byte[] student, boolean manuallyMatched,
+                     String verificationReference, Long verifiedBy, LocalDateTime verifiedAt) {}
     record ReportRow(int position, String representation) {}
     record PositionedImportRow(int position, ImportRow row) {}
 

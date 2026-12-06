@@ -1,5 +1,5 @@
 {
-  "sourceRevision": "3a5af5572dca2a5bf007c28968a253b30a2b2fdf",
+  "sourceRevision": "ee90d3b755c4ee8fbcc12955d49ab2052b23e196",
   "candidate": false,
   "catalogs": {
     "rbac": "authorization-v1-r3",
@@ -36,7 +36,7 @@
     "api/paths/profile.yaml": "d7c47bbad5a148655a72359e3f1e8853b5038a17a0e14a6e60f66a804f160708",
     "api/paths/rbac.yaml": "2bc13b7d217d8ce67be5972c7416b33717de67bf1897a97650a13e0a64c3abf0",
     "api/paths/security-foundation.yaml": "61a1d6ff8ce8a1daffb15f4c0a0f129896568e8cfcc3a88028fed8fd0bf741e8",
-    "api/paths/service-hours.yaml": "f19854a99b59713ca8ff6df4493fa922848181e54e0974a2febf60128d4f3dd9",
+    "api/paths/service-hours.yaml": "0ea0f3ef7798016981f310a90b663dfc42159625049368a34dd86721aa41289a",
     "api/paths/unified-authorization.yaml": "c7ae6266235b9c54375261922d629de69f7dc4a1e4d172541142232c944f7193",
     "api/paths/user.yaml": "e499683e3e0856de2dd5812960f78b346c81ec5e57fd1400e16fbd57384b63d2",
     "api/schemas/activity.yaml": "96063d12bc4834c75b08c69ddce38a1f18fc0c9d4b22dbfd544b30161783d274",
@@ -64,7 +64,7 @@
     "api/schemas/public-event.yaml": "4cecd8110d4225ed65702d49f8e9801fd97de68ff2fba86453fc1e2cf32bdbe4",
     "api/schemas/rbac.yaml": "1ae393c73f53cd403ffba566cce4a562f658a31dd89667d1077b7deea10cd3ea",
     "api/schemas/registration.yaml": "2fd05c08906edb089cf525bf854c7ec70fc4afeec2e922427c3f8eb0de11d6d1",
-    "api/schemas/service-hours.yaml": "a2b60db60ef01fe0658189baa91eb312e67423d7ce823de23afbbaeb939571df",
+    "api/schemas/service-hours.yaml": "78c6c641ee917a1f49c78b8056c647c18557d60c2deda045ca08d946874f7c66",
     "api/schemas/shared.yaml": "77620f929c04fe01f5c0e82c4b9cb162e7640544c024e05146019086636247d5",
     "api/schemas/system.yaml": "b56524dde48491a79ae9eb426ef01319c3312f60a7572c1864aeafce79c60d4d",
     "api/schemas/unified-authorization.yaml": "64de9fe120e6b46c2134b5fd134a4b89ea19136c81394bbc6965031c46cf36b5"

@@ -175,6 +175,11 @@ public class PersonBusinessScopes {
         return mapper.historicalMemberOptions(organization, from, until, excludeUser, keyword, offset, limit);
     }
 
+    public String serviceImportPersonByNameAndClass(String name, String majorClass) {
+        var matches = mapper.serviceImportPeopleByNameAndClass(name, majorClass);
+        return matches.size() == 1 ? matches.get(0) : null;
+    }
+
     public void requireCompletenessEvidence(PersonRows.RosterCompleteness row) {
         if (row == null || row.getRevision() == 0 && "UNCONFIRMED".equals(row.getStatus())) return;
         if (!hasCompletenessEvidence(row)) throw unavailable();
