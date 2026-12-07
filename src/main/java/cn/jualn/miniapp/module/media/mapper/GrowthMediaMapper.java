@@ -2,10 +2,18 @@ package cn.jualn.miniapp.module.media.mapper;
 
 import org.apache.ibatis.annotations.*;
 import cn.jualn.miniapp.module.media.entity.GrowthMediaRow;
+import cn.jualn.miniapp.module.media.bo.GrowthMediaBO.MobilePdf;
+import cn.jualn.miniapp.module.media.bo.GrowthMediaBO.MobilePdfContent;
 import java.util.List;
 
 @Mapper
 public interface GrowthMediaMapper {
+    @Select("SELECT file_position AS `position`, name FROM growth_mobile_pdf WHERE post_id=#{postId} ORDER BY file_position")
+    List<MobilePdf> mobilePdfs(long postId);
+
+    @Select("SELECT name, object_key AS objectKey, size_bytes AS sizeBytes FROM growth_mobile_pdf WHERE post_id=#{postId} AND file_position=#{position}")
+    MobilePdfContent mobilePdf(@Param("postId") long postId, @Param("position") int position);
+
     @Insert("INSERT INTO growth_media_context(upload_id,file_index,owner_user_id,person_id,organization_id,record_type,editing_post_id,source_key,original_name,content_type,size_bytes,created_at,expires_at) VALUES(#{uploadId},#{fileIndex},#{ownerUserId},#{personId},#{organizationId},#{recordType},#{editingPostId},#{sourceKey},#{originalName},#{contentType},#{sizeBytes},#{createdAt},#{expiresAt})") int insert(GrowthMediaRow row);
     @Select("SELECT * FROM growth_media_context WHERE upload_id=#{id} ORDER BY file_index") List<GrowthMediaRow> upload(String id);
     @Select("SELECT * FROM growth_media_context WHERE media_id=#{id}") GrowthMediaRow file(long id);

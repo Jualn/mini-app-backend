@@ -12,6 +12,16 @@ public class PostGrowthMediaAuthorization implements GrowthMediaAuthorization {
     private final GrowthRecordAccess access;
     private final PostMapper posts;
     private final cn.jualn.miniapp.module.user.service.UserAccountService accounts;
+
+    @Override
+    public boolean mobilePdfOwner(long postId, long actor) {
+        var link = access.link(postId);
+        if (link == null) return false;
+        var post = posts.selectById(postId);
+        return post != null && post.getDeletedAt() == null && !Boolean.TRUE.equals(post.getAdminHidden())
+                && link.personId().equals(qualification.currentPerson(actor));
+    }
+
     public boolean candidate(Scope scope) {
         try {
         accounts.assertCommunityContentAllowed(scope.user());

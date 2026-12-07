@@ -39,6 +39,12 @@ class MobileWebSessionAccessTest {
                     assertThrows(ContractProblemException.class, () -> check(access, "GET", "/v1/post/23")).getStatus());
             assertDoesNotThrow(() -> check(access, "POST", "/v1/users/me/learning-task-assignments/14:confirm"));
             assertDoesNotThrow(() -> check(access, "GET", "/v1/users/me/points/files/00000000-0000-0000-0000-000000000004/access"));
+            assertDoesNotThrow(() -> check(access, "GET", "/v1/growth-records/22/mobile-pdfs"));
+            assertDoesNotThrow(() -> check(access, "GET", "/v1/growth-records/22/mobile-pdfs/1/content"));
+            assertDoesNotThrow(() -> check(access, "HEAD", "/v1/growth-records/22/mobile-pdfs/1/content"));
+            assertEquals(HttpStatus.FORBIDDEN,
+                    assertThrows(ContractProblemException.class,
+                            () -> check(access, "POST", "/v1/growth-records/22/mobile-pdfs")).getStatus());
             // interaction-targets: comment read + write
             assertDoesNotThrow(() -> check(access, "GET", "/v1/interaction-targets/ARTICLE/8/comments"));
             assertDoesNotThrow(() -> check(access, "POST", "/v1/interaction-targets/ARTICLE/8/comments"));

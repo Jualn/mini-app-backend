@@ -1,10 +1,15 @@
 package cn.jualn.miniapp.module.media.service;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 
 import cn.jualn.miniapp.module.media.entity.MediaUploadRecord;
 import cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper;
 import cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper;
+import cn.jualn.miniapp.module.media.mapper.GrowthMediaMapper;
+import cn.jualn.miniapp.module.media.bo.GrowthMediaBO.MobilePdf;
+import cn.jualn.miniapp.module.media.bo.GrowthMediaBO.MobilePdfContent;
+import cn.jualn.miniapp.common.web.MobileWebRequest;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -25,6 +30,47 @@ public class MediaContentService {
     @Autowired private List<MediaEvidencePolicy> evidencePolicies = List.of();
     @Autowired private GrowthMediaService growth;
     @Autowired private GrowthMediaAuthorization growthAuthorization;
+    @Autowired private GrowthMediaMapper growthMedia;
+
+    @org.springframework.transaction.annotation.Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public List<MobilePdf> mobilePdfs(long postId, Long actor) {
+        try {
+            requireMobilePdfOwner(postId, actor);
+            return growthMedia.mobilePdfs(postId);
+        } catch (DataAccessException failure) {
+            throw mobilePdfUnavailable(failure);
+        }
+    }
+
+    @org.springframework.transaction.annotation.Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public MobilePdfContent mobilePdf(long postId, int position, Long actor) {
+        MobilePdfContent file;
+        try {
+            requireMobilePdfOwner(postId, actor);
+            file = growthMedia.mobilePdf(postId, position);
+        } catch (DataAccessException failure) {
+            throw mobilePdfUnavailable(failure);
+        }
+        String prefix = "growth-record/retained/mobile-pdf/" + postId + "/";
+        if (file == null || !file.objectKey().startsWith(prefix) || file.sizeBytes() <= 0
+                || file.sizeBytes() > 209715200 || !file.objectKey().substring(prefix.length()).matches("[0-9a-f-]{36}\\.pdf")) {
+            throw missing();
+        }
+        return file;
+    }
+
+    private void requireMobilePdfOwner(long postId, Long actor) {
+        if (!MobileWebRequest.active() || actor == null || !growthAuthorization.mobilePdfOwner(postId, actor)) {
+            throw missing();
+        }
+    }
+
+    private ContractProblemException mobilePdfUnavailable(DataAccessException failure) {
+        var problem = new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE,
+                "/problems/service-unavailable", "Mobile PDF unavailable");
+        problem.initCause(failure);
+        return problem;
+    }
 
     @org.springframework.transaction.annotation.Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public cn.jualn.miniapp.module.media.bo.MediaContentBO require(long id,Long actor,boolean admin) {

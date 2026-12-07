@@ -14,6 +14,8 @@ public final class GrowthMediaBO {
     }
     public record UploadCommand(String organizationId,String recordType,List<Declaration> files,Long postId) {}
     public record Scope(long user,String person,String organization,String type,Long post) {}
+    public record MobilePdf(int position, String name) {}
+    public record MobilePdfContent(String name, String objectKey, long sizeBytes) {}
     public record Credentials(String bucket,String region,List<String> objectKeys,String tmpSecretId,String tmpSecretKey,String sessionToken,@com.fasterxml.jackson.databind.annotation.JsonSerialize(using=NumericSerializer.class) long expiredTime,String customDomain) {
         @Override public String toString(){return "GrowthMediaCredentials[redacted]";}
     }

@@ -31,6 +31,8 @@ public class MobileWebSessionAccess {
     private static final String ID = "[1-9][0-9]{0,18}";
     private static final String UUID = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
     private static final Pattern MEDIA_CONTENT = Pattern.compile("/v1/media/files/" + ID + "/content");
+    private static final Pattern GROWTH_PDFS = Pattern.compile("/v1/growth-records/" + ID + "/mobile-pdfs");
+    private static final Pattern GROWTH_PDF_CONTENT = Pattern.compile("/v1/growth-records/" + ID + "/mobile-pdfs/[1-9]/content");
     private static final Pattern QA_COMMENT = Pattern.compile("/v1/(?:comment|users/me/post-comments)/(" + ID + ")");
     private static final Pattern QA_CONTEXT = Pattern.compile("/v1/comment/(" + ID + ")/context");
     private static final Pattern POST_ITEM = Pattern.compile("/v1/post/(" + ID + ")");
@@ -80,6 +82,8 @@ public class MobileWebSessionAccess {
                 || "/v1/users/me/learning-tasks".equals(path))) return;
         if ("POST".equals(method) && (POINTS_WRITE.matcher(path).matches() || LEARNING_WRITE.matcher(path).matches())) return;
         if (("GET".equals(method) || "HEAD".equals(method)) && MEDIA_CONTENT.matcher(path).matches()) return;
+        if ("GET".equals(method) && GROWTH_PDFS.matcher(path).matches()) return;
+        if (("GET".equals(method) || "HEAD".equals(method)) && GROWTH_PDF_CONTENT.matcher(path).matches()) return;
         if ("DELETE".equals(method) && ownContentDelete(path)) return;
         if (("PATCH".equals(method) && webPost(POST_ITEM.matcher(path))) || ("POST".equals(method) && webPost(POST_EDIT.matcher(path)))) return;
         if ("GET".equals(method) && INTERACTION_COMMENT.matcher(path).matches()) return;

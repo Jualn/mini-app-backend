@@ -2,6 +2,7 @@ package cn.jualn.miniapp.module.media.service;
 
 import cn.jualn.miniapp.module.media.controller.MediaContentController;
 import cn.jualn.miniapp.module.media.bo.MediaContentBO;
+import cn.jualn.miniapp.module.media.bo.GrowthMediaBO.MobilePdfContent;
 import cn.jualn.miniapp.third.cos.client.CosClient;
 import com.qcloud.cos.model.*;
 import java.io.*;
@@ -11,6 +12,25 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class MediaContentTransportTest {
+    @Test void mobilePdfHeadUsesDownloadHeadersWithoutOpeningStorage() throws Exception {
+        var service = mock(MediaContentService.class);
+        var cos = mock(CosClient.class);
+        when(service.mobilePdf(21, 1, null)).thenReturn(new MobilePdfContent("成长材料.pdf", "retained.pdf", 160_000_000));
+        var request = new MockHttpServletRequest("HEAD", "/v1/growth-records/21/mobile-pdfs/1/content");
+        request.addHeader("Range", "bytes=0-1");
+        var response = new MockHttpServletResponse();
+
+        new MediaContentController(service, cos).mobilePdf(21, 1, request, response);
+
+        assertEquals(200, response.getStatus());
+        assertEquals("application/pdf", response.getContentType());
+        assertEquals("160000000", response.getHeader("Content-Length"));
+        assertEquals("no-store", response.getHeader("Cache-Control"));
+        assertTrue(response.getHeader("Content-Disposition").startsWith("attachment;"));
+        assertEquals(0, response.getContentAsByteArray().length);
+        verifyNoInteractions(cos);
+    }
+
     @Test void rangeVariantsAndUnsupportedRangesHaveOneBoundedInterpretation() {
         assertEquals(new MediaContentController.Range(7,9,true),MediaContentController.Range.parse("bytes=-3",10));
         assertEquals(new MediaContentController.Range(4,9,true),MediaContentController.Range.parse("bytes=4-",10));
