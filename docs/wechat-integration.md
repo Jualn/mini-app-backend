@@ -227,6 +227,8 @@ Admin QR Login v2 使用 `WxClient.generateMiniProgramCode`：使用 ma 凭据�
 - [小程序发送订阅消息](https://developers.weixin.qq.com/miniprogram/dev/OpenApiDoc/mp-message-management/subscribe-message/sendMessage.html)
 - [公众号订阅通知](https://developers.weixin.qq.com/doc/offiaccount/Subscription_Messages/intro.html)
 - [公众号模板消息接口](https://developers.weixin.qq.com/doc/offiaccount/Message_Management/Template_Message_Interface.html)
+- [小程序文本内容安全识别](https://developers.weixin.qq.com/miniprogram/dev/server/API/sec-center/sec-check/api_msgseccheck)
+- [小程序多媒体内容安全识别](https://developers.weixin.qq.com/miniprogram/dev/server/API/sec-center/sec-check/api_mediacheckasync)
 
 官方来源用于核对协议；账号后台及指定环境证明实际资格。博客、旧示例或历史收件不能替代这些证据。服务号订阅通知官方入口见 §17.2。
 
@@ -320,6 +322,8 @@ Admin QR Login v2 使用 `WxClient.generateMiniProgramCode`：使用 ma 凭据�
 ### 12.3 内容安全与通知发送
 
 内容安全请求的提交、provider request 标识、回调关联及业务发布规则由 audit 负责。第三方层只翻译输入和结果；业务 Handler 不因解析失败而伪造“审核通过”。远程提交成功但本地保存失败、回调先到或迟到的恢复按 audit 与 Async 的现有保证检查，不另建一套审核状态机。
+
+文本同步响应与媒体异步回调均以 `errcode=0` 和明确的 `result.suggest` 为审核依据。策略明细用于诊断，缺少明细、字段未提供或扩展字段均不阻断明确的综合结论。只有明细自身 `errcode=0` 且明确给出风险或复审时，才会使综合 `pass` 成为冲突结果。综合结论缺失、未知或冲突时保留未确定状态，不能从某条明细推断通过或拒绝。媒体提交还需要非空 `trace_id` 来关联后续回调；提交响应不提供审核结论。
 
 通知发送沿用 §1–5 和通知文档；项目重整必须保留 provider 调用前的执行所有权/attempt 边界，不能在搬迁 `beforeProviderCall` 等接口时把真实调用放到所有权检查之前。远程 HTTP 在业务事务外，结果由 Delivery owner 条件收尾；中间层不自行创建 retry Job。provider 成功、设备展示和已读保持分离。
 

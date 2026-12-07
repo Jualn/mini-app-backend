@@ -257,7 +257,7 @@ class LearningTaskDraftHttpTest {
         org.mockito.Mockito.when(wx.msgSecCheck(org.mockito.ArgumentMatchers.any())).thenAnswer(invocation -> {
             assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
             var response=new cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse(); response.setErrcode(0);
-            var result=new cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse.ResultInfo(); result.setSuggest("pass"); response.setResult(result); response.setVerifiedPassStructure(true); return response;
+            var result=new cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse.ResultInfo(); result.setSuggest("pass"); response.setResult(result); return response;
         });
         String command="""
                 {"title":"真实代码纵向学习","description":"请阅读本说明后主动确认完成。","requirements":{"confirmationRequired":true,"minimumTextLength":0,"minimumFiles":0,"maximumFiles":0,"allowedFileKinds":[]},"reviewRequired":false,"firstDeadline":"2026-10-30T18:00:00.123456+08:00","managementTarget":{"type":"PLATFORM"},"audience":{"userIds":["42","43"]}}
@@ -358,7 +358,6 @@ class LearningTaskDraftHttpTest {
         Files.writeString(Path.of("target/learning-task-vertical-facts.json"),json.writeValueAsString(facts));
         var passing=new cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse(); passing.setErrcode(0);
         var passingResult=new cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse.ResultInfo(); passingResult.setSuggest("pass"); passing.setResult(passingResult);
-        passing.setVerifiedPassStructure(true);
         org.mockito.Mockito.when(wx.msgSecCheck(org.mockito.ArgumentMatchers.any())).thenReturn(passing);
         verifyNotificationRollback(command);
         verifyManagerRemainder(command);
@@ -562,7 +561,7 @@ class LearningTaskDraftHttpTest {
         db.update("DELETE FROM rbac_user_role_assignment WHERE user_id IN (9,10)");
         boundLearningDuty(9,"LEARNING_MANAGE");boundLearningDuty(10,"LEARNING_REVIEW");
         provider.integrated=context.getBean(UnavailableLearningTaskProviders.class);
-        var response=new cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse();response.setErrcode(0);response.setVerifiedPassStructure(true);
+        var response=new cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse();response.setErrcode(0);
         var result=new cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse.ResultInfo();result.setSuggest("pass");response.setResult(result);
         org.mockito.Mockito.when(context.getBean(cn.jualn.miniapp.third.wx.client.WxClient.class).msgSecCheck(org.mockito.ArgumentMatchers.any())).thenAnswer(invocation->{
             assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());return response;

@@ -199,7 +199,11 @@ public class WxClient {
             token = refreshMiniAccessToken(token);
             response = callMediaCheckAsync(request, token);
         }
-        return assertWxSuccess(response, "小程序多媒体内容审核失败");
+        response = assertWxSuccess(response, "小程序多媒体内容审核失败");
+        if (!Integer.valueOf(0).equals(response.getErrcode()) || !StringUtils.hasText(response.getTraceId())) {
+            throw new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", "Unconfirmed media safety submission");
+        }
+        return response;
     }
 
     /**
@@ -595,45 +599,44 @@ public class WxClient {
                 .bodyToMono(String.class)
                 .block();
         if (rawBody == null) { return null; }
-        var parser = new ObjectMapper()
-                .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
-                .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-                .disable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
-        final com.fasterxml.jackson.databind.JsonNode body;
-        try { body = parser.readTree(rawBody); }
-        catch (com.fasterxml.jackson.core.JsonProcessingException failure) {
-            throw new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", "Malformed text safety response");
-        }
-        if (body == null) {
-            throw new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", "Missing text safety response");
-        }
-        // Log on the calling thread so the existing HTTP trace MDC remains attached.
+        var body = readSafetyResponse(rawBody);
         if (log.isDebugEnabled()) {
             log.debug("provider=wechat msgSecCheckStructure={}", WxTextSafetyDiagnostics.summary(body));
         }
-        try {
-            var response = parser.convertValue(body, WxMsgSecCheckResponse.class);
-            if (response != null) {
-                response.setVerifiedPassStructure(WxTextSafetyStructure.pass(body, false));
-                response.setVerifiedEmptyKeywordPassStructure(WxTextSafetyStructure.pass(body, true));
-            }
-            return response;
-        } catch (IllegalArgumentException failure) {
-            // Jackson's raw message/cause may contain provider text; do not propagate it to logging.
-            throw new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", "Malformed text safety response");
+        var response = WxSafetyResponseParser.textResponse(body);
+        if (response.getErrcode() == null) {
+            throw new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", "Invalid text safety response code");
         }
+        return response;
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode readSafetyResponse(String rawBody) {
+        var parser = new ObjectMapper()
+                .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
+                .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+        final com.fasterxml.jackson.databind.JsonNode body;
+        try { body = parser.readTree(rawBody); }
+        catch (com.fasterxml.jackson.core.JsonProcessingException failure) {
+            throw new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", "Malformed safety response");
+        }
+        if (body == null || !body.isObject()) {
+            throw new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", "Missing safety response");
+        }
+        return body;
     }
 
     /**
      * 调用微信多媒体异步审核接口。
      */
     private WxMediaCheckAsyncResponse callMediaCheckAsync(WxMediaCheckAsyncRequest request, String token) {
-        return webClient.post()
+        var rawBody = webClient.post()
                 .uri(wxUri(MINI_MEDIA_CHECK_ASYNC_URL, "access_token", token))
                 .bodyValue(request)
                 .retrieve()
-                .bodyToMono(WxMediaCheckAsyncResponse.class)
+                .bodyToMono(String.class)
                 .block();
+        if (rawBody == null) return null;
+        return WxSafetyResponseParser.mediaSubmission(readSafetyResponse(rawBody));
     }
 
     // Treat dynamic values as opaque URI variables. Encoding only a concatenated query

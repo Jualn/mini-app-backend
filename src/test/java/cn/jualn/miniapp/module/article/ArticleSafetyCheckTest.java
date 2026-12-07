@@ -36,7 +36,7 @@ class ArticleSafetyCheckTest {
   var contradictory=decision("pass"); var detail=new WxMsgSecCheckResponse.DetailInfo(); detail.setErrcode(0); detail.setSuggest("risky"); contradictory.setDetail(List.of(detail)); when(wx.msgSecCheck(any())).thenReturn(contradictory);
   assertEquals(503,assertThrows(ContractProblemException.class,()->checks.text(9,"正文")).getStatus().value());
  }
- @Test void keywordNoHitRequiresRawProviderStructureVerification() {
+ @Test void absentKeywordSuggestionDoesNotBlockExplicitAggregatePass() {
   when(users.getMiniOpenid(9L)).thenReturn("synthetic-openid");
   var response=decision("pass");
   var keyword=new WxMsgSecCheckResponse.DetailInfo();
@@ -49,8 +49,6 @@ class ArticleSafetyCheckTest {
   response.setDetail(List.of(keyword,model));
   when(wx.msgSecCheck(any())).thenReturn(response);
 
-  assertEquals(503,assertThrows(ContractProblemException.class,()->checks.text(9,"分类")).getStatus().value());
-  response.setVerifiedEmptyKeywordPassStructure(true);
   assertDoesNotThrow(()->checks.text(9,"分类"));
  }
  @Test void missingTrustedIdentityAndLostProviderResponseFailClosed() {

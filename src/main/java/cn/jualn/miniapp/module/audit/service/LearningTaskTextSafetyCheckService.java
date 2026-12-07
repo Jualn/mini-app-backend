@@ -8,6 +8,8 @@ import cn.jualn.miniapp.module.learningtask.service.LearningTaskTextSafety;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest;
+import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse;
+import cn.jualn.miniapp.third.wx.dto.WxSafetyDecision;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,15 +22,9 @@ public class LearningTaskTextSafetyCheckService implements LearningTaskTextSafet
     private static final Logger log = LoggerFactory.getLogger(LearningTaskTextSafetyCheckService.class);
     private final WxClient wx;
     private final UserWechatIdentityService users;
-    private final boolean allowEmptyKeyword;
     public LearningTaskTextSafetyCheckService(WxClient wx, UserWechatIdentityService users) {
-        this(wx, users, new org.springframework.core.env.StandardEnvironment());
-    }
-    @org.springframework.beans.factory.annotation.Autowired
-    public LearningTaskTextSafetyCheckService(WxClient wx, UserWechatIdentityService users, org.springframework.core.env.Environment environment) {
-        this.wx=wx; this.users=users;
-        this.allowEmptyKeyword=environment.acceptsProfiles(
-                org.springframework.core.env.Profiles.of("dev & learning-task-integration & !prod"));
+        this.wx = wx;
+        this.users = users;
     }
 
     @Override @Transactional(propagation=Propagation.NEVER)
@@ -49,30 +45,18 @@ public class LearningTaskTextSafetyCheckService implements LearningTaskTextSafet
                 providerCode = response == null || response.getErrcode() == null ? "unknown" : response.getErrcode().toString();
                 diagnostic = "PROVIDER_RESPONSE";
                 if(response==null || !Integer.valueOf(0).equals(response.getErrcode())) { throw unavailable(); }
-                String result=response.getResultSuggest();
-                boolean verifiedPass = response.isVerifiedPassStructure()
-                        || allowEmptyKeyword && response.isVerifiedEmptyKeywordPassStructure();
-                if (!verifiedPass && response.getDetail() != null) {
-                    for (var item : response.getDetail()) {
-                        if (item == null) { diagnostic = "DETAIL_NULL"; throw unavailable(); }
-                        if (!Integer.valueOf(0).equals(item.getErrcode())) {
-                            diagnostic = item.getErrcode() == null ? "DETAIL_CODE_MISSING" : "DETAIL_PROVIDER_ERROR";
-                            providerCode = item.getErrcode() == null ? "unknown" : item.getErrcode().toString();
-                            throw unavailable();
-                        }
-                        if ("pass".equals(result) && !"pass".equals(item.getSuggest())) {
-                            diagnostic = "DETAIL_NOT_PASS"; throw unavailable();
-                        }
-                    }
-                }
-                if("risky".equals(result) || "reject".equals(result)) {
+                var decision = WxMsgSecCheckResponse.decision(response);
+                if (decision == WxSafetyDecision.RISKY) {
                     rejected = true;
                     throw ContractProblemException.validation(new ContractProblemException.Violation(
                             "body","#/","CONTENT_REJECTED","LearningTask text did not pass content safety"));
                 }
-                diagnostic = "review".equals(result) ? "RESULT_REVIEW" : "RESULT_UNKNOWN";
-                if(!"pass".equals(result)) { throw unavailable(); }
-                if (!verifiedPass) { diagnostic="RESULT_STRUCTURE_UNVERIFIED"; throw unavailable(); }
+                diagnostic = switch (decision) {
+                    case REVIEW -> "RESULT_REVIEW";
+                    case UNKNOWN -> "pass".equals(response.getResultSuggest()) ? "RESULT_CONFLICT" : "RESULT_UNKNOWN";
+                    default -> diagnostic;
+                };
+                if (decision != WxSafetyDecision.PASS) throw unavailable();
                 offset=end;
             }
             accepted = true;

@@ -3,6 +3,7 @@ package cn.jualn.miniapp.module.audit.service.impl;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
 import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ExternalServiceException;
 import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.audit.bo.*;
@@ -16,6 +17,7 @@ import cn.jualn.miniapp.third.wx.dto.WxMediaCheckAsyncRequest;
 import cn.jualn.miniapp.third.wx.dto.WxMediaCheckAsyncResponse;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse;
+import cn.jualn.miniapp.third.wx.dto.WxSafetyDecision;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -23,7 +25,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
 import java.util.*;
@@ -34,7 +35,6 @@ import java.util.*;
 public class AuditServiceImpl implements AuditService {
 
     private static final Integer DEFAULT_SCENE = 3;
-    private static final String SUGGEST_PASS = "pass";
 
     private static final Set<AuditScene> AUDIT_ALLOWED_SCENES =
             Set.of(
@@ -95,15 +95,19 @@ public class AuditServiceImpl implements AuditService {
 
         WxMsgSecCheckResponse wxResponse = wxClient.msgSecCheck(wxRequest);
 
+        var decision = WxMsgSecCheckResponse.decision(wxResponse);
+        if (decision == WxSafetyDecision.UNKNOWN) {
+            throw new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", "Unconfirmed text safety decision");
+        }
         String suggest = wxResponse.getResultSuggest();
         Integer label = wxResponse.getResultLabel();
-        AuditStatus finalResult = mapFinalResult(suggest);
+        AuditStatus finalResult = decision == WxSafetyDecision.PASS ? AuditStatus.PASS : AuditStatus.REJECT;
 
         String reason = finalResult == AuditStatus.PASS ? null
                 : String.format("微信审核拒绝：suggest=%s, label=%s", suggest,
                 label == null ? "unknown" : label);
         if (!resultPersistenceService.completeText(bo.getAuditLogId(), bo.getAuditScene(), bo.getTargetId(),
-                wxResponse.getTraceId(), finalResult, textFacts(wxResponse,bo.getAuditScene()), reason)) {
+                wxResponse.getTraceId(), finalResult, toJson(wxResponse), reason)) {
             log.warn("[AuditService.doTextCheck] 文本审核记录未更新，可能已处理或记录不存在，auditLogId={}, targetType={}, targetId={}",
                     bo.getAuditLogId(), bo.getAuditScene().getTargetType(), bo.getTargetId());
         }
@@ -158,7 +162,6 @@ public class AuditServiceImpl implements AuditService {
                 .build();
 
         WxMediaCheckAsyncResponse wxResponse = wxClient.mediaCheckAsync(wxRequest);
-
         int rows = contentAuditLogMapper.update(
                 ContentAuditLog.builder()
                         .wxTraceId(wxResponse.getTraceId())
@@ -212,19 +215,16 @@ public class AuditServiceImpl implements AuditService {
         }
 
         boolean definitiveScene = binding.getAuditScene() == AuditScene.USER_AVATAR || binding.getAuditScene() == AuditScene.USER_BACKGROUND || binding.getAuditScene() == AuditScene.ARTICLE || binding.getAuditScene() == AuditScene.POST_EDIT || binding.getAuditScene() == AuditScene.OFFICIAL_CONTENT_CANDIDATE || binding.getAuditScene() == AuditScene.POINTS_MATERIAL || binding.getAuditScene() == AuditScene.LEARNING_TASK_MATERIAL;
-        String suggest = definitiveScene
-                ? (message.getResult() == null ? null : message.getResult().getSuggest()) : extractSuggest(message);
-        if (definitiveScene && (!Integer.valueOf(0).equals(message.getErrCode())
-                || !("pass".equals(suggest) || "risky".equals(suggest) || "reject".equals(suggest))
-                || (message.getDetail() != null && message.getDetail().stream().anyMatch(detail ->
-                    detail == null || !Integer.valueOf(0).equals(detail.getErrCode())
-                            || ("pass".equals(suggest) && !"pass".equals(detail.getSuggest())))))) {
-            // An incomplete decision cannot authorize an atomic Profile/Article candidate write.
-            // Retain PENDING evidence; the requesting writer times out without changing public content.
+        var result = message.getResult();
+        String suggest = result == null ? null : result.getSuggest();
+        var decision = WxSafetyDecision.from(message.getErrCode(), suggest,
+                message.getDetail() != null && message.getDetail().stream().anyMatch(detail -> detail != null
+                        && WxSafetyDecision.conflictsWithPass(detail.getErrCode(), detail.getSuggest())));
+        if (decision == WxSafetyDecision.UNKNOWN || definitiveScene && decision == WxSafetyDecision.REVIEW) {
             return;
         }
-        Integer label = extractLabel(message);
-        AuditStatus finalResult = mapFinalResult(suggest);
+        Integer label = result == null ? null : result.getLabel();
+        AuditStatus finalResult = decision == WxSafetyDecision.PASS ? AuditStatus.PASS : AuditStatus.REJECT;
 
         String reason = finalResult == AuditStatus.PASS ? null
                 : String.format("微信审核拒绝：suggest=%s, label=%s", suggest,
@@ -253,71 +253,6 @@ public class AuditServiceImpl implements AuditService {
         if (!AUDIT_ALLOWED_SCENES.contains(auditScene)) {
             throw new BusinessException(ResultCode.AUDIT_SCENE_UNSUPPORTED, "不支持的 auditScene: " + auditScene);
         }
-    }
-
-    /**
-     * 根据微信审核建议值（suggest）映射本地审核结论。
-     *
-     * @param suggest 微信审核建议：pass/risky/reject 等
-     * @return 审核结论（通过或拒绝），PASS 当 suggest=pass，否则返回 REJECT
-     */
-    private String textFacts(cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse response,AuditScene scene) {
-        if(!cn.jualn.miniapp.module.audit.service.ContentSafetyReviewService.supported(scene)) return toJson(response);
-        com.fasterxml.jackson.databind.node.ObjectNode raw=objectMapper.valueToTree(response);
-        raw.put("_verifiedPass", response.isVerifiedPassStructure()
-                || response.isVerifiedEmptyKeywordPassStructure());
-        return raw.toString();
-    }
-
-    private AuditStatus mapFinalResult(String suggest) {
-        if (SUGGEST_PASS.equalsIgnoreCase(suggest)) {
-            return AuditStatus.PASS;
-        }
-        return AuditStatus.REJECT;
-    }
-
-    /**
-     * 从微信回调体中提取审核建议值（suggest）。
-     * <p>优先从 result.suggest 提取，若为空则遍历 detail 列表寻找第一个非空 suggest。</p>
-     *
-     * @param message 微信多媒体审核回调请求
-     * @return 审核建议值（pass/risky/reject 等），若无法提取则返回 null
-     */
-    private String extractSuggest(WxaMediaCheckMessage message) {
-        if (message.getResult() != null && StringUtils.hasText(message.getResult().getSuggest())) {
-            return message.getResult().getSuggest();
-        }
-
-        if (!CollectionUtils.isEmpty(message.getDetail())) {
-            for (WxaMediaCheckMessage.Detail detail : message.getDetail()) {
-                if (detail != null && StringUtils.hasText(detail.getSuggest())) {
-                    return detail.getSuggest();
-                }
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * 从微信回调体中提取风险标签值（label）。
-     * <p>优先从 result.label 提取，若为空则遍历 detail 列表寻找第一个非空 label。</p>
-     *
-     * @param message 微信多媒体审核回调请求
-     * @return 风险标签代码，若无法提取则返回 null
-     */
-    private Integer extractLabel(WxaMediaCheckMessage message) {
-        if (message.getResult() != null && message.getResult().getLabel() != null) {
-            return message.getResult().getLabel();
-        }
-        if (!CollectionUtils.isEmpty(message.getDetail())) {
-            for (WxaMediaCheckMessage.Detail detail : message.getDetail()) {
-                if (detail != null && detail.getLabel() != null) {
-                    return detail.getLabel();
-                }
-            }
-        }
-        return null;
     }
 
     /**

@@ -19,7 +19,7 @@ class LearningTaskTextSafetyTest {
     WxMsgSecCheckResponse response(String suggest) {
         var response=new WxMsgSecCheckResponse(); response.setErrcode(0);
         var result=new WxMsgSecCheckResponse.ResultInfo(); result.setSuggest(suggest); response.setResult(result);
-        response.setVerifiedPassStructure("pass".equals(suggest)); return response;
+        return response;
     }
     @Test void trustedOpenidAndUnicodeChunksAreUsed() {
         when(users.getMiniOpenid(9L)).thenReturn("trusted");
@@ -44,7 +44,6 @@ class LearningTaskTextSafetyTest {
         when(wx.msgSecCheck(any())).thenReturn(response);
         assertEquals(503,assertThrows(ContractProblemException.class,()->safety.check(9,"text")).getStatus().value());
         response.setErrcode(0); var detail=new WxMsgSecCheckResponse.DetailInfo(); detail.setErrcode(0); detail.setSuggest("risky");
-        response.setVerifiedPassStructure(false);
         response.setDetail(java.util.List.of(detail));
         assertEquals(503,assertThrows(ContractProblemException.class,()->safety.check(9,"text")).getStatus().value());
     }

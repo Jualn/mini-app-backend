@@ -18,7 +18,7 @@ Controller/Converter 只处理正式请求和表示；`LearningTaskServiceImpl` 
 
 `LearningTaskServiceImpl.create/edit` 显式 NOT_SUPPORTED，短事务准备候选 → 事务外 `LearningTaskTextSafety` → 短事务重取锁并复核授权、状态、版本、候选全文、期限及条件资源。安全等待期间不持 task/request 行锁。创建首先查原收据，当前授权通过后恢复原结果，不因安全依赖随后故障而重新执行已成功事实；并发首次请求仍在最终事务竞争唯一请求身份。
 
-Audit owner 的 `LearningTaskTextSafetyCheckService` 复用 WxClient 和 UserService 可信 openid，scene=1（provider 已定义的资料类），按 Unicode code point 分块；只接受原始 JSON 验证的完整 pass。仅 `dev & learning-task-integration & !prod` 的已批准独立测试环境兼容已观察的 keyword 空明细：顶层数字 errcode=0、errmsg=ok、有效 trace_id，综合 suggest=pass/label=100，至少一条 content_model 明确成功且 pass/label=100；keyword 空项必须恰好只有 strategy=keyword 与数字 errcode=0。显式 null、风险字段、未知策略/字段、模型缺失、非零错误、risky/review/未知结果、冲突、非法类型及重复 JSON 键均不放行。其他环境不启用空项兼容。risky/reject 为 canonical 400 validation-error；缺 openid、错误/不确定响应、异常为 CONTENT_SAFETY 503，无自动重试。NEVER 阻止事务内调用；材料提交与创建/编辑一样，在事务外检查不可变候选，最终短事务重新验证，不在持锁事务中执行远程检查。
+Audit owner 的 `LearningTaskTextSafetyCheckService` 复用 WxClient 和 UserService 可信 openid，scene=1（资料类），按 Unicode code point 分块。各环境采用同一 [微信内容安全裁决](wechat-integration.md#123-内容安全与通知发送)。明确拒绝返回 400 `validation-error`；缺 openid、复审、错误或未确定结论返回 503 `CONTENT_SAFETY`，无自动重试。`NEVER` 阻止事务内调用；材料提交与创建/编辑均在事务外检查不可变候选，并在最终短事务重新验证。
 
 无 Article 请求不调用材料准入。按 article-content-v1-r1，独立管理身份和 LearningTask 自身目标范围内可选择、引用跨发布组织的公开 Article，不要求 Article 管理职责；新增/改变非空引用及首次任务发布在写事务内重验 PUBLISHED、未删除及可信公开表示，并与文章撤下/删除共用 Article guard。此为原无条件 resource-unavailable 门禁的 breaking 授权修订。未改变引用的标题/说明更正、完成/提交/审核、期限、关闭/取消及发布后增补分配不重验材料公开性；材料可用性变化仍参与原表示和 ETag。DTO 严格拒绝未定义字段；成功创建的重放保留原 201、Location、body、ETag 和微秒时间。
 

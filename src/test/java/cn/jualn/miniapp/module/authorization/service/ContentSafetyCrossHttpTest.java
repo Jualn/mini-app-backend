@@ -26,7 +26,7 @@ class ContentSafetyCrossHttpTest extends AuthorizationIntegrationFixture {
  void awaitState(long task,String state) throws Exception {for(int i=0;i<160;i++){if(state.equals(db.queryForObject("SELECT state FROM content_safety_review WHERE task_id=?",String.class,task)))return;Thread.sleep(250);}fail("State not reached "+task+" "+state);}
  JsonNode detail(long t,String token) throws Exception {return data(expect(200,"GET","/v1/admin/reviews/"+t,token,null));}
  @Test void crossAcceptance() throws Exception {
-  when(app.getBean(WxClient.class).msgSecCheck(any())).thenAnswer(i->{var response=new WxMsgSecCheckResponse();response.setErrcode(0);var r=new WxMsgSecCheckResponse.ResultInfo();r.setSuggest("pass");response.setResult(r);response.setVerifiedPassStructure(true);return response;});
+  when(app.getBean(WxClient.class).msgSecCheck(any())).thenAnswer(i->{var response=new WxMsgSecCheckResponse();response.setErrcode(0);var r=new WxMsgSecCheckResponse.ResultInfo();r.setSuggest("pass");response.setResult(r);return response;});
   long a=930120,b=930121,c=930122;syntheticUser(a,true);syntheticUser(b,true);syntheticUser(c,true);
   var grant=duty(a,"POST_SAFETY_REVIEW",new UnifiedModels.Target("PLATFORM",null,null));
   duty(b,"ACTIVITY_SAFETY_REVIEW",new UnifiedModels.Target("PLATFORM",null,null));
