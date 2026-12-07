@@ -2,6 +2,7 @@ package cn.jualn.miniapp.module.auth;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.auth.service.MobileWebInvitations;
+import cn.jualn.miniapp.module.person.bo.QualificationBO;
 import cn.jualn.miniapp.module.person.service.roster.PartyRosterService;
 import cn.jualn.miniapp.module.person.service.qualification.MentorManagementService;
 import cn.jualn.miniapp.module.user.dto.inner.UserInfoDTO;
@@ -60,11 +61,16 @@ class MobileWebInvitationsTest {
     @Test
     void usesOneUserFromFirstClaimThroughWechatBinding() {
         when(roster.invitedAccount(eq(PERSON), any())).thenReturn(null, 42L);
+        var application = mock(QualificationBO.Application.class);
+        when(application.personId()).thenReturn(PERSON);
+        when(roster.apply(eq(42L), any(), anyString()))
+                .thenReturn(new QualificationBO.Resource<>(application, null, null, 201));
         assertEquals(42L, service.enroll(CODE, "姓名", "001").getId());
         assertEquals(42L, service.enroll(CODE, "姓名", "001").getId());
         assertEquals(42L, service.bind(CODE, "wechat-openid").getId());
         verify(identities).createMobileAccount();
         verify(roster).apply(eq(42L), any(), anyString());
+        verify(roster, times(2)).requireInvitedAccount(PERSON, 42L);
         verify(identities).replaceMiniOpenid(42L, "wechat-openid");
         verify(jdbc).update(contains("INSERT INTO mobile_web_wechat_handoff"), eq(PERSON), eq("wechat-openid"), eq(42L));
         verify(jdbc).update(startsWith("UPDATE mobile_web_invitation SET completed_at"), anyString());

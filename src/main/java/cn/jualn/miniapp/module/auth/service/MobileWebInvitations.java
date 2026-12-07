@@ -77,9 +77,12 @@ public class MobileWebInvitations {
         if (invitation.user() != null && !invitation.user().equals(userId)) throw invalid();
         if (userId == null) {
             userId = identities.createMobileAccount().getId();
-            roster.apply(userId, input, hash);
+            // The roster application establishes the binding under an exclusive Person read context.
+            var application = roster.apply(userId, input, hash).value();
+            if (!invitation.person().equals(application.personId())) throw invalid();
+        } else {
+            roster.requireInvitedAccount(invitation.person(), userId);
         }
-        roster.requireInvitedAccount(invitation.person(), userId);
         accounts.assertLoginAllowedInCurrentTransaction(userId);
         if (invitation.user() == null) {
             jdbc.update("UPDATE mobile_web_invitation SET user_id=? WHERE code_hash=?", userId, hash);
