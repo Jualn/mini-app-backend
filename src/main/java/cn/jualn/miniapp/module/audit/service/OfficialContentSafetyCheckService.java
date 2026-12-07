@@ -12,6 +12,8 @@ import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest;
+import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse;
+import cn.jualn.miniapp.third.wx.dto.WxSafetyDecision;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -35,11 +37,9 @@ public class OfficialContentSafetyCheckService implements OfficialContentSafetyC
             for(int offset=0;offset<content.length();) {
                 int end=content.offsetByCodePoints(offset,Math.min(2000,content.codePointCount(offset,content.length())));
                 var response=wx.msgSecCheck(WxMsgSecCheckRequest.builder().openid(openid).content(content.substring(offset,end)).version(2).scene(1).build());
-                String result=response==null?null:response.getResultSuggest();
-                if(response==null || !Integer.valueOf(0).equals(response.getErrcode()) || (response.getDetail()!=null && response.getDetail().stream().anyMatch(detail->
-                        detail==null || !Integer.valueOf(0).equals(detail.getErrcode()) || ("pass".equals(result) && !"pass".equals(detail.getSuggest()))))) throw OfficialContentSafetyChecks.unavailable();
-                if("risky".equals(result) || "reject".equals(result)) throw rejected();
-                if(!"pass".equals(result)) throw OfficialContentSafetyChecks.unavailable();
+                var decision = WxMsgSecCheckResponse.decision(response);
+                if (decision == WxSafetyDecision.RISKY) throw rejected();
+                if (decision != WxSafetyDecision.PASS) throw OfficialContentSafetyChecks.unavailable();
                 offset=end;
             }
         } catch(ExternalServiceException | WebClientException | BusinessException failure) {

@@ -14,6 +14,8 @@ import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
 import cn.jualn.miniapp.module.audit.enums.AuditStatus;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest;
+import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse;
+import cn.jualn.miniapp.third.wx.dto.WxSafetyDecision;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
@@ -47,23 +49,9 @@ public class PostSafetyCheckService implements PostSafetyChecks {
                 for (int offset = 0; offset < text.length(); ) {
                     int end = text.offsetByCodePoints(offset, Math.min(2000, text.codePointCount(offset, text.length())));
                     var response = wx.msgSecCheck(WxMsgSecCheckRequest.builder().openid(openid).content(text.substring(offset, end)).version(2).scene(3).build());
-                    String suggest = response == null ? null : response.getResultSuggest();
-                    if (response == null || !Integer.valueOf(0).equals(response.getErrcode())) {
-                        throw unavailable();
-                    }
-                    // The raw response validator confirms the keyword no-hit shape and a passing content model.
-                    if (!response.isVerifiedEmptyKeywordPassStructure() && response.getDetail() != null
-                            && response.getDetail().stream().anyMatch(detail -> detail == null
-                                    || !Integer.valueOf(0).equals(detail.getErrcode())
-                                    || ("pass".equals(suggest) && !"pass".equals(detail.getSuggest())))) {
-                        throw unavailable();
-                    }
-                    if ("risky".equals(suggest) || "reject".equals(suggest)) {
-                        throw rejected();
-                    }
-                    if (!"pass".equals(suggest)) {
-                        throw unavailable();
-                    }
+                    var decision = WxMsgSecCheckResponse.decision(response);
+                    if (decision == WxSafetyDecision.RISKY) throw rejected();
+                    if (decision != WxSafetyDecision.PASS) throw unavailable();
                     offset = end;
                 }
             }

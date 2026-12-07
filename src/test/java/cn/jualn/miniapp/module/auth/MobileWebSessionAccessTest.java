@@ -31,6 +31,9 @@ class MobileWebSessionAccessTest {
         try {
             assertDoesNotThrow(() -> check(access, "POST", "/v1/activities/8/registrations"));
             verify(invitations).requireActiveSession(42L, "old-invitation-hash");
+            assertDoesNotThrow(() -> check(access, "GET", "/v1/articles/8/mobile-presentation"));
+            assertEquals(HttpStatus.FORBIDDEN,
+                    assertThrows(ContractProblemException.class, () -> check(access, "POST", "/v1/articles/8/mobile-presentation")).getStatus());
             assertDoesNotThrow(() -> check(access, "GET", "/v1/post/22"));
             assertEquals(HttpStatus.FORBIDDEN,
                     assertThrows(ContractProblemException.class, () -> check(access, "GET", "/v1/post/23")).getStatus());

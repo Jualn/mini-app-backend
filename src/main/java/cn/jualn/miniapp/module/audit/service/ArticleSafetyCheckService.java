@@ -18,6 +18,7 @@ import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse;
+import cn.jualn.miniapp.third.wx.dto.WxSafetyDecision;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -71,21 +72,14 @@ public class ArticleSafetyCheckService implements ArticleSafetyChecks {
             if (response == null || !Integer.valueOf(0).equals(response.getErrcode())) {
                 throw unavailable(Reason.TEXT_PROVIDER_UNAVAILABLE, "The WeChat text safety service did not return a usable response. Try again later.", null);
             }
-            String result = response.getResultSuggest();
-            // Only the raw-response validator can confirm a keyword no-hit alongside a passing model.
-            if (!response.isVerifiedEmptyKeywordPassStructure() && response.getDetail() != null
-                    && response.getDetail().stream().anyMatch(detail -> detail == null
-                    || !Integer.valueOf(0).equals(detail.getErrcode())
-                    || ("pass".equals(result) && !"pass".equals(detail.getSuggest())))) {
-                throw unavailable(Reason.TEXT_RESULT_UNAVAILABLE, "The WeChat text safety decision and its details are inconsistent. Contact support.", null);
-            }
-            if ("risky".equals(result) || "reject".equals(result)) {
+            var decision = WxMsgSecCheckResponse.decision(response);
+            if (decision == WxSafetyDecision.RISKY) {
                 throw ContractProblemException.conflict("content-rejected", "The text did not pass the safety check. Check the title, body, links and attachment text.");
             }
-            if ("review".equals(result)) {
+            if (decision == WxSafetyDecision.REVIEW) {
                 throw unavailable(Reason.TEXT_REVIEW_REQUIRED, "The WeChat text safety decision requires review. Check the submitted text before trying again.", null);
             }
-            if (!"pass".equals(result)) {
+            if (decision != WxSafetyDecision.PASS) {
                 throw unavailable(Reason.TEXT_RESULT_UNAVAILABLE, "WeChat did not return a conclusive text safety decision. Try again later.", null);
             }
             offset = end;

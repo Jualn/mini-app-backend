@@ -23,7 +23,7 @@ class ProfileSafetyCheckTest {
     private final ContentAuditLogMapper logs = mock(ContentAuditLogMapper.class);
     private final ProfileSafetyCheckService safety = new ProfileSafetyCheckService(client, reservations, logs);
     private WxMsgSecCheckResponse decision(String suggest) {
-        var response = new WxMsgSecCheckResponse(); var result = new WxMsgSecCheckResponse.ResultInfo();
+        var response = new WxMsgSecCheckResponse(); response.setErrcode(0); var result = new WxMsgSecCheckResponse.ResultInfo();
         result.setSuggest(suggest); response.setResult(result); return response;
     }
     private void media(int status) {

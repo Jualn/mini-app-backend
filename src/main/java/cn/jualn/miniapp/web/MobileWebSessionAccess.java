@@ -21,7 +21,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class MobileWebSessionAccess {
     private static final Pattern DISPLAY = Pattern.compile(
-            "/v1/(home/summary|article-categories|(articles|activities|official-contents)(/[1-9][0-9]{0,18})?|attachments/[1-9][0-9]{0,18})");
+            "/v1/(home/summary|article-categories|(articles|activities|official-contents)(/[1-9][0-9]{0,18})?|articles/[1-9][0-9]{0,18}/mobile-presentation|attachments/[1-9][0-9]{0,18})");
     private static final Pattern REGISTRATION = Pattern.compile("/v1/activities/[1-9][0-9]{0,18}/registrations");
     private static final Pattern QA_POST = Pattern.compile("/v1/(?:post|users/me/posts)/([1-9][0-9]{0,18})");
     private static final Pattern GROWTH_ITEM = Pattern.compile("/v1/growth-records/[1-9][0-9]{0,18}");

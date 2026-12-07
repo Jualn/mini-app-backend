@@ -29,46 +29,32 @@ class WxTextSafetyDiagnosticsTest {
         var users = org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserWechatIdentityService.class);
         org.mockito.Mockito.when(users.getMiniOpenid(2L)).thenReturn("synthetic");
         var safety = new cn.jualn.miniapp.module.audit.service.LearningTaskTextSafetyCheckService(client, users);
-        assertEquals(503, assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,
-                () -> safety.check(2L, "synthetic")).getStatus().value());
-        var testEnv = new org.springframework.mock.env.MockEnvironment();
-        testEnv.setActiveProfiles("dev", "learning-task-integration");
-        assertDoesNotThrow(() -> new cn.jualn.miniapp.module.audit.service.LearningTaskTextSafetyCheckService(
-                client, users, testEnv).check(2L, "synthetic"));
-        testEnv.setActiveProfiles("dev", "learning-task-integration", "prod");
-        assertEquals(503, assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,
-                () -> new cn.jualn.miniapp.module.audit.service.LearningTaskTextSafetyCheckService(
-                        client, users, testEnv).check(2L, "synthetic")).getStatus().value());
+        assertDoesNotThrow(() -> safety.check(2L, "synthetic"));
     }
 
-    @Test void malformedProviderFieldsStillBecomeDependencyFailureWithoutSensitiveCause() {
-        var client = client("{\"errcode\":0,\"detail\":\"secret\"}");
+    @Test void invalidAggregateCodeBecomesDependencyFailureWithoutSensitiveCause() {
+        var client = client("{\"errcode\":\"secret\",\"result\":{\"suggest\":\"pass\"}}");
         var failure = assertThrows(cn.jualn.miniapp.common.exception.ExternalServiceException.class,
                 () -> client.msgSecCheck(cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest.builder().build()));
         assertFalse(failure.getMessage().contains("secret"));
         assertNull(failure.getCause());
     }
 
-    @Test void postAcceptsVerifiedKeywordNoHitAndBlocksUnverifiedResponses() {
+    @Test void postUsesAggregateAndRejectsAnExplicitConflictingDetail() {
         String response = """
-                {"errcode":0,"errmsg":"ok","trace_id":"synthetic",
-                 "result":{"suggest":"pass","label":100},"detail":[
-                  {"strategy":"keyword","errcode":0},
-                  {"strategy":"content_model","errcode":0,"suggest":"pass","label":100,"prob":90}]}
+                {"errcode":0,"result":{"suggest":"pass","label":100},"provider_extension":true,
+                 "detail":[{"strategy":"keyword","errcode":0,"suggest":null},
+                           {"strategy":"new_strategy","prob":"unavailable"}]}
                 """;
-        var users = org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserWechatIdentityService.class);
-        org.mockito.Mockito.when(users.getMiniOpenid(2L)).thenReturn("synthetic");
-        var verified = new cn.jualn.miniapp.module.audit.service.PostSafetyCheckService(client(response), users, null, null);
-        assertDoesNotThrow(() -> verified.check(2L, 0L, "synthetic", java.util.List.of()));
+        var users = mock(cn.jualn.miniapp.module.user.service.UserWechatIdentityService.class);
+        when(users.getMiniOpenid(2L)).thenReturn("synthetic");
+        var safety = new cn.jualn.miniapp.module.audit.service.PostSafetyCheckService(client(response), users, null, null);
+        assertDoesNotThrow(() -> safety.check(2L, 0L, "synthetic", java.util.List.of()));
 
-        for (String invalid : java.util.List.of(
-                response.replace("\"strategy\":\"keyword\",\"errcode\":0", "\"strategy\":\"keyword\",\"errcode\":0,\"suggest\":null"),
-                response.replace("\"strategy\":\"content_model\"", "\"strategy\":\"unknown\""))) {
-            var safety = new cn.jualn.miniapp.module.audit.service.PostSafetyCheckService(client(invalid), users, null, null);
-            var problem = assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,
-                    () -> safety.check(2L, 0L, "synthetic", java.util.List.of()));
-            assertEquals(503, problem.getStatus().value());
-        }
+        String conflicting = response.replace("\"suggest\":null", "\"suggest\":\"review\"");
+        var conflictSafety = new cn.jualn.miniapp.module.audit.service.PostSafetyCheckService(client(conflicting), users, null, null);
+        assertEquals(503, assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,
+                () -> conflictSafety.check(2L, 0L, "synthetic", java.util.List.of())).getStatus().value());
     }
 
     @Test void duplicateKeysAndTrailingDocumentsNeverBecomePass() {
@@ -78,7 +64,18 @@ class WxTextSafetyDiagnosticsTest {
         }
     }
 
-    @Test void commentWorkerPersistsVerifiedKeywordNoHitAsPass() {
+    @Test void mediaSubmissionRequiresAnExplicitSuccessCodeAndTrace() {
+        var request = cn.jualn.miniapp.third.wx.dto.WxMediaCheckAsyncRequest.builder().build();
+        assertEquals("synthetic", client("{\"errcode\":0,\"trace_id\":\"synthetic\",\"extra\":true}")
+                .mediaCheckAsync(request).getTraceId());
+        for (String body : java.util.List.of("{\"errcode\":\"0\",\"trace_id\":\"synthetic\"}",
+                "{\"trace_id\":\"synthetic\"}", "{\"errcode\":0,\"trace_id\":7}")) {
+            assertThrows(cn.jualn.miniapp.common.exception.ExternalServiceException.class,
+                    () -> client(body).mediaCheckAsync(request));
+        }
+    }
+
+    @Test void commentWorkerPersistsAggregatePassWithOptionalDetails() {
         String response = """
                 {"errcode":0,"errmsg":"ok","trace_id":"synthetic",
                  "result":{"suggest":"pass","label":100},"detail":[
@@ -86,9 +83,9 @@ class WxTextSafetyDiagnosticsTest {
                   {"strategy":"content_model","errcode":0,"suggest":"pass","label":100,"prob":90}]}
                 """;
         assertEquals("pass", commentObservation(response).result());
-        assertEquals("unknown", commentObservation(response.replace("\"strategy\":\"keyword\",\"errcode\":0",
+        assertEquals("pass", commentObservation(response.replace("\"strategy\":\"keyword\",\"errcode\":0",
                 "\"strategy\":\"keyword\",\"errcode\":0,\"suggest\":null")).result());
-        assertEquals("unknown", commentObservation(response.replace("\"strategy\":\"content_model\"",
+        assertEquals("pass", commentObservation(response.replace("\"strategy\":\"content_model\"",
                 "\"strategy\":\"unknown\"")).result());
     }
 

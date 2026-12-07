@@ -108,6 +108,8 @@ class HomeSummaryAccessTest {
             var anonymous = new MockHttpServletRequest("GET", "/v1/articles/7");
             org.junit.jupiter.api.Assertions.assertFalse(disabled.allowsAnonymous(anonymous, anonymous.getRequestURI()));
             assertTrue(enabled.allowsAnonymous(anonymous, anonymous.getRequestURI()));
+            var presentation = new MockHttpServletRequest("GET", "/v1/articles/7/mobile-presentation");
+            assertTrue(enabled.allowsAnonymous(presentation, presentation.getRequestURI()));
             for (String route : List.of("/v1/post", "/v1/public-events", "/v1/users/me/activity-registrations",
                     "/v1/activities/7/subscription", "/v1/admin/articles", "/v1/articles/7/favorite")) {
                 var excluded = new MockHttpServletRequest("GET", route);

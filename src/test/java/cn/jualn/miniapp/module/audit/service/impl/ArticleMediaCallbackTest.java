@@ -28,7 +28,10 @@ class ArticleMediaCallbackTest {
   verifyNoInteractions(persistence);
  }
  @Test void definitiveResultIsPersistedButCandidateCallbackHasNoPublishingAuthority() {
-  audit.handleWxMediaCallback(callback("pass",0));
+  var message = callback("pass",0);
+  var detail = new WxaMediaCheckMessage.Detail(); detail.setErrCode(0);
+  message.setDetail(java.util.List.of(detail));
+  audit.handleWxMediaCallback(message);
   verify(persistence).completeMedia(eq(3L),eq(AuditScene.ARTICLE),eq(7L),eq("synthetic-article-trace"),eq(AuditStatus.PASS),anyString(),isNull());
   var candidate=new ArticleCandidateAuditCallback();
   assertSame(candidate,new cn.jualn.miniapp.config.AuditConfig().callbackRegister(java.util.List.of(candidate)).get(AuditScene.ARTICLE));

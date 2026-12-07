@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.audit.service;
 import com.fasterxml.jackson.databind.*;
+import cn.jualn.miniapp.third.wx.dto.WxSafetyDecision;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import cn.jualn.miniapp.module.audit.bo.SafetyReviewProjection.Facts;
 import java.util.*;
@@ -17,29 +18,36 @@ public final class ContentSafetyResults {
                 if(source.has(name)) safe.set(name,redact(json,source.get(name)));
             JsonNode code=source.has("errcode")?source.get("errcode"):source.get("errCode");
             String suggestion=source.path("result").path("suggest").isTextual()?source.path("result").path("suggest").asText():null;
-            boolean known=code!=null && code.isIntegralNumber() && code.bigIntegerValue().signum()==0 && Set.of("pass","risky","review","reject").contains(suggestion==null?"":suggestion);
-            JsonNode verifiedPass = source.path("_verifiedPass");
-            boolean verifiedTextPass = "pass".equals(suggestion) && verifiedPass.isBoolean() && verifiedPass.booleanValue();
-            if ("pass".equals(suggestion) && source.has("_verifiedPass") && !verifiedTextPass) known=false;
-            JsonNode details=source.get("detail");
-            // For a verified text pass, the raw-response validator already checked every detail.
-            if(!verifiedTextPass && details!=null && !details.isNull()) {
-                if(!details.isArray()) known=false;
-                else for(JsonNode d:details) {
-                    JsonNode ec=d.has("errcode")?d.get("errcode"):d.get("errCode");
-                    String ds=d.path("suggest").asText("");
-                    if(ec==null || !ec.isIntegralNumber() || ec.bigIntegerValue().signum()!=0 || !Set.of("pass","risky","review","reject").contains(ds)
-                        || "pass".equals(suggestion) && !"pass".equals(ds)) known=false;
+            JsonNode details = source.path("detail");
+            boolean contradiction = false;
+            if (details.isArray()) {
+                for (JsonNode detail : details) {
+                    JsonNode detailCode = detail.has("errcode") ? detail.get("errcode") : detail.path("errCode");
+                    if (WxSafetyDecision.conflictsWithPass(integer(detailCode), detail.path("suggest").asText(null))) {
+                        contradiction = true;
+                        break;
+                    }
                 }
             }
+            // Historical facts that explicitly failed verification retain their original interpretation.
+            JsonNode historicalVerification = source.get("_verifiedPass");
+            var decision = WxSafetyDecision.from(integer(code), suggestion, contradiction
+                    || historicalVerification != null && (!historicalVerification.isBoolean() || !historicalVerification.booleanValue()));
             var labels=new TreeSet<String>();collectLabels(safe,labels);
             var facts=new Facts(code==null || code.isNull()?null:code.asText(),suggestion,List.copyOf(labels),json.writeValueAsString(safe));
             // Preserve the existing POST/COMMENT policy: Provider risk suggestions require human review.
             // A non-overridable normalized reject needs an explicitly approved domain rule, not a name match.
-            return new Observation(known?"succeeded":"unknown",known?("pass".equals(suggestion)?"pass":"review"):"unknown",facts);
+            return switch (decision) {
+                case PASS -> new Observation("succeeded", "pass", facts);
+                case REVIEW, RISKY -> new Observation("succeeded", "review", facts);
+                case UNKNOWN -> new Observation("unknown", "unknown", facts);
+            };
         } catch(com.fasterxml.jackson.core.JsonProcessingException e) {
             return new Observation("unknown","unknown",new Facts(null,null,List.of(),null));
         }
+    }
+    private static Integer integer(JsonNode node) {
+        return node != null && node.isIntegralNumber() && node.canConvertToInt() ? node.intValue() : null;
     }
     private static JsonNode redact(ObjectMapper json,JsonNode input) {
         if(input.isObject()) {

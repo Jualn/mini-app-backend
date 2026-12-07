@@ -13,18 +13,19 @@ import java.util.List;
 @EqualsAndHashCode(callSuper = true)
 public class WxMsgSecCheckResponse extends WxApiResult {
 
-    // Computed from raw JSON before Jackson scalar coercion. Never supplied by the provider.
-    @com.fasterxml.jackson.annotation.JsonIgnore
-    private boolean verifiedPassStructure;
-    @com.fasterxml.jackson.annotation.JsonIgnore
-    private boolean verifiedEmptyKeywordPassStructure;
-
     @JsonAlias("trace_id")
     private String traceId;
 
     private ResultInfo result;
 
     private List<DetailInfo> detail;
+
+    public static WxSafetyDecision decision(WxMsgSecCheckResponse response) {
+        if (response == null) return WxSafetyDecision.UNKNOWN;
+        return WxSafetyDecision.from(response.getErrcode(), response.getResultSuggest(),
+                response.detail != null && response.detail.stream().anyMatch(detail -> detail != null
+                        && WxSafetyDecision.conflictsWithPass(detail.errcode, detail.suggest)));
+    }
 
     public String getResultSuggest() {
         return result == null ? null : result.getSuggest();

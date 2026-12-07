@@ -344,7 +344,7 @@ Activity 草稿参与形式回归可显式选取 `AdminActivityConverterTest,Act
 
 ### LearningTask focused validation
 
-仅验证微信 keyword 空明细兼容与预览响应 ETag 时，使用既有专项脚本显式选择 `WxTextSafetyStructureTest,WxTextSafetyDiagnosticsTest,LearningTaskTextSafetyTest,LearningTaskPreviewHttpTest`，不传 JdbcUrl；这些是结构/Provider 替身与 MockMvc 验证，不证明真实微信、数据库或客户端成功。空 keyword 兼容仅在 `dev & learning-task-integration & !prod` 生效，第三方实例依据和本测试真实链路证据见 [LearningTask](../docs/learning-task.md)。
+验证共享微信审核裁决与学习任务预览响应 ETag 时，使用既有专项脚本显式选择 `WxTextSafetyDiagnosticsTest,LearningTaskTextSafetyTest,LearningTaskPreviewHttpTest,ArticleMediaCallbackTest,ContentSafetyAuthorizationTest`，不传 JdbcUrl。测试使用 Provider 替身和 MockMvc，真实微信、数据库及客户端单独验收。现行裁决见 [微信接入](../docs/wechat-integration.md#123-内容安全与通知发送)。
 
 文字提交/审核增量可显式选择 `LearningTaskDatabaseTest,LearningTaskDraftHttpTest,LearningTaskHttpGateTest,LearningTaskAuthorizationPolicyTest,NotifyServiceImplTest`；JdbcUrl 必须为独占 disposable MySQL 的 `jdbc:mysql://127.0.0.1:<port>/learning_task_test`，不得指向 3306 业务库。本轮使用端口 33988，V1–V46 已重放。覆盖无审核完成、三次提交/两次驳回/固定补交期/批准、通知失败原子回滚及重放、本人隔离、双权限、父版本冲突与安全等待期间状态/期限/资格变化。之后运行既有 bundle/schema 命令检查新增 Submission/Review 表示；通过不自动发布审核目录或授权真人。
 

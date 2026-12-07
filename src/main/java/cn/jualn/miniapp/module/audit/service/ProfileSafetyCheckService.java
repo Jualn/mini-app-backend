@@ -10,6 +10,8 @@ import cn.jualn.miniapp.module.audit.enums.AuditStatus;
 import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest;
+import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse;
+import cn.jualn.miniapp.third.wx.dto.WxSafetyDecision;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -37,9 +39,9 @@ public class ProfileSafetyCheckService {
         try {
             var response = wxClient.msgSecCheck(WxMsgSecCheckRequest.builder()
                     .openid(openid).content(content).version(2).scene(1).build());
-            String suggest = response == null ? null : response.getResultSuggest();
-            if ("pass".equals(suggest)) return;
-            if ("risky".equals(suggest) || "reject".equals(suggest)) throw rejected();
+            var decision = WxMsgSecCheckResponse.decision(response);
+            if (decision == WxSafetyDecision.PASS) return;
+            if (decision == WxSafetyDecision.RISKY) throw rejected();
             throw unavailable();
         } catch (ExternalServiceException | WebClientException failure) {
             var problem = unavailable();
