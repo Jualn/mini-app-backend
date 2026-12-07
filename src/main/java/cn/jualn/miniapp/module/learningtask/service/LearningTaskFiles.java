@@ -137,8 +137,6 @@ public class LearningTaskFiles {
         if (result.task().status() != Status.PUBLISHED || result.assignment().allocationStatus() != Allocation.ACTIVE ||
                 !Set.of("NOT_STARTED", "RESUBMISSION_REQUIRED").contains(result.assignment().displayStatus()) || result.task().requirements().maximumFiles() == 0)
             throw conflict("submission-not-open");
-        if (cn.jualn.miniapp.common.web.MobileWebRequest.active() && !result.task().reviewRequired())
-            throw conflict("learning-web-review-required");
         return result;
     }
 }

@@ -87,7 +87,14 @@ class LearningTaskDatabaseTest {
         var fixture=new JdbcTemplate(data);
         fixture.update("INSERT INTO user_profile(id,openid) VALUES(9,'legacy-learning-sentinel-user') ON DUPLICATE KEY UPDATE id=id");
         fixture.update("INSERT INTO post(user_id,title,content) SELECT 9,'legacy-learning-fixture','preserve-before-v38' WHERE NOT EXISTS(SELECT 1 FROM post WHERE title='legacy-learning-fixture')");
-        var flyway=org.flywaydb.core.Flyway.configure().dataSource(data).load();flyway.migrate();flyway.validate();
+        var flyway = org.flywaydb.core.Flyway.configure().dataSource(data).load();
+        if (java.util.Arrays.stream(flyway.info().applied()).noneMatch(migration -> "102".equals(migration.getVersion().getVersion()))) {
+            org.flywaydb.core.Flyway.configure().dataSource(data).target("101").load().migrate();
+            fixture.update("INSERT INTO rbac_authorization_authority(user_id,source,version,updated_at) VALUES(9,'ASSIGNMENT',UUID(),UTC_TIMESTAMP(6))");
+            fixture.update("INSERT INTO rbac_user_role_assignment(id,user_id,role_code,namespace,scope_type,granted_at,version,grant_change_id) VALUES(UUID(),9,'ROOT','AUTHORIZATION','GLOBAL',UTC_TIMESTAMP(6),UUID(),UUID())");
+        }
+        flyway.migrate();
+        flyway.validate();
     }
     AnnotationConfigApplicationContext context;
     LearningTaskService service;
@@ -360,6 +367,36 @@ class LearningTaskDatabaseTest {
         problem(412,()->service.submit(r.task().taskId(),r.assignment().assignmentId(),new Material("候选文字",List.of(),null),assignmentTag(r),key()));
         assertEquals(0,count("learning_task_submission"));
         assertNull(service.mine(r.task().taskId(),r.assignment().assignmentId()).assignment().completedAt());
+    }
+
+    @Test void webSubmissionWithoutReviewUsesOriginalSafetyAndCompletion() {
+        var automatic = ready(rules(false, 1, false), false);
+        var manual = ready(rules(false, 1, false), true);
+        var request = new org.springframework.mock.web.MockHttpServletRequest();
+        cn.jualn.miniapp.common.web.MobileWebRequest.mark(request);
+        var attributes = new org.springframework.web.context.request.ServletRequestAttributes(request);
+        var previous = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(attributes);
+        try {
+            provider.safetyHook = () -> { throw unavailable(Dependency.CONTENT_SAFETY); };
+            problem(503, () -> material(automatic, "网页候选文字"));
+            assertEquals(0, count("learning_task_submission"));
+
+            var pending = material(manual, "人工审核文字");
+            assertEquals(Progress.PENDING_REVIEW, pending.assignment().progress());
+            assertEquals(ReviewStatus.PENDING_REVIEW, pending.submission().reviewStatus());
+
+            var checks = new java.util.concurrent.atomic.AtomicInteger();
+            provider.safetyHook = checks::incrementAndGet;
+            var completed = material(automatic, "已检查的网页文字");
+            assertEquals(1, checks.get());
+            assertEquals(Progress.COMPLETED, completed.assignment().progress());
+            assertEquals(ReviewStatus.NOT_REQUIRED, completed.submission().reviewStatus());
+            assertNotNull(completed.assignment().completedAt());
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(previous);
+            attributes.requestCompleted();
+        }
     }
     @Test void previewClassificationRemainsFrozenAfterApplyAndExpiry() {
         var draft=draft(rules(true,0,false),false);
