@@ -1,7 +1,10 @@
 package cn.jualn.miniapp.module.person;
 
+import cn.jualn.miniapp.module.auth.service.MobileWebInvitations;
 import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
 import cn.jualn.miniapp.module.authorization.mapper.UnifiedMapper;
+import cn.jualn.miniapp.module.user.dto.inner.UserInfoDTO;
+import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
 
 import cn.jualn.miniapp.module.person.service.facts.PersonFoundationService;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
@@ -82,7 +85,7 @@ class ManagedPersonDatabaseHttpTest {
         admin.execute("CREATE DATABASE " + schema);
         var flyway = Flyway.configure().dataSource(source(url)).load(); flyway.migrate(); flyway.validate();
         context = SpringApplication.run(Config.class, "--spring.profiles.active=dev", "--server.address=127.0.0.1", "--server.port=0",
-                "--spring.config.location=optional:classpath:/managed-person-no-config.yaml", "--spring.main.banner-mode=off", "--logging.level.root=WARN",
+                "--spring.config.location=optional:classpath:/managed-person-no-config.yaml", "--spring.main.banner-mode=off", "--logging.level.root=WARN", "--app.mobile-web.enabled=true",
                 "--people-qualification.encryption-key=" + testKey(), "--people-qualification.match-key=" + testKey(),
                 "--people-qualification.student-number-namespace=SYNTHETIC_CAMPUS", "--people-qualification.student-number-display-name=Synthetic test namespace");
         db = context.getBean(JdbcTemplate.class); people = context.getBean(ManagedPersonService.class);
@@ -94,7 +97,7 @@ class ManagedPersonDatabaseHttpTest {
 
 
         String assignment = key(), change = key();
-        db.update("INSERT INTO rbac_user_role_assignment(id,user_id,role_code,namespace,scope_type,granted_at,version,grant_change_id) VALUES(?,1,'ROOT','AUTHORIZATION','GLOBAL',UTC_TIMESTAMP(6),?,?)", assignment, key(), change);
+        db.update("INSERT INTO rbac_user_role_assignment(id,user_id,role_code,namespace,granted_at,version,grant_change_id) VALUES(?,1,'ROOT','AUTHORIZATION',UTC_TIMESTAMP(6),?,?)", assignment, key(), change);
         var mapper = context.getBean(cn.jualn.miniapp.module.authorization.mapper.RbacMapper.class);
         var assigned = mapper.assignments(1).get(0);
         var receipt = new cn.jualn.miniapp.module.authorization.model.RbacModels.Receipt(change, key(), "GRANT", assigned.getGrantedAt(), mapper.subject(1).getVersion(), assigned);
@@ -896,6 +899,35 @@ class ManagedPersonDatabaseHttpTest {
         assertEquals(0,foundation.persons(1,1,20,null,name,"ACTIVE").totalItems());
         assertEquals(1,foundation.persons(1,1,20,null,name,"ARCHIVED").totalItems());
     }
+    @Test void mobileWebInvitationCreatesAndRecoversOneAccountForAnUnboundPerson() {
+        String name = "Mobile enrollment " + key(), number = "00" + key(), code = key();
+        var profile = create(name);
+        String person = profile.value().personId();
+        identifiers.createPersonIdentifier(1, person, identifier(profile, number), key());
+        db.update("INSERT INTO mobile_web_invitation(person_id,code_hash,expires_at) VALUES(?,?,UTC_TIMESTAMP(6) + INTERVAL 1 HOUR)",
+                person, MobileWebInvitations.hash(code));
+
+        long userId = userSequence++;
+        var identities = context.getBean(UserWechatIdentityService.class);
+        var user = UserInfoDTO.builder().id(userId).build();
+        org.mockito.Mockito.when(identities.createMobileAccount()).thenAnswer(call -> {
+            db.update("INSERT INTO user_profile(id,openid) VALUES(?,NULL)", userId);
+            db.update("INSERT INTO rbac_authorization_authority(user_id,version,updated_at) VALUES(?,?,UTC_TIMESTAMP(6))", userId, key());
+            return user;
+        });
+        org.mockito.Mockito.when(identities.mobileAccount(userId)).thenReturn(user);
+        var invitations = context.getBean(MobileWebInvitations.class);
+        assertTrue(org.springframework.aop.support.AopUtils.isAopProxy(invitations));
+
+        long accountCount = count("user_profile");
+        assertEquals(userId, invitations.enroll(code, name, number).getId());
+        assertEquals(userId, invitations.enroll(code, name, number).getId());
+        assertEquals(accountCount + 1, count("user_profile"));
+        assertEquals(userId, db.queryForObject("SELECT user_id FROM mobile_web_invitation WHERE person_id=?", Long.class, person));
+        assertEquals(Long.toString(userId), bindings.getPersonAccountBinding(1, person).value().binding().userId());
+        assertEquals(1, context.getBean(PartyRosterService.class).applications(userId, 1, 20).totalItems());
+    }
+
     @Test void rosterRevisionSelfAssociationCompetesAndDoesNotReviveOldBinding() throws Exception {
         String name="Claim "+key(),number="00"+key();var profile=create(name);String person=profile.value().personId();
         identifiers.createPersonIdentifier(1,person,identifier(profile,number),key());
@@ -1069,8 +1101,12 @@ class ManagedPersonDatabaseHttpTest {
     }
     @Configuration
     @Import({cn.jualn.miniapp.module.person.service.access.DutyCandidateDirectory.class,cn.jualn.miniapp.module.authorization.service.AuthorizationAuthorityService.class,cn.jualn.miniapp.module.person.service.binding.PersonBindingTransitions.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,ManagedPersonService.class, ManagedPersonIdentifierService.class, ManagedPersonBindingService.class,
-            ManagedPersonAccess.class, ManagedPersonJournal.class, PersonIdentifierNamespaces.class, ManagedPersonController.class})
+            ManagedPersonAccess.class, ManagedPersonJournal.class, PersonIdentifierNamespaces.class, ManagedPersonController.class, MobileWebInvitations.class})
     static class Config extends PersonFoundationTestFixture.Config {
+        @Bean UserWechatIdentityService mobileEnrollmentIdentities() {
+            return org.mockito.Mockito.mock(UserWechatIdentityService.class);
+        }
+
         @Override @Bean DataSource dataSource() {
             var delegate = source(System.getProperty("managed.person.test.jdbcUrl"));
             return new AbstractDataSource() {
