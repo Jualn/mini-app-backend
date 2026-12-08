@@ -4,7 +4,7 @@ import java.util.List;
 /** Protocol projection; no credentials or execution payloads are exposed. */
 public final class SafetyReviewProjection {
     private SafetyReviewProjection() {}
-    public record BusinessTarget(String type) {}
+    public record BusinessTarget(String type,@JsonInclude(JsonInclude.Include.NON_NULL) String organizationId) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Round(String submissionVersion,String scene,String namespace,BusinessTarget businessTarget,
         String submissionKind,String state,String previousTaskId,String supersededByTaskId,String decisionOrigin,String invalidationReason) {}
