@@ -114,7 +114,7 @@ public class AdminReviewConverter {
         target.setGrowthRecord(source.getGrowthRecord());
         var location=source.getManagementTarget();
         if(location!=null)target.setManagementTarget(new AdminReviewItemVO.ManagementTarget(location.namespace(),new AdminReviewItemVO.BusinessTarget(location.businessTarget().type(),location.businessTarget().organizationId())));
-        if(source.getReview()!=null) {var r=source.getReview();target.setReview(new cn.jualn.miniapp.module.audit.vo.admin.SafetyReviewProjection.Round(r.submissionVersion(),r.scene(),r.namespace(),new cn.jualn.miniapp.module.audit.vo.admin.SafetyReviewProjection.BusinessTarget(r.businessTarget().type()),r.submissionKind(),r.state(),r.previousTaskId(),r.supersededByTaskId(),r.decisionOrigin(),r.invalidationReason()));}
+        if(source.getReview()!=null) {var r=source.getReview();target.setReview(new cn.jualn.miniapp.module.audit.vo.admin.SafetyReviewProjection.Round(r.submissionVersion(),r.scene(),r.namespace(),new cn.jualn.miniapp.module.audit.vo.admin.SafetyReviewProjection.BusinessTarget(r.businessTarget().type(),r.businessTarget().organizationId()),r.submissionKind(),r.state(),r.previousTaskId(),r.supersededByTaskId(),r.decisionOrigin(),r.invalidationReason()));}
         target.setTaskId(stringValue(source.getTaskId()));
         target.setTargetId(stringValue(source.getTargetId()));
         target.setTargetType(source.getTargetType());

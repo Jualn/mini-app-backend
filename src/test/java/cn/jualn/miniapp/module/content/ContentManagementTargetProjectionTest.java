@@ -15,4 +15,28 @@ class ContentManagementTargetProjectionTest {
         var review=new AdminReviewItemVO();review.setManagementTarget(new AdminReviewItemVO.ManagementTarget("POST",new AdminReviewItemVO.BusinessTarget("ORGANIZATION","fixed-org")));
         var second=json.valueToTree(review);assertFalse(second.has("growthRecord"));assertEquals("fixed-org",second.path("managementTarget").path("businessTarget").path("organizationId").asText());
     }
+
+    @Test void reviewRoundBusinessTargetKeepsOrganizationIdThroughTheConverter() {
+        var json=new ObjectMapper().findAndRegisterModules().setSerializationInclusion(com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS);
+        var converter=new cn.jualn.miniapp.module.audit.converter.AdminReviewConverter();
+        var organization=new cn.jualn.miniapp.module.audit.bo.AdminReviewItemBO();
+        organization.setTaskId(1L);organization.setTargetId(30L);organization.setTargetType("post");organization.setStatus("pending");
+        organization.setAuthor(new cn.jualn.miniapp.module.audit.bo.AdminReviewItemBO.Author());
+        organization.setReview(new cn.jualn.miniapp.module.audit.bo.SafetyReviewProjection.Round("ver-1","post","POST",new cn.jualn.miniapp.module.audit.bo.SafetyReviewProjection.BusinessTarget("ORGANIZATION","fixed-org"),"initial","pending",null,null,null,null));
+        var platform=new cn.jualn.miniapp.module.audit.bo.AdminReviewItemBO();
+        platform.setTaskId(2L);platform.setTargetId(31L);platform.setTargetType("post");platform.setStatus("pending");
+        platform.setAuthor(new cn.jualn.miniapp.module.audit.bo.AdminReviewItemBO.Author());
+        platform.setReview(new cn.jualn.miniapp.module.audit.bo.SafetyReviewProjection.Round("ver-2","post","POST",new cn.jualn.miniapp.module.audit.bo.SafetyReviewProjection.BusinessTarget("PLATFORM"),"initial","pending",null,null,null,null));
+        var page=converter.toPageVO(cn.jualn.miniapp.module.audit.bo.AdminReviewPageBO.builder()
+                .items(java.util.List.of(organization,platform)).total(2L).hasMore(false).pageSize(20)
+                .summary(cn.jualn.miniapp.module.audit.bo.AdminReviewPageBO.Summary.builder().pending(2L).highRisk(0L).todayCompleted(0L).oldestWaitingMinutes(0L).build())
+                .build());
+        var tree=json.valueToTree(page);
+        var organizationTarget=tree.path("items").get(0).path("review").path("businessTarget");
+        assertEquals("ORGANIZATION",organizationTarget.path("type").asText());
+        assertEquals("fixed-org",organizationTarget.path("organizationId").asText());
+        var platformTarget=tree.path("items").get(1).path("review").path("businessTarget");
+        assertEquals("PLATFORM",platformTarget.path("type").asText());
+        assertFalse(platformTarget.has("organizationId"));
+    }
 }
