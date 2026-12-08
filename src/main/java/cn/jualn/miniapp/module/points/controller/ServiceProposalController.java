@@ -15,7 +15,7 @@ import static cn.jualn.miniapp.module.points.controller.ServiceHoursController.*
 
 @RestController
 @RequiredArgsConstructor
-class ServiceProposalController {
+public class ServiceProposalController {
     private static final String MINE = MY_POINTS + "/service-proposals";
     private static final String MANAGED = ADMIN_POINTS + "/service-proposals";
     private final ServiceHoursProposals proposals;

@@ -1,6 +1,6 @@
 # 统一积分与参与认定
 
-以 Contracts `54c7af7` 的 [统一积分方案](../../contracts/docs/coordination/points-program.md)、[参与认定](../../contracts/docs/coordination/service-hours-points.md) 和 [授权目录](../../contracts/api/catalogs/duty-templates-v1.json) 为权威。
+以 Contracts `bdd5a8a` 的 [统一积分方案](../../contracts/docs/coordination/points-program.md)、[参与认定](../../contracts/docs/coordination/service-hours-points.md) 和 [授权目录](../../contracts/api/catalogs/duty-templates-v1.json) 为权威。
 
 ## 方案、明细与报表
 
@@ -12,7 +12,7 @@ Activity 及报名维护公开内容和原平台报名事实。服务事项固�
 
 ## 提议、材料与通知
 
-提议冻结原绑定、成员周期和受理组织。审核复核同一周期与当前受理资格，批准与认定或更正、材料归属和通知意图由各自事务入口维护。Media 继续管理私有 POINTS 材料和五分钟访问签名。同一材料只绑定一份时长提议或竞赛申报，准备中的材料归原账号与绑定。竞赛审核在原受理组织复核成员周期、材料、赛事和奖项，同一人员同一赛事届次保留一条有效认定。提议及竞赛终审复用 `points.service-proposal-notification`，使用 POINTS 偏好和收件绑定复核。
+提议冻结原绑定、成员周期和受理组织。审核复核同一周期与当前受理资格。批准始终返回认定记录和版本，社会实践仅认定出席时省略 `recognizedMinutes`，志愿服务和办公室值班返回核实分钟。批准与认定或更正、材料归属和通知意图由各自事务入口维护。Media 继续管理私有 POINTS 材料和五分钟访问签名。同一材料只绑定一份时长提议或竞赛申报，准备中的材料归原账号与绑定。竞赛审核在原受理组织复核成员周期、材料、赛事和奖项，同一人员同一赛事届次保留一条有效认定。提议及竞赛终审复用 `points.service-proposal-notification`，使用 POINTS 偏好和收件绑定复核。
 
 ## 导入与报表
 

@@ -19,7 +19,9 @@ import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.person.service.access.ServiceImportPersonFacts;
 import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
 import cn.jualn.miniapp.module.points.service.PointsAcceptancePolicy;
+import cn.jualn.miniapp.module.points.controller.PointsQueryController;
 import cn.jualn.miniapp.module.points.controller.ServiceHoursController;
+import cn.jualn.miniapp.module.points.controller.ServiceProposalController;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -566,9 +568,10 @@ class ServiceHoursDatabaseTest {
     }
 
     @Test
-    void realMvcWritesAnOfflineRecordAndServesItsPersonSummary() throws Exception {
+    void realMvcServesPointsAndCategorySpecificProposalApprovals() throws Exception {
         var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders
-                .standaloneSetup(new ServiceHoursController(core), new cn.jualn.miniapp.module.points.controller.PointsQueryController(points))
+                .standaloneSetup(new ServiceHoursController(core), new PointsQueryController(points),
+                        new ServiceProposalController(proposals, mock(PointMaterialService.class)))
                 .setMessageConverters(new org.springframework.http.converter.json.MappingJackson2HttpMessageConverter(JSON))
                 .setControllerAdvice(new cn.jualn.miniapp.common.exception.GlobalExceptionHandler())
                 .build();
@@ -595,8 +598,64 @@ class ServiceHoursDatabaseTest {
                         .param("through", date.toString()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].personId").value(PERSON)).andReturn();
         evidence.add(responseEvidence(historical));
+        for (String category : List.of("SOCIAL_PRACTICE", "VOLUNTEERING", "DUTY_SERVICE")) {
+            verifyProposalApproval(mvc, evidence, date.minusDays(1), category);
+        }
         java.nio.file.Files.writeString(java.nio.file.Path.of("target/service-hours-http.json"),
                 JSON.writeValueAsString(evidence));
+    }
+
+    private void verifyProposalApproval(org.springframework.test.web.servlet.MockMvc mvc,
+                                        List<Map<String,Object>> evidence, LocalDate date, String category) throws Exception {
+        boolean attendanceOnly = "SOCIAL_PRACTICE".equals(category);
+        UserContext.setUserId(USER);
+        var submission = body("""
+                {"organizationId":"org-service","category":"%s","kind":"MISSING_RECORD",
+                 "target":{"kind":"OFFLINE","title":"出席核对","date":"%s"},"description":"已核对出席事实"}
+                """.formatted(category, date));
+        if (!attendanceOnly) ((com.fasterxml.jackson.databind.node.ObjectNode) submission).put("claimedMinutes", 90);
+        var proposal = proposals.create(USER, "mvc-proposal-" + category, submission);
+        String proposalId = truth(proposal, "proposalId");
+        String path = "/v1/admin/points/service-proposals/" + proposalId;
+        String reviewKey = "mvc-approve-" + category;
+        String decision = """
+                {"decision":"APPROVE","reason":"出席依据已核对"}
+                """;
+        UserContext.setUserId(ADMIN);
+        if (!attendanceOnly) {
+            var invalid = mvc.perform(post(path + "/decisions").header("Idempotency-Key", reviewKey)
+                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(decision))
+                    .andExpect(status().isBadRequest()).andReturn();
+            evidence.add(responseEvidence(invalid));
+            assertEquals("PENDING", proposals.get(ADMIN, true, proposalId).get("status"));
+            decision = JSON.createObjectNode().put("decision", "APPROVE").put("reason", "时长依据已核对")
+                    .put("minutes", 90).toString();
+        }
+
+        var result = mvc.perform(post(path + "/decisions").header("Idempotency-Key", reviewKey)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(decision))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.status").value("APPROVED"))
+                .andExpect(jsonPath("$.resolution.recordId").isNotEmpty())
+                .andExpect(jsonPath("$.resolution.recordVersion").value("1"));
+        if (attendanceOnly) {
+            result.andExpect(jsonPath("$.resolution.recognizedMinutes").doesNotHaveJsonPath());
+        } else {
+            result.andExpect(jsonPath("$.resolution.recognizedMinutes").value(90));
+        }
+        var approved = result.andReturn();
+        evidence.add(responseEvidence(approved));
+
+        UserContext.setUserId(USER);
+        var read = mvc.perform(get("/v1/users/me/points/service-proposals/" + proposalId))
+                .andExpect(status().isOk()).andReturn();
+        evidence.add(responseEvidence(read));
+        assertEquals(responseEvidence(approved).get("body"), responseEvidence(read).get("body"));
+
+        var resolution = JSON.readTree(approved.getResponse().getContentAsByteArray()).required("resolution");
+        var record = store.record(truth(resolution, "recordId"));
+        assertEquals(truth(resolution, "recordVersion"), Long.toString(record.version()));
+        assertEquals(attendanceOnly ? null : 90, record.minutes());
     }
 
     private static Map<String,Object> responseEvidence(org.springframework.test.web.servlet.MvcResult result) throws Exception {
