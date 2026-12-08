@@ -3,6 +3,7 @@ package cn.jualn.miniapp.module.points.service.hours;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.points.mapper.PointsPlanMapper;
+import cn.jualn.miniapp.module.points.mapper.PointsEntryMapper;
 import cn.jualn.miniapp.module.points.mapper.PointsPlanMapper.Plan;
 import cn.jualn.miniapp.module.points.mapper.PointsPlanMapper.Revision;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
@@ -15,7 +16,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 import static cn.jualn.miniapp.common.exception.ContractProblemException.conflict;
 import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursAuthorization.Duty.*;
@@ -30,16 +34,62 @@ public class PointsPlanService {
     };
 
     private final PointsPlanMapper plans;
+    private final PointsEntryMapper entries;
     private final ServiceHoursMapper receipts;
     private final ServiceHoursAuthorization authorization;
     private final PersonBusinessScopes people;
     private final ObjectMapper json;
 
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
     public Map<String,Object> list(long actor, String organization, int limit, String cursor) {
-        var scope = authorization.read(actor, READ);
+        var decision = authorization.decision(actor);
+        var read = authorization.availableScope(decision, READ);
+        var classification = authorization.availableScope(decision, POINTS_CLASSIFICATION_REVIEW);
+        var allowed = read.union(classification);
+        if (allowed.isEmpty()) throw denied();
+
         var page = ServiceHoursService.page("points-plans", actor, limit, cursor, organization);
-        return page.result(plans.plans(scope.filter(organization), page.offset(), page.fetch())
-                .stream().map(PointsPlanService::view).toList());
+        var organizations = allowed.filter(organization);
+        if (classification.isEmpty() || organization != null && read.includes(organization) || read.platform()) {
+            return page.result(plans.plans(organizations, page.offset(), page.fetch()).stream().map(PointsPlanService::view).toList());
+        }
+
+        var visible = new ArrayList<Map<String,Object>>();
+        int skip = page.offset();
+        int batchSize = 100;
+        for (int offset = 0; ; offset += batchSize) {
+            var batch = plans.plans(organizations, offset, batchSize);
+            for (var plan : batch) {
+                if (!read.includes(plan.organization())
+                        && (!classification.includes(plan.organization()) || !hasClassification(plan))) continue;
+                if (skip > 0) {
+                    skip--;
+                    continue;
+                }
+                visible.add(view(plan));
+                if (visible.size() == page.fetch()) return page.result(visible);
+            }
+            if (batch.size() < batchSize) return page.result(visible);
+        }
+    }
+
+    boolean hasPlans(String organization) {
+        return !plans.plans(Set.of(organization), 0, 1).isEmpty();
+    }
+
+    boolean hasClassification(String organization) {
+        int batchSize = 100;
+        for (int offset = 0; ; offset += batchSize) {
+            var batch = plans.plans(Set.of(organization), offset, batchSize);
+            if (batch.stream().anyMatch(this::hasClassification)) return true;
+            if (batch.size() < batchSize) return false;
+        }
+    }
+
+    private boolean hasClassification(Plan plan) {
+        var policies = new HashMap<String,JsonNode>();
+        return PointsClassification.hasVisible(entries.classificationFacts(plan.id(), plan.organization(), null, null),
+                revision -> policies.computeIfAbsent(revision, id -> policy(requireRevision(plan.id(), id))));
     }
 
     public Map<String,Object> get(long actor, String id) {
@@ -144,15 +194,17 @@ public class PointsPlanService {
     }
 
     Map<String,Object> view(Plan plan, Revision row) {
-        JsonNode policy;
-        try {
-            policy = json.readTree(row.policy());
-        } catch (JsonProcessingException failure) {
-            throw new IllegalStateException("Unreadable points policy", failure);
-        }
+        var policy = policy(row);
         return wire("planId", plan.id(), "revisionId", row.id(), "organizationId", plan.organization(),
                 "planName", plan.name(), "effectiveFrom", row.effectiveFrom().toString(),
                 "rules", policy.get("rules"), "classificationRules", policy.get("classificationRules"),
                 "historyVisibility", policy.get("historyVisibility"), "publishedAt", wireTime(row.publishedAt()));
+    }
+    JsonNode policy(Revision row) {
+        try {
+            return json.readTree(row.policy());
+        } catch (JsonProcessingException failure) {
+            throw new IllegalStateException("Unreadable points policy", failure);
+        }
     }
 }

@@ -18,6 +18,14 @@ public interface PointsEntryMapper {
                 LocalDateTime changedAt, String changeReason, Integer previousMinutes,
                 String classificationId, String classifiedProject, String classificationReason, LocalDateTime classifiedAt) {}
 
+    default List<Fact> service(String plan, Set<String> people, String origin, String id, LocalDate from, LocalDate through) {
+        return serviceFacts(plan, people, origin, id, from, through, false);
+    }
+
+    default List<Fact> classificationFacts(String plan, String origin, LocalDate from, LocalDate through) {
+        return serviceFacts(plan, null, origin, null, from, through, true);
+    }
+
     @Select("""
             <script>
             SELECT e.id, e.revision_id, r.person_id, i.organization_id, i.category AS project,
@@ -35,6 +43,7 @@ public interface PointsEntryMapper {
             LEFT JOIN points_classification_decision c ON c.plan_id = e.plan_id AND c.person_id = r.person_id
               AND c.activity_id = i.activity_id AND c.occurred_from = s.occurred_from AND c.occurred_through = s.occurred_through
             WHERE e.plan_id = #{plan}
+              <if test="classification">AND i.activity_id IS NOT NULL</if>
               <if test="people != null">
                 AND r.person_id IN
                 <foreach collection="people" item="person" open="(" separator="," close=")">#{person}</foreach>
@@ -46,9 +55,9 @@ public interface PointsEntryMapper {
             ORDER BY s.occurred_from DESC, e.id
             </script>
             """)
-    List<Fact> service(@Param("plan") String plan, @Param("people") Set<String> people,
-                       @Param("origin") String origin, @Param("id") String id, @Param("from") LocalDate from,
-                       @Param("through") LocalDate through);
+    List<Fact> serviceFacts(@Param("plan") String plan, @Param("people") Set<String> people,
+                            @Param("origin") String origin, @Param("id") String id, @Param("from") LocalDate from,
+                            @Param("through") LocalDate through, @Param("classification") boolean classification);
 
     @Select("SELECT plan_id FROM points_service_entry WHERE id = #{entry}")
     String planForEntry(String entry);

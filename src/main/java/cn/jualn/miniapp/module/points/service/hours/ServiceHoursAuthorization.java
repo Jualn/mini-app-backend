@@ -49,8 +49,23 @@ class ServiceHoursAuthorization {
             return Set.of(organization);
         }
 
+        boolean includes(String organization) {
+            return platform || organizations.contains(organization);
+        }
+
+        boolean isEmpty() {
+            return !platform && organizations.isEmpty();
+        }
+
+        Scope union(Scope other) {
+            if (platform || other.platform) return new Scope(true, Set.of());
+            var combined = new HashSet<>(organizations);
+            combined.addAll(other.organizations);
+            return new Scope(false, combined);
+        }
+
         void require(String organization) {
-            if (!platform && !organizations.contains(organization)) throw missing();
+            if (!includes(organization)) throw missing();
         }
     }
 
@@ -59,7 +74,11 @@ class ServiceHoursAuthorization {
     private final PersonBusinessScopes people;
 
     Scope read(long actor, Duty... duties) {
-        return scope(current.current(actor), duties);
+        return scope(decision(actor), duties);
+    }
+
+    Decision decision(long actor) {
+        return current.current(actor);
     }
 
     Decision begin(long actor) {
@@ -78,6 +97,12 @@ class ServiceHoursAuthorization {
     }
 
     Scope scope(Decision decision, Duty... duties) {
+        var scope = availableScope(decision, duties);
+        if (scope.isEmpty()) throw denied();
+        return scope;
+    }
+
+    Scope availableScope(Decision decision, Duty... duties) {
         if (!decision.accountEligible() || decision.source() != Source.ASSIGNMENT) throw denied();
         if (Arrays.stream(duties).anyMatch(duty -> decision.allowsWork(duty.name(), "POINTS", duty.permission))) {
             return new Scope(true, Set.of());
@@ -91,7 +116,6 @@ class ServiceHoursAuthorization {
                         && grant.allows(duty.permission, "POINTS")) organizations.add(target.organizationId());
             }
         }
-        if (organizations.isEmpty()) throw denied();
         return new Scope(false, organizations);
     }
 

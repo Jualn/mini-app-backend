@@ -105,20 +105,19 @@ public class PointsQueryService {
                                           String state, int limit, String cursor) {
         checkRange(from, through);
         if (state != null && !Set.of("COUNTED", "PENDING", "NOT_COUNTED", "REVOKED").contains(state)) throw invalid("state");
-        authorization.read(actor, POINTS_HOURS_REPORT, POINTS_CLASSIFICATION_REVIEW);
+        var decision = authorization.decision(actor);
+        var reporting = authorization.availableScope(decision, POINTS_HOURS_REPORT);
+        var classification = authorization.availableScope(decision, POINTS_CLASSIFICATION_REVIEW);
+        var allowed = reporting.union(classification);
+        if (allowed.isEmpty()) throw denied();
         var plan = planService.requirePlan(planId, false);
-        boolean reporting = true;
-        try {
-            authorization.read(actor, POINTS_HOURS_REPORT).require(plan.organization());
-        } catch (cn.jualn.miniapp.common.exception.ContractProblemException failure) {
-            if (!failure.getStatus().is4xxClientError()) throw failure;
-            authorization.read(actor, POINTS_CLASSIFICATION_REVIEW).require(plan.organization());
-            reporting = false;
-        }
+        allowed.require(plan.organization());
         var policies = new Policies(plan, from, through);
-        var rows = combined(policies, entries.service(planId, null, plan.organization(), null, from, through), null, plan.organization(), from, through);
-        boolean all = reporting;
-        var views = rows.stream().filter(r -> all || "CLASSIFICATION_REQUIRED".equals(r.reason()) || r.fact().classificationId() != null)
+        boolean all = reporting.includes(plan.organization());
+        var rows = all
+                ? combined(policies, entries.service(planId, null, plan.organization(), null, from, through), null, plan.organization(), from, through)
+                : resolve(policies, entries.classificationFacts(planId, plan.organization(), from, through), from, through);
+        var views = rows.stream().filter(r -> all || PointsClassification.visible(r.fact(), r.reason()))
                 .filter(r -> state == null || state.equals(r.state())).map(r -> view(plan, r)).toList();
         return page("admin-points-entries", actor, limit, cursor, planId, from, through, state).slice(views);
     }
@@ -147,7 +146,7 @@ public class PointsQueryService {
             if (!planId.equals(id(revision, "planId")) || !row.revisionId().equals(id(revision, "revisionId")))
                 throw conflict("points-policy-mismatch", "选择的规则版本已经变化");
             var policies = new Policies(plan, row.from(), row.through());
-            if (!"EFFECTIVE".equals(row.state()) || !"PENDING".equals(classify(policies, row, group)))
+            if (!"EFFECTIVE".equals(row.state()) || !"PENDING".equals(PointsClassification.resolution(policies::policy, row, group)))
                 throw conflict("points-classification-unresolved", "积分明细没有待处理的同源冲突");
             var sources = new ArrayList<JsonNode>();
             sources.add(body.path("source"));
@@ -305,8 +304,7 @@ public class PointsQueryService {
     }
 
     private static List<Result> resolve(Policies policies, List<Fact> rows, LocalDate from, LocalDate through) {
-        var activities = rows.stream().filter(r -> r.activityId() != null && "EFFECTIVE".equals(r.state()))
-                .collect(Collectors.groupingBy(r -> new ActivityKey(r.personId(), r.activityId(), r.from(), r.through())));
+        var activities = PointsClassification.effectiveActivities(rows);
         var results = new ArrayList<Result>();
         for (var row : rows) {
             var rule = policies.project(row.revisionId(), row.project());
@@ -315,9 +313,7 @@ public class PointsQueryService {
             } else if (row.from().isBefore(from) || row.through().isAfter(through)) {
                 results.add(new Result(row, rule, "NOT_COUNTED", "OUTSIDE_PERIOD", "事项未完整落在所选期间", null));
             } else {
-                var others = row.activityId() == null ? List.<Fact>of()
-                        : activities.getOrDefault(new ActivityKey(row.personId(), row.activityId(), row.from(), row.through()), List.of());
-                var resolution = classify(policies, row, others);
+                var resolution = PointsClassification.resolution(policies::policy, row, PointsClassification.activityGroup(activities, row));
                 if ("PENDING".equals(resolution)) {
                     results.add(new Result(row, rule, "PENDING", "CLASSIFICATION_REQUIRED", "同一参与事实待核定项目", null));
                 } else if ("EXCLUDED".equals(resolution)) {
@@ -331,32 +327,6 @@ public class PointsQueryService {
         }
         return results;
     }
-
-    private static String classify(Policies policies, Fact row, List<Fact> others) {
-        if (row.classifiedProject() != null)
-            return row.classifiedProject().equals(row.project()) ? "INCLUDED" : "EXCLUDED";
-        var competing = others.stream().filter(other -> "EFFECTIVE".equals(other.state()) && !other.project().equals(row.project())).toList();
-        if (competing.isEmpty()) return "INCLUDED";
-        boolean excluded = false;
-        for (var other : competing) {
-            if (!row.revisionId().equals(other.revisionId())) return "PENDING";
-            var decisions = policies.policy(row.revisionId()).path("classificationRules");
-            boolean resolved = false;
-            for (var decision : decisions) {
-                var first = decision.path("projects").path(0).asText();
-                var second = decision.path("projects").path(1).asText();
-                if (Set.of(first, second).equals(Set.of(row.project(), other.project()))) {
-                    resolved = true;
-                    excluded |= "PREFER_FIRST".equals(decision.path("resolution").asText()) && second.equals(row.project());
-                    break;
-                }
-            }
-            if (!resolved) return "PENDING";
-        }
-        return excluded ? "EXCLUDED" : "INCLUDED";
-    }
-
-    private record ActivityKey(String person, long activity, LocalDate from, LocalDate through) {}
 
     private static Map<String,Object> view(Plan plan, Result result) {
         var row = result.fact();
@@ -427,11 +397,7 @@ public class PointsQueryService {
         }
 
         private JsonNode read(Revision row) {
-            try {
-                return json.readTree(row.policy());
-            } catch (JsonProcessingException failure) {
-                throw new IllegalStateException("Unreadable points policy", failure);
-            }
+            return planService.policy(row);
         }
     }
 }

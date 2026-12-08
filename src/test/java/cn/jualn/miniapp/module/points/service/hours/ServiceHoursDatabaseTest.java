@@ -70,6 +70,8 @@ class ServiceHoursDatabaseTest {
     private PersonBusinessScopes people;
     private ServiceHoursService core;
     private PointsReports reports;
+    private PointsPlanService plans;
+    private CurrentAuthorization current;
     private PointsQueryService points;
     private String planId;
     private String revisionId;
@@ -139,7 +141,7 @@ class ServiceHoursDatabaseTest {
                 store.now(), true, List.of(new RbacModels.Grant("wrong", "SERVICE_HOURS_RECOGNIZE_V1", "POINTS",
                 "GLOBAL", List.of("points:service-hours-recognize"), null, "SERVICE_HOURS_RECOGNIZE",
                 new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target("ORGANIZATION", null, "other"))));
-        var current = mock(CurrentAuthorization.class);
+        current = mock(CurrentAuthorization.class);
         when(current.current(ADMIN)).thenReturn(decision);
         when(current.current(DENIED_ADMIN)).thenReturn(excluded);
         var auth = mock(TransactionalAuthorization.class);
@@ -149,12 +151,11 @@ class ServiceHoursDatabaseTest {
         core = proxy(new ServiceHoursService(store, authorization, people, mock(ActivityServiceAttendanceAccess.class), JSON));
         var planMapper = session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsPlanMapper.class);
         var entryMapper = session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsEntryMapper.class);
-        var plans = proxy(new PointsPlanService(planMapper, store, authorization, people, JSON));
+        plans = proxy(new PointsPlanService(planMapper, entryMapper, store, authorization, people, JSON));
         var learningMapper = session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsLearningMapper.class);
         points = proxy(new PointsQueryService(plans, planMapper, entryMapper, learningMapper,
                 session.getMapper(cn.jualn.miniapp.module.points.mapper.CompetitionMapper.class), store, authorization, people, JSON));
         learning = proxy(new PointsLearningCredits(plans, planMapper, learningMapper, store, points));
-        reports = proxy(new PointsReports(store, core, authorization, people, JSON, plans, points));
         when(people.positiveOrganizations(eq(PERSON), any())).thenReturn(List.of(ORG));
         planId = truth(plans.create(ADMIN, id(), body("""
                 {"organizationId":"org-service","name":"验证计分方案"}
@@ -186,6 +187,7 @@ class ServiceHoursDatabaseTest {
                 material, notifications, JSON));
         claims = proxy(new CompetitionClaims(session.getMapper(cn.jualn.miniapp.module.points.mapper.CompetitionMapper.class),
                 planMapper, plans, store, authorization, people, proposals, acceptance, material, notifications, JSON));
+        reports = proxy(new PointsReports(store, core, authorization, people, JSON, plans, points, claims));
     }
 
     @AfterEach
@@ -565,6 +567,128 @@ class ServiceHoursDatabaseTest {
         assertEquals("1.00", points.summary(USER, planId, date, date).get("totalPoints"));
         transactions.executeWithoutResult(status -> learning.revoke(planId, 700000002L, "复核撤回"));
         assertEquals("0.00", points.summary(USER, planId, date, date).get("totalPoints"));
+    }
+
+    @Test
+    void organizationDiscoveryUsesRequestedDutyAndIncludesAuthorizedHistory() throws Exception {
+        String newOrg = "org-discovery-new";
+        String historyOrg = "org-discovery-history";
+        String inactiveOrg = "org-discovery-inactive";
+        when(people.allOrganizations()).thenReturn(List.of(ORG, newOrg, historyOrg, inactiveOrg, ORG));
+        when(people.organizationFact(ORG)).thenReturn(new OrganizationFact(ORG, "A", "ACTIVE"));
+        when(people.organizationFact(newOrg)).thenReturn(new OrganizationFact(newOrg, "A", "ACTIVE"));
+        when(people.organizationFact(historyOrg)).thenReturn(new OrganizationFact(historyOrg, "B", "INACTIVE"));
+        when(people.organizationFact(inactiveOrg)).thenReturn(new OrganizationFact(inactiveOrg, "C", "INACTIVE"));
+
+        plans.create(ADMIN, "history-policy", JSON.createObjectNode().put("organizationId", historyOrg).put("name", "历史方案"));
+        db.update("""
+                INSERT INTO points_competition_claim
+                    (id,organization_id,person_id,status,version,submitted_at,representation)
+                VALUES (UUID(),?,?,'CLOSED',2,UTC_TIMESTAMP(6),JSON_OBJECT())
+                """, historyOrg, PERSON);
+
+        long scoped = 92L;
+        grant(scoped, scopeGrant("policy", ServiceHoursAuthorization.Duty.POINTS_POLICY_MANAGE, newOrg),
+                scopeGrant("competition", ServiceHoursAuthorization.Duty.POINTS_COMPETITION_REVIEW, historyOrg));
+        assertEquals(List.of(newOrg), organizationIds(reports.organizations(scoped, "POINTS_POLICY_MANAGE", 50, null)));
+        assertEquals(List.of(historyOrg), organizationIds(reports.organizations(scoped, "POINTS_COMPETITION_REVIEW", 50, null)));
+        assertEquals(403, assertThrows(ContractProblemException.class,
+                () -> reports.organizations(scoped, "POINTS_CLASSIFICATION_REVIEW", 50, null)).getStatus().value());
+
+        var first = reports.organizations(ADMIN, "POINTS_POLICY_MANAGE", 1, null);
+        assertEquals(List.of(newOrg), organizationIds(first));
+        assertEquals(List.of(newOrg, ORG, historyOrg), organizationIds(
+                reports.organizations(ADMIN, "POINTS_POLICY_MANAGE", 50, null)));
+        assertEquals(List.of(ORG), organizationIds(
+                reports.organizations(ADMIN, "POINTS_POLICY_MANAGE", 1, (String) first.get("nextCursor"))));
+        assertEquals(List.of(ORG, historyOrg), organizationIds(reports.organizations(ADMIN, "POINTS_COMPETITION_REVIEW", 50, null)));
+
+        when(people.organizationFact(newOrg)).thenReturn(null);
+        assertEquals(503, assertThrows(ContractProblemException.class,
+                () -> reports.organizations(scoped, "POINTS_POLICY_MANAGE", 50, null)).getStatus().value());
+    }
+
+    @Test
+    void classificationDiscoveryFiltersBeforePaginationAndNeverGrantsPlanDetails() throws Exception {
+        String origin = "org-discovery-classification";
+        when(people.organizationFact(origin)).thenReturn(new OrganizationFact(origin, "归类历史组织", "INACTIVE"));
+        when(people.historicalMembers(eq(origin), any(), any())).thenReturn(List.of(PERSON));
+        String first = discoveryPlan(origin, "待归类", false);
+        String second = discoveryPlan(origin, "已归类", false);
+        String hidden = discoveryPlan(origin, "规则已自动处理", true);
+        plans.create(ADMIN, id(), JSON.createObjectNode().put("organizationId", origin).put("name", "未启用方案"));
+        for (String category : List.of("VOLUNTEERING", "SOCIAL_PRACTICE")) {
+            String item = truth(core.createItem(ADMIN, id(), body("""
+                    {"organizationId":"%s","category":"%s","title":"同源活动","activityId":"313"}
+                    """.formatted(origin, category))), "itemId");
+            String session = truth(core.createSession(ADMIN, item, id(), body("""
+                    {"title":"同源场次","date":"%s","attendanceRule":{"mode":"MANUAL"}}
+                    """.formatted(day))), "sessionId");
+            core.register(ADMIN, session, id(), body("""
+                    {"records":[{"personId":"%s","minutes":120,"reason":"核对签到记录"}]}
+                    """.formatted(PERSON)));
+        }
+        var pending = JSON.valueToTree(points.adminEntries(ADMIN, second, day, day, "PENDING", 50, null)).at("/items/0");
+        var request = JSON.createObjectNode().put("expectedVersion", pending.path("version").asText())
+                .put("project", "VOLUNTEERING").put("reason", "核实为同一活动");
+        request.set("source", pending.path("source"));
+        request.set("revision", pending.path("plan"));
+        points.classify(ADMIN, pending.path("entryId").asText(), id(), request);
+        plans.retire(ADMIN, second, id());
+
+        long reviewer = 93L;
+        grant(reviewer, scopeGrant("classification", ServiceHoursAuthorization.Duty.POINTS_CLASSIFICATION_REVIEW, origin),
+                scopeGrant("policy-elsewhere", ServiceHoursAuthorization.Duty.POINTS_POLICY_MANAGE, ORG));
+        assertEquals(List.of(origin), organizationIds(reports.organizations(reviewer, "POINTS_CLASSIFICATION_REVIEW", 50, null)));
+        var authorized = List.of(first, second).stream().sorted().toList();
+        var page = plans.list(reviewer, origin, 1, null);
+        assertEquals(authorized.get(0), JSON.valueToTree(page).at("/items/0/planId").asText());
+        var next = plans.list(reviewer, origin, 1, (String) page.get("nextCursor"));
+        assertEquals(authorized.get(1), JSON.valueToTree(next).at("/items/0/planId").asText());
+        assertNull(next.get("nextCursor"));
+        assertEquals(404, assertThrows(ContractProblemException.class, () -> plans.get(reviewer, first)).getStatus().value());
+        assertEquals(404, assertThrows(ContractProblemException.class, () -> plans.revisions(reviewer, first, 50, null)).getStatus().value());
+        assertEquals(2, JSON.valueToTree(points.adminEntries(reviewer, first, day, day, "PENDING", 50, null)).path("items").size());
+        assertEquals(2, JSON.valueToTree(points.adminEntries(reviewer, second, day, day, null, 50, null)).path("items").size());
+        assertEquals(0, JSON.valueToTree(points.adminEntries(reviewer, hidden, day, day, null, 50, null)).path("items").size());
+        long classificationOnly = 94L;
+        grant(classificationOnly, scopeGrant("classification", ServiceHoursAuthorization.Duty.POINTS_CLASSIFICATION_REVIEW, origin));
+        assertEquals(2, JSON.valueToTree(plans.list(classificationOnly, null, 50, null)).path("items").size());
+        assertEquals(403, assertThrows(ContractProblemException.class,
+                () -> plans.get(classificationOnly, first)).getStatus().value());
+    }
+
+    private String discoveryPlan(String organization, String name, boolean automatic) throws Exception {
+        String plan = truth(plans.create(ADMIN, id(), JSON.createObjectNode().put("organizationId", organization).put("name", name)), "planId");
+        var rules = (com.fasterxml.jackson.databind.node.ObjectNode) body("""
+                {"expectedVersion":"1","effectiveFrom":"%s","historyVisibility":"MEMBERSHIP_PERIOD_ONLY",
+                 "rules":[{"project":"VOLUNTEERING","kind":"AGGREGATE_MINUTES","minutesPerPoint":120},
+                          {"project":"SOCIAL_PRACTICE","kind":"PER_OCCURRENCE","basePoints":"1.00",
+                           "thresholdMinutes":120,"minutesPerPoint":120,"maxPoints":"2.00"}],
+                 "classificationRules":[]}
+                """.formatted(day.minusDays(1)));
+        if (automatic) {
+            rules.putArray("classificationRules").addObject().put("resolution", "ALLOW_BOTH")
+                    .putArray("projects").add("VOLUNTEERING").add("SOCIAL_PRACTICE");
+        }
+        plans.publish(ADMIN, plan, id(), rules);
+        return plan;
+    }
+
+    private void grant(long actor, RbacModels.Grant... scopes) {
+        when(current.current(actor)).thenReturn(new RbacModels.Decision(actor, RbacModels.Source.ASSIGNMENT,
+                "version", "catalog", store.now(), true, List.of(scopes)));
+    }
+
+    private static RbacModels.Grant scopeGrant(String id, ServiceHoursAuthorization.Duty duty, String organization) {
+        return new RbacModels.Grant(id, duty.name() + "_V1", "POINTS", "GLOBAL", List.of(duty.permission), null,
+                duty.name(), new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target("ORGANIZATION", null, organization));
+    }
+
+    private static List<String> organizationIds(Map<String,Object> page) {
+        var result = new ArrayList<String>();
+        JSON.valueToTree(page).path("items").forEach(row -> result.add(row.path("organizationId").asText()));
+        return result;
     }
 
     @Test

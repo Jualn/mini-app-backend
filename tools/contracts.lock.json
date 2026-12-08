@@ -1,5 +1,5 @@
 {
-  "sourceRevision": "bdd5a8a8bc06b382bcf3e3852b362afb24cf5453",
+  "sourceRevision": "1f8b9fb717debed171b3dc8d2f37e14a7d0c5f14",
   "candidate": false,
   "catalogs": {
     "rbac": "authorization-v1-r4",
@@ -32,13 +32,13 @@
     "api/paths/party-personnel.yaml": "6259509bcd036aecd59d5c073bcbfc8e7f37fa0ce6932500073481b1c4339880",
     "api/paths/people-qualification.yaml": "a5ba99980f7ac6a80f2a5283cbacf74b2e82dc193fa4c585887af3857e7665b0",
     "api/paths/person-foundation.yaml": "05f1ee4e96ad27a7e132957dafd00147cab2a41bff56e1ea266ae9bccb8c1262",
-    "api/paths/points-program.yaml": "c15064ffa9b6825adc2b489dafb634b51cc86a1b01a4f13989c9074d8f32aaff",
+    "api/paths/points-program.yaml": "97610924cc1ab49b355cf0dbb12ce51291974bf01451c51d1a5e98b90e2fe14f",
     "api/paths/points.yaml": "92a04324c8727d57c179296ca36848937cd74bfa09673c4a557cf2b83a7f53be",
     "api/paths/post.yaml": "f306984ffbc798f7592e9b91da772cc3374a06314e2e121c5a33b2d01951c13f",
     "api/paths/profile.yaml": "d7c47bbad5a148655a72359e3f1e8853b5038a17a0e14a6e60f66a804f160708",
     "api/paths/rbac.yaml": "2bc13b7d217d8ce67be5972c7416b33717de67bf1897a97650a13e0a64c3abf0",
     "api/paths/security-foundation.yaml": "61a1d6ff8ce8a1daffb15f4c0a0f129896568e8cfcc3a88028fed8fd0bf741e8",
-    "api/paths/service-hours.yaml": "7371727eae5b386b3cb34e8c25e9ee74ee80b86627fe10f3a910d633d917ff0e",
+    "api/paths/service-hours.yaml": "998eda6857869411d077968717cc402f336ca96ebaa6831ea865b7958d51073d",
     "api/paths/unified-authorization.yaml": "c7ae6266235b9c54375261922d629de69f7dc4a1e4d172541142232c944f7193",
     "api/paths/user.yaml": "e499683e3e0856de2dd5812960f78b346c81ec5e57fd1400e16fbd57384b63d2",
     "api/schemas/activity.yaml": "96063d12bc4834c75b08c69ddce38a1f18fc0c9d4b22dbfd544b30161783d274",

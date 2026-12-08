@@ -1,7 +1,9 @@
 package cn.jualn.miniapp.module.points.service.hours;
 
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
+import cn.jualn.miniapp.module.points.PointsProblems;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
+import cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.OrganizationFact;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -36,7 +38,9 @@ public class PointsReports {
     private final ObjectMapper json;
     private final PointsPlanService plans;
     private final PointsQueryService queries;
+    private final CompetitionClaims competitions;
 
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
     public Map<String,Object> organizations(long actor, String duty, int limit, String cursor) {
         ServiceHoursAuthorization.Duty permission;
         try {
@@ -47,11 +51,32 @@ public class PointsReports {
         var scope = authorization.read(actor, permission);
         people.lock(false);
         var organizations = (scope.platform() ? people.allOrganizations() : scope.organizations()).stream()
-                .map(id -> people.organizationFact(id))
-                .filter(org -> org != null && ("ACTIVE".equals(org.status()) || permission == SERVICE_PROPOSAL_REVIEW))
-                .sorted(Comparator.comparing(org -> org.name() + "\0" + org.organizationId()))
+                .distinct()
+                .map(this::organizationFact)
+                .filter(org -> selectable(permission, org))
+                .sorted(Comparator.comparing(OrganizationFact::name)
+                        .thenComparing(OrganizationFact::organizationId))
                 .map(org -> wire("organizationId", org.organizationId(), "name", org.name())).toList();
         return page("service-organization-options", actor, limit, cursor, duty).slice(organizations);
+    }
+
+    private OrganizationFact organizationFact(String id) {
+        var organization = people.organizationFact(id);
+        if (organization == null || organization.name() == null || organization.name().isBlank() || organization.status() == null)
+            throw PointsProblems.unavailable(PointsProblems.Dependency.PERSON_RESOLVER);
+        return organization;
+    }
+
+    private boolean selectable(ServiceHoursAuthorization.Duty permission, OrganizationFact org) {
+        boolean active = "ACTIVE".equals(org.status());
+        String id = org.organizationId();
+        return switch (permission) {
+            case POINTS_POLICY_MANAGE -> active || plans.hasPlans(id);
+            case POINTS_COMPETITION_REVIEW -> competitions.hasHistory(id) || active && competitions.acceptsCompetition(id);
+            case POINTS_CLASSIFICATION_REVIEW -> plans.hasClassification(id);
+            case SERVICE_PROPOSAL_REVIEW -> true;
+            default -> active;
+        };
     }
 
     public Map<String,Object> candidates(long actor, String planId, String organization, String recordBasis, String rosterBasis,

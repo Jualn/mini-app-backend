@@ -270,6 +270,15 @@ public class CompetitionClaims {
         return person;
     }
 
+    boolean hasHistory(String organization) {
+        return store.hasHistory(organization);
+    }
+
+    boolean acceptsCompetition(String organization) {
+        return currentPolicies(organization).stream().anyMatch(policy -> rule(policy) != null)
+                && acceptance.qualified(organization);
+    }
+
     private List<Map<String,Object>> currentPolicies(String organization) {
         var result = new ArrayList<Map<String,Object>>();
         var today = shanghaiDate(clock.now());

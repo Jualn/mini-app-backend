@@ -1,10 +1,12 @@
 # 统一积分与参与认定
 
-以 Contracts `bdd5a8a` 的 [统一积分方案](../../contracts/docs/coordination/points-program.md)、[参与认定](../../contracts/docs/coordination/service-hours-points.md) 和 [授权目录](../../contracts/api/catalogs/duty-templates-v1.json) 为权威。
+以 Contracts `1f8b9fb` 的 [统一积分方案](../../contracts/docs/coordination/points-program.md)、[参与认定](../../contracts/docs/coordination/service-hours-points.md) 和 [授权目录](../../contracts/api/catalogs/duty-templates-v1.json) 为权威。
 
 ## 方案、明细与报表
 
 方案固定归属组织，规则版本按生效日追加。停用停止新选用，历史关联仍可读。服务认定和竞赛认定保存适用规则，学习任务以指定版本和任务业务期间记分。查询按 Person、方案和期间读取事实，各项目与总分分别在最终输出时舍入。积分报表冻结选择口径、人员和计算结果，读取及导出重验当前授权。方案管理、报表、同源归类、竞赛审核与学习任务计分管理分别授权。
+
+管理端按办理职责查询组织选项。方案维护可选择尚无方案的有效组织，也可定位既有方案归属。竞赛审核可选择当前受理组织和历史申报或认定的归属。归类职责可发现有待归类明细或归类结果的组织和方案，并在同一授权范围内查询这些明细；方案详情、规则版本和报表仍分别授权。
 
 ## 认定与个人历史
 

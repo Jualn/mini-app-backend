@@ -15,6 +15,12 @@ public interface CompetitionMapper {
     record Entry(String id, String revisionId, String claimId, String recordId, String organization, String person,
                  LocalDate occurredOn, long version, String recordJson, String decisionJson) {}
 
+    @Select("""
+            SELECT EXISTS (SELECT 1 FROM points_competition_claim WHERE organization_id = #{org})
+                OR EXISTS (SELECT 1 FROM points_competition_record WHERE organization_id = #{org})
+            """)
+    boolean hasHistory(String org);
+
     @Select("SELECT representation FROM points_competition_edition WHERE id = #{id}")
     String edition(String id);
 
