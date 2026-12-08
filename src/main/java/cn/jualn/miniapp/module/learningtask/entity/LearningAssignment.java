@@ -28,6 +28,15 @@ public class LearningAssignment {
     private LocalDateTime confirmedAt;
     private LocalDateTime firstSubmittedAt;
     private LocalDateTime supplementDeadline;
+    private LocalDateTime personalFirstDeadline;
+    private String firstSubmissionWindow;
+    private Boolean lateSupplementOpened;
+    private String latestReviewCorrection;
+    private Long carriedForwardFromAssignmentId;
+
+    public LocalDateTime effectiveFirstDeadline(LocalDateTime taskDeadline) {
+        return personalFirstDeadline == null ? taskDeadline : personalFirstDeadline;
+    }
     private LocalDateTime completedAt;
     private LocalDateTime revokedAt;
 }

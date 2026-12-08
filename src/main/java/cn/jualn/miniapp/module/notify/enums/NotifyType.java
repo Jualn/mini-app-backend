@@ -50,7 +50,9 @@ public enum NotifyType {
     POST_REPORT_RESOLVED(37,"社区举报结果"),
     POINT_GRANT_CORRECTED(38,"积分核发已更正"),
     SERVICE_PROPOSAL_APPROVED(39,"服务时长提议已通过"),
-    SERVICE_PROPOSAL_REJECTED(40,"服务时长提议未通过");
+    SERVICE_PROPOSAL_REJECTED(40,"服务时长提议未通过"),
+    COMPETITION_CLAIM_APPROVED(41,"竞赛申报已通过"),
+    COMPETITION_CLAIM_REJECTED(42,"竞赛申报未通过");
 
     private final int code;
     private final String desc;

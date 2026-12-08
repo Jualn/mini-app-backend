@@ -114,7 +114,7 @@ public class UnifiedDutyReader {
         if (!a.isDutyAssignment() || !s.grantedAt().equals(a.getGrantedAt()) || !s.expiresAt().equals(a.getExpiresAt()))
             throw RbacProblems.unavailable();
         if (a.getRevokedAt() != null) return "SOURCE_REVOKED";
-        if (duties.retiredIntegerPointsDuty(s.dutyCode())) return "DUTY_RETIRED";
+        if (duties.retiredPointsDuty(s.dutyCode())) return "DUTY_RETIRED";
         var t = duties.template(s.dutyCode());
         if (!t.roleCode().equals(a.getRoleCode()) || !t.namespace().equals(a.getNamespace()) || !"GLOBAL".equals(a.getScopeType()))
             throw RbacProblems.unavailable();
@@ -161,7 +161,7 @@ public class UnifiedDutyReader {
     public List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope> effectiveOperations(long user, String family, LocalDateTime at, String... permissions) {
         return persons.forUser(user).stream()
                 .filter(s -> DutyOperations.matches(family, s.dutyCode()))
-                .filter(s -> !duties.retiredIntegerPointsDuty(s.dutyCode()))
+                .filter(s -> !duties.retiredPointsDuty(s.dutyCode()))
                 .filter(s -> duties.template(s.dutyCode()).permissions().containsAll(java.util.Arrays.asList(permissions)))
                 .filter(s -> "EFFECTIVE".equals(reason(s, at))).toList();
     }

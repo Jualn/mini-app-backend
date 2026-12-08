@@ -39,6 +39,8 @@ public class ServiceHoursProposals {
     private final PointMaterialService materials;
     private final ServiceProposalNotifications notifications;
     private final ObjectMapper json;
+    @org.springframework.beans.factory.annotation.Autowired
+    private cn.jualn.miniapp.module.points.mapper.CompetitionMapper competition;
 
     public String materialBinding(long user, boolean requireNewProposalEligibility) {
         String person = authorization.self(user);
@@ -64,7 +66,7 @@ public class ServiceHoursProposals {
         if (membership == null || !acceptance.qualified(organization)) throw denied();
         String kind = choice(body, "kind", Set.of("MISSING_RECORD", "ATTENDANCE_EXCEPTION", "DURATION_CORRECTION"));
         String category = choice(body, "category", CATEGORIES);
-        minutes(body, "claimedMinutes");
+        recognizedMinutes(body, "claimedMinutes", category);
         text(body, "description", 2000);
         var files = fileIds(body);
         var fingerprint = json.createObjectNode().put("bindingId", binding.bindingId());
@@ -147,7 +149,7 @@ public class ServiceHoursProposals {
     private Recognition approve(long actor, Proposal row, JsonNode body, LocalDateTime now) {
         var submission = parse(row.submission());
         var target = submission.path("target");
-        int minutes = minutes(body, "minutes");
+        Integer minutes = recognizedMinutes(body, "minutes", submission.path("category").asText());
         String reason = text(body, "reason", 2000);
         String kind = target.path("kind").asText();
         if (!"OFFLINE".equals(kind) && body.has("sessionId")) throw invalid("sessionId");
@@ -233,13 +235,16 @@ public class ServiceHoursProposals {
         return wire("fileId", value.fileId(), "ownerUserId", Long.toString(value.ownerUserId()),
                 "fileName", value.fileName(), "kind", value.kind(), "contentType", value.contentType(),
                 "sizeBytes", value.sizeBytes(), "createdAt", wireTime(value.createdAt()),
-                "unboundExpiresAt", wireTime(value.unboundExpiresAt()), "proposalId", material.proposalId());
+                "unboundExpiresAt", wireTime(value.unboundExpiresAt()), "proposalId", material.proposalId(),
+                "competitionClaimId", material.competitionClaimId());
     }
 
     public PointMaterialBO.Access fileAccess(long actor, String file) {
         String person = authorization.self(actor);
         var material = materials.proposalMaterial(file);
         authorizeMaterial(actor, person, material);
+        if (material.competitionClaimId() != null)
+            return materials.competitionAccess(actor, file, material.competitionClaimId(), material.file().ownerUserId(), false);
         return material.proposalId() == null ? materials.proposalDraftAccess(actor, file, material.bindingId())
                 : materials.proposalAccess(actor, file, material.proposalId(), material.file().ownerUserId());
     }
@@ -256,6 +261,10 @@ public class ServiceHoursProposals {
         if (material.proposalId() != null) {
             var row = proposal(material.proposalId(), false);
             if (!person.equals(row.person()) || !fileIds(parse(row.submission())).contains(material.file().fileId())) throw missing();
+        } else if (material.competitionClaimId() != null) {
+            var row = competition.claim(material.competitionClaimId(), false);
+            if (row == null || !person.equals(row.person())
+                    || !fileIds(parse(row.representation()).path("submission")).contains(material.file().fileId())) throw missing();
         } else {
             var current = people.currentAccountBinding(actor);
             if (current == null || actor != material.file().ownerUserId()
@@ -263,7 +272,7 @@ public class ServiceHoursProposals {
         }
     }
 
-    private void eligibleStage(String person, LocalDateTime now) {
+    void eligibleStage(String person, LocalDateTime now) {
         people.requirePerson(person);
         if (!stages.pointsPolicyReady()) throw cn.jualn.miniapp.module.points.PointsProblems.unavailable(
                 cn.jualn.miniapp.module.points.PointsProblems.Dependency.BUSINESS_ELIGIBILITY);

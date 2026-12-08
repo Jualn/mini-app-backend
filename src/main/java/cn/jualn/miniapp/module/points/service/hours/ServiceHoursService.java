@@ -7,7 +7,6 @@ import cn.jualn.miniapp.module.authorization.model.RbacModels.Decision;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.points.service.hours.ServiceHoursAuthorization.Duty;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.*;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -15,9 +14,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.math.BigInteger;
-import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -39,7 +35,7 @@ public class ServiceHoursService {
     static final Duty[] ITEM_READ = {SERVICE_ITEM_MANAGE, SERVICE_ROSTER_MANAGE, SERVICE_HOURS_RECOGNIZE,
             SERVICE_RECORD_CORRECT, SERVICE_RECORD_IMPORT};
     static final Duty[] RECORD_READ = {SERVICE_HOURS_RECOGNIZE, SERVICE_RECORD_CORRECT, SERVICE_RECORD_IMPORT,
-            SERVICE_HOURS_REPORT};
+            POINTS_HOURS_REPORT};
     private static final Duty[] ROSTER_READ = {SERVICE_ROSTER_MANAGE, SERVICE_HOURS_RECOGNIZE};
     private static final Set<String> ASSIGNMENT_SOURCES = Set.of("PERSON_SELECTION", "ACTIVITY_REGISTRATION");
     private final ServiceHoursMapper store;
@@ -70,7 +66,7 @@ public class ServiceHoursService {
         String category = choice(body, "category", CATEGORIES);
         String title = text(body, "title", 200);
         Long activity = body.has("activityId") ? numericId(id(body, "activityId")) : null;
-        if (activity != null && !"VOLUNTEERING".equals(category)) throw invalid("activityId");
+        if (activity != null && "DUTY_SERVICE".equals(category)) throw invalid("activityId");
         return command(actor, "ADMIN", "create-item", "", key, body, () -> {
             people.requireOrganization(organization);
             if (activity != null) activities.requireNotCancelled(activity, true);
@@ -164,8 +160,8 @@ public class ServiceHoursService {
         String owner = context.item().organization();
         var session = context.session();
         var source = "MANUAL".equals(session.mode())
-                ? people.historicalMembers(owner, ServiceHoursReports.start(session.from()),
-                        ServiceHoursReports.start(session.through().plusDays(1)))
+                ? people.historicalMembers(owner, start(session.from()),
+                        start(session.through().plusDays(1)))
                 : people.registeredRoster(owner, now).stream().map(member -> member.personId()).distinct().sorted().toList();
         var candidates = source.stream()
                 .filter(person -> organization == null || organization.equals(owner)
@@ -294,14 +290,14 @@ public class ServiceHoursService {
                 if (manual) {
                     fields(input, "personId", "minutes", "reason");
                     var row = manualParticipant(actor, context, person, "MANUAL");
-                    result.add(view(recognize(actor, row, "MANUAL", minutes(input, "minutes"),
+                    result.add(view(recognize(actor, row, "MANUAL", recognizedMinutes(input, "minutes", context.item().category()),
                             text(input, "reason", 2000), now, null, null)));
                 } else {
                     var row = participant(sessionId, person);
                     version(input, row.version());
                     if (row.recordId() != null) throw duplicate();
                     if (!"ASSIGNED".equals(row.state())) throw state("当前参与状态不可认定");
-                    decideAttendance(actor, context.session(), row, input, now);
+                    decideAttendance(actor, context, row, input, now);
                     result.add(view(context.session(), participant(sessionId, person), now));
                 }
             }
@@ -309,8 +305,16 @@ public class ServiceHoursService {
         });
     }
 
-    private void decideAttendance(long actor, Session session, Participant row, JsonNode input, LocalDateTime now) {
-        String outcome = choice(input, "outcome", Set.of("CONFIRM_CANDIDATE", "SET_MINUTES", "ABSENT"));
+    private void decideAttendance(long actor, Context context, Participant row, JsonNode input, LocalDateTime now) {
+        Session session = context.session();
+        String outcome = choice(input, "outcome", Set.of("CONFIRM_CANDIDATE", "SET_MINUTES", "CONFIRM_ATTENDANCE", "ABSENT"));
+        if ("CONFIRM_ATTENDANCE".equals(outcome)) {
+            fields(input, "personId", "expectedVersion", "outcome", "reason");
+            if (!"SOCIAL_PRACTICE".equals(context.item().category()) || candidate(session, row) != null)
+                throw state("仅无时长证据的社会实践可单独认定出席");
+            recognize(actor, row, "PARTICIPATION", null, text(input, "reason", 2000), now, null, null);
+            return;
+        }
         if ("CONFIRM_CANDIDATE".equals(outcome)) {
             fields(input, "personId", "expectedVersion", "outcome");
             Integer minutes = candidate(session, row);
@@ -344,7 +348,7 @@ public class ServiceHoursService {
             var context = offline(actor, person, organization, choice(body, "category", CATEGORIES),
                     text(body, "title", 200), date, date, null, now);
             var row = manualParticipant(actor, context, person, "MANUAL");
-            var fact = recognize(actor, row, "MANUAL", minutes(body, "minutes"), text(body, "reason", 2000),
+            var fact = recognize(actor, row, "MANUAL", recognizedMinutes(body, "minutes", context.item().category()), text(body, "reason", 2000),
                     now, null, null);
             return view(fact);
         });
@@ -372,7 +376,7 @@ public class ServiceHoursService {
             if (revoke) fields(body, "action", "expectedVersion", "reason");
             else fields(body, "action", "expectedVersion", "minutes", "reason");
             version(body, fact.version());
-            return history(change(actor, fact, action, revoke ? null : minutes(body, "minutes"),
+            return history(change(actor, fact, action, revoke ? null : recognizedMinutes(body, "minutes", fact.category()),
                     text(body, "reason", 2000), store.now(), null));
         });
     }
@@ -390,55 +394,10 @@ public class ServiceHoursService {
                                 LocalDate from, LocalDate through, String state) {
         if (person == null && session == null) throw invalid("personId");
         checkRange(from, through);
-        var filter = new RecordFilter(authorization.read(actor, SERVICE_HOURS_REPORT).filter(organization),
+        var filter = new RecordFilter(authorization.read(actor, POINTS_HOURS_REPORT).filter(organization),
                 person, session, category(category), from, through, state);
         return ServiceHoursWorkbook.records(store.records(filter, null, null));
     }
-
-    public Map<String,Object> summary(long user, LocalDate from, LocalDate through) {
-        String person = authorization.self(user);
-        checkRange(from, through);
-        var result = metrics(store.records(new RecordFilter(null, person, null, null, from, through, "EFFECTIVE"),
-                null, null), from, through);
-        return wire("ruleVersion", RULE, "evaluatedAt", wireTime(store.now()), "excludedPartialPeriodCount",
-                BigInteger.valueOf(result.excluded()), "metrics", result.metrics());
-    }
-
-    static Aggregation metrics(List<Recognition> rows, LocalDate from, LocalDate through) {
-        long volunteer = 0;
-        long duties = 0;
-        long volunteerCount = 0;
-        long dutyCount = 0;
-        long excluded = 0;
-        for (var row : rows) {
-            if (!"EFFECTIVE".equals(row.state())) continue;
-            if ((from != null && row.from().isBefore(from)) || (through != null && row.through().isAfter(through))) {
-                excluded++;
-                continue;
-            }
-            if ("VOLUNTEERING".equals(row.category())) {
-                volunteer += row.minutes();
-                volunteerCount++;
-            } else {
-                duties += row.minutes();
-                dutyCount++;
-            }
-        }
-        var totalNumerator = BigDecimal.valueOf(volunteer).multiply(BigDecimal.valueOf(3))
-                .add(BigDecimal.valueOf(duties).multiply(BigDecimal.valueOf(2)));
-        return new Aggregation(excluded, wire("volunteeringMinutes", BigInteger.valueOf(volunteer),
-                "volunteeringCount", BigInteger.valueOf(volunteerCount),
-                "volunteeringPoints", score(BigDecimal.valueOf(volunteer), 120),
-                "dutyMinutes", BigInteger.valueOf(duties), "dutyCount", BigInteger.valueOf(dutyCount),
-                "dutyPoints", score(BigDecimal.valueOf(duties), 180),
-                "totalPoints", score(totalNumerator, 360)));
-    }
-
-    private static String score(BigDecimal numerator, int denominator) {
-        return numerator.divide(BigDecimal.valueOf(denominator), 2, RoundingMode.HALF_UP).toPlainString();
-    }
-
-    record Aggregation(long excluded, Map<String,Object> metrics) {}
 
     Context offline(long actor, String person, String organization, String category, String title,
                     LocalDate from, LocalDate through, String ordinal, LocalDateTime now) {
@@ -458,8 +417,8 @@ public class ServiceHoursService {
     }
 
     Participant manualParticipant(long actor, Context context, String person, String source) {
-        if (!people.historicalMembers(context.item().organization(), ServiceHoursReports.start(context.session().from()),
-                ServiceHoursReports.start(context.session().through().plusDays(1))).contains(person)) throw missing();
+        if (!people.historicalMembers(context.item().organization(), start(context.session().from()),
+                start(context.session().through().plusDays(1))).contains(person)) throw missing();
         return addManualParticipant(actor, context, person, source);
     }
 
@@ -472,11 +431,12 @@ public class ServiceHoursService {
         return row;
     }
 
-    Recognition recognize(long actor, Participant row, String source, int minutes, String reason,
+    Recognition recognize(long actor, Participant row, String source, Integer minutes, String reason,
                           LocalDateTime now, String proposal, String batch) {
         if (row.recordId() != null) throw duplicate();
         String record = id();
         store.recognize(record, row, source, minutes, RULE, now);
+        store.bindPointsRevisions(record);
         store.revision(record, new Revision(1, "RECOGNIZE", actor, now, minutes, reason, proposal, batch));
         updateParticipation(row, "EFFECTIVE", row.checkIn(), row.checkOut());
         return record(record);
@@ -584,30 +544,7 @@ public class ServiceHoursService {
 
     JsonNode command(long actor, String type, String operation, String target, String key, JsonNode body,
                      Supplier<Map<String,Object>> write) {
-        if (key == null || !key.matches("[A-Za-z0-9_-]{1,128}")) throw invalid("Idempotency-Key");
-        if (target.length() > 128) throw invalid("target");
-        String fingerprint = hash(canonical(body).toString());
-        Command claim;
-        try {
-            store.claim(actor, type, operation, target, key, fingerprint);
-            claim = store.lockReceipt(actor, type, operation, target, key);
-        } catch (org.springframework.dao.PessimisticLockingFailureException failure) {
-            throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict("service-operation-in-progress",
-                    "同一服务请求仍在处理");
-        }
-        if (!fingerprint.equals(claim.fingerprint()))
-            throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict("service-idempotency-conflict",
-                    "同一幂等键已用于不同服务请求");
-        if (claim.response() != null) {
-            try {
-                return json.readTree(claim.response());
-            } catch (JsonProcessingException failure) {
-                throw new IllegalStateException("Unreadable service receipt", failure);
-            }
-        }
-        JsonNode response = json.valueToTree(write.get());
-        store.receipt(actor, type, operation, target, key, response.toString());
-        return response;
+        return PointsCommandReceipts.execute(store, json, actor, type, operation, target, key, body, write, false);
     }
 
     static Page page(String resource, long actor, int limit, String cursor, Object... filters) {

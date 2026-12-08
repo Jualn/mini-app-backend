@@ -1,0 +1,1 @@
+ALTER TABLE learning_task_audit MODIFY COLUMN reason VARCHAR(2000) NULL;

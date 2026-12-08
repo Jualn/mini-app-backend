@@ -296,7 +296,7 @@ node tools/validate-points-http.mjs target/points-integration/http.json
 
 ## SERVICE-HOURS-TEST — 服务时长与积分
 
-先用 Java 17 和可处置的独占 MySQL 8.4 实例核对迁移和事务行为。使用从未创建的 `service_hours_test<数字>` 库名，夹具在建库前核验实例 UUID。Person、RBAC 与外部材料和通知由用例明确替身，MySQL、Flyway、XLSX、回执和认定写入使用真实机制。
+先用 Java 17 和可处置的独占 MySQL 8.4 实例核对迁移和事务行为。使用从未创建的 `service_hours_test<数字>` 库名，夹具在建库前核验实例 UUID。Person、RBAC 与外部材料和通知由用例明确替身，MySQL、Flyway、XLSX、回执、认定写入、方案、竞赛归并和学习计分投影使用真实机制。HTTP 检查对齐固定修订的积分、服务认定及学习计分新增路由，并校验提供的响应证据。
 
 ```powershell
 .\mvnw.cmd -B -ntp '-Dtest=ServiceHoursDatabaseTest,ServiceImportWorkbookTest,PointsEntryRoutingTest,UnifiedR3PolicyTest,PointsIntegrationCatalogTest,ArchitectureBoundaryTest,BoundaryGuardRulesTest' `

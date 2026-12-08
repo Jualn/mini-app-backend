@@ -26,7 +26,8 @@ public enum NotificationSubscriptionScene {
             case POST_PUBLISH, MENTOR_QUESTION_PUBLISH -> List.of(NotifyType.POST_COMMENTED);
             case COMMENT_PUBLISH, MENTOR_ANSWER_PUBLISH -> List.of(NotifyType.COMMENT_REPLIED);
             case LEARNING_SUBMIT -> List.of(NotifyType.LEARNING_TASK_REVIEW_APPROVED, NotifyType.LEARNING_TASK_REVIEW_REJECTED);
-            case POINTS_APPLY -> List.of(NotifyType.SERVICE_PROPOSAL_APPROVED, NotifyType.SERVICE_PROPOSAL_REJECTED);
+            case POINTS_APPLY -> List.of(NotifyType.SERVICE_PROPOSAL_APPROVED, NotifyType.SERVICE_PROPOSAL_REJECTED,
+                    NotifyType.COMPETITION_CLAIM_APPROVED, NotifyType.COMPETITION_CLAIM_REJECTED);
             default -> List.of();
         };
     }

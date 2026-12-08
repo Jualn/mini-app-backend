@@ -26,6 +26,8 @@ import static cn.jualn.miniapp.module.learningtask.LearningTaskProblems.unavaila
 public class UnavailableLearningTaskProviders implements LearningTaskProviders {
     @org.springframework.beans.factory.annotation.Autowired
     private LearningTaskScopePolicy scopes;
+    @org.springframework.beans.factory.annotation.Autowired
+    private cn.jualn.miniapp.module.points.service.hours.PointsLearningCredits credits;
     private final ArticleReferenceReadService articles;
     private final LearningTaskAuthorizationPolicy authorization;
     private final LearningTaskTextSafety safety;
@@ -99,6 +101,42 @@ public class UnavailableLearningTaskProviders implements LearningTaskProviders {
         scopes.finish(actor, user);
     }
 
+    public void validateCredit(long actor, Long taskId, cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target taskTarget,
+                               cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Credit credit) {
+        String organization = credits.validateSelection(credit.planId(), credit.revisionId());
+        scopes.creditUse(actor, taskTarget, organization, false);
+    }
+
+    public void validateReplacement(long actor, cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target target,
+                                    long previous, boolean publishing) {
+        scopes.replacement(actor, target, previous, publishing);
+    }
+
+    public void validateCreditManagement(long actor, cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target taskTarget,
+                                         cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Credit credit, boolean newSelection) {
+        String organization = newSelection ? credits.validateSelection(credit.planId(), credit.revisionId())
+                : credits.historicalOrganization(credit.planId(), credit.revisionId());
+        scopes.creditUse(actor, taskTarget, organization, true);
+    }
+
+    public void revokeCredit(cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Credit credit, long assignment, String reason) {
+        credits.revoke(credit.planId(), assignment, reason);
+    }
+
+    public java.util.Map<String,Object> creditEntry(cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Credit credit, long assignment) {
+        return credits.entry(credit.planId(), assignment);
+    }
+
+    public void creditFact(cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Credit credit, String person, long task,
+                           long assignment, long submission, String review, boolean eligible) {
+        credits.update(credit.planId(), credit.revisionId(), person, task, assignment, submission,
+                credit.period().from(), credit.period().through(), review, eligible);
+    }
+
+    public java.util.Map<String,Object> creditResult(cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Credit credit, long assignment) {
+        return credits.projection(credit.planId(), assignment);
+    }
+
     public void article(long actor, long articleId) {
         try {
             articles.requirePublicReference(articleId);
@@ -138,6 +176,11 @@ public class UnavailableLearningTaskProviders implements LearningTaskProviders {
     }
 
     @Override
+    public void requireIndependentCorrection(long actor, long submittedBy, String personId) {
+        requireOtherReviewer(actor, submittedBy, personId);
+        scopes.independentCorrection(actor, personId);
+    }
+
     public void requireOtherReviewer(long actor, long submittedBy, String personId) {
         LearningTaskProviders.super.requireOtherReviewer(actor, submittedBy, personId);
         if (personId != null && personId.equals(responsibilities.accountPerson(actor)))

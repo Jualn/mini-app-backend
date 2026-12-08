@@ -66,8 +66,41 @@ public interface LearningTaskProviders {
      */
     void publicationCapabilities(Requirements requirements);
 
+    default void validateReplacement(long actor, UnifiedModels.Target target, long previous, boolean publishing) {
+        throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
+    }
+
+    default void validateCreditManagement(long actor, UnifiedModels.Target taskTarget, LearningTaskBO.Credit credit, boolean newSelection) {
+        throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
+    }
+
+    default void revokeCredit(LearningTaskBO.Credit credit, long assignment, String reason) {
+        throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
+    }
+
+    default java.util.Map<String,Object> creditEntry(LearningTaskBO.Credit credit, long assignment) {
+        throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
+    }
+
+    default void validateCredit(long actor, Long taskId, UnifiedModels.Target taskTarget, LearningTaskBO.Credit credit) {
+        throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
+    }
+
+    default void creditFact(LearningTaskBO.Credit credit, String person, long task, long assignment, long submission,
+                            String review, boolean eligible) {
+        throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
+    }
+
+    default java.util.Map<String,Object> creditResult(LearningTaskBO.Credit credit, long assignment) {
+        throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
+    }
+
     default void preparePublicationCapabilities(Requirements requirements) {
         publicationCapabilities(requirements);
+    }
+
+    default void requireIndependentCorrection(long actor, long submittedBy, String personId) {
+        requireOtherReviewer(actor, submittedBy, personId);
     }
 
     default void requireOtherReviewer(long actor, long submittedBy, String personId) {

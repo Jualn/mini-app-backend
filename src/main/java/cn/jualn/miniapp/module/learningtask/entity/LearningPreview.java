@@ -21,6 +21,8 @@ public class LearningPreview {
     private Integer newAssignmentCount;
     private Integer alreadyAssignedCount;
 
+    private LocalDateTime newAssignmentDeadline;
+    private Boolean restoreUnstartedRevoked;
     private LocalDateTime createdAt;
     private LocalDateTime expiresAt;
 }

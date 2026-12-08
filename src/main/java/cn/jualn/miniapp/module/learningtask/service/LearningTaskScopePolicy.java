@@ -157,8 +157,68 @@ public class LearningTaskScopePolicy {
         Target target = taskTarget(task);
         if (authorization.currentNow(actor).managementOwner("LEARNING_TASK", LearningTaskAuthorizationPolicy.permissions(action).toArray(String[]::new)) != null)
             return;
-        if (sources(actor, review(action) ? "LEARNING_REVIEW" : "LEARNING_MANAGE", LearningTaskAuthorizationPolicy.permissions(action).toArray(String[]::new)).stream().noneMatch(s -> covers(selection(s).target(), target)))
-            throw missing();
+        boolean covered = switch (action) {
+            case ASSIGNMENT_READ -> coversTask(actor, target, "LEARNING_MANAGE", "learning-task:read")
+                    || coversTask(actor, target, "LEARNING_WINDOW_MANAGE", "learning-task:manage-window")
+                    || coversTask(actor, target, "LEARNING_CREDIT_MANAGE", "learning-task:manage-credit")
+                    || coversTask(actor, target, "LEARNING_REVIEW_CORRECT", "learning-submission:correct");
+            case REVIEW_READ -> coversTask(actor, target, "LEARNING_REVIEW", "learning-submission:read")
+                    || coversTask(actor, target, "LEARNING_REVIEW_CORRECT", "learning-submission:correct");
+            case FIRST_WINDOW -> coversTask(actor, target, "LEARNING_WINDOW_MANAGE", "learning-task:manage-window");
+            case LATE_WINDOW -> coversTask(actor, target, "LEARNING_REVIEW", "learning-submission:review")
+                    || coversTask(actor, target, "LEARNING_REVIEW_CORRECT", "learning-submission:correct");
+            case REVIEW_CORRECT -> coversTask(actor, target, "LEARNING_REVIEW_CORRECT", "learning-submission:correct");
+            case CREDIT_MANAGE -> coversTask(actor, target, "LEARNING_CREDIT_MANAGE", "learning-task:manage-credit");
+            default -> coversTask(actor, target, review(action) ? "LEARNING_REVIEW" : "LEARNING_MANAGE",
+                    LearningTaskAuthorizationPolicy.permissions(action).toArray(String[]::new));
+        };
+        if (!covered) throw missing();
+    }
+
+    private boolean coversTask(long actor, Target target, String duty, String... permissions) {
+        return authorization.currentNow(actor).managementOwner("LEARNING_TASK", permissions) != null
+                || sources(actor, duty, permissions).stream().anyMatch(s -> covers(selection(s).target(), target));
+    }
+
+    public void replacement(long actor, Target current, long previous, boolean publishing) {
+        begin(actor);
+        var source = taskTarget(previous);
+        String[] permissions = publishing ? new String[]{"learning-task:publish", "learning-task:assign"}
+                : new String[]{"learning-task:edit"};
+        Runnable verify = () -> {
+            if (authorization.currentNow(actor).managementOwner("LEARNING_TASK", permissions) != null) return;
+            if (sources(actor, "LEARNING_MANAGE", permissions).stream().noneMatch(s ->
+                    covers(selection(s).target(), current) && covers(selection(s).target(), source))) throw missing();
+        };
+        verify.run();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void beforeCommit(boolean readOnly) { verify.run(); }
+        });
+    }
+
+    public void independentCorrection(long actor, String personId) {
+        if (personId != null && persons.historicallyBound(personId, actor))
+            throw new ContractProblemException(HttpStatus.FORBIDDEN, "/problems/forbidden", "Self review is not allowed");
+    }
+
+    public void creditUse(long actor, Target target, String organization, boolean manage) {
+        begin(actor);
+        var planTarget = new Target("ORGANIZATION", null, organization);
+        requireCreditUse(actor, target, planTarget, manage);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void beforeCommit(boolean readOnly) {
+                requireCreditUse(actor, target, planTarget, manage);
+            }
+        });
+    }
+
+    private void requireCreditUse(long actor, Target target, Target planTarget, boolean manage) {
+        String permission = manage ? "learning-task:manage-credit" : "learning-task:publish";
+        String duty = manage ? "LEARNING_CREDIT_MANAGE" : "LEARNING_MANAGE";
+        if (authorization.currentNow(actor).managementOwner("LEARNING_TASK", permission) != null) return;
+        if (sources(actor, duty, permission).stream()
+                .noneMatch(source -> covers(selection(source).target(), planTarget)
+                        && covers(selection(source).target(), target))) throw missing();
     }
 
     public void creation(long actor, Target target) {
@@ -181,8 +241,11 @@ public class LearningTaskScopePolicy {
 
     public ReadScope readable(long actor, boolean review) {
         begin(actor);
-        var sources = sources(actor, review ? "LEARNING_REVIEW" : "LEARNING_MANAGE");
-        boolean owner = authorization.currentNow(actor).managementOwner("LEARNING_TASK", review ? "learning-submission:read" : "learning-task:read") != null;
+        var sources = new ArrayList<>(sources(actor, review ? "LEARNING_REVIEW" : "LEARNING_MANAGE"));
+        if (review) sources.addAll(sources(actor, "LEARNING_REVIEW_CORRECT", "learning-submission:correct"));
+        var decision = authorization.currentNow(actor);
+        boolean owner = decision.managementOwner("LEARNING_TASK", review ? "learning-submission:read" : "learning-task:read") != null
+                || review && decision.managementOwner("LEARNING_TASK", "learning-submission:correct") != null;
         var ids = tasks.selectList(null).stream().filter(t -> t.getManagementTarget() != null).filter(t -> {
             var target = storedTarget(t.getManagementTarget());
             return owner || sources.stream().anyMatch(s -> covers(selection(s).target(), target));
@@ -244,7 +307,7 @@ public class LearningTaskScopePolicy {
 
     public List<Target> selectedRecipientCeilings(long actor, long task) {
         begin(actor);
-        requireTask(actor, Action.READ, task);
+        requireTask(actor, Action.ASSIGNMENT_READ, task);
         return recipientCeilings(actor, taskTarget(task), "learning-task:read");
     }
 

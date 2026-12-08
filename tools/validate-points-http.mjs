@@ -9,7 +9,7 @@ const responseFile = process.argv.slice(2).find(value => !value.startsWith('--')
 const bundle = JSON.parse(readFileSync(option('bundle') || '../contracts/.validation/openapi.json', 'utf8'));
 const revision = JSON.parse(readFileSync('tools/contracts.lock.json', 'utf8')).sourceRevision;
 const canonical = readContractInput('api/openapi.yaml');
-const sources = ['points', 'service-hours'];
+const sources = ['points', 'service-hours', 'points-program'];
 const paths = [...canonical.matchAll(/^  "?([^"\s]+)"?:\n    \$ref: "?\.\/paths\/([^/.]+)\.yaml#/gm)]
     .filter(match => sources.includes(match[2])).map(match => match[1]);
 assert.ok(paths.length > 0, 'No service hours and points paths found in the pinned OpenAPI');
@@ -19,6 +19,8 @@ const pointsControllers = `${controllerDir}/points/controller`;
 const files = readdirSync(pointsControllers).filter(name => name.endsWith('Controller.java'))
     .map(name => `${pointsControllers}/${name}`);
 files.push(`${controllerDir}/activity/controller/ActivityRegistrationPolicyController.java`);
+for (const file of ['LearningTaskCreditController', 'LearningTaskWindowController', 'LearningTaskPointsOptionsController'])
+    files.push(`${controllerDir}/learningtask/controller/${file}.java`);
 const controllerSources = files.map(file => readFileSync(file, 'utf8')).filter(source => /@RestController\b/.test(source));
 const constants = new Map(controllerSources.flatMap(source =>
     [...source.matchAll(/static final String (\w+)\s*=\s*([^;]+);/g)].map(match => [match[1], match[2]])));

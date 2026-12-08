@@ -42,7 +42,7 @@ class AuthorizationV1MigrationTest {
         try(var session=Objects.requireNonNull(factory.getObject()).openSession()) {
             var mapper=session.getMapper(RbacMapper.class);var catalog=new RbacCatalog();
             catalog.verify(mapper.permissions(),mapper.roles(),mapper.members());
-            assertEquals(81,catalog.permissions().size());assertEquals(71,catalog.roles().size());
+            assertEquals(87,catalog.permissions().size());assertEquals(77,catalog.roles().size());
         }
     }
     @Test void emptyAndBothHistoricalCatalogStatesConvergeWithoutChangingPersonnel() throws Exception {
@@ -100,6 +100,10 @@ class AuthorizationV1MigrationTest {
         assertTrue(owner.canUseAdmin());assertEquals(1,owner.grants().size());
         assertTrue(owner.allows("article:edit","ARTICLE"));assertTrue(owner.allows("home-banner:manage","HOME"));
         assertFalse(owner.allows("comment:dispose","ARTICLE"));assertFalse(owner.allows("learning-task:revoke-participated","LEARNING_TASK"));
+        assertTrue(owner.allowsWork("POINTS_POLICY_MANAGE", "POINTS", "points:policy-manage"));
+        assertTrue(owner.allowsWork("LEARNING_CREDIT_MANAGE", "LEARNING_TASK", "learning-task:manage-credit"));
+        assertFalse(owner.allows("points:policy-manage", "LEARNING_TASK"));
+        assertFalse(owner.allows("points:service-hours-report", "POINTS"));
         assertTrue(owner.ownerCapabilities().stream().allMatch(c->root.getId().equals(c.rootAssignmentId())));
         assertFalse(store.reads.execute(tx->reader.readCurrent(202,store.mapper.now())).canUseAdmin());
         var at=store.mapper.now();var until=at.plusDays(1);String assignment=UUID.randomUUID().toString(),scopeId=UUID.randomUUID().toString(),change=UUID.randomUUID().toString();

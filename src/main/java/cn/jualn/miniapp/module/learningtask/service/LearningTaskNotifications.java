@@ -70,7 +70,7 @@ public class LearningTaskNotifications {
         LearningTask task=tasks.lock(taskId);
         if(task==null) { return; }
         for(var assignment:ledger.assignments(taskId)) {
-            reconcile(task,assignment,"FIRST_DEADLINE_REMINDER",task.getFirstDeadline(),task.getDeadlineRevision(),now);
+            reconcile(task,assignment,"FIRST_DEADLINE_REMINDER",assignment.effectiveFirstDeadline(task.getFirstDeadline()),firstRevision(task, assignment),now);
             if(assignment.getSupplementDeadline()!=null) {
                 reconcile(task,assignment,"SUPPLEMENT_DEADLINE_REMINDER",assignment.getSupplementDeadline(),0,now);
             }
@@ -106,16 +106,16 @@ public class LearningTaskNotifications {
         LearningAssignment assignment=assignments.lock(candidate.assignmentId());
         if(assignment==null || !assignment.getTaskId().equals(task.getId()) || !subject(assignment).equals(candidate.subject())
                 || !eligible(task,assignment,candidate.kind())) { return; }
-        LocalDateTime deadline="FIRST_DEADLINE_REMINDER".equals(candidate.kind())?task.getFirstDeadline():assignment.getSupplementDeadline();
+        LocalDateTime deadline="FIRST_DEADLINE_REMINDER".equals(candidate.kind())?assignment.effectiveFirstDeadline(task.getFirstDeadline()):assignment.getSupplementDeadline();
         LocalDateTime now=LocalDateTime.ofInstant(clock.instant(),ZoneId.of("Asia/Shanghai"));
         if(deadline==null || !deadline.toString().equals(candidate.deadline()) || !now.isBefore(deadline)
                 || now.isBefore(deadline.minusHours(24))
-                || "FIRST_DEADLINE_REMINDER".equals(candidate.kind()) && task.getDeadlineRevision()!=candidate.revision()) { return; }
+                || "FIRST_DEADLINE_REMINDER".equals(candidate.kind()) && firstRevision(task, assignment)!=candidate.revision()) { return; }
         try { recipients.requireEligible(List.of(candidate.userId())); }
         catch(BusinessException ineligible) { return; }
         if(context!=null) { context.requireOwnership(); }
         accept(List.of(new Notice(key(candidate),candidate.kind(),task.getId(),assignment.getId(),candidate.userId(),
-                candidate.title(),null,task.getFirstDeadline(),assignment.getSupplementDeadline(),candidate.subject(),candidate.bindingId())));
+                candidate.title(),null,assignment.effectiveFirstDeadline(task.getFirstDeadline()),assignment.getSupplementDeadline(),candidate.subject(),candidate.bindingId())));
     }
     private cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Subject subject(LearningAssignment assignment) {
         return "PERSON".equals(assignment.getSubjectType())?cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Subject.person(assignment.getPersonId()):cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Subject.account(assignment.getUserId());
@@ -129,6 +129,10 @@ public class LearningTaskNotifications {
             default -> false;
         };
     }
+    private static long firstRevision(LearningTask task, LearningAssignment assignment) {
+        return assignment.getPersonalFirstDeadline() == null ? task.getDeadlineRevision() : -assignment.getRevision();
+    }
+
     private String key(Reminder candidate) {
         return candidate.assignmentId()+":"+candidate.kind()+":"+("FIRST_DEADLINE_REMINDER".equals(candidate.kind())?candidate.revision():candidate.deadline());
     }

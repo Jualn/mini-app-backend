@@ -1,6 +1,6 @@
 # Authorization V1 授权基础
 
-正式语义由固定 Contracts 版本的 `api/catalogs/rbac-v1.json`、`duty-templates-v1.json` 及 `docs/coordination/authorization-v1-release.md` 管理。Backend 的 `tools/contracts.lock.json` 固定修订与输入摘要，`node tools/validate-authorization-v1.mjs` 校验资源投影。当前目录为 81 Permission、71 Role、80 Duty。旧整数积分任命保留历史证据，服务时长职责按新目录独立授予。
+正式语义由固定 Contracts 版本的 `api/catalogs/rbac-v1.json`、`duty-templates-v1.json` 及 `docs/coordination/authorization-v1-release.md` 管理。Backend 的 `tools/contracts.lock.json` 固定修订与输入摘要，`node tools/validate-authorization-v1.mjs` 校验资源投影。当前目录为 87 Permission、77 Role、86 Duty。旧整数积分与已退役的服务时长报表任命保留历史证据，统一积分和学习任务增量职责按正式目录独立授予。
 
 ## 四类事实与职责
 

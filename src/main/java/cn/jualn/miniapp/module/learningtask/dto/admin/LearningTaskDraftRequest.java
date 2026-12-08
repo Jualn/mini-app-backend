@@ -41,12 +41,14 @@ public final class LearningTaskDraftRequest {
     @JsonDeserialize(using = LearningTaskDraftJson.CreateDeserializer.class)
     public record Create(String title, String description, String articleId, Requirements requirements,
                          boolean reviewRequired, OffsetDateTime firstDeadline, Audience audience,
-                         UnifiedModels.Target managementTarget) {
+                         UnifiedModels.Target managementTarget, Boolean allowSupplement, cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Credit credit,
+                         String replacesTaskId, List<String> carriedAssignmentIds) {
     }
 
     @JsonDeserialize(using = LearningTaskDraftJson.EditDeserializer.class)
     public record Edit(String title, String description, boolean articlePresent, String articleId,
                        Requirements requirements, Boolean reviewRequired, OffsetDateTime firstDeadline,
-                       UnifiedModels.Target managementTarget, Audience audience) {
+                       UnifiedModels.Target managementTarget, Audience audience, Boolean allowSupplement, boolean creditPresent,
+                       cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Credit credit, List<String> carriedAssignmentIds) {
     }
 }

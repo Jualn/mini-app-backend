@@ -198,12 +198,6 @@ public class ServiceHoursController {
         return ok(service.recordHistory(user(), false, recordId));
     }
 
-    @GetMapping(MY_POINTS + "/service-summary")
-    public ResponseEntity<?> summary(@RequestParam(required = false) String from,
-                                     @RequestParam(required = false) String through) {
-        return ok(service.summary(user(), date(from, "from"), date(through, "through")));
-    }
-
     static long admin() {
         return user();
     }

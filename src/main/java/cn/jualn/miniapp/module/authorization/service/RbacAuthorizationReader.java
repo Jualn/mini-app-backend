@@ -117,7 +117,8 @@ public class RbacAuthorizationReader {
 
     private boolean retiredPointsRole(Assignment assignment, Map<String, Definition> persistedRoles) {
         return "POINTS".equals(assignment.getNamespace())
-                && Set.of("POINTS_MANAGER", "POINTS_REVIEWER", "POINTS_READER_V1").contains(assignment.getRoleCode())
+                && Set.of("POINTS_MANAGER", "POINTS_REVIEWER", "POINTS_READER_V1",
+                        "SERVICE_HOURS_REPORT_V1", "SERVICE_PERSON_HISTORY_REPORT_V1").contains(assignment.getRoleCode())
                 && catalog.role(assignment.getRoleCode()) == null && persistedRoles.containsKey(assignment.getRoleCode());
     }
 

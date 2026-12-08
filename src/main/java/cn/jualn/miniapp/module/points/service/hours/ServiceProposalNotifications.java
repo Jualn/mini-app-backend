@@ -29,21 +29,31 @@ import java.time.ZoneOffset;
 @RequiredArgsConstructor
 class ServiceProposalNotifications {
     static final String JOB = "points.service-proposal-notification";
-    record Result(String proposal, String person, Long user, String binding, String status, LocalDateTime decidedAt) {}
+    record Result(String proposal, String person, Long user, String binding, String status, LocalDateTime decidedAt, boolean competition) {}
 
     private final JobService jobs;
     private final ServiceHoursMapper store;
+    private final cn.jualn.miniapp.module.points.mapper.CompetitionMapper competitions;
     private final PersonBusinessScopes people;
     private final TransactionalAuthorization transactions;
     private final UserCurrentLoginAccess accounts;
     private final NotifyService notifications;
 
     void enqueue(String proposal, String person, String status, LocalDateTime decidedAt) {
+        enqueue(proposal, person, status, decidedAt, false);
+    }
+
+    void enqueueCompetition(String claim, String person, String status, LocalDateTime decidedAt) {
+        enqueue(claim, person, status, decidedAt, true);
+    }
+
+    private void enqueue(String proposal, String person, String status, LocalDateTime decidedAt, boolean competition) {
         var binding = people.deliveryBinding(person);
         var result = new Result(proposal, person, binding == null ? null : binding.userId(),
-                binding == null ? null : binding.bindingId(), status, decidedAt);
-        jobs.create(new JobDefinition(JOB, 1, ObservabilityContext.ensureOperationId(), proposal + ":" + status,
-                "service-proposal", proposal, result, null, 6));
+                binding == null ? null : binding.bindingId(), status, decidedAt, competition);
+        String kind = competition ? "competition-claim" : "service-proposal";
+        jobs.create(new JobDefinition(JOB, 1, ObservabilityContext.ensureOperationId(),
+                (competition ? kind + ":" : "") + proposal + ":" + status, kind, proposal, result, null, 6));
     }
 
     @Transactional
@@ -51,13 +61,13 @@ class ServiceProposalNotifications {
         transactions.begin(PersonAuthorityGate.Access.SHARED);
         context.requireOwnership();
         if (result.user() == null) {
-            store.proposalNotification(result.proposal(), "NO_BINDING");
+            mark(result, "NO_BINDING");
             return;
         }
         var binding = people.deliveryBinding(result.person());
         if (binding == null || !"ACTIVE".equals(binding.status()) || !Objects.equals(result.user(), binding.userId())
                 || !Objects.equals(result.binding(), binding.bindingId())) {
-            store.proposalNotification(result.proposal(), "BINDING_CHANGED");
+            mark(result, "BINDING_CHANGED");
             return;
         }
         try {
@@ -65,23 +75,33 @@ class ServiceProposalNotifications {
         } catch (BusinessException failure) {
             if (failure.getResultCode() != ResultCode.USER_BANNED && failure.getResultCode() != ResultCode.USER_NOT_FOUND)
                 throw new IllegalStateException("Service proposal notification recipient could not be verified", failure);
-            store.proposalNotification(result.proposal(), "ACCOUNT_UNAVAILABLE");
+            mark(result, "ACCOUNT_UNAVAILABLE");
             return;
         }
-        NotifyType type = "APPROVED".equals(result.status())
-                ? NotifyType.SERVICE_PROPOSAL_APPROVED : NotifyType.SERVICE_PROPOSAL_REJECTED;
-        String content = "请查看服务时长提议的处理结果。";
+        boolean approved = "APPROVED".equals(result.status());
+        NotifyType type = result.competition()
+                ? (approved ? NotifyType.COMPETITION_CLAIM_APPROVED : NotifyType.COMPETITION_CLAIM_REJECTED)
+                : (approved ? NotifyType.SERVICE_PROPOSAL_APPROVED : NotifyType.SERVICE_PROPOSAL_REJECTED);
+        String title = result.competition() ? "竞赛申报" : "服务时长提议";
+        String content = "请查看" + title + "的处理结果。";
+        String kind = result.competition() ? "competition-claim" : "service-proposal";
+        String subject = result.competition() ? "COMPETITION_CLAIM" : "SERVICE_PROPOSAL";
         var snapshot = new NotificationCenterBO.Snapshot(
                 new NotificationCenterBO.Presentation(type.getDesc(), content, null, null, null),
-                null, new NotificationCenterBO.Subject("SERVICE_PROPOSAL", result.proposal()), null);
+                null, new NotificationCenterBO.Subject(subject, result.proposal()), null);
         notifications.processNotificationPayload(NotifyPayload.builder().receiverId(result.user()).type(type)
-                .title(type.getDesc()).content(content).sourceKey("service-proposal:" + result.proposal() + ":" + result.status())
+                .title(type.getDesc()).content(content).sourceKey(kind + ":" + result.proposal() + ":" + result.status())
                 .snapshot(snapshot).recipientPersonId(result.person()).recipientBindingId(result.binding())
                 .contentData(new cn.jualn.miniapp.module.notify.payload.data.AuditResultNoticeData(
-                        "服务时长提议", type == NotifyType.SERVICE_PROPOSAL_APPROVED ? "已通过" : "未通过", "",
+                        title, approved ? "已通过" : "未通过", "",
                         result.decidedAt().atOffset(ZoneOffset.UTC)
                                 .atZoneSameInstant(ServiceHoursProtocol.SHANGHAI).toLocalDateTime())).build());
-        store.proposalNotification(result.proposal(), "INBOX_ACCEPTED");
+        mark(result, "INBOX_ACCEPTED");
+    }
+
+    private void mark(Result result, String status) {
+        if (result.competition()) competitions.notice(result.proposal(), status);
+        else store.proposalNotification(result.proposal(), status);
     }
 }
 

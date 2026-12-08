@@ -27,7 +27,7 @@ import java.util.UUID;
 public final class ServiceHoursProtocol {
     static final ZoneId SHANGHAI = ZoneId.of("Asia/Shanghai");
     static final String RULE = "service-hours-r1";
-    static final Set<String> CATEGORIES = Set.of("VOLUNTEERING", "DUTY_SERVICE");
+    static final Set<String> CATEGORIES = Set.of("VOLUNTEERING", "DUTY_SERVICE", "SOCIAL_PRACTICE");
 
     private ServiceHoursProtocol() {}
 
@@ -111,9 +111,15 @@ public final class ServiceHoursProtocol {
     }
 
     static List<String> ids(JsonNode node, String field) {
+        return ids(node, field, 100);
+    }
+
+    static List<String> ids(JsonNode node, String field, int max) {
+        var values = node.path(field);
+        if (!values.isArray() || values.isEmpty() || values.size() > max) throw invalid(field);
         var ids = new ArrayList<String>();
         var unique = new HashSet<String>();
-        for (var value : array(node, field)) {
+        for (var value : values) {
             if (!value.isTextual() || value.asText().isBlank() || value.asText().length() > 128
                     || !unique.add(value.asText())) throw invalid(field);
             ids.add(value.asText());
@@ -139,6 +145,15 @@ public final class ServiceHoursProtocol {
         } catch (DateTimeParseException failure) {
             throw invalid(field);
         }
+    }
+
+    static Integer recognizedMinutes(JsonNode body, String field, String category) {
+        if (!body.has(field) && "SOCIAL_PRACTICE".equals(category)) return null;
+        return minutes(body, field);
+    }
+
+    static LocalDateTime start(LocalDate date) {
+        return date.atStartOfDay(SHANGHAI).toInstant().atOffset(ZoneOffset.UTC).toLocalDateTime();
     }
 
     static LocalDate shanghaiDate(LocalDateTime utc) {

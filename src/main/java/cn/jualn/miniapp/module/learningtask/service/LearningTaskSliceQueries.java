@@ -90,7 +90,7 @@ public class LearningTaskSliceQueries {
                 default -> throw new IllegalStateException("Unknown assignment progress");
             }
             if(Boolean.TRUE.equals(a.getOnTimeFirstSubmission())) { onTime++; }
-            if(t.status()!=LearningTaskBO.Status.CANCELLED && ("NOT_STARTED".equals(a.getProgress()) && !now.isBefore(t.firstDeadline())
+            if(t.status()!=LearningTaskBO.Status.CANCELLED && ("NOT_STARTED".equals(a.getProgress()) && !now.isBefore(a.effectiveFirstDeadline(t.firstDeadline()))
                     || "REJECTED".equals(a.getProgress()) && a.getSupplementDeadline()!=null && !now.isBefore(a.getSupplementDeadline()))) { overdue++; }
         }
         return new LearningTaskSliceVO.Statistics(active,completed,notStarted,pending,rejected,overdue,onTime,mapper.submissions(task,false),

@@ -16,6 +16,9 @@ public final class LearningTaskClosure {
         for (var assignment : assignments) {
             if (!"ACTIVE".equals(assignment.getAllocationStatus())) continue;
             if ("PENDING_REVIEW".equals(assignment.getProgress())) return new Decision(false, "PENDING_REVIEW", null);
+            var first = assignment.effectiveFirstDeadline(deadline);
+            if ("NOT_STARTED".equals(assignment.getProgress()) && now.isBefore(first))
+                return new Decision(false, "BEFORE_DEADLINE", first);
             var until = assignment.getSupplementDeadline();
             if ("REJECTED".equals(assignment.getProgress()) && until != null && now.isBefore(until)
                     && (supplement == null || until.isAfter(supplement))) supplement = until;

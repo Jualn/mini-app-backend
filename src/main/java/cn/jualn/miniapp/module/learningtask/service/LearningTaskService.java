@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.learningtask.service;
 
+import cn.jualn.miniapp.module.learningtask.LearningTaskProblems;
+import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Apply;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Deadline;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Edit;
@@ -33,6 +35,26 @@ public interface LearningTaskService {
     cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.PreviewMemberPage previewMembers(long taskId, long previewId, int page, int pageSize);
 
     Result apply(long taskId, Apply command, Purpose purpose, String ifMatch, String key);
+
+    default Result previewCredit(long taskId, LearningTaskBO.CreditChange change, String key) {
+        throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
+    }
+
+    default Result applyCredit(long taskId, String previewId, String tag, String key) {
+        throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
+    }
+
+    default Result backfillCredit(long taskId, LearningTaskBO.CreditBackfill command, String key) {
+        throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
+    }
+
+    default Result correct(long taskId, long assignmentId, LearningTaskBO.ReviewCorrection command, String tag, String key) {
+        throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
+    }
+
+    default Result window(long taskId, long assignmentId, LearningTaskBO.Window command, String tag, String key) {
+        throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
+    }
 
     Result deadline(long taskId, Deadline command, String ifMatch, String key);
 

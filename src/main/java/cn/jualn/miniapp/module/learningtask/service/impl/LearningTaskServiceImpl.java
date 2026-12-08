@@ -3,6 +3,7 @@ package cn.jualn.miniapp.module.learningtask.service.impl;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
 import cn.jualn.miniapp.module.learningtask.LearningTaskEtags;
+import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Action;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Subject;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Recipient;
@@ -13,6 +14,7 @@ import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Allocation;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Apply;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Assignment;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Audience;
+import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Credit;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Deadline;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Decision;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Edit;
@@ -159,6 +161,7 @@ public class LearningTaskServiceImpl implements LearningTaskService {
                 LocalDateTime now = now();
                 validate(c, now, true);
                 providers.publicationCapabilities(c.requirements());
+                if (c.credit() != null) providers.validateCredit(actor, null, c.managementTarget(), c.credit());
                 if (c.articleId() != null) {
                     providers.article(actor, c.articleId());
                 }
@@ -168,10 +171,16 @@ public class LearningTaskServiceImpl implements LearningTaskService {
                 t.setArticleId(c.articleId());
                 t.setManagementTarget(c.managementTarget() == null ? null : write(c.managementTarget()));
                 t.setRequirements(write(c.requirements()));
+                t.setCreditSelection(c.credit() == null ? null : write(c.credit()));
+                t.setReplacesTaskId(c.replacesTaskId());
+                t.setCarriedAssignmentIds(c.carriedAssignmentIds() == null ? null : write(c.carriedAssignmentIds()));
+                if (c.replacesTaskId() != null) providers.validateReplacement(actor, c.managementTarget(), c.replacesTaskId(), false);
                 t.setAudience(c.audience() == null ? null : write(c.audience()));
                 t.setReviewRequired(c.reviewRequired());
                 t.setFirstDeadline(precision(c.firstDeadline()));
                 t.setDeadlineRevision(1L);
+                t.setConfigurationVersion(1L);
+                t.setAllowSupplement(c.allowSupplement());
                 t.setStatus(Status.DRAFT.name());
                 t.setRevision(1L);
                 t.setCreatedBy(actor);
@@ -233,6 +242,14 @@ public class LearningTaskServiceImpl implements LearningTaskService {
             if (c.articlePresent() && current.getArticleId() != null && !Objects.equals(previousArticle, current.getArticleId())) {
                 providers.article(providers.authorize(Action.EDIT, taskId, null), current.getArticleId());
             }
+            if (c.creditPresent() && c.credit() != null) {
+                if (ledger.assignments(taskId).stream().anyMatch(a -> a.getPersonId() == null))
+                    throw invalid("credit");
+                providers.validateCredit(actor, taskId, read(current.getManagementTarget(), UnifiedModels.Target.class), c.credit());
+            }
+            if (c.carriedAssignmentIds() != null && current.getReplacesTaskId() != null)
+                providers.validateReplacement(actor, read(current.getManagementTarget(), UnifiedModels.Target.class),
+                        current.getReplacesTaskId(), false);
             providers.finish(actor, false);
             LocalDateTime now = now();
             saveTask(current, now);
@@ -246,14 +263,20 @@ public class LearningTaskServiceImpl implements LearningTaskService {
         LearningTask t = task(taskId);
         providers.authorize(Action.EDIT, taskId, null);
         checkTask(tag, t);
-        boolean core = c.articlePresent() || c.requirements() != null || c.reviewRequired() != null || c.firstDeadline() != null || c.audience() != null;
+        boolean requirementsChanged = c.requirements() != null && !c.requirements().equals(read(t.getRequirements(), Requirements.class))
+                || c.reviewRequired() != null && !c.reviewRequired().equals(t.getReviewRequired())
+                || c.allowSupplement() != null && c.allowSupplement() != supplements(t)
+                || c.creditPresent() && !Objects.equals(c.credit(), credit(t));
+        boolean rulesProvided = c.requirements() != null || c.reviewRequired() != null || c.allowSupplement() != null || c.creditPresent();
+        boolean draftOnly = c.articlePresent() || c.firstDeadline() != null || c.audience() != null || c.carriedAssignmentIds() != null;
         if (!Status.DRAFT.name().equals(t.getStatus()) && !Status.PUBLISHED.name().equals(t.getStatus())) {
             throw conflict("state-conflict");
         }
-        if (Status.PUBLISHED.name().equals(t.getStatus()) && core) {
+        if (Status.PUBLISHED.name().equals(t.getStatus()) && (draftOnly
+                || requirementsChanged && ledger.hasParticipation(taskId))) {
             throw conflict("rule-frozen");
         }
-        if (!core && c.title() == null && c.description() == null) {
+        if (!draftOnly && !rulesProvided && c.title() == null && c.description() == null) {
             throw invalid("patch");
         }
         if (c.title() != null) {
@@ -271,6 +294,10 @@ public class LearningTaskServiceImpl implements LearningTaskService {
         if (c.reviewRequired() != null) {
             t.setReviewRequired(c.reviewRequired());
         }
+        if (c.allowSupplement() != null) t.setAllowSupplement(c.allowSupplement());
+        if (c.carriedAssignmentIds() != null) t.setCarriedAssignmentIds(write(c.carriedAssignmentIds()));
+        if (c.creditPresent()) t.setCreditSelection(c.credit() == null ? null : write(c.credit()));
+        if (requirementsChanged) t.setConfigurationVersion(configuration(t) + 1);
         if (c.firstDeadline() != null) {
             t.setFirstDeadline(precision(c.firstDeadline()));
         }
@@ -291,21 +318,25 @@ public class LearningTaskServiceImpl implements LearningTaskService {
         return once(actor, false, "previewLearningTaskAudience", taskId, key, c, () -> {
             checkTask(tag, t);
             LocalDateTime now = now();
-            purpose(t, c.purpose(), now);
+            var deadline = c.newAssignmentDeadline() == null ? null : precision(c.newAssignmentDeadline());
+            boolean restore = Boolean.TRUE.equals(c.restoreUnstartedRevoked());
+            purpose(t, c.purpose(), now, deadline, restore);
             audience(c.audience());
             if (c.purpose() == Purpose.PUBLISH && !Objects.equals(read(t.getAudience(), Audience.class), c.audience())) {
                 throw conflict("preview-stale");
             }
-            var members = classify(resolve(actor, taskId, c.audience()), ledger.assignments(taskId));
+            var members = classify(resolve(actor, taskId, c.audience()), ledger.assignments(taskId), restore);
             LearningPreview p = new LearningPreview();
             p.setTaskId(taskId);
             p.setActorId(actor);
             p.setTaskRevision(t.getRevision());
             p.setTaskEtag(currentTaskTag(t));
             p.setPurpose(c.purpose().name());
+            p.setNewAssignmentDeadline(deadline);
+            p.setRestoreUnstartedRevoked(restore);
             p.setAudience(write(c.audience()));
-            p.setAlreadyAssignedCount((int) members.stream().filter(m -> m.alreadyAssigned() && "AVAILABLE".equals(m.availability())).count());
-            p.setNewAssignmentCount((int) members.stream().filter(m -> !m.alreadyAssigned() && "AVAILABLE".equals(m.availability())).count());
+            p.setAlreadyAssignedCount((int) members.stream().filter(m -> m.alreadyAssigned() && m.restoringAssignmentId() == null && "AVAILABLE".equals(m.availability())).count());
+            p.setNewAssignmentCount((int) members.stream().filter(m -> !m.alreadyAssigned() && m.restoringAssignmentId() == null && "AVAILABLE".equals(m.availability())).count());
             p.setRecipients(write(members));
             p.setDependencyVersion(providers.audienceVersion(actor, taskId));
             p.setCreatedAt(now);
@@ -370,7 +401,9 @@ public class LearningTaskServiceImpl implements LearningTaskService {
         return once(actor, false, op, taskId, key, c, () -> {
             checkTask(tag, t);
             LocalDateTime now = now();
-            purpose(t, purpose, now);
+            var deadline = c.newAssignmentDeadline() == null ? null : precision(c.newAssignmentDeadline());
+            boolean restore = Boolean.TRUE.equals(c.restoreUnstartedRevoked());
+            purpose(t, purpose, now, deadline, restore);
             if (purpose == Purpose.ADD) {
                 reason(c.reason());
             }
@@ -379,6 +412,7 @@ public class LearningTaskServiceImpl implements LearningTaskService {
                 throw missing();
             }
             if (!p.getPurpose().equals(purpose.name()) || !now.isBefore(p.getExpiresAt()) ||
+                    !Objects.equals(p.getNewAssignmentDeadline(), deadline) || Boolean.TRUE.equals(p.getRestoreUnstartedRevoked()) != restore ||
                     !p.getTaskRevision().equals(t.getRevision()) || !Objects.equals(p.getTaskEtag(), currentTaskTag(t))) {
                 throw conflict("preview-stale");
             }
@@ -387,21 +421,43 @@ public class LearningTaskServiceImpl implements LearningTaskService {
                 throw conflict("preview-stale");
             }
             var members = previewMembers(p);
-            if (!Objects.equals(p.getDependencyVersion(), providers.audienceVersion(actor, taskId)) || !classify(resolve(actor, taskId, audience), ledger.assignments(taskId)).equals(members))
+            if (!Objects.equals(p.getDependencyVersion(), providers.audienceVersion(actor, taskId)) || !classify(resolve(actor, taskId, audience), ledger.assignments(taskId), restore).equals(members))
                 throw conflict("preview-stale");
             if (members.stream().anyMatch(m -> !"AVAILABLE".equals(m.availability())))
                 throw conflict("resource-unavailable");
             if (purpose == Purpose.PUBLISH && t.getArticleId() != null) {
                 providers.article(actor, t.getArticleId());
             }
-            validate(save(t), now, true);
+            var credit = credit(t);
+            if (credit != null) {
+                if (members.stream().anyMatch(member -> !"PERSON".equals(member.subject().type())))
+                    throw invalid("audience/accounts");
+                if (purpose == Purpose.PUBLISH)
+                    providers.validateCredit(actor, taskId, read(t.getManagementTarget(), UnifiedModels.Target.class), credit);
+            }
+            validate(save(t), now, purpose == Purpose.PUBLISH);
             providers.publicationCapabilities(read(t.getRequirements(), Requirements.class));
+            var carried = purpose == Purpose.PUBLISH ? eligibleCarryForward(t, actor, members) : java.util.Map.<String,LearningAssignment>of();
             List<LearningAssignment> existing = ledger.assignments(taskId);
             Set<String> assigned = new HashSet<>();
             existing.forEach(a -> assigned.add(subject(a).key()));
             List<Notice> notices = new ArrayList<>();
             int skipped = 0;
             for (var member : members) {
+                if (member.restoringAssignmentId() != null) {
+                    var restored = assignment(taskId, member.restoringAssignmentId());
+                    restored.setAllocationStatus(Allocation.ACTIVE.name());
+                    restored.setRevokedAt(null);
+                    restored.setRevokedBy(null);
+                    restored.setRevocationReason(null);
+                    restored.setPersonalFirstDeadline(deadline);
+                    saveAssignment(restored);
+                    ledger.audit(taskId, restored.getId(), actor, "restoreLearningTaskAssignment", c.reason(),
+                            "REVOKED", "ACTIVE", false, now);
+                    notices.add(notice(t, restored, "ASSIGNMENT_ADDED",
+                            restored.getId() + ":RESTORED:" + restored.getRevision(), null));
+                    continue;
+                }
                 if (assigned.contains(member.subject().key())) {
                     skipped++;
                     continue;
@@ -416,6 +472,13 @@ public class LearningTaskServiceImpl implements LearningTaskService {
                 a.setRevision(1L);
                 a.setAssignedAt(now);
                 a.setAssignedBy(actor);
+                a.setPersonalFirstDeadline(deadline);
+                var source = carried.get(member.subject().key());
+                if (source != null) {
+                    a.setCarriedForwardFromAssignmentId(source.getId());
+                    a.setProgress(Progress.COMPLETED.name());
+                    a.setCompletedAt(source.getCompletedAt());
+                }
                 assignments.insert(a);
                 notices.add(notice(t, a, purpose == Purpose.PUBLISH ? "ASSIGNED" : "ASSIGNMENT_ADDED",
                         a.getId() + ":" + (purpose == Purpose.PUBLISH ? "ASSIGNED" : "ADDED"), null));
@@ -433,6 +496,236 @@ public class LearningTaskServiceImpl implements LearningTaskService {
             providers.reconcile(taskId, now);
             Result r = result(t, null, null, null, now);
             return new Result(r.task(), null, null, null, notices.size(), skipped);
+        });
+    }
+
+    @Override
+    public Result previewCredit(long taskId, LearningTaskBO.CreditChange change, String key) {
+        long actor = providers.authorize(Action.CREDIT_MANAGE, taskId, null);
+        var task = task(taskId);
+        return once(actor, false, "previewLearningTaskCreditChange", taskId, key, change, () -> {
+            validateCreditChange(actor, task, change);
+            var assignments = ledger.assignments(taskId);
+            var expires = now().plusMinutes(5);
+            var id = java.util.UUID.randomUUID().toString();
+            ledger.saveCreditPreview(new LearningTaskLedgerMapper.CreditPreview(id, taskId, actor, task.getRevision(),
+                    assignmentFingerprint(assignments), expires, write(change)));
+            long pending = assignments.stream().filter(a -> "PENDING_REVIEW".equals(a.getProgress())).count();
+            long rejected = assignments.stream().filter(a -> "REJECTED".equals(a.getProgress())).count();
+            long credited = assignments.stream().filter(a -> "COMPLETED".equals(a.getProgress()) && credit(task) != null
+                    && "COUNTED".equals(providers.creditResult(credit(task), a.getId()).get("state"))).count();
+            return details(task, java.util.Map.of("previewId", id, "expiresAt",
+                    expires.atZone(java.time.ZoneId.of("Asia/Shanghai")).toOffsetDateTime().toString(),
+                    "pendingCount", java.math.BigInteger.valueOf(pending), "rejectedCount", java.math.BigInteger.valueOf(rejected),
+                    "creditedCount", java.math.BigInteger.valueOf(credited), "affectedCount",
+                    java.math.BigInteger.valueOf(assignments.stream().filter(a -> a.getLatestSubmissionId() != null).count())));
+        });
+    }
+
+    @Override
+    public Result applyCredit(long taskId, String previewId, String tag, String key) {
+        long actor = providers.authorize(Action.CREDIT_MANAGE, taskId, null);
+        var task = task(taskId);
+        return once(actor, false, "applyLearningTaskCreditChange", taskId, key, previewId, () -> {
+            checkTask(tag, task);
+            var preview = ledger.creditPreview(previewId);
+            var assignments = ledger.assignments(taskId);
+            var now = now();
+            if (preview == null || preview.actorUserId() != actor || preview.taskId() != taskId)
+                throw missing();
+            if (preview.taskVersion() != task.getRevision() || !now.isBefore(preview.expiresAt())
+                    || !preview.assignmentFingerprint().equals(assignmentFingerprint(assignments)))
+                throw creditConflict("计分影响已变化，请重新预览");
+            var change = read(preview.representation(), LearningTaskBO.CreditChange.class);
+            validateCreditChange(actor, task, change);
+            var old = credit(task);
+            for (var assignment : assignments) {
+                if (assignment.getLatestSubmissionId() == null) continue;
+                var submission = submissions.lock(assignment.getLatestSubmissionId());
+                providers.requireIndependentCorrection(actor, submission.getSubmittedByUserId(), assignment.getPersonId());
+                if (old != null && (change.credit() == null || !old.planId().equals(change.credit().planId())))
+                    providers.revokeCredit(old, assignment.getId(), change.reason());
+                if (change.credit() != null) writeCredit(change.credit(), task, assignment, submission, effectiveReview(assignment, submission));
+                ledger.audit(taskId, assignment.getId(), actor, "applyLearningTaskCreditChange", change.reason(),
+                        old == null ? "NOT_CONFIGURED" : old.planId(), change.credit() == null ? "NOT_CONFIGURED" : change.credit().planId(), false, now);
+            }
+            task.setCreditSelection(change.credit() == null ? null : write(change.credit()));
+            task.setConfigurationVersion(configuration(task) + 1);
+            saveTask(task, now);
+            return result(task, null, null, null, now);
+        });
+    }
+
+    @Override
+    public Result backfillCredit(long taskId, LearningTaskBO.CreditBackfill command, String key) {
+        long actor = providers.authorize(Action.CREDIT_MANAGE, taskId, null);
+        var task = task(taskId);
+        return once(actor, false, "backfillLearningTaskCredit", taskId, key, command, () -> {
+            providers.validateCreditManagement(actor, read(task.getManagementTarget(), UnifiedModels.Target.class), command.credit(), false);
+            var old = credit(task);
+            if (old != null && !old.period().equals(command.credit().period()))
+                throw creditConflict("补算期间与任务已确认的业务期间不一致");
+            var entries = new ArrayList<java.util.Map<String,Object>>();
+            var skipped = new ArrayList<java.util.Map<String,Object>>();
+            for (long assignmentId : command.assignmentIds().stream().sorted().toList()) {
+                var row = assignments.lock(assignmentId);
+                String reason = null;
+                LearningSubmission submission = null;
+                if (row == null || row.getTaskId() != taskId) reason = "OUTSIDE_SCOPE";
+                else if (row.getPersonId() == null) reason = "PERSON_REQUIRED";
+                else if (row.getLatestSubmissionId() == null
+                        || !"APPROVED".equals(effectiveReview(row, submission = submissions.lock(row.getLatestSubmissionId()))))
+                    reason = "NO_APPROVED_SUBMISSION";
+                else if (!eligibleForCredit(row)) reason = "NOT_ON_TIME";
+                else if ("COUNTED".equals(providers.creditResult(command.credit(), assignmentId).get("state"))) reason = "ALREADY_COUNTED";
+                if (reason != null) {
+                    skipped.add(java.util.Map.of("assignmentId", Long.toString(assignmentId), "reason", reason));
+                    continue;
+                }
+                providers.requireIndependentCorrection(actor, submission.getSubmittedByUserId(), row.getPersonId());
+                writeCredit(command.credit(), task, row, submission, "APPROVED");
+                entries.add(providers.creditEntry(command.credit(), assignmentId));
+                ledger.audit(taskId, assignmentId, actor, "backfillLearningTaskCredit", command.reason(), "NOT_CONFIGURED",
+                        command.credit().planId(), false, now());
+            }
+            return details(task, java.util.Map.of("entries", entries, "skipped", skipped));
+        });
+    }
+
+    private void validateCreditChange(long actor, LearningTask task, LearningTaskBO.CreditChange change) {
+        var previous = credit(task);
+        var next = change.credit();
+        if (Objects.equals(previous, next) || "DRAFT".equals(task.getStatus())
+                || "CANCELLED".equals(task.getStatus()) && next != null)
+            throw creditConflict("当前任务没有可执行的计分变更");
+        var target = read(task.getManagementTarget(), UnifiedModels.Target.class);
+        if (previous != null) providers.validateCreditManagement(actor, target, previous, false);
+        if (next != null) {
+            if (!Boolean.TRUE.equals(task.getReviewRequired()) || ledger.assignments(task.getId()).stream().anyMatch(a -> a.getPersonId() == null))
+                throw creditConflict("计分任务需要人员分配及成果审核");
+            providers.validateCreditManagement(actor, target, next, true);
+        }
+    }
+
+    private String assignmentFingerprint(List<LearningAssignment> rows) {
+        return hash(rows.stream().map(a -> a.getId() + ":" + a.getRevision()).collect(java.util.stream.Collectors.joining(";")));
+    }
+
+    private Result details(LearningTask task, java.util.Map<String,Object> values) {
+        var result = result(task, null, null, null, now());
+        return new Result(result.task(), null, null, null, 0, 0, values);
+    }
+
+    private static cn.jualn.miniapp.common.exception.ContractProblemException creditConflict(String message) {
+        return cn.jualn.miniapp.common.exception.ContractProblemException.conflict("learning-credit-config-conflict", message);
+    }
+
+    @Override
+    public Result correct(long taskId, long assignmentId, LearningTaskBO.ReviewCorrection command, String tag, String key) {
+        long actor = providers.authorize(Action.REVIEW_CORRECT, taskId, null);
+        var task = task(taskId);
+        var assignment = assignment(taskId, assignmentId);
+        var submission = submissions.lock(command.submissionId());
+        if (submission == null || !submission.getAssignmentId().equals(assignmentId) || !submission.getTaskId().equals(taskId))
+            throw missing();
+        providers.requireIndependentCorrection(actor, submission.getSubmittedByUserId(), submission.getPersonId());
+        return once(actor, false, "correctLearningTaskReview", assignmentId, key, command, () -> {
+            checkAssignment(tag, task, assignment);
+            if (!active(assignment) || !Objects.equals(assignment.getLatestSubmissionId(), submission.getId())
+                    || !Set.of("APPROVED", "REJECTED").contains(effectiveReview(assignment, submission))
+                    || "REOPEN".equals(command.decision()) && !"PUBLISHED".equals(task.getStatus()))
+                throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict(
+                        "learning-review-correction-conflict", "当前成果不能复核");
+            var now = now();
+            var effective = appendCorrection(actor, assignment, submission, command.decision(), command.reason(), now);
+            applyCorrectionProgress(task, assignment, effective, now);
+            saveAssignment(assignment);
+            updateCredit(task, assignment, submission, effective);
+            providers.reconcile(taskId, now);
+            return result(task, assignment, submission, null, now);
+        });
+    }
+
+    private String appendCorrection(long actor, LearningAssignment assignment, LearningSubmission submission,
+                                    String decision, String reason, LocalDateTime now) {
+        var evidence = new LearningTaskBO.CorrectionEvidence(java.util.UUID.randomUUID().toString(),
+                submission.getId().toString(), Long.toString(actor),
+                now.atZone(java.time.ZoneId.of("Asia/Shanghai")).toOffsetDateTime(), decision, reason);
+        String representation = write(evidence);
+        ledger.reviewCorrection(evidence.correctionId(), assignment.getId(), submission.getId(), now, representation);
+        assignment.setLatestReviewCorrection(representation);
+        return effectiveReview(assignment, submission);
+    }
+
+    private String effectiveReview(LearningAssignment assignment, LearningSubmission submission) {
+        var correction = read(assignment.getLatestReviewCorrection(), LearningTaskBO.CorrectionEvidence.class);
+        if (correction == null || !submission.getId().toString().equals(correction.submissionId()))
+            return submission.getReviewStatus();
+        return switch (correction.decision()) {
+            case "APPROVE" -> "APPROVED";
+            case "REJECT" -> "REJECTED";
+            case "REOPEN" -> "PENDING_REVIEW";
+            default -> throw new IllegalStateException("Invalid review correction");
+        };
+    }
+
+    private void applyCorrectionProgress(LearningTask task, LearningAssignment assignment, String outcome, LocalDateTime now) {
+        switch (outcome) {
+            case "APPROVED" -> {
+                assignment.setProgress("COMPLETED");
+                if (assignment.getCompletedAt() == null) assignment.setCompletedAt(now);
+            }
+            case "REJECTED" -> {
+                assignment.setProgress("REJECTED");
+                assignment.setCompletedAt(null);
+                if (supplements(task) && assignment.getSupplementDeadline() == null)
+                    assignment.setSupplementDeadline(max(assignment.effectiveFirstDeadline(task.getFirstDeadline()), now.plusHours(72)));
+            }
+            case "PENDING_REVIEW" -> {
+                assignment.setProgress("PENDING_REVIEW");
+                assignment.setCompletedAt(null);
+            }
+            default -> throw new IllegalStateException("Invalid corrected review outcome");
+        }
+    }
+
+    @Override
+    public Result window(long taskId, long assignmentId, LearningTaskBO.Window command, String tag, String key) {
+        boolean first = "FIRST_SUBMISSION".equals(command.kind());
+        Action action = first ? Action.FIRST_WINDOW : Action.LATE_WINDOW;
+        long actor = providers.authorize(action, taskId, null);
+        var task = task(taskId);
+        var assignment = assignment(taskId, assignmentId);
+        return once(actor, false, "changeLearningTaskAssignmentWindow", assignmentId, key, command, () -> {
+            checkAssignment(tag, task, assignment);
+            var now = now();
+            var endsAt = precision(LocalDateTime.ofInstant(command.endsAt().toInstant(), java.time.ZoneId.of("Asia/Shanghai")));
+            if (!active(assignment) || !"PUBLISHED".equals(task.getStatus()) || !now.isBefore(endsAt))
+                throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict("learning-window-conflict", "任务或期限不可补开");
+            var reason = command.reason();
+            String previous;
+            if (first) {
+                var old = assignment.effectiveFirstDeadline(task.getFirstDeadline());
+                if (!"NOT_STARTED".equals(assignment.getProgress()) || now.isBefore(old))
+                    throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict("learning-window-conflict", "首交期限仍开放或已有提交");
+                previous = old.toString();
+                assignment.setPersonalFirstDeadline(endsAt);
+                assignment.setFirstSubmissionWindow(write(command));
+            } else {
+                var old = assignment.getSupplementDeadline();
+                var latest = assignment.getLatestSubmissionId() == null ? null : submissions.lock(assignment.getLatestSubmissionId());
+                if (!supplements(task) || !"REJECTED".equals(assignment.getProgress()) || old == null || now.isBefore(old)
+                        || Boolean.TRUE.equals(assignment.getLateSupplementOpened()) || latest == null
+                        || latest.getReviewedAt() == null || latest.getReviewedAt().isBefore(old))
+                    throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict("learning-window-conflict", "该成果尚不符合晚审批补正条件");
+                previous = old.toString();
+                assignment.setSupplementDeadline(endsAt);
+                assignment.setLateSupplementOpened(true);
+            }
+            saveAssignment(assignment);
+            ledger.audit(taskId, assignmentId, actor, "changeLearningTaskAssignmentWindow", reason, previous, endsAt.toString(), false, now);
+            providers.reconcile(taskId, now);
+            return result(task, assignment, null, null, now);
         });
     }
 
@@ -458,7 +751,7 @@ public class LearningTaskServiceImpl implements LearningTaskService {
             saveTask(t, now);
             List<Notice> notices = new ArrayList<>();
             for (var a : ledger.assignments(taskId)) {
-                if (active(a)) {
+                if (active(a) && a.getPersonalFirstDeadline() == null) {
                     notices.add(notice(t, a, "DEADLINE_CHANGED",
                             taskId + ":DEADLINE:" + t.getDeadlineRevision() + ":" + a.getId(), old));
                 }
@@ -486,8 +779,11 @@ public class LearningTaskServiceImpl implements LearningTaskService {
             t.setCancellationReason(why);
             saveTask(t, now);
             List<Notice> notices = new ArrayList<>();
+            var credit = credit(t);
             for (var a : ledger.assignments(taskId)) {
                 if (active(a)) {
+                    if (credit != null && a.getLatestSubmissionId() != null && !"COMPLETED".equals(a.getProgress()))
+                        providers.revokeCredit(credit, a.getId(), why);
                     notices.add(notice(t, a, "CANCELLED", taskId + ":CANCELLED:" + a.getId(), null));
                 }
             }
@@ -612,6 +908,7 @@ public class LearningTaskServiceImpl implements LearningTaskService {
                     return read(stored.getResult(), Result.class);
                 }
             }
+            checkConfiguration(t, c);
             checkMaterialWrite(tag, t, a, now());
             if (manual && !Boolean.TRUE.equals(t.getReviewRequired())) throw conflict("learning-web-review-required");
             material(c, read(t.getRequirements(), Requirements.class));
@@ -632,6 +929,7 @@ public class LearningTaskServiceImpl implements LearningTaskService {
             return once(user, true, "submitLearningTask", assignmentId, key, c, () -> {
                 owner(Action.SUBMIT, taskId, a);
                 LocalDateTime now = now();
+                checkConfiguration(t, c);
                 checkMaterialWrite(tag, t, a, now);
                 if (manual && !Boolean.TRUE.equals(t.getReviewRequired())) throw conflict("learning-web-review-required");
                 Requirements r = read(t.getRequirements(), Requirements.class);
@@ -667,7 +965,7 @@ public class LearningTaskServiceImpl implements LearningTaskService {
                 }
                 if (a.getFirstSubmittedAt() == null) {
                     a.setFirstSubmittedAt(now);
-                    a.setOnTimeFirstSubmission(now.isBefore(t.getFirstDeadline()));
+                    a.setOnTimeFirstSubmission(now.isBefore(a.effectiveFirstDeadline(t.getFirstDeadline())));
                 }
                 a.setLatestSubmissionId(s.getId());
                 a.setProgress(t.getReviewRequired() ? Progress.PENDING_REVIEW.name() : Progress.COMPLETED.name());
@@ -675,6 +973,7 @@ public class LearningTaskServiceImpl implements LearningTaskService {
                     a.setCompletedAt(now);
                 }
                 saveAssignment(a);
+                updateCredit(t, a, s);
                 providers.reconcile(taskId, now);
                 return result(t, a, s, null, now);
             });
@@ -695,7 +994,7 @@ public class LearningTaskServiceImpl implements LearningTaskService {
         return once(actor, false, "reviewLearningTaskSubmission", submissionId, key, c, () -> {
             check(tag, LearningTaskEtags.reviewResource(result(t, a, s, null, now()), summaries.read(submissionBO(s))), submissionId, s.getRevision());
             if (!Status.PUBLISHED.name().equals(t.getStatus()) || !active(a) || !Objects.equals(a.getLatestSubmissionId(), submissionId) ||
-                    !Progress.PENDING_REVIEW.name().equals(a.getProgress()) || !ReviewStatus.PENDING_REVIEW.name().equals(s.getReviewStatus())) {
+                    !Progress.PENDING_REVIEW.name().equals(a.getProgress()) || !ReviewStatus.PENDING_REVIEW.name().equals(effectiveReview(a, s))) {
                 throw conflict("review-conflict");
             }
             if (c.decision() == null) {
@@ -708,6 +1007,15 @@ public class LearningTaskServiceImpl implements LearningTaskService {
             }
             LocalDateTime now = now();
             boolean approved = c.decision() == Decision.APPROVE;
+            if (!ReviewStatus.PENDING_REVIEW.name().equals(s.getReviewStatus())) {
+                var corrected = appendCorrection(actor, a, s, c.decision().name(),
+                        c.reason() == null ? "重新审核已通过" : c.reason(), now);
+                applyCorrectionProgress(t, a, corrected, now);
+                saveAssignment(a);
+                updateCredit(t, a, s, corrected);
+                providers.reconcile(taskId, now);
+                return result(t, a, s, null, now);
+            }
             s.setReviewStatus(approved ? ReviewStatus.APPROVED.name() : ReviewStatus.REJECTED.name());
             s.setReviewedAt(now);
             s.setReviewedBy(actor);
@@ -719,10 +1027,11 @@ public class LearningTaskServiceImpl implements LearningTaskService {
             a.setProgress(approved ? Progress.COMPLETED.name() : Progress.REJECTED.name());
             if (approved) {
                 a.setCompletedAt(now);
-            } else if (a.getSupplementDeadline() == null) {
-                a.setSupplementDeadline(max(t.getFirstDeadline(), now.plusHours(72)));
+            } else if (supplements(t) && a.getSupplementDeadline() == null) {
+                a.setSupplementDeadline(max(a.effectiveFirstDeadline(t.getFirstDeadline()), now.plusHours(72)));
             }
             saveAssignment(a);
+            updateCredit(t, a, s);
             ledger.audit(taskId, assignmentId, actor, "reviewLearningTaskSubmission", c.reason(), "PENDING_REVIEW", s.getReviewStatus(), false, now);
             providers.accept(List.of(notice(t, a, approved ? "REVIEW_APPROVED" : "REVIEW_REJECTED",
                     submissionId + ":" + s.getReviewStatus(), null)));
@@ -802,19 +1111,19 @@ public class LearningTaskServiceImpl implements LearningTaskService {
         return Allocation.ACTIVE.name().equals(a.getAllocationStatus());
     }
 
-    private void purpose(LearningTask t, Purpose purpose, LocalDateTime now) {
+    private void purpose(LearningTask t, Purpose purpose, LocalDateTime now, LocalDateTime deadline, boolean restore) {
         if (purpose == null) {
             throw invalid("purpose");
         }
         if (purpose == Purpose.PUBLISH) {
+            if (deadline != null || restore) throw invalid("purpose");
             if (!Status.DRAFT.name().equals(t.getStatus())) {
                 throw conflict("state-conflict");
             }
         } else {
             published(t);
-            if (!now.isBefore(t.getFirstDeadline())) {
-                throw conflict("state-conflict");
-            }
+            if (deadline != null && !now.isBefore(deadline)) throw invalid("newAssignmentDeadline");
+            if (deadline == null && !now.isBefore(t.getFirstDeadline())) throw invalid("newAssignmentDeadline");
         }
     }
 
@@ -825,10 +1134,29 @@ public class LearningTaskServiceImpl implements LearningTaskService {
         if (Progress.PENDING_REVIEW.name().equals(a.getProgress())) {
             throw conflict("pending-submission");
         }
-        LocalDateTime deadline = Progress.REJECTED.name().equals(a.getProgress()) ? a.getSupplementDeadline() : t.getFirstDeadline();
+        LocalDateTime deadline = Progress.REJECTED.name().equals(a.getProgress()) ? a.getSupplementDeadline() : a.effectiveFirstDeadline(t.getFirstDeadline());
         if (deadline == null || !now.isBefore(deadline)) {
             throw conflict("submission-not-open");
         }
+    }
+
+    private java.util.Map<String,LearningAssignment> eligibleCarryForward(LearningTask task, long actor, List<AudienceMember> members) {
+        if (task.getReplacesTaskId() == null) return java.util.Map.of();
+        var previous = task(task.getReplacesTaskId());
+        if ("DRAFT".equals(previous.getStatus())) throw conflict("resource-unavailable");
+        providers.validateReplacement(actor, read(task.getManagementTarget(), UnifiedModels.Target.class), previous.getId(), true);
+        var selected = new java.util.HashSet<>(task.getCarriedAssignmentIds() == null ? List.<Long>of() : ids(task.getCarriedAssignmentIds()));
+        var recipients = members.stream().map(m -> m.subject().key()).collect(java.util.stream.Collectors.toSet());
+        var carried = new java.util.HashMap<String,LearningAssignment>();
+        for (var source : ledger.assignments(previous.getId())) {
+            if (!selected.remove(source.getId())) continue;
+            var subject = subject(source).key();
+            if (!Progress.COMPLETED.name().equals(source.getProgress()) || source.getCompletedAt() == null || !recipients.contains(subject))
+                throw conflict("resource-unavailable");
+            carried.put(subject, source);
+        }
+        if (!selected.isEmpty()) throw conflict("resource-unavailable");
+        return carried;
     }
 
     private void validate(Save c, LocalDateTime now, boolean future) {
@@ -844,7 +1172,11 @@ public class LearningTaskServiceImpl implements LearningTaskService {
         if (c.articleId() != null && c.articleId() <= 0) {
             throw invalid("articleId");
         }
+        if (c.carriedAssignmentIds() != null && !c.carriedAssignmentIds().isEmpty() && c.replacesTaskId() == null)
+            throw invalid("carriedAssignmentIds");
         Requirements r = c.requirements();
+        if (c.credit() != null && (!c.reviewRequired() || c.audience() != null && !c.audience().accountUserIds().isEmpty()))
+            throw invalid("credit");
         if (r == null || r.minimumTextLength() < 0 || r.minimumTextLength() > 10000 || r.minimumFiles() < 0 || r.maximumFiles() > 9 ||
                 r.minimumFiles() > r.maximumFiles() || r.maximumFiles() < 0 ||
                 (!r.confirmationRequired() && r.minimumTextLength() == 0 && r.minimumFiles() == 0) ||
@@ -912,16 +1244,21 @@ public class LearningTaskServiceImpl implements LearningTaskService {
         }
     }
 
-    private List<AudienceMember> classify(List<Recipient> recipients, List<LearningAssignment> assignments) {
-        var existing = assignments.stream().map(a -> subject(a).key()).collect(java.util.stream.Collectors.toSet());
+    private List<AudienceMember> classify(List<Recipient> recipients, List<LearningAssignment> assignments, boolean restore) {
+        var existing = assignments.stream().collect(java.util.stream.Collectors.toMap(a -> subject(a).key(), a -> a));
         var all = new ArrayList<Recipient>(recipients);
         for (var assignment : assignments)
             if (recipients.stream().noneMatch(r -> r.subject().equals(subject(assignment))))
                 all.add(providers.recipient(subject(assignment)));
         return recipients.stream().map(r -> {
-            boolean assigned = existing.contains(r.subject().key());
-            boolean duplicate = !assigned && r.deliveryUserId() != null && all.stream().anyMatch(other -> !other.subject().type().equals(r.subject().type()) && r.deliveryUserId().equals(other.deliveryUserId()));
-            return new AudienceMember(r.subject(), duplicate ? "DUPLICATE_RESPONSIBILITY" : r.availability(), r.deliveryUserId(), r.bindingId(), assigned);
+            var assignment = existing.get(r.subject().key());
+            boolean assigned = assignment != null;
+            Long restoring = restore && assigned && !active(assignment)
+                    && assignment.getConfirmedAt() == null && assignment.getFirstSubmittedAt() == null
+                    && assignment.getCompletedAt() == null && assignment.getLatestSubmissionId() == null
+                    ? assignment.getId() : null;
+            boolean duplicate = (!assigned || restoring != null) && r.deliveryUserId() != null && all.stream().anyMatch(other -> !other.subject().type().equals(r.subject().type()) && r.deliveryUserId().equals(other.deliveryUserId()));
+            return new AudienceMember(r.subject(), duplicate ? "DUPLICATE_RESPONSIBILITY" : r.availability(), r.deliveryUserId(), r.bindingId(), assigned, restoring);
         }).toList();
     }
 
@@ -1021,10 +1358,24 @@ public class LearningTaskServiceImpl implements LearningTaskService {
         StrongEtag.requireStrict(tag, LearningTaskEtags.assignmentResource(current.task(), current.assignment()), assignment.getId(), assignment.getRevision());
     }
 
+    private static boolean supplements(LearningTask task) {
+        return !Boolean.FALSE.equals(task.getAllowSupplement());
+    }
+
+    private static long configuration(LearningTask task) {
+        return task.getConfigurationVersion() == null ? 1 : task.getConfigurationVersion();
+    }
+
+    private static void checkConfiguration(LearningTask task, Material material) {
+        var acknowledged = material.acknowledgedConfigurationVersion();
+        if (acknowledged == null ? configuration(task) > 1 : !acknowledged.equals(Long.toString(configuration(task))))
+            throw conflict("requirements-changed");
+    }
+
     private void checkMaterialWrite(String tag, LearningTask task, LearningAssignment assignment, LocalDateTime now) {
         // A request queued across its window must be rejected by current time, even if the display ETag changed at the boundary.
         if ("PUBLISHED".equals(task.getStatus()) && active(assignment)
-                && ("NOT_STARTED".equals(assignment.getProgress()) && !now.isBefore(task.getFirstDeadline())
+                && ("NOT_STARTED".equals(assignment.getProgress()) && !now.isBefore(assignment.effectiveFirstDeadline(task.getFirstDeadline()))
                 || "REJECTED".equals(assignment.getProgress()) && assignment.getSupplementDeadline() != null && !now.isBefore(assignment.getSupplementDeadline()))) {
             open(task, assignment, now);
         }
@@ -1047,19 +1398,52 @@ public class LearningTaskServiceImpl implements LearningTaskService {
         }
     }
 
+    private Credit credit(LearningTask task) {
+        return read(task.getCreditSelection(), Credit.class);
+    }
+
+    private void updateCredit(LearningTask task, LearningAssignment assignment, LearningSubmission submission) {
+        updateCredit(task, assignment, submission, submission.getReviewStatus());
+    }
+
+    private void updateCredit(LearningTask task, LearningAssignment assignment, LearningSubmission submission, String outcome) {
+        var credit = credit(task);
+        if (credit != null) writeCredit(credit, task, assignment, submission, outcome);
+    }
+
+    private void writeCredit(Credit credit, LearningTask task, LearningAssignment assignment, LearningSubmission submission, String outcome) {
+        providers.creditFact(credit, assignment.getPersonId(), task.getId(), assignment.getId(), submission.getId(), outcome,
+                eligibleForCredit(assignment));
+    }
+
+    private boolean eligibleForCredit(LearningAssignment assignment) {
+        return Boolean.TRUE.equals(assignment.getOnTimeFirstSubmission())
+                && (assignment.getFirstSubmissionWindow() == null || Boolean.TRUE.equals(
+                    read(assignment.getFirstSubmissionWindow(), LearningTaskBO.Window.class).creditEligible()));
+    }
+
     private Save save(LearningTask t) {
-        return new Save(t.getTitle(), t.getDescription(), t.getArticleId(), read(t.getRequirements(), Requirements.class), t.getReviewRequired(), t.getFirstDeadline(), read(t.getAudience(), Audience.class), read(t.getManagementTarget(), UnifiedModels.Target.class));
+        return new Save(t.getTitle(), t.getDescription(), t.getArticleId(), read(t.getRequirements(), Requirements.class), t.getReviewRequired(), t.getFirstDeadline(), read(t.getAudience(), Audience.class), read(t.getManagementTarget(), UnifiedModels.Target.class), supplements(t), credit(t), t.getReplacesTaskId(),
+                t.getCarriedAssignmentIds() == null ? null : ids(t.getCarriedAssignmentIds()));
     }
 
     private Notice notice(LearningTask t, LearningAssignment a, String type, String occurrence, LocalDateTime old) {
         var target = providers.recipient(subject(a));
-        return new Notice(occurrence, type, t.getId(), a.getId(), target.deliveryUserId(), t.getTitle(), old, t.getFirstDeadline(), a.getSupplementDeadline(), subject(a), target.bindingId(), target.availability());
+        return new Notice(occurrence, type, t.getId(), a.getId(), target.deliveryUserId(), t.getTitle(), old, a.effectiveFirstDeadline(t.getFirstDeadline()), a.getSupplementDeadline(), subject(a), target.bindingId(), target.availability());
+    }
+
+    private static String auditResource(String operation) {
+        return switch (operation) {
+            case "reviewLearningTaskSubmission" -> "LEARNING_SUBMISSION";
+            case "revokeLearningTaskAssignment", "changeLearningTaskAssignmentWindow", "correctLearningTaskReview" -> "LEARNING_ASSIGNMENT";
+            default -> "LEARNING_TASK";
+        };
     }
 
     private Result once(long actor, boolean user, String operation, long target, String key, Object body, Supplier<Result> work) {
         if (!user && target > 0 && !operation.toLowerCase(java.util.Locale.ROOT).contains("preview"))
             managementAudit.confirmed(actor, operation,
-                    "reviewLearningTaskSubmission".equals(operation) ? "LEARNING_SUBMISSION" : "revokeLearningTaskAssignment".equals(operation) ? "LEARNING_ASSIGNMENT" : "LEARNING_TASK", Long.toString(target));
+                    auditResource(operation), Long.toString(target));
         var request = request(actor, user, operation, target, key, body);
         ledger.claim(request);
         var stored = ledger.lockRequest(request);
@@ -1094,8 +1478,8 @@ public class LearningTaskServiceImpl implements LearningTaskService {
         }
         if (!user && !operation.toLowerCase(java.util.Locale.ROOT).contains("preview"))
             managementAudit.operation(java.util.UUID.randomUUID().toString(), actor, operation,
-                    "reviewLearningTaskSubmission".equals(operation) ? "LEARNING_SUBMISSION" : "revokeLearningTaskAssignment".equals(operation) ? "LEARNING_ASSIGNMENT" : "LEARNING_TASK",
-                    Long.toString("reviewLearningTaskSubmission".equals(operation) ? result.submission().submissionId() : "revokeLearningTaskAssignment".equals(operation) ? result.assignment().assignmentId() : result.task().taskId()),
+                    auditResource(operation),
+                    Long.toString(target > 0 ? target : result.task().taskId()),
                     cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.utcBusiness(now()));
         return result;
     }
@@ -1161,7 +1545,7 @@ public class LearningTaskServiceImpl implements LearningTaskService {
         return new Task(t.getId(), c.title(), c.description(), c.articleId(), Status.valueOf(t.getStatus()), c.requirements(),
                 c.reviewRequired(), c.firstDeadline(), t.getDeadlineRevision(), c.audience(), t.getRevision(), t.getCreatedBy(),
                 t.getCreatedAt(), t.getUpdatedAt(), t.getPublishedAt(), t.getClosedAt(), t.getCancelledAt(), t.getCancelledBy(), t.getCancellationReason(),
-                t.getArticleId() == null ? null : (visible.contains(t.getArticleId()) ? "AVAILABLE" : "UNAVAILABLE"), c.managementTarget());
+                t.getArticleId() == null ? null : (visible.contains(t.getArticleId()) ? "AVAILABLE" : "UNAVAILABLE"), c.managementTarget(), configuration(t), c.allowSupplement(), c.credit(), c.replacesTaskId(), c.carriedAssignmentIds());
     }
 
     private Assignment assignmentBO(LearningTask t, LearningAssignment a, LocalDateTime now) {
@@ -1177,14 +1561,17 @@ public class LearningTaskServiceImpl implements LearningTaskService {
             display = "PENDING_REVIEW";
         } else if (p == Progress.REJECTED && a.getSupplementDeadline() != null && now.isBefore(a.getSupplementDeadline()) && Status.PUBLISHED.name().equals(t.getStatus())) {
             display = "RESUBMISSION_REQUIRED";
-        } else if (p == Progress.NOT_STARTED && now.isBefore(t.getFirstDeadline()) && Status.PUBLISHED.name().equals(t.getStatus())) {
+        } else if (p == Progress.NOT_STARTED && now.isBefore(a.effectiveFirstDeadline(t.getFirstDeadline())) && Status.PUBLISHED.name().equals(t.getStatus())) {
             display = "NOT_STARTED";
         } else {
             display = "OVERDUE";
         }
         return new Assignment(a.getId(), a.getTaskId(), a.getUserId(), Allocation.valueOf(a.getAllocationStatus()), p, display, a.getRevision(),
                 a.getAssignedBy(), a.getAssignedAt(), a.getConfirmedAt(), a.getFirstSubmittedAt(), a.getOnTimeFirstSubmission(), a.getLatestSubmissionId(),
-                a.getSupplementDeadline(), a.getCompletedAt(), a.getRevokedAt(), a.getRevokedBy(), a.getRevocationReason(), subject(a), a.getConfirmedByUserId(), a.getConfirmedBindingId());
+                a.getSupplementDeadline(), a.getCompletedAt(), a.getRevokedAt(), a.getRevokedBy(), a.getRevocationReason(), subject(a), a.getConfirmedByUserId(), a.getConfirmedBindingId(), a.effectiveFirstDeadline(t.getFirstDeadline()),
+                credit(t) == null ? null : providers.creditResult(credit(t), a.getId()),
+                read(a.getFirstSubmissionWindow(), LearningTaskBO.Window.class),
+                read(a.getLatestReviewCorrection(), LearningTaskBO.CorrectionEvidence.class), a.getCarriedForwardFromAssignmentId());
     }
 
     private Submission submissionBO(LearningSubmission s) {
@@ -1201,7 +1588,7 @@ public class LearningTaskServiceImpl implements LearningTaskService {
         if (applicable) {
             try {
                 applicable = Objects.equals(preview.getDependencyVersion(), providers.audienceVersion(preview.getActorId(), preview.getTaskId()))
-                        && members.equals(classify(resolve(preview.getActorId(), preview.getTaskId(), read(preview.getAudience(), Audience.class)), ledger.assignments(preview.getTaskId())));
+                        && members.equals(classify(resolve(preview.getActorId(), preview.getTaskId(), read(preview.getAudience(), Audience.class)), ledger.assignments(preview.getTaskId()), Boolean.TRUE.equals(preview.getRestoreUnstartedRevoked())));
             } catch (cn.jualn.miniapp.common.exception.ContractProblemException failure) {
                 if (failure.getStatus() == org.springframework.http.HttpStatus.FORBIDDEN) throw failure;
                 if (failure.getStatus().is5xxServerError() && !"PERSON_RESOLVER".equals(failure.getMessage()))
@@ -1210,9 +1597,9 @@ public class LearningTaskServiceImpl implements LearningTaskService {
             }
         }
         if (applicable) applicable = "PUBLISH".equals(preview.getPurpose()) ? "DRAFT".equals(current.getStatus()) :
-                "PUBLISHED".equals(current.getStatus()) && now().isBefore(current.getFirstDeadline());
-        int assigned = (int) members.stream().filter(m -> m.alreadyAssigned() && "AVAILABLE".equals(m.availability())).count();
-        int fresh = (int) members.stream().filter(m -> !m.alreadyAssigned() && "AVAILABLE".equals(m.availability())).count();
+                "PUBLISHED".equals(current.getStatus()) && now().isBefore(preview.getNewAssignmentDeadline() == null ? current.getFirstDeadline() : preview.getNewAssignmentDeadline());
+        int assigned = (int) members.stream().filter(m -> m.alreadyAssigned() && m.restoringAssignmentId() == null && "AVAILABLE".equals(m.availability())).count();
+        int fresh = (int) members.stream().filter(m -> !m.alreadyAssigned() && m.restoringAssignmentId() == null && "AVAILABLE".equals(m.availability())).count();
         return new Preview(preview.getId(), preview.getTaskId(), Purpose.valueOf(preview.getPurpose()), members, fresh, assigned, preview.getCreatedAt(), preview.getExpiresAt(), blocked, applicable);
     }
 }

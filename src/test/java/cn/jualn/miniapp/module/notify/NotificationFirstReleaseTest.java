@@ -83,11 +83,11 @@ class NotificationFirstReleaseTest {
         p.getDefinitions().put(type.name(),d);p.getBindings().put(type.name(),b);
     }
     @Test void capabilitiesExcludeRetiredPointsAndKeepUnconfiguredTypesHonest()throws Exception{
-        assertEquals(31,NotificationCategory.types().size());
+        assertEquals(33,NotificationCategory.types().size());
         var identities=mock(UserNotificationIdentityService.class);when(identities.identity(2L)).thenReturn(new UserNotificationIdentityService.Identity(true,true));
         var values=new NotificationCapabilityQueries(identities,channels(configuration())).getCapabilities().items();
-        assertEquals(93,values.size());assertEquals(93,values.stream().map(i->i.notificationType()+":"+i.channel()).distinct().count());
-        assertEquals(31,values.stream().filter(i->i.channel().equals("IN_APP")&&i.available()).count());
+        assertEquals(99,values.size());assertEquals(99,values.stream().map(i->i.notificationType()+":"+i.channel()).distinct().count());
+        assertEquals(33,values.stream().filter(i->i.channel().equals("IN_APP")&&i.available()).count());
         assertTrue(values.stream().filter(i->i.channel().equals("WECHAT_OFFICIAL_ACCOUNT")).allMatch(i->!i.available()&&i.permission().equals("UNKNOWN")&&i.unavailableReasons().contains("CHANNEL_DISABLED")));
         var comment=values.stream().filter(i->i.notificationType().equals("POST_COMMENTED")&&i.channel().equals("WECHAT_MINI_PROGRAM")).findFirst().orElseThrow();
         assertTrue(comment.available());assertEquals("PROVIDER_VERIFIED_AT_SEND",comment.permission());
@@ -104,7 +104,7 @@ class NotificationFirstReleaseTest {
             var snapshot=new WxNotificationTemplateRenderer().renderTemplate(r.environment(),template,Map.of("notificationId","71","noticeSummary","安全摘要"));
             assertEquals("安全摘要",snapshot.data().get("thing1"));assertEquals("/pages/message/message?notificationId=71",snapshot.pagePath());
         }
-        assertEquals(31,new NotificationCatalogQueries(channels(p)).options(null).items().size());
+        assertEquals(33,new NotificationCatalogQueries(channels(p)).options(null).items().size());
     }
     @Test void directoryUsesRealNativeTitleAndDeduplicatesWithinCategoryFilter()throws Exception{
         var p=configuration();add(p,NotifyType.SYSTEM,"synthetic-shared","状态更新");add(p,NotifyType.AUDIT_RESULT,"synthetic-shared","状态更新");
@@ -133,11 +133,11 @@ class NotificationFirstReleaseTest {
         var p=configuration();var first=registry(p).revision();
         var other=new WxProperties(null,new WxProperties.Ma("different-app","other-secret",null,null));
         assertNotEquals(first,new WxNotificationTemplateRegistry(p,other).revision());
-        var status=new NotificationCatalogQueries(channels(p)).status();assertEquals(93,status.items().size());
+        var status=new NotificationCatalogQueries(channels(p)).status();assertEquals(99,status.items().size());
         var text=json.writeValueAsString(status);assertFalse(text.contains("synthetic-secret"));assertFalse(text.contains("fixture-ma"));assertFalse(text.contains("fields"));
     }
     @Test void pointsAndAuditCannotMapPrivateNotesOrMaterial(){
-        for(var type:List.of("SERVICE_PROPOSAL_APPROVED","SERVICE_PROPOSAL_REJECTED","AUDIT_RESULT","POST_REPORT_RESOLVED")){
+        for(var type:List.of("SERVICE_PROPOSAL_APPROVED","SERVICE_PROPOSAL_REJECTED","COMPETITION_CLAIM_APPROVED","COMPETITION_CLAIM_REJECTED","AUDIT_RESULT","POST_REPORT_RESOLVED")){
             for(var field:List.of("content","auditReason","originalContent","signatureUrl","reviewReason","recipientBindingId"))assertFalse(WxNoticeFieldCatalog.allows(type,field),type+":"+field);
             assertTrue(WxNoticeFieldCatalog.allows(type,"noticeSummary"));
         }

@@ -55,16 +55,23 @@ final class ServiceHoursWorkbook {
             for (var entry : snapshot.entrySet()) {
                 values(metadata.createRow(index++), entry.getKey(), entry.getValue());
             }
-            var sheet = book.createSheet("Service points");
-            values(sheet.createRow(0), "personId", "displayName", "volunteeringMinutes", "volunteeringCount",
-                    "volunteeringPoints", "dutyMinutes", "dutyCount", "dutyPoints", "totalPoints");
+            var sheet = book.createSheet("Points");
+            values(sheet.createRow(0), "personId", "displayName", "totalPoints", "project", "points", "count", "minutes");
             index = 1;
             for (var row : rows) {
-                var metrics = (Map<?,?>) row.get("metrics");
-                values(sheet.createRow(index++), row.get("personId"), row.get("displayName"),
-                        metrics.get("volunteeringMinutes"), metrics.get("volunteeringCount"),
-                        metrics.get("volunteeringPoints"), metrics.get("dutyMinutes"), metrics.get("dutyCount"),
-                        metrics.get("dutyPoints"), metrics.get("totalPoints"));
+                var projects = (List<?>) row.get("projects");
+                if (projects.isEmpty()) {
+                    values(sheet.createRow(index++), row.get("personId"), row.get("displayName"), row.get("totalPoints"));
+                }
+                for (var value : projects) {
+                    var project = (Map<?,?>) value;
+                    if (index == 1048576) {
+                        sheet = book.createSheet();
+                        index = 0;
+                    }
+                    values(sheet.createRow(index++), row.get("personId"), row.get("displayName"), row.get("totalPoints"),
+                            project.get("project"), project.get("points"), project.get("count"), project.get("minutes"));
+                }
             }
         });
     }

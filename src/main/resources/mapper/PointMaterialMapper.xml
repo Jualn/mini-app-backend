@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.jualn.miniapp.module.media.mapper.PointMaterialMapper">
- <sql id="columns">file_id,upload_id,file_index,owner_user_id,file_name,kind,content_type,size_bytes,source_key,retained_key,state,upload_expires_at,created_at,unbound_expires_at,application_id,cleanup_after,proposal_id,proposal_binding_id</sql>
+ <sql id="columns">file_id,upload_id,file_index,owner_user_id,file_name,kind,content_type,size_bytes,source_key,retained_key,state,upload_expires_at,created_at,unbound_expires_at,application_id,cleanup_after,proposal_id,proposal_binding_id,competition_claim_id</sql>
  <insert id="insertFile">INSERT INTO media_point_file(<include refid="columns"/>) VALUES(#{fileId},#{uploadId},#{fileIndex},#{ownerUserId},#{fileName},#{kind},#{contentType},#{sizeBytes},#{sourceKey},#{retainedKey},#{state},#{uploadExpiresAt},#{createdAt},#{unboundExpiresAt},#{applicationId},#{cleanupAfter},#{proposalId},#{proposalBindingId})</insert>
  <update id="fileExpiry">UPDATE media_point_file SET upload_expires_at=#{expires},cleanup_after=TIMESTAMPADD(HOUR,24,#{expires}) WHERE upload_id=#{id} AND state='UPLOADING'</update>
  <select id="file" resultType="cn.jualn.miniapp.module.media.entity.PointMaterialRow">SELECT <include refid="columns"/> FROM media_point_file WHERE file_id=#{id} FOR UPDATE</select>

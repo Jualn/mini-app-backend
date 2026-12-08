@@ -132,18 +132,6 @@
         ORDER BY s.occurred_from DESC, r.id DESC
         <if test="limit != null">LIMIT #{limit} OFFSET #{offset}</if>
     </select>
-    <select id="reportRecords" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Recognition">
-        <include refid="recordSelect"/>
-        WHERE r.state = 'EFFECTIVE' AND s.occurred_through &gt;= #{from} AND s.occurred_from &lt;= #{through}
-        <choose>
-            <when test="people.isEmpty()">AND 1 = 0</when>
-            <otherwise>
-                AND r.person_id IN
-                <foreach collection="people" item="person" open="(" separator="," close=")">#{person}</foreach>
-            </otherwise>
-        </choose>
-        <if test="organization != null">AND i.organization_id = #{organization}</if>
-    </select>
     <select id="hasRelatedFact" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM service_participant p
           JOIN service_session s ON s.id = p.session_id JOIN service_item i ON i.id = s.item_id
@@ -155,7 +143,22 @@
     </select>
     <insert id="recognize">
         INSERT INTO service_record(id, session_id, person_id, source, state, minutes, rule_version, recognized_at)
-        VALUES (#{id}, #{row.sessionId}, #{row.personId}, #{source}, 'EFFECTIVE', #{minutes}, #{rule}, #{now})
+        VALUES (#{id}, #{row.sessionId}, #{row.personId}, #{source}, 'EFFECTIVE', #{minutes,jdbcType=INTEGER}, #{rule}, #{now})
+    </insert>
+    <insert id="bindPointsRevisions">
+        INSERT INTO points_service_entry (id, plan_id, revision_id, record_id)
+        SELECT UUID(), plan.id, revision.id, r.id
+        FROM service_record r
+        JOIN service_session s ON s.id = r.session_id
+        JOIN service_item i ON i.id = s.item_id
+        JOIN points_plan plan ON plan.organization_id = i.organization_id AND plan.status = 'ACTIVE'
+        JOIN points_plan_revision revision ON revision.plan_id = plan.id
+          AND revision.effective_from = (
+              SELECT MAX(candidate.effective_from) FROM points_plan_revision candidate
+              WHERE candidate.plan_id = plan.id AND candidate.effective_from &lt;= s.occurred_from
+          )
+        WHERE r.id = #{recordId}
+          AND JSON_CONTAINS(revision.policy, JSON_OBJECT('project', i.category), '$.rules')
     </insert>
     <update id="changeRecord">
         UPDATE service_record SET state = #{state}, minutes = #{minutes,jdbcType=INTEGER}, version = version + 1
@@ -173,18 +176,18 @@
     </select>
 
     <insert id="insertReport">
-        INSERT INTO service_report(id, organization_id, record_basis, specification, generated_by)
+        INSERT INTO points_report(id, organization_id, record_basis, specification, generated_by)
         VALUES (#{id}, #{organization}, #{basis}, #{metadata}, #{actor})
     </insert>
     <insert id="insertReportRows">
-        INSERT INTO service_report_row(report_id, report_position, representation) VALUES
+        INSERT INTO points_report_row(report_id, report_position, representation) VALUES
         <foreach collection="rows" item="row" separator=",">(#{id}, #{row.position}, #{row.representation})</foreach>
     </insert>
     <select id="report" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Report">
-        SELECT organization_id, record_basis, specification FROM service_report WHERE id = #{id}
+        SELECT organization_id, record_basis, specification FROM points_report WHERE id = #{id} AND JSON_CONTAINS_PATH(specification, 'one', '$.criteria.planId')
     </select>
     <select id="reportRows" resultType="java.lang.String">
-        SELECT representation FROM service_report_row WHERE report_id = #{report}
+        SELECT representation FROM points_report_row WHERE report_id = #{report}
         <if test="offset != null">AND report_position &gt; #{offset}</if>
         ORDER BY report_position
         <if test="limit != null">LIMIT #{limit}</if>

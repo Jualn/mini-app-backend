@@ -87,6 +87,14 @@ class LearningTaskDatabaseTest {
         var fixture=new JdbcTemplate(data);
         fixture.update("INSERT INTO user_profile(id,openid) VALUES(9,'legacy-learning-sentinel-user') ON DUPLICATE KEY UPDATE id=id");
         fixture.update("INSERT INTO post(user_id,title,content) SELECT 9,'legacy-learning-fixture','preserve-before-v38' WHERE NOT EXISTS(SELECT 1 FROM post WHERE title='legacy-learning-fixture')");
+        var preAuthorization=org.flywaydb.core.Flyway.configure().dataSource(data).target("101").load();
+        if (Integer.parseInt(preAuthorization.info().current().getVersion().getVersion()) < 102) {
+            preAuthorization.migrate();
+            fixture.update("INSERT INTO rbac_authorization_authority SELECT id,'ASSIGNMENT',UUID(),UTC_TIMESTAMP(6) "
+                    + "FROM user_profile WHERE id=9 ON DUPLICATE KEY UPDATE source='ASSIGNMENT'");
+            fixture.update("INSERT INTO rbac_user_role_assignment(id,user_id,role_code,namespace,scope_type,granted_at,version,grant_change_id) "
+                    + "VALUES(UUID(),9,'ROOT','AUTHORIZATION','GLOBAL',UTC_TIMESTAMP(6),UUID(),UUID())");
+        }
         var flyway=org.flywaydb.core.Flyway.configure().dataSource(data).load();flyway.migrate();flyway.validate();
     }
     AnnotationConfigApplicationContext context;
@@ -249,6 +257,42 @@ class LearningTaskDatabaseTest {
     ContractProblemException problem(int status,Runnable action) {
         var e=assertThrows(ContractProblemException.class,action::run); assertEquals(status,e.getStatus().value()); return e;
     }
+    @Test void editedRequirementsRequireAcknowledgementUntilFirstFormalSubmission() {
+        var original = ready(rules(false, 1, false), true);
+        long task = original.task().taskId();
+        long assignment = original.assignment().assignmentId();
+        var change = new Edit(null, null, false, null, rules(false, 3, false), null, null, null);
+        var updated = service.edit(task, change, taskTag(original));
+        assertEquals(2L, updated.task().configurationVersion());
+        assertEquals("/problems/learning-task-requirements-changed", problem(409, () ->
+                service.submit(task, assignment, new Material("三字以上", List.of(), null, "1"), assignmentTag(original), key())).getType());
+        var current = service.mine(task, assignment);
+        service.submit(task, assignment, new Material("三字以上", List.of(), null, "2"), assignmentTag(current), key());
+        assertEquals("/problems/learning-task-rule-frozen", problem(409, () ->
+                service.edit(task, new Edit(null, null, false, null, rules(false, 4, false), null, null, null), taskTag(updated))).getType());
+    }
+
+    @Test void reopenedWindowAndReviewCorrectionPreserveOriginalDecision() {
+        var initial = ready(rules(false, 1, false), true);
+        long task = initial.task().taskId();
+        long assignment = initial.assignment().assignmentId();
+        at(initial.task().firstDeadline().plusHours(1));
+        var closedWindow = service.mine(task, assignment);
+        var ends = initial.task().firstDeadline().plusDays(1).atOffset(java.time.ZoneOffset.ofHours(8));
+        var reopened = service.window(task, assignment,
+                new cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Window("FIRST_SUBMISSION", ends, false, "补开期限"),
+                assignmentTag(closedWindow), key());
+        assertEquals(ends.toLocalDateTime(), reopened.assignment().effectiveFirstDeadline());
+        assertEquals(false, reopened.assignment().firstSubmissionWindow().creditEligible());
+        var original = review(material(reopened, "个人补交材料"), Decision.APPROVE);
+        var corrected = service.correct(task, assignment,
+                new cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.ReviewCorrection(original.submission().submissionId(),
+                        "REJECT", "复核后发现成果不符合要求"), assignmentTag(original), key());
+        assertEquals(Progress.REJECTED, corrected.assignment().progress());
+        assertEquals(ReviewStatus.APPROVED, corrected.submission().reviewStatus());
+        assertEquals("REJECT", corrected.assignment().latestReviewCorrection().decision());
+    }
+
     @Test void confirmationHasNoSubmissionAndCompletionSurvivesDeniedRevocationAndCancellation() {
         var r=ready(rules(true,0,true),false);
         var done=service.confirm(r.task().taskId(),r.assignment().assignmentId(),assignmentTag(r),key());

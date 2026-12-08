@@ -59,7 +59,7 @@ public class LearningTaskSubmissionController {
     public ResponseEntity<LearningTaskSliceVO.Submission> submit(@PathVariable String assignmentId, @RequestBody LearningTaskSubmissionRequest.Material body,
                                                                  @RequestHeader(value = "If-Match", required = false) String tag, @RequestHeader(value = "Idempotency-Key", required = false) String key) {
         long assignment = ids.taskId(assignmentId), task = own.ownTask(assignment);
-        var result = tasks.submit(task, assignment, new LearningTaskBO.Material(body.text(), body.fileIds().stream().map(ids::taskId).toList(), body.confirmed()), tag, key);
+        var result = tasks.submit(task, assignment, new LearningTaskBO.Material(body.text(), body.fileIds().stream().map(ids::taskId).toList(), body.confirmed(), body.acknowledgedConfigurationVersion()), tag, key);
         return ResponseEntity.created(URI.create("/v1/users/me/learning-task-assignments/" + assignment + "/submissions/" + result.submission().submissionId()))
                 .cacheControl(CacheControl.noStore()).eTag(LearningTaskEtags.submission(result.submission())).body(converter.submission(result.submission()));
     }

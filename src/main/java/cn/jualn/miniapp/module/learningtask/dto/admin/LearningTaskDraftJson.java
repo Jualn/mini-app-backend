@@ -26,7 +26,7 @@ import static cn.jualn.miniapp.module.learningtask.LearningTaskProblems.invalid;
  */
 public final class LearningTaskDraftJson {
     private static final Set<String> FIELDS = Set.of("title", "description", "articleId", "requirements",
-            "reviewRequired", "firstDeadline", "audience");
+            "reviewRequired", "firstDeadline", "audience", "allowSupplement", "credit", "carriedAssignmentIds");
 
     private LearningTaskDraftJson() {
     }
@@ -35,12 +35,13 @@ public final class LearningTaskDraftJson {
         @Override
         public Create deserialize(JsonParser parser, DeserializationContext context) throws IOException {
             JsonNode root = parser.getCodec().readTree(parser);
-            object(root, "", Set.of("title", "description", "articleId", "requirements", "reviewRequired", "firstDeadline", "audience", "managementTarget"));
+            object(root, "", Set.of("title", "description", "articleId", "requirements", "reviewRequired", "firstDeadline", "audience", "managementTarget", "allowSupplement", "credit", "replacesTaskId", "carriedAssignmentIds"));
             return new Create(text(root.get("title"), "title", 1, 120, true),
                     text(root.get("description"), "description", 0, 10000, false),
                     root.has("articleId") ? id(root.get("articleId"), "articleId") : null,
                     requirements(root.get("requirements")), bool(root.get("reviewRequired"), "reviewRequired"),
-                    time(root.get("firstDeadline")), root.has("audience") ? audience(root.get("audience")) : null, managementTarget(root.get("managementTarget")));
+                    time(root.get("firstDeadline")), root.has("audience") ? audience(root.get("audience")) : null, managementTarget(root.get("managementTarget")), optionalSupplement(root), root.has("credit") ? credit(root.get("credit")) : null,
+                    root.has("replacesTaskId") ? id(root.get("replacesTaskId"), "replacesTaskId") : null, carried(root));
         }
     }
 
@@ -60,8 +61,32 @@ public final class LearningTaskDraftJson {
                     root.has("reviewRequired") ? bool(root.get("reviewRequired"), "reviewRequired") : null,
                     root.has("firstDeadline") ? time(root.get("firstDeadline")) : null,
                     root.has("managementTarget") ? managementTarget(root.get("managementTarget")) : null,
-                    root.has("audience") ? audience(root.get("audience")) : null);
+                    root.has("audience") ? audience(root.get("audience")) : null, optionalSupplement(root), root.has("credit"), root.hasNonNull("credit") ? credit(root.get("credit")) : null, carried(root));
         }
+    }
+
+    private static List<String> carried(JsonNode root) {
+        return root.has("carriedAssignmentIds") ? strings(root.get("carriedAssignmentIds"), "carriedAssignmentIds", 1, 1000, 128) : null;
+    }
+
+    public static cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Credit credit(JsonNode node) {
+        object(node, "credit", Set.of("planId", "revisionId", "period"));
+        var period = node.path("period");
+        object(period, "credit/period", Set.of("from", "through"));
+        try {
+            var from = java.time.LocalDate.parse(text(period.get("from"), "credit/period/from", 10, 10, true));
+            var through = java.time.LocalDate.parse(text(period.get("through"), "credit/period/through", 10, 10, true));
+            if (from.getYear() < 1000 || through.getYear() > 9999 || through.isBefore(from)) throw invalid("credit/period");
+            return new cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Credit(
+                    id(node.get("planId"), "credit/planId"), id(node.get("revisionId"), "credit/revisionId"),
+                    new cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.CreditPeriod(from, through));
+        } catch (DateTimeParseException failure) {
+            throw invalid("credit/period");
+        }
+    }
+
+    private static Boolean optionalSupplement(JsonNode root) {
+        return root.has("allowSupplement") ? bool(root.get("allowSupplement"), "allowSupplement") : null;
     }
 
     private static UnifiedModels.Target managementTarget(JsonNode n) {

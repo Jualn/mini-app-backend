@@ -66,6 +66,8 @@ public class LearningTaskSliceController {
             action = LearningTaskBO.Action.REVOKE;
         } else if (path.endsWith("/assignments") && "POST".equals(request.getMethod())) {
             action = LearningTaskBO.Action.ADD;
+        } else if (path.matches(".*/assignments/[^/]+")) {
+            action = LearningTaskBO.Action.ASSIGNMENT_READ;
         } else {
             action = LearningTaskBO.Action.READ;
         }
@@ -75,7 +77,7 @@ public class LearningTaskSliceController {
     @PostMapping("/v1/admin/learning-tasks/{taskId}/audience-previews")
     public ResponseEntity<LearningTaskSliceVO.Preview> preview(@PathVariable String taskId, @RequestBody LearningTaskSliceRequest.Preview request,
                                                                @RequestHeader(value = "If-Match", required = false) String tag, @RequestHeader(value = "Idempotency-Key", required = false) String key) {
-        var result = tasks.preview(drafts.taskId(taskId), new LearningTaskBO.PreviewRequest(request.purpose(), drafts.audience(request.audience())), tag, key).preview();
+        var result = tasks.preview(drafts.taskId(taskId), new LearningTaskBO.PreviewRequest(request.purpose(), drafts.audience(request.audience()), drafts.local(request.newAssignmentDeadline()), request.restoreUnstartedRevoked()), tag, key).preview();
         return ResponseEntity.created(URI.create("/v1/admin/learning-tasks/" + taskId + "/audience-previews/" + result.previewId()))
                 .cacheControl(CacheControl.noStore()).eTag(LearningTaskEtags.preview(result)).body(converter.preview(result));
     }
@@ -83,7 +85,7 @@ public class LearningTaskSliceController {
     @PostMapping("/v1/admin/learning-tasks/{taskId}:publish")
     public ResponseEntity<LearningTaskAdminVO.Detail> publish(@PathVariable String taskId, @RequestBody LearningTaskSliceRequest.Apply request,
                                                               @RequestHeader(value = "If-Match", required = false) String tag, @RequestHeader(value = "Idempotency-Key", required = false) String key) {
-        var result = tasks.apply(drafts.taskId(taskId), new LearningTaskBO.Apply(drafts.taskId(request.previewId()), request.reason()), LearningTaskBO.Purpose.PUBLISH, tag, key).task();
+        var result = tasks.apply(drafts.taskId(taskId), new LearningTaskBO.Apply(drafts.taskId(request.previewId()), request.reason(), drafts.local(request.newAssignmentDeadline()), request.restoreUnstartedRevoked()), LearningTaskBO.Purpose.PUBLISH, tag, key).task();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).eTag(LearningTaskEtags.task(result)).body(drafts.detail(result));
     }
 
@@ -156,7 +158,7 @@ public class LearningTaskSliceController {
     @PostMapping("/v1/admin/learning-tasks/{taskId}/assignments")
     public ResponseEntity<LearningTaskAdminVO.Detail> add(@PathVariable String taskId, @RequestBody LearningTaskSliceRequest.Apply request,
                                                           @RequestHeader(value = "If-Match", required = false) String tag, @RequestHeader(value = "Idempotency-Key", required = false) String key) {
-        return taskResponse(tasks.apply(drafts.taskId(taskId), new LearningTaskBO.Apply(drafts.taskId(request.previewId()), request.reason()), LearningTaskBO.Purpose.ADD, tag, key));
+        return taskResponse(tasks.apply(drafts.taskId(taskId), new LearningTaskBO.Apply(drafts.taskId(request.previewId()), request.reason(), drafts.local(request.newAssignmentDeadline()), request.restoreUnstartedRevoked()), LearningTaskBO.Purpose.ADD, tag, key));
     }
 
     @PostMapping("/v1/admin/learning-tasks/{taskId}:adjust-deadline")

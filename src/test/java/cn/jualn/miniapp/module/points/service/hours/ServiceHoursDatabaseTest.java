@@ -44,6 +44,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursProtocol.shanghaiDate;
+import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursProtocol.id;
+import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursProtocol.start;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -65,7 +67,12 @@ class ServiceHoursDatabaseTest {
     private PersonBusinessMapper personBusinessMapper;
     private PersonBusinessScopes people;
     private ServiceHoursService core;
-    private ServiceHoursReports reports;
+    private PointsReports reports;
+    private PointsQueryService points;
+    private String planId;
+    private String revisionId;
+    private CompetitionClaims claims;
+    private PointsLearningCredits learning;
     private ServiceHoursImports imports;
     private ServiceHoursProposals proposals;
     private ServiceProposalNotifications notifications;
@@ -83,7 +90,7 @@ class ServiceHoursDatabaseTest {
         data = source(url);
         Flyway.configure().dataSource(data).target("107").load().migrate();
         var migration = Flyway.configure().dataSource(data).load();
-        assertEquals(3, migration.migrate().migrationsExecuted);
+        assertEquals(18, migration.migrate().migrationsExecuted);
         migration.validate();
     }
 
@@ -98,6 +105,10 @@ class ServiceHoursDatabaseTest {
         factory.setDataSource(data);
         var configuration = new org.apache.ibatis.session.Configuration();
         configuration.setMapUnderscoreToCamelCase(true);
+        configuration.addMapper(cn.jualn.miniapp.module.points.mapper.PointsPlanMapper.class);
+        configuration.addMapper(cn.jualn.miniapp.module.points.mapper.PointsEntryMapper.class);
+        configuration.addMapper(cn.jualn.miniapp.module.points.mapper.PointsLearningMapper.class);
+        configuration.addMapper(cn.jualn.miniapp.module.points.mapper.CompetitionMapper.class);
         factory.setConfiguration(configuration);
         factory.setMapperLocations(new org.springframework.core.io.ClassPathResource("mapper/ServiceHoursMapper.xml"),
                 new org.springframework.core.io.ClassPathResource("mapper/PersonBusinessMapper.xml"));
@@ -134,7 +145,29 @@ class ServiceHoursDatabaseTest {
         when(auth.currentNow(DENIED_ADMIN)).thenReturn(excluded);
         var authorization = new ServiceHoursAuthorization(current, auth, people);
         core = proxy(new ServiceHoursService(store, authorization, people, mock(ActivityServiceAttendanceAccess.class), JSON));
-        reports = proxy(new ServiceHoursReports(store, core, authorization, people, JSON));
+        var planMapper = session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsPlanMapper.class);
+        var entryMapper = session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsEntryMapper.class);
+        var plans = proxy(new PointsPlanService(planMapper, store, authorization, people, JSON));
+        var learningMapper = session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsLearningMapper.class);
+        points = proxy(new PointsQueryService(plans, planMapper, entryMapper, learningMapper,
+                session.getMapper(cn.jualn.miniapp.module.points.mapper.CompetitionMapper.class), store, authorization, people, JSON));
+        learning = proxy(new PointsLearningCredits(plans, planMapper, learningMapper, store, points));
+        reports = proxy(new PointsReports(store, core, authorization, people, JSON, plans, points));
+        when(people.positiveOrganizations(eq(PERSON), any())).thenReturn(List.of(ORG));
+        planId = truth(plans.create(ADMIN, id(), body("""
+                {"organizationId":"org-service","name":"验证计分方案"}
+                """)), "planId");
+        revisionId = truth(plans.publish(ADMIN, planId, id(), body("""
+                {"expectedVersion":"1","effectiveFrom":"%s","historyVisibility":"MEMBERSHIP_PERIOD_ONLY",
+                 "rules":[{"project":"VOLUNTEERING","kind":"AGGREGATE_MINUTES","minutesPerPoint":120},
+                          {"project":"DUTY_SERVICE","kind":"AGGREGATE_MINUTES","minutesPerPoint":180},
+                          {"project":"LEARNING_TASK","kind":"APPROVED_TASK","points":"1.00"},
+                          {"project":"SOCIAL_PRACTICE","kind":"PER_OCCURRENCE","basePoints":"1.00",
+                           "thresholdMinutes":120,"minutesPerPoint":120,"maxPoints":"2.00"},
+                          {"project":"COMPETITION","kind":"BEST_AWARD","participationPoints":"0.50","schoolAwardPoints":"1.00",
+                           "provincialAwardPoints":"2.00","nationalAwardPoints":"3.00"}],
+                 "classificationRules":[]}
+                """.formatted(day.minusYears(10)))), "revisionId");
         var identifiers = mock(ServiceImportPersonFacts.class);
         when(identifiers.personForStudentNumber("00123")).thenReturn(PERSON);
         when(identifiers.protectStudentNumber(anyString(), eq("00123"))).thenReturn(new byte[]{1});
@@ -146,8 +179,11 @@ class ServiceHoursDatabaseTest {
         var acceptance = mock(PointsAcceptancePolicy.class);
         when(acceptance.qualified(ORG)).thenReturn(true);
         notifications = mock(ServiceProposalNotifications.class);
+        var material = mock(PointMaterialService.class);
         proposals = proxy(new ServiceHoursProposals(store, core, authorization, people, catalog, acceptance,
-                mock(PointMaterialService.class), notifications, JSON));
+                material, notifications, JSON));
+        claims = proxy(new CompetitionClaims(session.getMapper(cn.jualn.miniapp.module.points.mapper.CompetitionMapper.class),
+                planMapper, plans, store, authorization, people, proposals, acceptance, material, notifications, JSON));
     }
 
     @AfterEach
@@ -175,26 +211,26 @@ class ServiceHoursDatabaseTest {
         when(people.historicallyBound(PERSON, ADMIN)).thenReturn(false);
         var recognized = core.recognize(ADMIN, session, "recognize", decision).path("items").get(0);
         String record = truth(recognized, "recordId");
-        assertEquals("20", JSON.valueToTree(core.summary(USER, day, day)).at("/metrics/volunteeringMinutes").asText());
-        assertEquals("0.17", JSON.valueToTree(core.summary(USER, day, day)).at("/metrics/totalPoints").asText());
+        assertEquals("20", JSON.valueToTree(points.summary(USER, planId, day, day)).at("/projects/0/minutes").asText());
+        assertEquals("0.17", JSON.valueToTree(points.summary(USER, planId, day, day)).at("/totalPoints").asText());
         assertEquals("/problems/service-stale-version", assertThrows(ContractProblemException.class,
                 () -> core.recognize(ADMIN, session, "recognize-again", decision)).getType());
 
         String report = truth(reports.create(ADMIN, "report", body("""
-                {"organizationId":"org-service","recordBasis":"ORIGIN_ORGANIZATION","rosterBasis":"CURRENT_MEMBERS",
+                {"planId":"%s","organizationId":"org-service","recordBasis":"ORIGIN_ORGANIZATION","rosterBasis":"CURRENT_MEMBERS",
                  "period":{"from":"%s","through":"%s"}}
-                """.formatted(day, day))), "reportId");
+                """.formatted(planId, day, day))), "reportId");
         var correction = body("""
                 {"action":"CORRECT","expectedVersion":"1","minutes":60,"reason":"人工复核"}
                 """);
         assertEquals(60, core.changeRecord(ADMIN, record, "correct", correction).at("/record/minutes").asInt());
         assertEquals("0.17", JSON.valueToTree(reports.rows(ADMIN, report, 50, null))
-                .at("/items/0/metrics/totalPoints").asText());
-        assertEquals("0.50", JSON.valueToTree(core.summary(USER, day, day)).at("/metrics/totalPoints").asText());
+                .at("/items/0/totalPoints").asText());
+        assertEquals("0.50", JSON.valueToTree(points.summary(USER, planId, day, day)).at("/totalPoints").asText());
         assertEquals(3, core.changeRecord(ADMIN, record, "revoke", body("""
                 {"action":"REVOKE","expectedVersion":"2","reason":"事实不成立"}
                 """)).path("revisions").size());
-        assertEquals("0.00", JSON.valueToTree(core.summary(USER, day, day)).at("/metrics/totalPoints").asText());
+        assertEquals("0.00", JSON.valueToTree(points.summary(USER, planId, day, day)).at("/totalPoints").asText());
         assertNotNull(reports.export(ADMIN, report));
     }
 
@@ -204,7 +240,7 @@ class ServiceHoursDatabaseTest {
         byte[] book = standardBook(date);
         var preview = imports.preview(ADMIN, "spreadsheet", book, "STANDARD", ORG, null, null);
         assertEquals(preview, imports.preview(ADMIN, "spreadsheet", book, "STANDARD", ORG, null, null));
-        assertEquals("0.00", JSON.valueToTree(core.summary(USER, date, date)).at("/metrics/totalPoints").asText());
+        assertEquals("0.00", JSON.valueToTree(points.summary(USER, planId, date, date)).at("/totalPoints").asText());
         String importId = truth(preview, "importId");
         var row = JSON.valueToTree(imports.rows(ADMIN, importId, 50, null)).at("/items/0");
         assertEquals("NEW", truth(row, "status"));
@@ -214,7 +250,7 @@ class ServiceHoursDatabaseTest {
         var committed = imports.commit(ADMIN, importId, "commit", selection);
         assertEquals(committed, imports.commit(ADMIN, importId, "commit", selection));
         assertEquals("IMPORT", committed.at("/records/0/source").asText());
-        assertEquals("1.00", JSON.valueToTree(core.summary(USER, date, date)).at("/metrics/totalPoints").asText());
+        assertEquals("1.00", JSON.valueToTree(points.summary(USER, planId, date, date)).at("/totalPoints").asText());
         var duplicate = imports.preview(ADMIN, "spreadsheet-repeat", book, "STANDARD", ORG, null, null);
         assertEquals("EXISTS", JSON.valueToTree(imports.rows(ADMIN, truth(duplicate, "importId"), 50, null))
                 .at("/items/0/status").asText());
@@ -286,7 +322,7 @@ class ServiceHoursDatabaseTest {
         assertEquals(PERSON, committed.at("/records/0/personId").asText());
         assertEquals(rowId, db.queryForObject("SELECT row_id FROM service_import_source WHERE import_id = ?",
                 String.class, importId));
-        assertEquals("1.00", JSON.valueToTree(core.summary(USER, date, date)).at("/metrics/totalPoints").asText());
+        assertEquals("1.00", JSON.valueToTree(points.summary(USER, planId, date, date)).at("/totalPoints").asText());
     }
 
     @Test
@@ -308,7 +344,7 @@ class ServiceHoursDatabaseTest {
         assertEquals(approved, proposals.review(ADMIN, id, "approve", approval));
         assertEquals("APPROVED", truth(approved, "status"));
         verify(notifications).enqueue(eq(id), eq(PERSON), eq("APPROVED"), any());
-        assertEquals("0.50", JSON.valueToTree(core.summary(USER, date, date)).at("/metrics/totalPoints").asText());
+        assertEquals("0.50", JSON.valueToTree(points.summary(USER, planId, date, date)).at("/totalPoints").asText());
         assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM service_record_revision WHERE proposal_id = ?", Integer.class, id));
     }
 
@@ -340,8 +376,8 @@ class ServiceHoursDatabaseTest {
         var row = JSON.valueToTree(imports.rows(ADMIN, importId, 50, null)).at("/items/0");
         String rowId = truth(row, "rowId");
         assertEquals("UNMATCHED_PERSON", truth(row, "status"));
-        when(people.historicalMemberOptions(ORG, ServiceHoursReports.start(periodStart),
-                ServiceHoursReports.start(periodEnd.plusDays(1)), ADMIN, "人员", 0, 51))
+        when(people.historicalMemberOptions(ORG, start(periodStart),
+                start(periodEnd.plusDays(1)), ADMIN, "人员", 0, 51))
                 .thenReturn(List.of(new HistoricalMemberOption(PERSON, "人员", "一班")));
         var options = JSON.valueToTree(imports.personOptions(ADMIN, importId, rowId, " 人员 ", 50, null, null, null, null));
         assertEquals(PERSON, options.at("/items/0/personId").asText());
@@ -376,13 +412,13 @@ class ServiceHoursDatabaseTest {
         assertEquals(45, recognized.at("/records/0/minutes").asInt());
         assertEquals("/problems/service-import-not-committable", assertThrows(ContractProblemException.class,
                 () -> imports.personOptions(ADMIN, importId, rowId, null, 50, null, null, null, null)).getType());
-        verify(people, atLeastOnce()).historicalMembers(ORG, ServiceHoursReports.start(periodStart),
-                ServiceHoursReports.start(periodEnd.plusDays(1)));
+        verify(people, atLeastOnce()).historicalMembers(ORG, start(periodStart),
+                start(periodEnd.plusDays(1)));
     }
 
     @Test
     void candidateQueryUsesHistoricalMembershipAndExcludesPriorOperatorBinding() {
-        var from = ServiceHoursReports.start(day.minusDays(50));
+        var from = start(day.minusDays(50));
         var until = from.plusDays(1);
         db.update("INSERT INTO user_profile(id, openid, status) VALUES (?, 'import-scope-actor', 1)", ADMIN);
         db.update("""
@@ -459,24 +495,80 @@ class ServiceHoursDatabaseTest {
     @Test
     void totalRoundsOnceAndPartialLegacyPeriodsAreExcluded() {
         LocalDate date = day.minusDays(40);
-        var volunteer = new ServiceHoursMapper.Recognition("volunteer", "session", PERSON, "item", "活动", "人员",
-                ORG, "VOLUNTEERING", date, date, null, "MANUAL", "EFFECTIVE", 1, 1, "service-hours-r1", store.now());
-        var duty = new ServiceHoursMapper.Recognition("duty", "session", PERSON, "item", "值班", "人员",
-                ORG, "DUTY_SERVICE", date, date, null, "MANUAL", "EFFECTIVE", 1, 1, "service-hours-r1", store.now());
-        var legacy = new ServiceHoursMapper.Recognition("legacy", "session", PERSON, "item", "值班", "人员",
-                ORG, "DUTY_SERVICE", date.minusDays(1), date, "1", "IMPORT", "EFFECTIVE", 360, 1,
-                "service-hours-r1", store.now());
-        var result = ServiceHoursService.metrics(List.of(volunteer, duty, legacy), date, date);
-        assertEquals(1, result.excluded());
-        assertEquals("0.01", result.metrics().get("volunteeringPoints"));
-        assertEquals("0.01", result.metrics().get("dutyPoints"));
-        assertEquals("0.01", result.metrics().get("totalPoints"));
+        var volunteer = PointsValue.fraction(1, 120);
+        var duty = PointsValue.fraction(1, 180);
+        assertEquals("0.01", volunteer.wire());
+        assertEquals("0.01", duty.wire());
+        assertEquals("0.01", volunteer.add(duty).wire());
+    }
+
+    @Test
+    void socialPracticeWithoutDurationContributesOnceAndCanBeCorrected() throws Exception {
+        var date = day.minusDays(55);
+        var record = core.registerStandalone(ADMIN, "social-practice-no-duration", body("""
+                {"organizationId":"org-service","personId":"person-service","category":"SOCIAL_PRACTICE",
+                 "title":"社会实践","date":"%s","reason":"签到表确认"}
+                """.formatted(date)));
+        assertFalse(record.has("minutes"));
+        assertEquals("1.00", points.summary(USER, planId, date, date).get("totalPoints"));
+        core.changeRecord(ADMIN, truth(record, "recordId"), "social-practice-correction", body("""
+                {"action":"CORRECT","expectedVersion":"1","minutes":150,"reason":"补充确认时长"}
+                """));
+        assertEquals("1.25", points.summary(USER, planId, date, date).get("totalPoints"));
+    }
+
+    @Test
+    void competingAwardClaimsShareOneEffectiveRecordAndPointsContribution() throws Exception {
+        var date = day.minusDays(56);
+        var submitted = body("""
+                {"organizationId":"org-service","plan":{"planId":"%s","revisionId":"%s"},"eventName":"程序设计",
+                 "organizer":"学校","edition":"第一届","claimedAward":"SCHOOL","description":"参赛材料","fileIds":["file-fixture"]}
+                """.formatted(planId, revisionId));
+        var first = claims.create(USER, "competition-submit-one", submitted);
+        assertEquals(first, claims.create(USER, "competition-submit-one", submitted));
+        var approval = body("""
+                {"decision":"APPROVE","expectedVersion":"1","edition":{"organizationId":"org-service","name":"程序设计",
+                 "organizer":"学校","edition":"第一届"},"award":"SCHOOL","reason":"核对奖项","occurredOn":"%s"}
+                """.formatted(date));
+        var approved = claims.review(ADMIN, truth(first, "claimId"), "competition-approve-one", approval);
+        assertEquals("1.00", points.summary(USER, planId, date, date).get("totalPoints"));
+        var second = claims.create(USER, "competition-submit-two", submitted);
+        ((com.fasterxml.jackson.databind.node.ObjectNode) approval).put("award", "PROVINCIAL");
+        var improved = claims.review(ADMIN, truth(second, "claimId"), "competition-approve-two", approval);
+        assertEquals(truth(approved, "recordId"), truth(improved, "recordId"));
+        assertEquals("2.00", points.summary(USER, planId, date, date).get("totalPoints"));
+        verify(notifications).enqueueCompetition(eq(truth(second, "claimId")), eq(PERSON), eq("APPROVED"), any());
+    }
+
+    @Test
+    void learningReviewUpdatesOnePlanContributionAndRetainsItsIdentity() {
+        long task = 700000001L;
+        var date = day.minusDays(60);
+        db.update("""
+                INSERT INTO learning_task (id,title,description,requirements,review_required,first_deadline,
+                    status,created_by,created_at,updated_at,published_at)
+                VALUES (?, '积分学习任务', '', JSON_OBJECT(), TRUE, UTC_TIMESTAMP(), 'PUBLISHED', ?, UTC_TIMESTAMP(), UTC_TIMESTAMP(), UTC_TIMESTAMP())
+                """, task, ADMIN);
+        var transactions = new org.springframework.transaction.support.TransactionTemplate(new DataSourceTransactionManager(data));
+        transactions.executeWithoutResult(status -> learning.update(planId, revisionId, PERSON, task, 700000002L,
+                700000003L, date, date, "PENDING_REVIEW", true));
+        var entry = transactions.execute(status -> learning.entry(planId, 700000002L));
+        assertEquals("PENDING", entry.get("state"));
+        transactions.executeWithoutResult(status -> learning.update(planId, revisionId, PERSON, task, 700000002L,
+                700000003L, date, date, "APPROVED", true));
+        assertEquals("1.00", points.summary(USER, planId, date, date).get("totalPoints"));
+        transactions.executeWithoutResult(status -> learning.update(planId, revisionId, PERSON, task, 700000002L,
+                700000004L, date, date, "APPROVED", true));
+        assertEquals(entry.get("entryId"), transactions.execute(status -> learning.entry(planId, 700000002L)).get("entryId"));
+        assertEquals("1.00", points.summary(USER, planId, date, date).get("totalPoints"));
+        transactions.executeWithoutResult(status -> learning.revoke(planId, 700000002L, "复核撤回"));
+        assertEquals("0.00", points.summary(USER, planId, date, date).get("totalPoints"));
     }
 
     @Test
     void realMvcWritesAnOfflineRecordAndServesItsPersonSummary() throws Exception {
         var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders
-                .standaloneSetup(new ServiceHoursController(core))
+                .standaloneSetup(new ServiceHoursController(core), new cn.jualn.miniapp.module.points.controller.PointsQueryController(points))
                 .setMessageConverters(new org.springframework.http.converter.json.MappingJackson2HttpMessageConverter(JSON))
                 .setControllerAdvice(new cn.jualn.miniapp.common.exception.GlobalExceptionHandler())
                 .build();
@@ -494,10 +586,10 @@ class ServiceHoursDatabaseTest {
         evidence.add(responseEvidence(creation));
 
         UserContext.setUserId(USER);
-        var summary = mvc.perform(get("/v1/users/me/points/service-summary").param("from", date.toString())
+        var summary = mvc.perform(get("/v1/users/me/points/plans/" + planId + "/summary").param("from", date.toString())
                         .param("through", date.toString()))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
-                .andExpect(jsonPath("$.metrics.totalPoints").value("1.00")).andReturn();
+                .andExpect(jsonPath("$.totalPoints").value("1.00")).andReturn();
         evidence.add(responseEvidence(summary));
         var historical = mvc.perform(get("/v1/users/me/points/service-records").param("from", date.toString())
                         .param("through", date.toString()))

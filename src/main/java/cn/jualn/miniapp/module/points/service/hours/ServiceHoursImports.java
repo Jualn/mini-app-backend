@@ -156,8 +156,8 @@ public class ServiceHoursImports {
         String term = keyword == null || keyword.isBlank() ? null : keyword.strip();
         var page = page("service-import-person-options", actor, limit, cursor, importId, rowId, term);
         Period span = period(row);
-        return page.result(people.historicalMemberOptions(batch.organization(), ServiceHoursReports.start(span.from()),
-                        ServiceHoursReports.start(span.through().plusDays(1)), actor, term, page.offset(), page.fetch())
+        return page.result(people.historicalMemberOptions(batch.organization(), start(span.from()),
+                        start(span.through().plusDays(1)), actor, term, page.offset(), page.fetch())
                 .stream().map(option -> wire("personId", option.personId(), "displayName", option.displayName(),
                         "majorClass", option.majorClass())).toList());
     }
@@ -379,7 +379,7 @@ public class ServiceHoursImports {
 
     private Set<String> members(String organization, Period period, Map<Period,Set<String>> cached) {
         return cached.computeIfAbsent(period, span -> new HashSet<>(people.historicalMembers(organization,
-                ServiceHoursReports.start(span.from()), ServiceHoursReports.start(span.through().plusDays(1)))));
+                start(span.from()), start(span.through().plusDays(1)))));
     }
 
     private static List<String> selected(JsonNode body) {

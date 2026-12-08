@@ -1,6 +1,6 @@
 {
-  "catalogVersion": "authorization-duty-v1-r3",
-  "rbacCatalogVersion": "authorization-v1-r3",
+  "catalogVersion": "authorization-duty-v1-r4",
+  "rbacCatalogVersion": "authorization-v1-r4",
   "businessConfirmation": "docs/coordination/person-identity-org-auth-unified-v1.md",
   "description": "正式日常职责，按业务目标与来源独立授权；无环境发布或开发进度状态。",
   "templates": [
@@ -1413,8 +1413,8 @@
       "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
-      "dutyCode": "SERVICE_HOURS_REPORT",
-      "roleCode": "SERVICE_HOURS_REPORT_V1",
+      "dutyCode": "POINTS_HOURS_REPORT",
+      "roleCode": "POINTS_HOURS_REPORT_V1",
       "namespace": "POINTS",
       "targetTypes": [
         "ORGANIZATION",
@@ -1422,25 +1422,131 @@
       ],
       "scopeActions": [
         "READ_SERVICE_RECORD",
-        "REPORT_ORIGIN_SERVICE_HOURS"
+        "REPORT_ORIGIN_POINTS"
       ],
       "permissionCodes": [
-        "points:service-hours-report"
+        "points:report"
       ],
       "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {
-      "dutyCode": "SERVICE_PERSON_HISTORY_REPORT",
-      "roleCode": "SERVICE_PERSON_HISTORY_REPORT_V1",
+      "dutyCode": "POINTS_PERSON_HISTORY_REPORT",
+      "roleCode": "POINTS_PERSON_HISTORY_REPORT_V1",
       "namespace": "POINTS",
       "targetTypes": [
         "PLATFORM"
       ],
       "scopeActions": [
-        "REPORT_COMPLETE_PERSON_SERVICE_HOURS"
+        "REPORT_COMPLETE_PERSON_POINTS"
       ],
       "permissionCodes": [
-        "points:service-person-history-report"
+        "points:person-history-report"
+      ],
+      "delegationPolicy": "BOUNDED_AUTHORITY"
+    },
+    {
+      "dutyCode": "POINTS_POLICY_MANAGE",
+      "roleCode": "POINTS_POLICY_MANAGE_V1",
+      "namespace": "POINTS",
+      "targetTypes": [
+        "ORGANIZATION",
+        "PLATFORM"
+      ],
+      "scopeActions": [
+        "READ_POINTS_POLICY",
+        "MANAGE_POINTS_POLICY"
+      ],
+      "permissionCodes": [
+        "points:policy-manage"
+      ],
+      "delegationPolicy": "BOUNDED_AUTHORITY"
+    },
+    {
+      "dutyCode": "POINTS_CLASSIFICATION_REVIEW",
+      "roleCode": "POINTS_CLASSIFICATION_REVIEW_V1",
+      "namespace": "POINTS",
+      "targetTypes": [
+        "ORGANIZATION",
+        "PLATFORM"
+      ],
+      "scopeActions": [
+        "READ_POINTS_CLASSIFICATION",
+        "DECIDE_POINTS_CLASSIFICATION"
+      ],
+      "permissionCodes": [
+        "points:classify"
+      ],
+      "delegationPolicy": "BOUNDED_AUTHORITY"
+    },
+    {
+      "dutyCode": "POINTS_COMPETITION_REVIEW",
+      "roleCode": "POINTS_COMPETITION_REVIEW_V1",
+      "namespace": "POINTS",
+      "targetTypes": [
+        "ORGANIZATION",
+        "PLATFORM"
+      ],
+      "scopeActions": [
+        "READ_COMPETITION_CLAIM",
+        "REVIEW_COMPETITION_CLAIM",
+        "CORRECT_COMPETITION_RECORD",
+        "READ_COMPETITION_EVIDENCE"
+      ],
+      "permissionCodes": [
+        "points:competition-review"
+      ],
+      "delegationPolicy": "BOUNDED_AUTHORITY"
+    },
+    {
+      "dutyCode": "LEARNING_WINDOW_MANAGE",
+      "roleCode": "LEARNING_WINDOW_MANAGE_V1",
+      "namespace": "LEARNING_TASK",
+      "targetTypes": [
+        "ORGANIZATION",
+        "PLATFORM"
+      ],
+      "scopeActions": [
+        "READ_LEARNING_WINDOW",
+        "MANAGE_LEARNING_WINDOW"
+      ],
+      "permissionCodes": [
+        "learning-task:manage-window"
+      ],
+      "delegationPolicy": "BOUNDED_AUTHORITY"
+    },
+    {
+      "dutyCode": "LEARNING_REVIEW_CORRECT",
+      "roleCode": "LEARNING_REVIEW_CORRECT_V1",
+      "namespace": "LEARNING_TASK",
+      "targetTypes": [
+        "ORGANIZATION",
+        "PLATFORM"
+      ],
+      "scopeActions": [
+        "READ_LEARNING_REVIEW",
+        "CORRECT_LEARNING_REVIEW",
+        "READ_LEARNING_MATERIAL"
+      ],
+      "permissionCodes": [
+        "learning-submission:correct"
+      ],
+      "delegationPolicy": "BOUNDED_AUTHORITY"
+    },
+    {
+      "dutyCode": "LEARNING_CREDIT_MANAGE",
+      "roleCode": "LEARNING_CREDIT_MANAGE_V1",
+      "namespace": "LEARNING_TASK",
+      "targetTypes": [
+        "ORGANIZATION",
+        "PLATFORM"
+      ],
+      "scopeActions": [
+        "READ_LEARNING_CREDIT",
+        "CORRECT_LEARNING_CREDIT",
+        "BACKFILL_LEARNING_CREDIT"
+      ],
+      "permissionCodes": [
+        "learning-task:manage-credit"
       ],
       "delegationPolicy": "BOUNDED_AUTHORITY"
     }

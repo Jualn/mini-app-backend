@@ -67,10 +67,11 @@ public class UnifiedDutyCatalog {
         return t;
     }
 
-    boolean retiredIntegerPointsDuty(String code) {
+    boolean retiredPointsDuty(String code) {
         return code != null && Set.of("POINTS_APPLICATION_READ", "POINTS_CORRECTION", "POINTS_GRANT_CORRECT",
                 "POINTS_GRANT_REVOKE", "POINTS_LEDGER_READ", "POINTS_PERSON_LEDGER", "POINTS_REVIEW",
-                "POINTS_STATS_ACCEPTING", "POINTS_STATS_CURRENT").contains(code) && !supported(code);
+                "POINTS_STATS_ACCEPTING", "POINTS_STATS_CURRENT", "SERVICE_HOURS_REPORT",
+                "SERVICE_PERSON_HISTORY_REPORT").contains(code) && !supported(code);
     }
 
     public boolean ready(String code, List<RbacModels.Definition> ps, List<RbacModels.Definition> rs) {

@@ -28,8 +28,11 @@ class ServiceHoursAuthorization {
         SERVICE_RECORD_CORRECT("points:service-record-correct"),
         SERVICE_PROPOSAL_REVIEW("points:service-proposal-review"),
         SERVICE_RECORD_IMPORT("points:service-record-import"),
-        SERVICE_HOURS_REPORT("points:service-hours-report"),
-        SERVICE_PERSON_HISTORY_REPORT("points:service-person-history-report");
+        POINTS_HOURS_REPORT("points:report"),
+        POINTS_PERSON_HISTORY_REPORT("points:person-history-report"),
+        POINTS_POLICY_MANAGE("points:policy-manage"),
+        POINTS_CLASSIFICATION_REVIEW("points:classify"),
+        POINTS_COMPETITION_REVIEW("points:competition-review");
 
         final String permission;
         Duty(String permission) { this.permission = permission; }
@@ -84,7 +87,7 @@ class ServiceHoursAuthorization {
             var target = grant.businessTarget();
             if (target == null || !"ORGANIZATION".equals(target.type())) continue;
             for (var duty : duties) {
-                if (duty != Duty.SERVICE_PERSON_HISTORY_REPORT && duty.name().equals(grant.dutyCode())
+                if (duty != Duty.POINTS_PERSON_HISTORY_REPORT && duty.name().equals(grant.dutyCode())
                         && grant.allows(duty.permission, "POINTS")) organizations.add(target.organizationId());
             }
         }

@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "authorization-v1-r3",
+  "catalogVersion": "authorization-v1-r4",
   "description": "正式授权版本；当前目录即合法已实现能力，环境没有独立启用状态。真实人员授权与业务条件另行核验。",
   "namespaces": [
     "AUTHORIZATION",
@@ -668,18 +668,66 @@
       "assignmentPolicy": "DUTY"
     },
     {
-      "code": "points:service-hours-report",
-      "description": "查询及导出原认定组织时长",
+      "code": "points:report",
+      "description": "查询及导出原归属组织积分",
       "namespaces": [
         "POINTS"
       ],
       "assignmentPolicy": "DUTY"
     },
     {
-      "code": "points:service-person-history-report",
-      "description": "统计指定人员的完整服务时长",
+      "code": "points:person-history-report",
+      "description": "统计指定人员方案范围内的历史积分",
       "namespaces": [
         "POINTS"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "points:policy-manage",
+      "description": "维护计分方案和版本",
+      "namespaces": [
+        "POINTS"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "points:classify",
+      "description": "复核同一事实的计分归类",
+      "namespaces": [
+        "POINTS"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "points:competition-review",
+      "description": "审核及更正竞赛记录",
+      "namespaces": [
+        "POINTS"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "learning-task:manage-window",
+      "description": "补开个人首交期限",
+      "namespaces": [
+        "LEARNING_TASK"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "learning-submission:correct",
+      "description": "复核已办结学习成果",
+      "namespaces": [
+        "LEARNING_TASK"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "learning-task:manage-credit",
+      "description": "更正及补算任务积分",
+      "namespaces": [
+        "LEARNING_TASK"
       ],
       "assignmentPolicy": "DUTY"
     }
@@ -1537,24 +1585,90 @@
       "assignmentPolicy": "DUTY"
     },
     {
-      "code": "SERVICE_HOURS_REPORT_V1",
-      "name": "查询及导出原认定组织时长",
+      "code": "POINTS_HOURS_REPORT_V1",
+      "name": "查询及导出原归属组织积分",
       "namespaces": [
         "POINTS"
       ],
       "permissionCodes": [
-        "points:service-hours-report"
+        "points:report"
       ],
       "assignmentPolicy": "DUTY"
     },
     {
-      "code": "SERVICE_PERSON_HISTORY_REPORT_V1",
-      "name": "统计指定人员的完整服务时长",
+      "code": "POINTS_PERSON_HISTORY_REPORT_V1",
+      "name": "统计指定人员方案范围内的历史积分",
       "namespaces": [
         "POINTS"
       ],
       "permissionCodes": [
-        "points:service-person-history-report"
+        "points:person-history-report"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "POINTS_POLICY_MANAGE_V1",
+      "name": "维护计分方案和版本",
+      "namespaces": [
+        "POINTS"
+      ],
+      "permissionCodes": [
+        "points:policy-manage"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "POINTS_CLASSIFICATION_REVIEW_V1",
+      "name": "复核同一事实的计分归类",
+      "namespaces": [
+        "POINTS"
+      ],
+      "permissionCodes": [
+        "points:classify"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "POINTS_COMPETITION_REVIEW_V1",
+      "name": "审核及更正竞赛记录",
+      "namespaces": [
+        "POINTS"
+      ],
+      "permissionCodes": [
+        "points:competition-review"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "LEARNING_WINDOW_MANAGE_V1",
+      "name": "补开个人首交期限",
+      "namespaces": [
+        "LEARNING_TASK"
+      ],
+      "permissionCodes": [
+        "learning-task:manage-window"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "LEARNING_REVIEW_CORRECT_V1",
+      "name": "复核已办结学习成果",
+      "namespaces": [
+        "LEARNING_TASK"
+      ],
+      "permissionCodes": [
+        "learning-submission:correct"
+      ],
+      "assignmentPolicy": "DUTY"
+    },
+    {
+      "code": "LEARNING_CREDIT_MANAGE_V1",
+      "name": "更正及补算任务积分",
+      "namespaces": [
+        "LEARNING_TASK"
+      ],
+      "permissionCodes": [
+        "learning-task:manage-credit"
       ],
       "assignmentPolicy": "DUTY"
     }

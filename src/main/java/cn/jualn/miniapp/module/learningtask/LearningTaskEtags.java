@@ -21,7 +21,7 @@ public final class LearningTaskEtags {
     }
 
     public static String preview(LearningTaskBO.Preview preview) {
-        return StrongEtag.of("learning-preview-" + preview.canApply() + "-" + preview.alreadyAssignedCount(), preview.previewId(), 1);
+        return StrongEtag.of("learning-preview-" + preview.canApply() + "-" + preview.alreadyAssignedCount() + "-" + preview.restoringAssignmentCount(), preview.previewId(), 1);
     }
 
     public static String submission(LearningTaskBO.Submission submission) {
@@ -59,7 +59,7 @@ public final class LearningTaskEtags {
     }
 
     public static String assignmentResource(Task task, LearningTaskBO.Assignment assignment) {
-        String representation = LearningTaskEtags.task(task) + ":" + assignment.displayStatus();
+        String representation = task.status() + ":" + task.configurationVersion() + ":" + assignment.displayStatus();
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             byte[] hash = md.digest(representation.getBytes(StandardCharsets.UTF_8));

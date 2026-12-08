@@ -25,7 +25,7 @@
     </sql>
     <select id="adminPage" resultType="cn.jualn.miniapp.module.learningtask.entity.LearningTask">
         SELECT id,title,description,article_id,requirements,audience,management_target,review_required,first_deadline,
-        deadline_revision,status,revision,created_by,created_at,updated_at,published_at,
+        deadline_revision,configuration_version,allow_supplement,credit_selection,replaces_task_id,carried_assignment_ids,status,revision,created_by,created_at,updated_at,published_at,
         closed_at,cancelled_at,cancelled_by,cancellation_reason
         FROM learning_task WHERE
         <include refid="adminScope"/>
@@ -44,6 +44,11 @@
         article_id=#{articleId},
         revision=#{revision},
         deadline_revision=#{deadlineRevision},
+        configuration_version=#{configurationVersion},
+        allow_supplement=#{allowSupplement},
+        credit_selection=#{creditSelection,jdbcType=VARCHAR},
+        replaces_task_id=#{replacesTaskId},
+        carried_assignment_ids=#{carriedAssignmentIds,jdbcType=VARCHAR},
         created_by=#{createdBy},
         cancelled_by=#{cancelledBy},
         title=#{title},

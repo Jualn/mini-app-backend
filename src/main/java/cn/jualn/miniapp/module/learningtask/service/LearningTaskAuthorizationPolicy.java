@@ -86,7 +86,8 @@ public class LearningTaskAuthorizationPolicy {
         if (!catalog.supports(NAMESPACE, codes)) {
             throw unavailable(Dependency.AUTHORIZATION);
         }
-        if (!codes.stream().allMatch(code -> decision.allows(code, NAMESPACE))) {
+        if (!(Set.of(Action.LATE_WINDOW, Action.ASSIGNMENT_READ, Action.REVIEW_READ).contains(action) ? codes.stream().anyMatch(code -> decision.allows(code, NAMESPACE))
+                : codes.stream().allMatch(code -> decision.allows(code, NAMESPACE)))) {
             throw new BusinessException(ResultCode.FORBIDDEN);
         }
     }
@@ -94,12 +95,18 @@ public class LearningTaskAuthorizationPolicy {
     public static Set<String> permissions(Action action) {
         return switch (action) {
             case CREATE, EDIT -> Set.of("learning-task:edit");
-            case READ, ASSIGNMENT_READ, STATISTICS -> Set.of("learning-task:read");
+            case READ, STATISTICS -> Set.of("learning-task:read");
+            case ASSIGNMENT_READ -> Set.of("learning-task:read", "learning-task:manage-window",
+                    "learning-task:manage-credit", "learning-submission:correct");
             case PREVIEW, ADD -> Set.of("learning-task:assign");
             case PUBLISH -> Set.of("learning-task:publish", "learning-task:assign");
             case DEADLINE, CANCEL, CLOSE -> Set.of("learning-task:lifecycle");
             case REVOKE -> Set.of("learning-task:revoke");
-            case REVIEW_READ -> Set.of("learning-submission:read");
+            case REVIEW_READ -> Set.of("learning-submission:read", "learning-submission:correct");
+            case FIRST_WINDOW -> Set.of("learning-task:manage-window");
+            case LATE_WINDOW -> Set.of("learning-submission:review", "learning-submission:correct");
+            case REVIEW_CORRECT -> Set.of("learning-submission:correct");
+            case CREDIT_MANAGE -> Set.of("learning-task:manage-credit");
             case REVIEW -> Set.of("learning-submission:read", "learning-submission:review");
             case MY_READ, CONFIRM, SUBMIT ->
                     throw new IllegalArgumentException("Ordinary session requires assignment ownership");

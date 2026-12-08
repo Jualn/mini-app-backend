@@ -14,7 +14,7 @@ public final class LearningTaskSliceVO {
 
     public record Preview(String previewId, String taskId, String purpose, int resolvedCount, int newAssignmentCount,
                           int alreadyAssignedCount, String expiresAt, String createdAt, boolean canApply,
-                          int blockedCount) {
+                          int blockedCount, int restoringAssignmentCount) {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -25,7 +25,8 @@ public final class LearningTaskSliceVO {
                              Boolean onTimeFirstSubmission,
                              String latestSubmissionId, String supplementDeadline, String completedAt, String revokedAt,
                              String revokedBy, String revocationReason, String confirmedByUserId,
-                             String confirmedBindingId, LearningTaskRecipientOptions.Display recipientDisplay) {
+                             String confirmedBindingId, LearningTaskRecipientOptions.Display recipientDisplay,
+                             String effectiveFirstDeadline, java.util.Map<String,Object> creditResult, LearningTaskBO.Window firstSubmissionWindow, LearningTaskBO.CorrectionEvidence latestReviewCorrection, String carriedForwardFromAssignmentId) {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -36,7 +37,7 @@ public final class LearningTaskSliceVO {
                        String createdAt, String updatedAt, String createdBy, String publishedAt, String closedAt,
                        String cancelledAt,
                        String cancelledBy, String cancellationReason,
-                       UnifiedModels.Target managementTarget) {
+                       UnifiedModels.Target managementTarget, String configurationVersion, boolean allowSupplement, LearningTaskBO.Credit credit, String replacesTaskId, List<String> carriedAssignmentIds) {
     }
 
     public record MyDetail(Task task, Assignment assignment) {

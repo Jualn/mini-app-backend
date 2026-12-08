@@ -59,14 +59,13 @@ public interface ServiceHoursMapper {
 
     Recognition record(String id);
     List<Recognition> records(@Param("filter") RecordFilter filter, @Param("offset") Integer offset, @Param("limit") Integer limit);
-    List<Recognition> reportRecords(@Param("people") List<String> people, @Param("organization") String organization,
-                                    @Param("from") LocalDate from, @Param("through") LocalDate through);
     boolean hasRelatedFact(@Param("organization") String organization, @Param("category") String category,
                            @Param("title") String title, @Param("from") LocalDate from, @Param("through") LocalDate through,
                            @Param("ordinal") String ordinal, @Param("person") String person,
                            @Param("excludedSession") String excludedSession);
     void recognize(@Param("id") String id, @Param("row") Participant row, @Param("source") String source,
-                   @Param("minutes") int minutes, @Param("rule") String rule, @Param("now") LocalDateTime now);
+                   @Param("minutes") Integer minutes, @Param("rule") String rule, @Param("now") LocalDateTime now);
+    void bindPointsRevisions(String recordId);
     int changeRecord(@Param("row") Recognition row, @Param("state") String state, @Param("minutes") Integer minutes);
     void revision(@Param("recordId") String recordId, @Param("row") Revision row);
     List<Revision> revisions(String id);

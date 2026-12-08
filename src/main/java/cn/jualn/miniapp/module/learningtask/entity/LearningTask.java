@@ -18,11 +18,16 @@ public class LearningTask {
     private Long articleId;
     private Long revision;
     private Long deadlineRevision;
+    private Long configurationVersion;
+    private Boolean allowSupplement;
     private Long createdBy;
     private Long cancelledBy;
     private String title;
     private String description;
     private String requirements;
+    private String creditSelection;
+    private Long replacesTaskId;
+    private String carriedAssignmentIds;
     private String audience;
     private String managementTarget;
     private String status;

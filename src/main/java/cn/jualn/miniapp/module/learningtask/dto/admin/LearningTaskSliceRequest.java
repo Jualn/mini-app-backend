@@ -17,11 +17,13 @@ public final class LearningTaskSliceRequest {
     }
 
     @JsonDeserialize(using = PreviewJson.class)
-    public record Preview(Purpose purpose, LearningTaskDraftRequest.Audience audience) {
+    public record Preview(Purpose purpose, LearningTaskDraftRequest.Audience audience,
+                          java.time.OffsetDateTime newAssignmentDeadline, Boolean restoreUnstartedRevoked) {
     }
 
     @JsonDeserialize(using = ApplyJson.class)
-    public record Apply(String previewId, String reason) {
+    public record Apply(String previewId, String reason,
+                        java.time.OffsetDateTime newAssignmentDeadline, Boolean restoreUnstartedRevoked) {
     }
 
     @JsonDeserialize(using = ConfirmJson.class)
@@ -50,7 +52,7 @@ public final class LearningTaskSliceRequest {
     public static class PreviewJson extends JsonDeserializer<Preview> {
         public Preview deserialize(JsonParser parser, DeserializationContext context) throws IOException {
             JsonNode root = parser.getCodec().readTree(parser);
-            closed(root, Set.of("purpose", "audience"));
+            closed(root, Set.of("purpose", "audience", "newAssignmentDeadline", "restoreUnstartedRevoked"));
             if (!root.path("purpose").isTextual()) {
                 throw invalid("purpose");
             }
@@ -60,14 +62,14 @@ public final class LearningTaskSliceRequest {
             } catch (IllegalArgumentException failure) {
                 throw invalid("purpose");
             }
-            return new Preview(purpose, LearningTaskDraftJson.audience(root.get("audience")));
+            return new Preview(purpose, LearningTaskDraftJson.audience(root.get("audience")), deadline(root), restore(root));
         }
     }
 
     public static class ApplyJson extends JsonDeserializer<Apply> {
         public Apply deserialize(JsonParser parser, DeserializationContext context) throws IOException {
             JsonNode root = parser.getCodec().readTree(parser);
-            closed(root, Set.of("previewId", "reason"));
+            closed(root, Set.of("previewId", "reason", "newAssignmentDeadline", "restoreUnstartedRevoked"));
             if (!root.path("previewId").isTextual() || root.path("previewId").textValue().isBlank()
                     || root.path("previewId").textValue().length() > 128) {
                 throw invalid("previewId");
@@ -82,7 +84,7 @@ public final class LearningTaskSliceRequest {
                     throw invalid("reason");
                 }
             }
-            return new Apply(root.get("previewId").textValue(), reason);
+            return new Apply(root.get("previewId").textValue(), reason, deadline(root), restore(root));
         }
     }
 
@@ -95,6 +97,16 @@ public final class LearningTaskSliceRequest {
             }
             return new Confirm(true);
         }
+    }
+
+    private static java.time.OffsetDateTime deadline(JsonNode root) {
+        return root.has("newAssignmentDeadline") ? LearningTaskDraftJson.time(root.get("newAssignmentDeadline")) : null;
+    }
+
+    private static Boolean restore(JsonNode root) {
+        if (!root.has("restoreUnstartedRevoked")) return null;
+        if (!root.get("restoreUnstartedRevoked").isBoolean()) throw invalid("restoreUnstartedRevoked");
+        return root.get("restoreUnstartedRevoked").booleanValue();
     }
 
     private static void closed(JsonNode root, Set<String> fields) {

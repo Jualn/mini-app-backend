@@ -21,6 +21,10 @@
         confirmed_binding_id=#{confirmedBindingId},
         first_submitted_at=#{firstSubmittedAt},
         supplement_deadline=#{supplementDeadline},
+        personal_first_deadline=#{personalFirstDeadline},
+        first_submission_window=#{firstSubmissionWindow,jdbcType=VARCHAR},
+        late_supplement_opened=COALESCE(#{lateSupplementOpened}, FALSE),
+        latest_review_correction=#{latestReviewCorrection,jdbcType=VARCHAR},
         completed_at=#{completedAt},
         revoked_at=#{revokedAt}
         WHERE id=#{id}

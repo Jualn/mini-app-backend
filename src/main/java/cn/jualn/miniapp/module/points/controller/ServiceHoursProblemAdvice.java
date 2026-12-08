@@ -15,7 +15,7 @@ import org.springframework.web.bind.MissingRequestHeaderException;
 
 @Order(-1)
 @RestControllerAdvice(assignableTypes = {ServiceHoursController.class, ServiceImportController.class,
-        ServiceHoursReportController.class, ServiceProposalController.class})
+        PointsReportController.class, ServiceProposalController.class, PointsPlanController.class, PointsQueryController.class, CompetitionController.class})
 @RequiredArgsConstructor
 class ServiceHoursProblemAdvice {
     private final GlobalExceptionHandler errors;

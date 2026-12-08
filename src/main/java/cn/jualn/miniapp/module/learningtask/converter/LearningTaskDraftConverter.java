@@ -21,13 +21,13 @@ public class LearningTaskDraftConverter {
 
     public LearningTaskBO.Save create(LearningTaskDraftRequest.Create request) {
         return new LearningTaskBO.Save(request.title(), request.description(), articleId(request.articleId()),
-                requirements(request.requirements()), request.reviewRequired(), local(request.firstDeadline()), audience(request.audience()), request.managementTarget());
+                requirements(request.requirements()), request.reviewRequired(), local(request.firstDeadline()), audience(request.audience()), request.managementTarget(), !Boolean.FALSE.equals(request.allowSupplement()), request.credit(), request.replacesTaskId() == null ? null : taskId(request.replacesTaskId()), carried(request.carriedAssignmentIds()));
     }
 
     public LearningTaskBO.Edit edit(LearningTaskDraftRequest.Edit request) {
         return new LearningTaskBO.Edit(request.title(), request.description(), request.articlePresent(), articleId(request.articleId()),
                 request.requirements() == null ? null : requirements(request.requirements()), request.reviewRequired(),
-                local(request.firstDeadline()), audience(request.audience()));
+                local(request.firstDeadline()), audience(request.audience()), request.allowSupplement(), request.creditPresent(), request.credit(), carried(request.carriedAssignmentIds()));
     }
 
     public LearningTaskAdminVO.Detail detail(LearningTaskBO.Task task) {
@@ -38,11 +38,17 @@ public class LearningTaskDraftConverter {
                 task.articleId() == null ? null : new LearningTaskAdminVO.Article(Long.toString(task.articleId()), task.articleAvailability()),
                 requirements, task.reviewRequired(), wire(task.firstDeadline()), task.deadlineRevision(), audienceVO(task.audience()),
                 wire(task.createdAt()), wire(task.updatedAt()), Long.toString(task.createdBy()), wire(task.publishedAt()),
-                wire(task.closedAt()), wire(task.cancelledAt()), task.cancelledBy() == null ? null : task.cancelledBy().toString(), task.cancellationReason(), task.managementTarget());
+                wire(task.closedAt()), wire(task.cancelledAt()), task.cancelledBy() == null ? null : task.cancelledBy().toString(), task.cancellationReason(), task.managementTarget(),
+                String.valueOf(task.configurationVersion() == null ? 1 : task.configurationVersion()), !Boolean.FALSE.equals(task.allowSupplement()), task.credit(), task.replacesTaskId() == null ? null : task.replacesTaskId().toString(),
+                task.carriedAssignmentIds() == null ? null : task.carriedAssignmentIds().stream().map(Object::toString).toList());
     }
 
     public LearningTaskAdminVO.Page page(LearningTaskBO.AdminPage result) {
         return new LearningTaskAdminVO.Page(result.items().stream().map(this::detail).toList(), result.page(), result.pageSize(), result.totalItems());
+    }
+
+    private List<Long> carried(List<String> values) {
+        return values == null ? null : values.stream().map(this::taskId).toList();
     }
 
     public long taskId(String value) {
@@ -99,7 +105,7 @@ public class LearningTaskDraftConverter {
         return value.isEmpty() ? null : value;
     }
 
-    private LocalDateTime local(OffsetDateTime value) {
+    public LocalDateTime local(OffsetDateTime value) {
         return value == null ? null : LocalDateTime.ofInstant(value.toInstant(), ZONE);
     }
 

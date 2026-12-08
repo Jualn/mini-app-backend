@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.points.controller;
 
-import cn.jualn.miniapp.module.points.service.hours.ServiceHoursReports;
+import cn.jualn.miniapp.module.points.service.hours.PointsReports;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -11,9 +11,9 @@ import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursProtocol.
 
 @RestController
 @RequiredArgsConstructor
-class ServiceHoursReportController {
-    private static final String REPORTS = ADMIN_POINTS + "/service-reports";
-    private final ServiceHoursReports reports;
+class PointsReportController {
+    private static final String REPORTS = ADMIN_POINTS + "/reports";
+    private final PointsReports reports;
 
     @GetMapping(ADMIN_POINTS + "/service-organization-options")
     ResponseEntity<?> organizations(@RequestParam String dutyCode,
@@ -22,13 +22,13 @@ class ServiceHoursReportController {
         return ok(reports.organizations(admin(), dutyCode, limit, cursor));
     }
 
-    @GetMapping(ADMIN_POINTS + "/service-report-person-options")
-    ResponseEntity<?> candidates(@RequestParam String organizationId, @RequestParam String recordBasis,
+    @GetMapping(ADMIN_POINTS + "/report-person-options")
+    ResponseEntity<?> candidates(@RequestParam String planId, @RequestParam String organizationId, @RequestParam String recordBasis,
                                   @RequestParam String rosterBasis, @RequestParam String from,
                                   @RequestParam String through, @RequestParam(required = false) String keyword,
                                   @RequestParam(defaultValue = "50") int limit,
                                   @RequestParam(required = false) String cursor) {
-        return ok(reports.candidates(admin(), organizationId, recordBasis, rosterBasis, date(from, "from"),
+        return ok(reports.candidates(admin(), planId, organizationId, recordBasis, rosterBasis, date(from, "from"),
                 date(through, "through"), keyword, limit, cursor));
     }
 
@@ -51,6 +51,6 @@ class ServiceHoursReportController {
 
     @GetMapping(REPORTS + "/{reportId}/export")
     ResponseEntity<byte[]> export(@PathVariable String reportId) {
-        return workbook("service-points-report.xlsx", reports.export(admin(), reportId));
+        return workbook("points-report.xlsx", reports.export(admin(), reportId));
     }
 }

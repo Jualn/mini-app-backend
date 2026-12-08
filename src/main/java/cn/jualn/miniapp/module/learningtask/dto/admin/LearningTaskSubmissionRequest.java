@@ -15,12 +15,12 @@ import static cn.jualn.miniapp.module.learningtask.LearningTaskProblems.invalid;
 public final class LearningTaskSubmissionRequest {
     private LearningTaskSubmissionRequest() {}
     @JsonDeserialize(using=MaterialJson.class)
-    public record Material(String text,List<String> fileIds,Boolean confirmed) {}
+    public record Material(String text,List<String> fileIds,Boolean confirmed,String acknowledgedConfigurationVersion) {}
     @JsonDeserialize(using=ReviewJson.class)
     public record Review(Decision decision,String reason) {}
     public static class MaterialJson extends JsonDeserializer<Material> {
         public Material deserialize(JsonParser p,DeserializationContext context) throws IOException {
-            JsonNode root=p.getCodec().readTree(p); closed(root,Set.of("text","fileIds","confirmed"));
+            JsonNode root=p.getCodec().readTree(p); closed(root,Set.of("text","fileIds","confirmed","acknowledgedConfigurationVersion"));
             String text=root.has("text")?string(root.get("text"),"text",10000):null;
             List<String> files=new java.util.ArrayList<>();
             if(root.has("fileIds")) {
@@ -35,7 +35,9 @@ public final class LearningTaskSubmissionRequest {
                 if(!root.get("confirmed").isBoolean() || !root.get("confirmed").booleanValue()) throw invalid("confirmed");
                 confirmed=true;
             }
-            return new Material(text,List.copyOf(files),confirmed);
+            var version = root.has("acknowledgedConfigurationVersion")
+                    ? string(root.get("acknowledgedConfigurationVersion"), "acknowledgedConfigurationVersion", 128) : null;
+            return new Material(text,List.copyOf(files),confirmed,version);
         }
     }
     public static class ReviewJson extends JsonDeserializer<Review> {

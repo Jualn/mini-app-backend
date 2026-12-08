@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.module.learningtask.vo.admin;
 
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
+import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 
@@ -49,7 +50,7 @@ public final class LearningTaskAdminVO {
                          Audience audience,
                          String createdAt, String updatedAt, String createdBy, String publishedAt, String closedAt,
                          String cancelledAt, String cancelledBy, String cancellationReason,
-                         UnifiedModels.Target managementTarget) {
+                         UnifiedModels.Target managementTarget, String configurationVersion, boolean allowSupplement, LearningTaskBO.Credit credit, String replacesTaskId, List<String> carriedAssignmentIds) {
     }
 
     public record Page(List<Detail> items, int page, int pageSize,

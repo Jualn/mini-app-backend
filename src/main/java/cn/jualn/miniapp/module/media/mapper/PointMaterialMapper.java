@@ -28,6 +28,19 @@ public interface PointMaterialMapper {
             """)
     int bindProposal(@Param("id") String id, @Param("user") long user, @Param("binding") String binding,
                      @Param("proposal") String proposal, @Param("now") LocalDateTime now);
+    @Update("""
+            UPDATE media_point_file SET state='BOUND',competition_claim_id=#{claim},unbound_expires_at=NULL
+            WHERE file_id=#{id} AND owner_user_id=#{user} AND state='REGISTERED'
+              AND proposal_binding_id=#{binding} AND unbound_expires_at>#{now}
+            """)
+    int bindCompetition(@Param("id") String id, @Param("user") long user, @Param("binding") String binding,
+                        @Param("claim") String claim, @Param("now") LocalDateTime now);
+    @Insert("""
+            INSERT INTO media_point_access_audit(actor_user_id,file_id,competition_claim_id,accessed_at)
+            VALUES (#{actor},#{file},#{claim},#{now})
+            """)
+    void auditCompetition(@Param("actor") long actor, @Param("file") String file, @Param("claim") String claim,
+                          @Param("now") LocalDateTime now);
     @Select("SELECT fingerprint,result_json FROM media_point_receipt WHERE owner_user_id=#{user} AND request_key=#{key} FOR UPDATE")
     Receipt receipt(@Param("user")long user,@Param("key")String key);
     @Insert("INSERT INTO media_point_receipt(owner_user_id,request_key,fingerprint,file_id,result_json) VALUES(#{user},#{key},#{hash},#{file},#{json})")
