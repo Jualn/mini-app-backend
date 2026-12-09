@@ -267,9 +267,9 @@ public class ManagedPersonBindingService {
         var prior=journal.replay(actor,operation,person,key,intent,PersonnelBindingReceipt.class);
         if(prior!=null) return new Result<>(prior.value().view(),prior.etag(),null,200);
         var before=businessBinding(person,organization,c.evaluatedAt());
-        if(match==null) throw problem(HttpStatus.PRECONDITION_REQUIRED,"precondition-required");
+        if(match==null) throw cn.jualn.miniapp.common.exception.ContractProblemException.preconditionRequired();
         if(!match.matches("\"[^\"\\r\\n]+\"")) throw invalid("If-Match");
-        if(!("\""+before.version()+"\"").equals(match)) throw problem(HttpStatus.PRECONDITION_FAILED,"precondition-failed");
+        if(!("\""+before.version()+"\"").equals(match)) throw cn.jualn.miniapp.common.exception.ContractProblemException.preconditionFailed();
         if(!"ACTIVE".equals(profiles.required(person).getStatus())) throw problem(HttpStatus.CONFLICT,"person-archived");
         var current=persons.personBinding(person);
         if(current!=null && current.getUserId()==actor) throw problem(HttpStatus.FORBIDDEN,"person-self-governance-forbidden");

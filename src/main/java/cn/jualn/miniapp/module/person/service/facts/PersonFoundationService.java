@@ -118,10 +118,10 @@ public class PersonFoundationService {
         var prior = receipt(actor, op, organization, key, command, RosterCompleteness.class);
         if (prior != null) return prior;
         var before = currentRoster(actor, organization, now);
-        if (match == null) throw problem(HttpStatus.PRECONDITION_REQUIRED, "precondition-required");
+        if (match == null) throw cn.jualn.miniapp.common.exception.ContractProblemException.preconditionRequired();
         if (!match.matches("\"[^\"\\r\\n]+\"")) throw invalid("If-Match");
         if (!rosterResult(before).etag().equals(match))
-            throw problem(HttpStatus.PRECONDITION_FAILED, "precondition-failed");
+            throw cn.jualn.miniapp.common.exception.ContractProblemException.preconditionFailed();
         if (!before.membershipVersion().equals(command.membershipVersion()))
             throw problem(HttpStatus.CONFLICT, "person-plan-stale");
         var row = business.completeness(organization);

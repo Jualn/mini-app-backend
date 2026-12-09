@@ -63,9 +63,9 @@ public class ManagedPersonJournal {
         return new Result<>(value, "\"" + hash(encode(value)) + "\"", location, status);
     }
     public void match(String supplied, Object value) {
-        if (supplied == null) throw problem(org.springframework.http.HttpStatus.PRECONDITION_REQUIRED, "precondition-required");
+        if (supplied == null) throw cn.jualn.miniapp.common.exception.ContractProblemException.preconditionRequired();
         if (!supplied.matches("\"[^\"\\r\\n]+\"")) throw invalid("If-Match");
-        if (!result(value, 200, null).etag().equals(supplied)) throw problem(org.springframework.http.HttpStatus.PRECONDITION_FAILED, "precondition-failed");
+        if (!result(value, 200, null).etag().equals(supplied)) throw cn.jualn.miniapp.common.exception.ContractProblemException.preconditionFailed();
     }
     public void event(long actor, String person, String kind, String resource, long revision, String event,
                String operation, String reason, String reference, String before, String after,

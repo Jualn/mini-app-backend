@@ -127,8 +127,8 @@ class PointAcceptanceSettingsDatabaseTest {
         var mapper=context.getBean(RbacMapper.class);
         var catalog=new RbacCatalog();
         catalog.verify(mapper.permissions(),mapper.roles(),mapper.members());
-        assertEquals(79,mapper.permissions().size());
-        assertEquals(28,mapper.roles().size());
+        assertEquals(93,mapper.permissions().size());
+        assertEquals(82,mapper.roles().size());
         assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM rbac_user_role_assignment",Integer.class));
         var transaction=new TransactionTemplate(context.getBean(DataSourceTransactionManager.class));
         transaction.executeWithoutResult(status->{
@@ -155,13 +155,17 @@ class PointAcceptanceSettingsDatabaseTest {
         assertEquals("DISABLED",service.get(7001,org).state());
         assertEquals(2,service.history(7001,org,1,20).totalItems());
         assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM point_ledger",Integer.class));
-        assertEquals(409,assertThrows(ContractProblemException.class,()->service.decide(7001,org,new Decision(false,"changed intent"),key,tag("unconfigured"))).getStatus().value());
+        var idempotencyConflict=assertThrows(ContractProblemException.class,()->service.decide(7001,org,new Decision(false,"changed intent"),key,tag("unconfigured")));
+        assertEquals(409,idempotencyConflict.getStatus().value());
+        assertEquals("/problems/points-idempotency-conflict",idempotencyConflict.getType());
     }
     @Test void staleVersionAndInactiveOrganizationDoNotWrite() {
         String org=organization();var current=service.decide(7001,org,new Decision(true,"approve"),key(),tag("unconfigured"));
         assertEquals(412,assertThrows(ContractProblemException.class,()->service.decide(7001,org,new Decision(false,"stale"),key(),tag("unconfigured"))).getStatus().value());
         db.update("UPDATE person_organization SET status='INACTIVE' WHERE id=?",org);
-        assertEquals(409,assertThrows(ContractProblemException.class,()->service.decide(7001,org,new Decision(true,"inactive"),key(),tag(current.version()))).getStatus().value());
+        var acceptanceUnavailable=assertThrows(ContractProblemException.class,()->service.decide(7001,org,new Decision(true,"inactive"),key(),tag(current.version())));
+        assertEquals(409,acceptanceUnavailable.getStatus().value());
+        assertEquals("/problems/points-acceptance-unavailable",acceptanceUnavailable.getType());
         assertEquals("DISABLED",service.decide(7001,org,new Decision(false,"disable inactive"),key(),tag(current.version())).state());
         assertEquals(2,service.history(7001,org,1,20).totalItems());
     }
@@ -191,6 +195,34 @@ class PointAcceptanceSettingsDatabaseTest {
         } finally {pool.shutdownNow();}
     }
     int attempt(String org) {try{service.decide(7001,org,new Decision(true,"concurrent"),key(),tag("unconfigured"));return 200;}catch(ContractProblemException failure){return failure.getStatus().value();}}
+    @Test void allFourAdminAcceptanceEndpointsReturn503WithParsableDependency() throws Exception {
+        doAnswer(call->{throw new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE,
+                "/problems/person-source-unavailable", "synthetic unavailable authorization source");})
+                .when(authentication).require(anyLong(),anyString(),anyString(),any());
+        String org=organization(),base="/v1/admin/points/accepting-organizations";
+        // GET /accepting-organizations (list)
+        mvc.perform(get(base).param("page","1").param("pageSize","20"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(result->assertEquals("AUTHORIZATION",
+                        new com.fasterxml.jackson.databind.ObjectMapper().readTree(result.getResponse().getContentAsString()).get("dependency").asText()));
+        // GET /accepting-organizations/{id} (get)
+        mvc.perform(get(base+"/"+org))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(result->assertEquals("AUTHORIZATION",
+                        new com.fasterxml.jackson.databind.ObjectMapper().readTree(result.getResponse().getContentAsString()).get("dependency").asText()));
+        // GET /accepting-organizations/{id}/decisions (history)
+        mvc.perform(get(base+"/"+org+"/decisions").param("page","1").param("pageSize","20"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(result->assertEquals("AUTHORIZATION",
+                        new com.fasterxml.jackson.databind.ObjectMapper().readTree(result.getResponse().getContentAsString()).get("dependency").asText()));
+        // POST /accepting-organizations/{id}/decisions (decide)
+        mvc.perform(post(base+"/"+org+"/decisions").contentType(MediaType.APPLICATION_JSON).header("Idempotency-Key",key())
+                        .header("If-Match",tag("unconfigured")).content("{\"enabled\":true,\"reason\":\"dependency check\"}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(result->assertEquals("AUTHORIZATION",
+                        new com.fasterxml.jackson.databind.ObjectMapper().readTree(result.getResponse().getContentAsString()).get("dependency").asText()));
+        reset(authentication); when(authentication.actor()).thenReturn(7001L);
+    }
     @Test void mvcReturnsVersionNoStoreAndRequiresPrecondition() throws Exception {
         String org=organization(),path="/v1/admin/points/accepting-organizations/"+org;
         mvc.perform(get(path)).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store")).andExpect(header().string("ETag",tag("unconfigured")));
