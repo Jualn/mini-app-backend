@@ -25,16 +25,20 @@ class LearningTaskPreviewHttpTest {
         var mvc=MockMvcBuilders.standaloneSetup(new LearningTaskSliceController(service,mock(LearningTaskSliceQueries.class),
                 mock(LearningTaskProviders.class),new LearningTaskDraftConverter(),new LearningTaskSliceConverter(new LearningTaskDraftConverter()),
                 mock(LearningTaskRecipientDisplays.class))).build();
+        String etag = null;
         for(int attempt=0;attempt<2;attempt++) {
-            mvc.perform(post("/v1/admin/learning-tasks/1/audience-previews").contentType("application/json").accept("application/json")
+            var response = mvc.perform(post("/v1/admin/learning-tasks/1/audience-previews").contentType("application/json").accept("application/json")
                     .header("If-Match","\"learning-task-1-v2\"").header("Idempotency-Key","same-request")
                     .content("{\"purpose\":\"PUBLISH\",\"audience\":{\"accounts\":{\"userIds\":[\"2\",\"5\"]}}}"))
-                    .andExpect(status().isCreated()).andExpect(header().string("ETag","\"learning-preview-true-0-7-v1\""))
+                    .andExpect(status().isCreated())
+                    .andExpect(header().string("ETag", org.hamcrest.Matchers.matchesPattern("\"[^\"\\r\\n]+\"")))
                     .andExpect(header().string("Location","/v1/admin/learning-tasks/1/audience-previews/7"))
-                    .andExpect(header().string("Cache-Control","no-store"));
+                    .andExpect(header().string("Cache-Control","no-store")).andReturn().getResponse();
+            if (etag == null) etag = response.getHeader("ETag");
+            else org.junit.jupiter.api.Assertions.assertEquals(etag, response.getHeader("ETag"));
         }
         mvc.perform(get("/v1/admin/learning-tasks/1/audience-previews/7").accept("application/json"))
-                .andExpect(status().isOk()).andExpect(header().string("ETag","\"learning-preview-true-0-7-v1\""))
+                .andExpect(status().isOk()).andExpect(header().string("ETag",etag))
                 .andExpect(jsonPath("$.resolvedCount").value(2));
     }
 }

@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.module.post;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.common.web.StrongEtag;
 import org.springframework.http.HttpStatus;
 
 public final class PostProblems {
@@ -16,15 +17,6 @@ public final class PostProblems {
     }
 
     public static void match(String supplied, String expected) {
-        if (supplied == null) {
-            throw ContractProblemException.preconditionRequired();
-        }
-        if (!supplied.matches("\"[^\"\\r\\n]+\"") || supplied.indexOf(',') >= 0) {
-            throw ContractProblemException.validation(new ContractProblemException.Violation(
-                    "header", "If-Match", "INVALID_ETAG", "Use one original strong ETag"));
-        }
-        if (!expected.equals(supplied)) {
-            throw ContractProblemException.preconditionFailed();
-        }
+        StrongEtag.requireStrict(supplied, expected, "INVALID_ETAG");
     }
 }

@@ -26,13 +26,16 @@ public final class StrongEtag {
         }
     }
 
-    /**
-     * Article's accepted contract distinguishes malformed strong tags from stale versions.
-     */
     public static void requireStrict(String supplied, String resource, long id, long version) {
+        requireStrict(supplied, of(resource, id, version), "INVALID_VALUE");
+    }
+
+    public static void requireStrict(String supplied, String expected, String violationCode) {
         if (supplied == null) throw ContractProblemException.preconditionRequired();
-        if (!supplied.matches("\"[^\"\\r\\n]+\"")) throw ContractProblemException.validation(
-                new ContractProblemException.Violation("header", "#/If-Match", "INVALID_VALUE", "Use the original single strong ETag"));
-        require(supplied, resource, id, version);
+        if (!supplied.matches("\"[^\"\\r\\n]+\"") || supplied.indexOf(',') >= 0) {
+            throw ContractProblemException.validation(
+                    new ContractProblemException.Violation("header", "If-Match", violationCode, "Use the original single strong ETag"));
+        }
+        if (!expected.equals(supplied)) throw ContractProblemException.preconditionFailed();
     }
 }
