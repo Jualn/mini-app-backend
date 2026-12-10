@@ -5,4 +5,4 @@ import java.util.List;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record NotificationListVO(List<NotificationItemVO> items,
-                                 String nextCursor, boolean hasMore, String headCursor) { }
+                                 String nextCursor, String headCursor) { }

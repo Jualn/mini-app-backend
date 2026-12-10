@@ -54,8 +54,15 @@ class NotificationCenterMvcTest {
                 .andExpect(jsonPath("$.items[0].readAt").hasJsonPath())
                 .andExpect(jsonPath("$.items[0].target.type").value("POST_DETAIL"))
                 .andExpect(jsonPath("$.items[0].target.activityId").doesNotExist())
+                .andExpect(jsonPath("$.headCursor").value("opaque-head"))
                 .andExpect(jsonPath("$.nextCursor").doesNotExist())
-                .andExpect(jsonPath("$.hasMore").value(false));
+                .andExpect(jsonPath("$.hasMore").doesNotExist());
+        when(center.list(any())).thenReturn(new NotificationCenterBO.Page(List.of(item()), "opaque-next", true, "opaque-head"));
+        mvc.perform(get("/v1/users/me/notifications").param("boxCategory", "INTERACTION"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.headCursor").value("opaque-head"))
+                .andExpect(jsonPath("$.nextCursor").value("opaque-next"))
+                .andExpect(jsonPath("$.hasMore").doesNotExist());
     }
     @Test void explicitSnapshotFieldsSurviveListAndRecoveryWhileMissingFieldsAreOmitted() throws Exception {
         var row = new NotificationCenterBO.Item("7", "INTERACTION", "COMMENT_REPLIED",
