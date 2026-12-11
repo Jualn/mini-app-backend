@@ -1,0 +1,51 @@
+name: Provider HTTP contract
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  routes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read HTTP contract revision
+        id: contract
+        run: |
+          node -e '
+            const {sourceRevision}=require("./tools/http-foundation-contract.lock.json");
+            if (!/^[a-f0-9]{40}$/.test(sourceRevision)) process.exit(1);
+            console.log("revision="+sourceRevision);
+          ' >> "$GITHUB_OUTPUT"
+      - name: Checkout frozen HTTP contract
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/jualn-campus-contracts
+          ref: ${{ steps.contract.outputs.revision }}
+          token: ${{ secrets.CONTRACTS_TOKEN }}
+          path: .provider-contract
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Compile the pinned OpenAPI
+        working-directory: .provider-contract
+        run: |
+          npm ci
+          npm run validate:openapi
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+      - name: Verify HTTP response evidence
+        run: |
+          chmod +x mvnw
+          ./mvnw -B -ntp -Dtest=ProviderContractWireTest test
+          node tools/validate-provider-http.mjs .provider-contract
+      - name: Verify provider routes
+        run: |
+          ./mvnw -B -ntp -Dtest=ProviderContractRoutesTest \
+            -Dprovider.contract.bundle="$GITHUB_WORKSPACE/.provider-contract/.validation/openapi.json" test

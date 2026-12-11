@@ -27,6 +27,18 @@ Java 17 下执行 `.\mvnw.cmd -B -ntp '-Dtest=ArchitectureBoundaryTest,BoundaryG
 
 现有 `tools/validate-event-information.ps1` 也可用于隔离编译已选测试：`-TestNames` 指定需要编译的测试及其夹具，`-TestSelector` 可进一步选择方法（如 `UnifiedFinalDatabaseTest#businessAuthorization*`），`-SystemProperties` 传递专项测试要求的 JDBC URL、实例 UUID 等非秘密参数。身份和密码仍按专项约定通过环境变量提供；该工具不改变数据库所有权、全新 schema 或实例身份前提，也不代表默认全量测试通过。
 
+## HTTP Foundation 契约验证
+
+按 [HTTP 契约锁](../tools/http-foundation-contract.lock.json) 检出 Contracts，并在该检出目录运行 `npm ci` 和 `npm run validate:openapi`。使用 Java 17 在 Backend 运行以下命令，参数指向同一检出目录及其产物。
+
+```powershell
+.\mvnw.cmd -B -ntp '-Dtest=ProviderContractWireTest' test
+node tools/validate-provider-http.mjs '<Contracts 检出目录>'
+.\mvnw.cmd -B -ntp '-Dtest=ProviderContractRoutesTest' '-Dprovider.contract.bundle=<Contracts 检出目录>/.validation/openapi.json' test
+```
+
+路由检查使用 Spring MVC 映射解析，报告 `/v1` 范围内缺少的操作及未声明的映射。Mobile Web 专用入口按本轮验收范围排除，签名技术回调、正式业务及兼容别名依照 Contracts 比对。响应检查使用实际 MockMvc 序列化输出，核对捕获样本的状态、媒体类型、响应头和 Schema。两项均验证 bundle 摘要。CI 入口见 [Provider HTTP contract](../.github/workflows/provider-http-contract.yml)。[授权消费锁](../tools/contracts.lock.json) 和 HTTP 锁使用同一修订。本地可通过 `JUALNCAMPUS_CONTRACTS_DIR` 指定授权消费检出目录。
+
 ## 风险与授权
 
 - C0：Git/版本等检查；Maven 解析依赖可能写入本地缓存。
