@@ -28,6 +28,7 @@ import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
 import cn.jualn.miniapp.module.learningtask.service.impl.LearningTaskServiceImpl;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.time.Instant;
@@ -175,7 +176,8 @@ class LearningTaskDatabaseTest {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/v1/users/me/learning-task-assignments/"+another.assignment().assignmentId()+"/files/"+first)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNotFound());
         problem(400,()->service.submit(another.task().taskId(),another.assignment().assignmentId(),new Material(null,List.of(first),null),assignmentTag(another),key()));
         assertEquals(submissions,count("learning_task_submission"));assertEquals(Progress.NOT_STARTED,service.mine(another.task().taskId(),another.assignment().assignmentId()).assignment().progress());
-        wireResponses.add(java.util.Map.of("schema","LearningTaskFileCapabilities","status",200,"producer","Media service with storage double","body",wireJson.valueToTree(media.capabilities())));
+        JsonNode capabilities = wireJson.valueToTree(media.capabilities());
+        wireResponses.add(java.util.Map.of("schema","LearningTaskFileCapabilities","status",200,"producer","Media service with storage double","body",capabilities));
         new ObjectMapper().writerWithDefaultPrettyPrinter().writeValue(java.nio.file.Path.of("target/learning-task-v1-business-http-responses.json").toFile(),wireResponses);
     }
     private void recordBusinessWire(java.util.List<java.util.Map<String,Object>> evidence,String schema,org.springframework.mock.web.MockHttpServletResponse response) throws Exception {
