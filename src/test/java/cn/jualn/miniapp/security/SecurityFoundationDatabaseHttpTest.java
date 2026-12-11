@@ -9,6 +9,7 @@ import cn.jualn.miniapp.module.user.service.*;
 import cn.jualn.miniapp.module.user.bo.UserProfileBO;
 import cn.jualn.miniapp.module.user.enums.*;
 import cn.jualn.miniapp.module.authorization.service.*;
+import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
 import cn.jualn.miniapp.module.admin.auth.service.*;
 import cn.jualn.miniapp.module.admin.auth.store.*;
 import cn.jualn.miniapp.module.admin.auth.config.*;
@@ -85,6 +86,8 @@ class SecurityFoundationDatabaseHttpTest {
     @BeforeEach void reset() {
         context.getBean(org.springframework.data.redis.core.StringRedisTemplate.class).execute(
             (org.springframework.data.redis.core.RedisCallback<Object>) connection->{connection.serverCommands().flushDb();return null;});
+        jdbc.update("DELETE FROM rbac_offline_effect");
+        jdbc.update("DELETE FROM person_business_scope");
         jdbc.update("DELETE FROM rbac_authorization_change");jdbc.update("DELETE FROM rbac_user_role_assignment");
         jdbc.update("UPDATE rbac_authorization_authority SET version=UUID()");
         jdbc.update("UPDATE user_profile SET status=1,ban_reason=NULL,ban_expire_at=NULL WHERE id IN (42,43,9)");
@@ -125,7 +128,6 @@ class SecurityFoundationDatabaseHttpTest {
         var store=context.getBean(AdminQrLoginStore.class);
         var snapshot=store.web("read",challenge.id(),cn.jualn.miniapp.module.admin.auth.support.AdminAuthCrypto.sha256(challenge.secret()),null,null);
         var candidate=tokens.prepareQrCandidate(9,challenge.id(),users.getUserProfile(9L),snapshot.now());
-        assignment(42,"ROOT","AUTHORIZATION");
         long before=userAccounts.sessionVersion(9);
         var command=AdminUserRestrictionBO.builder().operatorId(42L).targetUserId(9L).reason("Synthetic emergency suspension").build();
         userAccounts.banUser(command);
@@ -149,7 +151,8 @@ class SecurityFoundationDatabaseHttpTest {
         assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->userAccounts.banUser(
             AdminUserRestrictionBO.builder().operatorId(9L).targetUserId(43L).reason("Untrusted legacy administrator").build()));
         String legacy=loginToken(9);
-        assertEquals(403,request("GET","/v1/reports/admin",legacy,null).statusCode());
+        assertEquals(404,request("GET","/v1/reports/admin",legacy,null).statusCode());
+        assertEquals(401,request("GET","/v1/admin/report-cases",legacy,null).statusCode());
         assignment(42,"ROOT","AUTHORIZATION");
         assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->userAccounts.banUser(
             AdminUserRestrictionBO.builder().operatorId(9L).targetUserId(42L).reason("Last root protection").build()));
@@ -164,12 +167,19 @@ class SecurityFoundationDatabaseHttpTest {
     @Test void foundationStoreFailureNeverReportsLogoutSuccess() throws Exception {
         String admin=activatedAdmin();
         faultContainer("p1.redis.container",()->{
-            assertEquals(503,request("POST","/v1/auth/logout",token,null).statusCode());
-            assertEquals(503,request("POST","/v1/admin/auth/logout",admin,null).statusCode());
+            assertUnconfirmedLogout(request("POST","/v1/auth/logout",token,null));
+            assertUnconfirmedLogout(request("POST","/v1/admin/auth/logout",admin,null));
         });
-        assertEquals(200,request("POST","/v1/admin/auth/logout",admin,null).statusCode());
+        assertEquals(204,request("POST","/v1/admin/auth/logout",admin,null).statusCode());
         assertEquals(204,request("POST","/v1/auth/logout",token,null).statusCode());
         assertEquals(401,request("GET","/v1/p1-probe/read",token,null).statusCode());
+    }
+
+    private void assertUnconfirmedLogout(java.net.http.HttpResponse<String> response) throws Exception {
+        assertEquals(503, response.statusCode());
+        assertEquals("no-store", response.headers().firstValue("Cache-Control").orElseThrow());
+        assertEquals("/problems/authentication-unavailable", context.getBean(ObjectMapper.class)
+                .readTree(response.body()).path("type").asText());
     }
 
     @Test void foundationStandaloneAccountRoleCannotInventPlatformDuty() {
@@ -188,8 +198,8 @@ class SecurityFoundationDatabaseHttpTest {
         assertEquals(401,client.send(cookie,java.net.http.HttpResponse.BodyHandlers.ofString()).statusCode());
         String admin=activatedAdmin();
         jdbc.update("UPDATE rbac_authorization_authority SET version=UUID() WHERE user_id=9");
-        assertEquals(200,request("POST","/v1/admin/auth/logout",admin,null).statusCode());
-        assertEquals(200,request("POST","/v1/admin/auth/logout",admin,null).statusCode());
+        assertEquals(204,request("POST","/v1/admin/auth/logout",admin,null).statusCode());
+        assertEquals(204,request("POST","/v1/admin/auth/logout",admin,null).statusCode());
         assertEquals(401,request("GET","/v1/admin/p1-probe",admin,null).statusCode());
     }
 
@@ -200,6 +210,16 @@ class SecurityFoundationDatabaseHttpTest {
     }
 
     String activatedAdmin() {
+        if (!context.getBean(CurrentAuthorization.class).current(9L).canUseAdmin()) {
+            String rootAssignment = jdbc.query("SELECT id FROM rbac_user_role_assignment WHERE role_code='ROOT' AND revoked_at IS NULL",
+                    (row,index) -> row.getString(1)).stream().findFirst().orElseGet(() -> assignment(42, "ROOT", "AUTHORIZATION"));
+            var grant = new UnifiedModels.Selection("SERVICE_PROPOSAL_REVIEW", new UnifiedModels.Target("PLATFORM", null, null),
+                    java.time.Instant.now().plus(Duration.ofHours(1)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString(), null);
+            var intent = new UnifiedModels.Intent("GRANT", "9", List.of(grant), rootAssignment, null, null, "Isolated admin session fixture");
+            var duties = context.getBean(UnifiedAuthorizationService.class);
+            var preview = duties.preview(42L, intent, java.util.UUID.randomUUID().toString());
+            duties.commit(42L, new UnifiedModels.Commit(preview.previewId(), intent), java.util.UUID.randomUUID().toString());
+        }
         var store=context.getBean(AdminQrLoginStore.class);var tokens=context.getBean(AdminTokenService.class);
         String id=cn.jualn.miniapp.module.admin.auth.support.AdminAuthCrypto.randomUrlToken(16);
         String scene=cn.jualn.miniapp.module.admin.auth.support.AdminAuthCrypto.sha256(id+"scene"),secret=cn.jualn.miniapp.module.admin.auth.support.AdminAuthCrypto.sha256(id+"secret");
@@ -275,10 +295,18 @@ class SecurityFoundationDatabaseHttpTest {
         AdminTokenService.class,AdminAuthStore.class,AdminQrLoginStore.class,AuthorizationPermissions.class,
         cn.jualn.miniapp.module.admin.auth.service.impl.AdminQrLoginServiceImpl.class,
         cn.jualn.miniapp.module.admin.auth.controller.AdminAuthController.class,
+        cn.jualn.miniapp.module.admin.auth.converter.AdminQrLoginConverter.class,
+        cn.jualn.miniapp.web.SessionNoStoreFilter.class,
         cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class,
+        UnifiedAuthorizationService.class,UnifiedDutyReader.class,UnifiedDutyCatalog.class,
+        cn.jualn.miniapp.module.person.service.access.DutyCandidateDirectory.class,
+        cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.class,
+        cn.jualn.miniapp.module.person.service.facts.PersonCatalog.class,
         AuthController.class,AuthServiceImpl.class,LoginAttemptLimiter.class,GlobalExceptionHandler.class,cn.jualn.miniapp.common.mapper.EnumConverter.class,
         cn.jualn.miniapp.config.SaPermissionProvider.class,Probe.class,
         cn.jualn.miniapp.module.report.controller.ReportController.class,
+        cn.jualn.miniapp.module.report.controller.admin.AdminReportCaseController.class,
+        cn.jualn.miniapp.module.report.converter.AdminReportCaseConverter.class,
         cn.jualn.miniapp.module.report.service.impl.ReportServiceImpl.class})
     static class FoundationConfig {
         @Bean DataSource source() {return new DriverManagerDataSource(connectionUrl(url),"root","");}
@@ -305,6 +333,9 @@ class SecurityFoundationDatabaseHttpTest {
         @Bean UserWechatIdentityService identities() {return mock(UserWechatIdentityService.class);}
         @Bean WxClient wx() {return mock(WxClient.class);}
         @Bean cn.jualn.miniapp.module.subject.service.SubjectExistenceService targets() {return mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class);}
+        @Bean cn.jualn.miniapp.module.comment.service.CommentTargetAccess commentTargets() {return mock(cn.jualn.miniapp.module.comment.service.CommentTargetAccess.class);}
+        @Bean cn.jualn.miniapp.module.report.service.ReportResolutionFacts reportFacts() {return mock(cn.jualn.miniapp.module.report.service.ReportResolutionFacts.class);}
+        @Bean cn.jualn.miniapp.module.report.service.AdminReportCaseService adminReportCases() {return mock(cn.jualn.miniapp.module.report.service.AdminReportCaseService.class);}
         @Bean cn.jualn.miniapp.module.report.converter.ReportConverter reportConverter() {return org.mapstruct.factory.Mappers.getMapper(cn.jualn.miniapp.module.report.converter.ReportConverter.class);}
     }
 }
