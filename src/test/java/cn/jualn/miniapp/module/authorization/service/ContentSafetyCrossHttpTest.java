@@ -55,15 +55,15 @@ class ContentSafetyCrossHttpTest extends AuthorizationIntegrationFixture {
   expect(403,"GET","/v1/admin/reviews/"+t,tb,null);expect(403,"GET","/v1/admin/reviews/"+t,tc,null);
   for(String token:List.of(tb,tc)) {var list=data(expect(200,"GET","/v1/admin/reviews?tab=all",token,null));assertEquals(0,list.path("total").asInt());assertEquals(0,list.path("summary").path("pending").asInt());}
   var body=Map.of("action","approve");var key=Map.of("Idempotency-Key",UUID.randomUUID().toString());
-  checked(200,call("POST","/v1/admin/reviews/"+t+"/decisions",ta,body,key));checked(200,call("POST","/v1/admin/reviews/"+t+"/decisions",ta,body,key));
+  checked(204,call("POST","/v1/admin/reviews/"+t+"/decisions",ta,body,key));checked(204,call("POST","/v1/admin/reviews/"+t+"/decisions",ta,body,key));
   assertEquals(2,db.queryForObject("SELECT status FROM post WHERE id=?",Integer.class,post));
   checked(200,call("GET","/v1/post/"+post,outsider,null,Map.of()));
-  long comment=data(checked(200,call("POST","/v1/comment",user,Map.of("targetType","POST","targetId",publicPost,"content","risk comment"),Map.of()))).asLong();
+  long comment=data(checked(200,call("POST","/v1/comment",user,Map.of("targetType","POST","targetId",publicPost,"content","risk comment"),Map.of()))).path("commentId").asLong();
   long ct=task(comment);awaitState(ct,"pending");assertEquals("post-comment",detail(ct,ta).path("review").path("scene").asText());
-  checked(200,call("POST","/v1/admin/reviews/"+ct+"/decisions",ta,Map.of("action","reject","reasonCode","other","remark","integration rejected"),Map.of("Idempotency-Key",UUID.randomUUID().toString())));
+  checked(204,call("POST","/v1/admin/reviews/"+ct+"/decisions",ta,Map.of("action","reject","reasonCode","other","remark","integration rejected"),Map.of("Idempotency-Key",UUID.randomUUID().toString())));
   assertEquals("rejected",db.queryForObject("SELECT state FROM content_safety_review WHERE task_id=?",String.class,ct));
   long race=createPost("concurrent reviewers"),rt=task(race);awaitState(rt,"pending");duty(b,"POST_SAFETY_REVIEW",new UnifiedModels.Target("PLATFORM",null,null));
-  var pool=Executors.newFixedThreadPool(2);var latch=new CountDownLatch(1);try {var one=pool.submit(()->{latch.await();return call("POST","/v1/admin/reviews/"+rt+"/decisions",ta,body,Map.of("Idempotency-Key",UUID.randomUUID().toString())).statusCode();});var two=pool.submit(()->{latch.await();return call("POST","/v1/admin/reviews/"+rt+"/decisions",tb,body,Map.of("Idempotency-Key",UUID.randomUUID().toString())).statusCode();});latch.countDown();var statuses=new ArrayList<>(List.of(one.get(),two.get()));Collections.sort(statuses);assertEquals(List.of(200,409),statuses);}finally{pool.shutdownNow();}
+  var pool=Executors.newFixedThreadPool(2);var latch=new CountDownLatch(1);try {var one=pool.submit(()->{latch.await();return call("POST","/v1/admin/reviews/"+rt+"/decisions",ta,body,Map.of("Idempotency-Key",UUID.randomUUID().toString())).statusCode();});var two=pool.submit(()->{latch.await();return call("POST","/v1/admin/reviews/"+rt+"/decisions",tb,body,Map.of("Idempotency-Key",UUID.randomUUID().toString())).statusCode();});latch.countDown();var statuses=new ArrayList<>(List.of(one.get(),two.get()));Collections.sort(statuses);assertEquals(List.of(204,409),statuses);}finally{pool.shutdownNow();}
   assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM content_audit_log WHERE review_task_id=? AND audit_source=2",Integer.class,rt));
   long revoke=createPost("revoked reviewer"),vt=task(revoke);awaitState(vt,"pending");detail(vt,ta);revokeDuty(grant.scopeGrantIds().get(0));var denied=call("POST","/v1/admin/reviews/"+vt+"/decisions",ta,body,Map.of("Idempotency-Key",UUID.randomUUID().toString()));assertTrue(Set.of(401,403).contains(denied.statusCode()));assertEquals("pending",db.queryForObject("SELECT state FROM content_safety_review WHERE task_id=?",String.class,vt));
   if(Boolean.getBoolean("safety.browser")) {

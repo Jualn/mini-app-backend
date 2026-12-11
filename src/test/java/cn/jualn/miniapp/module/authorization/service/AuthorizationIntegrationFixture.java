@@ -198,7 +198,7 @@ class AuthorizationIntegrationFixture {
         var h=new HashMap<>(headers);h.putIfAbsent("Idempotency-Key",UUID.randomUUID().toString());return checked(status,call(method,path,token,body,h));
     }
     JsonNode expect(int status,String method,String path,String token,Object body) throws Exception {return checked(status,call(method,path,token,body,Map.of()));}
-    JsonNode checked(int status,HttpResponse<String> response) throws Exception {assertEquals(status,response.statusCode(),response.uri().getPath()+" "+response.body());return JSON.readTree(response.body());}
+    JsonNode checked(int status,HttpResponse<String> response) throws Exception {assertEquals(status,response.statusCode(),response.uri().getPath()+" "+response.body());if (status == 204) { assertEquals("", response.body()); return com.fasterxml.jackson.databind.node.NullNode.instance; } return JSON.readTree(response.body());}
     HttpResponse<String> call(String method,String path,String token,Object body,Map<String,String> headers) throws Exception {
         var request=HttpRequest.newBuilder(URI.create(base+path)).timeout(Duration.ofSeconds(20));if(token!=null) request.header("Authorization","Bearer "+token);headers.forEach(request::header);
         if(body!=null)request.header("Content-Type","application/json");

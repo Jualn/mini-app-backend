@@ -1,10 +1,9 @@
 package cn.jualn.miniapp.module.media.service.impl;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.media.converter.MediaConverter;
 import cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper;
@@ -30,8 +29,8 @@ class MediaProfileSnapshotTest {
         verify(records).prepareVerified(7L,TargetType.USER,"user/upload/7/source.png","IMAGE");
     }
     @Test void ineligibleUploadsCannotProduceProfileSnapshots() {
-        doThrow(new BusinessException(ResultCode.INVALID_OPERATION)).when(records).prepareVerified(eq(7L),eq(TargetType.USER),anyString(),eq("IMAGE"));
-        assertThrows(BusinessException.class,()->media.prepareProfileSnapshot("user/upload/8/source.png"));
+        doThrow(ContractProblemException.conflict("conflict", "操作不合法")).when(records).prepareVerified(eq(7L),eq(TargetType.USER),anyString(),eq("IMAGE"));
+        assertThrows(ContractProblemException.class,()->media.prepareProfileSnapshot("user/upload/8/source.png"));
         verify(cos,never()).buildPublicUrl(anyString());
     }
     @Test void unknownPreparationCannotBeTreatedAsSuccessfulProfileSave() {

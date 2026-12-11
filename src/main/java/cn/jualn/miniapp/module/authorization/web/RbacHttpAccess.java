@@ -1,11 +1,9 @@
 package cn.jualn.miniapp.module.authorization.web;
 
-import cn.jualn.miniapp.common.exception.AdminAccountRestrictedException;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.support.RbacProblems;
 import cn.dev33.satoken.exception.NotLoginException;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
 import org.springframework.http.HttpStatus;
 
@@ -25,10 +23,8 @@ public final class RbacHttpAccess {
             return tokens.requireAuthenticatedSession();
         } catch (NotLoginException e) {
             throw RbacProblems.problem(HttpStatus.UNAUTHORIZED, "admin-authentication-required");
-        } catch (AdminAccountRestrictedException e) {
-            throw ContractProblemException.restrictedAdminAuthentication();
-        } catch (BusinessException e) {
-            if (e.getResultCode() == ResultCode.UNAUTHORIZED)
+        } catch (ContractProblemException e) {
+            if (e.getStatus() == HttpStatus.UNAUTHORIZED)
                 throw RbacProblems.problem(HttpStatus.UNAUTHORIZED, "admin-authentication-required");
             throw RbacProblems.unavailable();
         } catch (RuntimeException e) {

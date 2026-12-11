@@ -1,11 +1,11 @@
 package cn.jualn.miniapp.module.person.service.access;
 
 
+import org.springframework.http.HttpStatus;
 import java.time.LocalDateTime;
 
 import cn.dev33.satoken.exception.NotLoginException;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
 import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
 import lombok.RequiredArgsConstructor;
@@ -29,8 +29,8 @@ public class CurrentPersonAuthentication implements PersonAuthentication {
             return locked ? tokens.requireAuthenticatedSessionIdentity() : tokens.requireAuthenticatedSession();
         } catch (NotLoginException failure) {
             throw failure;
-        } catch (BusinessException failure) {
-            if (failure.getResultCode() == ResultCode.UNAUTHORIZED) throw failure;
+        } catch (ContractProblemException failure) {
+            if (failure.getStatus() == HttpStatus.UNAUTHORIZED) throw failure;
             throw unavailable();
         } catch (RuntimeException failure) {
             throw unavailable();

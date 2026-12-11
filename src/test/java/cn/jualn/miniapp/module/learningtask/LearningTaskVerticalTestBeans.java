@@ -1,4 +1,5 @@
 package cn.jualn.miniapp.module.learningtask;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationStreamCursorCodec;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationSnapshotProjection;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationCenterServiceImpl;
@@ -90,7 +91,7 @@ class LearningTaskVerticalTestBeans {
         var accounts=mock(cn.jualn.miniapp.module.user.service.UserAccountService.class);
         org.mockito.Mockito.doAnswer(invocation -> {
             if(!Integer.valueOf(1).equals(mapper.selectStatusById(invocation.getArgument(0)))) {
-                throw new cn.jualn.miniapp.common.exception.BusinessException(cn.jualn.miniapp.common.result.ResultCode.FORBIDDEN);
+                throw ContractProblemException.forbidden("无权限访问");
             }
             return null;
         }).when(accounts).assertLoginAllowed(org.mockito.ArgumentMatchers.any());

@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.user.service.impl;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,19 +31,19 @@ class UserOfficialAccountIdentityTest {
     @Test
     void bind_rejectsReplacementAndCrossUserConflict() {
         when(profileMapper.selectMpOpenIdById(42L)).thenReturn("old-openid");
-        assertThrows(BusinessException.class,
+        assertThrows(ContractProblemException.class,
                 () -> service.bindOfficialAccountIdentity(42L, "new-openid"));
 
         when(profileMapper.selectMpOpenIdById(43L)).thenReturn(null);
         when(profileMapper.selectIdsByMpOpenid("owned-openid")).thenReturn(List.of(99L));
-        assertThrows(BusinessException.class,
+        assertThrows(ContractProblemException.class,
                 () -> service.bindOfficialAccountIdentity(43L, "owned-openid"));
     }
 
     @Test
     void find_rejectsAmbiguousHistoricalIdentity() {
         when(profileMapper.selectIdsByMpOpenid("duplicate")).thenReturn(List.of(1L, 2L));
-        assertThrows(BusinessException.class,
+        assertThrows(ContractProblemException.class,
                 () -> service.findUserIdByOfficialAccountOpenid("duplicate"));
     }
 }

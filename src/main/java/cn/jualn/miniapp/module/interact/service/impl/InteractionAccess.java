@@ -4,8 +4,7 @@ import cn.jualn.miniapp.module.comment.service.CommentTargetAccess;
 import cn.jualn.miniapp.module.user.service.UserAccountService;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -38,7 +37,7 @@ public class InteractionAccess {
      */
     public Long requireLogin() {
         Long userId = UserContext.getUserId();
-        if (userId == null) throw new BusinessException(ResultCode.UNAUTHORIZED);
+        if (userId == null) throw ContractProblemException.unauthorized("未登录或Token已过期");
         // The legacy count route is anonymous, but Article counts require login.
         // Enforce current account eligibility here as well as in the HTTP guard.
         userAccounts.assertLoginAllowed(userId);
@@ -50,7 +49,7 @@ public class InteractionAccess {
      */
     public void assertLikeAllowed(TargetType targetType) {
         if (!LIKE_ALLOWED_TYPES.contains(targetType)) {
-            throw new BusinessException(ResultCode.INVALID_TARGET_TYPE, "该目标类型不支持点赞");
+            throw ContractProblemException.badRequest("该目标类型不支持点赞");
         }
     }
 
@@ -59,7 +58,7 @@ public class InteractionAccess {
      */
     public void assertContentOnly(TargetType targetType) {
         if (!CONTENT_ONLY_TYPES.contains(targetType)) {
-            throw new BusinessException(ResultCode.INVALID_TARGET_TYPE, "该目标类型不支持此操作");
+            throw ContractProblemException.badRequest("该目标类型不支持此操作");
         }
     }
 

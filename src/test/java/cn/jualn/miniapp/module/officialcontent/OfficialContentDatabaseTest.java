@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.officialcontent;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.*;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
@@ -158,10 +159,10 @@ class OfficialContentDatabaseTest {
         assertThrows(ContractProblemException.class,() -> service.list(OfficialContentCategory.NEWS,null,page.nextCursor(),1,true));
     }
     @Test void managedOfficialUploadBindsOnRegistrationAndRejectsOtherOperator() {
-        assertThrows(BusinessException.class, () -> media.generateUploadCredential(TargetType.OFFICIAL_CONTENT, List.of("video.mp4")));
+        assertThrows(ContractProblemException.class, () -> media.generateUploadCredential(TargetType.OFFICIAL_CONTENT, List.of("video.mp4")));
         String key = "official-content/upload/9/"+UUID.randomUUID()+".mp4";
         jdbc.update("INSERT INTO media_upload_record(user_id,target_type,object_key,status,cleanup_after) VALUES(9,7,?,0,DATE_ADD(NOW(),INTERVAL 1 HOUR))",key);
-        assertThrows(BusinessException.class,() -> media.registerAttachment("LINK","视频","https://cdn.example/"+key,10L));
+        assertThrows(ContractProblemException.class,() -> media.registerAttachment("LINK","视频","https://cdn.example/"+key,10L));
         var attachment = media.registerAttachment("LINK","视频","https://cdn.example/"+key,9L);
         assertEquals(1,jdbc.queryForObject("SELECT status FROM media_upload_record WHERE object_key=?",Integer.class,key));
         assertEquals(attachment.getId(),jdbc.queryForObject("SELECT bound_attachment_id FROM media_upload_record WHERE object_key=?",Long.class,key));

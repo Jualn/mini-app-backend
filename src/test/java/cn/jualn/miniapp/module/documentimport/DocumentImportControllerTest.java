@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.documentimport;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;

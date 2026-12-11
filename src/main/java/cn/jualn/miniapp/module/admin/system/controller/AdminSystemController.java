@@ -1,13 +1,12 @@
 package cn.jualn.miniapp.module.admin.system.controller;
 
-import cn.jualn.miniapp.common.result.Result;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
+import cn.jualn.miniapp.common.web.HttpResponses;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.admin.system.converter.AdminSystemConverter;
 import cn.jualn.miniapp.module.admin.system.service.AdminSystemService;
 import cn.jualn.miniapp.module.admin.system.vo.AdminSystemOverviewVO;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,10 +21,8 @@ public class AdminSystemController {
     private final AdminSystemConverter adminSystemConverter;
 
     @GetMapping("/overview")
-    public ResponseEntity<Result<AdminSystemOverviewVO>> getOverview() {
+    public ResponseEntity<AdminSystemOverviewVO> getOverview() {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.SYSTEM_READ);
-        Result<AdminSystemOverviewVO> result = Result.ok(
-                adminSystemConverter.toOverviewVO(adminSystemService.getOverview()));
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);
+        return HttpResponses.noStore(adminSystemConverter.toOverviewVO(adminSystemService.getOverview()));
     }
 }

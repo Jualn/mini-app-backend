@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.common.pagination;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -50,7 +49,8 @@ public final class AdminIdCursorCodec {
             }
             return id;
         } catch (IllegalArgumentException e) {
-            throw new BusinessException(ResultCode.BAD_REQUEST, INVALID_CURSOR_MESSAGE);
+            throw ContractProblemException.validation(new ContractProblemException.Violation(
+                    "query", "cursor", "INVALID_CURSOR", INVALID_CURSOR_MESSAGE));
         }
     }
 }

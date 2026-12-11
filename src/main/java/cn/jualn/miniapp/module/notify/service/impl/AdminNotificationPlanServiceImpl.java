@@ -1,8 +1,7 @@
 package cn.jualn.miniapp.module.notify.service.impl;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.pagination.AdminIdCursorCodec;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.notify.bo.AdminNotificationPlanItemBO;
 import cn.jualn.miniapp.module.notify.bo.AdminNotificationPlanPageBO;
 import cn.jualn.miniapp.module.notify.bo.AdminNotificationPlanQueryBO;
@@ -94,7 +93,7 @@ public class AdminNotificationPlanServiceImpl implements AdminNotificationPlanSe
 
         NotifyPlan plan = notifyPlanMapper.selectById(planId);
         if (plan == null) {
-            throw new BusinessException(ResultCode.NOTIFICATION_NOT_FOUND, "通知计划不存在");
+            throw ContractProblemException.notFound("通知计划不存在");
         }
         return toItemBO(plan);
     }

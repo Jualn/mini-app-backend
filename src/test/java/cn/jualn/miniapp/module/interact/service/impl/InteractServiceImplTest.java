@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.interact.service.impl;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.interact.service.InteractionTestServices;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
@@ -104,10 +105,9 @@ class InteractServiceImplTest {
     @Test
     void hiddenSubjectCannotReceiveLikesOrCacheEffects() {
         UserContext.setUserId(8L);
-        org.mockito.Mockito.doThrow(new cn.jualn.miniapp.common.exception.BusinessException(
-                cn.jualn.miniapp.common.result.ResultCode.FORBIDDEN))
+        org.mockito.Mockito.doThrow(ContractProblemException.forbidden("Subject is hidden"))
                 .when(commentTargetAccess).requireSubject(TargetType.POST, 100L, true);
-        org.junit.jupiter.api.Assertions.assertThrows(cn.jualn.miniapp.common.exception.BusinessException.class,
+        org.junit.jupiter.api.Assertions.assertThrows(ContractProblemException.class,
                 () -> service.likes().like(TargetType.POST, 100L));
         org.mockito.Mockito.verifyNoInteractions(likeRecordMapper, redisService);
     }
@@ -115,9 +115,8 @@ class InteractServiceImplTest {
     @Test
     void bannedUserCannotReachSubjectOrWriteInteraction() {
         UserContext.setUserId(8L);
-        org.mockito.Mockito.doThrow(new cn.jualn.miniapp.common.exception.BusinessException(
-                cn.jualn.miniapp.common.result.ResultCode.USER_BANNED)).when(userAccounts).assertLoginAllowed(8L);
-        org.junit.jupiter.api.Assertions.assertThrows(cn.jualn.miniapp.common.exception.BusinessException.class,
+        org.mockito.Mockito.doThrow(ContractProblemException.forbidden("Account is banned")).when(userAccounts).assertLoginAllowed(8L);
+        org.junit.jupiter.api.Assertions.assertThrows(ContractProblemException.class,
                 () -> service.likes().like(TargetType.POST, 100L));
         org.mockito.Mockito.verifyNoInteractions(commentTargetAccess, likeRecordMapper, redisService);
     }

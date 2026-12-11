@@ -47,7 +47,7 @@ class ContentSafetyFollowupHttpTest extends ContentSafetyCrossHttpTest {
    for(String action:List.of("approve","reject")) {
     long comment=data(checked(200,call("POST","/v1/comment",user,Map.of("targetType",type,"targetId",parent,"content",type+" "+action+" safety candidate"),Map.of()))).asLong();long t=task(comment);awaitState(t,"pending");
     var d=detail(t,token);assertEquals(activity?"activity-comment":"public-event-comment",d.path("review").path("scene").asText());assertTrue(d.path("evidence").path("complete").asBoolean());expect(403,"GET","/v1/admin/reviews/"+t,activity?te:ta,null);
-    var body=new HashMap<String,Object>();body.put("action",action);if(action.equals("reject"))body.put("reasonCode","other");checked(200,call("POST","/v1/admin/reviews/"+t+"/decisions",token,body,key()));
+    var body=new HashMap<String,Object>();body.put("action",action);if(action.equals("reject"))body.put("reasonCode","other");checked(204,call("POST","/v1/admin/reviews/"+t+"/decisions",token,body,key()));
     assertEquals(action.equals("approve")?"approved":"rejected",db.queryForObject("SELECT state FROM content_safety_review WHERE task_id=?",String.class,t));
     var publicList=data(expect(200,"GET","/v1/comment?targetType="+type+"&targetId="+parent,outsider,null));boolean visible=publicList.toString().contains(type+" "+action+" safety candidate");assertEquals(action.equals("approve"),visible,publicList.toString());
     outcomes.add(Map.of("case",type+"-"+action,"comment",comment,"task",t,"publicVisible",visible,"dbStatus",db.queryForObject("SELECT status FROM comment WHERE id=?",Integer.class,comment)));
@@ -60,7 +60,7 @@ class ContentSafetyFollowupHttpTest extends ContentSafetyCrossHttpTest {
    long post=createPost("decision wins concurrent revocation"),t=task(post);awaitState(t,"pending");String preview=revokePreview(grant.scopeGrantIds().get(0));
    try(var lock=source(url).getConnection()) {lock.setAutoCommit(false);lock.createStatement().executeQuery("SELECT id FROM post WHERE id="+post+" FOR UPDATE");
     var decide=executor.submit(()->call("POST","/v1/admin/reviews/"+t+"/decisions",token,Map.of("action","approve"),key()));blocked("post");
-    var revoke=executor.submit(()->revoke(grant.scopeGrantIds().get(0),preview));Thread.sleep(200);assertFalse(revoke.isDone());lock.commit();checked(200,decide.get(15,TimeUnit.SECONDS));checked(200,revoke.get(15,TimeUnit.SECONDS));
+    var revoke=executor.submit(()->revoke(grant.scopeGrantIds().get(0),preview));Thread.sleep(200);assertFalse(revoke.isDone());lock.commit();checked(204,decide.get(15,TimeUnit.SECONDS));checked(200,revoke.get(15,TimeUnit.SECONDS));
    }
    assertEquals("approved",db.queryForObject("SELECT state FROM content_safety_review WHERE task_id=?",String.class,t));assertTrue(Set.of(401,403).contains(call("POST","/v1/admin/reviews/"+t+"/decisions",token,Map.of("action","approve"),key()).statusCode()));outcomes.add(Map.of("case","decision-before-revoke","task",t,"result","one approved then authorization withdrawn"));
    // Revocation holds governance and waits on the real subject row; decision must then lose authorization.

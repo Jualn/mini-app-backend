@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.module.content.controller.admin;
 
-import cn.jualn.miniapp.common.result.Result;
+import cn.jualn.miniapp.common.web.HttpResponses;
+import org.springframework.http.ResponseEntity;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.content.converter.AdminContentConverter;
@@ -29,23 +30,23 @@ public class AdminContentController {
     private final AdminContentConverter adminContentConverter;
 
     @GetMapping
-    public Result<AdminContentPageVO> pageContents(@Valid AdminContentPageQuery query) {
+    public ResponseEntity<AdminContentPageVO> pageContents(@Valid AdminContentPageQuery query) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.CONTENT_READ);
-        return Result.ok(adminContentConverter.toPageVO(
+        return HttpResponses.noStore(adminContentConverter.toPageVO(
                 adminContentService.pageContents(adminContentConverter.toQueryBO(query))));
     }
 
     @GetMapping("/{type}/{id}")
-    public Result<AdminContentDetailVO> getContentDetail(
+    public ResponseEntity<AdminContentDetailVO> getContentDetail(
             @PathVariable @Pattern(regexp = TYPE_PATTERN, message = "内容类型不合法") String type,
             @PathVariable @Positive(message = "内容ID必须大于0") Long id) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.CONTENT_READ);
-        return Result.ok(adminContentConverter.toDetailVO(
+        return HttpResponses.noStore(adminContentConverter.toDetailVO(
                 adminContentService.getContentDetail(adminContentConverter.toType(type), id)));
     }
 
     @PostMapping("/{type}/{id}/{action}")
-    public Result<Void> executeAction(
+    public ResponseEntity<Void> executeAction(
             @PathVariable @Pattern(regexp = TYPE_PATTERN, message = "内容类型不合法") String type,
             @PathVariable @Positive(message = "内容ID必须大于0") Long id,
             @PathVariable @Pattern(regexp = ACTION_PATTERN, message = "内容动作不合法") String action,
@@ -57,6 +58,6 @@ public class AdminContentController {
         AdminStpUtil.STP_LOGIC.checkPermission(permission);
         adminContentService.executeAction(adminContentConverter.toActionBO(
                 AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), type, id, action, request));
-        return Result.ok(null);
+        return HttpResponses.noContent();
     }
 }

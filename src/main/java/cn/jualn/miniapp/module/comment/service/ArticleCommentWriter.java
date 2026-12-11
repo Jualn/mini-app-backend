@@ -65,7 +65,7 @@ public class ArticleCommentWriter {
         if (existing.getParentId() != null) comments.lockArticleComment(existing.getParentId());
         Comment value = ArticleWriter.require(comments.lockArticleComment(commentId));
         if (!Long.valueOf(userId).equals(value.getUserId()))
-            throw new ContractProblemException(HttpStatus.FORBIDDEN, "/problems/forbidden", "Only the comment author can delete it");
+            throw ContractProblemException.forbidden("Only the comment author can delete it");
         if (value.getDeletedAt() != null) return;
         if (comments.deleteArticleComment(commentId, userId, ArticleWriter.now()) != 1)
             throw new IllegalStateException("Comment delete failed");
@@ -77,7 +77,7 @@ public class ArticleCommentWriter {
     public static long login() {
         Long userId = UserContext.getUserId();
         if (userId == null)
-            throw new ContractProblemException(HttpStatus.UNAUTHORIZED, "/problems/unauthorized", "Login required");
+            throw ContractProblemException.unauthorized("Login required");
         return userId;
     }
 

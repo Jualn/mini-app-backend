@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.third.wx.client;
 
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.third.wx.dto.MiniSubscribeMessageResponse;
 import cn.jualn.miniapp.third.wx.dto.MpSubscribeMessageResponse;
 import cn.jualn.miniapp.third.wx.notice.WxNoticeSendResult;
@@ -21,8 +20,8 @@ class WxNoticeSendResultTest {
         assertEquals(WxNoticeSendResult.Outcome.REJECTED_PERMANENT, result.outcome());
         assertFalse(result.toString().contains("private-provider-detail"));
         assertEquals(WxNoticeSendResult.Outcome.REJECTED_RETRYABLE,
-                WxNoticeSendResult.officialFailure(new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", "-1", "busy")).outcome());
+                WxNoticeSendResult.officialFailure(ContractProblemException.externalServiceUnavailable("Provider rejected request", "-1")).outcome());
         assertEquals(WxNoticeSendResult.Outcome.UNKNOWN,
-                WxNoticeSendResult.miniFailure(new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", "unknown")).outcome());
+                WxNoticeSendResult.miniFailure(ContractProblemException.externalServiceUnavailable("Unknown outcome")).outcome());
     }
 }

@@ -13,7 +13,6 @@ import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
 import cn.jualn.miniapp.module.points.bo.PointAcceptanceSettings.Decision;
@@ -106,7 +105,7 @@ class PointAcceptanceSettingsDatabaseTest {
         db.update("INSERT INTO rbac_authorization_authority(user_id,version,updated_at) VALUES(7001,?,UTC_TIMESTAMP(6))",UUID.randomUUID().toString());
         service=context.getBean(PointAcceptanceSettingsService.class);authentication=context.getBean(PersonAuthentication.class);reader=context.getBean(RbacAuthorizationReader.class);
         mvc=MockMvcBuilders.standaloneSetup(new PointAcceptanceSettingsController(service,authentication))
-                .setControllerAdvice(new PointsProblemAdvice(new GlobalExceptionHandler())).build();
+                .setControllerAdvice(new PointsProblemAdvice()).build();
     }
     @AfterAll void stop() {if(context!=null)context.close();}
     @BeforeEach void witnesses() {

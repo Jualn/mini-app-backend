@@ -4,16 +4,13 @@ import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.article.service.ArticleVisibility;
 import cn.jualn.miniapp.module.comment.service.CommentSubjectVisibility;
 import cn.jualn.miniapp.module.subject.mapper.SubjectExistenceMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
@@ -67,8 +64,7 @@ public class SubjectExistenceService {
     private final ArticleVisibility articleVisibility;
 
     public void assertArticleComment(long id) {
-        if (!comments.articleCommentVisible(id)) throw new ContractProblemException(
-                HttpStatus.NOT_FOUND, "/problems/not-found", "Comment is unavailable");
+        if (!comments.articleCommentVisible(id)) throw ContractProblemException.notFound("Comment is unavailable");
     }
 
     // -------------------------------------------------------------------------
@@ -84,12 +80,11 @@ public class SubjectExistenceService {
      *
      * @param targetType 目标类型
      * @param targetId   目标 ID
-     * @throws BusinessException NOT_FOUND 目标不存在或已删除
+     * @throws ContractProblemException NOT_FOUND 目标不存在或已删除
      */
     public void assertExists(TargetType targetType, Long targetId) {
         if (!resolveExists(targetType, targetId)) {
-            throw new BusinessException(ResultCode.TARGET_NOT_FOUND,
-                    targetType.getDesc() + "不存在");
+            throw ContractProblemException.notFound(targetType.getDesc() + "不存在");
         }
     }
 
@@ -101,8 +96,7 @@ public class SubjectExistenceService {
 
         List<Long> notFoundIds = resolveNotExistIds(targetType, targetIds);
         if (!notFoundIds.isEmpty()) {
-            throw new BusinessException(ResultCode.TARGET_NOT_FOUND,
-                    targetType.getDesc() + "不存在，id=" + notFoundIds);
+            throw ContractProblemException.notFound(targetType.getDesc() + "不存在，id=" + notFoundIds);
         }
     }
 
@@ -248,6 +242,6 @@ public class SubjectExistenceService {
     private void requireSupported(TargetType type) {
         if (type != TargetType.POST && type != TargetType.ACTIVITY && type != TargetType.EXAM
                 && type != TargetType.COMMENT && type != TargetType.NOTIFICATION)
-            throw new BusinessException(ResultCode.INVALID_TARGET_TYPE, "Unsupported target type: " + type);
+            throw ContractProblemException.badRequest("Unsupported target type: " + type);
     }
 }

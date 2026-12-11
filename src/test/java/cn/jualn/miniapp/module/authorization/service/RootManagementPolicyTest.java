@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.authorization.service;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.*;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
 import cn.jualn.miniapp.module.authorization.mapper.*;
@@ -47,15 +48,14 @@ class RootManagementPolicyTest {
     }
     @Test void pointsUsesRealRootAssignmentWithoutInventingScopeAndRevocationEndsGlobalRange() {
         var persons=mock(PersonBusinessScopes.class);var duties=reader(persons);var auth=mock(TransactionalAuthorization.class);
-        var catalog=new UnifiedDutyCatalog(new RbacCatalog());var template=catalog.template("POINTS_REVIEW");
-        when(auth.current(9,at)).thenReturn(owner("POINTS","points:read"));
+        when(auth.current(9,at)).thenReturn(owner("POINTS","points:service-proposal-review"));
         var policy=new PointsAcceptancePolicy(mock(PointsMapper.class),auth,mock(PersonFactReaders.class),persons,duties,mock(PointsR3Mapper.class));
-        var sources=policy.sources(9,"POINTS_REVIEW",at);
+        var sources=policy.sources(9,"SERVICE_PROPOSAL_REVIEW",at);
         assertEquals(1,sources.size());assertNull(sources.get(0).scopeGrantId());
         assertEquals(root.assignmentId(),sources.get(0).assignmentId());
-        assertTrue(policy.organizationAllowed(9,"POINTS_REVIEW","any-real-target",at));
+        assertTrue(policy.organizationAllowed(9,"SERVICE_PROPOSAL_REVIEW","any-real-target",at));
         when(auth.current(9,at)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v2","c",at,true,List.of()));
-        assertTrue(policy.sources(9,"POINTS_REVIEW",at).isEmpty());
+        assertTrue(policy.sources(9,"SERVICE_PROPOSAL_REVIEW",at).isEmpty());
         verify(persons,never()).grant(any());
     }
     @Test void rootPointsReversalNeedsExactOpenedPermissionsAndRetainsLedgerAndFallbackGuards() {

@@ -26,6 +26,7 @@ public final class ArticleCursor {
   } catch(IllegalArgumentException e) { throw invalid(); }
  }
  public static ContractProblemException invalid() {
-  return new ContractProblemException(HttpStatus.BAD_REQUEST,"/problems/invalid-cursor","Cursor does not match this query");
+  return new ContractProblemException(HttpStatus.BAD_REQUEST, "/problems/invalid-cursor",
+          "Cursor does not match this query");
  }
 }

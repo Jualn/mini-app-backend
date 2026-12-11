@@ -3,8 +3,7 @@ package cn.jualn.miniapp.module.audit.service.impl;
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.user.enums.UserStatus;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
 import cn.jualn.miniapp.module.activity.service.ActivityReviewService;
 import cn.jualn.miniapp.module.audit.bo.*;
@@ -51,7 +50,7 @@ public class AdminReviewServiceImpl implements AdminReviewService {
     private cn.jualn.miniapp.module.audit.service.ContentSafetyAuthorization reviewAccess;
     private void authorizeReview(long actor,Integer sceneCode,Long id,String permission) {
         AuditScene scene=AuditScene.fromCode(sceneCode);
-        if(scene!=AuditScene.POST && scene!=AuditScene.COMMENT && scene!=AuditScene.ACTIVITY) throw new BusinessException(ResultCode.AUDIT_SCENE_UNSUPPORTED);
+        if(scene!=AuditScene.POST && scene!=AuditScene.COMMENT && scene!=AuditScene.ACTIVITY) throw ContractProblemException.badRequest("不支持的审核场景");
         String space=scene==AuditScene.COMMENT?commentService.managementNamespace(id):cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.namespace(scene.getTargetType());
         if(!growth.require(scene==AuditScene.POST?"post":"comment",id,actor,"POST_SAFETY_REVIEW","review:read".equals(permission)?new String[]{"review:read"}:new String[]{"review:read","review:decide"}))reviewAccess.require(actor,space,"review:decide".equals(permission));
     }
@@ -143,11 +142,11 @@ public class AdminReviewServiceImpl implements AdminReviewService {
     @Override
     public AdminReviewDetailBO getReviewDetail(Long taskId) {
         if (taskId == null) {
-            throw new BusinessException(ResultCode.AUDIT_PARAM_INVALID, "审核任务ID不能为空");
+            throw ContractProblemException.badRequest("审核任务ID不能为空");
         }
         AdminReviewRow row = contentAuditLogMapper.selectAdminReviewDetail(taskId);
         if (row == null) {
-            throw new BusinessException(ResultCode.NOT_FOUND, "审核任务不存在");
+            throw ContractProblemException.notFound("审核任务不存在");
         }
         authorizeReview(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),row.getTargetType(),row.getTargetId(),"review:read");
         AdminReviewDetailBO detail = new AdminReviewDetailBO();
@@ -192,7 +191,7 @@ public class AdminReviewServiceImpl implements AdminReviewService {
         ContentAuditLog task;
         if(round==null) {
             task=contentAuditLogMapper.selectRiskTaskForUpdate(command.getTaskId());
-            if(task==null) throw new BusinessException(ResultCode.NOT_FOUND,"审核任务不存在");
+            if(task==null) throw ContractProblemException.notFound("审核任务不存在");
             authorizeReview(command.getOperatorId(),task.getTargetType(),task.getTargetId(),"review:decide");
         } else {
             authorizeRound(round,command.getOperatorId(),true);
@@ -249,19 +248,19 @@ public class AdminReviewServiceImpl implements AdminReviewService {
             else activityService.rejectActivityReview(task.getTargetId(), operatorId, decisionReason);
             return;
         }
-        throw new BusinessException(ResultCode.AUDIT_SCENE_UNSUPPORTED, "该类型暂未开启人工复核");
+        throw ContractProblemException.badRequest("该类型暂未开启人工复核");
     }
 
     private void validateDecision(AdminReviewDecisionBO command) {
         if (command == null || command.getTaskId() == null || command.getOperatorId() == null
                 || !StringUtils.hasText(command.getIdempotencyKey())
                 || !Set.of("approve", "reject").contains(command.getAction())) {
-            throw new BusinessException(ResultCode.AUDIT_PARAM_INVALID, "人工审核参数不完整");
+            throw ContractProblemException.badRequest("人工审核参数不完整");
         }
         if ("reject".equals(command.getAction())
                 && (!StringUtils.hasText(command.getReasonCode())
                 || !REJECT_REASON_CODES.contains(command.getReasonCode()))) {
-            throw new BusinessException(ResultCode.AUDIT_PARAM_INVALID, "拒绝时必须选择有效原因");
+            throw ContractProblemException.badRequest("拒绝时必须选择有效原因");
         }
     }
 
@@ -446,7 +445,7 @@ public class AdminReviewServiceImpl implements AdminReviewService {
         for (AuditScene scene : List.of(AuditScene.POST, AuditScene.ACTIVITY, AuditScene.EXAM, AuditScene.COMMENT)) {
             if (scene.getKey().equals(value)) return scene.getCode();
         }
-        throw new BusinessException(ResultCode.AUDIT_SCENE_UNSUPPORTED);
+        throw ContractProblemException.badRequest("不支持的审核场景");
     }
 
     private int normalizePageSize(Integer pageSize) {
@@ -480,7 +479,7 @@ public class AdminReviewServiceImpl implements AdminReviewService {
             }
             return new Cursor(LocalDateTime.parse(parts[1]), Long.parseLong(parts[2]));
         } catch (IllegalArgumentException | DateTimeParseException e) {
-            throw new BusinessException(ResultCode.AUDIT_PARAM_INVALID, "分页游标无效或与排序不匹配");
+            throw ContractProblemException.badRequest("分页游标无效或与排序不匹配");
         }
     }
 

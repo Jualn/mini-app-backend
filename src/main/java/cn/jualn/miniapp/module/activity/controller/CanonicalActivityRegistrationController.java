@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.activity.controller;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.module.activity.bo.ActivityRegistrationBO;
 import cn.jualn.miniapp.module.activity.service.ActivityRegistrationService;
@@ -51,7 +50,7 @@ public class CanonicalActivityRegistrationController {
     public ResponseEntity<PersonalRegistrationVO> mine(@PathVariable Long activityId) {
         ActivityRegistrationBO value = service.getMine(activityId);
         if (value == null) {
-            throw new BusinessException(ResultCode.NOT_FOUND, "registration not found");
+            throw ContractProblemException.notFound("registration not found");
         }
         return response(value, HttpStatus.OK, null);
     }

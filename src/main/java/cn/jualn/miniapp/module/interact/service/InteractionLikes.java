@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.interact.service.impl.LikeNotifications;
 import cn.jualn.miniapp.module.interact.service.impl.InteractionAccess;
 import cn.jualn.miniapp.module.article.service.ArticleService;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.interact.entity.LikeRecord;
 import cn.jualn.miniapp.module.interact.mapper.LikeRecordMapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -42,7 +42,7 @@ public class InteractionLikes {
      *
      * @param targetType 目标类型
      * @param targetId   目标 ID
-     * @throws BusinessException UNAUTHORIZED 未登录；BAD_REQUEST 类型不支持；NOT_FOUND 目标不存在
+     * @throws ContractProblemException UNAUTHORIZED 未登录；BAD_REQUEST 类型不支持；NOT_FOUND 目标不存在
      */
     @Transactional(rollbackFor = Exception.class,isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void like(TargetType targetType, Long targetId) {

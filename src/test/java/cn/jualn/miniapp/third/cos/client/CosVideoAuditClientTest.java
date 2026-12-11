@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.third.cos.client;
 
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.third.cos.dto.CosVideoAuditResult.Decision;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicReference;
@@ -22,13 +22,13 @@ class CosVideoAuditClientTest {
         assertEquals(Decision.REVIEW,CosVideoAuditClient.parse(response("Success",good.replace("<AudioSection><Result>0","<AudioSection><Result>2"))).decision());
         for(String bad:new String[]{"", "<Result>0</Result>","<Result>unknown</Result><Snapshot><Result>0</Result></Snapshot>",
                 "<Result>0</Result><Snapshot/>",good+"<Result>0</Result>",good+"<Code>InternalError</Code>"})
-            assertThrows(ExternalServiceException.class,()->CosVideoAuditClient.parse(response("Success",bad)));
+            assertThrows(ContractProblemException.class,()->CosVideoAuditClient.parse(response("Success",bad)));
     }
     @Test void xmlEntitiesAndNonProviderStructuresAreRejected() {
         for(String bad:new String[]{"<!DOCTYPE Response [<!ENTITY x SYSTEM 'file:///etc/passwd'>]><Response>&x;</Response>",
                 "<Error><Code>Denied</Code></Error>","<Response><JobsDetail/><JobsDetail/></Response>","<Response>"})
-            assertThrows(ExternalServiceException.class,()->CosVideoAuditClient.parse(bad.getBytes(StandardCharsets.UTF_8)));
-        assertThrows(ExternalServiceException.class,()->CosVideoAuditClient.parse(new byte[2*1024*1024+1]));
+            assertThrows(ContractProblemException.class,()->CosVideoAuditClient.parse(bad.getBytes(StandardCharsets.UTF_8)));
+        assertThrows(ContractProblemException.class,()->CosVideoAuditClient.parse(new byte[2*1024*1024+1]));
     }
     @Test void submitsManagedObjectWithAudioAndExplicitPolicyAndNoCallbackOrFreeze() {
         var captured=new AtomicReference<String>(); var path=new AtomicReference<String>();
@@ -45,7 +45,7 @@ class CosVideoAuditClientTest {
         assertTrue(captured.get().contains("<BizType>strategy</BizType>"));
         assertTrue(captured.get().contains("<Count>10000</Count>"));
         assertFalse(captured.get().contains("<Callback>")); assertFalse(captured.get().contains("<Freeze>"));
-        assertThrows(ExternalServiceException.class,()->client.query("bucket-1250000000","ap-guangzhou","../bad"));
+        assertThrows(ContractProblemException.class,()->client.query("bucket-1250000000","ap-guangzhou","../bad"));
     }
     @Test void signedTransportRunsAgainstLoopbackAndNeverFollowsRedirectOrRetriesSubmission() throws Exception {
         var requests=new java.util.concurrent.atomic.AtomicInteger(); var authorization=new AtomicReference<String>();
@@ -71,7 +71,7 @@ class CosVideoAuditClientTest {
                 requests.incrementAndGet(); exchange.getResponseHeaders().set("Location","http://127.0.0.1:"+server.getAddress().getPort()+"/unexpected");
                 exchange.sendResponseHeaders(307,-1); exchange.close();
             });
-            assertThrows(ExternalServiceException.class,()->client.submit(cos.getBucket(),cos.getRegion(),"article/retained/9/video","article-video-audit:7","strategy",1));
+            assertThrows(ContractProblemException.class,()->client.submit(cos.getBucket(),cos.getRegion(),"article/retained/9/video","article-video-audit:7","strategy",1));
             assertEquals(2,requests.get());
         } finally { server.stop(0); }
     }

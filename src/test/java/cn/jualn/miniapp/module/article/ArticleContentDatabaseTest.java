@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.article;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.article.bo.*;
 import cn.jualn.miniapp.module.article.service.*;
 import cn.jualn.miniapp.module.article.service.impl.ArticleReferenceReadServiceImpl;
@@ -214,7 +215,7 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
  @Test void bannedFavoriteOwnerCannotCreateOrReadRelationships() {
   var live=published();var favorites=context.getBean(ArticleFavorites.class);
   jdbc.update("UPDATE user_profile SET status=3,ban_expire_at=NULL WHERE id=42");
-  assertThrows(BusinessException.class,()->favorites.set(live.id()));assertThrows(BusinessException.class,()->favorites.list(null,20));
+  assertThrows(ContractProblemException.class,()->favorites.set(live.id()));assertThrows(ContractProblemException.class,()->favorites.list(null,20));
   assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM article_favorite WHERE user_id=42",Integer.class));
  }
  @Test void actualTaskReferenceCommitSerializesWithWithdrawalAndBlocksDeletion() throws Exception {

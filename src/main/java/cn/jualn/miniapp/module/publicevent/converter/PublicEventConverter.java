@@ -21,7 +21,7 @@ import java.util.List;
 /**
  * 考试对象转换器。
  */
-@Mapper(componentModel = "spring", uses = {TimelineConverter.class, MediaConverter.class, cn.jualn.miniapp.common.mapper.EnumConverter.class})
+@Mapper(componentModel = "spring", unmappedTargetPolicy = org.mapstruct.ReportingPolicy.IGNORE, uses = {TimelineConverter.class, MediaConverter.class, cn.jualn.miniapp.common.mapper.EnumConverter.class})
 public interface PublicEventConverter {
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target="title", source="title")

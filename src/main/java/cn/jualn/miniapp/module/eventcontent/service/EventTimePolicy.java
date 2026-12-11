@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.eventcontent.service;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
@@ -47,7 +46,7 @@ public final class EventTimePolicy {
         if (start == null || startPrecision == null || startPrecision == 0 || boundary == null) return "UNKNOWN";
         return "OPEN";
     }
-    private static BusinessException invalid(String message) {
-        return new BusinessException(ResultCode.INVALID_OPERATION, message);
+    private static ContractProblemException invalid(String message) {
+        return ContractProblemException.conflict("conflict", message);
     }
 }

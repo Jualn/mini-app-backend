@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.article;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.*;
@@ -290,10 +292,10 @@ class ArticleDatabaseTest {
   long image=verifiedImage(); long c=category(true);
   var first=articles.create(command(c,image,"第一篇",null)); var second=articles.create(command(c,image,"第二篇",null));
   var read=context.getBean(AttachmentReadService.class);
-  assertThrows(BusinessException.class,()->read.getPublicAttachment(image));
+  assertThrows(ContractProblemException.class,()->read.getPublicAttachment(image));
   first=articles.publish(first.id(),etag(first)); assertEquals(image,read.getPublicAttachment(image).getId());
   articles.replace(second.id(),command(c,null,"移除",null),etag(second)); assertEquals(image,read.getPublicAttachment(image).getId());
-  articles.unpublish(first.id(),etag(first)); assertThrows(BusinessException.class,()->read.getPublicAttachment(image));
+  articles.unpublish(first.id(),etag(first)); assertThrows(ContractProblemException.class,()->read.getPublicAttachment(image));
   assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM media_attachment WHERE id=?",Integer.class,image));
   jdbc.update("UPDATE media_attachment SET verified=0 WHERE id=?",image);
   assertThrows(ContractProblemException.class,()->articles.create(command(c,image,"错误资源",null)));
@@ -473,8 +475,8 @@ class ArticleDatabaseTest {
  @Test void oldAnonymousLikeCountAliasDoesNotCreateAnonymousArticleAccess() {
   var article=published(); var root=comments.create(article.id(),new ArticleCommentCreateBO("历史评论",null,null));
   UserContext.clear();
-  assertThrows(BusinessException.class,()->interactionCounts.getLikeCount(TargetType.ARTICLE,article.id()));
-  assertThrows(BusinessException.class,()->interactionCounts.getLikeCount(TargetType.COMMENT,root.id()));
+  assertThrows(ContractProblemException.class,()->interactionCounts.getLikeCount(TargetType.ARTICLE,article.id()));
+  assertThrows(ContractProblemException.class,()->interactionCounts.getLikeCount(TargetType.COMMENT,root.id()));
  }
  void record(List<Map<String,Object>> fixtures,String schema,org.springframework.mock.web.MockHttpServletResponse response) throws Exception {
   assertEquals("no-store",response.getHeader("Cache-Control"));

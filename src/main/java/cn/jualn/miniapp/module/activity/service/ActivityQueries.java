@@ -5,9 +5,8 @@ import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.eventcontent.service.EventContactCodec;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.result.PageResult;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.activity.bo.*;
 import cn.jualn.miniapp.module.activity.converter.ActivityConverter;
@@ -59,7 +58,7 @@ public class ActivityQueries {
      *
      * @param id 包含活动ID的参数对象
      * @return 活动详情业务对象，包含完整的作者信息和媒体列表
-     * @throws BusinessException 当活动不存在时抛出 {@link ResultCode#NOT_FOUND}
+     * @throws ContractProblemException 当活动不存在时返回资源不存在问题
      * @see #getVisibleActivityOrThrow(Long)
      * @see #enrichUserState(ActivityDetailBO, Long)
      * @see ActivityConverter#toDetailBO(Activity)
@@ -177,7 +176,7 @@ public class ActivityQueries {
      *
      * @param activityId 活动ID
      * @return 未删除的活动对象
-     * @throws BusinessException 当活动不存在或已删除时抛出 {@link ResultCode#NOT_FOUND}
+     * @throws ContractProblemException 当活动不存在或已删除时返回资源不存在问题
      * @see ActivityMapper#selectByIdNotDeleted(Long)
      */
     private Activity getVisibleActivityOrThrow(Long activityId) {
@@ -186,7 +185,7 @@ public class ActivityQueries {
         if (activity == null) {
             String cacheKey = RedisKeyConstant.activityDetail(activityId);
             redisService.setNullPlaceholder(cacheKey, RedisKeyConstant.ACTIVITY_DETAIL_TTL);
-            throw new BusinessException(ResultCode.ACTIVITY_NOT_FOUND, "活动不存在");
+            throw ContractProblemException.notFound("活动不存在");
         }
         cn.jualn.miniapp.module.activity.service.ActivityPublicAccess.requirePublished(activity);
         return activity;

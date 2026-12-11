@@ -41,21 +41,21 @@ class PostCommentRepresentationTest {
         when(queries.pageReply(any())).thenReturn(PageResult.of(List.of(reply),Boolean.FALSE,reply.getId()));
         var mvc=MockMvcBuilders.standaloneSetup(new CommentController(mock(CommentService.class), mock(cn.jualn.miniapp.module.comment.service.CommunityCommentService.class), mock(cn.jualn.miniapp.module.post.service.PostPublicAccess.class), queries, mock(TestMediaService.class), converter)).setMessageConverters(json()).build();
         mvc.perform(get("/v1/comment").param("targetType","POST").param("targetId","1"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.hasMore").value(true))
-                .andExpect(jsonPath("$.data.nextCursor").value("20"))
-                .andExpect(jsonPath("$.data.list[0].createdAt").value("2026-10-30T18:20:05"))
-                .andExpect(jsonPath("$.data.list[0].replyPermission.reason").value("QUALIFICATION_UNAVAILABLE"))
-                .andExpect(jsonPath("$.data.list[0].previewReplies[0].id").value("9007199254740993"))
-                .andExpect(jsonPath("$.data.list[0].previewReplies[0].replyToCommentId").value("21"))
-                .andExpect(jsonPath("$.data.list[0].previewReplies[0].liked").value(true));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.hasMore").value(true))
+                .andExpect(jsonPath("$.nextCursor").value("20"))
+                .andExpect(jsonPath("$.list[0].createdAt").value("2026-10-30T18:20:05"))
+                .andExpect(jsonPath("$.list[0].replyPermission.reason").value("QUALIFICATION_UNAVAILABLE"))
+                .andExpect(jsonPath("$.list[0].previewReplies[0].id").value("9007199254740993"))
+                .andExpect(jsonPath("$.list[0].previewReplies[0].replyToCommentId").value("21"))
+                .andExpect(jsonPath("$.list[0].previewReplies[0].liked").value(true));
         mvc.perform(get("/v1/comment/replies").param("targetType","POST").param("targetId","1").param("parentId","20"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.hasMore").value(false))
-                .andExpect(jsonPath("$.data.list[0].createdAt").value("2026-10-30T18:20:05"))
-                .andExpect(jsonPath("$.data.list[0].replyPermission.state").value("ALLOWED"))
-                .andExpect(jsonPath("$.data.nextCursor").value("9007199254740993"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.hasMore").value(false))
+                .andExpect(jsonPath("$.list[0].createdAt").value("2026-10-30T18:20:05"))
+                .andExpect(jsonPath("$.list[0].replyPermission.state").value("ALLOWED"))
+                .andExpect(jsonPath("$.nextCursor").value("9007199254740993"));
         reply.setReplyToCommentId(null);
         mvc.perform(get("/v1/comment/replies").param("targetType","POST").param("targetId","1").param("parentId","20"))
-                .andExpect(jsonPath("$.data.list[0].replyToCommentId").doesNotExist());
+                .andExpect(jsonPath("$.list[0].replyToCommentId").doesNotExist());
     }
 
     @Test void postDetailPreservesViewerFactsTimeAndCacheHeaders() throws Exception {
@@ -67,9 +67,10 @@ class PostCommentRepresentationTest {
                 .setMessageConverters(json()).build();
         mvc.perform(get("/v1/post/88"))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
+                .andExpect(jsonPath("$.data").doesNotExist())
                 .andExpect(header().string("Vary","Authorization"))
-                .andExpect(jsonPath("$.data.id").value("88")).andExpect(jsonPath("$.data.liked").value(true))
-                .andExpect(jsonPath("$.data.publishedAt").value("2026-10-30 18:20:05"))
-                .andExpect(jsonPath("$.data.commentPermission.state").value("ALLOWED"));
+                .andExpect(jsonPath("$.id").value("88")).andExpect(jsonPath("$.liked").value(true))
+                .andExpect(jsonPath("$.publishedAt").value("2026-10-30 18:20:05"))
+                .andExpect(jsonPath("$.commentPermission.state").value("ALLOWED"));
     }
 }

@@ -14,6 +14,7 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Exclusive disposable instance only. Tests real MySQL DDL, Flyway and runtime catalog verification. */
+@org.junit.jupiter.api.condition.EnabledIfSystemProperty(named = "authorization.test.jdbcUrl", matches = ".+")
 class AuthorizationV1MigrationTest {
     static final String RUN=UUID.randomUUID().toString().substring(0,8);
     String actual(String schema) {return schema.equals("mysql")?schema:schema+"_"+RUN;}

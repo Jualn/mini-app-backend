@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.audit.service;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.*;
 import java.time.LocalDateTime;
@@ -21,9 +21,9 @@ class ContentSafetyAuthorizationTest {
         for(String space:List.of("POST","ACTIVITY","PUBLIC_EVENT")) {
             String duty=ContentSafetyAuthorization.duty(space);
             use(List.of(grant("a",duty,space,"PLATFORM",both)));assertDoesNotThrow(()->access.require(9,space,true));
-            use(List.of(grant("a",null,space,null,both)));assertThrows(BusinessException.class,()->access.require(9,space,true));
-            use(List.of(grant("a",duty,space,"ORGANIZATION",both)));assertThrows(BusinessException.class,()->access.require(9,space,true));
-            use(List.of(grant("a",duty,space,"PLATFORM",List.of("review:read")),grant("b",duty,space,"PLATFORM",List.of("review:decide"))));assertThrows(BusinessException.class,()->access.require(9,space,true));
+            use(List.of(grant("a",null,space,null,both)));assertThrows(ContractProblemException.class,()->access.require(9,space,true));
+            use(List.of(grant("a",duty,space,"ORGANIZATION",both)));assertThrows(ContractProblemException.class,()->access.require(9,space,true));
+            use(List.of(grant("a",duty,space,"PLATFORM",List.of("review:read")),grant("b",duty,space,"PLATFORM",List.of("review:decide"))));assertThrows(ContractProblemException.class,()->access.require(9,space,true));
         }
     }
     @Test void providerFailureUnknownAndReviewAreDifferentFacts() {

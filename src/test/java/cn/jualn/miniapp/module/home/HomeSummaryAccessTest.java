@@ -2,9 +2,8 @@ package cn.jualn.miniapp.module.home;
 
 import cn.dev33.satoken.stp.StpLogic;
 import cn.dev33.satoken.stp.StpUtil;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.config.WebMvcConfig;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
 import cn.jualn.miniapp.module.home.controller.HomeController;
@@ -63,10 +62,10 @@ class HomeSummaryAccessTest {
             when(logic.getTokenValue()).thenReturn("current");
             when(logic.getLoginIdByToken("current")).thenReturn("7");
             when(logic.getExtra("current", UserAccountService.SESSION_VERSION)).thenReturn("2");
-            doThrow(new BusinessException(ResultCode.USER_BANNED)).when(accounts).assertLoginAllowed(7L);
+            doThrow(ContractProblemException.forbidden("账号已被封禁")).when(accounts).assertLoginAllowed(7L);
             mvc.perform(get(HomeController.SUMMARY).accept(org.springframework.http.MediaType.APPLICATION_JSON)).andExpect(status().isForbidden());
             doNothing().when(accounts).assertLoginAllowed(7L);
-            doThrow(new BusinessException(ResultCode.UNAUTHORIZED)).when(accounts).requireSessionVersion(7L, "2");
+            doThrow(ContractProblemException.unauthorized("未登录或Token已过期")).when(accounts).requireSessionVersion(7L, "2");
             mvc.perform(get(HomeController.SUMMARY).accept(org.springframework.http.MediaType.APPLICATION_JSON)).andExpect(status().isUnauthorized());
             doNothing().when(accounts).requireSessionVersion(7L, "2");
 

@@ -3,9 +3,8 @@ package cn.jualn.miniapp.module.publicevent.service;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.publicevent.enums.PublicEventStatus;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.result.PageResult;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
 import cn.jualn.miniapp.module.publicevent.bo.PublicEventDetailBO;
@@ -49,7 +48,7 @@ public class PublicEventQueries {
      *
      * @param id 考试ID
      * @return 考试详情
-     * @throws BusinessException 考试不存在或无权限时抛出异常
+     * @throws ContractProblemException 考试不存在或无权限时抛出异常
      */
     public PublicEventDetailBO getExamDetail(Long id) {
         PublicEvent exam = requireVisibleExam(id);
@@ -132,7 +131,7 @@ public class PublicEventQueries {
     private PublicEvent requireExam(Long examId) {
         PublicEvent examInfo = examInfoMapper.selectByIdNotDeleted(examId);
         if (examInfo == null) {
-            throw new BusinessException(ResultCode.EXAM_NOT_FOUND);
+            throw ContractProblemException.notFound("考试信息不存在");
         }
         return examInfo;
     }

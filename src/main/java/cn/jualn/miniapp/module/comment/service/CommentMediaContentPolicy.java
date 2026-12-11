@@ -20,10 +20,10 @@ public class CommentMediaContentPolicy implements MediaContentPolicy {
         if(cn.jualn.miniapp.common.web.MobileWebRequest.active() && !targets.isQaPostComment(id)) return false;
         if(actor!=null && actor.equals(c.getUserId())) {
             try {targets.requireSubject(TargetType.fromCode(c.getTargetType()),c.getTargetId(),false);return true;}
-            catch(cn.jualn.miniapp.common.exception.BusinessException missing){return false;}
+            catch(cn.jualn.miniapp.common.exception.ContractProblemException missing){return false;}
         }
         try {targets.requirePublic(id,false);return true;}
-        catch(cn.jualn.miniapp.common.exception.BusinessException missing){return false;}
+        catch(cn.jualn.miniapp.common.exception.ContractProblemException missing){return false;}
     }
     public boolean mayReadAdmin(long id,String key,long operator) {
         var c=comments.get(id);if(c==null || !key.equals(c.getImageObjectKey()))return false;

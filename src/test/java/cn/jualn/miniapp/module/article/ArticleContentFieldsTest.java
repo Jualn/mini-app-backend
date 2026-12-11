@@ -1,4 +1,5 @@
 package cn.jualn.miniapp.module.article;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.article.dto.*;
 import cn.jualn.miniapp.module.article.service.*;
 import com.fasterxml.jackson.databind.ObjectMapper;

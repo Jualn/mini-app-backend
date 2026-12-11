@@ -8,15 +8,6 @@ app:
   cors:
     allowed-origin-patterns: ${CORS_ALLOWED_ORIGIN_PATTERNS}
 
-springdoc:
-  api-docs:
-    enabled: false
-  swagger-ui:
-    enabled: false
-
-knife4j:
-  enable: false
-
 wx:
   notification:
     environment: ${WX_NOTIFICATION_ENVIRONMENT:prod}

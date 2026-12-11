@@ -32,11 +32,11 @@ public final class ServiceHoursProtocol {
     private ServiceHoursProtocol() {}
 
     static ContractProblemException missing() {
-        return new ContractProblemException(HttpStatus.NOT_FOUND, "/problems/not-found", "服务资源不存在");
+        return ContractProblemException.notFound("服务资源不存在");
     }
 
     public static ContractProblemException denied() {
-        return new ContractProblemException(HttpStatus.FORBIDDEN, "/problems/forbidden", "当前身份无权执行服务操作");
+        return ContractProblemException.forbidden("当前身份无权执行服务操作");
     }
 
     public static ContractProblemException invalid(String field) {

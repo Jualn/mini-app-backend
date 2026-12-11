@@ -4,9 +4,8 @@ import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.result.PageResult;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.infrastructure.async.job.JobDefinition;
 import cn.jualn.miniapp.common.observability.ObservabilityContext;
@@ -125,7 +124,7 @@ public class NotifyServiceImpl implements NotifyService {
 
         Integer state = notificationMapper.selectCanonicalReadState(notificationId, userId);
         if (state == null) {
-            throw new BusinessException(ResultCode.NOTIFICATION_NOT_FOUND, "通知不存在");
+            throw ContractProblemException.notFound("通知不存在");
         }
         if (state == 1) {
             return;
@@ -173,7 +172,7 @@ public class NotifyServiceImpl implements NotifyService {
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void replaceEventReminder(TargetType type, Long id, String title, java.time.LocalDateTime sendAt) {
         if ((type != TargetType.ACTIVITY && type != TargetType.EXAM) || id == null)
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "提醒来源不合法");
+            throw ContractProblemException.conflict("conflict", "提醒来源不合法");
         int sourceType = type == TargetType.ACTIVITY ? 1 : 2;
         reminderReconcileService.reconcile(sourceType, id, 0L, List.of(), LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")));
         // A non-null legacy sendAt is intentionally ignored. Canonical owners evaluate their
@@ -185,7 +184,7 @@ public class NotifyServiceImpl implements NotifyService {
     public void reconcileReminders(TargetType type, Long id, long generation,
                                    List<ReminderSpec> expected, LocalDateTime now) {
         if ((type != TargetType.ACTIVITY && type != TargetType.EXAM) || id == null) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "提醒来源不合法");
+            throw ContractProblemException.conflict("conflict", "提醒来源不合法");
         }
         reminderReconcileService.reconcile(type == TargetType.ACTIVITY ? 1 : 2,
                 id, generation, expected, now);
@@ -195,7 +194,7 @@ public class NotifyServiceImpl implements NotifyService {
     @Transactional(rollbackFor = Exception.class)
     public void cancelActivityPlans(Long activityId) {
         if (activityId == null) {
-            throw new BusinessException(ResultCode.ACTIVITY_PARAM_INVALID, "activityId 不能为空");
+            throw ContractProblemException.badRequest("activityId 不能为空");
         }
         List<Long> planIds = notifyPlanMapper.selectIdsBySource(1, activityId);
         notifyPlanMapper.cancelBySource(1, activityId);
@@ -206,7 +205,7 @@ public class NotifyServiceImpl implements NotifyService {
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void enqueueActivityBusinessNotification(Long activityId, String eventKey, String title, String content) {
         if (activityId == null || eventKey == null || eventKey.isBlank()) {
-            throw new BusinessException(ResultCode.ACTIVITY_PARAM_INVALID, "活动通知事件身份不完整");
+            throw ContractProblemException.badRequest("活动通知事件身份不完整");
         }
         jobService.create(new JobDefinition(
                 "activity.business-notification.fanout", 1, ObservabilityContext.ensureOperationId(),
@@ -231,7 +230,7 @@ public class NotifyServiceImpl implements NotifyService {
             cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Snapshot snapshot) {
         if (sources.stream().noneMatch(owner->owner.targetType()==targetType) || targetId == null
                 || eventIdentity == null || eventIdentity.isBlank() || categoryOf(notificationType) == null) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "业务通知事件身份不完整");
+            throw ContractProblemException.conflict("conflict", "业务通知事件身份不完整");
         }
         BusinessNotificationJobPayload payload = new BusinessNotificationJobPayload(
                 targetType.getCode(), targetId, eventIdentity, notificationType.getCode(),
@@ -249,7 +248,7 @@ public class NotifyServiceImpl implements NotifyService {
     @Override
     public void notifyActivitySubscribers(Long activityId,String eventKey,String title,String content,JobExecutionContext context) {
         if (activityId == null) {
-            throw new BusinessException(ResultCode.ACTIVITY_PARAM_INVALID, "activityId 不能为空");
+            throw ContractProblemException.badRequest("activityId 不能为空");
         }
         long lastId = 0L;
         while (true) {
@@ -450,7 +449,7 @@ public class NotifyServiceImpl implements NotifyService {
     private Long requireCurrentUserId() {
         Long userId = UserContext.getUserId();
         if (userId == null) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED, "未登录或登录态已过期");
+            throw ContractProblemException.unauthorized("未登录或登录态已过期");
         }
         return userId;
     }

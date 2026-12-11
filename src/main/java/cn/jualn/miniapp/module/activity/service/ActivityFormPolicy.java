@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.activity.service;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -192,7 +191,7 @@ public final class ActivityFormPolicy {
         if (!valid) throw invalid(message);
     }
 
-    public static BusinessException invalid(String message) {
-        return new BusinessException(ResultCode.ACTIVITY_PARAM_INVALID, message);
+    public static ContractProblemException invalid(String message) {
+        return ContractProblemException.badRequest(message);
     }
 }

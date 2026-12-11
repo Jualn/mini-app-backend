@@ -2,9 +2,7 @@ package cn.jualn.miniapp.module.notify.service.inbox;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.notify.bo.NotificationCenterBO;
 import cn.jualn.miniapp.module.notify.entity.Notification;
@@ -159,13 +157,13 @@ public class NotificationCenterServiceImpl implements NotificationCenterService 
     private long currentUser() {
         Long id = UserContext.getUserId();
         if (id == null) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED);
+            throw ContractProblemException.unauthorized("未登录或Token已过期");
         }
         return id;
     }
 
     private ContractProblemException notFound() {
-        return new ContractProblemException(HttpStatus.NOT_FOUND, "/problems/not-found", "通知不存在或不可访问");
+        return ContractProblemException.notFound("通知不存在或不可访问");
     }
 
     private ContractProblemException validation(String field, String detail) {

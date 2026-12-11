@@ -3,8 +3,6 @@ package cn.jualn.miniapp.module.audit.service;
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
 import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.audit.bo.AuditReserveResultBO;
 import cn.jualn.miniapp.module.audit.entity.ContentAuditLog;
 import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
@@ -42,7 +40,7 @@ class ProfileSafetyCheckTest {
         }
     }
     @Test void providerFailureIs503AndRetainsDiagnosticCause() {
-        var failure = new ExternalServiceException(ResultCode.EXTERNAL_SERVICE_ERROR, "wx", "synthetic outage");
+        var failure = ContractProblemException.dependencyUnavailable("/problems/external-service-error","wx","synthetic outage");
         when(client.msgSecCheck(any())).thenThrow(failure);
         assertSame(failure, assertThrows(ContractProblemException.class, () -> safety.checkText("synthetic", "text")).getCause());
     }

@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.media.service;
 
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.media.entity.MediaUploadRecord;
 import cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper;
 import cn.jualn.miniapp.third.cos.service.CosService;
@@ -46,7 +46,7 @@ class MediaUploadRecordServiceTest {
         MediaUploadRecordService service = new MediaUploadRecordService(recordMapper, cosService);
         when(recordMapper.bindPending(any(), anyLong(), anyInt(), anyLong(), any())).thenReturn(1);
 
-        assertThrows(BusinessException.class, () -> service.bindPending(
+        assertThrows(ContractProblemException.class, () -> service.bindPending(
                 7L, TargetType.POST, 11L, List.of("post/upload/7/a.jpg", "post/upload/7/b.jpg")));
     }
 

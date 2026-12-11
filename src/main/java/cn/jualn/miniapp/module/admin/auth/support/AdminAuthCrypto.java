@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.admin.auth.support;
 
-import cn.jualn.miniapp.common.exception.SystemException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -30,7 +30,7 @@ public final class AdminAuthCrypto {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             return HexFormat.of().formatHex(digest.digest(value.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {
-            throw new SystemException("当前运行环境不支持 SHA-256", e);
+            throw ContractProblemException.serviceUnavailable("当前运行环境不支持 SHA-256", e);
         }
     }
 

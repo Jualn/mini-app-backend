@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.audit.controller;
 
-import cn.jualn.miniapp.common.result.Result;
+import cn.jualn.miniapp.common.web.LegacySuccess;
 import cn.jualn.miniapp.module.audit.bo.AuditMediaCheckBO;
 import cn.jualn.miniapp.module.audit.bo.AuditTextCheckBO;
 import cn.jualn.miniapp.module.audit.converter.AuditConverter;
@@ -36,9 +36,9 @@ public class AuditController {
      * @throws jakarta.validation.ConstraintViolationException 当请求参数未通过 Bean Validation 校验时抛出
      */
     @PostMapping("/text-check")
-    public Result<AuditCheckResultVO> textCheck(@Valid @RequestBody AuditTextCheckRequest request) {
+    public LegacySuccess<AuditCheckResultVO> textCheck(@Valid @RequestBody AuditTextCheckRequest request) {
         AuditTextCheckBO textCheckBO = auditConverter.toTextCheckBO(request);
-        return Result.ok(auditConverter.toCheckResultVO(
+        return LegacySuccess.of(auditConverter.toCheckResultVO(
                 auditService.doTextCheck(textCheckBO)
         ));
     }
@@ -53,9 +53,9 @@ public class AuditController {
      * @throws ConstraintViolationException 当请求参数未通过 Bean Validation 校验时抛出
      */
     @PostMapping("/media-check")
-    public Result<AuditCheckResultVO> mediaCheck(@Valid @RequestBody AuditMediaCheckRequest request) {
+    public LegacySuccess<AuditCheckResultVO> mediaCheck(@Valid @RequestBody AuditMediaCheckRequest request) {
         AuditMediaCheckBO mediaCheckBO = auditConverter.toMediaCheckBO(request);
-        return Result.ok(auditConverter.toCheckResultVO(
+        return LegacySuccess.of(auditConverter.toCheckResultVO(
                 auditService.doMediaCheck(mediaCheckBO)
         ));
     }

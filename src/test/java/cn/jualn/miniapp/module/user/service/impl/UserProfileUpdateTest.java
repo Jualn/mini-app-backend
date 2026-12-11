@@ -21,10 +21,10 @@ class UserProfileUpdateTest {
                 .status(UserStatus.NORMAL).build());
         var request = new UserProfileUpdateRequest(); request.setNickname("最终昵称");
         var response = new UserController(service, org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserAgreementService.class), Mappers.getMapper(UserConverter.class)).updateCurrentProfile(request);
-        assertEquals(7L, response.getData().getId());
-        assertEquals("最终昵称", response.getData().getNickname());
-        assertEquals("https://media.example/avatar", response.getData().getAvatarUrl());
-        assertNotNull(response.getData().getCapabilities());
+        assertEquals(7L, response.getBody().data().getId());
+        assertEquals("最终昵称", response.getBody().data().getNickname());
+        assertEquals("https://media.example/avatar", response.getBody().data().getAvatarUrl());
+        assertNotNull(response.getBody().data().getCapabilities());
         verify(service).updateCurrentProfile(any()); verify(service, never()).getCurrentProfile();
     }
 }

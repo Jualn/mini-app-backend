@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.user.service;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.user.bo.UserAgreementBO;
 import cn.jualn.miniapp.module.user.controller.UserController;
@@ -41,7 +41,7 @@ class UserAgreementServiceTest {
         verify(cache).set(eq(RedisKeyConstant.userAgreement(7L)), isA(UserAgreementBO.class),
                 eq(RedisKeyConstant.USER_AGREEMENT_TTL));
 
-        var response = controller.getCurrentAgreementStatus().getData();
+        var response = controller.getCurrentAgreementStatus().getBody().data();
         assertTrue(response.getAgreed());
         assertEquals("v1", response.getVersion());
         assertEquals(time, response.getAgreedAt());
@@ -57,15 +57,15 @@ class UserAgreementServiceTest {
 
     @Test void missingRecordKeepsNotAgreedResponse() {
         UserContext.setUserId(7L);
-        var response = controller.getCurrentAgreementStatus().getData();
+        var response = controller.getCurrentAgreementStatus().getBody().data();
         assertFalse(response.getAgreed());
         assertNull(response.getVersion());
         assertNull(response.getAgreedAt());
     }
 
     @Test void unauthenticatedReadAndWriteDoNotAccessStorage() {
-        assertThrows(BusinessException.class, service::getCurrentAgreement);
-        assertThrows(BusinessException.class, () -> service.agreeCurrentAgreement("v1"));
+        assertThrows(ContractProblemException.class, service::getCurrentAgreement);
+        assertThrows(ContractProblemException.class, () -> service.agreeCurrentAgreement("v1"));
         verifyNoInteractions(mapper, cache);
     }
 

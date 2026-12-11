@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.officialcontent.service;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import java.util.List;

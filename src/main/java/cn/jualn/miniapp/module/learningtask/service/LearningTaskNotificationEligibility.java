@@ -1,12 +1,12 @@
 package cn.jualn.miniapp.module.learningtask.service;
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.notify.service.NotificationDeliveryEligibility;
 import cn.jualn.miniapp.module.notify.bo.NotificationDeliveryBO;
 import cn.jualn.miniapp.module.notify.model.NotificationCategory;
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -31,8 +31,8 @@ public class LearningTaskNotificationEligibility implements NotificationDelivery
                     || binding==null || !binding.equals(current.bindingId()))return false;
         }
         try {accounts.require(notification.userId());return true;}
-        catch(BusinessException unavailable){
-            if(unavailable.getResultCode()==ResultCode.USER_BANNED||unavailable.getResultCode()==ResultCode.USER_NOT_FOUND)return false;
+        catch (ContractProblemException unavailable){
+            if(unavailable.getStatus()==HttpStatus.FORBIDDEN||unavailable.getStatus()==HttpStatus.NOT_FOUND)return false;
             throw unavailable;
         }
     }

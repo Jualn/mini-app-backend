@@ -14,7 +14,7 @@ import cn.jualn.miniapp.module.admin.auth.store.*;
 import cn.jualn.miniapp.module.admin.auth.config.*;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.user.bo.AdminUserRestrictionBO;
 import org.springframework.transaction.support.TransactionTemplate;
 import cn.dev33.satoken.stp.StpUtil;
@@ -100,7 +100,7 @@ class SecurityFoundationDatabaseHttpTest {
         String old = StpUtil.getStpLogic().createTokenValue(42L, "default-device", 3600, Map.of());
         StpUtil.getStpLogic().createLoginSession(42L, new SaLoginParameter().setToken(old).setIsConcurrent(true).setIsShare(false));
         assertEquals(0L, userAccounts.sessionVersion(42));
-        assertThrows(cn.jualn.miniapp.common.exception.BusinessException.class,
+        assertThrows(ContractProblemException.class,
                 () -> userAccounts.requireSessionVersion(42, null));
         assertEquals(401, request("GET", "/v1/p1-probe/read", old, null).statusCode());
         assertEquals(204, request("POST", "/v1/auth/logout", old, null).statusCode());
@@ -133,7 +133,7 @@ class SecurityFoundationDatabaseHttpTest {
         assertEquals(401,request("GET","/v1/admin/p1-probe",admin,null).statusCode());
         userAccounts.restoreUser(command);
         assertEquals(401,request("GET","/v1/admin/p1-probe",admin,null).statusCode());
-        assertThrows(BusinessException.class,()->tokens.validQrResult(9,challenge.id(),candidate,snapshot.now()));
+        assertThrows(ContractProblemException.class,()->tokens.validQrResult(9,challenge.id(),candidate,snapshot.now()));
         assertEquals(200,request("GET","/v1/admin/p1-probe",activatedAdmin(),null).statusCode());
         var tx=new TransactionTemplate(context.getBean(org.springframework.transaction.PlatformTransactionManager.class));
         tx.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -142,7 +142,7 @@ class SecurityFoundationDatabaseHttpTest {
         userAccounts.banUser(command);
         jdbc.update("UPDATE user_profile SET ban_expire_at=DATE_SUB(NOW(6),INTERVAL 1 SECOND) WHERE id=9");
         userAccounts.assertLoginAllowed(9L);
-        assertThrows(BusinessException.class,()->userAccounts.requireSessionVersion(9,before+1));
+        assertThrows(ContractProblemException.class,()->userAccounts.requireSessionVersion(9,before+1));
     }
 
     @Test void foundationAccountWithoutDutyCannotSuspendPeerAndOrdinaryManagementStaysClosed() throws Exception {
@@ -175,7 +175,7 @@ class SecurityFoundationDatabaseHttpTest {
     @Test void foundationStandaloneAccountRoleCannotInventPlatformDuty() {
         assignment(43,"USER_GOVERNOR","USER");
         assertFalse(context.getBean(CurrentAuthorization.class).current(43).canUseAdmin());
-        assertThrows(BusinessException.class,()->userAccounts.banUser(AdminUserRestrictionBO.builder()
+        assertThrows(ContractProblemException.class,()->userAccounts.banUser(AdminUserRestrictionBO.builder()
             .operatorId(43L).targetUserId(42L).reason("Synthetic GLOBAL is not PLATFORM").build()));
         assertEquals(1,jdbc.queryForObject("SELECT status FROM user_profile WHERE id=42",Integer.class));
     }

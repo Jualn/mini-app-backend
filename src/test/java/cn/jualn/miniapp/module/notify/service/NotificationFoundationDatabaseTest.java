@@ -1,9 +1,7 @@
 package cn.jualn.miniapp.module.notify.service;
 
 import cn.jualn.miniapp.common.constant.UserContext;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.config.JacksonConfig;
 import cn.jualn.miniapp.config.MybatisPlusConfig;
@@ -149,7 +147,7 @@ class NotificationFoundationDatabaseTest {
                 .setMessageConverters(new org.springframework.http.converter.json.MappingJackson2HttpMessageConverter(json))
                 .addInterceptors(new HandlerInterceptor(){
                     public boolean preHandle(jakarta.servlet.http.HttpServletRequest r,jakarta.servlet.http.HttpServletResponse s,Object h){
-                        if(r.getHeader("X-Test-User")==null)throw new BusinessException(cn.jualn.miniapp.common.result.ResultCode.UNAUTHORIZED);
+                        if(r.getHeader("X-Test-User")==null)throw ContractProblemException.unauthorized("Authentication required");
                         UserContext.setUserId(Long.parseLong(r.getHeader("X-Test-User")));return true;
                     }
                 }).build();
@@ -291,7 +289,7 @@ class NotificationFoundationDatabaseTest {
             var result=creator.create(payload(NotifyType.POST_COMMENTED,"provider:"+unknown));
             long id=db.queryForObject("SELECT id FROM notification_delivery WHERE notification_id=? AND channel='WECHAT_MINI_PROGRAM'",Long.class,result.notificationId());
             var response=new MiniSubscribeMessageResponse();response.setErrcode(43101);
-            if(unknown)when(context.getBean(WxClient.class).sendMiniSubscribeMessage(any())).thenThrow(new ExternalServiceException(cn.jualn.miniapp.common.result.ResultCode.WX_API_ERROR,"wechat","unknown"));
+            if(unknown)when(context.getBean(WxClient.class).sendMiniSubscribeMessage(any())).thenThrow(ContractProblemException.externalServiceUnavailable("Unknown outcome"));
             else when(context.getBean(WxClient.class).sendMiniSubscribeMessage(any())).thenReturn(response);
             delivery.execute(id);delivery.execute(id);
             assertEquals(unknown?"UNKNOWN":"FAILED",db.queryForObject("SELECT status FROM notification_delivery WHERE id=?",String.class,id));

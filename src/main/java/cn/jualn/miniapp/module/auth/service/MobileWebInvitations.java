@@ -51,7 +51,7 @@ public class MobileWebInvitations {
                   AND expires_at>UTC_TIMESTAMP(6) AND completed_at IS NULL AND revoked_at IS NULL
                 """, Long.class, userId, invitationHash);
         if (count == null || count != 1)
-            throw new ContractProblemException(HttpStatus.UNAUTHORIZED, "/problems/unauthorized", "Web session closed");
+            throw ContractProblemException.unauthorized("Web session closed");
     }
 
     public void requireBindingEnabled() {
@@ -131,6 +131,6 @@ public class MobileWebInvitations {
     }
 
     private static ContractProblemException closed() {
-        return new ContractProblemException(HttpStatus.NOT_FOUND, "/problems/not-found", "Invitation entry closed");
+        return ContractProblemException.notFound("Invitation entry closed");
     }
 }

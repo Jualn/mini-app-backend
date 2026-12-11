@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.activity.converter;
 
+import org.springframework.http.HttpStatus;
 import cn.dev33.satoken.SaManager;
 import cn.dev33.satoken.stp.StpInterface;
 import cn.jualn.miniapp.common.security.AdminStpUtil;

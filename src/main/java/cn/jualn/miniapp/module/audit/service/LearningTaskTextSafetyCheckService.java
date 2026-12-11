@@ -1,8 +1,7 @@
 package cn.jualn.miniapp.module.audit.service;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
 import cn.jualn.miniapp.module.learningtask.LearningTaskProblems;
 import cn.jualn.miniapp.module.learningtask.service.LearningTaskTextSafety;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
@@ -76,8 +75,9 @@ public class LearningTaskTextSafetyCheckService implements LearningTaskTextSafet
                 offset=end;
             }
             accepted = true;
-        } catch(ExternalServiceException | WebClientException | BusinessException failure) {
-            if (failure instanceof ExternalServiceException remote) {
+        } catch (ContractProblemException | WebClientException failure) {
+            if (rejected && failure instanceof ContractProblemException problem) throw problem;
+            if (failure instanceof ContractProblemException remote) {
                 String code = remote.getProviderCode();
                 providerCode = code != null && code.matches("[A-Za-z0-9_.-]{1,64}") ? code : "unknown";
             }
@@ -85,7 +85,7 @@ public class LearningTaskTextSafetyCheckService implements LearningTaskTextSafet
         } finally {
             if (!accepted && !rejected) {
                 log.warn("result=failure errorCategory=remote provider=wechat code={} providerCode={} errorCode={}",
-                        cn.jualn.miniapp.common.result.ResultCode.WX_API_ERROR.getCode(), providerCode, diagnostic);
+                        org.springframework.http.HttpStatus.BAD_GATEWAY.value(), providerCode, diagnostic);
             }
         }
     }

@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.authorization.model.RbacModels;
 
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
 import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
@@ -101,7 +101,7 @@ class PointsTransactionBoundaryTest {
     @Test void lockedRecheckStillDeniesRevocationAndMandatoryStillRejectsMissingTransaction() {
         assertThrows(IllegalTransactionStateException.class,()->locked.currentNow(9));
         doReturn(decision(true),decision(false)).when(reader).readCurrent(9,now);
-        assertThrows(BusinessException.class,()->transaction.execute(status->{
+        assertThrows(ContractProblemException.class,()->transaction.execute(status->{
             dependencies.begin(Action.READ,9);
             dependencies.actor(Action.READ);return null;
         }));
@@ -118,7 +118,7 @@ class PointsTransactionBoundaryTest {
                 List.of(new RbacModels.Grant("grant","POINTS_MANAGER","POINTS","GLOBAL",List.of("points:read","points:adjust","points:adjust-approve"),null)));
         doReturn(manager,manager,decision(false)).when(reader).readCurrent(9,now);
         var app=new cn.jualn.miniapp.module.points.bo.PointsBO.Application(101,7,"title","description",List.of(),cn.jualn.miniapp.module.points.bo.PointsBO.Status.APPROVED,now,8L,now,null,7,501L);
-        assertThrows(BusinessException.class,()->transaction.execute(status->{
+        assertThrows(ContractProblemException.class,()->transaction.execute(status->{
             dependencies.begin(Action.CORRECT,9);
             dependencies.finishApplication(Action.CORRECT,9,app,false);
             return null; // The service check passed; the actual commit callback must still deny.

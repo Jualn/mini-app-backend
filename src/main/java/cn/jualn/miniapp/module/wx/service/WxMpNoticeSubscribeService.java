@@ -1,8 +1,7 @@
 package cn.jualn.miniapp.module.wx.service;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.third.wx.dto.WxMpSubscribeResultDTO;
 import cn.jualn.miniapp.module.wx.notice.WxNotificationTemplateRegistry;
@@ -34,12 +33,12 @@ public class WxMpNoticeSubscribeService {
      */
     public void recordResult(WxMpSubscribeResultDTO dto) {
         if (dto == null || !StringUtils.hasText(dto.getState())) {
-            throw new BusinessException(ResultCode.WX_NOTICE_SUBSCRIBE_INVALID, "订阅结果参数不完整");
+            throw ContractProblemException.conflict("conflict", "订阅结果参数不完整");
         }
 
         String userIdRaw = redisService.getAndDeleteString(RedisKeyConstant.wxMpSubscribeState(dto.getState()));
         if (!StringUtils.hasText(userIdRaw)) {
-            throw new BusinessException(ResultCode.WX_NOTICE_SUBSCRIBE_EXPIRED, "订阅状态已过期，请重新开启");
+            throw ContractProblemException.gone("订阅状态已过期，请重新开启");
         }
 
         Long userId = Long.valueOf(userIdRaw);

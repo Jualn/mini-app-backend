@@ -1,6 +1,5 @@
 package cn.jualn.miniapp.module.learningtask;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.RbacCatalog;
@@ -55,7 +54,7 @@ class LearningTaskAuthorizationPolicyTest {
     @Test void ordinaryAccountWithoutDutyCannotAuthorize() {
         when(catalog.supports(eq("LEARNING_TASK"),any())).thenReturn(true);
         when(reader.current(9)).thenReturn(decision(Source.ASSIGNMENT,true,List.of()));
-        assertThrows(BusinessException.class,() -> policy.requireAdmin(9,Action.CREATE));
+        assertThrows(ContractProblemException.class,() -> policy.requireAdmin(9,Action.CREATE));
     }
     @Test void catalogNotReleasedIsCanonicalDependency503EvenWithSyntheticGrant() {
         when(reader.current(9)).thenReturn(decision(Source.ASSIGNMENT,true,List.of(grant("LEARNING_TASK","GLOBAL","learning-task:edit"))));
@@ -70,28 +69,28 @@ class LearningTaskAuthorizationPolicyTest {
             ready(grant("LEARNING_TASK","GLOBAL",permissions.toArray(String[]::new)));
             assertDoesNotThrow(() -> policy.requireAdmin(9,action));
             ready(grant("ARTICLE","GLOBAL",permissions.toArray(String[]::new)));
-            assertThrows(BusinessException.class,() -> policy.requireAdmin(9,action));
+            assertThrows(ContractProblemException.class,() -> policy.requireAdmin(9,action));
             ready(grant("LEARNING_TASK","ORGANIZATION",permissions.toArray(String[]::new)));
-            assertThrows(BusinessException.class,() -> policy.requireAdmin(9,action));
+            assertThrows(ContractProblemException.class,() -> policy.requireAdmin(9,action));
         }
     }
     @Test void publishAndReviewRequireBothPermissions() {
         ready(grant("LEARNING_TASK","GLOBAL","learning-task:publish"));
-        assertThrows(BusinessException.class,() -> policy.requireAdmin(9,Action.PUBLISH));
+        assertThrows(ContractProblemException.class,() -> policy.requireAdmin(9,Action.PUBLISH));
         ready(grant("LEARNING_TASK","GLOBAL","learning-submission:review"));
-        assertThrows(BusinessException.class,() -> policy.requireAdmin(9,Action.REVIEW));
+        assertThrows(ContractProblemException.class,() -> policy.requireAdmin(9,Action.REVIEW));
     }
     @Test void rootAdministrationPermissionCannotInventLearningDuty() {
         ready(grant("AUTHORIZATION","GLOBAL","authorization:manage"));
-        assertThrows(BusinessException.class,() -> policy.requireAdmin(9,Action.CREATE));
+        assertThrows(ContractProblemException.class,() -> policy.requireAdmin(9,Action.CREATE));
     }
     @Test void revocationAccountStateAndSourceFailureAreRechecked() {
         ready(grant("LEARNING_TASK","GLOBAL","learning-task:edit"));
         assertDoesNotThrow(() -> policy.requireAdmin(9,Action.EDIT));
         when(reader.current(9)).thenReturn(decision(Source.ASSIGNMENT,true,List.of()));
-        assertThrows(BusinessException.class,() -> policy.requireAdmin(9,Action.EDIT));
+        assertThrows(ContractProblemException.class,() -> policy.requireAdmin(9,Action.EDIT));
         when(reader.current(9)).thenReturn(decision(Source.ASSIGNMENT,false,List.of(grant("LEARNING_TASK","GLOBAL","learning-task:edit"))));
-        assertThrows(BusinessException.class,() -> policy.requireAdmin(9,Action.EDIT));
+        assertThrows(ContractProblemException.class,() -> policy.requireAdmin(9,Action.EDIT));
         when(reader.current(9)).thenThrow(new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE,"/problems/authorization-source-unavailable","unavailable"));
         var problem = assertThrows(ContractProblemException.class,() -> policy.requireAdmin(9,Action.EDIT));
         assertEquals("/problems/learning-task-dependency-unavailable",problem.getType());
@@ -104,20 +103,32 @@ class LearningTaskAuthorizationPolicyTest {
                 Map.entry("listLearningTaskAudiencePreviewMembers",Action.PREVIEW),Map.entry("publishLearningTask",Action.PUBLISH),
                 Map.entry("addLearningTaskAssignments",Action.ADD),Map.entry("adjustLearningTaskDeadline",Action.DEADLINE),
                 Map.entry("cancelLearningTask",Action.CANCEL),Map.entry("closeLearningTask",Action.CLOSE),
-                Map.entry("revokeLearningTaskAssignment",Action.REVOKE),Map.entry("listLearningTaskAssignments",Action.ASSIGNMENT_READ),
+                Map.entry("revokeLearningTaskAssignment",Action.REVOKE),Map.entry("listLearningTaskAssignments",Action.READ),
                 Map.entry("getAdminLearningTaskAssignment",Action.ASSIGNMENT_READ),Map.entry("getLearningTaskStatistics",Action.STATISTICS),
-                Map.entry("listLearningTaskReviewQueue",Action.REVIEW_READ),Map.entry("getAdminLearningTaskSubmission",Action.REVIEW_READ),
+                Map.entry("listLearningTaskReviewQueue",Action.REVIEW_QUEUE),Map.entry("getAdminLearningTaskSubmission",Action.REVIEW_READ),
                 Map.entry("getAdminLearningTaskFileAccess",Action.REVIEW_READ),Map.entry("reviewLearningTaskSubmission",Action.REVIEW));
-        var paths = new ObjectMapper().readTree(Files.readString(Path.of("../contracts/api/paths/learning-task.yaml")));
+        var contracts = Path.of(System.getenv().getOrDefault("JUALNCAMPUS_CONTRACTS_DIR", "../contracts"));
+        var paths = new ObjectMapper().readTree(Files.readString(contracts.resolve("api/paths/learning-task.yaml")));
         int count = 0;
         for (var path : paths) {
             for (var operation : path) {
                 var action = actions.get(operation.path("operationId").asText());
                 if (action == null) { continue; }
-                var matcher = java.util.regex.Pattern.compile("(?:learning-task|learning-submission):[a-z-]+").matcher(operation.path("description").asText());
+                String description = operation.path("description").asText();
+                var matcher = java.util.regex.Pattern.compile("(?:learning-task|learning-submission):[a-z-]+").matcher(description);
                 Set<String> codes = new java.util.HashSet<>();
                 while (matcher.find()) { codes.add(matcher.group()); }
                 if (action == Action.REVOKE) { codes.remove("learning-task:revoke-participated"); }
+                if (action == Action.ASSIGNMENT_READ) {
+                    assertTrue(description.contains("LEARNING_WINDOW_MANAGE"));
+                    assertTrue(description.contains("LEARNING_CREDIT_MANAGE"));
+                    codes.add("learning-task:manage-window");
+                    codes.add("learning-task:manage-credit");
+                }
+                if (action == Action.ASSIGNMENT_READ || action == Action.REVIEW_READ) {
+                    assertTrue(description.contains("LEARNING_REVIEW_CORRECT"));
+                    codes.add("learning-submission:correct");
+                }
                 assertEquals(codes,LearningTaskAuthorizationPolicy.permissions(action),operation.path("operationId").asText());
                 count++;
             }

@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.media.service;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.media.bo.PointMaterialBO.*;
 import cn.jualn.miniapp.module.media.mapper.LearningMaterialMapper;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;

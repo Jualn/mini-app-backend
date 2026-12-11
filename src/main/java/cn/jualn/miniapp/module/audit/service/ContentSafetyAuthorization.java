@@ -1,8 +1,7 @@
 package cn.jualn.miniapp.module.audit.service;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import java.util.List;
@@ -14,10 +13,10 @@ public class ContentSafetyAuthorization {
             case "POST" -> "POST_SAFETY_REVIEW";
             case "ACTIVITY" -> "ACTIVITY_SAFETY_REVIEW";
             case "PUBLIC_EVENT" -> "PUBLIC_EVENT_COMMENT_REVIEW";
-            default -> throw new BusinessException(ResultCode.FORBIDDEN);
+            default -> throw ContractProblemException.forbidden("无权限访问");
         };
     }
-    public void checkCurrent(long actor,String space,boolean decide) {var d=authorization.current(actor);if(!d.allowsWork(duty(space),space,decide?new String[]{"review:read","review:decide"}:new String[]{"review:read"}))throw new BusinessException(ResultCode.FORBIDDEN);}
+    public void checkCurrent(long actor,String space,boolean decide) {var d=authorization.current(actor);if(!d.allowsWork(duty(space),space,decide?new String[]{"review:read","review:decide"}:new String[]{"review:read"}))throw ContractProblemException.forbidden("无权限访问");}
     public void require(long actor,String space,boolean decide) {
 
         authorization.requireWork(actor,duty(space),space,decide?new String[]{"review:read","review:decide"}:new String[]{"review:read"});
@@ -26,7 +25,7 @@ public class ContentSafetyAuthorization {
         var d=authorization.current(actor);
 
         var spaces=List.of("POST","ACTIVITY","PUBLIC_EVENT").stream().filter(s->d.allowsWork(duty(s),s,"review:read")).toList();
-        if(spaces.isEmpty()) throw new BusinessException(ResultCode.FORBIDDEN);
+        if(spaces.isEmpty()) throw ContractProblemException.forbidden("无权限访问");
         return spaces;
     }
 }

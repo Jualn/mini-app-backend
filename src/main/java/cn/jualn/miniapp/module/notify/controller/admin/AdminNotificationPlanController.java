@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.module.notify.controller.admin;
 
-import cn.jualn.miniapp.common.result.Result;
+import cn.jualn.miniapp.common.web.HttpResponses;
+import org.springframework.http.ResponseEntity;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.notify.converter.AdminNotificationPlanConverter;
@@ -27,17 +28,17 @@ public class AdminNotificationPlanController {
     private final AdminNotificationPlanConverter notificationPlanConverter;
 
     @GetMapping
-    public Result<AdminNotificationPlanPageVO> pagePlans(
+    public ResponseEntity<AdminNotificationPlanPageVO> pagePlans(
             @Valid AdminNotificationPlanPageQuery query) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.NOTICE_READ);
-        return Result.ok(notificationPlanConverter.toPageVO(
+        return HttpResponses.noStore(notificationPlanConverter.toPageVO(
                 notificationPlanService.pagePlans(notificationPlanConverter.toQueryBO(query))));
     }
 
     @GetMapping("/{id}")
-    public Result<AdminNotificationPlanItemVO> getPlan(
+    public ResponseEntity<AdminNotificationPlanItemVO> getPlan(
             @PathVariable @Positive(message = "通知计划ID必须大于0") Long id) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.NOTICE_READ);
-        return Result.ok(notificationPlanConverter.toItemVO(notificationPlanService.getPlan(id)));
+        return HttpResponses.noStore(notificationPlanConverter.toItemVO(notificationPlanService.getPlan(id)));
     }
 }

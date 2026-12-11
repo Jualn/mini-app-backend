@@ -1,14 +1,14 @@
 package cn.jualn.miniapp.module.notify.service.impl;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationInboxService;
 
+import cn.jualn.miniapp.module.notify.channel.DeliverySkippedException;
 import cn.jualn.miniapp.module.notify.channel.NotificationChannelAdapter;
 import cn.jualn.miniapp.module.notify.channel.NotificationChannels;
 import cn.jualn.miniapp.module.notify.channel.NotificationSendResult;
 
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.observability.ObservabilityContext;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.infrastructure.async.job.JobDefinition;
 import cn.jualn.miniapp.infrastructure.async.job.JobService;
 import cn.jualn.miniapp.infrastructure.async.job.RetryableRemoteException;
@@ -102,12 +102,12 @@ public class NotificationDeliveryServiceImpl implements NotificationDeliveryServ
                 .build();
         try {
             var snapshot = adapter(channel).prepare(type, readFrozenContent(notification));
-            if (snapshot == null) throw new BusinessException(ResultCode.WX_NOTICE_PAYLOAD_INVALID, "模板快照缺失");
+            if (snapshot == null) throw ContractProblemException.badRequest("模板快照缺失");
             String json = objectMapper.writeValueAsString(snapshot);
-            if (json.length() > 32768) throw new BusinessException(ResultCode.WX_NOTICE_PAYLOAD_INVALID, "模板快照超过限制");
+            if (json.length() > 32768) throw ContractProblemException.badRequest("模板快照超过限制");
             delivery.setTemplateSnapshotVersion(1);
             delivery.setTemplateSnapshot(json);
-        } catch (BusinessException invalid) {
+        } catch (ContractProblemException invalid) {
             delivery.setStatus("FAILED");
             delivery.setResultCategory("validation");
             delivery.setLastErrorMessage("Template snapshot could not be prepared");
@@ -197,7 +197,7 @@ public class NotificationDeliveryServiceImpl implements NotificationDeliveryServ
 
         Map<String, Object> frozen;
         try { frozen = readFrozenContent(notification); }
-        catch (BusinessException invalid) {
+        catch (ContractProblemException invalid) {
             finishWithOwnership(context, "FAILED", () -> deliveryMapper.markTerminal(deliveryId, "FAILED", "validation",
                     "invalid_snapshot", safeMessage(invalid)));
             return;
@@ -246,15 +246,18 @@ public class NotificationDeliveryServiceImpl implements NotificationDeliveryServ
             return;
         } catch (EligibilityLostException lost) {
             skipBusinessEligibility(deliveryId, context);
-        } catch (BusinessException knownLocal) {
-            if (knownLocal.getResultCode() == ResultCode.WX_OPENID_NOT_BOUND
-                    || knownLocal.getResultCode() == ResultCode.WX_NOTICE_SUBSCRIBE_INVALID
-                    || knownLocal.getResultCode() == ResultCode.WX_NOTICE_SUBSCRIBE_EXPIRED) {
-                finishWithOwnership(context, "SKIPPED", () -> deliveryMapper.markTerminal(deliveryId, "SKIPPED", "validation",
-                        String.valueOf(knownLocal.getCode()), safeMessage(knownLocal)));
+        } catch (DeliverySkippedException skipped) {
+            finishWithOwnership(context, "SKIPPED", () -> deliveryMapper.markTerminal(deliveryId, "SKIPPED", "validation",
+                    skipped.reason().storageCode(), skipped.getMessage()));
+        } catch (ContractProblemException knownLocal) {
+            if (attempted.get()) {
+                finishWithOwnership(context, "UNKNOWN", () -> deliveryMapper.markTerminal(deliveryId, "UNKNOWN", "remote",
+                        null, "Provider outcome is unknown"));
+            } else if (knownLocal.getStatus().is5xxServerError()) {
+                throw new RetryableRemoteException("Dependency unavailable before provider call", knownLocal);
             } else {
                 finishWithOwnership(context, "FAILED", () -> deliveryMapper.markTerminal(deliveryId, "FAILED", "validation",
-                        String.valueOf(knownLocal.getCode()), safeMessage(knownLocal)));
+                        "invalid_snapshot", safeMessage(knownLocal)));
             }
         } catch (RetryableRemoteException retryable) {
             throw retryable;
@@ -310,8 +313,7 @@ public class NotificationDeliveryServiceImpl implements NotificationDeliveryServ
             content.put("notificationId", notification.getId().toString());
             return content;
         } catch (Exception invalidSnapshot) {
-            throw new BusinessException(ResultCode.WX_NOTICE_PAYLOAD_INVALID,
-                    "通知冻结内容无法解析");
+            throw ContractProblemException.badRequest("通知冻结内容无法解析");
         }
     }
 

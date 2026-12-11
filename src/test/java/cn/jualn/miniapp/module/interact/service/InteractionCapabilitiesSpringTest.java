@@ -3,8 +3,7 @@ package cn.jualn.miniapp.module.interact.service;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.article.service.ArticleService;
 import cn.jualn.miniapp.module.comment.service.ArticleCommentNotifications;
@@ -214,12 +213,12 @@ class InteractionCapabilitiesSpringTest {
 
     @Test void hiddenSubjectsCannotUseCountCachesOrPersistenceFallbacks() {
         try (var context = new AnnotationConfigApplicationContext(Config.class)) {
-            doThrow(new BusinessException(ResultCode.POST_NOT_FOUND)).when(context.getBean(CommentTargetAccess.class))
+            doThrow(ContractProblemException.notFound("帖子不存在")).when(context.getBean(CommentTargetAccess.class))
                     .requireSubject(TargetType.POST, 42L, false);
             var counts = context.getBean(InteractionCounts.class);
-            assertThrows(BusinessException.class, () -> counts.getLikeCount(TargetType.POST, 42L));
-            assertThrows(BusinessException.class, () -> counts.getShareCount(TargetType.POST, 42L));
-            assertThrows(BusinessException.class, () -> counts.getViewCount(TargetType.POST, 42L));
+            assertThrows(ContractProblemException.class, () -> counts.getLikeCount(TargetType.POST, 42L));
+            assertThrows(ContractProblemException.class, () -> counts.getShareCount(TargetType.POST, 42L));
+            assertThrows(ContractProblemException.class, () -> counts.getViewCount(TargetType.POST, 42L));
             verifyNoInteractions(context.getBean(RedisService.class), context.getBean(LikeRecordMapper.class),
                     context.getBean(ShareRecordMapper.class));
         }

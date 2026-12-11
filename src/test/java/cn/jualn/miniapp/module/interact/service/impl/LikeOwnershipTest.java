@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.interact.service.impl;
 
 import cn.jualn.miniapp.module.interact.service.InteractionTestServices;
 import cn.jualn.miniapp.common.constant.UserContext;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.interact.dto.inner.UserLikeQuery;
 import cn.jualn.miniapp.module.interact.entity.LikeRecord;
 import cn.jualn.miniapp.module.interact.mapper.LikeRecordMapper;
@@ -32,14 +32,14 @@ class LikeOwnershipTest {
     @AfterEach void close() { UserContext.clear(); }
     @Test void articleCountCannotUseTheLegacyAnonymousReadAllowance() {
         UserContext.clear();
-        var denied=assertThrows(BusinessException.class,()->service.counts().getLikeCount(cn.jualn.miniapp.common.enums.TargetType.ARTICLE,42L));
-        assertEquals(cn.jualn.miniapp.common.result.ResultCode.UNAUTHORIZED,denied.getResultCode());
+        var denied=assertThrows(ContractProblemException.class,()->service.counts().getLikeCount(cn.jualn.miniapp.common.enums.TargetType.ARTICLE,42L));
+        assertEquals(org.springframework.http.HttpStatus.UNAUTHORIZED,denied.getStatus());
         verifyNoInteractions(mapper);
     }
     @Test void unauthenticatedAndOtherOwnerAreDeniedBeforeReadingLikes() {
-        assertThrows(BusinessException.class, () -> service.likeQueries().pageUserLikes(new UserLikeQuery()));
+        assertThrows(ContractProblemException.class, () -> service.likeQueries().pageUserLikes(new UserLikeQuery()));
         UserContext.setUserId(7L);
-        assertThrows(BusinessException.class, () -> service.likeQueries().pageUserLikes(UserLikeQuery.builder().userId(8L).build()));
+        assertThrows(ContractProblemException.class, () -> service.likeQueries().pageUserLikes(UserLikeQuery.builder().userId(8L).build()));
         verifyNoInteractions(mapper);
     }
     @Test void absentOwnerIsBoundToActorAndLikeCursorIsPreserved() {

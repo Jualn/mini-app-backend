@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.person;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.support.RbacTime;
 import cn.jualn.miniapp.module.authorization.service.UnifiedDutyReader;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;

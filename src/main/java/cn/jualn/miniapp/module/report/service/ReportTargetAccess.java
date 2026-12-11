@@ -1,8 +1,7 @@
 package cn.jualn.miniapp.module.report.service;
 
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.content.service.GrowthManagementTargets;
 import cn.jualn.miniapp.module.content.service.ReportTargetAuthorization;
@@ -31,7 +30,7 @@ public class ReportTargetAccess implements ReportTargetAuthorization, MediaEvide
         return allows(type,id,actor,"report:read","report:handle","report:target-dispose");
     }
     public void requireDisposal(String type,long id,long actor) {
-        if(!mayDispose(type,id,actor)) throw new BusinessException(ResultCode.FORBIDDEN);
+        if(!mayDispose(type,id,actor)) throw ContractProblemException.forbidden("无权限访问");
         // Register final current-authorization revalidation with the existing transaction lease.
         if(!targets.require(type,id,actor,"REPORT_HANDLE","report:read","report:handle","report:target-dispose"))
             authorization.requireWork(actor,"REPORT_HANDLE","REPORT","report:read","report:handle","report:target-dispose");

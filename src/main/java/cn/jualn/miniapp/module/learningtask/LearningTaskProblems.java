@@ -25,6 +25,6 @@ public final class LearningTaskProblems {
     }
 
     public static ContractProblemException missing() {
-        return new ContractProblemException(HttpStatus.NOT_FOUND, "/problems/not-found", "Resource not found");
+        return ContractProblemException.notFound("Resource not found");
     }
 }

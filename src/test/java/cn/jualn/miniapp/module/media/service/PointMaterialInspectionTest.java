@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.media.service;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.media.bo.PointMaterialBO.Declaration;
 import java.awt.image.BufferedImage;

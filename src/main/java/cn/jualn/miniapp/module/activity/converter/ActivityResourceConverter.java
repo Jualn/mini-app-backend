@@ -1,9 +1,7 @@
 package cn.jualn.miniapp.module.activity.converter;
 
 import cn.jualn.miniapp.module.activity.enums.ActivityCategory;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.activity.bo.ActivityDetailBO;
 import cn.jualn.miniapp.module.activity.bo.ActivityListBO;
 import cn.jualn.miniapp.module.activity.bo.ActivityPageBO;

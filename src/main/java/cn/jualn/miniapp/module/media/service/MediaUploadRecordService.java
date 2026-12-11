@@ -1,8 +1,7 @@
 package cn.jualn.miniapp.module.media.service;
 
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.media.entity.MediaUploadRecord;
 import cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper;
 import cn.jualn.miniapp.third.cos.service.CosService;
@@ -47,7 +46,7 @@ public class MediaUploadRecordService {
                 .eq(MediaUploadRecord::getStatus, PENDING)
                 .isNull(MediaUploadRecord::getCleanupStartedAt)
                 .gt(MediaUploadRecord::getCleanupAfter, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))))) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "上传引用不可用");
+            throw ContractProblemException.conflict("conflict", "上传引用不可用");
         }
     }
 
@@ -59,7 +58,7 @@ public class MediaUploadRecordService {
         if (userId == null || targetType == null || cleanupAfter == null
                 || CollectionUtils.isEmpty(objectKeys)
                 || objectKeys.stream().anyMatch(objectKey -> objectKey == null || objectKey.isBlank())) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "上传记录参数不完整");
+            throw ContractProblemException.conflict("conflict", "上传记录参数不完整");
         }
         List<MediaUploadRecord> records = objectKeys.stream()
                 .distinct()
@@ -85,13 +84,13 @@ public class MediaUploadRecordService {
         }
         if (userId == null || targetType == null || targetId == null
                 || objectKeys.stream().anyMatch(objectKey -> objectKey == null || objectKey.isBlank())) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "上传绑定参数不完整");
+            throw ContractProblemException.conflict("conflict", "上传绑定参数不完整");
         }
         List<String> distinctKeys = objectKeys.stream().distinct().toList();
         int updated = recordMapper.bindPending(
                 distinctKeys, userId, targetType.getCode(), targetId, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")));
         if (updated != distinctKeys.size()) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "上传记录不存在、已过期或已被绑定");
+            throw ContractProblemException.conflict("conflict", "上传记录不存在、已过期或已被绑定");
         }
     }
 
@@ -102,7 +101,7 @@ public class MediaUploadRecordService {
         var row = recordMapper.selectOne(new LambdaQueryWrapper<MediaUploadRecord>().eq(MediaUploadRecord::getObjectKey,source));
         if(row==null || !source.equals(row.getObjectKey()) || !java.util.Objects.equals(row.getUserId(),actor) || !java.util.Objects.equals(row.getTargetType(),type.getCode())
                 || row.getStatus()!=PENDING || row.getCleanupStartedAt()!=null || !row.getCleanupAfter().isAfter(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))))
-            throw new BusinessException(ResultCode.INVALID_OPERATION,"上传引用不可用");
+            throw ContractProblemException.conflict("conflict", "上传引用不可用");
         if("VERIFIED".equals(row.getDeclaredKind()) && source.startsWith(MediaObjectKeys.retainedPrefix(type,actor))) { requireKind(row,kind);return source; }
         String snapshot=MediaObjectKeys.retainedPrefix(type,actor)+java.util.UUID.randomUUID();
         recordPending(actor,type,List.of(snapshot),row.getCleanupAfter());
@@ -110,17 +109,19 @@ public class MediaUploadRecordService {
         try {
             cosService.copyObject(source,snapshot);
             metadata=new ManagedAttachmentInspector(cosService).inspect(snapshot,kind);
-        } catch(cn.jualn.miniapp.common.exception.ContractProblemException problem) {
+        } catch (ContractProblemException problem) {
             if("/problems/attachment-not-ready".equals(problem.getType()))
-                throw new BusinessException(ResultCode.INVALID_OPERATION,"上传内容尚未就绪");
+                throw ContractProblemException.conflict("conflict", "上传内容尚未就绪");
+            if ("/problems/external-service-error".equals(problem.getType()))
+                throw AttachmentRegistrationService.unavailable(problem);
             throw problem;
-        } catch(cn.jualn.miniapp.common.exception.ExternalServiceException e) {throw AttachmentRegistrationService.unavailable(e);}
+        }
         if(recordMapper.update(null,new LambdaUpdateWrapper<MediaUploadRecord>()
                 .set(MediaUploadRecord::getDeclaredKind,"VERIFIED").set(MediaUploadRecord::getDeclaredContentType,metadata.contentType())
                 .set(MediaUploadRecord::getDeclaredSizeBytes,metadata.sizeBytes()).eq(MediaUploadRecord::getObjectKey,snapshot)
                 .eq(MediaUploadRecord::getStatus,PENDING).isNull(MediaUploadRecord::getCleanupStartedAt)
                 .gt(MediaUploadRecord::getCleanupAfter,LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))))!=1)
-            throw new BusinessException(ResultCode.INVALID_OPERATION,"上传已过期");
+            throw ContractProblemException.conflict("conflict", "上传已过期");
         return snapshot;
     }
 
@@ -132,12 +133,12 @@ public class MediaUploadRecordService {
             case "WORD" -> java.util.Set.of("application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document").contains(contentType);
             default -> false;
         };
-        if(!matches) throw new BusinessException(ResultCode.INVALID_OPERATION,"Media kind differs from inspected bytes");
+        if(!matches) throw ContractProblemException.conflict("conflict", "Media kind differs from inspected bytes");
     }
     public void requireVerifiedKind(Long actor,TargetType type,String key,cn.jualn.miniapp.module.media.enums.MediaType kind) {
         var row=recordMapper.selectOne(new LambdaQueryWrapper<MediaUploadRecord>().eq(MediaUploadRecord::getObjectKey,key)
             .eq(MediaUploadRecord::getUserId,actor).eq(MediaUploadRecord::getTargetType,type.getCode()).eq(MediaUploadRecord::getDeclaredKind,"VERIFIED"));
-        if(row==null || !key.equals(row.getObjectKey())) throw new BusinessException(ResultCode.INVALID_OPERATION,"Missing technical verification");
+        if(row==null || !key.equals(row.getObjectKey())) throw ContractProblemException.conflict("conflict", "Missing technical verification");
         requireKind(row,kind.name());
     }
 
@@ -200,7 +201,7 @@ public class MediaUploadRecordService {
                      || java.util.Objects.equals(record.getTargetType(), TargetType.EXAM.getCode())
                      || java.util.Objects.equals(record.getTargetType(), TargetType.OFFICIAL_CONTENT.getCode()))
                 || !objectKey.startsWith(MediaObjectKeys.uploadPrefix(TargetType.fromCode(record.getTargetType()),operatorId))) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "附件上传不属于当前运营身份");
+            throw ContractProblemException.conflict("conflict", "附件上传不属于当前运营身份");
         }
         boolean pending = java.util.Objects.equals(record.getStatus(), PENDING)
                 && record.getCleanupStartedAt() == null && record.getBoundTargetId() == null
@@ -208,7 +209,7 @@ public class MediaUploadRecordService {
         boolean registered = (java.util.Objects.equals(record.getStatus(), BOUND) || java.util.Objects.equals(record.getStatus(), PENDING))
                 && record.getBoundTargetId() == null && record.getBoundAttachmentId() != null;
         if (!pending && !registered) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "附件上传已过期、进入清理或被其他资源绑定");
+            throw ContractProblemException.conflict("conflict", "附件上传已过期、进入清理或被其他资源绑定");
         }
         return record;
     }
@@ -217,7 +218,7 @@ public class MediaUploadRecordService {
         requireTransaction();
         if (record.getBoundAttachmentId() != null) return; // Duplicate metadata registrations retain the first owner.
         if (attachmentId == null || recordMapper.bindAttachment(record.getId(), attachmentId, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))) != 1) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "附件上传无法绑定");
+            throw ContractProblemException.conflict("conflict", "附件上传无法绑定");
         }
     }
 
@@ -234,7 +235,7 @@ public class MediaUploadRecordService {
 
     private void requireTransaction() {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new cn.jualn.miniapp.common.exception.SystemException("媒体状态必须在业务事务内修改");
+            throw ContractProblemException.serviceUnavailable("媒体状态必须在业务事务内修改");
         }
     }
 

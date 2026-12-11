@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.user.service;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.user.converter.UserConverter;
 import cn.jualn.miniapp.module.user.dto.inner.UserInfoDTO;
 import cn.jualn.miniapp.module.user.entity.UserProfile;
@@ -35,7 +34,7 @@ public class UserWechatIdentityService {
     @Transactional(rollbackFor = Exception.class)
     public UserInfoDTO getUserInfo(String openid) {
         if (!StringUtils.hasText(openid)) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "openid 不能为空");
+            throw ContractProblemException.conflict("conflict", "openid 不能为空");
         }
 
         UserProfile userProfile = userProfileMapper.selectOne(
@@ -64,7 +63,7 @@ public class UserWechatIdentityService {
 
     public UserInfoDTO mobileAccount(long userId) {
         var user = userProfileMapper.selectById(userId);
-        if (user == null || user.getDeletedAt() != null) throw new BusinessException(ResultCode.UNAUTHORIZED);
+        if (user == null || user.getDeletedAt() != null) throw ContractProblemException.unauthorized("未登录或Token已过期");
         return userConverter.toUserInfoDTO(user);
     }
 
@@ -72,9 +71,9 @@ public class UserWechatIdentityService {
     public void replaceMiniOpenid(long userId, String openid) {
         try {
             if (userProfileMapper.replaceMiniOpenid(userId, openid) != 1)
-                throw new BusinessException(ResultCode.UNAUTHORIZED);
+                throw ContractProblemException.unauthorized("未登录或Token已过期");
             if (userProfileMapper.invalidateSessions(userId) != 1)
-                throw new BusinessException(ResultCode.UNAUTHORIZED);
+                throw ContractProblemException.unauthorized("未登录或Token已过期");
         } catch (DuplicateKeyException conflict) {
             throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict("openid-already-linked",
                     "This WeChat identity belongs to another account");
@@ -96,7 +95,7 @@ public class UserWechatIdentityService {
     public String getMiniOpenid(Long userId) {
         String openid = userProfileMapper.selectMiniOpenid(userId);
         if (openid == null) {
-            throw new BusinessException(ResultCode.USER_NOT_FOUND);
+            throw ContractProblemException.notFound("用户不存在");
         }
         return openid;
     }
@@ -116,7 +115,7 @@ public class UserWechatIdentityService {
         }
         List<Long> userIds = userProfileMapper.selectIdsByMpOpenid(mpOpenid);
         if (userIds.size() > 1) {
-            throw new BusinessException(ResultCode.DATA_CONFLICT, "服务号身份存在重复关联，暂不能继续");
+            throw ContractProblemException.conflict("conflict", "服务号身份存在重复关联，暂不能继续");
         }
         return userIds.isEmpty() ? null : userIds.get(0);
     }
@@ -125,7 +124,7 @@ public class UserWechatIdentityService {
     @Transactional(rollbackFor = Exception.class)
     public void bindOfficialAccountIdentity(Long userId, String mpOpenid) {
         if (userId == null || !StringUtils.hasText(mpOpenid)) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "服务号身份关联参数不完整");
+            throw ContractProblemException.conflict("conflict", "服务号身份关联参数不完整");
         }
 
         String current = userProfileMapper.selectMpOpenIdById(userId);
@@ -133,20 +132,20 @@ public class UserWechatIdentityService {
             return;
         }
         if (StringUtils.hasText(current)) {
-            throw new BusinessException(ResultCode.DATA_CONFLICT, "当前用户已绑定其他服务号身份");
+            throw ContractProblemException.conflict("conflict", "当前用户已绑定其他服务号身份");
         }
 
         Long existingOwner = findUserIdByOfficialAccountOpenid(mpOpenid);
         if (existingOwner != null && !existingOwner.equals(userId)) {
-            throw new BusinessException(ResultCode.DATA_CONFLICT, "该服务号身份已关联其他用户");
+            throw ContractProblemException.conflict("conflict", "该服务号身份已关联其他用户");
         }
 
         try {
             if (userProfileMapper.bindMpOpenidIfUnchanged(userId, mpOpenid) != 1) {
-                throw new BusinessException(ResultCode.DATA_CONFLICT, "用户身份已变化，请重新发起绑定");
+                throw ContractProblemException.conflict("conflict", "用户身份已变化，请重新发起绑定");
             }
         } catch (DuplicateKeyException conflict) {
-            throw new BusinessException(ResultCode.DATA_CONFLICT, "该服务号身份已关联其他用户");
+            throw ContractProblemException.conflict("conflict", "该服务号身份已关联其他用户");
         }
     }
 }

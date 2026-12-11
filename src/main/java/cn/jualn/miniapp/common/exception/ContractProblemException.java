@@ -8,10 +8,6 @@ import java.util.Set;
 
 /**
  * A stable RFC 9457 failure defined by the accepted cross-client contract.
- *
- * <p>This exception is intentionally separate from {@link BusinessException}:
- * internal result codes are not precise enough for protocol conditions such as
- * a missing or stale {@code If-Match} header.</p>
  */
 @Getter
 public final class ContractProblemException extends RuntimeException {
@@ -20,15 +16,16 @@ public final class ContractProblemException extends RuntimeException {
     private final List<Violation> errors;
     private final String diagnostic;
     private String code;
+    private String dependency;
+    private String providerCode;
+    private String safetyCheckReason;
+    private String restriction;
 
     public static ContractProblemException restrictedAdminAuthentication() {
-        var problem = new ContractProblemException(HttpStatus.UNAUTHORIZED,
-                "/problems/admin-authentication-required", "Management session required");
+        var problem = ContractProblemException.unauthorized("Management session required");
         problem.code = "ADMIN_ACCOUNT_RESTRICTED";
         return problem;
     }
-
-    private String safetyCheckReason;
 
     public static ContractProblemException articleSafetyUnavailable(String safetyCheckReason, String detail) {
         var problem = new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE,
@@ -37,12 +34,11 @@ public final class ContractProblemException extends RuntimeException {
         return problem;
     }
 
-    private String restriction;
-
     public static ContractProblemException accountContentRestricted(String restriction) {
         if (!Set.of("MUTED", "BANNED").contains(restriction))
             throw new IllegalArgumentException("Invalid restriction");
-        var problem = new ContractProblemException(HttpStatus.FORBIDDEN, "/problems/account-content-restricted", "Account cannot submit community content");
+        var problem = new ContractProblemException(HttpStatus.FORBIDDEN,
+                "/problems/account-content-restricted", "Account cannot submit community content");
         problem.restriction = restriction;
         return problem;
     }
@@ -94,8 +90,86 @@ public final class ContractProblemException extends RuntimeException {
 
     public static ContractProblemException notificationPreferencesUnavailable() {
         return new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE,
-                "/problems/notification-preferences-unavailable",
-                "通知偏好暂不可用，请稍后重新读取");
+                "/problems/notification-preferences-unavailable", "通知偏好暂不可用，请稍后重新读取");
+    }
+
+    public static ContractProblemException forbidden(String detail) {
+        return new ContractProblemException(HttpStatus.FORBIDDEN,
+                "/problems/forbidden", "Access forbidden", List.of(), detail);
+    }
+
+    public static ContractProblemException notFound(String detail) {
+        return new ContractProblemException(HttpStatus.NOT_FOUND,
+                "/problems/not-found", "Resource not found", List.of(), detail);
+    }
+
+    public static ContractProblemException badRequest(String detail) {
+        return new ContractProblemException(HttpStatus.BAD_REQUEST,
+                "/problems/validation-error", "Request validation failed",
+                List.of(new Violation("request", "", "INVALID_VALUE", "请求参数无效")), detail);
+    }
+
+    public static ContractProblemException gone(String detail) {
+        return new ContractProblemException(HttpStatus.GONE,
+                "/problems/resource-gone", "Resource no longer available", List.of(), detail);
+    }
+
+    public static ContractProblemException unprocessable(String detail) {
+        return new ContractProblemException(HttpStatus.UNPROCESSABLE_ENTITY,
+                "/problems/unprocessable-content", "Unprocessable content", List.of(), detail);
+    }
+
+    public static ContractProblemException externalServiceUnavailable(String detail) {
+        return new ContractProblemException(HttpStatus.BAD_GATEWAY,
+                "/problems/external-service-error", "External service unavailable", List.of(), detail);
+    }
+
+    public static ContractProblemException externalServiceUnavailable(String detail, String providerCode) {
+        var problem = externalServiceUnavailable(detail);
+        problem.providerCode = providerCode;
+        return problem;
+    }
+
+    public static ContractProblemException serviceUnavailable(String detail) {
+        return new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE,
+                "/problems/service-unavailable", "Service unavailable", List.of(), detail);
+    }
+
+    public static ContractProblemException serviceUnavailable(String detail, Throwable cause) {
+        var problem = new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE,
+                "/problems/service-unavailable", "Service unavailable", List.of(), detail);
+        if (cause != null) problem.initCause(cause);
+        return problem;
+    }
+
+    public static ContractProblemException tooManyRequests(String detail) {
+        return new ContractProblemException(HttpStatus.TOO_MANY_REQUESTS,
+                "/problems/rate-limited", "Too many requests", List.of(), detail);
+    }
+
+    public static ContractProblemException unauthorized(String detail) {
+        return new ContractProblemException(HttpStatus.UNAUTHORIZED,
+                "/problems/unauthorized", "Authentication required", List.of(), detail);
+    }
+
+    public static ContractProblemException dependencyUnavailable(String type, String dependency, String detail) {
+        var problem = new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE, type, detail);
+        problem.dependency = dependency;
+        return problem;
+    }
+
+    public static ContractProblemException dependencyUnavailable(String type, String dependency, String detail, Throwable cause) {
+        var problem = new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE, type, detail);
+        problem.dependency = dependency;
+        if (cause != null) problem.initCause(cause);
+        return problem;
+    }
+
+    public static ContractProblemException dependencyUnavailable(String type, String dependency, String detail, String providerCode) {
+        var problem = new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE, type, detail);
+        problem.dependency = dependency;
+        problem.providerCode = providerCode;
+        return problem;
     }
 
     public record Violation(String in, String pointer, String code, String detail) {

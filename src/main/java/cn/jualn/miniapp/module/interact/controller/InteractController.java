@@ -6,7 +6,8 @@ import cn.jualn.miniapp.module.interact.service.InteractionLikes;
 import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
 import cn.jualn.miniapp.module.interact.service.InteractionCounts;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.result.Result;
+import cn.jualn.miniapp.common.web.HttpResponses;
+import org.springframework.http.ResponseEntity;
 import cn.jualn.miniapp.module.interact.dto.request.InteractLikeRequest;
 import cn.jualn.miniapp.module.interact.dto.request.InteractShareRequest;
 import cn.jualn.miniapp.module.interact.dto.request.InteractViewRequest;
@@ -50,9 +51,9 @@ public class InteractController {
      * @return 提交结果
      */
     @PostMapping("/like")
-    public Result<String> like(@Valid @RequestBody InteractLikeRequest req) {
+    public ResponseEntity<Void> like(@Valid @RequestBody InteractLikeRequest req) {
         interactionLikes.like(req.getTargetType(), req.getTargetId());
-        return Result.ok(null);
+        return HttpResponses.noContent();
     }
 
     /**
@@ -62,9 +63,9 @@ public class InteractController {
      * @return 提交结果
      */
     @DeleteMapping("/like")
-    public Result<String> unlike(@Valid @RequestBody InteractLikeRequest req) {
+    public ResponseEntity<Void> unlike(@Valid @RequestBody InteractLikeRequest req) {
         interactionLikes.unlike(req.getTargetType(), req.getTargetId());
-        return Result.ok(null);
+        return HttpResponses.noContent();
     }
 
     /**
@@ -75,9 +76,9 @@ public class InteractController {
      * @return 点赞状态
      */
     @GetMapping("/liked")
-    public Result<LikeStatusVO> isLiked(@RequestParam @NotNull TargetType targetType,
+    public ResponseEntity<LikeStatusVO> isLiked(@RequestParam @NotNull TargetType targetType,
                                         @RequestParam @NotNull Long targetId) {
-        return Result.ok(LikeStatusVO.builder()
+        return HttpResponses.noStore(LikeStatusVO.builder()
                 .liked(interactionLikeQueries.isLiked(targetType, targetId))
                 .build());
     }
@@ -90,9 +91,9 @@ public class InteractController {
      * @return 点赞数
      */
     @GetMapping("/like/count")
-    public Result<LikeCountVO> getLikeCount(@RequestParam @NotNull TargetType targetType,
+    public ResponseEntity<LikeCountVO> getLikeCount(@RequestParam @NotNull TargetType targetType,
                                             @RequestParam @NotNull Long targetId) {
-        return Result.ok(LikeCountVO.builder()
+        return HttpResponses.noStore(LikeCountVO.builder()
                 .count(interactionCounts.getLikeCount(targetType, targetId))
                 .build());
     }
@@ -104,9 +105,9 @@ public class InteractController {
      * @return 提交结果
      */
     @PostMapping("/share")
-    public Result<String> share(@Valid @RequestBody InteractShareRequest req) {
+    public ResponseEntity<Void> share(@Valid @RequestBody InteractShareRequest req) {
         interactionShares.share(req.getTargetType(), req.getTargetId(), req.getPlatform(), req.getAction(), req.getEventId());
-        return Result.ok(null);
+        return HttpResponses.noContent();
     }
 
     /**
@@ -117,9 +118,9 @@ public class InteractController {
      * @return 分享数
      */
     @GetMapping("/share/count")
-    public Result<ShareCountVO> getShareCount(@RequestParam @NotNull TargetType targetType,
+    public ResponseEntity<ShareCountVO> getShareCount(@RequestParam @NotNull TargetType targetType,
                                               @RequestParam @NotNull Long targetId) {
-        return Result.ok(ShareCountVO.builder()
+        return HttpResponses.noStore(ShareCountVO.builder()
                 .count(interactionCounts.getShareCount(targetType, targetId))
                 .build());
     }
@@ -131,9 +132,9 @@ public class InteractController {
      * @return 提交结果
      */
     @PostMapping("/view")
-    public Result<String> view(@Valid @RequestBody InteractViewRequest req) {
+    public ResponseEntity<Void> view(@Valid @RequestBody InteractViewRequest req) {
         interactionViews.view(req.getTargetType(), req.getTargetId());
-        return Result.ok(null);
+        return HttpResponses.noContent();
     }
 
     /**
@@ -144,9 +145,9 @@ public class InteractController {
      * @return 浏览量
      */
     @GetMapping("/view/count")
-    public Result<ViewCountVO> getViewCount(@RequestParam @NotNull TargetType targetType,
+    public ResponseEntity<ViewCountVO> getViewCount(@RequestParam @NotNull TargetType targetType,
                                             @RequestParam @NotNull Long targetId) {
-        return Result.ok(ViewCountVO.builder()
+        return HttpResponses.noStore(ViewCountVO.builder()
                 .count(interactionCounts.getViewCount(targetType, targetId))
                 .build());
     }

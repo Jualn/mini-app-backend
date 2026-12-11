@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.admin.auth.support;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseCookie;
 
@@ -23,7 +22,7 @@ public final class AdminBrowserSession {
 
     public static void requireSameOrigin(HttpServletRequest request) {
         if (!sameOriginRequest(request))
-            throw new BusinessException(ResultCode.FORBIDDEN, "浏览器会话仅支持同源请求");
+            throw ContractProblemException.forbidden("浏览器会话仅支持同源请求");
     }
 
     public static ResponseCookie cookie(String token, long remainingSeconds) {

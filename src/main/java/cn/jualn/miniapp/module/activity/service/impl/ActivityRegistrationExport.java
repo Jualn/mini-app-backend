@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.module.activity.service.impl;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.entity.ActivityRegistration;
 import cn.jualn.miniapp.module.activity.service.ActivityFormPolicy;
-import cn.jualn.miniapp.common.exception.SystemException;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.apache.poi.ss.usermodel.*;
@@ -70,10 +70,8 @@ final class ActivityRegistrationExport {
             for (int i = fixed.length; i <= lastColumn; i++) sheet.setColumnWidth(i, 24 * 256);
             book.write(out);
             return out.toByteArray();
-        } catch (SystemException exception) {
-            throw exception;
-        } catch (RuntimeException | java.io.IOException exception) {
-            throw new SystemException("报名 XLSX 生成失败", exception);
+        } catch (java.io.IOException exception) {
+            throw new IllegalStateException("报名 XLSX 生成失败", exception);
         }
     }
 
@@ -119,18 +117,18 @@ final class ActivityRegistrationExport {
     }
 
     private static void validateXlsxRows(String formVersion, JsonNode schema, List<ActivityRegistration> rows) {
-        if (rows.size() > MAX_DATA_ROWS) throw new SystemException("报名 XLSX 超过工作表行数上限");
+        if (rows.size() > MAX_DATA_ROWS) throw ContractProblemException.serviceUnavailable("报名 XLSX 超过工作表行数上限");
         if (rows.isEmpty()) return;
-        if (formVersion == null || schema == null) throw new SystemException("报名记录缺少冻结表单定义");
+        if (formVersion == null || schema == null) throw ContractProblemException.serviceUnavailable("报名记录缺少冻结表单定义");
         for (ActivityRegistration row : rows) {
             if (!Objects.equals(formVersion, row.getFormVersion())) {
-                throw new SystemException("报名记录 formVersion 无法解析: registrationId=" + row.getId()
+                throw new IllegalStateException("报名记录 formVersion 无法解析: registrationId=" + row.getId()
                         + ", formVersion=" + row.getFormVersion());
             }
             try {
                 ActivityFormPolicy.answers(schema, ActivityFormPolicy.parse(row.getFormData()));
             } catch (RuntimeException exception) {
-                throw new SystemException("报名答案与冻结表单不一致: registrationId=" + row.getId(), exception);
+                throw new IllegalStateException("报名答案与冻结表单不一致: registrationId=" + row.getId(), exception);
             }
         }
     }
@@ -138,7 +136,7 @@ final class ActivityRegistrationExport {
     private static String status(ActivityRegistration row) {
         if (Integer.valueOf(1).equals(row.getStatus())) return "已报名";
         if (Integer.valueOf(2).equals(row.getStatus())) return "已取消";
-        throw new SystemException("XLSX 包含不支持的报名状态: registrationId=" + row.getId());
+        throw new IllegalStateException("XLSX 包含不支持的报名状态: registrationId=" + row.getId());
     }
 
     private static String xlsxTime(LocalDateTime value) {
@@ -162,7 +160,7 @@ final class ActivityRegistrationExport {
             }
             return String.join("\n", labels);
         }
-        throw new SystemException("报名答案无法按冻结表单解释: fieldKey=" + ActivityFormPolicy.fieldKey(field));
+        throw new IllegalStateException("报名答案无法按冻结表单解释: fieldKey=" + ActivityFormPolicy.fieldKey(field));
     }
 
     private static String time(LocalDateTime value) {

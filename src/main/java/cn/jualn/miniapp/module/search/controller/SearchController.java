@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.search.controller;
 
 import cn.jualn.miniapp.common.result.PageResult;
-import cn.jualn.miniapp.common.result.Result;
+import cn.jualn.miniapp.common.web.LegacySuccess;
 import cn.jualn.miniapp.module.post.bo.PostListBO;
 import cn.jualn.miniapp.module.search.bo.SearchPageBO;
 import cn.jualn.miniapp.module.search.bo.SearchResultBO;
@@ -32,15 +32,15 @@ public class SearchController {
     private final SearchConverter searchConverter;
 
     @GetMapping("/posts")
-    public Result<PageResult<PostListBO>> searchPosts(@Valid SearchQuery query) {
-        return Result.ok(searchService.searchPosts(query));
+    public LegacySuccess<PageResult<PostListBO>> searchPosts(@Valid SearchQuery query) {
+        return LegacySuccess.of(searchService.searchPosts(query));
     }
 
     @GetMapping
-    public Result<PageResult<SearchResultVO>> pageSearch(@Valid SearchPageQuery query) {
+    public LegacySuccess<PageResult<SearchResultVO>> pageSearch(@Valid SearchPageQuery query) {
         SearchPageBO pageBO = searchConverter.toPageBO(query);
         PageResult<SearchResultBO> pageResult = searchService.pageSearch(pageBO);
-        return Result.ok(PageResult.of(
+        return LegacySuccess.of(PageResult.of(
                 searchConverter.toVOList(pageResult.getList()),
                 pageResult.getHasMore(),
                 pageResult.getNextCursor()
@@ -48,9 +48,9 @@ public class SearchController {
     }
 
     @GetMapping("/count")
-    public Result<List<SearchTabCountVO>> countSearchTabs(@Valid SearchPageQuery query) {
+    public LegacySuccess<List<SearchTabCountVO>> countSearchTabs(@Valid SearchPageQuery query) {
         List<SearchTabCountBO> counts = searchService.countSearchTabs(query.getKeyword());
-        return Result.ok(searchConverter.toTabVOList(counts));
+        return LegacySuccess.of(searchConverter.toTabVOList(counts));
     }
 }
 

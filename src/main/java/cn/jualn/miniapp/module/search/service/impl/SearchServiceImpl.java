@@ -4,9 +4,8 @@ import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.activity.enums.ActivityStatus;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.result.PageResult;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.activity.bo.ActivitySearchBO;
 import cn.jualn.miniapp.module.post.bo.PostListBO;
@@ -60,7 +59,7 @@ public class SearchServiceImpl implements SearchService {
         SearchPageBO actualQuery = query == null ? new SearchPageBO() : query;
         String keyword = normalizeKeyword(actualQuery.getKeyword());
         if (!StringUtils.hasText(keyword)) {
-            throw new BusinessException(ResultCode.SEARCH_PARAM_INVALID, "keyword 不能为空");
+            throw ContractProblemException.badRequest("keyword 不能为空");
         }
         assertTargetType(actualQuery.getTargetType());
         int pageSize = normalizePageSize(actualQuery.getPageSize());
@@ -87,7 +86,7 @@ public class SearchServiceImpl implements SearchService {
     public List<SearchTabCountBO> countSearchTabs(String keyword) {
         String normalizedKeyword = normalizeKeyword(keyword);
         if (!StringUtils.hasText(normalizedKeyword)) {
-            throw new BusinessException(ResultCode.SEARCH_PARAM_INVALID, "keyword 不能为空");
+            throw ContractProblemException.badRequest("keyword 不能为空");
         }
 
         return normalizeTabs(searchDocMapper.selectTabCounts(normalizedKeyword));
@@ -137,7 +136,7 @@ public class SearchServiceImpl implements SearchService {
 
     private void assertTargetType(TargetType targetType) {
         if (!ALLOWED_TARGET_TYPES.contains(targetType)) {
-            throw new BusinessException(ResultCode.SEARCH_PARAM_INVALID, "仅支持帖子和活动搜索");
+            throw ContractProblemException.badRequest("仅支持帖子和活动搜索");
 
         }
     }
@@ -151,7 +150,7 @@ public class SearchServiceImpl implements SearchService {
 
     private void validateCursor(LocalDateTime lastPublishedAt, Long lastId) {
         if ((lastPublishedAt == null) != (lastId == null)) {
-            throw new BusinessException(ResultCode.SEARCH_PARAM_INVALID, "lastPublishedAt 和 lastId 需同时提供");
+            throw ContractProblemException.badRequest("lastPublishedAt 和 lastId 需同时提供");
         }
     }
 

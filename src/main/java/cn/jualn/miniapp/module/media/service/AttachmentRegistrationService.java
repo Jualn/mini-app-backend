@@ -56,7 +56,7 @@ public class AttachmentRegistrationService {
     if(intents.complete(actor,key,value.getId())!=1) throw new IllegalStateException("Registration identity changed");
     return value;
    });
-  } catch(org.springframework.dao.DataAccessException | org.springframework.transaction.TransactionException | ExternalServiceException failure) {
+  } catch(org.springframework.dao.DataAccessException | org.springframework.transaction.TransactionException | ContractProblemException failure) {
    throw unavailable(failure);
   }
  }
@@ -73,9 +73,9 @@ public class AttachmentRegistrationService {
  private void authorize(long actor,String kind,String url) {
   if(article.handles(kind,url)) { article.authorizeWrite();return; }
   String source=cos.resolveManagedObjectKey(url);
-  if(source==null) {throw new cn.jualn.miniapp.common.exception.BusinessException(cn.jualn.miniapp.common.result.ResultCode.FORBIDDEN);}
+  if(source==null) {throw ContractProblemException.forbidden("无权限访问");}
   var upload=uploads.selectOne(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<MediaUploadRecord>().eq(MediaUploadRecord::getObjectKey,source));
-  if(upload==null || !source.equals(upload.getObjectKey()) || !Long.valueOf(actor).equals(upload.getUserId())) throw new ContractProblemException(HttpStatus.FORBIDDEN,"/problems/forbidden","Use an upload owned by this administrator");
+  if(upload==null || !source.equals(upload.getObjectKey()) || !Long.valueOf(actor).equals(upload.getUserId())) throw ContractProblemException.forbidden("Use an upload owned by this administrator");
   authorization.require(actor, CurrentAuthorization.namespace(TargetType.fromCode(upload.getTargetType())),"media:write");
  }
  private Supplier<MediaAttachmentBO> prepare(long actor,String kind,String name,String url) {
@@ -129,9 +129,9 @@ public class AttachmentRegistrationService {
  static LocalDateTime now() {return LocalDateTime.now(ZoneId.of("Asia/Shanghai")).truncatedTo(java.time.temporal.ChronoUnit.MICROS);}
  static ContractProblemException gone(String code) {return new ContractProblemException(HttpStatus.GONE,"/problems/"+code,"Attachment registration is no longer available");}
  static ContractProblemException unavailable(Throwable cause) {
-  String category=cause instanceof org.springframework.dao.DataAccessException || cause instanceof org.springframework.transaction.TransactionException?"database":cause instanceof ExternalServiceException?"remote":"internal";
+  String category=cause instanceof org.springframework.dao.DataAccessException || cause instanceof org.springframework.transaction.TransactionException?"database":cause instanceof ContractProblemException?"remote":"internal";
   log.warn("result=failure errorCategory={} exceptionType={}",category,cause.getClass().getSimpleName());
   var problem=unavailable();problem.initCause(cause);return problem;
  }
- static ContractProblemException unavailable() {return new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE,"/problems/service-unavailable","Media dependency is unavailable; retry the same registration intent");}
+ static ContractProblemException unavailable() {return ContractProblemException.serviceUnavailable("Media dependency is unavailable; retry the same registration intent");}
 }

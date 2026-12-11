@@ -28,7 +28,7 @@ public class AdminAuditQueries {
         catch(ContractProblemException failure) {if(failure.getStatus()==HttpStatus.SERVICE_UNAVAILABLE)throw unavailable();throw failure;}
         catch(org.springframework.dao.DataAccessException failure) {throw unavailable();}
         if(decision.grants().stream().noneMatch(g->decision.owns(g.assignmentId())))
-            throw new ContractProblemException(HttpStatus.FORBIDDEN,"/problems/forbidden","Current ROOT required");
+            throw ContractProblemException.forbidden("Current ROOT required");
     }
     @Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public Page page(Query q,String cursor) {
@@ -138,7 +138,7 @@ public class AdminAuditQueries {
         try {return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(cursorJson.writeValueAsBytes(q)));}
         catch(java.io.IOException|java.security.NoSuchAlgorithmException failure) {throw new IllegalStateException(failure);}
     }
-    public static ContractProblemException unavailable() {return new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE,"/problems/admin-audit-unavailable","Audit source unavailable");}
+    public static ContractProblemException unavailable() {return new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE, "/problems/admin-audit-unavailable", "Audit source unavailable");}
     public static ContractProblemException invalid() {return ContractProblemException.validation(new ContractProblemException.Violation("query","/","INVALID_VALUE","Invalid audit query"));}
-    private ContractProblemException invalidCursor() {return new ContractProblemException(HttpStatus.BAD_REQUEST,"/problems/invalid-cursor","Restart the audit query");}
+    private ContractProblemException invalidCursor() {return new ContractProblemException(HttpStatus.BAD_REQUEST, "/problems/invalid-cursor", "Restart the audit query");}
 }

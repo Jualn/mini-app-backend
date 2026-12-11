@@ -57,7 +57,7 @@ class LearningTaskRecipientDisplayTest {
         var subject = Subject.person("person-1");
         var assignment = assignment(subject);
         var display = new Display("张三", List.of(new Organization("org-1", "第一党支部")), null);
-        when(providers.authorize(LearningTaskBO.Action.ASSIGNMENT_READ, 1L, null)).thenReturn(9L);
+        when(providers.authorize(LearningTaskBO.Action.READ, 1L, null)).thenReturn(9L);
         when(mapper.page(1L, null, null, null, 0L, 20)).thenReturn(List.of(7L));
         when(tasks.adminAssignment(1L, 7L)).thenReturn(new Result(null, assignment, null, null, 0, 0));
         when(displays.assignments(9L, 1L, List.of(subject))).thenReturn(Map.of(subject.key(), display));

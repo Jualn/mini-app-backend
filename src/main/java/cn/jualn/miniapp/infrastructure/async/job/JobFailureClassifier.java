@@ -1,6 +1,5 @@
 package cn.jualn.miniapp.infrastructure.async.job;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
 import org.springframework.dao.TransientDataAccessException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClientRequestException;
@@ -21,8 +20,7 @@ public class JobFailureClassifier {
             return new Failure(Kind.RETRYABLE, "remote");
         }
         if (contains(error, JobHandlerRegistry.UnsupportedJobException.class)
-                || contains(error, IllegalArgumentException.class)
-                || contains(error, BusinessException.class)) {
+                || contains(error, IllegalArgumentException.class)) {
             return new Failure(Kind.PERMANENT, "validation");
         }
         if (contains(error, TransientDataAccessException.class)) {

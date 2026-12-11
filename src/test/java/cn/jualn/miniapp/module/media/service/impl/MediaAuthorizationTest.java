@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.media.service.impl;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader;
 
@@ -40,15 +41,15 @@ class MediaAuthorizationTest {
     @Test void registeredUploaderNeedsCurrentPermissionInTheDurablePurpose() {
         grants("ACTIVITY");when(uploads.registeredPurpose(21L,9)).thenReturn(TargetType.ACTIVITY);
         assertDoesNotThrow(()->access.authorizeReusableRead(21L,9));
-        grants("PUBLIC_EVENT");assertThrows(BusinessException.class,()->access.authorizeReusableRead(21L,9));
+        grants("PUBLIC_EVENT");assertThrows(ContractProblemException.class,()->access.authorizeReusableRead(21L,9));
         grants("ACTIVITY");when(uploads.registeredPurpose(21L,9)).thenReturn(null);
-        assertThrows(BusinessException.class,()->access.authorizeReusableRead(21L,9));
+        assertThrows(ContractProblemException.class,()->access.authorizeReusableRead(21L,9));
     }
     @Test void privateUnknownAndUnregisteredMediaDoNotAcquireGlobalScope() {
         grants("ACTIVITY");
         for(TargetType type:List.of(TargetType.USER,TargetType.COMMENT,TargetType.ARTICLE)) {
             when(uploads.registeredPurpose(21L,9)).thenReturn(type);
-            assertThrows(BusinessException.class,()->access.authorizeReusableRead(21L,9));
+            assertThrows(ContractProblemException.class,()->access.authorizeReusableRead(21L,9));
         }
         assertThrows(ContractProblemException.class,()->service.registerAttachment("LINK","external","https://synthetic.invalid/file",9L));
         verify(attachments,never()).insert(any(cn.jualn.miniapp.module.media.entity.MediaAttachment.class));
@@ -58,7 +59,7 @@ class MediaAuthorizationTest {
         when(attachments.selectById(21L)).thenReturn(foreign);
         when(converter.toBO(foreign)).thenReturn(cn.jualn.miniapp.module.media.bo.MediaAttachmentBO.builder().id(21L).registeredBy(10L).build());
         grants("ACTIVITY");when(attachments.selectTargets(21L)).thenReturn(List.of(new AttachmentTargetBO(3,44L)));
-        assertThrows(BusinessException.class,()->access.authorizeReusableRead(21L,9));
+        assertThrows(ContractProblemException.class,()->access.authorizeReusableRead(21L,9));
         verify(uploads,never()).registeredPurpose(any(),anyLong());
     }
 }

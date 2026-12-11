@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.publicevent.converter;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.publicevent.bo.PublicEventDetailBO;
 import cn.jualn.miniapp.module.publicevent.bo.PublicEventPageBO;
 import cn.jualn.miniapp.module.publicevent.bo.PublicEventSubscriptionBO;
@@ -24,7 +23,7 @@ public class PublicEventResourceConverter {
     public PublicEventPageBO query(String cursor, int pageSize, String query, String sort,
             String type, String lifecycleStatus) {
         if (!"-publishedAt".equals(sort)) {
-            throw new BusinessException(ResultCode.BAD_REQUEST, "sort only supports -publishedAt");
+            throw ContractProblemException.badRequest("sort only supports -publishedAt");
         }
         var result = new PublicEventPageBO();
         result.setCursor(cursor);
@@ -35,13 +34,13 @@ public class PublicEventResourceConverter {
             case "EXAM" -> 1;
             case "COMPETITION" -> 2;
             case "CERTIFICATION" -> 3;
-            default -> throw new BusinessException(ResultCode.BAD_REQUEST, "invalid type");
+            default -> throw ContractProblemException.badRequest("invalid type");
         });
         result.setLifecycleStatus(lifecycleStatus == null ? null : switch (lifecycleStatus) {
             case "ACTIVE" -> 0;
             case "ENDED" -> 1;
             case "CANCELLED" -> 2;
-            default -> throw new BusinessException(ResultCode.BAD_REQUEST, "invalid lifecycleStatus");
+            default -> throw ContractProblemException.badRequest("invalid lifecycleStatus");
         });
         return result;
     }

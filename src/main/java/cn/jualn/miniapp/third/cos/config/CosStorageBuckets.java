@@ -76,6 +76,6 @@ public class CosStorageBuckets {
     }
 
     private static ContractProblemException unavailable() {
-        return new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE, "/problems/service-unavailable", "Private media storage unavailable");
+        return ContractProblemException.serviceUnavailable("Private media storage unavailable");
     }
 }

@@ -1,4 +1,6 @@
 package cn.jualn.miniapp.module.activity.controller;
+
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.service.ActivityRegistrationService;
 import cn.jualn.miniapp.module.activity.converter.PersonalRegistrationConverter;
 import cn.jualn.miniapp.module.activity.vo.MyActivityRegistrationItemVO;
@@ -20,7 +22,7 @@ public class MyActivityRegistrationsController {
             @RequestParam(defaultValue = "20") int pageSize) {
         Integer filter = status == null ? null : switch (status) {
             case "SUBMITTED" -> 1; case "CANCELLED" -> 2;
-            default -> throw new cn.jualn.miniapp.common.exception.BusinessException(cn.jualn.miniapp.common.result.ResultCode.BAD_REQUEST);
+            default -> throw ContractProblemException.badRequest("请求参数错误");
         };
         var page = service.pageMine(cursor, filter, pageSize);
         var items = page.items().stream().map(item -> {

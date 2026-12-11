@@ -5,8 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import cn.jualn.miniapp.module.content.service.ReportTargetAuthorization;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.audit.service.ContentSafetyInvalidation;
@@ -82,11 +81,11 @@ public class PostGovernanceService {
     private void hidePost(AdminPostActionBO command) {
         validateAdminAction(command, true);
         var post=postMapper.lockPost(command.getPostId());
-        if(post==null) throw new BusinessException(ResultCode.POST_NOT_FOUND);
-        if(Boolean.TRUE.equals(post.getAdminHidden())) throw new BusinessException(ResultCode.DATA_CONFLICT);
+        if(post==null) throw ContractProblemException.notFound("帖子不存在");
+        if(Boolean.TRUE.equals(post.getAdminHidden())) throw ContractProblemException.conflict("conflict","数据状态冲突");
         int updated=postMapper.update(null,new LambdaUpdateWrapper<Post>().eq(Post::getId,post.getId())
                 .eq(Post::getAdminHidden,false).set(Post::getAdminHidden,true).set(Post::getIsPinned,false).set(Post::getIsFeatured,false));
-        if(updated!=1) throw new BusinessException(ResultCode.DATA_CONFLICT);
+        if(updated!=1) throw ContractProblemException.conflict("conflict","数据状态冲突");
         community.history(post.getId(),command.getOperatorId(),"TAKE_DOWN",command.getReason().trim(),post.getRevision());
         notices.handled(post.getUserId(),post.getId(),post.getAuditRevision(),"hide:"+community.historyFor(post.getId()).get(0).id(),false);
         afterCommit(() -> redisService.delete(buildPostDetailCacheKey(command.getPostId())));
@@ -143,17 +142,17 @@ public class PostGovernanceService {
         boolean approved = "approved".equals(state), rejected = "rejected".equals(state);
         condition.set(Post::getStatus, approved ? 2 : rejected ? 3 : 1).set(Post::getAuditStatus, approved ? 1 : rejected ? 2 : 0);
         if (postMapper.update(null, condition) != 1)
-            throw new BusinessException(ResultCode.DATA_CONFLICT, "审核目标已变化");
+            throw ContractProblemException.conflict("conflict", "审核目标已变化");
         if(!approved) { var p=postMapper.selectById(postId); if(p!=null && Boolean.TRUE.equals(p.getCommunityVersion())) notices.handled(p.getUserId(),postId,p.getAuditRevision(),state,false); }
         afterCommit(() -> redisService.delete(buildPostDetailCacheKey(postId)));
     }
 
     private void validateReviewAction(Long postId, Long operatorId, boolean reasonRequired, String reason) {
         if (postId == null || operatorId == null) {
-            throw new BusinessException(ResultCode.AUDIT_PARAM_INVALID, "人工复核参数不完整");
+            throw ContractProblemException.badRequest("人工复核参数不完整");
         }
         if (reasonRequired && !StringUtils.hasText(reason)) {
-            throw new BusinessException(ResultCode.AUDIT_PARAM_INVALID, "拒绝原因不能为空");
+            throw ContractProblemException.badRequest("拒绝原因不能为空");
         }
     }
 
@@ -185,19 +184,19 @@ public class PostGovernanceService {
     }
     private void validateAdminAction(AdminPostActionBO command, boolean reasonRequired) {
         if (command == null || command.getOperatorId() == null || command.getPostId() == null) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "管理操作参数不能为空");
+            throw ContractProblemException.conflict("conflict", "管理操作参数不能为空");
         }
         if (reasonRequired && (!StringUtils.hasText(command.getReason()) || command.getReason().length()>255)) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "操作原因不能为空");
+            throw ContractProblemException.conflict("conflict", "操作原因不能为空");
         }
     }
 
     private void throwAdminPostConflict(Long postId, String message) {
         AdminPostStateRow state = postMapper.selectAdminStateById(postId);
         if (state == null) {
-            throw new BusinessException(ResultCode.POST_NOT_FOUND);
+            throw ContractProblemException.notFound("帖子不存在");
         }
-        throw new BusinessException(ResultCode.DATA_CONFLICT, message);
+        throw ContractProblemException.conflict("conflict", message);
     }
 
     private void afterCommit(Runnable task) {

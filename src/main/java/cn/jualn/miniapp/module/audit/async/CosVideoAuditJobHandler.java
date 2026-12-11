@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.audit.async;
 
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.async.job.*;
 import cn.jualn.miniapp.module.audit.service.CosVideoAuditWriter;
 import cn.jualn.miniapp.third.cos.client.CosVideoAuditClient;
@@ -39,7 +39,7 @@ public class CosVideoAuditJobHandler implements JobHandler<CosVideoAuditPayload>
         } else if("RUNNING".equals(row.getState())) {
             CosVideoAuditResult result;
             try { result=client.query(row.getBucket(),row.getRegion(),row.getProviderJobId()); }
-            catch(ExternalServiceException failure) { throw new RetryableRemoteException("CI video result query unavailable",failure); }
+            catch(ContractProblemException failure) { throw new RetryableRemoteException("CI video result query unavailable",failure); }
             writer.observed(payload,result,policy.getPollIntervalSeconds(),context);
         }
     }

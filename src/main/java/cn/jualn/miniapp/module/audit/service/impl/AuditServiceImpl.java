@@ -2,8 +2,7 @@ package cn.jualn.miniapp.module.audit.service.impl;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.audit.bo.*;
 import cn.jualn.miniapp.module.audit.entity.ContentAuditLog;
@@ -68,13 +67,13 @@ public class AuditServiceImpl implements AuditService {
         assertAuditScene(bo.getAuditScene());
 
         if (bo.getAuditLogId() == null) {
-            throw new BusinessException(ResultCode.AUDIT_PARAM_INVALID, "auditLogId 不能为空");
+            throw ContractProblemException.badRequest("auditLogId 不能为空");
         }
         if (bo.getTargetId() == null) {
-            throw new BusinessException(ResultCode.AUDIT_PARAM_INVALID, "targetId 不能为空");
+            throw ContractProblemException.badRequest("targetId 不能为空");
         }
         if (!StringUtils.hasText(bo.getContent())) {
-            throw new BusinessException(ResultCode.AUDIT_PARAM_INVALID, "content 不能为空");
+            throw ContractProblemException.badRequest("content 不能为空");
         }
 
         ContentAuditLog existing = contentAuditLogMapper.selectById(bo.getAuditLogId());
@@ -135,13 +134,13 @@ public class AuditServiceImpl implements AuditService {
         assertAuditScene(bo.getAuditScene());
 
         if (bo.getAuditLogId() == null) {
-            throw new BusinessException(ResultCode.AUDIT_PARAM_INVALID, "auditLogId 不能为空");
+            throw ContractProblemException.badRequest("auditLogId 不能为空");
         }
         if (bo.getTargetId() == null) {
-            throw new BusinessException(ResultCode.AUDIT_PARAM_INVALID, "targetId 不能为空");
+            throw ContractProblemException.badRequest("targetId 不能为空");
         }
         if (!StringUtils.hasText(bo.getMediaUrl())) {
-            throw new BusinessException(ResultCode.AUDIT_PARAM_INVALID, "mediaUrl 不能为空");
+            throw ContractProblemException.badRequest("mediaUrl 不能为空");
         }
 
         ContentAuditLog existing = contentAuditLogMapper.selectById(bo.getAuditLogId());
@@ -247,11 +246,11 @@ public class AuditServiceImpl implements AuditService {
      * 校验目标类型。
      *
      * @param auditScene 目标类型
-     * @throws BusinessException 当 targetType 不支持时抛出
+     * @throws ContractProblemException 当 targetType 不支持时抛出
      */
     private void assertAuditScene(AuditScene auditScene) {
         if (!AUDIT_ALLOWED_SCENES.contains(auditScene)) {
-            throw new BusinessException(ResultCode.AUDIT_SCENE_UNSUPPORTED, "不支持的 auditScene: " + auditScene);
+            throw ContractProblemException.badRequest("不支持的审核场景");
         }
     }
 
@@ -327,11 +326,11 @@ public class AuditServiceImpl implements AuditService {
      * @param traceId    微信多媒体审核任务 ID
      * @param auditScene 审核目标类型
      * @param targetId   审核目标 ID
-     * @throws BusinessException 当 traceId 为空时抛出
+     * @throws ContractProblemException 当 traceId 为空时抛出
      */
     private void bindTraceTarget(String traceId, Long auditLogId, AuditScene auditScene, Long targetId) {
         if (!StringUtils.hasText(traceId)) {
-            throw new BusinessException(ResultCode.WX_API_ERROR, "微信多媒体审核未返回 traceId");
+            throw ContractProblemException.externalServiceUnavailable("微信多媒体审核未返回 traceId");
         }
         TraceTargetBinding binding = new TraceTargetBinding(auditLogId, auditScene, targetId);
         redisService.set(RedisKeyConstant.wxAuditTrace(traceId), toJson(binding), RedisKeyConstant.WX_AUDIT_TRACE_TTL);

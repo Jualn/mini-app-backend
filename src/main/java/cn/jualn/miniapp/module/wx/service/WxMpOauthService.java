@@ -1,8 +1,7 @@
 package cn.jualn.miniapp.module.wx.service;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
 import cn.jualn.miniapp.third.wx.client.WxClient;
@@ -53,7 +52,7 @@ public class WxMpOauthService {
      */
     public String buildBindOauthUrl(Long userId) {
         if (userId == null) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
+            throw ContractProblemException.unauthorized("用户未登录");
         }
         String state = UUID.randomUUID().toString().replace("-", "");
 
@@ -98,13 +97,13 @@ public class WxMpOauthService {
      */
     public String handleCallback(String code, String state) {
         if (!StringUtils.hasText(code) || !StringUtils.hasText(state)) {
-            throw new BusinessException(ResultCode.WX_OAUTH_STATE_INVALID, "微信授权回调参数不完整");
+            throw ContractProblemException.badRequest("微信授权回调参数不完整");
         }
 
         String stateKey = RedisKeyConstant.wxMpOauthState(state);
         String stateValue = redisService.getString(stateKey);
         if (!StringUtils.hasText(stateValue)) {
-            throw new BusinessException(ResultCode.WX_OAUTH_STATE_EXPIRED, "微信授权状态已过期，请重新打开页面");
+            throw ContractProblemException.gone("微信授权状态已过期，请重新打开页面");
         }
         if (stateValue.startsWith(DONE_PREFIX)) {
             return stateValue.substring(DONE_PREFIX.length());
@@ -113,13 +112,13 @@ public class WxMpOauthService {
         String claimToken = UUID.randomUUID().toString();
         String claimKey = RedisKeyConstant.wxMpOauthClaim(state);
         if (!redisService.setIfAbsent(claimKey, claimToken, CLAIM_TTL)) {
-            throw new BusinessException(ResultCode.WX_OAUTH_STATE_INVALID, "微信授权回调正在处理中，请稍后重试");
+            throw ContractProblemException.badRequest("微信授权回调正在处理中，请稍后重试");
         }
 
         try {
             stateValue = redisService.getString(stateKey);
             if (!StringUtils.hasText(stateValue)) {
-                throw new BusinessException(ResultCode.WX_OAUTH_STATE_EXPIRED, "微信授权状态已过期，请重新打开页面");
+                throw ContractProblemException.gone("微信授权状态已过期，请重新打开页面");
             }
             if (stateValue.startsWith(DONE_PREFIX)) {
                 return stateValue.substring(DONE_PREFIX.length());
@@ -130,7 +129,7 @@ public class WxMpOauthService {
                 MpOauthAccessTokenResponse oauth = wxClient.getMpOauthAccessToken(code);
                 String mpOpenid = oauth.getOpenid();
                 if (!StringUtils.hasText(mpOpenid)) {
-                    throw new BusinessException(ResultCode.WX_API_ERROR, "微信网页授权未返回 openid");
+                    throw ContractProblemException.externalServiceUnavailable("微信网页授权未返回 openid");
                 }
                 resolvedState = resolveIdentityState(stateValue, mpOpenid);
                 redisService.setRequired(stateKey, resolvedState, STATE_TTL);
@@ -149,7 +148,7 @@ public class WxMpOauthService {
      */
     public Map<String, Object> getBindStatus(Long userId) {
         if (userId == null) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED, "用户未登录");
+            throw ContractProblemException.unauthorized("用户未登录");
         }
         boolean bound = StringUtils.hasText(userService.getOfficialAccountOpenid(userId));
 
@@ -205,14 +204,14 @@ public class WxMpOauthService {
             try {
                 Long.parseLong(userId);
             } catch (NumberFormatException invalidState) {
-                throw new BusinessException(ResultCode.WX_OAUTH_STATE_INVALID, "微信授权状态异常，请重新打开页面");
+                throw ContractProblemException.badRequest("微信授权状态异常，请重新打开页面");
             }
             return RESOLVED_BIND_PREFIX + userId + ":" + encodedOpenid;
         }
         if (OAUTH_MODE_SUBSCRIBE.equals(stateValue)) {
             return RESOLVED_SUBSCRIBE_PREFIX + encodedOpenid;
         }
-        throw new BusinessException(ResultCode.WX_OAUTH_STATE_INVALID, "微信授权状态异常，请重新打开页面");
+        throw ContractProblemException.badRequest("微信授权状态异常，请重新打开页面");
     }
 
     private String completeResolvedState(String resolvedState, String state) {
@@ -220,7 +219,7 @@ public class WxMpOauthService {
             String value = resolvedState.substring(RESOLVED_BIND_PREFIX.length());
             int separator = value.indexOf(':');
             if (separator <= 0) {
-                throw new BusinessException(ResultCode.WX_OAUTH_STATE_INVALID, "微信授权状态异常，请重新打开页面");
+                throw ContractProblemException.badRequest("微信授权状态异常，请重新打开页面");
             }
             Long userId = Long.valueOf(value.substring(0, separator));
             String mpOpenid = decodeOpenid(value.substring(separator + 1));
@@ -239,14 +238,14 @@ public class WxMpOauthService {
             return buildH5PageUrl("subscribe", state);
         }
 
-        throw new BusinessException(ResultCode.WX_OAUTH_STATE_INVALID, "微信授权状态异常，请重新打开页面");
+        throw ContractProblemException.badRequest("微信授权状态异常，请重新打开页面");
     }
 
     private String decodeOpenid(String encoded) {
         try {
             return new String(Base64.getUrlDecoder().decode(encoded), StandardCharsets.UTF_8);
         } catch (IllegalArgumentException invalidState) {
-            throw new BusinessException(ResultCode.WX_OAUTH_STATE_INVALID, "微信授权状态异常，请重新打开页面");
+            throw ContractProblemException.badRequest("微信授权状态异常，请重新打开页面");
         }
     }
 }

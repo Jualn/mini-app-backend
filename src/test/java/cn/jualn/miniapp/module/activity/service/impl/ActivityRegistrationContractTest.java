@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.activity.service.impl;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.entity.ActivityRegistration;
 import cn.jualn.miniapp.module.activity.service.ActivityFormPolicy;
 import org.junit.jupiter.api.Test;
@@ -157,7 +158,7 @@ class ActivityRegistrationContractTest {
         row.setSubmittedAt(LocalDateTime.of(2026, 9, 13, 10, 0));
         row.setFormData("{}");
 
-        assertThrows(cn.jualn.miniapp.common.exception.SystemException.class,
+        assertThrows(IllegalStateException.class,
                 () -> ActivityRegistrationExport.xlsx("activity-2-form-v1",
                         ActivityFormPolicy.parse(XLSX_FORM), List.of(row)));
     }
@@ -175,7 +176,7 @@ class ActivityRegistrationContractTest {
                  "note-internal":"普通文本"}
                 """);
 
-        assertThrows(cn.jualn.miniapp.common.exception.SystemException.class,
+        assertThrows(IllegalStateException.class,
                 () -> ActivityRegistrationExport.xlsx("activity-2-form-v1",
                         ActivityFormPolicy.parse(XLSX_FORM), List.of(row)));
     }

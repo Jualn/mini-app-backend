@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.third.wx.client;
 
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
 import cn.jualn.miniapp.third.wx.dto.MpSubscribeMessageRequest;
@@ -61,24 +61,24 @@ class WxNoticeBudgetTest {
         reply="{}";
         var request=new cn.jualn.miniapp.third.wx.dto.MiniSubscribeMessageRequest("mini-user","mini-template",
                 "pages/message/message","formal",java.util.Map.of());
-        var error=assertThrows(ExternalServiceException.class,()->client.sendMiniSubscribeMessage(request));
+        var error=assertThrows(ContractProblemException.class,()->client.sendMiniSubscribeMessage(request));
         assertNull(error.getProviderCode());assertNull(error.getCause());assertEquals(1,sends.get());
     }
     @Test void authoritativeProviderErrorNeverExposesEchoedIdentityOrSecret() {
         reply="{\"errcode\":40003,\"errmsg\":\"fixture-secret fixture-user access_token=fixture-token\"}";
-        var e=assertThrows(ExternalServiceException.class,()->client.sendMpSubscribeMessage(request()));
+        var e=assertThrows(ContractProblemException.class,()->client.sendMpSubscribeMessage(request()));
         assertEquals("40003",e.getProviderCode());assertFalse(e.getMessage().contains("fixture-"));assertNull(e.getCause());
     }
     @Test void tokenAndSendShareOneBudgetAndUncertainTimeoutHasNoRetry() {
         delay=160;long started=System.nanoTime();
-        var e=assertThrows(ExternalServiceException.class,()->client.sendMpSubscribeMessage(request(),Duration.ofMillis(250)));
+        var e=assertThrows(ContractProblemException.class,()->client.sendMpSubscribeMessage(request(),Duration.ofMillis(250)));
         assertNull(e.getProviderCode());assertNull(e.getCause());
         assertTrue(Duration.ofNanos(System.nanoTime()-started).toMillis()<1000);assertTrue(sends.get()<=1);
     }
     @Test void blockedCacheCannotExceedAttemptBudgetOrStartProviderAfterExpiry() throws Exception {
         when(redis.getString(anyString())).thenAnswer(i->{try{Thread.sleep(2000);}catch(InterruptedException e){Thread.currentThread().interrupt();}return "fixture-token";});
         long started=System.nanoTime();
-        assertThrows(ExternalServiceException.class,()->client.sendMpSubscribeMessage(request(),Duration.ofMillis(100)));
+        assertThrows(ContractProblemException.class,()->client.sendMpSubscribeMessage(request(),Duration.ofMillis(100)));
         assertTrue(Duration.ofNanos(System.nanoTime()-started).toMillis()<700);
         Thread.sleep(120);assertEquals(0,sends.get());
     }

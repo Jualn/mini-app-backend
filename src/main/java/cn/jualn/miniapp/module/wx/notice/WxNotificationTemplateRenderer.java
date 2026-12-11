@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.wx.notice;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -23,7 +22,7 @@ public class WxNotificationTemplateRenderer {
     /** Pure offline preview: no identity lookup, token, provider client or business queries. */
     public Preview preview(WxNotificationTemplateRegistry registry, String bindingRef, Map<String, Object> frozen) {
         try { return new Preview(true, renderBinding(registry, bindingRef, frozen), List.of()); }
-        catch (BusinessException invalid) { return new Preview(false, null, List.of(invalid.getMessage())); }
+        catch (ContractProblemException invalid) { return new Preview(false, null, List.of(invalid.getMessage())); }
         catch (RuntimeException invalid) { return new Preview(false, null, List.of("TEMPLATE_INPUT_INVALID")); }
     }
 
@@ -81,8 +80,8 @@ public class WxNotificationTemplateRenderer {
         }
     }
 
-    private BusinessException fieldInvalid(String key, String reason) {
-        return new BusinessException(ResultCode.WX_NOTICE_PAYLOAD_INVALID, "FIELD:" + key + ":" + reason);
+    private ContractProblemException fieldInvalid(String key, String reason) {
+        return ContractProblemException.badRequest("FIELD:" + key + ":" + reason);
     }
 
     public String resolvePath(String template, Map<String, Object> frozen) {

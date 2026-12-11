@@ -170,9 +170,8 @@ authorization (403), missing resource (404), conflict (409), throttling (429), u
 exception classes, SQL, credentials, provider payloads, and topology are never returned.
 
 The status describes the observed failure category, not replay safety. `Retry-After` is required
-when the API contract promises a retry time; none is inferred today. The external exception
-handler must preserve the status chosen by `ApiProblemCatalog` rather than forcing every remote
-error to 502.
+when the API contract promises a retry time. HTTP exception translation preserves the operation's
+declared distinction between upstream failure and unavailable dependencies.
 
 Client rules:
 

@@ -1,10 +1,10 @@
 package cn.jualn.miniapp.module.activity.service;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.activity.bo.ActivityStatisticsBO;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -23,7 +23,7 @@ public class ActivityStatisticsQueries {
             throw new cn.jualn.miniapp.common.exception.ContractProblemException(
                     org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"/problems/service-unavailable","Activity statistics are temporarily unavailable");
         }
-        if (result == null) throw new BusinessException(ResultCode.NOT_FOUND);
+        if (result == null) throw ContractProblemException.notFound("资源不存在");
         return result;
     }
 }

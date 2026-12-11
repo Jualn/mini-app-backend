@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.points;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.RbacCatalog;
 
@@ -61,14 +62,14 @@ class PointsBoundaryTest {
         var wrong=new Grant("a","ANY","ACTIVITY","GLOBAL",List.of("points:read","points:review"),null);
         var scopeOnly=new Grant("b","ANY","POINTS","GLOBAL",List.of(),null);
         when(auth.current(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",now,true,List.of(wrong,scopeOnly)));
-        assertThrows(BusinessException.class,()->policy.requireAdmin(9,Action.REVIEW));
+        assertThrows(ContractProblemException.class,()->policy.requireAdmin(9,Action.REVIEW));
         var reviewer=new Grant("a","POINTS_REVIEWER","POINTS","GLOBAL",List.of("points:read","points:review"),null);
         when(auth.current(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",now,true,List.of(reviewer)));
         policy.requireAdmin(9,Action.REVIEW);
         assertEquals(9,policy.actor(Action.REVIEW));verify(tokens).requireAuthenticatedSession();
-        assertThrows(BusinessException.class,()->policy.requireAdmin(9,Action.REVERSE));
+        assertThrows(ContractProblemException.class,()->policy.requireAdmin(9,Action.REVERSE));
         when(auth.current(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",now,true,List.of()));
-        assertThrows(BusinessException.class,()->policy.requireAdmin(9,Action.READ));
+        assertThrows(ContractProblemException.class,()->policy.requireAdmin(9,Action.READ));
         assertEquals("BUSINESS_ELIGIBILITY",assertThrows(ContractProblemException.class,()->policy.eligible(42)).getMessage());
         assertEquals("PERSON_RESOLVER",assertThrows(ContractProblemException.class,()->policy.subject(42)).getMessage());
         assertEquals("PRIVATE_MEDIA",assertThrows(ContractProblemException.class,()->policy.bindFiles(42,1,List.of("f"))).getMessage());

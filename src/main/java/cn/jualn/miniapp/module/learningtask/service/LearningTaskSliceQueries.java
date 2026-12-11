@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.learningtask.service;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO;
 import cn.jualn.miniapp.module.learningtask.converter.LearningTaskSliceConverter;
@@ -63,7 +64,7 @@ public class LearningTaskSliceQueries {
     }
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public LearningTaskSliceVO.AssignmentPage assignments(long task,int page,int size,String allocation,String progress,Long user) {
-        long actor=providers.authorize(LearningTaskBO.Action.ASSIGNMENT_READ,task,null);
+        long actor=providers.authorize(LearningTaskBO.Action.READ,task,null);
         tasks.get(task);
         var assignments=mapper.page(task,allocation,progress,user,((long)page-1)*size,size).stream()
                 .map(id -> tasks.adminAssignment(task,id).assignment()).toList();

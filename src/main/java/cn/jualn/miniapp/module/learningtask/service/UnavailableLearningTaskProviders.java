@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.learningtask.service;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Action;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Audience;
@@ -67,7 +68,7 @@ public class UnavailableLearningTaskProviders implements LearningTaskProviders {
     }
 
     public ReadScope reviewableTasks() {
-        return scopes.readable(authorization.authorize(Action.REVIEW_READ, null), true);
+        return scopes.readable(authorization.authorize(Action.REVIEW_QUEUE, null), true);
     }
 
     public void creationTarget(long actor, cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target target) {

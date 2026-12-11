@@ -1,9 +1,7 @@
 package cn.jualn.miniapp.module.notify.service.preference;
 
 import cn.jualn.miniapp.common.constant.UserContext;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.notify.bo.NotificationPreferencesBO;
 import cn.jualn.miniapp.module.notify.mapper.NotificationPreferenceMapper;
 import cn.jualn.miniapp.module.notify.model.NotificationCategory;
@@ -63,7 +61,7 @@ public class NotificationPreferences {
     }
     private long user() {
         Long id = UserContext.getUserId();
-        if (id == null) throw new BusinessException(ResultCode.UNAUTHORIZED);
+        if (id == null) throw ContractProblemException.unauthorized("未登录或Token已过期");
         return id;
     }
     private ContractProblemException invalid(String field,String code) {

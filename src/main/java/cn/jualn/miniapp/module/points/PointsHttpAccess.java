@@ -1,10 +1,9 @@
 package cn.jualn.miniapp.module.points;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
 import cn.dev33.satoken.exception.NotLoginException;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
-
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 /** Authenticate the real admin User without interpreting absence of Points grants as logout. */
 public final class PointsHttpAccess {
     private PointsHttpAccess() {}
@@ -22,8 +21,8 @@ public final class PointsHttpAccess {
     private static long authenticate(java.util.function.LongSupplier session) {
         try { return session.getAsLong(); }
         catch(NotLoginException failure) { throw failure; }
-        catch(BusinessException failure) {
-            if(failure.getResultCode()==ResultCode.UNAUTHORIZED) throw failure;
+        catch (ContractProblemException failure) {
+            if(failure.getStatus()==HttpStatus.UNAUTHORIZED) throw failure;
             throw unavailable(failure);
         } catch(RuntimeException failure) { throw unavailable(failure); }
     }

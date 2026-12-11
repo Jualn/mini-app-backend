@@ -2,8 +2,7 @@ package cn.jualn.miniapp.module.points.controller;
 
 import cn.jualn.miniapp.module.points.service.hours.ServiceHoursService;
 import cn.jualn.miniapp.common.constant.UserContext;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
@@ -204,7 +203,7 @@ public class ServiceHoursController {
 
     static long user() {
         Long user = UserContext.getUserId();
-        if (user == null) throw new BusinessException(ResultCode.UNAUTHORIZED);
+        if (user == null) throw ContractProblemException.unauthorized("未登录或Token已过期");
         return user;
     }
 

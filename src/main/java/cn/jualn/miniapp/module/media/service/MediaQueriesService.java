@@ -2,8 +2,7 @@ package cn.jualn.miniapp.module.media.service;
 
 import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentSimpleBO;
 import cn.jualn.miniapp.module.media.bo.AttachmentTargetBO;
@@ -51,14 +50,14 @@ public class MediaQueriesService implements MediaQueries {
 
     public List<MediaAttachmentBO> listLinkedAttachments(TargetType targetType, Long targetId) {
         if (targetType != TargetType.OFFICIAL_CONTENT && targetType != TargetType.ACTIVITY && targetType != TargetType.EXAM && targetType != TargetType.ARTICLE)
-            throw new BusinessException(ResultCode.MEDIA_TARGET_TYPE_UNSUPPORTED);
+            throw ContractProblemException.badRequest("附件目标类型不支持");
         return mediaConverter.toBOList(mediaAttachmentMapper.selectLinked(targetType.getCode(), targetId));
     }
 
     public MediaAttachmentBO getAttachment(Long attachmentId) {
-        if (attachmentId == null || attachmentId <= 0) throw new BusinessException(ResultCode.MEDIA_ATTACHMENT_NOT_FOUND);
+        if (attachmentId == null || attachmentId <= 0) throw ContractProblemException.notFound("附件不存在");
         MediaAttachment value = mediaAttachmentMapper.selectById(attachmentId);
-        if (value == null || Boolean.TRUE.equals(value.getDeleted()) || ("CANDIDATE".equals(value.getRetention()) && !value.getExpiresAt().isAfter(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))))) throw new BusinessException(ResultCode.MEDIA_ATTACHMENT_NOT_FOUND);
+        if (value == null || Boolean.TRUE.equals(value.getDeleted()) || ("CANDIDATE".equals(value.getRetention()) && !value.getExpiresAt().isAfter(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))))) throw ContractProblemException.notFound("附件不存在");
         return mediaConverter.toBO(value);
     }
 
@@ -131,13 +130,13 @@ public class MediaQueriesService implements MediaQueries {
 
     private void assertTargetTypeAllowed(TargetType targetType) {
         if (!MEDIA_SUPPORTED_TYPES.contains(targetType)) {
-            throw new BusinessException(ResultCode.MEDIA_TARGET_TYPE_UNSUPPORTED);
+            throw ContractProblemException.badRequest("附件目标类型不支持");
         }
     }
 
     private void requireTargetId(Long targetId) {
         if (targetId == null) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "targetId 不能为空");
+            throw ContractProblemException.conflict("conflict", "targetId 不能为空");
         }
     }
 }

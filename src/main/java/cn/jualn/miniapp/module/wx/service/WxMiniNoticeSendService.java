@@ -1,14 +1,14 @@
 package cn.jualn.miniapp.module.wx.service;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.module.notify.channel.DeliverySkippedException;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
 import cn.jualn.miniapp.third.wx.dto.MiniSubscribeMessageRequest;
 import cn.jualn.miniapp.third.wx.dto.MiniSubscribeMessageResponse;
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
 import cn.jualn.miniapp.third.wx.notice.WxNoticeSendResult;
 import org.springframework.web.reactive.function.client.WebClientException;
 import cn.jualn.miniapp.module.wx.notice.WxDeliveryTemplateSnapshot;
@@ -76,11 +76,17 @@ public class WxMiniNoticeSendService implements WxNoticeDeliveryAdapter {
     @Override
     public WxNoticeSendResult deliver(Long userId, WxDeliveryTemplateSnapshot snapshot,
                                       String notificationId, Runnable beforeProviderCall) {
+        var attempted = new java.util.concurrent.atomic.AtomicBoolean();
         try {
-            return WxNoticeSendResult.mini(sendFrozen(userId, snapshot, notificationId, beforeProviderCall));
-        } catch (ExternalServiceException failure) {
+            return WxNoticeSendResult.mini(sendFrozen(userId, snapshot, notificationId, () -> {
+                beforeProviderCall.run();
+                attempted.set(true);
+            }));
+        } catch (ContractProblemException failure) {
+            if (!attempted.get()) throw failure;
             return WxNoticeSendResult.miniFailure(failure);
         } catch (WebClientException uncertain) {
+            if (!attempted.get()) throw uncertain;
             return WxNoticeSendResult.unknown();
         }
     }
@@ -100,19 +106,20 @@ public class WxMiniNoticeSendService implements WxNoticeDeliveryAdapter {
 
     public MiniSubscribeMessageResponse sendFrozen(Long userId, WxDeliveryTemplateSnapshot snapshot,
                                                    String notificationId, Runnable beforeProviderCall) {
-        if (!isFrozenDeliveryAvailable(snapshot)) throw unavailable();
+        if (!isFrozenDeliveryAvailable(snapshot)) throw new DeliverySkippedException(
+                DeliverySkippedException.Reason.SUBSCRIPTION_UNAVAILABLE);
         String openid;
         try {
             openid = users.getMiniOpenid(userId);
-        } catch (BusinessException missingIdentity) {
-            if (missingIdentity.getResultCode() != ResultCode.USER_NOT_FOUND) throw missingIdentity;
-            throw new BusinessException(ResultCode.WX_OPENID_NOT_BOUND, "小程序身份缺失");
+        } catch (ContractProblemException missingIdentity) {
+            if (missingIdentity.getStatus() != HttpStatus.NOT_FOUND) throw missingIdentity;
+            throw new DeliverySkippedException(DeliverySkippedException.Reason.IDENTITY_REQUIRED);
         }
         if (!StringUtils.hasText(openid))
-            throw new BusinessException(ResultCode.WX_OPENID_NOT_BOUND, "小程序身份缺失");
+            throw new DeliverySkippedException(DeliverySkippedException.Reason.IDENTITY_REQUIRED);
         String path = renderer.originatingPath(snapshot.pagePath(), Map.of("notificationId", notificationId));
         if (!path.equals(snapshot.pagePath()) || snapshot.data().isEmpty())
-            throw new BusinessException(ResultCode.WX_NOTICE_PAYLOAD_INVALID, "小程序模板快照无效");
+            throw ContractProblemException.badRequest("小程序模板快照无效");
         Map<String, MiniSubscribeMessageRequest.DataItem> data = new LinkedHashMap<>();
         snapshot.data().forEach((key, value) -> data.put(key, new MiniSubscribeMessageRequest.DataItem(value)));
         var request = new MiniSubscribeMessageRequest(openid, snapshot.templateId(),
@@ -121,7 +128,7 @@ public class WxMiniNoticeSendService implements WxNoticeDeliveryAdapter {
         return wxClient.sendMiniSubscribeMessage(request);
     }
 
-    private BusinessException unavailable() {
-        return new BusinessException(ResultCode.WX_NOTICE_SUBSCRIBE_INVALID, "小程序订阅渠道或有效资格不可用");
+    private ContractProblemException unavailable() {
+        return ContractProblemException.serviceUnavailable("小程序订阅渠道或有效资格不可用");
     }
 }

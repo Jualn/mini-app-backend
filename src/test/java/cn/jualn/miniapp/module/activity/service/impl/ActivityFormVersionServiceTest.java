@@ -14,11 +14,10 @@ import static org.mockito.Mockito.when;
 
 import cn.jualn.miniapp.module.activity.enums.ActivityCategory;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.activity.bo.AdminActivitySaveBO;
 import cn.jualn.miniapp.module.eventcontent.bo.EventActionBO;
-import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.converter.AdminActivityConverter;
 import cn.jualn.miniapp.module.activity.converter.ActivityConverter;
 import cn.jualn.miniapp.module.activity.entity.Activity;

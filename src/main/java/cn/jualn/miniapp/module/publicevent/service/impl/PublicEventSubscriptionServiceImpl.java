@@ -3,9 +3,7 @@ package cn.jualn.miniapp.module.publicevent.service.impl;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.publicevent.entity.PublicEventSubscription;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventSubscriptionMapper;
@@ -46,7 +44,7 @@ public class PublicEventSubscriptionServiceImpl implements PublicEventSubscripti
      * 订阅考试信息。
      *
      * @param examId 考试ID
-     * @throws BusinessException 用户未登录或考试不存在时抛出异常
+     * @throws ContractProblemException 用户未登录或考试不存在时抛出异常
      */
     @Override
     public cn.jualn.miniapp.module.publicevent.bo.PublicEventSubscriptionBO getSubscriptionState(Long examId) {
@@ -56,7 +54,7 @@ public class PublicEventSubscriptionServiceImpl implements PublicEventSubscripti
         if (relation == null) {
             var subject = examInfoMapper.selectByIdNotDeleted(examId);
             if (subject == null || !Integer.valueOf(1).equals(subject.getPublishStatus())) {
-                throw new BusinessException(ResultCode.NOT_FOUND);
+                throw ContractProblemException.notFound("资源不存在");
             }
         }
         boolean subscribed = relation != null && Integer.valueOf(1).equals(relation.getStatus());
@@ -77,7 +75,7 @@ public class PublicEventSubscriptionServiceImpl implements PublicEventSubscripti
         Long userId = requireUserId();
         var event = examInfoMapper.selectForUpdate(examId);
         if (event == null || !Integer.valueOf(1).equals(event.getPublishStatus()))
-            throw new BusinessException(ResultCode.NOT_FOUND, "事项未发布或不可订阅");
+            throw ContractProblemException.notFound("事项未发布或不可订阅");
         if (!Integer.valueOf(0).equals(event.getLifecycleStatus()))
             throw ContractProblemException.conflict("lifecycle-conflict", "Only an active public event can be subscribed");
         var existing = examSubscriptionMapper.selectOne(new LambdaQueryWrapper<PublicEventSubscription>()
@@ -85,11 +83,11 @@ public class PublicEventSubscriptionServiceImpl implements PublicEventSubscripti
         if (existing == null) {
             if (examSubscriptionMapper.insert(PublicEventSubscription.builder().examInfoId(examId).userId(userId)
                     .status(1).notifyEnable(1).build()) != 1)
-                throw new BusinessException(ResultCode.INVALID_OPERATION, "订阅保存失败");
+                throw ContractProblemException.conflict("conflict", "订阅保存失败");
         } else if (!Integer.valueOf(1).equals(existing.getStatus())) {
             if (examSubscriptionMapper.update(null, new LambdaUpdateWrapper<PublicEventSubscription>()
                     .set(PublicEventSubscription::getStatus, 1).eq(PublicEventSubscription::getId, existing.getId())) != 1)
-                throw new BusinessException(ResultCode.INVALID_OPERATION, "订阅恢复失败");
+                throw ContractProblemException.conflict("conflict", "订阅恢复失败");
         }
         invalidateSubscriptionAfterCommit(examId, userId);
     }
@@ -98,7 +96,7 @@ public class PublicEventSubscriptionServiceImpl implements PublicEventSubscripti
      * 取消订阅考试信息。
      *
      * @param examId 考试ID
-     * @throws BusinessException 用户未登录或订阅不存在时抛出异常
+     * @throws ContractProblemException 用户未登录或订阅不存在时抛出异常
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -188,7 +186,7 @@ public class PublicEventSubscriptionServiceImpl implements PublicEventSubscripti
     private Long requireUserId() {
         Long userId = UserContext.getUserId();
         if (userId == null) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED);
+            throw ContractProblemException.unauthorized("未登录或Token已过期");
         }
         return userId;
     }

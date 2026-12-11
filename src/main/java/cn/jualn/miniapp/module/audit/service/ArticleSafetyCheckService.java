@@ -1,11 +1,9 @@
 package cn.jualn.miniapp.module.audit.service;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.audit.bo.AuditReserveResultBO;
 import cn.jualn.miniapp.module.article.service.ArticleSafetyChecks;
 import cn.jualn.miniapp.module.article.service.ArticleSafetyChecks.Reason;
@@ -49,8 +47,8 @@ public class ArticleSafetyCheckService implements ArticleSafetyChecks {
         String openid;
         try {
             openid = users.getMiniOpenid(authenticatedAccountId);
-        } catch (BusinessException failure) {
-            if (failure.getResultCode() == ResultCode.USER_NOT_FOUND) {
+        } catch (ContractProblemException failure) {
+            if (failure.getStatus() == HttpStatus.NOT_FOUND) {
                 throw missingTextIdentity(failure);
             }
             throw unavailable(Reason.TEXT_IDENTITY_UNAVAILABLE, "The Mini Program identity could not be verified. Try again later.", failure);
@@ -65,7 +63,7 @@ public class ArticleSafetyCheckService implements ArticleSafetyChecks {
             try {
                 response = wx.msgSecCheck(WxMsgSecCheckRequest.builder().openid(openid)
                         .content(content.substring(offset, end)).version(2).scene(1).build());
-            } catch (ExternalServiceException | WebClientException | BusinessException failure) {
+            } catch (ContractProblemException | WebClientException  failure) {
                 throw unavailable(Reason.TEXT_PROVIDER_UNAVAILABLE, "The WeChat text safety request failed. Try again later or contact support if the problem persists.", failure);
             }
             if (response == null || !Integer.valueOf(0).equals(response.getErrcode())) {
@@ -185,7 +183,7 @@ public class ArticleSafetyCheckService implements ArticleSafetyChecks {
     }
 
     private ContractProblemException unavailable(Reason reason, String detail, Throwable cause) {
-        String code = cause instanceof ExternalServiceException external ? external.getProviderCode() : null;
+        String code = cause instanceof ContractProblemException external ? external.getProviderCode() : null;
         log.warn("Article content safety check unavailable: reason={}, exceptionType={}, providerCode={}",
                 reason.wireValue(), cause == null ? null : cause.getClass().getSimpleName(),
                 code != null && code.matches("-?[0-9]{1,10}") ? code : null);

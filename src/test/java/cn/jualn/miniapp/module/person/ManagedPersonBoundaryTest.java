@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.person;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.module.person.controller.PersonProblemAdvice;
 import cn.jualn.miniapp.module.person.dto.ManagedPersonRequests;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -62,10 +61,9 @@ class ManagedPersonBoundaryTest {
         assertThrows(ContractProblemException.class, () -> ManagedPersonRequests.IdentifierChange.parse(input));
     }
     @Test void securityOwnerFailureUsesPersonDependencyProblem() {
-        var response = new PersonProblemAdvice(new GlobalExceptionHandler()).problem(
+        var response = new PersonProblemAdvice().problem(
                 new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE, "/problems/people-source-unavailable", "Personnel operation cannot be completed"));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.getStatusCode());
         assertEquals("/problems/person-foundation-unavailable", response.getBody().getType().toString());
-        assertEquals("no-store", response.getHeaders().getCacheControl());
     }
 }

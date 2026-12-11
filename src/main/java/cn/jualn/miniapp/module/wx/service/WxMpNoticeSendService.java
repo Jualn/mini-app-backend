@@ -1,9 +1,8 @@
 package cn.jualn.miniapp.module.wx.service;
 
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.module.notify.channel.DeliverySkippedException;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
 import cn.jualn.miniapp.module.wx.notice.*;
 import cn.jualn.miniapp.third.wx.client.WxClient;
@@ -101,21 +100,28 @@ public class WxMpNoticeSendService implements WxNoticeDeliveryAdapter {
 
     public MpSubscribeMessageResponse sendFrozen(Long userId, WxDeliveryTemplateSnapshot snapshot,
                                                  String notificationId, Runnable beforeProviderCall) {
-        if (!isFrozenDeliveryAvailable(snapshot)) throw unavailable();
+        if (!isFrozenDeliveryAvailable(snapshot)) throw new DeliverySkippedException(
+                DeliverySkippedException.Reason.SUBSCRIPTION_UNAVAILABLE);
         String path = fieldRenderer.originatingPath(snapshot.pagePath(), Map.of("notificationId", notificationId));
         if (!path.equals(snapshot.pagePath()) || snapshot.data().isEmpty())
-            throw new BusinessException(ResultCode.WX_NOTICE_PAYLOAD_INVALID, "投递快照无效");
+            throw ContractProblemException.badRequest("投递快照无效");
         return sendRequest(userId, snapshot.templateId(), snapshot.data(), path, snapshot.jumpAppId(), beforeProviderCall);
     }
 
     @Override
     public WxNoticeSendResult deliver(Long userId, WxDeliveryTemplateSnapshot snapshot,
                                       String notificationId, Runnable beforeProviderCall) {
+        var attempted = new java.util.concurrent.atomic.AtomicBoolean();
         try {
-            return WxNoticeSendResult.official(sendFrozen(userId, snapshot, notificationId, beforeProviderCall));
-        } catch (ExternalServiceException failure) {
+            return WxNoticeSendResult.official(sendFrozen(userId, snapshot, notificationId, () -> {
+                beforeProviderCall.run();
+                attempted.set(true);
+            }));
+        } catch (ContractProblemException failure) {
+            if (!attempted.get()) throw failure;
             return WxNoticeSendResult.officialFailure(failure);
         } catch (WebClientException uncertain) {
+            if (!attempted.get()) throw uncertain;
             return WxNoticeSendResult.unknown();
         }
     }
@@ -133,7 +139,7 @@ public class WxMpNoticeSendService implements WxNoticeDeliveryAdapter {
         if (!isChannelEnabled() || template == null || !template.enabled()) throw unavailable();
         if (!template.bindingRef().startsWith("legacy:")) {
             if (frozen.get("notificationId") == null)
-                throw new BusinessException(ResultCode.WX_NOTICE_PAYLOAD_INVALID, "绑定发送需要原通知 ID");
+                throw ContractProblemException.badRequest("绑定发送需要原通知 ID");
             return sendFrozen(userId, prepareDelivery(type.getKey(), type, frozen), frozen.get("notificationId").toString(), beforeProviderCall);
         }
         String path = fieldRenderer.resolvePath(template.pagePath(), frozen);
@@ -150,7 +156,8 @@ public class WxMpNoticeSendService implements WxNoticeDeliveryAdapter {
     private MpSubscribeMessageResponse sendRequest(Long userId, String templateId, Map<String, String> values,
                                                    String path, String jumpAppId, Runnable beforeProviderCall) {
         String openid = userService.getOfficialAccountOpenid(userId);
-        if (!StringUtils.hasText(openid)) throw new BusinessException(ResultCode.WX_OPENID_NOT_BOUND, "服务号身份缺失");
+        if (!StringUtils.hasText(openid))
+            throw new DeliverySkippedException(DeliverySkippedException.Reason.IDENTITY_REQUIRED);
         Map<String, MpSubscribeMessageRequest.DataItem> data = new LinkedHashMap<>();
         values.forEach((key, value) -> data.put(key, MpSubscribeMessageRequest.DataItem.builder().value(value).build()));
         var jump = !StringUtils.hasText(path) ? null : MpSubscribeMessageRequest.MiniProgram.builder().appId(jumpAppId).pagePath(path).build();
@@ -158,9 +165,9 @@ public class WxMpNoticeSendService implements WxNoticeDeliveryAdapter {
         beforeProviderCall.run();
         var response = wxClient.sendMpSubscribeMessage(request);
         if (response == null || response.getErrcode() == null)
-            throw new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", "微信发送结果未知");
+            throw ContractProblemException.dependencyUnavailable("/problems/external-service-error", "wechat", "微信发送结果未知");
         if (response.getErrcode() != 0)
-            throw new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", response.getErrcode().toString(), "微信发送被拒绝");
+            throw ContractProblemException.dependencyUnavailable("/problems/external-service-error", "wechat", "微信发送被拒绝", response.getErrcode().toString());
         return response;
     }
 
@@ -169,7 +176,7 @@ public class WxMpNoticeSendService implements WxNoticeDeliveryAdapter {
                 && wxProperties.getMa() != null && StringUtils.hasText(wxProperties.getMa().getAppId());
     }
 
-    private BusinessException unavailable() {
-        return new BusinessException(ResultCode.WX_NOTICE_TEMPLATE_UNAVAILABLE, "微信模板或账号不可用");
+    private ContractProblemException unavailable() {
+        return ContractProblemException.serviceUnavailable("微信模板或账号不可用");
     }
 }

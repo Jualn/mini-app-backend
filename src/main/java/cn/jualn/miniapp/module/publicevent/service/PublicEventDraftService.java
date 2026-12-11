@@ -1,8 +1,7 @@
 package cn.jualn.miniapp.module.publicevent.service;
 
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
 import cn.jualn.miniapp.module.publicevent.bo.AdminPublicEventSaveBO;
@@ -93,19 +92,19 @@ public class PublicEventDraftService {
     }
 
     private void validateOperationsSave(AdminPublicEventSaveBO command) {
-        if (command == null || command.getOperatorId() == null) throw new BusinessException(ResultCode.UNAUTHORIZED);
+        if (command == null || command.getOperatorId() == null) throw ContractProblemException.unauthorized("未登录或Token已过期");
         if (!command.isCanonicalFullReplacement() || command.getTitle() == null
                 || command.getTimeline() == null || command.getSections() == null || command.getActions() == null
                 || command.getAttachmentLinks() == null || command.getContactsJson() == null)
-            throw new BusinessException(ResultCode.BAD_REQUEST, "PublicEventDraft不完整");
+            throw ContractProblemException.badRequest("PublicEventDraft不完整");
     }
 
-    private BusinessException operationDenied(String message) { return new BusinessException(ResultCode.INVALID_OPERATION, message); }
+    private ContractProblemException operationDenied(String message) { return ContractProblemException.conflict("conflict", message); }
 
     private PublicEvent lockedEvent(Long id) {
-        if (id == null) throw new BusinessException(ResultCode.BAD_REQUEST);
+        if (id == null) throw ContractProblemException.badRequest("请求参数错误");
         PublicEvent exam = examInfoMapper.selectForUpdate(id);
-        if (exam == null) throw new BusinessException(ResultCode.EXAM_NOT_FOUND);
+        if (exam == null) throw ContractProblemException.notFound("考试信息不存在");
         return exam;
     }
 }

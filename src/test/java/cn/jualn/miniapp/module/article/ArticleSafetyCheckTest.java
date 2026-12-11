@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.article;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.*;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.article.service.ArticleSafetyChecks;
 import cn.jualn.miniapp.module.audit.bo.AuditReserveResultBO;
 import cn.jualn.miniapp.module.audit.entity.ContentAuditLog;
@@ -56,17 +56,17 @@ class ArticleSafetyCheckTest {
  @Test void missingTrustedIdentityAndLostProviderResponseFailClosed() {
   assertEquals(503,assertThrows(ContractProblemException.class,()->checks.text(9,"正文")).getStatus().value()); verifyNoInteractions(wx);
   when(users.getMiniOpenid(9L)).thenReturn("synthetic-openid");
-  when(wx.msgSecCheck(any())).thenThrow(new ExternalServiceException(cn.jualn.miniapp.common.result.ResultCode.EXTERNAL_SERVICE_ERROR,"wechat","synthetic lost response"));
+  when(wx.msgSecCheck(any())).thenThrow(ContractProblemException.externalServiceUnavailable("Synthetic lost response"));
   assertEquals(503,assertThrows(ContractProblemException.class,()->checks.text(9,"正文")).getStatus().value());
  }
  @Test void missingIdentityAndTextProviderFailureHaveDistinctPublicDetails() {
-     when(users.getMiniOpenid(9L)).thenThrow(new BusinessException(ResultCode.USER_NOT_FOUND));
+     when(users.getMiniOpenid(9L)).thenThrow(ContractProblemException.notFound("用户不存在"));
      assertUnavailableDetail("text-identity-required", "A linked WeChat Mini Program identity is required for text safety checks. Check the account binding and try again.", () -> checks.text(9, "synthetic text"));
      verifyNoInteractions(wx);
 
      doReturn("synthetic-openid").when(users).getMiniOpenid(9L);
      when(wx.msgSecCheck(any())).thenThrow(
-             new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", "40001", "synthetic provider diagnostics"));
+             ContractProblemException.dependencyUnavailable("/problems/external-service-error","external","wechat","synthetic provider diagnostics"));
      assertUnavailableDetail("text-provider-unavailable", "The WeChat text safety request failed. Try again later or contact support if the problem persists.", () -> checks.text(9, "synthetic text"));
      doReturn(decision("review")).when(wx).msgSecCheck(any());
      assertUnavailableDetail("text-review-required", "The WeChat text safety decision requires review. Check the submitted text before trying again.", () -> checks.text(9, "synthetic text"));

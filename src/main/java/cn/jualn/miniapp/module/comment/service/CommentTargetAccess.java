@@ -1,8 +1,7 @@
 package cn.jualn.miniapp.module.comment.service;
 
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.service.ActivityPublicAccess;
 import cn.jualn.miniapp.module.article.service.*;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
@@ -32,7 +31,7 @@ public class CommentTargetAccess {
      */
     public void requireSubject(TargetType type, Long id, boolean mutation) {
         if (type == null || id == null)
-            throw new BusinessException(ResultCode.BAD_REQUEST);
+            throw ContractProblemException.badRequest("请求参数错误");
         switch (type) {
             case POST -> posts.require(id, mutation);
             case ACTIVITY -> activities.require(id, mutation);
@@ -42,7 +41,7 @@ public class CommentTargetAccess {
                 else articles.assertPublic(id);
             }
             default ->
-                    throw new BusinessException(ResultCode.INVALID_TARGET_TYPE);
+                    throw ContractProblemException.badRequest("无效的目标类型");
         }
     }
 
@@ -102,19 +101,19 @@ public class CommentTargetAccess {
             throw PostProblems.invalid("parentId", "REQUIRED", "Root comment is required");
         Comment parent = allowPlaceholder ? community.lock(parentId) : comments.lockReplyTarget(parentId);
         if (parent == null)
-            throw new BusinessException(ResultCode.COMMENT_NOT_FOUND);
+            throw ContractProblemException.notFound("评论不存在");
         if (parent.getParentId() != null) {
-            throw new BusinessException(ResultCode.COMMENT_REPLY_INVALID, "仅支持二级回复");
+            throw ContractProblemException.badRequest("仅支持二级回复");
         }
         if (!Objects.equals(parent.getTargetType(), targetType.getCode())
                 || !Objects.equals(parent.getTargetId(), targetId)) {
-            throw new BusinessException(ResultCode.COMMENT_REPLY_INVALID, "父评论不属于该目标");
+            throw ContractProblemException.badRequest("父评论不属于该目标");
         }
         // TODO 当前仅允许回复审核通过的父评论。
         //      如果后续产品要求可回复短时间 PENDING 父评论，
         //      需要同时处理父评论被拒绝后子回复的隐藏和计数回滚问题。
         if (!Objects.equals(parent.getStatus(), CommentStatus.NORMAL.getCode()) && !(allowPlaceholder && java.util.Set.of(3,4).contains(parent.getStatus()))) {
-            throw new BusinessException(ResultCode.COMMENT_REPLY_INVALID, "父评论不可回复");
+            throw ContractProblemException.badRequest("父评论不可回复");
         }
         return parent;
     }
@@ -128,7 +127,7 @@ public class CommentTargetAccess {
     public static String namespace(Integer code) {
         var type = TargetType.fromCode(code);
         if (type != TargetType.POST && type != TargetType.ACTIVITY && type != TargetType.EXAM && type != TargetType.ARTICLE)
-            throw new BusinessException(ResultCode.FORBIDDEN);
+            throw ContractProblemException.forbidden("无权限访问");
         return CurrentAuthorization.namespace(type);
     }
 }

@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.user.service;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -27,7 +26,7 @@ public class UserLearningTaskRecipientService {
         List<Long> expected=ids.stream().distinct().sorted().toList();
         if(expected.isEmpty()) { return expected; }
         List<Long> eligible=users.selectLearningTaskEligibleForShare(expected,webEnabled);
-        if(!expected.equals(eligible)) { throw new BusinessException(ResultCode.FORBIDDEN); }
+        if(!expected.equals(eligible)) { throw ContractProblemException.forbidden("无权限访问"); }
         return eligible;
     }
 }

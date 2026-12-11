@@ -104,7 +104,7 @@ class WxLoginSecurityTest {
         for (ILoggingEvent event : logs.list) {
             String rendered = event.getFormattedMessage()
                     + (event.getThrowableProxy() == null ? "" : ThrowableProxyUtil.asString(event.getThrowableProxy()));
-            assertTrue(rendered.contains("code=1000 providerCode=40029"));
+            assertTrue(rendered.contains("code=502 providerCode=40029"));
             assertFalse(rendered.contains("synthetic-secret"));
             assertFalse(rendered.contains("jndi"));
             assertNull(event.getThrowableProxy());

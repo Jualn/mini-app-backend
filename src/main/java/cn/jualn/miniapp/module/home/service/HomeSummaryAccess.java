@@ -3,8 +3,7 @@ package cn.jualn.miniapp.module.home.service;
 import cn.dev33.satoken.jwt.exception.SaJwtException;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.jualn.miniapp.common.async.ContextCopyDecorator;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.module.user.service.UserAccountService;
 import jakarta.annotation.PreDestroy;
@@ -26,7 +25,7 @@ public class HomeSummaryAccess {
     }
 
     public long requireActor(String token, long requestStarted) {
-        if (token == null || token.isBlank()) throw new BusinessException(ResultCode.UNAUTHORIZED);
+        if (token == null || token.isBlank()) throw ContractProblemException.unauthorized("未登录或Token已过期");
         long remaining = HomeSummaryService.deadline(requestStarted) - System.nanoTime();
         if (remaining <= 0) throw AdminQuery.unavailable();
 
@@ -36,10 +35,10 @@ public class HomeSummaryAccess {
             authentication.execute(context.decorate(task));
             return task.get(Math.max(0, HomeSummaryService.deadline(requestStarted) - System.nanoTime()), TimeUnit.NANOSECONDS);
         } catch (ExecutionException failure) {
-            if (failure.getCause() instanceof BusinessException business) {
-                switch (business.getResultCode()) {
-                    case USER_NOT_FOUND -> throw new BusinessException(ResultCode.UNAUTHORIZED);
-                    case UNAUTHORIZED, FORBIDDEN, USER_BANNED -> throw business;
+            if (failure.getCause() instanceof ContractProblemException business) {
+                switch (business.getStatus()) {
+                    case NOT_FOUND -> throw ContractProblemException.unauthorized("未登录或Token已过期");
+                    case UNAUTHORIZED, FORBIDDEN -> throw business;
                     default -> throw AdminQuery.unavailable();
                 }
             }
@@ -57,14 +56,14 @@ public class HomeSummaryAccess {
     private long authenticate(String token) {
         var logic = StpUtil.getStpLogic();
         var loginId = logic.getLoginIdByToken(token);
-        if (loginId == null) throw new BusinessException(ResultCode.UNAUTHORIZED);
+        if (loginId == null) throw ContractProblemException.unauthorized("未登录或Token已过期");
         long actor;
         Object version;
         try {
             actor = Long.parseLong(loginId.toString());
             version = logic.getExtra(token, UserAccountService.SESSION_VERSION);
         } catch (NumberFormatException | SaJwtException failure) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED);
+            throw ContractProblemException.unauthorized("未登录或Token已过期");
         }
         accounts.assertLoginAllowed(actor);
         accounts.requireSessionVersion(actor, version);

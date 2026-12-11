@@ -6,7 +6,7 @@ import static cn.jualn.miniapp.module.activity.service.ActivityFormPolicy.schema
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import org.junit.jupiter.api.Test;
 
 class ActivityFormPolicyTest {
@@ -27,11 +27,11 @@ class ActivityFormPolicyTest {
 
     @Test
     void rejectsLegacyFieldShapesAndTypes() {
-        assertThrows(BusinessException.class, () -> schema(parse(SCHEMA.replace(
+        assertThrows(ContractProblemException.class, () -> schema(parse(SCHEMA.replace(
                 "\"fieldKey\":\"note\"", "\"key\":\"note\""))));
-        assertThrows(BusinessException.class, () -> schema(parse(SCHEMA.replace(
+        assertThrows(ContractProblemException.class, () -> schema(parse(SCHEMA.replace(
                 "\"type\":\"TEXT\"", "\"type\":\"textarea\""))));
-        assertThrows(BusinessException.class, () -> schema(parse(SCHEMA.replace(
+        assertThrows(ContractProblemException.class, () -> schema(parse(SCHEMA.replace(
                 "\"purpose\":\"CUSTOM\"", "\"purpose\":\"UNKNOWN\""))));
     }
 
@@ -42,17 +42,17 @@ class ActivityFormPolicyTest {
                 "{\"student\":\"00123\",\"track\":[]}",
                 "{\"student\":\"00123\",\"track\":[\"ai\",\"ai\"]}",
                 "{\"student\":\"00123\",\"unknown\":\"x\"}"}) {
-            assertThrows(BusinessException.class, () -> answers(parse(SCHEMA), parse(value)), value);
+            assertThrows(ContractProblemException.class, () -> answers(parse(SCHEMA), parse(value)), value);
         }
     }
 
     @Test
     void enforcesContractBounds() {
-        assertThrows(BusinessException.class, () -> schema(parse(SCHEMA.replace(
+        assertThrows(ContractProblemException.class, () -> schema(parse(SCHEMA.replace(
                 "\"maxLength\":10", "\"maxLength\":2001"))));
-        assertThrows(BusinessException.class, () -> schema(parse(SCHEMA.replace(
+        assertThrows(ContractProblemException.class, () -> schema(parse(SCHEMA.replace(
                 "\"displayOrder\":0", "\"displayOrder\":-1"))));
-        assertThrows(BusinessException.class, () -> schema(parse(SCHEMA.replace(
+        assertThrows(ContractProblemException.class, () -> schema(parse(SCHEMA.replace(
                 "\"allowModification\":true,", ""))));
     }
 }

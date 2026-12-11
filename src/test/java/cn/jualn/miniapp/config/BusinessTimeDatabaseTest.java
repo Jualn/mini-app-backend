@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.config;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper;
 import cn.jualn.miniapp.module.media.service.MediaUploadRecordService;
 import cn.jualn.miniapp.module.user.mapper.UserAuthRow;
@@ -152,7 +152,7 @@ class BusinessTimeDatabaseTest {
             when(users.selectCurrentLoginForShare(9L)).thenReturn(row);
             var login = new UserCurrentLoginAccess(users);
             when(users.selectCurrentUtcTime()).thenReturn(LocalDateTime.of(2026, 10, 28, 15, 59, 59));
-            assertThrows(BusinessException.class, () -> login.require(9L));
+            assertThrows(ContractProblemException.class, () -> login.require(9L));
             when(users.selectCurrentUtcTime()).thenReturn(LocalDateTime.of(2026, 10, 28, 16, 0));
             assertDoesNotThrow(() -> login.require(9L));
         } finally { TimeZone.setDefault(original); }

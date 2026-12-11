@@ -2,8 +2,7 @@ package cn.jualn.miniapp.module.user.service;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.user.bo.UserAgreementBO;
 import cn.jualn.miniapp.module.user.entity.UserAgreement;
@@ -34,7 +33,7 @@ public class UserAgreementService {
         Long userId = requireUserId();
         log.debug("[UserAgreementService.agreeCurrentAgreement][开始] userId={}", userId);
         if (!StringUtils.hasText(version)) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "协议版本不能为空");
+            throw ContractProblemException.conflict("conflict", "协议版本不能为空");
         }
 
         UserAgreement userAgreement = userAgreementMapper.selectById(userId);
@@ -74,7 +73,7 @@ public class UserAgreementService {
     private Long requireUserId() {
         Long userId = UserContext.getUserId();
         if (userId == null) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED);
+            throw ContractProblemException.unauthorized("未登录或Token已过期");
         }
         return userId;
     }

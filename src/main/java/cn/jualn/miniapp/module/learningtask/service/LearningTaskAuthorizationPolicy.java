@@ -1,9 +1,7 @@
 package cn.jualn.miniapp.module.learningtask.service;
 
 import cn.dev33.satoken.stp.StpUtil;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.RbacCatalog;
@@ -81,14 +79,14 @@ public class LearningTaskAuthorizationPolicy {
             throw problem;
         }
         if (decision.userId() != actor || !decision.accountEligible() || decision.source() != Source.ASSIGNMENT) {
-            throw new BusinessException(ResultCode.FORBIDDEN);
+            throw ContractProblemException.forbidden("无权限访问");
         }
         if (!catalog.supports(NAMESPACE, codes)) {
             throw unavailable(Dependency.AUTHORIZATION);
         }
         if (!(Set.of(Action.LATE_WINDOW, Action.ASSIGNMENT_READ, Action.REVIEW_READ).contains(action) ? codes.stream().anyMatch(code -> decision.allows(code, NAMESPACE))
                 : codes.stream().allMatch(code -> decision.allows(code, NAMESPACE)))) {
-            throw new BusinessException(ResultCode.FORBIDDEN);
+            throw ContractProblemException.forbidden("无权限访问");
         }
     }
 
@@ -102,6 +100,7 @@ public class LearningTaskAuthorizationPolicy {
             case PUBLISH -> Set.of("learning-task:publish", "learning-task:assign");
             case DEADLINE, CANCEL, CLOSE -> Set.of("learning-task:lifecycle");
             case REVOKE -> Set.of("learning-task:revoke");
+            case REVIEW_QUEUE -> Set.of("learning-submission:read");
             case REVIEW_READ -> Set.of("learning-submission:read", "learning-submission:correct");
             case FIRST_WINDOW -> Set.of("learning-task:manage-window");
             case LATE_WINDOW -> Set.of("learning-submission:review", "learning-submission:correct");

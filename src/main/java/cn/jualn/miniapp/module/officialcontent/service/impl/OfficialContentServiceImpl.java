@@ -2,7 +2,6 @@ package cn.jualn.miniapp.module.officialcontent.service.impl;
 
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
@@ -140,7 +139,7 @@ public class OfficialContentServiceImpl implements OfficialContentService {
     private void replaceLinks(long id, List<AttachmentLinkBO> links) {
         try {
             mediaService.replaceAttachmentLinks(TargetType.OFFICIAL_CONTENT, id, links);
-        } catch (BusinessException ex) {
+        } catch (ContractProblemException ex) {
             invalid("#/imageAttachmentIds", "INVALID_REFERENCE", "Use registered media attachments");
         }
     }
@@ -211,7 +210,7 @@ public class OfficialContentServiceImpl implements OfficialContentService {
 
     private void requireVisible(OfficialContent entity, boolean admin) {
         if (entity == null || (!admin && !"PUBLISHED".equals(entity.getPublishStatus())))
-            throw new ContractProblemException(HttpStatus.NOT_FOUND, "/problems/not-found", "Content is unavailable");
+            throw ContractProblemException.notFound("Content is unavailable");
     }
 
     private static LocalDateTime now() {

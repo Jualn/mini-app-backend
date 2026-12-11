@@ -1,9 +1,7 @@
 package cn.jualn.miniapp.module.media.service;
 
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper;
 import lombok.RequiredArgsConstructor;
@@ -39,12 +37,9 @@ public class PublicImageReuse {
         try {
             access.authorizeReusableRead(id, actor);
             return reusableUrl(id) != null;
-        } catch (BusinessException e) {
-            if (e.getResultCode() == ResultCode.FORBIDDEN || e.getResultCode() == ResultCode.MEDIA_ATTACHMENT_NOT_FOUND)
-                return false;
-            throw e;
         } catch (ContractProblemException e) {
-            if (e.getStatus() == HttpStatus.FORBIDDEN || e.getStatus() == HttpStatus.NOT_FOUND) return false;
+            if (e.getStatus() == HttpStatus.FORBIDDEN || e.getStatus() == HttpStatus.NOT_FOUND)
+                return false;
             throw e;
         }
     }
@@ -61,8 +56,8 @@ public class PublicImageReuse {
                     || !queries.listAttachmentTargets(id).isEmpty()) return null;
             TargetType purpose = uploads.registeredPurpose(id, row.getRegisteredBy());
             return purpose != null && PUBLIC_PURPOSES.contains(purpose) ? imageUrl(row) : null;
-        } catch (BusinessException e) {
-            if (e.getResultCode() == ResultCode.MEDIA_ATTACHMENT_NOT_FOUND) return null;
+        } catch (ContractProblemException e) {
+            if (e.getStatus() == HttpStatus.NOT_FOUND) return null;
             throw e;
         }
     }
@@ -71,8 +66,8 @@ public class PublicImageReuse {
         if (id == null) return null;
         try {
             return imageUrl(reads.getPublicAttachment(id));
-        } catch (BusinessException e) {
-            if (e.getResultCode() == ResultCode.MEDIA_ATTACHMENT_NOT_FOUND) return null;
+        } catch (ContractProblemException e) {
+            if (e.getStatus() == HttpStatus.NOT_FOUND) return null;
             throw e;
         }
     }

@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.admin.auth.controller;
 
-import cn.jualn.miniapp.common.result.Result;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
+import cn.jualn.miniapp.common.web.HttpResponses;
 import cn.jualn.miniapp.module.admin.auth.converter.AdminQrLoginConverter;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
 import cn.jualn.miniapp.module.admin.auth.support.AdminBrowserSession;
@@ -9,6 +9,7 @@ import cn.jualn.miniapp.module.admin.auth.vo.qrlogin.AdminQrLoginResultVO;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -38,20 +39,20 @@ public class AdminAuthController {
             throw cn.jualn.miniapp.common.exception.ContractProblemException.validation(
                     new cn.jualn.miniapp.common.exception.ContractProblemException.Violation(
                             "body", "/", "NOT_ALLOWED", "Request body is not accepted"));
-        if (token == null || token.isBlank()) return ResponseEntity.noContent().build();
-        return ResponseEntity.ok(qrLoginConverter.result(adminTokenService.resumeBrowserSession(token)));
+        if (token == null || token.isBlank()) return HttpResponses.noContent();
+        return HttpResponses.noStore(qrLoginConverter.result(adminTokenService.resumeBrowserSession(token)));
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Result<Void>> logoutCurrent(
+    public ResponseEntity<Void> logoutCurrent(
             @CookieValue(name = AdminBrowserSession.COOKIE, required = false) String browserToken,
             HttpServletRequest request) {
         boolean clearCookie = browserToken != null && AdminBrowserSession.sameOriginRequest(request)
                 && browserToken.equals(AdminStpUtil.STP_LOGIC.getTokenValue());
         adminTokenService.logoutCurrent();
-        var response = ResponseEntity.ok();
+        var response = ResponseEntity.noContent().cacheControl(CacheControl.noStore());
         if (clearCookie)
             response.header(HttpHeaders.SET_COOKIE, AdminBrowserSession.cookie("", 0).toString());
-        return response.body(Result.ok(null));
+        return response.build();
     }
 }

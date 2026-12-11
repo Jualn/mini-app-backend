@@ -1,8 +1,7 @@
 package cn.jualn.miniapp.module.notify.service;
 
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.notify.entity.*;
 import cn.jualn.miniapp.module.notify.mapper.NotificationDeliveryMapper;
 import cn.jualn.miniapp.module.notify.model.NotificationChannel;
@@ -59,7 +58,7 @@ class WeChatTemplateDatabaseTest {
     }
     @Test void invalidTemplateKeepsInAppCommittedAndDoesNotQueueRemoteWork() {
         when(h.provider.isDeliveryAvailable(any())).thenReturn(true);
-        when(h.provider.prepare(any(),any())).thenThrow(new BusinessException(ResultCode.WX_NOTICE_PAYLOAD_INVALID,"fixture"));
+        when(h.provider.prepare(any(),any())).thenThrow(ContractProblemException.badRequest("fixture"));
         h.tx.executeWithoutResult(t->{var n=notification();h.notifications.insert(n);h.delivery.planCanonicalDeliveries(n,
                 NotifyType.ACTIVITY_START_REMINDER,Set.of(NotificationChannel.IN_APP,NotificationChannel.WECHAT_OFFICIAL_ACCOUNT));});
         assertEquals(1,h.notifications.selectCanonicalInbox(h.firstUser,null,null,null,null,10).size());

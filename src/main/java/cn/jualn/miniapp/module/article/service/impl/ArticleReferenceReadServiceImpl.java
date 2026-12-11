@@ -91,7 +91,7 @@ public class ArticleReferenceReadServiceImpl implements ArticleReferenceReadServ
                 requireReadableIdentity(row);
             }
         } catch (DataAccessException e) {
-            var error = new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE, "/problems/service-unavailable", "Article availability is unknown");
+            var error = ContractProblemException.serviceUnavailable("Article availability is unknown");
             error.initCause(e);
             throw error;
         }

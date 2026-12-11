@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.notify.service;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.service.BusinessAuthorizationLease;
 import cn.jualn.miniapp.module.notify.mapper.NotificationLifecycleMapper;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +21,7 @@ public class NotificationDeliveryResolutionService {
             throw new IllegalArgumentException("A bounded evidence reference is required");
         authorization.require(operatorId,decision->{
             if(decision.grants().stream().noneMatch(grant->decision.owns(grant.assignmentId())))
-                throw new BusinessException(ResultCode.FORBIDDEN);
+                throw ContractProblemException.forbidden("无权限访问");
         });
         var delivery=lifecycle.lockDelivery(deliveryId);
         if(delivery==null) throw new IllegalArgumentException("Delivery does not exist");

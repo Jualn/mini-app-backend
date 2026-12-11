@@ -10,9 +10,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.exception.SystemException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.media.converter.MediaConverter;
 import cn.jualn.miniapp.module.media.entity.MediaAttachment;
@@ -108,7 +105,7 @@ public class MediaServiceImpl implements MediaService {
             String identity = incoming.getType() + ":" + (StringUtils.hasText(incoming.getObjectKey())
                     ? incoming.getObjectKey() : incoming.getUrl());
             if (!identities.add(identity))
-                throw new BusinessException(ResultCode.INVALID_OPERATION, "同一附件不能重复添加");
+                throw ContractProblemException.conflict("conflict", "同一附件不能重复添加");
             MediaAttachment existing = existingAttachments.stream()
                     .filter(old -> Objects.equals(old.getType(), incoming.getType()))
                     .filter(old -> StringUtils.hasText(incoming.getObjectKey())
@@ -117,7 +114,7 @@ public class MediaServiceImpl implements MediaService {
                     .filter(old -> !retainedIds.contains(old.getId())).findFirst().orElse(null);
             if (existing == null) {
                 incoming.setId(null);
-                if (mediaAttachmentMapper.insert(incoming) != 1) throw new SystemException("新增附件失败");
+                if (mediaAttachmentMapper.insert(incoming) != 1) throw ContractProblemException.serviceUnavailable("新增附件失败");
             } else {
                 incoming.setId(existing.getId());
                 retainedIds.add(existing.getId());
@@ -128,7 +125,7 @@ public class MediaServiceImpl implements MediaService {
                         .set(MediaAttachment::getSortOrder, incoming.getSortOrder())
                         .eq(MediaAttachment::getId, existing.getId())
                         .eq(MediaAttachment::getTargetType, targetType.getCode())
-                        .eq(MediaAttachment::getTargetId, targetId)) != 1) throw new SystemException("更新附件失败");
+                        .eq(MediaAttachment::getTargetId, targetId)) != 1) throw ContractProblemException.serviceUnavailable("更新附件失败");
             }
         }
         List<Long> removedIds = existingAttachments.stream().map(MediaAttachment::getId)
@@ -140,7 +137,7 @@ public class MediaServiceImpl implements MediaService {
                         .eq(MediaAttachment::getTargetId, targetId)
                         .in(MediaAttachment::getId, removedIds));
             } catch (DataIntegrityViolationException e) {
-                throw new BusinessException(ResultCode.INVALID_OPERATION, "附件仍被参与入口引用，请同时修改对应参与入口");
+                throw ContractProblemException.conflict("conflict", "附件仍被参与入口引用，请同时修改对应参与入口");
             }
         }
         deleteObjectsAfterCommit(removedObjectKeys, targetType, targetId);
@@ -161,24 +158,24 @@ public class MediaServiceImpl implements MediaService {
     public void replaceAttachmentLinks(TargetType targetType, Long targetId, List<AttachmentLinkBO> links) {
         requireTargetId(targetId);
         if (targetType != TargetType.ACTIVITY && targetType != TargetType.EXAM && targetType != TargetType.OFFICIAL_CONTENT && targetType != TargetType.ARTICLE) {
-            throw new BusinessException(ResultCode.MEDIA_TARGET_TYPE_UNSUPPORTED);
+            throw ContractProblemException.badRequest("附件目标类型不支持");
         }
         List<AttachmentLinkBO> values = links == null ? List.of() : links;
-        if (values.size() > 100) throw new BusinessException(ResultCode.INVALID_OPERATION, "附件最多100项");
+        if (values.size() > 100) throw ContractProblemException.conflict("conflict", "附件最多100项");
         Set<Long> ids = new HashSet<>();
         for (AttachmentLinkBO link : values) {
             if (link == null || link.attachmentId() == null || link.attachmentId() <= 0
                     || link.displayOrder() == null || link.displayOrder() < 0
                     || !ids.add(link.attachmentId())) {
-                throw new BusinessException(ResultCode.INVALID_OPERATION, "附件引用或展示顺序不合法");
+                throw ContractProblemException.conflict("conflict", "附件引用或展示顺序不合法");
             }
         }
         Map<Long, MediaAttachmentBO> attachments = new HashMap<>();
         if (!ids.isEmpty())
             mediaConverter.toBOList(mediaAttachmentMapper.selectBatchIds(ids)).forEach(a -> attachments.put(a.getId(), a));
-        if (attachments.size() != ids.size()) throw new BusinessException(ResultCode.MEDIA_ATTACHMENT_NOT_FOUND);
+        if (attachments.size() != ids.size()) throw ContractProblemException.notFound("附件不存在");
         if (targetType != TargetType.ARTICLE && attachments.values().stream().anyMatch(a -> "VIDEO".equals(a.getKind()))) {
-            throw new BusinessException(ResultCode.MEDIA_TARGET_TYPE_UNSUPPORTED);
+            throw ContractProblemException.badRequest("附件目标类型不支持");
         }
         var existingIds = mediaAttachmentMapper.selectLinked(targetType.getCode(), targetId).stream()
                 .map(MediaAttachment::getId).collect(java.util.stream.Collectors.toSet());
@@ -186,9 +183,9 @@ public class MediaServiceImpl implements MediaService {
         for (Long id : ids.stream().sorted().toList()) {
             MediaAttachment entity = mediaAttachmentMapper.lock(id);
             if (entity == null || !Boolean.TRUE.equals(entity.getRegistered()) || Boolean.TRUE.equals(entity.getDeleted()))
-                throw new BusinessException(ResultCode.MEDIA_ATTACHMENT_NOT_FOUND);
+                throw ContractProblemException.notFound("附件不存在");
             if (!existingIds.contains(id) && !Objects.equals(entity.getRegisteredBy(), actor))
-                throw new BusinessException(ResultCode.FORBIDDEN, "Only the uploader can add a new attachment reference");
+                throw ContractProblemException.forbidden("Only the uploader can add a new attachment reference");
             if ("CANDIDATE".equals(entity.getRetention())) {
                 if (!entity.getExpiresAt().isAfter(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))))
                     throw ContractProblemException.conflict("attachment-candidate-expired", "Candidate expired");
@@ -211,16 +208,16 @@ public class MediaServiceImpl implements MediaService {
     @Override
     public CosUploadCredentialDTO generateUploadCredential(TargetType targetType, List<String> fileNames) {
         if (targetType == TargetType.OFFICIAL_CONTENT) {
-            throw new BusinessException(ResultCode.MEDIA_TARGET_TYPE_UNSUPPORTED);
+            throw ContractProblemException.badRequest("附件目标类型不支持");
         }
         return generateCredential(targetType, fileNames, requireUserId());
     }
 
     @Override
     public CosUploadCredentialDTO generateAdminUploadCredential(TargetType targetType, List<String> fileNames, Long operatorId) {
-        if (operatorId == null || operatorId <= 0) throw new BusinessException(ResultCode.UNAUTHORIZED);
+        if (operatorId == null || operatorId <= 0) throw ContractProblemException.unauthorized("未登录或Token已过期");
         if (targetType != TargetType.ACTIVITY && targetType != TargetType.EXAM && targetType != TargetType.OFFICIAL_CONTENT) {
-            throw new BusinessException(ResultCode.MEDIA_TARGET_TYPE_UNSUPPORTED);
+            throw ContractProblemException.badRequest("附件目标类型不支持");
         }
         authorization.require(operatorId, targetType == TargetType.ACTIVITY ? "activity:edit" : targetType == TargetType.EXAM ? "public-event:edit" : "content:manage", cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.namespace(targetType), "media:write");
         return generateCredential(targetType, fileNames, operatorId);
@@ -229,7 +226,7 @@ public class MediaServiceImpl implements MediaService {
     private CosUploadCredentialDTO generateCredential(TargetType targetType, List<String> fileNames, Long userId) {
         assertTargetTypeAllowed(targetType);
         if (CollectionUtils.isEmpty(fileNames)) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "fileNames 不能为空");
+            throw ContractProblemException.conflict("conflict", "fileNames 不能为空");
         }
 
         List<String> objectKeys = new ArrayList<>(fileNames.size());
@@ -253,14 +250,14 @@ public class MediaServiceImpl implements MediaService {
         Long userId = requireUserId();
         assertTargetTypeAllowed(targetType);
         if (!StringUtils.hasText(objectKey)) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "objectKey 不能为空");
+            throw ContractProblemException.conflict("conflict", "objectKey 不能为空");
         }
         String normalizedKey = objectKey.trim();
         if ((targetType == TargetType.POST || targetType == TargetType.COMMENT) && !normalizedKey.startsWith(MediaObjectKeys.retainedPrefix(targetType, userId)))
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "Community images require a private verified snapshot");
+            throw ContractProblemException.conflict("conflict", "Community images require a private verified snapshot");
         String expectedPrefix = MediaObjectKeys.uploadPrefix(targetType, userId);
         if ((!normalizedKey.startsWith(expectedPrefix) && !uploadRecordService.isVerified(userId, targetType, normalizedKey)) || normalizedKey.contains("..")) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "objectKey 不属于当前用户或业务类型");
+            throw ContractProblemException.conflict("conflict", "objectKey 不属于当前用户或业务类型");
         }
         return deliveryUrl(normalizedKey);
     }
@@ -287,7 +284,7 @@ public class MediaServiceImpl implements MediaService {
             return;
         }
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new SystemException("上传记录必须在业务事务内绑定");
+            throw ContractProblemException.serviceUnavailable("上传记录必须在业务事务内绑定");
         }
         uploadRecordService.bindPending(requireUserId(), targetType, targetId, objectKeys);
     }
@@ -295,20 +292,20 @@ public class MediaServiceImpl implements MediaService {
     private Long requireUserId() {
         Long userId = UserContext.getUserId();
         if (userId == null) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED);
+            throw ContractProblemException.unauthorized("未登录或Token已过期");
         }
         return userId;
     }
 
     private void assertTargetTypeAllowed(TargetType targetType) {
         if (!MEDIA_SUPPORTED_TYPES.contains(targetType)) {
-            throw new BusinessException(ResultCode.MEDIA_TARGET_TYPE_UNSUPPORTED);
+            throw ContractProblemException.badRequest("附件目标类型不支持");
         }
     }
 
     private void requireTargetId(Long targetId) {
         if (targetId == null) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "targetId 不能为空");
+            throw ContractProblemException.conflict("conflict", "targetId 不能为空");
         }
     }
 
@@ -328,7 +325,7 @@ public class MediaServiceImpl implements MediaService {
                 || item.getUrl().length() > 512 || (item.getObjectKey() != null && item.getObjectKey().length() > 512)
                 || (item.getOriginalName() != null && item.getOriginalName().length() > 255)
                 || (item.getSortOrder() != null && (item.getSortOrder() < 0 || item.getSortOrder() > 127))))
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "Invalid attachment declaration");
+            throw ContractProblemException.conflict("conflict", "Invalid attachment declaration");
         return normalizeAttachments(type, requireUserId(), items, existing);
     }
 
@@ -341,11 +338,11 @@ public class MediaServiceImpl implements MediaService {
         List<AttachmentItemBO> normalized = new ArrayList<>(attachments.size());
         for (AttachmentItemBO item : attachments) {
             if (item == null || item.getType() == null) {
-                throw new BusinessException(ResultCode.INVALID_OPERATION, "附件类型不能为空");
+                throw ContractProblemException.conflict("conflict", "附件类型不能为空");
             }
             if (item.getType() == MediaType.URL) {
                 if (!StringUtils.hasText(item.getUrl()) || !item.getUrl().startsWith("https://")) {
-                    throw new BusinessException(ResultCode.INVALID_OPERATION, "附件外链必须使用 HTTPS");
+                    throw ContractProblemException.conflict("conflict", "附件外链必须使用 HTTPS");
                 }
                 normalized.add(AttachmentItemBO.builder()
                         .type(MediaType.URL)
@@ -371,7 +368,7 @@ public class MediaServiceImpl implements MediaService {
                         .anyMatch(existing -> Objects.equals(existing.getUrl(), item.getUrl()));
                 // MIGRATION: 仅允许继续保留目标上已存在的历史 URL，禁止新请求借 URL 绕过 objectKey 校验。
                 if (!existingLegacyUrl || !cosService.isManagedPublicUrl(item.getUrl())) {
-                    throw new BusinessException(ResultCode.INVALID_OPERATION, "COS 附件缺少合法 objectKey");
+                    throw ContractProblemException.conflict("conflict", "COS 附件缺少合法 objectKey");
                 }
                 log.warn("[MediaService.normalizeAttachments][兼容历史URL] targetType={}, userId={}",
                         targetType, userId);
@@ -379,20 +376,20 @@ public class MediaServiceImpl implements MediaService {
                 continue;
             }
             if (growth.reserved(objectKey))
-                throw new BusinessException(ResultCode.INVALID_OPERATION, "Growth media cannot be referenced as ordinary attachments");
+                throw ContractProblemException.conflict("conflict", "Growth media cannot be referenced as ordinary attachments");
             final String originalKey = objectKey;
             String validatedObjectKey = objectKey;
             boolean alreadyAttachedToTarget = existingAttachments.stream()
                     .anyMatch(existing -> Objects.equals(existing.getObjectKey(), originalKey));
             boolean ownedNewUpload = (expectedPrefix != null && validatedObjectKey.startsWith(expectedPrefix)) || uploadRecordService.isVerified(userId, targetType, validatedObjectKey);
             if ((!alreadyAttachedToTarget && !ownedNewUpload) || validatedObjectKey.contains("..")) {
-                throw new BusinessException(ResultCode.INVALID_OPERATION, "objectKey 不属于当前用户或业务类型");
+                throw ContractProblemException.conflict("conflict", "objectKey 不属于当前用户或业务类型");
             }
 
             boolean needsPrivateSnapshot = (targetType == TargetType.POST || targetType == TargetType.COMMENT) && !validatedObjectKey.startsWith(MediaObjectKeys.retainedPrefix(targetType, userId));
             if (!alreadyAttachedToTarget && (needsPrivateSnapshot || !uploadRecordService.isVerified(userId, targetType, validatedObjectKey))) {
                 if (TransactionSynchronizationManager.isActualTransactionActive())
-                    throw new BusinessException(ResultCode.INVALID_OPERATION, "Media must be verified before saving");
+                    throw ContractProblemException.conflict("conflict", "Media must be verified before saving");
                 validatedObjectKey = uploadRecordService.prepareVerified(userId, targetType, validatedObjectKey,
                         switch (item.getType()) {
                             case IMAGE -> "IMAGE";
@@ -428,13 +425,13 @@ public class MediaServiceImpl implements MediaService {
 
     private String sanitizeFileName(String fileName) {
         if (fileName == null || fileName.isBlank()) {
-            throw new BusinessException(ResultCode.MEDIA_FILE_NAME_INVALID, "fileName 不能为空");
+            throw ContractProblemException.badRequest("fileName 不能为空");
         }
         String normalized = fileName.trim().replace("\\", "/");
         int slashIndex = normalized.lastIndexOf('/');
         String onlyName = slashIndex >= 0 ? normalized.substring(slashIndex + 1) : normalized;
         if (onlyName.isBlank()) {
-            throw new BusinessException(ResultCode.MEDIA_FILE_NAME_INVALID);
+            throw ContractProblemException.badRequest("文件名不合法");
         }
 
         StringBuilder cleaned = new StringBuilder();
@@ -445,7 +442,7 @@ public class MediaServiceImpl implements MediaService {
         }
         String result = cleaned.toString();
         if (result.isBlank()) {
-            throw new BusinessException(ResultCode.MEDIA_FILE_NAME_INVALID);
+            throw ContractProblemException.badRequest("文件名不合法");
         }
         return result.toLowerCase(Locale.ROOT);
     }

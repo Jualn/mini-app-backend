@@ -5,9 +5,8 @@ import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
 import cn.jualn.miniapp.module.interact.service.InteractionCounts;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.result.PageResult;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.interact.bo.UserLikeBO;
 import cn.jualn.miniapp.module.interact.dto.inner.UserLikeQuery;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentSimpleBO;
@@ -63,16 +62,16 @@ public class PostQueries {
             if (anchor != null) {
                 actualQuery.setLastId(anchor.id());
             }
-            posts = postMapper.pageOrganizedPosts(new cn.jualn.miniapp.module.post.bo.PostFilterBO(actualQuery.getPostType(), actualQuery.getCategoryId(), actualQuery.getTopicId(), actualQuery.getUserId(), actualQuery.getKeyword(), resolveListStatus(actualQuery.getStatus()), actualQuery.getLastId(), LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).minusMinutes(PENDING_AUDIT_VISIBLE_MINUTES), pageSize,actualQuery.getAnswerState()));
+            posts = postMapper.pageOrganizedPosts(new cn.jualn.miniapp.module.post.bo.PostFilterBO(actualQuery.getPostType(), actualQuery.getCategoryId(), actualQuery.getTopicId(), actualQuery.getUserId(), actualQuery.getKeyword(), resolveListStatus(actualQuery.getStatus()), actualQuery.getLastId(), LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).minusMinutes(PENDING_AUDIT_VISIBLE_MINUTES), pageSize + 1,actualQuery.getAnswerState()));
         } finally {
             actualQuery.setLastId(originalLast);
         }
 
-        List<PostListBO> result = enrichPosts(posts);
-
-        boolean more = posts.size() == pageSize;
-        Long next = posts.isEmpty() ? null : posts.get(posts.size() - 1).getId();
-        return new cn.jualn.miniapp.module.post.bo.PostFeedPageBO(result, more, next, more ? cursors.encode(fingerprint, next, 0) : null);
+        boolean more = posts.size() > pageSize;
+        List<Post> page = more ? posts.subList(0, pageSize) : posts;
+        Long next = more ? page.get(page.size() - 1).getId() : null;
+        return new cn.jualn.miniapp.module.post.bo.PostFeedPageBO(
+                enrichPosts(page), more, next, more ? cursors.encode(fingerprint, next, 0) : null);
     }
 
     public PageResult<PostListBO> pageUserLikedPosts(Long userId, Long lastLikeId, Integer pageSize) {
@@ -139,7 +138,7 @@ public class PostQueries {
     @org.springframework.transaction.annotation.Transactional(isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public PostDetailBO getPostDetail(Long postId) {
         if (postId == null) {
-            throw new BusinessException(ResultCode.POST_PARAM_INVALID, "postId 不能为空");
+            throw ContractProblemException.badRequest("postId 不能为空");
         }
 
         Post post = requireExistingPost(postId);
@@ -221,7 +220,7 @@ public class PostQueries {
     private Long requireUserId() {
         Long userId = UserContext.getUserId();
         if (userId == null) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED);
+            throw ContractProblemException.unauthorized("未登录或Token已过期");
         }
         return userId;
     }
@@ -246,12 +245,12 @@ public class PostQueries {
     }
 
     private void requireOperatorOrAdmin() {
-        throw new BusinessException(ResultCode.FORBIDDEN);
+        throw ContractProblemException.forbidden("无权限访问");
     }
 
     private Post requireExistingPost(Long postId) {
         if (postId == null) {
-            throw new BusinessException(ResultCode.POST_PARAM_INVALID, "postId 不能为空");
+            throw ContractProblemException.badRequest("postId 不能为空");
         }
 
         LambdaQueryWrapper<Post> wrapper = new LambdaQueryWrapper<Post>()
@@ -266,7 +265,7 @@ public class PostQueries {
         Post post = postMapper.selectOne(wrapper);
 
         if (post == null) {
-            throw new BusinessException(ResultCode.POST_NOT_FOUND, "帖子不存在");
+            throw ContractProblemException.notFound("帖子不存在");
         }
 
         return post;

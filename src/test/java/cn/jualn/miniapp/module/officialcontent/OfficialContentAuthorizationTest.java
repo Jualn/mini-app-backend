@@ -10,7 +10,7 @@ import cn.jualn.miniapp.module.officialcontent.enums.*;
 import cn.jualn.miniapp.module.officialcontent.mapper.OfficialContentMapper;
 import cn.jualn.miniapp.module.officialcontent.service.impl.OfficialContentServiceImpl;
 import cn.jualn.miniapp.module.media.TestMediaService;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.security.AdminContextFixture;
 import org.junit.jupiter.api.*;
 import java.time.LocalDateTime;
@@ -32,12 +32,12 @@ class OfficialContentAuthorizationTest {
     @AfterEach void close(){AdminContextFixture.close();}
     @Test void replacingPublicBodyNeedsPublishInAdditionToEdit() {
         allow("official-content:edit");
-        assertThrows(BusinessException.class,()->replace(OfficialContentStatus.PUBLISHED));
+        assertThrows(ContractProblemException.class,()->replace(OfficialContentStatus.PUBLISHED));
         verify(mapper,never()).replace(any());
     }
     @Test void withdrawingPublicBodyNeedsUnpublishInAdditionToEdit() {
         allow("official-content:edit");
-        assertThrows(BusinessException.class,()->replace(OfficialContentStatus.UNPUBLISHED));
+        assertThrows(ContractProblemException.class,()->replace(OfficialContentStatus.UNPUBLISHED));
         verify(mapper,never()).replace(any());
     }
     @Test void withdrawalDoesNotAlsoRequirePermissionToPublish() {

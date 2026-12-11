@@ -5,8 +5,6 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.activity.bo.*;
 import cn.jualn.miniapp.module.activity.entity.Activity;
@@ -59,7 +57,7 @@ public class ActivityLifecycleService {
         if (publication(current) == 1) return;
         validateAdminSubmission(current);
         if (activityMapper.publishDirectly(activityId, initialFormVersionFor(current)) != 1)
-            throw new BusinessException(ResultCode.ACTIVITY_OPERATION_NOT_ALLOWED, "活动发布失败");
+            throw ContractProblemException.conflict("conflict", "活动发布失败");
         publicHistory.remember(activityMapper.selectForUpdate(activityId));
         refreshActivityReminder(activityMapper.selectForUpdate(activityId));
         afterCommit(() -> redisService.delete(RedisKeyConstant.activityDetail(activityId)));
@@ -71,11 +69,11 @@ public class ActivityLifecycleService {
 
         validateAdminAction(activityId, operatorId, reason, true);
         Activity current = activityMapper.selectForUpdate(activityId);
-        if (current == null) throw new BusinessException(ResultCode.ACTIVITY_NOT_FOUND);
+        if (current == null) throw ContractProblemException.notFound("活动不存在");
         if (publication(current) == 2) return;
         publicHistory.remember(current);
         if (publication(current) != 1 || activityMapper.takeDownDirectly(activityId) != 1)
-            throw new BusinessException(ResultCode.ACTIVITY_OPERATION_NOT_ALLOWED, "只有已发布活动可以下架");
+            throw ContractProblemException.conflict("conflict", "只有已发布活动可以下架");
         notifyService.cancelActivityPlans(activityId);
         afterCommit(() -> redisService.delete(RedisKeyConstant.activityDetail(activityId)));
         safetyReviews.getObject().invalidateSubject(2,activityId);
@@ -84,12 +82,12 @@ public class ActivityLifecycleService {
 
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public AdminActivityDetailBO transitionAdminActivity(Long activityId, Long operatorId, String ifMatch, String action) {
-        String permission=switch(action){case "publish"->"activity:publish";case "unpublish"->"activity:unpublish";case "cancel","end"->"activity:lifecycle";default->throw new BusinessException(ResultCode.FORBIDDEN);};
+        String permission=switch(action){case "publish"->"activity:publish";case "unpublish"->"activity:unpublish";case "cancel","end"->"activity:lifecycle";default->throw ContractProblemException.forbidden("无权限访问");};
         authorization.require(operatorId, "ACTIVITY",permission);
 
         validateAdminAction(activityId, operatorId, null, false);
         Activity current = activityMapper.selectForUpdate(activityId);
-        if (current == null) throw new BusinessException(ResultCode.ACTIVITY_NOT_FOUND);
+        if (current == null) throw ContractProblemException.notFound("活动不存在");
         long version = current.getContractVersion() == null ? 1L : current.getContractVersion();
         managementAudit.confirmed(operatorId,switch(action) {case "publish"->"publishActivity";case "unpublish"->"unpublishActivity";case "cancel"->"cancelActivity";default->"endActivity";},"ACTIVITY",activityId.toString());
         StrongEtag.require(ifMatch, "activity", activityId, version);
@@ -125,7 +123,7 @@ public class ActivityLifecycleService {
                     throw ContractProblemException.conflict("state-conflict", "Only a published active activity can be ended");
                 nextLifecycle = 1;
             }
-            default -> throw new BusinessException(ResultCode.BAD_REQUEST, "Unknown lifecycle action");
+            default -> throw ContractProblemException.badRequest("Unknown lifecycle action");
         }
         String formVersion = publishing ? initialFormVersionFor(current) : null;
         if ("unpublish".equals(action)) publicHistory.remember(current);
@@ -166,7 +164,7 @@ public class ActivityLifecycleService {
         validateAdminAction(activityId, operatorId, reason, true);
         Activity current = activityMapper.selectForUpdate(activityId);
         if (current == null) {
-            throw new BusinessException(ResultCode.ACTIVITY_NOT_FOUND);
+            throw ContractProblemException.notFound("活动不存在");
         }
         if (Integer.valueOf(2).equals(current.getLifecycleStatus())) return;
         if (activityMapper.cancelAdminActivity(activityId, reason.trim()) != 1) {
@@ -189,7 +187,7 @@ public class ActivityLifecycleService {
         validateAdminAction(activityId, operatorId, reason, true);
         Activity current = activityMapper.selectForUpdate(activityId);
         if (current == null) {
-            throw new BusinessException(ResultCode.ACTIVITY_NOT_FOUND);
+            throw ContractProblemException.notFound("活动不存在");
         }
         if (activityMapper.endAdminActivityEarly(activityId) != 1) {
             throwAdminActivityConflict(activityId, "只有进行中的活动可以提前结束");
@@ -208,7 +206,7 @@ public class ActivityLifecycleService {
     public AdminActivityDetailBO recycle(Long id, Long operator, String ifMatch, boolean restore) {
         authorization.require(operator, "ACTIVITY", restore ? "activity:edit" : "activity:unpublish");
         Activity current = activityMapper.lockRegistrationActivity(id);
-        if (current == null) throw new BusinessException(ResultCode.ACTIVITY_NOT_FOUND);
+        if (current == null) throw ContractProblemException.notFound("活动不存在");
         managementAudit.confirmed(operator, restore ? "restoreActivity" : "deleteActivity", "ACTIVITY", id.toString());
         StrongEtag.require(ifMatch, "activity", id, current.getContractVersion());
         if (restore == (current.getDeletedAt() == null)) return adminQueries.readAfterWrite(id);
@@ -264,7 +262,7 @@ public class ActivityLifecycleService {
                 throw publicationInvalid("/participantMode", "平台表单仅支持个人报名");
             if (activity.getFormSchema() == null) throw publicationInvalid("/registrationForm", "平台报名需要表单");
             try { ActivityFormPolicy.schema(ActivityFormPolicy.parse(activity.getFormSchema())); }
-            catch (BusinessException invalid) { throw publicationInvalid("/registrationForm", "报名表单不合法"); }
+            catch (ContractProblemException invalid) { throw publicationInvalid("/registrationForm", "报名表单不合法"); }
             if (!participationPolicy.window(timeline).platformValid())
                 throw publicationInvalid("/timeline", "须有唯一EXACT_POINT报名截止且至多一个有效报名开始，开始须早于截止");
             if (activity.getCapacity() != null) {
@@ -296,7 +294,7 @@ public class ActivityLifecycleService {
         String formVersion = initialFormVersionFor(activity);
         if (formVersion == null || activity.getFormVersion() != null) return;
         if (activityMapper.initializeFormVersionIfAbsent(activity.getId(), formVersion) != 1)
-            throw new BusinessException(ResultCode.ACTIVITY_OPERATION_NOT_ALLOWED, "活动表单版本初始化失败");
+            throw ContractProblemException.conflict("conflict", "活动表单版本初始化失败");
         activity.setFormVersion(formVersion);
     }
 
@@ -341,17 +339,17 @@ public class ActivityLifecycleService {
 
     private void validateAdminAction(Long activityId, Long operatorId, String reason, boolean reasonRequired) {
         if (activityId == null || operatorId == null) {
-            throw new BusinessException(ResultCode.ACTIVITY_PARAM_INVALID, "活动管理操作参数不完整");
+            throw ContractProblemException.badRequest("活动管理操作参数不完整");
         }
         if (reasonRequired && !StringUtils.hasText(reason)) {
-            throw new BusinessException(ResultCode.ACTIVITY_PARAM_INVALID, "操作原因不能为空");
+            throw ContractProblemException.badRequest("操作原因不能为空");
         }
     }
 
     private void assertAdminEditable(Activity activity) {
-        if (activity == null) throw new BusinessException(ResultCode.ACTIVITY_NOT_FOUND);
+        if (activity == null) throw ContractProblemException.notFound("活动不存在");
         if (activity.getDeletedAt() != null)
-            throw new BusinessException(ResultCode.ACTIVITY_OPERATION_NOT_ALLOWED, "已删除活动不可编辑");
+            throw ContractProblemException.conflict("conflict", "已删除活动不可编辑");
     }
 
     private void afterCommit(Runnable task) {
@@ -393,9 +391,9 @@ public class ActivityLifecycleService {
 
     private void throwAdminActivityConflict(Long activityId, String message) {
         if (activityMapper.selectAdminActivityById(activityId) == null) {
-            throw new BusinessException(ResultCode.ACTIVITY_NOT_FOUND);
+            throw ContractProblemException.notFound("活动不存在");
         }
-        throw new BusinessException(ResultCode.DATA_CONFLICT, message);
+        throw ContractProblemException.conflict("conflict", message);
     }
 
     private long nextVersion(Activity activity) {

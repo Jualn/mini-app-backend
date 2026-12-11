@@ -1,8 +1,7 @@
 package cn.jualn.miniapp.module.notify.service.capability;
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.constant.UserContext;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.notify.bo.NotificationCapabilitiesBO;
 import cn.jualn.miniapp.module.notify.channel.NotificationChannels;
 import cn.jualn.miniapp.module.notify.model.NotificationCategory;
@@ -19,7 +18,7 @@ public class NotificationCapabilityQueries {
     private final UserNotificationIdentityService userIdentities;
     private final NotificationChannels channels;
     public NotificationCapabilitiesBO getCapabilities(){
-        Long user=UserContext.getUserId();if(user==null)throw new BusinessException(ResultCode.UNAUTHORIZED);
+        Long user=UserContext.getUserId();if(user==null)throw ContractProblemException.unauthorized("未登录或Token已过期");
         try {
             var identity=userIdentities.identity(user);var items=new ArrayList<NotificationCapabilitiesBO.Item>(99);
             for(var type:NotificationCategory.types())for(var channel:NotificationChannel.values()){

@@ -2,7 +2,6 @@ package cn.jualn.miniapp.module.activity.service.impl;
 
 import cn.jualn.miniapp.module.activity.service.ActivityTestServices;
 import cn.jualn.miniapp.common.constant.UserContext;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.activity.mapper.*;
@@ -99,7 +98,7 @@ class ActivityRegistrationDatabaseTest {
     @Test void repeatCancelRestoreAndInvalidationKeepOneRow() {
         long id = service.submit(activityId, parse(data)).getId();
         assertEquals(id, service.submit(activityId, parse(data)).getId());
-        assertThrows(BusinessException.class, () -> service.submit(activityId, parse(data.replace("001", "002"))));
+        assertThrows(ContractProblemException.class, () -> service.submit(activityId, parse(data.replace("001", "002"))));
         service.cancelMine(activityId); service.cancelMine(activityId);
         assertEquals(0, service.getForm(activityId).submittedCount());
         assertEquals(id, service.submit(activityId, parse(data.replace("001", "002"))).getId());
@@ -119,7 +118,7 @@ class ActivityRegistrationDatabaseTest {
             for (long userId : new long[]{user1,user2}) results.add(pool.submit(() -> {
                 UserContext.setUserId(userId);
                 try { start.await(); service.submit(activityId, parse(data)); return true; }
-                catch (BusinessException e) { return false; }
+                catch (ContractProblemException e) { return false; }
                 finally { UserContext.clear(); }
             }));
             start.countDown();
@@ -163,25 +162,25 @@ class ActivityRegistrationDatabaseTest {
         registrationEnd=java.time.LocalDateTime.now().plusHours(1);
         service.cancelMine(activityId);
         registrationEnd=java.time.LocalDateTime.now().minusSeconds(1);
-        assertThrows(BusinessException.class, () -> service.submit(activityId, parse(data)));
+        assertThrows(ContractProblemException.class, () -> service.submit(activityId, parse(data)));
         jdbc.update("UPDATE activity SET deleted_at=NOW() WHERE id=?", activityId);
         assertEquals(2, service.getMine(activityId).getStatus());
-        assertThrows(BusinessException.class, () -> service.getForm(activityId));
+        assertThrows(ContractProblemException.class, () -> service.getForm(activityId));
     }
     @Test void draftDownCancelledAndBeforeStartRejectNewSubmissions() {
         for (int status : new int[]{0,2}) {
             jdbc.update("UPDATE activity SET publish_status=? WHERE id=?", status, activityId);
-            assertThrows(BusinessException.class, () -> service.submit(activityId, parse(data)));
+            assertThrows(ContractProblemException.class, () -> service.submit(activityId, parse(data)));
         }
         jdbc.update("UPDATE activity SET publish_status=1 WHERE id=?", activityId);
         registrationStart = java.time.LocalDateTime.now().plusHours(1);
-        assertThrows(BusinessException.class, () -> service.submit(activityId, parse(data)));
+        assertThrows(ContractProblemException.class, () -> service.submit(activityId, parse(data)));
     }
     @Test void userCannotReadOtherAnswersOrManage() {
         long id = service.submit(activityId, parse(data)).getId();
         UserContext.setUserId(user2);
         assertNull(service.getMine(activityId));
-        assertThrows(BusinessException.class, () -> service.cancelMine(activityId));
+        assertThrows(ContractProblemException.class, () -> service.cancelMine(activityId));
         allowAdmin = false;
         assertThrows(cn.dev33.satoken.exception.NotPermissionException.class, () -> service.pageAdmin(activityId, null, null, 20));
         assertThrows(cn.dev33.satoken.exception.NotPermissionException.class, () -> service.getAdminRegistration(activityId, id));
@@ -190,7 +189,7 @@ class ActivityRegistrationDatabaseTest {
     }
     @Test void listExportStatusAndActivityOwnershipMatch() throws Exception {
         long id = service.submit(activityId, parse(data)).getId();
-        assertThrows(BusinessException.class, () -> service.getAdminRegistration(activityId + 999999, id));
+        assertThrows(ContractProblemException.class, () -> service.getAdminRegistration(activityId + 999999, id));
         var page = service.pageAdmin(activityId, 1, null, 20);
         assertEquals(1, page.items().size()); assertNull(page.items().get(0).getFormData());
         service.cancelMine(activityId);
@@ -322,7 +321,7 @@ class ActivityRegistrationDatabaseTest {
             for (long userId : users) results.add(pool.submit(() -> {
                 UserContext.setUserId(userId);
                 try { start.await(); service.submit(activityId, parse(data)); return true; }
-                catch (BusinessException full) { return false; }
+                catch (ContractProblemException full) { return false; }
                 finally { UserContext.clear(); }
             }));
             start.countDown();
@@ -415,7 +414,7 @@ class ActivityRegistrationDatabaseTest {
         assertThrows(ContractProblemException.class, () -> owner.drafts().updateAdminActivity(command));
         assertNotNull(activityMapper.selectForUpdate(id).getFormSchema());
         command.setFormSchema(parse(schema)); command.setParticipantMode(2);
-        assertThrows(BusinessException.class,
+        assertThrows(ContractProblemException.class,
                 () -> owner.drafts().updateAdminActivity(command));
         command.setParticipantMode(1); command.setTimelineItems(List.of(
                 cn.jualn.miniapp.module.timeline.bo.TimelineItemBO.builder()
@@ -436,12 +435,12 @@ class ActivityRegistrationDatabaseTest {
         long id = service.submit(activityId, parse(data)).getId();
         jdbc.update("INSERT INTO activity(user_id,title,summary) VALUES(?,'other','text')", user1);
         long other = jdbc.queryForObject("SELECT MAX(id) FROM activity", Long.class);
-        assertThrows(BusinessException.class, () -> service.getAdminRegistration(other, id));
+        assertThrows(ContractProblemException.class, () -> service.getAdminRegistration(other, id));
         var mockMapper = mock(ActivityRegistrationMapper.class);
         var exporter = registrationService(mockMapper, true);
         when(mockMapper.countContract(activityId, null))
                 .thenReturn((long) ActivityRegistrationExport.MAX_DATA_ROWS + 1);
-        assertThrows(cn.jualn.miniapp.common.exception.SystemException.class,
+        assertThrows(IllegalStateException.class,
                 () -> exporter.exportXlsx(activityId, null));
         verify(mockMapper, never()).exportContract(anyLong(), any());
     }

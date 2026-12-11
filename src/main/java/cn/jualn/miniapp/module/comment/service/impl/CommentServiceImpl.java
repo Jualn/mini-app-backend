@@ -7,8 +7,7 @@ import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.comment.service.*;
 import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.audit.bo.AuditReserveBO;
 import cn.jualn.miniapp.module.audit.bo.AuditReserveResultBO;
 import cn.jualn.miniapp.module.audit.enums.AuditStatus;
@@ -56,7 +55,7 @@ public class CommentServiceImpl implements CommentService {
     @Transactional(rollbackFor = Exception.class,isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public Long createComment(CommentCreateBO command) {
         if (command == null) {
-            throw new BusinessException(ResultCode.COMMENT_PARAM_INVALID, "请求参数不能为空");
+            throw ContractProblemException.badRequest("请求参数不能为空");
         }
 
         Long userId = requireUserId();
@@ -104,7 +103,7 @@ public class CommentServiceImpl implements CommentService {
         if (StringUtils.hasText(command.getImageObjectKey())) {
             imageUrl = mediaService.resolveOwnedUploadUrl(TargetType.COMMENT, command.getImageObjectKey());
         } else if (StringUtils.hasText(command.getImageUrl())) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "评论图片缺少合法 objectKey");
+            throw ContractProblemException.conflict("conflict", "评论图片缺少合法 objectKey");
         }
 
         Comment comment = Comment.builder()
@@ -169,7 +168,7 @@ public class CommentServiceImpl implements CommentService {
         }
 
         if(comment.getTargetType()==1 && targetAccess.isNormalPostComment(commentId)) {
-            if(!Objects.equals(operatorId,comment.getUserId())) throw new BusinessException(ResultCode.COMMENT_NOT_FOUND);
+            if(!Objects.equals(operatorId,comment.getUserId())) throw ContractProblemException.notFound("评论不存在");
         } else assertCanManageComment(operatorId, comment);
 
         int deleteStatus = Objects.equals(operatorId, comment.getUserId())
@@ -207,25 +206,25 @@ public class CommentServiceImpl implements CommentService {
     private Long requireUserId() {
         Long userId = UserContext.getUserId();
         if (userId == null) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED);
+            throw ContractProblemException.unauthorized("未登录或Token已过期");
         }
         return userId;
     }
 
     private void assertTargetType(TargetType targetType) {
         if (!ALLOWED_TARGET_TYPES.contains(targetType)) {
-            throw new BusinessException(ResultCode.INVALID_TARGET_TYPE, "targetType 无效");
+            throw ContractProblemException.badRequest("targetType 无效");
         }
     }
 
     private Comment requireComment(Long commentId) {
         if (commentId == null) {
-            throw new BusinessException(ResultCode.COMMENT_PARAM_INVALID, "commentId 不能为空");
+            throw ContractProblemException.badRequest("commentId 不能为空");
         }
         Comment comment = commentMapper.selectById(commentId);
         if(comment==null) comment=community.get(commentId);
         if (comment == null || (comment.getDeletedAt() != null && comment.getStatus()!=4)) {
-            throw new BusinessException(ResultCode.COMMENT_NOT_FOUND, "评论不存在");
+            throw ContractProblemException.notFound("评论不存在");
         }
         return comment;
     }
@@ -241,6 +240,6 @@ public class CommentServiceImpl implements CommentService {
         if (Objects.equals(operatorId, comment.getUserId())) {
             return;
         }
-        throw new BusinessException(ResultCode.FORBIDDEN);
+        throw ContractProblemException.forbidden("无权限访问");
     }
 }

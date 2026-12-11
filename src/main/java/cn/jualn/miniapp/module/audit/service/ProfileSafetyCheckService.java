@@ -3,7 +3,6 @@ package cn.jualn.miniapp.module.audit.service;
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
 import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
 import cn.jualn.miniapp.module.audit.bo.AuditReserveBO;
 import cn.jualn.miniapp.module.audit.entity.ContentAuditLog;
 import cn.jualn.miniapp.module.audit.enums.AuditStatus;
@@ -41,7 +40,10 @@ public class ProfileSafetyCheckService {
             if ("pass".equals(suggest)) return;
             if ("risky".equals(suggest) || "reject".equals(suggest)) throw rejected();
             throw unavailable();
-        } catch (ExternalServiceException | WebClientException failure) {
+        } catch (ContractProblemException | WebClientException failure) {
+            if (failure instanceof ContractProblemException problem
+                    && ("/problems/profile-content-rejected".equals(problem.getType())
+                    || "/problems/profile-safety-check-unavailable".equals(problem.getType()))) throw problem;
             var problem = unavailable();
             problem.initCause(failure);
             throw problem;

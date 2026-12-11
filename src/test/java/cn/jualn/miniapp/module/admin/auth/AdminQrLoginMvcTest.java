@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.admin.auth;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
+import org.springframework.http.HttpStatus;
 import cn.dev33.satoken.SaManager;
 import cn.dev33.satoken.config.SaTokenConfig;
 import cn.dev33.satoken.dao.SaTokenDaoDefaultImpl;
@@ -102,7 +104,8 @@ class AdminQrLoginMvcTest {
         mvc.perform(delete("/v1/admin/auth/qr-sessions/synthetic")).andExpect(status().isNotFound());
         mvc.perform(post("/v1/admin/auth/qr-confirmations/synthetic")).andExpect(status().isNotFound());
         mvc.perform(get("/v1/admin/auth/me")).andExpect(status().isNotFound());
-        mvc.perform(post("/v1/admin/auth/logout")).andExpect(status().isOk());
+        mvc.perform(post("/v1/admin/auth/logout")).andExpect(status().isNoContent())
+                .andExpect(content().string("")).andExpect(header().string("Cache-Control", "no-store"));
         verify(tokens).logoutCurrent();
         verifyNoInteractions(service);
     }
@@ -160,10 +163,11 @@ class AdminQrLoginMvcTest {
                 .andExpect(header().string("Cache-Control", "no-store")).andExpect(header().doesNotExist("Set-Cookie"));
         mvc.perform(post("/v1/admin/auth/logout").cookie(cookie).header("Authorization", "Bearer other-session")
                         .header(AdminBrowserSession.HEADER, "1").header("Sec-Fetch-Site", "same-origin"))
-                .andExpect(status().isOk()).andExpect(header().doesNotExist("Set-Cookie"));
+                .andExpect(status().isNoContent()).andExpect(content().string("")).andExpect(header().doesNotExist("Set-Cookie"));
         mvc.perform(post("/v1/admin/auth/logout").cookie(cookie).header("Authorization", "Bearer " + result.token())
                         .header(AdminBrowserSession.HEADER, "1").header("Sec-Fetch-Site", "same-origin"))
-                .andExpect(status().isOk()).andExpect(header().string("Set-Cookie", containsString("Max-Age=0")));
+                .andExpect(status().isNoContent()).andExpect(content().string(""))
+                .andExpect(header().string("Set-Cookie", containsString("Max-Age=0")));
     }
 
     @Test void mobileRequiresOrdinaryLoginAndCannotUseAdminToken() throws Exception {
@@ -214,7 +218,7 @@ class AdminQrLoginMvcTest {
                 .andExpect(header().string("Cache-Control", "no-store"));
         mvc.perform(options(root).header("Origin", "https://synthetic.example").header("Access-Control-Request-Method", "POST")
                 .header("Access-Control-Request-Headers", "X-Admin-Login-Secret,Authorization")).andExpect(status().isOk());
-        when(tokens.requireAdminAccess()).thenThrow(new cn.jualn.miniapp.common.exception.BusinessException(cn.jualn.miniapp.common.result.ResultCode.UNAUTHORIZED));
+        when(tokens.requireAdminAccess()).thenThrow(ContractProblemException.unauthorized("未登录或Token已过期"));
         mvc.perform(get("/v1/admin/synthetic-protected")).andExpect(status().isUnauthorized());
         verify(tokens).requireAdminAccess();
     }
@@ -248,8 +252,7 @@ class AdminQrLoginMvcTest {
         verifyNoInteractions(accounts);
 
         when(revoked.isTokenRevoked(anyString())).thenReturn(false);
-        var unauthorized = new cn.jualn.miniapp.common.exception.BusinessException(
-                cn.jualn.miniapp.common.result.ResultCode.UNAUTHORIZED);
+        var unauthorized = ContractProblemException.unauthorized("Management session required");
         doThrow(unauthorized).when(accounts).requireSessionVersion(eq(9L), any());
         mvc.perform(get(path).header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").doesNotExist());
@@ -284,7 +287,7 @@ class AdminQrLoginMvcTest {
             mvc.perform(post(root)).andExpect(status().is(http.value())).andExpect(content().contentTypeCompatibleWith("application/problem+json"))
                     .andExpect(header().string("Cache-Control", "no-store"));
         }
-        doThrow(new cn.jualn.miniapp.common.exception.SystemException("Synthetic cache failure")).when(service).readCode(any(), any(), any());
+        doThrow(new IllegalStateException("Synthetic cache failure")).when(service).readCode(any(), any(), any());
         mvc.perform(get(root + "/synthetic/code").header("X-Admin-Login-Secret", "owner"))
                 .andExpect(status().isInternalServerError()).andExpect(jsonPath("$.type").value("/problems/internal-error"))
                 .andExpect(header().string("Cache-Control", "no-store"));

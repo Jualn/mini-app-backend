@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.media.controller;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.media.service.MediaContentService;
 import cn.jualn.miniapp.third.cos.client.CosClient;
 import cn.jualn.miniapp.common.constant.UserContext;

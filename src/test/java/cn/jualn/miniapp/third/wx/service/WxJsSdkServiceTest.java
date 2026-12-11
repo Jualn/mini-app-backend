@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.third.wx.service;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.wx.service.WxJsSdkService;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
@@ -31,9 +31,9 @@ class WxJsSdkServiceTest {
 
     @Test
     void createConfig_rejectsForeignOriginAndFragmentBeforeFetchingTicket() {
-        assertThrows(BusinessException.class,
+        assertThrows(ContractProblemException.class,
                 () -> service.createConfig("https://evil.example/h5/page"));
-        assertThrows(BusinessException.class,
+        assertThrows(ContractProblemException.class,
                 () -> service.createConfig("https://test.jualn.cn/h5/page#fragment"));
         verify(client, never()).getMpJsApiTicket(false);
     }

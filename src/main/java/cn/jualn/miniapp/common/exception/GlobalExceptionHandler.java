@@ -3,30 +3,28 @@ package cn.jualn.miniapp.common.exception;
 import cn.dev33.satoken.exception.NotLoginException;
 import cn.dev33.satoken.exception.NotPermissionException;
 import cn.dev33.satoken.exception.NotRoleException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
-import org.slf4j.MDC;
 import org.springframework.core.MethodParameter;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
-import org.springframework.validation.FieldError;
-import org.springframework.validation.ObjectError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -35,9 +33,10 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 import org.springframework.web.reactive.function.client.WebClientException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import java.net.URI;
 import java.util.List;
 import java.util.Objects;
+
+import static cn.jualn.miniapp.common.exception.ProblemResponses.*;
 
 @Slf4j
 @RestControllerAdvice
@@ -52,80 +51,74 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ContractProblemException.class)
     public ResponseEntity<ProblemDetail> handleContractProblem(ContractProblemException exception) {
-        ResponseEntity<ProblemDetail> response = problem(exception.getStatus(), exception.getType(),
-                exception.getStatus().getReasonPhrase(), exception.getMessage());
-        if (exception.getCode() != null) response.getBody().setProperty("code", exception.getCode());
-        if (exception.getSafetyCheckReason() != null) {
-            response.getBody().setProperty("safetyCheckReason", exception.getSafetyCheckReason());
+        if ("/problems/external-service-error".equals(exception.getType()) || exception.getProviderCode() != null) {
+            String code = exception.getProviderCode();
+            String safeCode = code != null && code.matches("[A-Za-z0-9_.-]{1,64}") ? code : "unknown";
+            log.error("result=failure errorCategory=remote code={} providerCode={}",
+                    exception.getStatus().value(), safeCode);
         }
-        if (exception.getRestriction() != null)
-            response.getBody().setProperty("restriction", exception.getRestriction());
-        if (!exception.getErrors().isEmpty()) response.getBody().setProperty("errors", exception.getErrors());
-        if ("/problems/notification-preferences-unavailable".equals(exception.getType())) {
-            return ResponseEntity.status(response.getStatusCode())
-                    .headers(response.getHeaders())
-                    .header(org.springframework.http.HttpHeaders.CACHE_CONTROL, "no-store")
-                    .body(response.getBody());
-        }
-        return response;
+        return contract(exception);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ProblemDetail> handleValidation(MethodArgumentNotValidException exception) {
-        List<ValidationProblem> errors = bindingErrors("body", exception);
-        return validationProblem(errors);
+        String location = "body".equals(parameterLocation(exception.getParameter())) ? "body" : "query";
+        List<ContractProblemException.Violation> errors = bindingErrors(location, exception);
+        return validation(errors);
     }
 
     @ExceptionHandler(BindException.class)
     public ResponseEntity<ProblemDetail> handleBind(BindException exception) {
-        List<ValidationProblem> errors = bindingErrors("query", exception);
-        return validationProblem(errors);
+        List<ContractProblemException.Violation> errors = bindingErrors("query", exception);
+        return validation(errors);
     }
 
     @ExceptionHandler(HandlerMethodValidationException.class)
     public ResponseEntity<ProblemDetail> handleMethodValidation(HandlerMethodValidationException exception) {
-        List<ValidationProblem> errors = exception.getParameterValidationResults().stream()
-                .flatMap(result -> result.getResolvableErrors().stream().map(error -> new ValidationProblem(
+        if (exception.isForReturnValue()) return handleException(exception);
+        List<ContractProblemException.Violation> errors = exception.getParameterValidationResults().stream()
+                .flatMap(result -> result.getResolvableErrors().stream().map(error -> new ContractProblemException.Violation(
                         parameterLocation(result.getMethodParameter()),
                         Objects.requireNonNullElse(result.getMethodParameter().getParameterName(), "parameter"),
                         validationCode(firstCode(error.getCodes())),
                         Objects.requireNonNullElse(error.getDefaultMessage(), "参数错误"))))
                 .toList();
-        return validationProblem(errors);
+        return validation(errors);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ProblemDetail> handleConstraintViolation(ConstraintViolationException exception) {
-        List<ValidationProblem> errors = exception.getConstraintViolations().stream()
-                .map(violation -> new ValidationProblem(
+        List<ContractProblemException.Violation> errors = exception.getConstraintViolations().stream()
+                .map(violation -> new ContractProblemException.Violation(
                         "query",
                         violation.getPropertyPath().toString(),
                         validationCode(violation.getConstraintDescriptor().getAnnotation().annotationType().getSimpleName()),
                         violation.getMessage()))
                 .toList();
-        return validationProblem(errors);
+        return validation(errors);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ProblemDetail> handleTypeMismatch(MethodArgumentTypeMismatchException exception) {
-        return validationProblem(List.of(new ValidationProblem(
-                "query", exception.getName(), "TYPE_MISMATCH", "参数类型错误")));
+        return validation(List.of(new ContractProblemException.Violation(
+                parameterLocation(exception.getParameter()), exception.getName(), "INVALID_VALUE", "参数类型错误")));
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<ProblemDetail> handleMissingParam(MissingServletRequestParameterException exception) {
-        return validationProblem(List.of(new ValidationProblem(
+        return validation(List.of(new ContractProblemException.Violation(
                 "query", exception.getParameterName(), "REQUIRED", "缺少必要参数")));
+    }
+
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    public ResponseEntity<ProblemDetail> handleMissingHeader(MissingRequestHeaderException exception) {
+        return validation(List.of(new ContractProblemException.Violation(
+                "header", exception.getHeaderName(), "REQUIRED", "缺少必要请求头")));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ProblemDetail> handleNotReadable(HttpMessageNotReadableException exception) {
-        Throwable cause = exception.getCause();
-        for (int depth = 0; cause != null && depth < 10; depth++, cause = cause.getCause()) {
-            if (cause instanceof ContractProblemException problem) return handleContractProblem(problem);
-        }
-        return validationProblem(List.of(new ValidationProblem(
-                "body", "/", "MALFORMED", "请求体格式错误")));
+        return unreadable(exception);
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
@@ -141,14 +134,13 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MissingServletRequestPartException.class)
     public ResponseEntity<ProblemDetail> handleMissingPart(MissingServletRequestPartException exception) {
-        return validationProblem(List.of(new ValidationProblem(
-                "body", exception.getRequestPartName(), "REQUIRED", "缺少必要字段")));
+        return validation(List.of(new ContractProblemException.Violation(
+                "body", fieldPointer("body", exception.getRequestPartName()), "REQUIRED", "缺少必要字段")));
     }
 
     @ExceptionHandler(NotLoginException.class)
     public ResponseEntity<ProblemDetail> handleNotLogin(NotLoginException exception) {
-        return problem(HttpStatus.UNAUTHORIZED, "/problems/unauthorized",
-                "Authentication required", "缺少有效的用户身份凭证");
+        return unauthorized();
     }
 
     @ExceptionHandler(NotPermissionException.class)
@@ -163,8 +155,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ProblemDetail> handleMethodNotSupported(HttpRequestMethodNotSupportedException exception) {
-        return problem(HttpStatus.METHOD_NOT_ALLOWED, "/problems/method-not-allowed",
+        var response = problem(HttpStatus.METHOD_NOT_ALLOWED, "/problems/method-not-allowed",
                 "Method not allowed", "当前资源不支持该请求方法");
+        return ResponseEntity.status(response.getStatusCode()).headers(response.getHeaders())
+                .headers(headers -> headers.setAllow(exception.getHeaders().getAllow())).body(response.getBody());
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
@@ -180,34 +174,6 @@ public class GlobalExceptionHandler {
                 "Not acceptable", "请求的响应媒体类型不可用");
     }
 
-    @ExceptionHandler(BusinessException.class)
-    public ResponseEntity<ProblemDetail> handleBusiness(BusinessException exception) {
-        ResultCode resultCode = exception.getResultCode();
-        ApiProblemCatalog.Definition definition = ApiProblemCatalog.forResultCode(resultCode);
-        var response = problem(definition.status(), definition.type(), definition.title(), exception.getMessage());
-        if (exception instanceof AdminAccountRestrictedException) {
-            response.getBody().setProperty("code", "ADMIN_ACCOUNT_RESTRICTED");
-        }
-        return response;
-    }
-
-    @ExceptionHandler(SystemException.class)
-    public ResponseEntity<ProblemDetail> handleSystem(SystemException exception) {
-        log.error("result=failure errorCategory=internal exceptionType={}",
-                exception.getClass().getSimpleName(), exception);
-        return internalError();
-    }
-
-    @ExceptionHandler(ExternalServiceException.class)
-    public ResponseEntity<ProblemDetail> handleExternalService(ExternalServiceException exception) {
-        ApiProblemCatalog.Definition definition = ApiProblemCatalog.forResultCode(exception.getResultCode());
-        log.error("result=failure errorCategory=remote provider={} code={} providerCode={} exceptionType={}",
-                exception.getProvider(), exception.getCode(), safeProviderCode(exception.getProviderCode()),
-                exception.getClass().getSimpleName());
-        return problem(definition.status(), definition.type(),
-                definition.title(), exception.getClientMessage());
-    }
-
     @ExceptionHandler(WebClientException.class)
     public ResponseEntity<ProblemDetail> handleWebClient(WebClientException exception) {
         log.error("result=failure errorCategory=remote exceptionType={}",
@@ -218,7 +184,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({NoResourceFoundException.class, org.springframework.web.servlet.NoHandlerFoundException.class})
     public ResponseEntity<ProblemDetail> handleNoResourceFound(Exception exception) {
-        return problem(HttpStatus.NOT_FOUND, "/problems/resource-not-found",
+        return problem(HttpStatus.NOT_FOUND, "/problems/not-found",
                 "Resource not found", "资源不存在");
     }
 
@@ -241,72 +207,6 @@ public class GlobalExceptionHandler {
         return internalError();
     }
 
-    private String safeProviderCode(String code) {
-        return code != null && code.matches("[A-Za-z0-9_.-]{1,64}") ? code : "unknown";
-    }
-
-    private ResponseEntity<ProblemDetail> validationProblem(List<ValidationProblem> errors) {
-        ProblemDetail body = createProblem(HttpStatus.BAD_REQUEST, "/problems/validation-error",
-                "Request validation failed", firstDetail(errors));
-        body.setProperty("errors", errors);
-        return response(body, HttpStatus.BAD_REQUEST);
-    }
-
-    private ResponseEntity<ProblemDetail> forbidden(String detail) {
-        return problem(HttpStatus.FORBIDDEN, "/problems/forbidden", "Access forbidden", detail);
-    }
-
-    private ResponseEntity<ProblemDetail> internalError() {
-        return problem(HttpStatus.INTERNAL_SERVER_ERROR, "/problems/internal-error",
-                "Internal server error", "服务器内部错误");
-    }
-
-    private ResponseEntity<ProblemDetail> problem(
-            HttpStatus status, String type, String title, String detail) {
-        return response(createProblem(status, type, title, detail), status);
-    }
-
-    private ProblemDetail createProblem(HttpStatus status, String type, String title, String detail) {
-        ProblemDetail body = ProblemDetail.forStatusAndDetail(status, detail);
-        body.setType(URI.create(type));
-        body.setTitle(title);
-        String traceId = MDC.get("traceId");
-        if (traceId != null) {
-            body.setProperty("traceId", traceId);
-        }
-        return body;
-    }
-
-    private ResponseEntity<ProblemDetail> response(ProblemDetail body, HttpStatus status) {
-        return ResponseEntity.status(status)
-                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-                .body(body);
-    }
-
-    private List<ValidationProblem> bindingErrors(String location, BindException exception) {
-        return exception.getBindingResult().getAllErrors().stream()
-                .map(error -> toValidationProblem(location, error))
-                .toList();
-    }
-
-    private ValidationProblem toValidationProblem(String location, ObjectError error) {
-        String pointer = error instanceof FieldError fieldError
-                ? fieldPointer(location, fieldError.getField())
-                : "/";
-        return new ValidationProblem(
-                location,
-                pointer,
-                validationCode(error.getCode()),
-                Objects.requireNonNullElse(error.getDefaultMessage(), "参数错误"));
-    }
-
-    private String fieldPointer(String location, String field) {
-        if (!"body".equals(location)) {
-            return field;
-        }
-        return "/" + field.replace("~", "~0").replace("/", "~1").replace('.', '/');
-    }
-
     private String parameterLocation(MethodParameter parameter) {
         if (parameter.hasParameterAnnotation(PathVariable.class)) {
             return "path";
@@ -317,31 +217,10 @@ public class GlobalExceptionHandler {
         if (parameter.hasParameterAnnotation(RequestParam.class)) {
             return "query";
         }
+        if (parameter.hasParameterAnnotation(RequestBody.class) || parameter.hasParameterAnnotation(RequestPart.class)) {
+            return "body";
+        }
         return "request";
     }
 
-    private String validationCode(String code) {
-        if (code == null || code.isBlank()) {
-            return "INVALID";
-        }
-        return switch (code) {
-            case "NotNull", "NotBlank", "NotEmpty" -> "REQUIRED";
-            case "Size" -> "SIZE";
-            case "Min", "DecimalMin", "Positive", "PositiveOrZero" -> "MINIMUM";
-            case "Max", "DecimalMax", "Negative", "NegativeOrZero" -> "MAXIMUM";
-            case "Pattern", "Email" -> "FORMAT";
-            default -> "INVALID";
-        };
-    }
-
-    private String firstCode(String[] codes) {
-        return codes == null || codes.length == 0 ? null : codes[0];
-    }
-
-    private String firstDetail(List<ValidationProblem> errors) {
-        return errors.isEmpty() ? "请求参数错误" : errors.get(0).detail();
-    }
-
-    public record ValidationProblem(String in, String pointer, String code, String detail) {
-    }
 }

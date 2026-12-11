@@ -1,8 +1,6 @@
 package cn.jualn.miniapp.common.web;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -66,8 +64,7 @@ public final class AdminQuery {
     }
 
     public static ContractProblemException unavailable() {
-        return new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE,
-                "/problems/service-unavailable", "Read unavailable");
+        return ContractProblemException.serviceUnavailable("Read unavailable");
     }
 
     public static <T> T read(java.util.function.Supplier<T> query) {
@@ -85,22 +82,18 @@ public final class AdminQuery {
     }
 
     public static boolean hidden(RuntimeException failure) {
-        return failure instanceof BusinessException b && (b.getResultCode() == ResultCode.FORBIDDEN
-                || b.getResultCode() == ResultCode.MEDIA_ATTACHMENT_NOT_FOUND
-                || b.getResultCode() == ResultCode.USER_NOT_FOUND)
+        return failure instanceof ContractProblemException b && (b.getStatus() == HttpStatus.FORBIDDEN
+                || b.getStatus() == HttpStatus.NOT_FOUND)
                 || failure instanceof ContractProblemException p
                 && (p.getStatus() == HttpStatus.NOT_FOUND || p.getStatus() == HttpStatus.FORBIDDEN);
     }
 
     public static void rethrowAuthentication(RuntimeException failure) {
-        if (failure instanceof cn.jualn.miniapp.common.exception.AdminAccountRestrictedException) {
-            throw ContractProblemException.restrictedAdminAuthentication();
-        }
         if (failure instanceof ContractProblemException problem && "ADMIN_ACCOUNT_RESTRICTED".equals(problem.getCode())) {
             throw problem;
         }
         if (failure instanceof cn.dev33.satoken.exception.NotLoginException
-                || failure instanceof BusinessException b && b.getResultCode() == ResultCode.UNAUTHORIZED
+                || failure instanceof ContractProblemException b && b.getStatus() == HttpStatus.UNAUTHORIZED
                 || failure instanceof ContractProblemException p && p.getStatus() == HttpStatus.UNAUTHORIZED) {
             throw new ContractProblemException(HttpStatus.UNAUTHORIZED,
                     "/problems/admin-authentication-required", "Management session required");

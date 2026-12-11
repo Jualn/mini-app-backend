@@ -3,9 +3,7 @@ package cn.jualn.miniapp.module.activity.service.impl;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.activity.bo.ActivitySubscriptionBO;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
@@ -54,7 +52,7 @@ public class ActivityEnrollmentServiceImpl implements ActivityEnrollmentService 
      * <p>如果存在历史报名记录则复用并恢复状态，避免重复插入；否则创建新记录。</p>
      *
      * @param activityId 活动id
-     * @throws BusinessException 当用户未登录、活动不存在或已报名时抛出
+     * @throws ContractProblemException 当用户未登录、活动不存在或已报名时抛出
      */
     @Override
     public ActivitySubscriptionBO getSubscriptionState(Long activityId) {
@@ -64,7 +62,7 @@ public class ActivityEnrollmentServiceImpl implements ActivityEnrollmentService 
         if (relation == null) {
             var subject = activityMapper.selectByIdNotDeleted(activityId);
             if (subject == null || !Integer.valueOf(1).equals(subject.getPublishStatus())) {
-                throw new BusinessException(ResultCode.NOT_FOUND);
+                throw ContractProblemException.notFound("资源不存在");
             }
         }
         boolean subscribed = relation != null && Integer.valueOf(1).equals(relation.getStatus());
@@ -91,17 +89,17 @@ public class ActivityEnrollmentServiceImpl implements ActivityEnrollmentService 
             return;
         }
         if (event == null || !Integer.valueOf(1).equals(event.getPublishStatus()))
-            throw new BusinessException(ResultCode.NOT_FOUND, "事项未发布或不可订阅");
+            throw ContractProblemException.notFound("事项未发布或不可订阅");
         if (!Integer.valueOf(0).equals(event.getLifecycleStatus()))
             throw ContractProblemException.conflict("lifecycle-conflict", "Only an active activity can be subscribed");
         if (existing == null) {
             if (activityEnrollmentMapper.insert(ActivityEnrollment.builder().activityId(activityId).userId(userId)
                     .status(1).notifyEnable(1).type(2).build()) != 1)
-                throw new BusinessException(ResultCode.INVALID_OPERATION, "订阅保存失败");
+                throw ContractProblemException.conflict("conflict", "订阅保存失败");
         } else if (!Integer.valueOf(1).equals(existing.getStatus())) {
             if (activityEnrollmentMapper.update(null, new LambdaUpdateWrapper<ActivityEnrollment>()
                     .set(ActivityEnrollment::getStatus, 1).eq(ActivityEnrollment::getId, existing.getId())) != 1)
-                throw new BusinessException(ResultCode.INVALID_OPERATION, "订阅恢复失败");
+                throw ContractProblemException.conflict("conflict", "订阅恢复失败");
         }
         reminderCatchUp.joined(event, userId, false);
         invalidateSubscriptionAfterCommit(activityId, userId);
@@ -113,7 +111,7 @@ public class ActivityEnrollmentServiceImpl implements ActivityEnrollmentService 
      * <p>采用状态变更（status=2）而不是删除记录，便于后续恢复报名。</p>
      *
      * @param activityId 活动ID
-     * @throws BusinessException 当用户未登录或报名记录不存在时抛出
+     * @throws ContractProblemException 当用户未登录或报名记录不存在时抛出
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -202,7 +200,7 @@ public class ActivityEnrollmentServiceImpl implements ActivityEnrollmentService 
      * 更新报名通知开关。
      *
      * @param command 通知更新参数
-     * @throws BusinessException 当用户未登录或报名记录不存在时抛出
+     * @throws ContractProblemException 当用户未登录或报名记录不存在时抛出
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -210,7 +208,7 @@ public class ActivityEnrollmentServiceImpl implements ActivityEnrollmentService 
         Long userId = requireUserId();
         ActivityEnrollment enrollment = getEnrollment(command.getActivityId());
         if (enrollment == null) {
-            throw new BusinessException(ResultCode.SUBSCRIBE_NOT_FOUND, "订阅记录不存在");
+            throw ContractProblemException.notFound("订阅记录不存在");
         }
 
         enrollment.setNotifyEnable(command.getNotifyEnable());
@@ -282,7 +280,7 @@ public class ActivityEnrollmentServiceImpl implements ActivityEnrollmentService 
     private Long requireUserId() {
         Long userId = UserContext.getUserId();
         if (userId == null) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED);
+            throw ContractProblemException.unauthorized("未登录或Token已过期");
         }
         return userId;
     }
@@ -306,7 +304,7 @@ public class ActivityEnrollmentServiceImpl implements ActivityEnrollmentService 
 
     private void requireActivityExists(Long activityId) {
         if (activityId == null) {
-            throw new BusinessException(ResultCode.ACTIVITY_PARAM_INVALID, "activityId 不能为空");
+            throw ContractProblemException.badRequest("activityId 不能为空");
         }
         String cacheKey = RedisKeyConstant.targetExists(TargetType.ACTIVITY.getKey(), activityId);
         String cached = redisService.getString(cacheKey);
@@ -314,7 +312,7 @@ public class ActivityEnrollmentServiceImpl implements ActivityEnrollmentService 
             return;
         }
         if (redisService.isNullPlaceholder(cached)) {
-            throw new BusinessException(ResultCode.ACTIVITY_NOT_FOUND, "活动不存在");
+            throw ContractProblemException.notFound("活动不存在");
         }
 
         boolean exists = activityMapper.exists(
@@ -328,7 +326,7 @@ public class ActivityEnrollmentServiceImpl implements ActivityEnrollmentService 
             redisService.setNullPlaceholder(cacheKey, RedisKeyConstant.TARGET_EXIST_TTL);
         }
         if (!exists) {
-            throw new BusinessException(ResultCode.ACTIVITY_NOT_FOUND, "活动不存在");
+            throw ContractProblemException.notFound("活动不存在");
         }
     }
 

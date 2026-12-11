@@ -2,10 +2,8 @@ package cn.jualn.miniapp.module.home;
 
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.config.JacksonConfig;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.activity.service.ActivityQueries;
@@ -138,7 +136,7 @@ class HomeV1DatabaseTest {
         var converter = org.mapstruct.factory.Mappers.getMapper(MediaConverter.class);
         var queries = new MediaQueriesService(converter, attachments, null, null);
         var read = mock(AttachmentReadService.class);
-        when(read.getPublicAttachment(any())).thenThrow(new BusinessException(ResultCode.MEDIA_ATTACHMENT_NOT_FOUND));
+        when(read.getPublicAttachment(any())).thenThrow(ContractProblemException.notFound("附件不存在"));
         var uploads = mock(MediaUploadRecordService.class);
         when(uploads.registeredPurpose(201L, 7)).thenReturn(TargetType.ACTIVITY);
         var images = new PublicImageReuse(attachments, queries, mock(MediaAccess.class), read, uploads, null, null);

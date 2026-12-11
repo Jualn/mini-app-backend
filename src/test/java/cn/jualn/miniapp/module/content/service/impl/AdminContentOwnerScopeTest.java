@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.content.service.impl;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader;
 

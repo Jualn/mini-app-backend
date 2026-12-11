@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.article;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader;
 import cn.jualn.miniapp.module.authorization.service.RbacCatalog;
 import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;

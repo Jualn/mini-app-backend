@@ -1,8 +1,6 @@
 package cn.jualn.miniapp.module.activity.service;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.activity.mapper.ActivityRegistrationMapper;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
@@ -18,7 +16,7 @@ public class ActivityServiceAttendanceAccess {
 
     public void requireNotCancelled(long activityId, boolean lock) {
         var activity = lock ? activities.selectForUpdate(activityId) : activities.selectByIdNotDeleted(activityId);
-        if (activity == null) throw new BusinessException(ResultCode.NOT_FOUND);
+        if (activity == null) throw ContractProblemException.notFound("资源不存在");
         if (Integer.valueOf(2).equals(activity.getLifecycleStatus())) {
             throw ContractProblemException.conflict("service-state-conflict", "关联活动已经取消");
         }
@@ -28,7 +26,7 @@ public class ActivityServiceAttendanceAccess {
         var registration = registrations.selectById(registrationId);
         if (registration == null || !Long.valueOf(activityId).equals(registration.getActivityId())
                 || !Integer.valueOf(1).equals(registration.getStatus())) {
-            throw new BusinessException(ResultCode.NOT_FOUND);
+            throw ContractProblemException.notFound("资源不存在");
         }
         return registration.getUserId();
     }

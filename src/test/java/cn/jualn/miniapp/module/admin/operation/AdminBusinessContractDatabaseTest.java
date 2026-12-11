@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.admin.operation;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.RbacCursorCodec;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
@@ -142,7 +143,7 @@ class AdminBusinessContractDatabaseTest {
     @Test void httpBoundaryUsesDirectPagesNoStoreAndExactFailureTypes() throws Exception {
         var tokens=mock(cn.jualn.miniapp.module.admin.auth.service.AdminTokenService.class);when(tokens.requireAuthenticatedSession()).thenReturn(1L);
         var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new cn.jualn.miniapp.module.admin.operation.controller.AdminAuditController(tokens,queries))
-            .setControllerAdvice(new cn.jualn.miniapp.module.admin.operation.controller.AdminAuditAdvice(new cn.jualn.miniapp.common.exception.GlobalExceptionHandler()))
+            .setControllerAdvice(new cn.jualn.miniapp.module.admin.operation.controller.AdminAuditAdvice())
             .addFilters(new cn.jualn.miniapp.module.admin.operation.controller.AdminAuditNoStoreFilter()).build();
         var request=org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/v1/admin/authorization/duty-history")
             .param("occurredAfter","2026-10-29T00:00:00Z").param("occurredBefore","2026-10-31T00:00:00Z").param("userId","22");
@@ -153,7 +154,7 @@ class AdminBusinessContractDatabaseTest {
         root=false;
         mvc.perform(request).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden())
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.type").value("/problems/forbidden"));
-        when(tokens.requireAuthenticatedSession()).thenThrow(new cn.jualn.miniapp.common.exception.BusinessException(cn.jualn.miniapp.common.result.ResultCode.UNAUTHORIZED));
+        when(tokens.requireAuthenticatedSession()).thenThrow(ContractProblemException.unauthorized("未登录或Token已过期"));
         mvc.perform(request).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isUnauthorized())
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control","no-store"));
     }

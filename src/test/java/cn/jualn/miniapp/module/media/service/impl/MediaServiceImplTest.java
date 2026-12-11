@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.media.service.impl;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.media.bo.AttachmentItemBO;
 import cn.jualn.miniapp.module.media.bo.AttachmentLinkBO;
@@ -136,7 +136,7 @@ class MediaServiceImplTest {
     void generateUploadCredential_shouldRejectEmptyFileNames() {
         UserContext.setUserId(7L);
 
-        assertThrows(BusinessException.class,
+        assertThrows(ContractProblemException.class,
                 () -> mediaService.generateUploadCredential(TargetType.POST, List.of()));
         verify(cosService, never()).generateUploadCredential(any());
     }
@@ -179,7 +179,7 @@ class MediaServiceImplTest {
                         .build()))
                 .build();
 
-        assertThrows(BusinessException.class, () -> mediaService.replaceAttachments(saveBO));
+        assertThrows(ContractProblemException.class, () -> mediaService.replaceAttachments(saveBO));
         verify(mediaConverter, never()).toMediaAttachmentList(any());
     }
 
@@ -268,7 +268,7 @@ class MediaServiceImplTest {
                         .build()))
                 .build();
 
-        assertThrows(BusinessException.class, () -> mediaService.replaceAttachments(saveBO));
+        assertThrows(ContractProblemException.class, () -> mediaService.replaceAttachments(saveBO));
         verify(mediaConverter, never()).toMediaAttachmentList(any());
     }
 

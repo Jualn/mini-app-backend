@@ -1,10 +1,7 @@
 package cn.jualn.miniapp.module.admin.auth.service.impl;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.exception.SystemException;
 import cn.jualn.miniapp.common.observability.ObservabilityContext;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.admin.auth.store.AdminQrLoginStore;
 import cn.jualn.miniapp.module.admin.auth.store.AdminQrLoginStore.Snapshot;
 import cn.jualn.miniapp.module.admin.auth.bo.qrlogin.*;
@@ -58,19 +55,19 @@ public class AdminQrLoginServiceImpl implements AdminQrLoginService {
                 String id = AdminAuthCrypto.randomUrlToken(16), scene = AdminAuthCrypto.randomUrlToken(24), secret = AdminAuthCrypto.randomUrlToken(32);
                 byte[] png;
                 try { png = wx.generateMiniProgramCode(AdminQrLoginProperties.PAGE, scene, properties.getEnvVersion(), properties.isCheckPath()); }
-                catch (cn.jualn.miniapp.common.exception.ExternalServiceException failure) {
+                catch (cn.jualn.miniapp.common.exception.ContractProblemException failure) {
                     throw problem(HttpStatus.SERVICE_UNAVAILABLE, "code-unavailable");
                 }
                 Snapshot saved = store.publish(id, AdminAuthCrypto.sha256(scene), AdminAuthCrypto.sha256(secret), png,
                         properties.getSessionTtl(), properties.getRetention(), properties.getPollIntervalMs());
                 if (saved != null) {
                     Snapshot readable = store.web("code", id, AdminAuthCrypto.sha256(secret), null, null);
-                    if (readable.session().status() != PENDING || readable.image().length == 0) throw new SystemException("QR publication unavailable");
+                    if (readable.session().status() != PENDING || readable.image().length == 0) throw ContractProblemException.serviceUnavailable("QR publication unavailable");
                     log.info("result=success operation=qrCreate sessionId={}", id);
                     return new AdminQrCreatedBO(saved.session(), secret);
                 }
             }
-            throw new SystemException("Repeated QR credential collision");
+            throw ContractProblemException.serviceUnavailable("Repeated QR credential collision");
         } finally { generation.release(); }
     }
 
@@ -81,7 +78,7 @@ public class AdminQrLoginServiceImpl implements AdminQrLoginService {
         owner("code", id, secret, ip, 30, 10);
         byte[] image = store.web("code", id, hash(secret), null, null).image();
         try { WxClient.normalizeMiniCode(image); }
-        catch (RuntimeException failure) { throw new SystemException("Corrupt cached QR PNG"); }
+        catch (RuntimeException failure) { throw ContractProblemException.serviceUnavailable("Corrupt cached QR PNG"); }
         return image;
     }
     @Override public AdminQrSessionBO cancelSession(String id, String secret, String ip) {
@@ -168,7 +165,7 @@ public class AdminQrLoginServiceImpl implements AdminQrLoginService {
     }
 
     private UserProfileBO requireAdmission(Snapshot state, String secretHash) {
-        if (state.userId() == null) throw new SystemException("QR login subject missing");
+        if (state.userId() == null) throw ContractProblemException.serviceUnavailable("QR login subject missing");
         UserProfileBO profile = profile(state.userId());
         if (profile!=null && authorization.current(state.userId()).canUseAdmin()) return profile;
         log.info("result=denied errorCategory=authorization operation=qrAdmission sessionId={}", state.session().sessionId());
@@ -189,7 +186,7 @@ public class AdminQrLoginServiceImpl implements AdminQrLoginService {
 
     private UserProfileBO profile(long subject) {
         try { return users.getUserProfile(subject); }
-        catch (BusinessException e) { if (e.getResultCode() == ResultCode.USER_NOT_FOUND) return null; throw e; }
+        catch (ContractProblemException e) { if (e.getStatus() == HttpStatus.NOT_FOUND) return null; throw e; }
     }
 
     private Snapshot owner(String op, String id, String secret, String ip, int ipLimit, int sessionLimit) {

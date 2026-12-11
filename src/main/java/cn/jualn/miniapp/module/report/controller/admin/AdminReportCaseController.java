@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.module.report.controller.admin;
 
-import cn.jualn.miniapp.common.result.Result;
+import cn.jualn.miniapp.common.web.HttpResponses;
+import org.springframework.http.ResponseEntity;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.report.converter.AdminReportCaseConverter;
@@ -30,29 +31,29 @@ public class AdminReportCaseController {
     private final AdminReportCaseConverter adminReportCaseConverter;
 
     @GetMapping
-    public Result<AdminReportCasePageVO> pageCases(@Valid AdminReportCasePageQuery query) {
+    public ResponseEntity<AdminReportCasePageVO> pageCases(@Valid AdminReportCasePageQuery query) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.REPORT_READ);
-        return Result.ok(adminReportCaseConverter.toPageVO(
+        return HttpResponses.noStore(adminReportCaseConverter.toPageVO(
                 adminReportCaseService.pageCases(adminReportCaseConverter.toQueryBO(query))));
     }
 
     @GetMapping("/{targetType}/{targetId}")
-    public Result<AdminReportCaseDetailVO> getCaseDetail(
+    public ResponseEntity<AdminReportCaseDetailVO> getCaseDetail(
             @PathVariable @Pattern(regexp = "post|comment", message = "举报目标类型不合法") String targetType,
             @PathVariable @Positive(message = "举报目标ID必须大于0") Long targetId) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.REPORT_READ);
-        return Result.ok(adminReportCaseConverter.toDetailVO(
+        return HttpResponses.noStore(adminReportCaseConverter.toDetailVO(
                 adminReportCaseService.getCaseDetail(targetType, targetId)));
     }
 
     @PostMapping("/{targetType}/{targetId}/decision")
-    public Result<Void> resolveCase(
+    public ResponseEntity<Void> resolveCase(
             @PathVariable @Pattern(regexp = "post|comment", message = "举报目标类型不合法") String targetType,
             @PathVariable @Positive(message = "举报目标ID必须大于0") Long targetId,
             @Valid @RequestBody AdminReportCaseDecisionRequest request) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.REPORT_HANDLE);
         adminReportCaseService.resolveCase(adminReportCaseConverter.toDecisionBO(
                 AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), targetType, targetId, request));
-        return Result.ok(null);
+        return HttpResponses.noContent();
     }
 }

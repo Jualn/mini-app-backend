@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.media.service.impl;
 
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.service.ActivityPublicAccess;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
@@ -26,9 +26,9 @@ class AttachmentReadServiceTest {
         when(growth.getObject()).thenReturn(mock(cn.jualn.miniapp.module.post.service.GrowthRecordAccess.class));
         org.springframework.test.util.ReflectionTestUtils.setField(access,"growth",growth);
         var file=MediaAttachmentBO.builder().id(91L).retention("FORMAL").build();when(media.getAttachment(91L)).thenReturn(file);when(media.listAttachmentTargets(91L)).thenReturn(List.of(new AttachmentTargetBO(1,55L)));
-        assertSame(file,service.getPublicAttachment(91L));post.setAdminHidden(true);assertThrows(BusinessException.class,()->service.getPublicAttachment(91L));
-        post.setAdminHidden(false);post.setAuditStatus(0);post.setCommunityVersion(true);post.setTemporaryVisibleUntil(java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).minusSeconds(1));assertThrows(BusinessException.class,()->service.getPublicAttachment(91L));
-        post.setAuditStatus(1);file.setRetention("CANDIDATE");assertThrows(BusinessException.class,()->service.getPublicAttachment(91L));
+        assertSame(file,service.getPublicAttachment(91L));post.setAdminHidden(true);assertThrows(ContractProblemException.class,()->service.getPublicAttachment(91L));
+        post.setAdminHidden(false);post.setAuditStatus(0);post.setCommunityVersion(true);post.setTemporaryVisibleUntil(java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).minusSeconds(1));assertThrows(ContractProblemException.class,()->service.getPublicAttachment(91L));
+        post.setAuditStatus(1);file.setRetention("CANDIDATE");assertThrows(ContractProblemException.class,()->service.getPublicAttachment(91L));
     }
     @Test void officialSubjectControlsItsRegisteredAttachment() {
         var media = mock(TestMediaService.class);
@@ -40,7 +40,7 @@ class AttachmentReadServiceTest {
         when(official.isPubliclyVisible(10L)).thenReturn(true);
         assertSame(value, service.getPublicAttachment(7L));
         when(official.isPubliclyVisible(10L)).thenReturn(false);
-        assertThrows(BusinessException.class, () -> service.getPublicAttachment(7L));
+        assertThrows(ContractProblemException.class, () -> service.getPublicAttachment(7L));
     }
 
     @Test
@@ -56,7 +56,7 @@ class AttachmentReadServiceTest {
         when(activities.isPubliclyVisible(2L)).thenReturn(true);
         assertSame(value, service.getPublicAttachment(1L));
         when(activities.isPubliclyVisible(2L)).thenReturn(false);
-        assertThrows(BusinessException.class, () -> service.getPublicAttachment(1L));
+        assertThrows(ContractProblemException.class, () -> service.getPublicAttachment(1L));
         verifyNoInteractions(events);
     }
 }

@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.third.wx.notice;
 
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.third.wx.dto.MiniSubscribeMessageResponse;
 import cn.jualn.miniapp.third.wx.dto.MpSubscribeMessageResponse;
 import java.util.Set;
@@ -18,10 +18,10 @@ public record WxNoticeSendResult(Outcome outcome, String providerCode, String me
     public static WxNoticeSendResult mini(MiniSubscribeMessageResponse response) {
         return response == null ? unknown() : classify(response.getErrcode(), null, MINI_RETRYABLE);
     }
-    public static WxNoticeSendResult officialFailure(ExternalServiceException failure) {
+    public static WxNoticeSendResult officialFailure(ContractProblemException failure) {
         return rejected(failure.getProviderCode(), OFFICIAL_RETRYABLE);
     }
-    public static WxNoticeSendResult miniFailure(ExternalServiceException failure) {
+    public static WxNoticeSendResult miniFailure(ContractProblemException failure) {
         return rejected(failure.getProviderCode(), MINI_RETRYABLE);
     }
     public static WxNoticeSendResult unknown() { return new WxNoticeSendResult(Outcome.UNKNOWN, null, null); }

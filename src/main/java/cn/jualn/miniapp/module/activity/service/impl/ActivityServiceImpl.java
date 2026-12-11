@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.activity.service.impl;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.bo.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,7 +16,7 @@ public class ActivityServiceImpl implements ActivityService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createActivity(ActivityCreateBO command) {
-        throw new BusinessException(ResultCode.INVALID_OPERATION, "活动由运维管理，请使用管理端接口");
+        throw ContractProblemException.conflict("conflict", "活动由运维管理，请使用管理端接口");
     }
 
     /**
@@ -26,7 +25,7 @@ public class ActivityServiceImpl implements ActivityService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateActivity(ActivityUpdateBO command) {
-        throw new BusinessException(ResultCode.INVALID_OPERATION, "活动由运维管理，请使用管理端接口");
+        throw ContractProblemException.conflict("conflict", "活动由运维管理，请使用管理端接口");
     }
 
     /**
@@ -35,6 +34,6 @@ public class ActivityServiceImpl implements ActivityService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void removeActivity(Long id) {
-        throw new BusinessException(ResultCode.INVALID_OPERATION, "活动由运维管理，请使用管理端接口");
+        throw ContractProblemException.conflict("conflict", "活动由运维管理，请使用管理端接口");
     }
 }

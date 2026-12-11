@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.activity.converter;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.enums.ActivityCategory;
 import cn.jualn.miniapp.module.activity.bo.ActivityDetailBO;
 import cn.jualn.miniapp.module.activity.bo.AdminActivityDetailBO;
@@ -35,7 +35,7 @@ class AdminActivityConverterTest {
         request.setParticipantMode(null);
         assertNull(converter.toSaveBO(request, null, 9L).getParticipantMode());
         request.setParticipantMode("UNKNOWN");
-        assertThrows(BusinessException.class, () -> converter.toSaveBO(request, null, 9L));
+        assertThrows(ContractProblemException.class, () -> converter.toSaveBO(request, null, 9L));
         var publicConverter = new ActivityResourceConverter(new ObjectMapper());
         for (int mode : new int[]{0, 3, 9}) {
             var value = ActivityDetailBO.builder().id(7L).category(ActivityCategory.OTHER)
@@ -68,7 +68,7 @@ class AdminActivityConverterTest {
     void coverMustReferenceDraftAttachments() {
         var request = validRequest();
         request.setCoverAttachmentId("31");
-        assertThrows(BusinessException.class, () -> converter.toSaveBO(request, null, 9L));
+        assertThrows(ContractProblemException.class, () -> converter.toSaveBO(request, null, 9L));
     }
 
     @Test
@@ -81,7 +81,7 @@ class AdminActivityConverterTest {
         action.setDescription("查看官网");
         action.setDisplayOrder(0);
         request.setActions(List.of(action));
-        assertThrows(BusinessException.class, () -> converter.toSaveBO(request, null, 9L));
+        assertThrows(ContractProblemException.class, () -> converter.toSaveBO(request, null, 9L));
     }
 
     @Test

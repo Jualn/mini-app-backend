@@ -5,8 +5,7 @@ import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.audit.bo.AuditReserveBO;
 import cn.jualn.miniapp.module.audit.bo.AuditReserveResultBO;
@@ -56,7 +55,7 @@ public class PostServiceImpl implements PostService {
     @Transactional(rollbackFor = Exception.class)
     public PostListBO createPost(PostCreateBO command) {
         if (command == null) {
-            throw new BusinessException(ResultCode.POST_PARAM_INVALID, "请求参数不能为空");
+            throw ContractProblemException.badRequest("请求参数不能为空");
         }
 
         Long userId = requireUserId();
@@ -147,9 +146,9 @@ public class PostServiceImpl implements PostService {
         if(growth.link(postId)!=null)growth.guard(operatorId);
         Long postAuthorId = postMapper.selectUserIdById(postId);
         if (postAuthorId == null) {
-            throw new BusinessException(ResultCode.POST_NOT_FOUND, "帖子不存在");
+            throw ContractProblemException.notFound("帖子不存在");
         }
-        if (!Objects.equals(operatorId,postAuthorId)) throw new BusinessException(ResultCode.POST_NOT_FOUND);
+        if (!Objects.equals(operatorId,postAuthorId)) throw ContractProblemException.notFound("帖子不存在");
         var locked=postMapper.lockPost(postId);
         if(growth.link(postId)!=null)growth.original(locked,operatorId,false);
 
@@ -194,7 +193,7 @@ public class PostServiceImpl implements PostService {
     private Long requireUserId() {
         Long userId = UserContext.getUserId();
         if (userId == null) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED);
+            throw ContractProblemException.unauthorized("未登录或Token已过期");
         }
         return userId;
     }
@@ -204,7 +203,7 @@ public class PostServiceImpl implements PostService {
             return;
         }
 
-        throw new BusinessException(ResultCode.FORBIDDEN);
+        throw ContractProblemException.forbidden("无权限访问");
     }
 
     private String buildPostDetailCacheKey(Long postId) {

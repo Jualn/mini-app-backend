@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.points;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.config.JacksonConfig;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;

@@ -140,7 +140,7 @@ class LearningTaskDatabaseTest {
         wireJson.addMixIn(org.springframework.http.ProblemDetail.class,org.springframework.http.converter.json.ProblemDetailJacksonMixin.class);
         var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new cn.jualn.miniapp.module.learningtask.controller.LearningTaskController(files,ids),
             new cn.jualn.miniapp.module.learningtask.controller.LearningTaskSubmissionController(service,provider,queries,org.mockito.Mockito.mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskSubmissionQueries.class),ids,converter))
-            .setControllerAdvice(new cn.jualn.miniapp.module.learningtask.controller.LearningTaskProblemAdvice(errors),errors).setMessageConverters(new org.springframework.http.converter.json.MappingJackson2HttpMessageConverter(wireJson)).build();
+            .setControllerAdvice(new cn.jualn.miniapp.module.learningtask.controller.LearningTaskProblemAdvice(),errors).setMessageConverters(new org.springframework.http.converter.json.MappingJackson2HttpMessageConverter(wireJson)).build();
         java.util.function.Function<Result,Long> video=result->{
             Runnable owner=()->service.mine(result.task().taskId(),result.assignment().assignmentId());
             var upload=media.upload(42,result.assignment().assignmentId(),List.of(new cn.jualn.miniapp.module.media.bo.PointMaterialBO.Declaration("成果.mp4","VIDEO","video/mp4",100)),key(),owner,owner);

@@ -42,7 +42,9 @@ public class OfficialContentSafetyCheckService implements OfficialContentSafetyC
                 if(!"pass".equals(result)) throw OfficialContentSafetyChecks.unavailable();
                 offset=end;
             }
-        } catch(ExternalServiceException | WebClientException | BusinessException failure) {
+        } catch (ContractProblemException | WebClientException failure) {
+            if (failure instanceof ContractProblemException problem
+                    && "/problems/content-rejected".equals(problem.getType())) throw problem;
             var problem=OfficialContentSafetyChecks.unavailable(); problem.initCause(failure); throw problem;
         }
     }

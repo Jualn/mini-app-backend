@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.wx.assembler;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
 import cn.jualn.miniapp.module.notify.payload.data.NoticeKeys;
 import org.springframework.stereotype.Component;
@@ -51,8 +50,7 @@ public class WxNoticePayloadAssembler {
 
     private void putNoConflict(Map<String, Object> data, String key, Object value) {
         if (data.containsKey(key) && !Objects.equals(data.get(key), value)) {
-            throw new BusinessException(
-                    ResultCode.WX_NOTICE_PAYLOAD_INVALID,
+            throw ContractProblemException.badRequest(
                     "微信通知字段重复冲突：" + key
             );
         }

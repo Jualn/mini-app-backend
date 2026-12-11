@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.publicevent.service.impl;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
@@ -80,7 +81,7 @@ class PublicEventSubscriptionServiceImplTest {
     void absentRelationshipDoesNotExposeAnUnavailableSubject() {
         UserContext.setUserId(7L);
         var service = new PublicEventSubscriptionServiceImpl(examInfoMapper, examSubscriptionMapper, redisService);
-        org.junit.jupiter.api.Assertions.assertThrows(cn.jualn.miniapp.common.exception.BusinessException.class,
+        org.junit.jupiter.api.Assertions.assertThrows(ContractProblemException.class,
                 () -> service.getSubscriptionState(10L));
         verify(examInfoMapper).selectByIdNotDeleted(10L);
         org.mockito.Mockito.verifyNoInteractions(redisService);

@@ -46,7 +46,7 @@ public class ContentSafetyReviewService {
     private <T> T decode(String value,Class<T> type) {
         try {return json.readValue(value,type);} catch(com.fasterxml.jackson.core.JsonProcessingException e) {throw unavailable();}
     }
-    private ContractProblemException unavailable() {return new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE,"/problems/service-unavailable","Content safety evidence unavailable");}
+    private ContractProblemException unavailable() {return ContractProblemException.serviceUnavailable("Content safety evidence unavailable");}
 
     @Transactional(propagation=Propagation.MANDATORY)
     public void reserve(AuditReserveBO input,AuditReserveResultBO result) {

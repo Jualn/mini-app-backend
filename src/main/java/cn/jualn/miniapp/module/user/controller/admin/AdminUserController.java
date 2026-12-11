@@ -4,7 +4,8 @@ import cn.jualn.miniapp.module.user.service.UserAccountService;
 import cn.jualn.miniapp.common.web.AdminNamesVO;
 import cn.jualn.miniapp.common.web.AdminQuery;
 
-import cn.jualn.miniapp.common.result.Result;
+import cn.jualn.miniapp.common.web.HttpResponses;
+import org.springframework.http.ResponseEntity;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.user.converter.AdminUserConverter;
@@ -45,48 +46,48 @@ public class AdminUserController {
     }
 
     @GetMapping
-    public Result<AdminUserPageVO> pageUsers(@Valid AdminUserPageQuery query, jakarta.servlet.http.HttpServletRequest request) {
+    public ResponseEntity<AdminUserPageVO> pageUsers(@Valid AdminUserPageQuery query, jakarta.servlet.http.HttpServletRequest request) {
         if (request.getParameterMap().containsKey("role")) throw cn.jualn.miniapp.common.exception.ContractProblemException.validation(new cn.jualn.miniapp.common.exception.ContractProblemException.Violation("query","role","RETIRED","Use managementKind or dutyCode"));
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.USER_READ);
-        return Result.ok(adminUserConverter.toPageVO(
+        return HttpResponses.noStore(adminUserConverter.toPageVO(
                 userService.pageAdminUsers(adminUserConverter.toQueryBO(query))));
     }
 
     @GetMapping("/{id}")
-    public Result<AdminUserDetailVO> getUser(
+    public ResponseEntity<AdminUserDetailVO> getUser(
             @PathVariable @Positive(message = "用户ID必须大于0") Long id) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.USER_READ);
-        return Result.ok(adminUserConverter.toDetailVO(userService.getAdminUserDetail(id)));
+        return HttpResponses.noStore(adminUserConverter.toDetailVO(userService.getAdminUserDetail(id)));
     }
 
     @PostMapping("/{id}/mute")
-    public Result<Void> muteUser(
+    public ResponseEntity<Void> muteUser(
             @PathVariable @Positive(message = "用户ID必须大于0") Long id,
             @Valid @RequestBody AdminUserRestrictionRequest request) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.USER_MANAGE);
         userAccounts.muteUser(adminUserConverter.toRestrictionBO(
                 AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), id, request));
-        return Result.ok(null);
+        return HttpResponses.noContent();
     }
 
     @PostMapping("/{id}/ban")
-    public Result<Void> banUser(
+    public ResponseEntity<Void> banUser(
             @PathVariable @Positive(message = "用户ID必须大于0") Long id,
             @Valid @RequestBody AdminUserRestrictionRequest request) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.USER_MANAGE);
         userAccounts.banUser(adminUserConverter.toRestrictionBO(
                 AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), id, request));
-        return Result.ok(null);
+        return HttpResponses.noContent();
     }
 
     @PostMapping("/{id}/restore")
-    public Result<Void> restoreUser(
+    public ResponseEntity<Void> restoreUser(
             @PathVariable @Positive(message = "用户ID必须大于0") Long id,
             @Valid @RequestBody AdminUserRestrictionRequest request) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.USER_MANAGE);
         userAccounts.restoreUser(adminUserConverter.toRestrictionBO(
                 AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), id, request));
-        return Result.ok(null);
+        return HttpResponses.noContent();
     }
 
 }

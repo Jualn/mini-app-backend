@@ -75,7 +75,7 @@ public class PointAcceptanceSettingsService {
         boolean delegated = duties.effective(actor, "POINTS_ACCEPTANCE_MANAGE", at).stream()
                 .map(s -> duties.decode(s.selection(), Selection.class).target())
                 .anyMatch(t -> "PLATFORM".equals(t.type()));
-        if (!owner && !delegated) throw new ContractProblemException(HttpStatus.FORBIDDEN, "/problems/forbidden", "Acceptance management duty required");
+        if (!owner && !delegated) throw ContractProblemException.forbidden("Acceptance management duty required");
     }
     public Page list(long actor, int page, int size) {
         paging(page, size);var at = open(actor, false);

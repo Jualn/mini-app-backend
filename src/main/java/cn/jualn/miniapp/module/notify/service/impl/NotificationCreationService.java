@@ -6,8 +6,7 @@ import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.notify.entity.Notification;
@@ -226,7 +225,7 @@ public class NotificationCreationService implements cn.jualn.miniapp.module.noti
         try {
             return objectMapper.writeValueAsString(content);
         } catch (JsonProcessingException invalidSnapshot) {
-            throw new BusinessException(ResultCode.WX_NOTICE_PAYLOAD_INVALID, "通知冻结内容无法序列化");
+            throw ContractProblemException.badRequest("通知冻结内容无法序列化");
         }
     }
 

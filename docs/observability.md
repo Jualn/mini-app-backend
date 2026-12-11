@@ -108,7 +108,7 @@ RequestLogFilter 始终校验并回传 traceId，安装在业务 Filter 之前�
 
 `retryability=retryable|permanent|unknown` 是独立维度，由操作幂等性、错误语义和 owner 决定，不能仅从异常类或 category 猜测。具体 `ACTIVITY_FULL` 等业务码通常映射 `conflict`，不得把所有业务码都变成 metric tag。
 
-外部服务 HTTP 异常日志保留 `code`（项目 ResultCode）与 `providerCode`（供应商错误码）两个独立字段。`providerCode` 只允许 1–64 个 ASCII 字母、数字、下划线、点或连字符；缺失或不安全时记为 `unknown`，不输出远端 message、响应体或凭据，也不将原始供应商错误码用作 metric tag。
+HTTP 边界记录外部服务失败时，`code` 为 HTTP 状态，`providerCode` 为供应商错误码。`providerCode` 只允许 1–64 个 ASCII 字母、数字、下划线、点或连字符，缺失或不安全时记为 `unknown`。远端错误消息、响应体和凭据不进入这条日志，供应商错误码不可作为 metric tag。
 
 ## 6. Metrics implementation
 

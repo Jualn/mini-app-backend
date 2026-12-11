@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.module.person.service.support;
 
 
+import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Propagation;
 import cn.jualn.miniapp.module.person.bo.QualificationBO.Resource;
 import cn.jualn.miniapp.module.person.entity.PersonRows;

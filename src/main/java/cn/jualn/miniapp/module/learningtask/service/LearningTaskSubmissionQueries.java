@@ -27,7 +27,7 @@ public class LearningTaskSubmissionQueries {
         return new LearningTaskSliceVO.SubmissionPage(items,page,size,mapper.submissionHistoryCount(assignment));
     }
     public LearningTaskSliceVO.ReviewPage queue(int page,int size,boolean actionable,Long task,String status) {
-        providers.authorize(LearningTaskBO.Action.REVIEW_READ,task,null);
+        providers.authorize(LearningTaskBO.Action.REVIEW_QUEUE,task,null);
         var scope=providers.reviewableTasks();
         var items=mapper.reviewQueue(scope,actionable,task,status,((long)page-1)*size,size).stream()
                 .map(tasks::adminSubmission)

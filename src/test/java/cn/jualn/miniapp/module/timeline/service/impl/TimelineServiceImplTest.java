@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.timeline.service.impl;
 
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
@@ -56,14 +56,14 @@ class TimelineServiceImplTest {
         TimelineServiceImpl service = new TimelineServiceImpl(timelineMapper, timelineConverter, targetValidator);
         TimelineUpdateBO updateBO = TimelineUpdateBO.builder().id(1L).label("x").build();
 
-        assertThrows(BusinessException.class, () -> service.updateTimeline(updateBO));
+        assertThrows(ContractProblemException.class, () -> service.updateTimeline(updateBO));
     }
 
     @Test
     void deleteTimeline_shouldRequireOwningAggregate() {
         TimelineServiceImpl service = new TimelineServiceImpl(timelineMapper, timelineConverter, targetValidator);
 
-        assertThrows(BusinessException.class, () -> service.deleteTimeline(1L));
+        assertThrows(ContractProblemException.class, () -> service.deleteTimeline(1L));
     }
 
     @Test

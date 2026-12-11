@@ -1,12 +1,12 @@
 package cn.jualn.miniapp.module.report.service.impl;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import cn.jualn.miniapp.module.content.service.ReportTargetAuthorization;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.pagination.AdminIdCursorCodec;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.content.bo.AdminContentActionBO;
 import cn.jualn.miniapp.module.content.bo.AdminContentDetailBO;
 import cn.jualn.miniapp.module.content.enums.AdminContentAction;
@@ -101,7 +101,7 @@ public class AdminReportCaseServiceImpl implements AdminReportCaseService {
 
         AdminReportCaseRow row = reportMapper.selectAdminCase(targetType, targetId);
         if (row == null) {
-            throw new BusinessException(ResultCode.REPORT_NOT_FOUND, "举报案件不存在");
+            throw ContractProblemException.notFound("举报案件不存在");
         }
         AdminContentType contentType = AdminContentType.fromCode(targetType);
         AdminContentDetailBO content = adminContentService.getContentDetailForReport(contentType, targetId);
@@ -135,24 +135,24 @@ public class AdminReportCaseServiceImpl implements AdminReportCaseService {
     @Override
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void resolveCase(AdminReportCaseDecisionBO command) {
-        if(command==null || command.getOperatorId()==null) throw new BusinessException(ResultCode.INVALID_OPERATION);
+        if(command==null || command.getOperatorId()==null) throw ContractProblemException.conflict("conflict","操作不合法");
         if(!growth.require(command.getTargetType(),command.getTargetId(),command.getOperatorId(),"REPORT_HANDLE","report:read","report:handle"))authorization.require(command.getOperatorId(), "REPORT","report:handle");
 
         if (command == null || command.getOperatorId() == null || command.getTargetId() == null
                 || command.getDecision() == null) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "举报案件结案参数不完整");
+            throw ContractProblemException.conflict("conflict", "举报案件结案参数不完整");
         }
         AdminContentType contentType = AdminContentType.fromCode(command.getTargetType());
         if (contentType == null) {
-            throw new BusinessException(ResultCode.INVALID_TARGET_TYPE, "仅支持帖子和评论举报案件");
+            throw ContractProblemException.badRequest("仅支持帖子和评论举报案件");
         }
         if (command.getDecision() != ReportStatus.VIOLATION_HANDLED
                 && command.getDecision() != ReportStatus.NORMAL_HANDLED) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "举报案件结论不合法");
+            throw ContractProblemException.conflict("conflict", "举报案件结论不合法");
         }
         String remark = trimToNull(command.getRemark());
         if (remark == null || remark.length() < 4 || remark.length() > 500) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "结案备注长度必须在4到500个字符之间");
+            throw ContractProblemException.conflict("conflict", "结案备注长度必须在4到500个字符之间");
         }
 
         adminContentService.lockReportTarget(contentType,command.getTargetId());
@@ -161,15 +161,15 @@ public class AdminReportCaseServiceImpl implements AdminReportCaseService {
                 targetTypeCode, command.getTargetId());
         if (!pendingIds.isEmpty()) managementAudit.confirmed(command.getOperatorId(),"resolveAdminReportCase","REPORT_CASE",command.getTargetType()+":"+command.getTargetId());
         if (pendingIds.isEmpty()) {
-            throw new BusinessException(ResultCode.REPORT_ALREADY_HANDLED, "举报案件已结案");
+            throw ContractProblemException.conflict("conflict", "举报案件已结案");
         }
 
-        if(command.getContentAction()!=null && !java.util.Set.of("NONE","TAKE_DOWN").contains(command.getContentAction())) throw new BusinessException(ResultCode.INVALID_OPERATION);
-        if("TAKE_DOWN".equals(command.getContentAction()) && command.getDecision()!=ReportStatus.VIOLATION_HANDLED) throw new BusinessException(ResultCode.INVALID_OPERATION);
+        if(command.getContentAction()!=null && !java.util.Set.of("NONE","TAKE_DOWN").contains(command.getContentAction())) throw ContractProblemException.conflict("conflict","操作不合法");
+        if("TAKE_DOWN".equals(command.getContentAction()) && command.getDecision()!=ReportStatus.VIOLATION_HANDLED) throw ContractProblemException.conflict("conflict","操作不合法");
         String actualAction="NONE";
         AdminContentDetailBO content=null;
         try {content=adminContentService.getContentDetailForReport(contentType,command.getTargetId());}
-        catch(BusinessException failure) {if(failure.getResultCode()!=ResultCode.TARGET_NOT_FOUND && failure.getResultCode()!=ResultCode.POST_NOT_FOUND && failure.getResultCode()!=ResultCode.COMMENT_NOT_FOUND)throw failure;}
+        catch (ContractProblemException failure) {if(failure.getStatus()!=HttpStatus.NOT_FOUND && failure.getStatus()!=HttpStatus.NOT_FOUND && failure.getStatus()!=HttpStatus.NOT_FOUND)throw failure;}
         boolean unavailable=content==null || "removed".equals(content.getStatus());
         boolean reportDisposal=reportTargets.mayDispose(command.getTargetType(),command.getTargetId(),command.getOperatorId());
         if("TAKE_DOWN".equals(command.getContentAction()) && !reportDisposal) adminContentService.authorizeDisposal(contentType,command.getTargetId(),command.getOperatorId());
@@ -198,7 +198,7 @@ public class AdminReportCaseServiceImpl implements AdminReportCaseService {
                 remark,
                 handledAt);
         if (updated != pendingIds.size()) {
-            throw new BusinessException(ResultCode.DATA_CONFLICT, "举报案件状态已变化，请刷新后重试");
+            throw ContractProblemException.conflict("conflict", "举报案件状态已变化，请刷新后重试");
         }
         String outcome=unavailable?"TARGET_UNAVAILABLE":command.getDecision()==ReportStatus.NORMAL_HANDLED?"NOT_UPHELD":"TAKE_DOWN".equals(actualAction)?"UPHELD_HIDDEN":"UPHELD_RETAINED";
         facts.accept(command.getTargetType(),command.getTargetId(),pendingIds,command.getDecision()==ReportStatus.VIOLATION_HANDLED?"violation":"normal",actualAction,outcome,command.getOperatorId(),remark,handledAt);

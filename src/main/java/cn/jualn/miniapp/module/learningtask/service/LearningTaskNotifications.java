@@ -16,7 +16,7 @@ import cn.jualn.miniapp.module.notify.bo.NotificationCenterBO;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
 import cn.jualn.miniapp.module.notify.service.NotifyService;
 import cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -112,7 +112,7 @@ public class LearningTaskNotifications {
                 || now.isBefore(deadline.minusHours(24))
                 || "FIRST_DEADLINE_REMINDER".equals(candidate.kind()) && firstRevision(task, assignment)!=candidate.revision()) { return; }
         try { recipients.requireEligible(List.of(candidate.userId())); }
-        catch(BusinessException ineligible) { return; }
+        catch (ContractProblemException ineligible) { return; }
         if(context!=null) { context.requireOwnership(); }
         accept(List.of(new Notice(key(candidate),candidate.kind(),task.getId(),assignment.getId(),candidate.userId(),
                 candidate.title(),null,assignment.effectiveFirstDeadline(task.getFirstDeadline()),assignment.getSupplementDeadline(),candidate.subject(),candidate.bindingId())));

@@ -18,13 +18,13 @@ public class RbacController {
     private final AdminTokenService tokens;
     private final RbacQueryService queries;
     private final RbacHttpConverter converter;
-    @io.swagger.v3.oas.annotations.Operation(operationId="listAuthorizationPermissions")
+
     @GetMapping("/permissions") public ResponseEntity<PermissionCatalog> permissions() {return ok(converter.permissions(queries.catalog(actor())));}
-    @io.swagger.v3.oas.annotations.Operation(operationId="listAuthorizationRoles")
+
     @GetMapping("/roles") public ResponseEntity<RoleCatalog> roles() {return ok(converter.roles(queries.catalog(actor())));}
-    @io.swagger.v3.oas.annotations.Operation(operationId="getAuthorizationRole")
+
     @GetMapping("/roles/{roleCode}") public ResponseEntity<Role> role(@PathVariable String roleCode) {return ok(converter.role(queries.role(actor(),roleCode)));}
-    @io.swagger.v3.oas.annotations.Operation(operationId="listUserRoleAssignments")
+
     @GetMapping("/users/{userId}/role-assignments")
     public ResponseEntity<AssignmentPage> assignments(@PathVariable String userId,
             @RequestParam(required=false) String status,@RequestParam(required=false) String roleCode,
@@ -34,15 +34,15 @@ public class RbacController {
         query(request,Set.of("status","roleCode","namespace","pageSize","cursor"));
         return ok(converter.assignments(queries.assignments(actor,target,new RbacQueryService.AssignmentQuery(status,roleCode,namespace,pageSize),cursor)));
     }
-    @io.swagger.v3.oas.annotations.Operation(operationId="getUserRoleAssignment")
+
     @GetMapping("/users/{userId}/role-assignments/{assignmentId}")
     public ResponseEntity<AssignmentDetail> assignment(@PathVariable String userId,@PathVariable String assignmentId) {
         long actor=actor();long target=queries.resolveUser(actor,userId,"authorization:read");
         return ok(converter.detail(queries.assignment(actor,target,assignmentId)));
     }
-    @io.swagger.v3.oas.annotations.Operation(operationId="getMyAdminCapabilities")
+
     @GetMapping("/me/capabilities") public ResponseEntity<Capabilities> capabilities() {return ok(converter.capabilities(queries.capabilities(actor())));}
-    @io.swagger.v3.oas.annotations.Operation(operationId="listAuthorizationChanges")
+
     @GetMapping("/changes")
     public ResponseEntity<AuditPage> changes(@RequestParam(required=false) String actorUserId,@RequestParam(required=false) String targetUserId,
             @RequestParam(required=false) String assignmentId,@RequestParam(required=false) String action,

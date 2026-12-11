@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.module.audit.controller.admin;
 
-import cn.jualn.miniapp.common.result.Result;
+import cn.jualn.miniapp.common.web.HttpResponses;
+import org.springframework.http.ResponseEntity;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.audit.converter.AdminReviewConverter;
@@ -25,21 +26,21 @@ public class AdminReviewController {
     private final AdminReviewConverter adminReviewConverter;
 
     @GetMapping
-    public Result<AdminReviewPageVO> pageReviews(@Valid AdminReviewPageQuery query) {
+    public ResponseEntity<AdminReviewPageVO> pageReviews(@Valid AdminReviewPageQuery query) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.REVIEW_READ);
-        return Result.ok(adminReviewConverter.toPageVO(
+        return HttpResponses.noStore(adminReviewConverter.toPageVO(
                 adminReviewService.pageReviews(adminReviewConverter.toQueryBO(query))));
     }
 
     @GetMapping("/{taskId}")
-    public Result<AdminReviewDetailVO> getReviewDetail(
+    public ResponseEntity<AdminReviewDetailVO> getReviewDetail(
             @PathVariable @Positive(message = "审核任务ID必须大于0") Long taskId) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.REVIEW_READ);
-        return Result.ok(adminReviewConverter.toDetailVO(adminReviewService.getReviewDetail(taskId)));
+        return HttpResponses.noStore(adminReviewConverter.toDetailVO(adminReviewService.getReviewDetail(taskId)));
     }
 
     @PostMapping("/{taskId}/decisions")
-    public Result<Void> decide(
+    public ResponseEntity<Void> decide(
             @PathVariable @Positive(message = "审核任务ID必须大于0") Long taskId,
             @RequestHeader("Idempotency-Key")
             @Pattern(regexp = "[A-Za-z0-9_-]{16,64}", message = "幂等键格式不合法") String idempotencyKey,
@@ -47,6 +48,6 @@ public class AdminReviewController {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.REVIEW_DECIDE);
         adminReviewService.decide(adminReviewConverter.toDecisionBO(
                 taskId, AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), idempotencyKey, request));
-        return Result.ok(null);
+        return HttpResponses.noContent();
     }
 }

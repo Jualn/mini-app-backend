@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.common.pagination;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -27,19 +27,21 @@ class AdminIdCursorCodecTest {
     void shouldRejectCursorFromDifferentSort() {
         String cursor = AdminIdCursorCodec.encode("latest", 123L);
 
-        BusinessException exception = assertThrows(
-                BusinessException.class,
+        ContractProblemException exception = assertThrows(
+                ContractProblemException.class,
                 () -> AdminIdCursorCodec.decode(cursor, "soonest"));
 
-        assertEquals(ResultCode.BAD_REQUEST.getCode(), exception.getCode());
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
+        assertEquals("/problems/validation-error", exception.getType());
     }
 
     @Test
     void shouldRejectMalformedCursor() {
-        BusinessException exception = assertThrows(
-                BusinessException.class,
+        ContractProblemException exception = assertThrows(
+                ContractProblemException.class,
                 () -> AdminIdCursorCodec.decode("not-a-cursor", "latest"));
 
-        assertEquals(ResultCode.BAD_REQUEST.getCode(), exception.getCode());
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
+        assertEquals("/problems/validation-error", exception.getType());
     }
 }

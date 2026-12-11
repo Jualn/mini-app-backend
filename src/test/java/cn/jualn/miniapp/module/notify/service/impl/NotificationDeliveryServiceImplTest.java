@@ -1,4 +1,6 @@
 package cn.jualn.miniapp.module.notify.service.impl;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.module.notify.channel.DeliverySkippedException;
 import cn.jualn.miniapp.module.notify.channel.NotificationChannelAdapter;
 import cn.jualn.miniapp.module.notify.channel.NotificationChannels;
 import cn.jualn.miniapp.module.notify.channel.NotificationSendResult;
@@ -58,4 +60,22 @@ class NotificationDeliveryServiceImplTest {
     @Test void businessEligibilityLostImmediatelyBeforeClaimDoesNotSend(){when(eligibility.isEligible(any(),any())).thenReturn(true,false);result(NotificationSendResult.Outcome.ACCEPTED);service.execute(41L);verify(deliveries).markTerminal(eq(41L),eq("SKIPPED"),eq("validation"),eq("business_ineligible"),any());verify(deliveries,never()).startProviderAttempt(anyLong(),any());}
     @Test void unavailableTemplateDoesNotCreateAnIntentOrJob(){service.planCanonicalDeliveries(Notification.builder().id(7L).type(19).build(),NotifyType.POST_COMMENTED,Set.of(NotificationChannel.WECHAT_MINI_PROGRAM));verify(deliveries,never()).insert(any(NotificationDelivery.class));verifyNoInteractions(jobs);}
     @Test void disabledProductSkipsBeforeReadingPayload(){when(adapter.isEnabled()).thenReturn(false);service.execute(41L);verify(deliveries).markTerminal(eq(41L),eq("SKIPPED"),eq("validation"),eq("channel_unavailable"),any());verify(notifications,never()).selectById(any());}
+
+    @Test void missingIdentityIsSkippedWithoutClaimingProviderAttempt() {
+        when(adapter.deliver(eq(2L), any(), eq("7"), any())).thenThrow(
+                new DeliverySkippedException(DeliverySkippedException.Reason.IDENTITY_REQUIRED));
+        service.execute(41L);
+        verify(deliveries).markTerminal(eq(41L), eq("SKIPPED"), eq("validation"), eq("identity_required"), any());
+        verify(deliveries, never()).startProviderAttempt(anyLong(), any());
+    }
+
+    @Test void failureFollowingClaimDoesNotScheduleAnAutomaticReplay() {
+        when(adapter.deliver(eq(2L), any(), eq("7"), any())).thenAnswer(call -> {
+            call.<Runnable>getArgument(3).run();
+            throw ContractProblemException.serviceUnavailable("Provider reply lost");
+        });
+        service.execute(41L);
+        verify(deliveries).markTerminal(eq(41L), eq("UNKNOWN"), eq("remote"), isNull(), any());
+        verify(deliveries, never()).markRetryable(anyLong(), any(), any(), any());
+    }
 }

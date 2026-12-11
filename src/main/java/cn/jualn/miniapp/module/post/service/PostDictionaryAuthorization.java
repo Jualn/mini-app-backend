@@ -1,8 +1,7 @@
 package cn.jualn.miniapp.module.post.service;
 
 import cn.jualn.miniapp.common.security.AdminStpUtil;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import lombok.RequiredArgsConstructor;
@@ -20,7 +19,7 @@ public class PostDictionaryAuthorization {
     public void write(long actor) {
         authorization.require(actor, "POST", "post-dictionary:manage");
         if (AdminStpUtil.STP_LOGIC.getLoginIdAsLong() != actor) {
-            throw new BusinessException(ResultCode.FORBIDDEN);
+            throw ContractProblemException.forbidden("无权限访问");
         }
     }
 }

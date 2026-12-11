@@ -51,5 +51,5 @@ public class MediaContentService {
         if(!allowed)throw missing();return project(file);
     }
     private cn.jualn.miniapp.module.media.bo.MediaContentBO project(MediaUploadRecord file){return new cn.jualn.miniapp.module.media.bo.MediaContentBO(file.getObjectKey(),file.getDeclaredContentType(),file.getDeclaredSizeBytes());}
-    public static ContractProblemException missing(){return new ContractProblemException(HttpStatus.NOT_FOUND,"/problems/media-not-found","Media unavailable");}
+    public static ContractProblemException missing(){return new ContractProblemException(HttpStatus.NOT_FOUND, "/problems/media-not-found", "Media unavailable");}
 }

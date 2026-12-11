@@ -1,8 +1,7 @@
 package cn.jualn.miniapp.module.activity.converter;
 
 import cn.jualn.miniapp.module.activity.enums.ActivityCategory;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.bo.AdminActivityDetailBO;
 import cn.jualn.miniapp.module.activity.bo.AdminActivityListBO;
 import cn.jualn.miniapp.module.activity.bo.AdminActivityPageBO;
@@ -271,7 +270,7 @@ public class AdminActivityConverter {
     private Long id(String value, String field) { if (value == null) return null; try { long id = Long.parseLong(value); if (id <= 0) throw new NumberFormatException(); return id; } catch (NumberFormatException e) { throw invalid(field + "不是有效标识"); } }
     private void unique(List<String> values, String field) { if (new HashSet<>(values).size() != values.size()) throw invalid(field + "必须唯一"); }
     private <T> List<T> safe(List<T> values) { return values == null ? List.of() : values; }
-    private BusinessException invalid(String message) { return new BusinessException(ResultCode.ACTIVITY_PARAM_INVALID, message); }
+    private ContractProblemException invalid(String message) { return ContractProblemException.badRequest(message); }
     private cn.jualn.miniapp.common.exception.ContractProblemException contractInvalid(
             String pointer, String code, String message) {
         return cn.jualn.miniapp.common.exception.ContractProblemException.validation(

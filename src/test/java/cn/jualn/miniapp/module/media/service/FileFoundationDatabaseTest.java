@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.media.service;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
 
@@ -110,7 +111,7 @@ class FileFoundationDatabaseTest {
  }
  @Test void existingReferencesCanBeMaintainedByAnotherManagerButCannotBeReusedElsewhere() {
   long id=register("owner").getId();link(id,101);cn.jualn.miniapp.security.AdminContextFixture.open(10);
-  assertDoesNotThrow(()->link(id,101));assertThrows(BusinessException.class,()->link(id,102));
+  assertDoesNotThrow(()->link(id,101));assertThrows(ContractProblemException.class,()->link(id,102));
   assertThrows(ContractProblemException.class,()->management.delete(10,id));
   media.replaceAttachmentLinks(TargetType.ACTIVITY,101L,List.of());assertEquals("FORMAL",queries.getAttachment(id).getRetention());
  }
@@ -120,7 +121,7 @@ class FileFoundationDatabaseTest {
   assertEquals("/problems/attachment-candidate-expired",assertThrows(ContractProblemException.class,()->link(value.getId(),101)).getType());
   assertEquals(2,lifecycle.cleanupExpiredBatch());assertEquals(0,count("event_attachment_link"));
   assertEquals(410,assertThrows(ContractProblemException.class,()->register("expire")).getStatus().value());
-  assertThrows(BusinessException.class,()->queries.getAttachment(value.getId()));
+  assertThrows(ContractProblemException.class,()->queries.getAttachment(value.getId()));
  }
  @Test void formalDeletionHonorsReferencesHistoryAndReplayTombstone() {
   var value=register("delete");assertEquals("/problems/attachment-not-formal",assertThrows(ContractProblemException.class,()->management.delete(9,value.getId())).getType());
@@ -129,13 +130,13 @@ class FileFoundationDatabaseTest {
   var history=context.getBean(cn.jualn.miniapp.module.audit.service.AttachmentHistoryReader.class);when(history.retained(value.getId(),value.getUrl())).thenReturn(true);
   assertEquals("/problems/attachment-retained",assertThrows(ContractProblemException.class,()->management.delete(9,value.getId())).getType());
   when(history.retained(value.getId(),value.getUrl())).thenReturn(false);management.delete(9,value.getId());
-  assertEquals(0,management.list(9,1,20).totalItems());assertThrows(BusinessException.class,()->queries.getAttachment(value.getId()));
-  assertThrows(BusinessException.class,()->link(value.getId(),102));
+  assertEquals(0,management.list(9,1,20).totalItems());assertThrows(ContractProblemException.class,()->queries.getAttachment(value.getId()));
+  assertThrows(ContractProblemException.class,()->link(value.getId(),102));
   assertEquals("/problems/attachment-deleted",assertThrows(ContractProblemException.class,()->register("delete")).getType());
  }
  @Test void ordinaryBindingsRequireInspectedServerSnapshotAndRollbackAtomically() throws Exception {
   String source="post/upload/9/photo.png";lifecycle.recordPending(9L,TargetType.POST,List.of(source),now().plusHours(1));
-  assertThrows(BusinessException.class,()->tx.executeWithoutResult(s->lifecycle.bindPending(9L,TargetType.POST,1L,List.of(source))));
+  assertThrows(ContractProblemException.class,()->tx.executeWithoutResult(s->lifecycle.bindPending(9L,TargetType.POST,1L,List.of(source))));
   doAnswer(i->{var image=new java.awt.image.BufferedImage(2,2,java.awt.image.BufferedImage.TYPE_INT_RGB);
    javax.imageio.ImageIO.write(image,"png",((java.nio.file.Path)i.getArgument(1)).toFile());return null;}).when(cos).downloadObject(anyString(),any(),anyLong());
   String snapshot=media.prepareOwnedImage(TargetType.POST,source);assertTrue(snapshot.startsWith("post/retained/"));
@@ -181,7 +182,7 @@ class FileFoundationDatabaseTest {
   var ready=new CountDownLatch(1);var release=new CountDownLatch(1);var pool=Executors.newFixedThreadPool(2);
   try {
    var deletion=pool.submit(()->tx.executeWithoutResult(s->{management.delete(9,value.getId());ready.countDown();try {assertTrue(release.await(10,TimeUnit.SECONDS));}catch(InterruptedException e){throw new IllegalStateException(e);}}));
-   assertTrue(ready.await(10,TimeUnit.SECONDS));var save=pool.submit(()->{cn.jualn.miniapp.security.AdminContextFixture.open(9);try {assertThrows(BusinessException.class,()->link(value.getId(),102));}finally {cn.jualn.miniapp.security.AdminContextFixture.close();}});
+   assertTrue(ready.await(10,TimeUnit.SECONDS));var save=pool.submit(()->{cn.jualn.miniapp.security.AdminContextFixture.open(9);try {assertThrows(ContractProblemException.class,()->link(value.getId(),102));}finally {cn.jualn.miniapp.security.AdminContextFixture.close();}});
    release.countDown();deletion.get(10,TimeUnit.SECONDS);save.get(10,TimeUnit.SECONDS);assertEquals(0,count("event_attachment_link"));
   } finally {release.countDown();pool.shutdownNow();assertTrue(pool.awaitTermination(10,TimeUnit.SECONDS));}
  }
@@ -206,7 +207,7 @@ class FileFoundationDatabaseTest {
  }
  @Test void lostOrdinaryCopyResponseIsTrackedAndCannotBind() {
   String source="post/upload/9/uncertain.png";lifecycle.recordPending(9L,TargetType.POST,List.of(source),now().plusHours(1));
-  doThrow(new ExternalServiceException(cn.jualn.miniapp.common.result.ResultCode.EXTERNAL_SERVICE_ERROR,"cos","unknown copy")).when(cos).copyObject(eq(source),anyString());
+  doThrow(ContractProblemException.dependencyUnavailable("/problems/external-service-error", "cos", "Unknown copy outcome")).when(cos).copyObject(eq(source),anyString());
   assertEquals(503,assertThrows(ContractProblemException.class,()->media.prepareOwnedImage(TargetType.POST,source)).getStatus().value());
   assertEquals(3,count("media_upload_record"));assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM media_upload_record WHERE status=1",Integer.class));
  }

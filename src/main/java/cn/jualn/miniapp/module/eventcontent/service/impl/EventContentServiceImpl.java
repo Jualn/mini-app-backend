@@ -2,8 +2,7 @@ package cn.jualn.miniapp.module.eventcontent.service.impl;
 
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.media.enums.MediaType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.eventcontent.bo.*;
 import cn.jualn.miniapp.module.eventcontent.entity.*;
 import cn.jualn.miniapp.module.eventcontent.mapper.*;
@@ -159,5 +158,5 @@ public class EventContentServiceImpl implements EventContentService {
         if ((required && !StringUtils.hasText(value)) || (value != null && value.codePointCount(0, value.length()) > max))
             throw invalid("内容为空或超过长度限制");
     }
-    private BusinessException invalid(String message) { return new BusinessException(ResultCode.INVALID_OPERATION, message); }
+    private ContractProblemException invalid(String message) { return ContractProblemException.conflict("conflict", message); }
 }

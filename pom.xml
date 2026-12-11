@@ -36,8 +36,6 @@
         <commons-codec.version>1.17.1</commons-codec.version>
         <cos-api.version>5.6.3</cos-api.version>
         <sts-api.version>3.1.1</sts-api.version>
-        <knife4j.version>4.4.0</knife4j.version>
-        <springdoc.version>2.8.16</springdoc.version>
         <pdfbox.version>3.0.2</pdfbox.version>
         <poi-ooxml>5.2.3</poi-ooxml>
         <poi-scratchpad>5.2.3</poi-scratchpad>
@@ -120,20 +118,6 @@
             <groupId>org.apache.poi</groupId>
             <artifactId>poi-scratchpad</artifactId>
             <version>${poi-scratchpad}</version>
-        </dependency>
-
-        <!-- Doc api文档相关依赖 -->
-        <dependency>
-            <groupId>org.springdoc</groupId>
-            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-            <version>${springdoc.version}</version>
-        </dependency>
-
-        <!-- Knife4j, 对 Swagger UI 的增强版的接口文档 -->
-        <dependency>
-            <groupId>com.github.xiaoymin</groupId>
-            <artifactId>knife4j-openapi3-jakarta-spring-boot-starter</artifactId>
-            <version>${knife4j.version}</version>
         </dependency>
 
         <!-- 腾讯云 cos对象操作, 日志与 spring-jcl 冲突，以及生成临时凭证共前端使用 -->

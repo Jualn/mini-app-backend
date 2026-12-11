@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.publicevent.service;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.publicevent.bo.PublicEventPageBO;
 import java.nio.charset.StandardCharsets;

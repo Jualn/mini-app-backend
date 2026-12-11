@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.auth.controller;
 
-import cn.jualn.miniapp.common.result.Result;
+import cn.jualn.miniapp.common.web.LegacySuccess;
 import cn.jualn.miniapp.module.auth.service.AuthService;
 import cn.jualn.miniapp.module.auth.service.LoginAttemptLimiter;
 import cn.jualn.miniapp.module.auth.service.MobileWebInvitations;
@@ -34,7 +34,7 @@ public class MobileWebAuthController {
                        @NotBlank @Pattern(regexp = "[A-Za-z0-9_-]{24,64}") String invitationCode) {}
 
     @PostMapping(MobileWebInvitations.ENROLL)
-    public ResponseEntity<Result<LoginVO>> enroll(@Valid @RequestBody Enroll input, HttpServletRequest request) {
+    public ResponseEntity<LegacySuccess<LoginVO>> enroll(@Valid @RequestBody Enroll input, HttpServletRequest request) {
         invitations.requireEnrollmentEnabled();
         limiter.require(RequestPeer.address(request));
         var user = invitations.enroll(input.invitationCode(), input.realName(), input.studentNumber());
@@ -43,7 +43,7 @@ public class MobileWebAuthController {
     }
 
     @PostMapping(MobileWebInvitations.BIND)
-    public ResponseEntity<Result<LoginVO>> bind(@Valid @RequestBody Bind input, HttpServletRequest request) {
+    public ResponseEntity<LegacySuccess<LoginVO>> bind(@Valid @RequestBody Bind input, HttpServletRequest request) {
         invitations.requireBindingEnabled();
         limiter.require(RequestPeer.address(request));
         var openid = wechat.getMiniSession(input.code()).getOpenid();
@@ -51,7 +51,7 @@ public class MobileWebAuthController {
         return response(LoginVO.builder().token(auth.startSession(user.getId(), null)).userInfo(user).build());
     }
 
-    private static ResponseEntity<Result<LoginVO>> response(LoginVO token) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Result.ok(token));
+    private static ResponseEntity<LegacySuccess<LoginVO>> response(LoginVO token) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(LegacySuccess.of(token));
     }
 }

@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.activity.service;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -173,7 +174,7 @@ class ActivityV1DatabaseTest {
                     .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.totalItems").value(2))
                     .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.items[0].publishStatus").value("UNPUBLISHED"));
 
-            doThrow(new cn.jualn.miniapp.common.exception.BusinessException(cn.jualn.miniapp.common.result.ResultCode.FORBIDDEN))
+            doThrow(ContractProblemException.forbidden("无权限访问"))
                     .when(authorization).requireActivityRegistrationRead(9L);
             mvc.perform(candidates).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden())
                     .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.totalItems").doesNotExist());

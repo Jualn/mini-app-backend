@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.activity.service;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.bo.ActivityEnrollBO;
 
 import java.util.List;
@@ -41,8 +41,8 @@ public interface ActivityEnrollmentService {
      *
      * @param activityId 报名业务对象，包含活动ID、报名类型等信息
      *
-     * @throws BusinessException 当用户未登录时抛出 UNAUTHORIZED
-     * @throws BusinessException 当活动不存在时抛出 NOT_FOUND
+     * @throws ContractProblemException 当用户未登录时抛出 UNAUTHORIZED
+     * @throws ContractProblemException 当活动不存在时抛出 NOT_FOUND
      */
     void enrollActivity(Long activityId);
 
@@ -57,8 +57,8 @@ public interface ActivityEnrollmentService {
      *
      * @param activityId 包含要取消报名的活动ID
      *
-     * @throws BusinessException 当用户未登录时抛出 UNAUTHORIZED
-     * @throws BusinessException 当活动不存在时抛出 NOT_FOUND
+     * @throws ContractProblemException 当用户未登录时抛出 UNAUTHORIZED
+     * @throws ContractProblemException 当活动不存在时抛出 NOT_FOUND
      */
     void unEnrollActivity(Long activityId);
 
@@ -80,8 +80,8 @@ public interface ActivityEnrollmentService {
      *
      * @param command 包含活动ID和通知标志的业务对象
      *
-     * @throws cn.jualn.miniapp.common.exception.BusinessException 当用户未登录时抛出 UNAUTHORIZED
-     * @throws cn.jualn.miniapp.common.exception.BusinessException 当报名记录不存在时抛出 NOT_FOUND
+     * @throws cn.jualn.miniapp.common.exception.ContractProblemException 当用户未登录时抛出 UNAUTHORIZED
+     * @throws cn.jualn.miniapp.common.exception.ContractProblemException 当报名记录不存在时抛出 NOT_FOUND
      */
     void updateNotifyEnable(ActivityEnrollBO command);
 

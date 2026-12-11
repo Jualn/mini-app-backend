@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.activity.service;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import lombok.RequiredArgsConstructor;
@@ -26,7 +25,7 @@ public class ActivityPublicAccess {
     public static void requirePublished(Activity activity) {
         if (activity == null || activity.getDeletedAt() != null
                 || !Integer.valueOf(1).equals(activity.getPublishStatus())) {
-            throw new BusinessException(ResultCode.ACTIVITY_NOT_FOUND);
+            throw ContractProblemException.notFound("活动不存在");
         }
     }
 }

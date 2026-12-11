@@ -1,9 +1,10 @@
 package cn.jualn.miniapp.module.auth.service.impl;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
 import cn.jualn.miniapp.module.user.service.UserAccountService;
 import cn.dev33.satoken.stp.StpUtil;
-import cn.jualn.miniapp.common.exception.SystemException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.auth.vo.LoginVO;
 import cn.jualn.miniapp.module.auth.service.AuthService;
 import cn.jualn.miniapp.module.user.dto.inner.UserInfoDTO;
@@ -40,7 +41,7 @@ public class AuthServiceImpl implements AuthService {
      *
      * @param code 前端通过 wx.login 获取的一次性 code
      * @return 登录响应体
-     * @throws BusinessException 当用户创建后仍无法获取 userId 时抛出服务异常
+     * @throws ContractProblemException 当用户创建后仍无法获取 userId 时抛出服务异常
      */
     @Override
     public LoginVO login(String code) {
@@ -56,7 +57,7 @@ public class AuthServiceImpl implements AuthService {
             throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict("wechat-binding-required",
                     "Link your existing account before continuing");
         Long userId = userInfo.getId();
-        if (userId == null) throw new SystemException("登录后用户ID为空");
+        if (userId == null) throw ContractProblemException.serviceUnavailable("登录后用户ID为空");
         String token = startSession(userId, null);
         log.info("result=success operation=login userId={} costMs={}", userInfo.getId(), System.currentTimeMillis() - start);
         return LoginVO.builder().token(token).userInfo(userInfo).build();
@@ -90,7 +91,7 @@ public class AuthServiceImpl implements AuthService {
         } catch (cn.dev33.satoken.exception.NotLoginException ended) {
             // An expired or already-ended session is the same idempotent result.
         } catch (cn.dev33.satoken.jwt.exception.SaJwtException invalid) {
-            throw new cn.jualn.miniapp.common.exception.BusinessException(cn.jualn.miniapp.common.result.ResultCode.UNAUTHORIZED);
+            throw ContractProblemException.unauthorized("未登录或Token已过期");
         } catch (RuntimeException failure) {
             var unavailable = new cn.jualn.miniapp.common.exception.ContractProblemException(
                     org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "/problems/authentication-unavailable", "Session termination cannot be confirmed");

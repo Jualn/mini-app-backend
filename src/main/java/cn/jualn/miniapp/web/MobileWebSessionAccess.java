@@ -56,11 +56,11 @@ public class MobileWebSessionAccess {
         String method = request.getMethod();
         if ("POST".equals(method) && "/v1/auth/logout".equals(path)) return;
         if (!invitations.enabled())
-            throw new ContractProblemException(HttpStatus.UNAUTHORIZED, "/problems/unauthorized", "Web session closed");
+            throw ContractProblemException.unauthorized("Web session closed");
         StpUtil.checkLogin();
         Object invitation = StpUtil.getStpLogic().getExtra(token, AuthServiceImpl.MOBILE_INVITATION);
         if (!(invitation instanceof String invitationHash))
-            throw new ContractProblemException(HttpStatus.UNAUTHORIZED, "/problems/unauthorized", "Web session closed");
+            throw ContractProblemException.unauthorized("Web session closed");
         invitations.requireActiveSession(StpUtil.getLoginIdAsLong(), invitationHash);
         cn.jualn.miniapp.common.web.MobileWebRequest.mark(request);
 
@@ -78,7 +78,7 @@ public class MobileWebSessionAccess {
         if (("GET".equals(method) || "HEAD".equals(method)) && MEDIA_CONTENT.matcher(path).matches()) return;
         if ("DELETE".equals(method) && ownContentDelete(path)) return;
         if (("PATCH".equals(method) && webPost(POST_ITEM.matcher(path))) || ("POST".equals(method) && webPost(POST_EDIT.matcher(path)))) return;
-        throw new ContractProblemException(HttpStatus.FORBIDDEN, "/problems/forbidden", "Operation unavailable to this Web session");
+        throw ContractProblemException.forbidden("Operation unavailable to this Web session");
     }
 
     private boolean qaRead(HttpServletRequest request, String path) {

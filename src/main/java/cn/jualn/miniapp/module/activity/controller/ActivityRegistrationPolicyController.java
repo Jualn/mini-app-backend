@@ -1,8 +1,7 @@
 package cn.jualn.miniapp.module.activity.controller;
 
 import cn.jualn.miniapp.common.constant.UserContext;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.activity.service.ActivityRegistrationPolicyService;
 import cn.jualn.miniapp.module.activity.service.ActivityRegistrationPolicyService.Eligibility;
@@ -43,7 +42,7 @@ public class ActivityRegistrationPolicyController {
     @GetMapping("/v1/activities/{activityId}/registration-eligibility")
     public ResponseEntity<Eligibility> eligibility(@PathVariable @Positive long activityId) {
         Long userId = UserContext.getUserId();
-        if (userId == null) throw new BusinessException(ResultCode.UNAUTHORIZED);
+        if (userId == null) throw ContractProblemException.unauthorized("未登录或Token已过期");
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(policies.eligibility(userId, activityId));
     }
 

@@ -1,8 +1,7 @@
 package cn.jualn.miniapp.module.timeline.service.impl;
 
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.timeline.bo.*;
 import cn.jualn.miniapp.module.timeline.converter.TimelineConverter;
@@ -44,7 +43,7 @@ public class TimelineServiceImpl implements TimelineService {
     @Transactional(rollbackFor = Exception.class)
     public void replaceTimelines(TimelineSaveBO saveDTO) {
         if (saveDTO == null) {
-            throw new BusinessException(ResultCode.TIMELINE_PARAM_INVALID, "saveDTO 不能为空");
+            throw ContractProblemException.badRequest("saveDTO 不能为空");
         }
         TargetType targetType = saveDTO.getTargetType();
         Long targetId = saveDTO.getTargetId();
@@ -54,7 +53,7 @@ public class TimelineServiceImpl implements TimelineService {
 
         assertTargetType(targetType);
         if (targetId == null) {
-            throw new BusinessException(ResultCode.TIMELINE_PARAM_INVALID, "targetId 不能为空");
+            throw ContractProblemException.badRequest("targetId 不能为空");
         }
         targetValidator.assertExists(targetType, targetId);
 
@@ -62,7 +61,7 @@ public class TimelineServiceImpl implements TimelineService {
                 .eq(Timeline::getTargetType, targetType.getCode())
                 .eq(Timeline::getTargetId, targetId);
         List<Timeline> existing = timelineMapper.selectList(wrapper);
-        if (requestList.size() > 100) throw new BusinessException(ResultCode.TIMELINE_PARAM_INVALID, "时间线最多100项");
+        if (requestList.size() > 100) throw ContractProblemException.badRequest("时间线最多100项");
         List<Timeline> timelines = timelineConverter.toTimelineList(saveDTO);
         java.util.Set<Long> retained = new java.util.HashSet<>();
         for (Timeline node : timelines) {
@@ -70,7 +69,7 @@ public class TimelineServiceImpl implements TimelineService {
             boolean canonical = node.getNodeKey() != null;
             if (node.getId() != null) {
                 previous = existing.stream().filter(t -> node.getId().equals(t.getId())).findFirst()
-                        .orElseThrow(() -> new BusinessException(ResultCode.TIMELINE_PARAM_INVALID, "时间线ID不属于当前事项"));
+                        .orElseThrow(() -> ContractProblemException.badRequest("时间线ID不属于当前事项"));
             } else if (canonical) {
                 previous = existing.stream().filter(t -> node.getNodeKey().equals(t.getNodeKey())).findFirst().orElse(null);
             } else {
@@ -80,7 +79,7 @@ public class TimelineServiceImpl implements TimelineService {
             }
             if (previous != null) {
                 node.setId(previous.getId());
-                if (!retained.add(previous.getId())) throw new BusinessException(ResultCode.TIMELINE_PARAM_INVALID, "时间线ID重复");
+                if (!retained.add(previous.getId())) throw ContractProblemException.badRequest("时间线ID重复");
                 if (!canonical) {
                     if (node.getNodeType() == null) node.setNodeType(previous.getNodeType());
                     if (node.getNodeKey() == null) node.setNodeKey(previous.getNodeKey());
@@ -95,7 +94,7 @@ public class TimelineServiceImpl implements TimelineService {
             validateNode(node, canonical);
             if (previous == null) {
                 if (node.getNodeKey() == null || node.getNodeKey().isBlank()) node.setNodeKey("legacy-" + java.util.UUID.randomUUID());
-                if (timelineMapper.insert(node) != 1) throw new BusinessException(ResultCode.TIMELINE_OPERATION_FAILED);
+                if (timelineMapper.insert(node) != 1) throw ContractProblemException.conflict("conflict","时间线操作失败");
             } else {
                 int updated = timelineMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Timeline>()
                         .set(Timeline::getLabel, node.getLabel()).set(Timeline::getDescription, node.getDescription())
@@ -105,7 +104,7 @@ public class TimelineServiceImpl implements TimelineService {
                         .set(Timeline::getStartPrecision, node.getStartPrecision()).set(Timeline::getEndPrecision, node.getEndPrecision())
                         .set(Timeline::getTimeDescription, node.getTimeDescription()).set(Timeline::getSortOrder, node.getSortOrder())
                         .eq(Timeline::getId, node.getId()).eq(Timeline::getTargetType, targetType.getCode()).eq(Timeline::getTargetId, targetId));
-                if (updated != 1) throw new BusinessException(ResultCode.TIMELINE_OPERATION_FAILED);
+                if (updated != 1) throw ContractProblemException.conflict("conflict","时间线操作失败");
             }
         }
         List<Long> removed = existing.stream().map(Timeline::getId).filter(id -> !retained.contains(id)).toList();
@@ -115,30 +114,30 @@ public class TimelineServiceImpl implements TimelineService {
 
     private void validateNode(Timeline node, boolean canonical) {
         if (node.getLabel() == null || node.getLabel().isBlank() || node.getLabel().length() > 120)
-            throw new BusinessException(ResultCode.TIMELINE_PARAM_INVALID, "时间线名称不能为空或超过120字");
+            throw ContractProblemException.badRequest("时间线名称不能为空或超过120字");
         if (node.getNodeType() == null) node.setNodeType(canonical ? TimelineSemantic.OTHER.name() : "CUSTOM");
         if (canonical) {
             TimelineSemantic semantic;
             try {
                 semantic = TimelineSemantic.requireKnown(node.getNodeType());
             } catch (IllegalArgumentException exception) {
-                throw new BusinessException(ResultCode.TIMELINE_PARAM_INVALID, "时间线业务语义不合法");
+                throw ContractProblemException.badRequest("时间线业务语义不合法");
             }
             if (!semantic.supports(TargetType.fromCode(node.getTargetType()))) {
-                throw new BusinessException(ResultCode.TIMELINE_PARAM_INVALID, "时间线业务语义与主体类型不匹配");
+                throw ContractProblemException.badRequest("时间线业务语义与主体类型不匹配");
             }
             node.setNodeType(semantic.name());
         } else if (!node.getNodeType().matches("[A-Z][A-Z0-9_]{0,31}")) {
-            throw new BusinessException(ResultCode.TIMELINE_PARAM_INVALID, "时间线类型不合法");
+            throw ContractProblemException.badRequest("时间线类型不合法");
         }
         if (node.getLocation() != null && node.getLocation().length() > 300)
-            throw new BusinessException(ResultCode.TIMELINE_PARAM_INVALID, "时间线地点过长");
+            throw ContractProblemException.badRequest("时间线地点过长");
         if (node.getDescription() != null && node.getDescription().length() > 2000)
-            throw new BusinessException(ResultCode.TIMELINE_PARAM_INVALID, "时间线说明过长");
+            throw ContractProblemException.badRequest("时间线说明过长");
         if (node.getTimeDescription() != null && node.getTimeDescription().length() > 500)
-            throw new BusinessException(ResultCode.TIMELINE_PARAM_INVALID, "时间说明过长");
+            throw ContractProblemException.badRequest("时间说明过长");
         if (node.getSortOrder() == null || node.getSortOrder() < 0 || node.getSortOrder() > 65535)
-            throw new BusinessException(ResultCode.TIMELINE_PARAM_INVALID, "排序值不合法");
+            throw ContractProblemException.badRequest("排序值不合法");
         node.setStartPrecision(precision(node.getStartTime(), node.getStartPrecision()));
         node.setEndPrecision(precision(node.getEndTime(), node.getEndPrecision()));
         cn.jualn.miniapp.module.eventcontent.service.EventTimePolicy.range(node.getStartTime(), node.getEndTime(), node.getEndPrecision());
@@ -147,9 +146,9 @@ public class TimelineServiceImpl implements TimelineService {
     private Integer precision(java.time.LocalDateTime time, Integer precision) {
         int value = precision == null ? (time == null ? 0 : 2) : precision;
         if (value < 0 || value > 2 || (time == null && value != 0))
-            throw new BusinessException(ResultCode.TIMELINE_PARAM_INVALID, "时间与精度不匹配");
+            throw ContractProblemException.badRequest("时间与精度不匹配");
         if (time != null && value == 1 && !time.toLocalTime().equals(java.time.LocalTime.MIDNIGHT))
-            throw new BusinessException(ResultCode.TIMELINE_PARAM_INVALID, "日期精度请提交当天零点");
+            throw ContractProblemException.badRequest("日期精度请提交当天零点");
         return value;
     }
 
@@ -157,13 +156,13 @@ public class TimelineServiceImpl implements TimelineService {
     public void updateTimeline(TimelineUpdateBO command) {
 
         // Standalone writes cannot verify owning event permissions or refresh aggregate audit/cache.
-        throw new BusinessException(ResultCode.TIMELINE_OPERATION_FAILED, "请通过活动或公共事项编辑接口修改时间线");
+        throw ContractProblemException.conflict("conflict", "请通过活动或公共事项编辑接口修改时间线");
 
     }
 
     @Override
     public void deleteTimeline(Long id) {
-        throw new BusinessException(ResultCode.TIMELINE_OPERATION_FAILED, "请通过活动或公共事项编辑接口删除时间线");
+        throw ContractProblemException.conflict("conflict", "请通过活动或公共事项编辑接口删除时间线");
     }
 
     @Override
@@ -199,7 +198,7 @@ public class TimelineServiceImpl implements TimelineService {
 
     private void assertTargetType(TargetType targetType) {
         if (!SUPPORTED_TARGET_TYPES.contains(targetType)) {
-            throw new BusinessException(ResultCode.TIMELINE_TARGET_UNSUPPORTED, "不支持的目标类型: " + targetType);
+            throw ContractProblemException.badRequest("不支持的目标类型: " + targetType);
         }
     }
 }

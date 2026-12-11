@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.person.service.qualification;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
 import cn.jualn.miniapp.module.person.service.support.PersonnelValues;
 

@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.third.cos.client;
 
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.third.cos.config.CosProperties;
 import cn.jualn.miniapp.third.cos.dto.CosVideoAuditResult;
 import cn.jualn.miniapp.third.cos.dto.CosVideoAuditResult.Decision;
@@ -88,7 +87,7 @@ public class CosVideoAuditClient {
                 }
                 return output.toByteArray();
             }
-        } catch (ExternalServiceException failure) {
+        } catch (ContractProblemException failure) {
             throw failure;
         } catch (Exception failure) {
             throw unavailable(failure);
@@ -148,7 +147,7 @@ public class CosVideoAuditClient {
                 if (children(detail, "Snapshot").isEmpty()) throw unavailable(null);
             } else throw unavailable(null);
             return new CosVideoAuditResult(id, value(detail, "DataId"), value(detail, "Object"), state, decision);
-        } catch (ExternalServiceException failure) {
+        } catch (ContractProblemException failure) {
             throw failure;
         } catch (Exception failure) {
             throw unavailable(failure);
@@ -184,7 +183,7 @@ public class CosVideoAuditClient {
         return Objects.requireNonNull(value).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&apos;");
     }
 
-    private static ExternalServiceException unavailable(Throwable cause) {
-        return new ExternalServiceException(ResultCode.EXTERNAL_SERVICE_ERROR, "cos", "CI video audit response unavailable", cause);
+    private static ContractProblemException unavailable(Throwable cause) {
+        return ContractProblemException.dependencyUnavailable("/problems/external-service-error","cos","CI video audit response unavailable",cause);
     }
 }

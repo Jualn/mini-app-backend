@@ -290,7 +290,7 @@ public class ArticleWriter {
 
     public static <T> T require(T value) {
         if (value == null)
-            throw new ContractProblemException(HttpStatus.NOT_FOUND, "/problems/not-found", "Resource is unavailable");
+            throw ContractProblemException.notFound("Resource is unavailable");
         return value;
     }
 

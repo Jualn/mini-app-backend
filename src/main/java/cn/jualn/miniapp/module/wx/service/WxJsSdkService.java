@@ -1,8 +1,6 @@
 package cn.jualn.miniapp.module.wx.service;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.exception.SystemException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
 import cn.jualn.miniapp.third.wx.dto.WxJsSdkConfigVO;
@@ -58,7 +56,7 @@ public class WxJsSdkService {
 
     private String validateSigningUrl(String url) {
         if (!StringUtils.hasText(url)) {
-            throw new BusinessException(ResultCode.WX_JS_SDK_URL_INVALID, "url 不能为空");
+            throw ContractProblemException.badRequest("url 不能为空");
         }
         try {
             URI requested = new URI(url);
@@ -69,12 +67,11 @@ public class WxJsSdkService {
                     && requested.getHost().equalsIgnoreCase(allowed.getHost())
                     && effectivePort(requested) == effectivePort(allowed);
             if (!sameOrigin || requested.getFragment() != null) {
-                throw new BusinessException(ResultCode.WX_JS_SDK_URL_INVALID,
-                        "url 必须是项目服务号域名下且不含 fragment 的 HTTPS 地址");
+                throw ContractProblemException.badRequest("url 必须是项目服务号域名下且不含 fragment 的 HTTPS 地址");
             }
             return requested.toASCIIString();
         } catch (URISyntaxException invalid) {
-            throw new BusinessException(ResultCode.WX_JS_SDK_URL_INVALID, "url 格式无效");
+            throw ContractProblemException.badRequest("url 格式无效");
         }
     }
 
@@ -100,7 +97,7 @@ public class WxJsSdkService {
             }
             return builder.toString();
         } catch (Exception e) {
-            throw new SystemException("生成微信 JS-SDK 签名失败", e);
+            throw ContractProblemException.serviceUnavailable("生成微信 JS-SDK 签名失败", e);
         }
     }
 }

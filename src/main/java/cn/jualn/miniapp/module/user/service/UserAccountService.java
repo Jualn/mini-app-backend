@@ -5,8 +5,8 @@ import org.springframework.transaction.annotation.Propagation;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.module.user.enums.UserStatus;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
+
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.user.bo.*;
 import cn.jualn.miniapp.module.user.entity.UserProfile;
@@ -41,15 +41,15 @@ public class UserAccountService {
      * reauthenticate; otherwise historical failed kickouts could revive after restriction expiry. */
     public long sessionVersion(long userId) {
         Long version = userProfileMapper.selectSessionVersion(userId);
-        if (version == null || version < 0) throw new BusinessException(ResultCode.UNAUTHORIZED);
+        if (version == null || version < 0) throw ContractProblemException.unauthorized("未登录或Token已过期");
         return version;
     }
 
     public void requireSessionVersion(long userId, Object claim) {
         long current = sessionVersion(userId);
-        if (claim == null) throw new BusinessException(ResultCode.UNAUTHORIZED);
+        if (claim == null) throw ContractProblemException.unauthorized("未登录或Token已过期");
         String value = claim.toString();
-        if (!Long.toString(current).equals(value)) throw new BusinessException(ResultCode.UNAUTHORIZED);
+        if (!Long.toString(current).equals(value)) throw ContractProblemException.unauthorized("未登录或Token已过期");
     }
 
     /** Read the effective restriction without normalizing it inside a caller's write transaction. */
@@ -66,13 +66,13 @@ public class UserAccountService {
 
     public UserAuthBO getUserAuthInfo(Long userId) {
         if (userId == null) {
-            throw new BusinessException(ResultCode.USER_ID_REQUIRED);
+            throw ContractProblemException.badRequest("用户ID不能为空");
         }
 
         // Account eligibility is current database truth, never a cached allow.
         UserAuthBO userAuthBO = toUserAuthBO(userProfileMapper.selectUserAuthRowByUserId(userId));
         if (userAuthBO == null) {
-            throw new BusinessException(ResultCode.USER_NOT_FOUND);
+            throw ContractProblemException.notFound("用户不存在");
         }
         return normalizeExpiredRestriction(userAuthBO);
     }
@@ -84,14 +84,14 @@ public class UserAccountService {
 
     public void assertLoginAllowedInCurrentTransaction(Long userId) {
         if (getUserAuthInfo(userId).getStatus() == UserStatus.BANNED) {
-            throw new BusinessException(ResultCode.USER_BANNED);
+            throw ContractProblemException.forbidden("账号已被封禁");
         }
     }
 
     public void assertCommunityContentAllowed(long id) { requireCommunity(getUserAuthInfo(id)); }
     @Transactional(propagation=Propagation.MANDATORY)
     public void lockCommunityWriter(long id) {
-        var row=userProfileMapper.lockContentAccount(id);if(row==null)throw new BusinessException(ResultCode.UNAUTHORIZED);
+        var row=userProfileMapper.lockContentAccount(id);if(row==null)throw ContractProblemException.unauthorized("未登录或Token已过期");
         var auth=toUserAuthBO(row);
         if(auth.getBanExpireAt()!=null && !auth.getBanExpireAt().isAfter(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")))) auth.setStatus(UserStatus.NORMAL);
         requireCommunity(auth);
@@ -104,10 +104,10 @@ public class UserAccountService {
     public void assertContentCreationAllowed(Long userId) {
         UserStatus status = getUserAuthInfo(userId).getStatus();
         if (status == UserStatus.BANNED) {
-            throw new BusinessException(ResultCode.USER_BANNED);
+            throw ContractProblemException.forbidden("账号已被封禁");
         }
         if (status == UserStatus.MUTED) {
-            throw new BusinessException(ResultCode.USER_MUTED);
+            throw ContractProblemException.forbidden("账号已被禁言");
         }
     }
 
@@ -123,7 +123,7 @@ public class UserAccountService {
         authorizeAccountChange(command);
         changeRestriction(command, UserStatus.BANNED, Set.of(UserStatus.NORMAL, UserStatus.MUTED));
         if (userProfileMapper.invalidateSessions(command.getTargetUserId()) != 1)
-            throw new BusinessException(ResultCode.DATA_CONFLICT);
+            throw ContractProblemException.conflict("conflict","数据状态冲突");
         managementAudit.operation(java.util.UUID.randomUUID().toString(), command.getOperatorId(), "banAdminAccount", "USER", String.valueOf(command.getTargetUserId()), java.time.LocalDateTime.now(java.time.ZoneOffset.UTC));
         afterCommit(() -> {
             try {
@@ -142,7 +142,7 @@ public class UserAccountService {
         managementAudit.confirmed(command.getOperatorId(), "restoreAdminAccount", "USER", target.getId().toString());
         UserStatus currentStatus = getUserAuthInfo(target.getId()).getStatus();
         if (currentStatus == UserStatus.NORMAL) {
-            throw new BusinessException(ResultCode.DATA_CONFLICT, "用户当前没有生效中的限制");
+            throw ContractProblemException.conflict("conflict", "用户当前没有生效中的限制");
         }
 
         int updated = userProfileMapper.update(null,
@@ -155,7 +155,7 @@ public class UserAccountService {
                                 UserStatus.MUTED.getCode(), UserStatus.BANNED.getCode())
                         .isNull(UserProfile::getDeletedAt));
         if (updated == 0) {
-            throw new BusinessException(ResultCode.DATA_CONFLICT, "用户状态已变化，请刷新后重试");
+            throw ContractProblemException.conflict("conflict", "用户状态已变化，请刷新后重试");
         }
         evictUserProfileCache(target.getId());
         managementAudit.operation(java.util.UUID.randomUUID().toString(), command.getOperatorId(), "restoreAdminAccount", "USER", String.valueOf(command.getTargetUserId()), java.time.LocalDateTime.now(java.time.ZoneOffset.UTC));
@@ -172,7 +172,7 @@ public class UserAccountService {
         managementAudit.confirmed(command.getOperatorId(), targetStatus == UserStatus.MUTED ? "muteAdminAccount" : "banAdminAccount", "USER", target.getId().toString());
         UserStatus currentStatus = getUserAuthInfo(target.getId()).getStatus();
         if (!allowedCurrentStatuses.contains(currentStatus)) {
-            throw new BusinessException(ResultCode.DATA_CONFLICT, "用户当前状态不允许此操作");
+            throw ContractProblemException.conflict("conflict", "用户当前状态不允许此操作");
         }
 
         LocalDateTime expireAt = command.getDurationDays() == null
@@ -187,7 +187,7 @@ public class UserAccountService {
                         .eq(UserProfile::getStatus, currentStatus.getCode())
                         .isNull(UserProfile::getDeletedAt));
         if (updated == 0) {
-            throw new BusinessException(ResultCode.DATA_CONFLICT, "用户状态已变化，请刷新后重试");
+            throw ContractProblemException.conflict("conflict", "用户状态已变化，请刷新后重试");
         }
         evictUserProfileCache(target.getId());
         log.info("[UserAccountService.changeRestriction][完成] operatorId={}, targetUserId={}, status={}, expireAt={}",
@@ -196,13 +196,13 @@ public class UserAccountService {
 
     private void validateRestrictionCommand(AdminUserRestrictionBO command) {
         if (command == null || command.getOperatorId() == null || command.getTargetUserId() == null) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "处置参数不能为空");
+            throw ContractProblemException.conflict("conflict", "处置参数不能为空");
         }
         if (!StringUtils.hasText(command.getReason()) || command.getReason().length() > 255) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "处置原因不能为空且不能超过255字");
+            throw ContractProblemException.conflict("conflict", "处置原因不能为空且不能超过255字");
         }
         if (command.getDurationDays() != null && command.getDurationDays() <= 0) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "限制天数必须大于0");
+            throw ContractProblemException.conflict("conflict", "限制天数必须大于0");
         }
     }
 
@@ -214,11 +214,11 @@ public class UserAccountService {
 
     private UserProfile requireManageableUser(AdminUserRestrictionBO command) {
         if (Objects.equals(command.getOperatorId(), command.getTargetUserId())) {
-            throw new BusinessException(ResultCode.FORBIDDEN, "不能处置当前管理员账号");
+            throw ContractProblemException.forbidden("不能处置当前管理员账号");
         }
         UserProfile target = userProfileMapper.selectById(command.getTargetUserId());
         if (target == null) {
-            throw new BusinessException(ResultCode.USER_NOT_FOUND);
+            throw ContractProblemException.notFound("用户不存在");
         }
         return target;
     }
@@ -252,7 +252,7 @@ public class UserAccountService {
 
         UserAuthBO latest = toUserAuthBO(userProfileMapper.selectUserAuthRowByUserId(auth.getId()));
         if (latest == null) {
-            throw new BusinessException(ResultCode.USER_NOT_FOUND);
+            throw ContractProblemException.notFound("用户不存在");
         }
         return latest;
     }
@@ -263,7 +263,7 @@ public class UserAccountService {
         }
         if (row.getStatus() == null || Arrays.stream(UserStatus.values())
                 .noneMatch(status -> status.getCode() == row.getStatus())) {
-            throw new BusinessException(ResultCode.INFRASTRUCTURE_ERROR, "当前账号状态无法确认");
+            throw ContractProblemException.serviceUnavailable("当前账号状态无法确认");
         }
         return UserAuthBO.builder()
                 .id(row.getId())

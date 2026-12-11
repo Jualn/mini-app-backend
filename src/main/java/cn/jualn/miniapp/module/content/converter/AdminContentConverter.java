@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.content.converter;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.content.bo.*;
 import cn.jualn.miniapp.module.content.dto.admin.AdminContentActionRequest;
 import cn.jualn.miniapp.module.content.dto.admin.AdminContentPageQuery;
@@ -30,7 +29,7 @@ public class AdminContentConverter {
     public AdminContentType toType(String value) {
         AdminContentType type = AdminContentType.fromCode(value);
         if (type == null) {
-            throw new BusinessException(ResultCode.INVALID_TARGET_TYPE, "仅支持 post 或 comment");
+            throw ContractProblemException.badRequest("仅支持 post 或 comment");
         }
         return type;
     }
@@ -43,7 +42,7 @@ public class AdminContentConverter {
             AdminContentActionRequest request) {
         AdminContentAction parsedAction = AdminContentAction.fromCode(action);
         if (parsedAction == null) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "不支持的内容管理动作");
+            throw ContractProblemException.conflict("conflict", "不支持的内容管理动作");
         }
         return AdminContentActionBO.builder()
                 .operatorId(operatorId)

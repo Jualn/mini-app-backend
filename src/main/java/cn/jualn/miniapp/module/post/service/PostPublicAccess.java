@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.post.service;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.audit.enums.AuditStatus;
 import cn.jualn.miniapp.module.post.bo.PostCommentAccessBO;
 import cn.jualn.miniapp.module.post.entity.Post;
@@ -25,18 +24,18 @@ public class PostPublicAccess {
     @org.springframework.beans.factory.annotation.Autowired private org.springframework.beans.factory.ObjectProvider<GrowthRecordAccess> growth;
 
     public PostCommentAccessBO require(Long id, boolean mutation) {
-        if (id == null) throw new BusinessException(ResultCode.POST_PARAM_INVALID);
+        if (id == null) throw ContractProblemException.badRequest("帖子参数不合法");
         boolean growing=growth.getObject().link(id)!=null;
         Long actor=cn.jualn.miniapp.common.constant.UserContext.getUserId();
-        if(growing && mutation){if(actor==null)throw new BusinessException(ResultCode.POST_NOT_FOUND);growth.getObject().guard(actor);}
+        if(growing && mutation){if(actor==null)throw ContractProblemException.notFound("帖子不存在");growth.getObject().guard(actor);}
         Post post = mutation ? posts.lockPost(id) : posts.selectById(id);
         if(post!=null && growing) {
-            if(!growth.getObject().readable(post,actor,true)) throw new BusinessException(ResultCode.POST_NOT_FOUND);
-            if(mutation && org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive())org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(new org.springframework.transaction.support.TransactionSynchronization(){@Override public void beforeCommit(boolean readOnly){if(!growth.getObject().mayRead(id,actor,true))throw new BusinessException(ResultCode.POST_NOT_FOUND);}});
+            if(!growth.getObject().readable(post,actor,true)) throw ContractProblemException.notFound("帖子不存在");
+            if(mutation && org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive())org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(new org.springframework.transaction.support.TransactionSynchronization(){@Override public void beforeCommit(boolean readOnly){if(!growth.getObject().mayRead(id,actor,true))throw ContractProblemException.notFound("帖子不存在");}});
             return new PostCommentAccessBO(post.getUserId(),post.getPostType());
         }
         if (post == null || !visible(post, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")))) {
-            throw new BusinessException(ResultCode.POST_NOT_FOUND);
+            throw ContractProblemException.notFound("帖子不存在");
         }
         return new PostCommentAccessBO(post.getUserId(), post.getPostType());
     }

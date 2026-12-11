@@ -1,4 +1,6 @@
 package cn.jualn.miniapp.module.post.service;
+
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.post.PostProblems;
@@ -23,7 +25,7 @@ public class PostCategoryMaintenance {
         boolean isGrowth=growth.link(id)!=null;
         if(isGrowth)growth.requireAdmin(id,actor,"POST_MODERATE","content:read","post:curate");else authorization.require(actor, "POST","content:read","post:curate");
         var p=posts.lockPost(id);
-        if(p==null || !java.util.Set.of("NORMAL","MENTOR_QA").contains(p.getPostType()))throw new cn.jualn.miniapp.common.exception.BusinessException(cn.jualn.miniapp.common.result.ResultCode.POST_NOT_FOUND);
+        if(p==null || !java.util.Set.of("NORMAL","MENTOR_QA").contains(p.getPostType()))throw ContractProblemException.notFound("帖子不存在");
         PostProblems.match(tag,(isGrowth?growthRecords.version(p):editing.version(p)).etag());
         if(Boolean.TRUE.equals(p.getAdminHidden()))throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict("post-moderation-conflict","Content is managed hidden");
         if("MENTOR_QA".equals(p.getPostType()) && category==null)throw PostProblems.invalid("categoryId","REQUIRED","A mentor question requires a category");

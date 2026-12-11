@@ -185,7 +185,7 @@ public class PointsPlanService {
     }
 
     private static ContractProblemException missingPlan() {
-        return new ContractProblemException(HttpStatus.NOT_FOUND, "/problems/not-found", "积分方案或版本不存在");
+        return ContractProblemException.notFound("积分方案或版本不存在");
     }
 
     static Map<String,Object> view(Plan plan) {

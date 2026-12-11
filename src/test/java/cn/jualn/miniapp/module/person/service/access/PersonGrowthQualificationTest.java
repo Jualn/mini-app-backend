@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.person.service.access;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.person.entity.PersonRows;
 import org.junit.jupiter.api.Test;
 import java.time.LocalDateTime;

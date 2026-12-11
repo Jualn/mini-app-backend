@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.activity.converter;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.bo.ActivityRegistrationBO;
 import cn.jualn.miniapp.module.activity.bo.ActivityRegistrationContractPageBO;
 import cn.jualn.miniapp.module.activity.dto.admin.AdminActivityRegistrationQuery;
@@ -38,7 +37,7 @@ public class AdminActivityRegistrationResourceConverter {
         return switch (value) {
             case "SUBMITTED" -> 1;
             case "CANCELLED" -> 2;
-            default -> throw new BusinessException(ResultCode.BAD_REQUEST, "invalid registration status");
+            default -> throw ContractProblemException.badRequest("invalid registration status");
         };
     }
 

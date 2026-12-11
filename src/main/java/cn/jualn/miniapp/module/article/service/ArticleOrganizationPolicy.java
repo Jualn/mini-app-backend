@@ -38,7 +38,7 @@ public class ArticleOrganizationPolicy {
     public record Candidate(String organizationId,String name,String status) {}
     public record Candidates(List<Candidate> items,String nextCursor) {}
 
-    public static ContractProblemException unavailable() {return new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE,"/problems/article-organization-authorization-unavailable","Trusted Article organization authorization is unavailable");}
+    public static ContractProblemException unavailable() {return new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE, "/problems/article-organization-authorization-unavailable", "Trusted Article organization authorization is unavailable");}
     public static ContractProblemException migration() {return ContractProblemException.conflict("article-publisher-migration-required","Approved publisher mapping and historical signature evidence are required");}
     public long beginDeletion() {
         try {return begin("article:edit");}
@@ -55,7 +55,7 @@ public class ArticleOrganizationPolicy {
         catch(ContractProblemException e){throw translate(e);}
     }
     public void require(long actor,String permission) {
-        try {if(!authorization.currentNow(actor).allows(permission,"ARTICLE")) throw new ContractProblemException(HttpStatus.FORBIDDEN,"/problems/forbidden","Current Article capability is required");}
+        try {if(!authorization.currentNow(actor).allows(permission,"ARTICLE")) throw ContractProblemException.forbidden("Current Article capability is required");}
         catch(org.springframework.dao.DataAccessException e){throw unavailable();}
         catch(ContractProblemException e){throw translate(e);}
     }

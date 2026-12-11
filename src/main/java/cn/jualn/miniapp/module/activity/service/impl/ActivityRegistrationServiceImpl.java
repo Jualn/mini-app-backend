@@ -1,9 +1,8 @@
 package cn.jualn.miniapp.module.activity.service.impl;
 
 import cn.jualn.miniapp.common.constant.UserContext;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.pagination.AdminIdCursorCodec;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.activity.bo.*;
 import cn.jualn.miniapp.module.activity.entity.Activity;
@@ -28,7 +27,6 @@ import java.util.stream.Collectors;
 
 import static cn.jualn.miniapp.module.activity.service.ActivityFormPolicy.*;
 
-import cn.jualn.miniapp.common.exception.ContractProblemException;
 
 @Service
 @RequiredArgsConstructor
@@ -160,7 +158,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         registrationConflict(activity.getFormVersion() != null && activity.getFormVersion().equals(formVersion),
                 "registration-form-changed", "表单版本已变化");
         ActivityRegistration existing = mine(activityId, userId);
-        if (existing == null) throw new BusinessException(ResultCode.NOT_FOUND, "报名记录不存在");
+        if (existing == null) throw ContractProblemException.notFound("报名记录不存在");
         registrationConflict(existing.getStatus() == 1,
                 "registration-state-conflict", "已取消报名不能通过修改接口恢复");
         requireVersion(expectedVersion, existing);
@@ -182,7 +180,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         Long userId = user();
         Activity activity = lock(activityId);
         ActivityRegistration existing = mine(activityId, userId);
-        if (existing == null) throw new BusinessException(ResultCode.NOT_FOUND, "报名记录不存在");
+        if (existing == null) throw ContractProblemException.notFound("报名记录不存在");
         requireVersion(expectedVersion, existing);
         if ((existing.getStatus() == 2 || existing.getStatus() == 3)) return detail(existing, parse(activity.getFormSchema()), activity);
         registrationConflict(existing.getStatus() == 1,
@@ -356,10 +354,10 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         if (reason == null || reason.isBlank() || reason.codePointCount(0, reason.length()) > 500)
             throw ContractProblemException.validation(new ContractProblemException.Violation("body", "/reason", "INVALID", "A reason of 1 to 500 characters is required"));
         Activity activity = activityMapper.lockRegistrationActivity(activityId);
-        if (activity == null) throw new BusinessException(ResultCode.NOT_FOUND);
+        if (activity == null) throw ContractProblemException.notFound("资源不存在");
         ActivityRegistration row = registrationMapper.selectOne(Wrappers.<ActivityRegistration>lambdaQuery()
                 .eq(ActivityRegistration::getActivityId, activityId).eq(ActivityRegistration::getId, registrationId));
-        if (row == null) throw new BusinessException(ResultCode.NOT_FOUND);
+        if (row == null) throw ContractProblemException.notFound("资源不存在");
         requireVersion(expected, row);
         if (row.getStatus() == 2 || row.getStatus() == 3) return detail(row, parse(activity.getFormSchema()));
         registrationConflict(row.getStatus() == 1 && invalidationOpen(activity),
@@ -392,12 +390,12 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         Activity activity = lock(activityId);
         long rowCount = registrationMapper.countContract(activityId, status);
         if (rowCount > ActivityRegistrationExport.MAX_DATA_ROWS) {
-            throw new cn.jualn.miniapp.common.exception.SystemException(
+            throw new IllegalStateException(
                     "活动报名 XLSX 超过工作表行数上限: activityId=" + activityId + ", rows=" + rowCount);
         }
         List<ActivityRegistration> rows = registrationMapper.exportContract(activityId, status);
         if (rows.size() != rowCount) {
-            throw new cn.jualn.miniapp.common.exception.SystemException(
+            throw new IllegalStateException(
                     "活动报名 XLSX 快照行数不一致: activityId=" + activityId
                             + ", expected=" + rowCount + ", actual=" + rows.size());
         }
@@ -422,7 +420,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
     private JsonNode parseFrozenSchema(Activity activity) {
         if (activity.getFormVersion() == null) return null;
         if (activity.getFormSchema() == null) {
-            throw new cn.jualn.miniapp.common.exception.SystemException(
+            throw new IllegalStateException(
                     "已冻结报名表单缺少定义: activityId=" + activity.getId()
                             + ", formVersion=" + activity.getFormVersion());
         }
@@ -431,7 +429,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
             ActivityFormPolicy.schema(schema);
             return schema;
         } catch (RuntimeException exception) {
-            throw new cn.jualn.miniapp.common.exception.SystemException(
+            throw new IllegalStateException(
                     "无法读取冻结报名表单: activityId=" + activity.getId()
                             + ", formVersion=" + activity.getFormVersion(), exception);
         }
@@ -501,7 +499,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         b.setSubmittedAt(r.getSubmittedAt());
         b.setCancelledAt(r.getStatus() == 1 ? null : (r.getCancelledAt() != null ? r.getCancelledAt() : r.getInvalidatedAt()));
         if (b.getStatus() == 2 && b.getCancelledAt() == null)
-            throw new cn.jualn.miniapp.common.exception.SystemException("Historical cancelled registration has no trustworthy cancellation time: " + r.getId());
+            throw new IllegalStateException("Historical cancelled registration has no trustworthy cancellation time: " + r.getId());
         b.setInvalidatedAt(r.getInvalidatedAt());
         b.setInvalidatedBy(r.getInvalidatedBy());
         b.setInvalidReason(r.getInvalidReason());
@@ -532,7 +530,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
 
     private static Long user() {
         Long id = UserContext.getUserId();
-        if (id == null) throw new BusinessException(ResultCode.UNAUTHORIZED);
+        if (id == null) throw ContractProblemException.unauthorized("未登录或Token已过期");
         return id;
     }
 

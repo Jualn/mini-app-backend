@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.publicevent.service;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +24,7 @@ public class PublicEventPublicAccess {
     public static void requirePublished(PublicEvent event) {
         if (event == null || event.getDeletedAt() != null
                 || !Integer.valueOf(1).equals(event.getPublishStatus())) {
-            throw new BusinessException(ResultCode.EXAM_NOT_FOUND);
+            throw ContractProblemException.notFound("考试信息不存在");
         }
     }
 }

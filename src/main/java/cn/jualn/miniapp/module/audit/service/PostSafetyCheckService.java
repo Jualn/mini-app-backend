@@ -2,9 +2,7 @@ package cn.jualn.miniapp.module.audit.service;
 
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
 import cn.jualn.miniapp.module.media.enums.MediaType;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
 import cn.jualn.miniapp.module.post.PostProblems;
 import cn.jualn.miniapp.module.post.service.PostSafetyChecks;
 import cn.jualn.miniapp.module.media.bo.AttachmentItemBO;
@@ -109,7 +107,10 @@ public class PostSafetyCheckService implements PostSafetyChecks {
                     throw unavailable();
                 }
             } while (true);
-        } catch (ExternalServiceException | WebClientException | BusinessException failure) {
+        } catch (ContractProblemException | WebClientException failure) {
+            if (failure instanceof ContractProblemException problem
+                    && ("/problems/post-content-rejected".equals(problem.getType())
+                    || "/problems/post-safety-check-unavailable".equals(problem.getType()))) throw problem;
             var problem = unavailable();
             problem.initCause(failure);
             throw problem;

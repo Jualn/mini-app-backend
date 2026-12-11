@@ -1,10 +1,9 @@
 package cn.jualn.miniapp.module.post.service;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.post.PostProblems;
 import cn.jualn.miniapp.module.post.bo.*;
 import cn.jualn.miniapp.module.post.bo.PostCommunityBO.*;
@@ -213,11 +212,11 @@ public class PostCommunityService {
     public static void validateKey(String key) { if(key!=null && (key.isBlank() || key.length()>128)) throw PostProblems.invalid("Idempotency-Key","INVALID_VALUE","Invalid intent key"); }
     public PostWritePermission writePermission() { Long actor=UserContext.getUserId();return actor!=null && canWrite(actor)?PostWritePermission.allowed():PostWritePermission.denied("NOT_AUTHORIZED"); }
     private boolean canWrite(long actor) { var status=accounts.getUserAuthInfo(actor).getStatus(); return status!=cn.jualn.miniapp.module.user.enums.UserStatus.MUTED && status!=cn.jualn.miniapp.module.user.enums.UserStatus.BANNED; }
-    public static long actor() { Long actor=UserContext.getUserId(); if(actor==null) throw new BusinessException(ResultCode.UNAUTHORIZED); return actor; }
+    public static long actor() { Long actor=UserContext.getUserId(); if(actor==null) throw ContractProblemException.unauthorized("未登录或Token已过期"); return actor; }
     private static Long id(String value) { if(value==null)return null; try { long id=Long.parseLong(value); if(id>0)return id; } catch(NumberFormatException ignored) { } throw ArticleCursor.invalid(); }
     public static void typeFilter(String type) {if(!Set.of("NORMAL","MENTOR_QA","ALL").contains(type))throw PostProblems.invalid("postType","INVALID_VALUE","Unsupported type");}
     public static void size(int size) { if(size<1||size>50)throw PostProblems.invalid("pageSize","INVALID_VALUE","Use pageSize 1..50"); }
     public static LocalDateTime now() { return LocalDateTime.now(ZoneId.of("Asia/Shanghai")); }
     public static OffsetDateTime offset(LocalDateTime time) { return time==null?null:time.atOffset(ZoneOffset.ofHours(8)); }
-    private static BusinessException missing() { return new BusinessException(ResultCode.POST_NOT_FOUND); }
+    private static ContractProblemException missing() { return ContractProblemException.notFound("帖子不存在"); }
 }

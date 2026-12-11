@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.media.service;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.media.bo.GrowthMediaBO.*;
 import cn.jualn.miniapp.module.media.bo.AttachmentItemBO;
 import cn.jualn.miniapp.module.media.entity.GrowthMediaRow;
@@ -118,8 +119,6 @@ public class GrowthMediaService {
             } catch (ContractProblemException failure) {
                 if (failure.getStatus().is5xxServerError()) throw unavailable();
                 throw failure;
-            } catch (cn.jualn.miniapp.common.exception.ExternalServiceException failure) {
-                throw unavailable();
             }
         }
         return new TransactionTemplate(transactions).execute(tx -> {

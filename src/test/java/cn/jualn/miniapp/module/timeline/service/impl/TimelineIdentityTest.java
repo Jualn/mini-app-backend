@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.timeline.service.impl;
 
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.timeline.bo.*;
 import cn.jualn.miniapp.module.timeline.converter.TimelineConverter;
@@ -28,7 +28,7 @@ class TimelineIdentityTest {
     }
     @Test void refusesForeignNodeId() {
         when(mapper.selectList(any())).thenReturn(List.of());
-        assertThrows(BusinessException.class, () -> service.replaceTimelines(save(TimelineItemBO.builder().id(99L).label("初赛").build())));
+        assertThrows(ContractProblemException.class, () -> service.replaceTimelines(save(TimelineItemBO.builder().id(99L).label("初赛").build())));
         verify(mapper, never()).insert(any(Timeline.class));
     }
     @Test void retainsIdWhenReorderingAndRenaming() {
@@ -40,7 +40,7 @@ class TimelineIdentityTest {
     }
     @Test void rejectsNonMidnightDatePrecision() {
         when(mapper.selectList(any())).thenReturn(List.of());
-        assertThrows(BusinessException.class, () -> service.replaceTimelines(save(TimelineItemBO.builder().label("初赛")
+        assertThrows(ContractProblemException.class, () -> service.replaceTimelines(save(TimelineItemBO.builder().label("初赛")
                 .startTime(LocalDateTime.of(2026,9,10,10,0)).startPrecision(1).build())));
     }
     @Test void permitsUnknownTimeNode() {
@@ -51,7 +51,7 @@ class TimelineIdentityTest {
     }
     @Test void rejectsPublicEventStartSemanticForActivity() {
         when(mapper.selectList(any())).thenReturn(List.of());
-        assertThrows(BusinessException.class, () -> service.replaceTimelines(save(TimelineItemBO.builder()
+        assertThrows(ContractProblemException.class, () -> service.replaceTimelines(save(TimelineItemBO.builder()
                 .nodeKey("start").nodeType("PUBLIC_EVENT_START").label("开始")
                 .startTime(LocalDateTime.of(2026, 9, 10, 10, 0)).startPrecision(2).build())));
         verify(mapper, never()).insert(any(Timeline.class));

@@ -2,7 +2,6 @@ package cn.jualn.miniapp.infrastructure.async.stream;
 
 import cn.jualn.miniapp.common.observability.ObservabilityContext;
 import org.slf4j.MDC;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.infrastructure.async.AsyncMetricNames;
 import cn.jualn.miniapp.infrastructure.async.message.DeadMessageService;
 import cn.jualn.miniapp.infrastructure.async.message.EventHandlerRegistry;
@@ -204,7 +203,7 @@ public class EventStreamConsumer implements SmartLifecycle, org.springframework.
             acknowledge(record);
             result = "success";
             errorCategory = "none";
-        } catch (EventHandlerRegistry.UnsupportedEventException | IllegalArgumentException | BusinessException poison) {
+        } catch (EventHandlerRegistry.UnsupportedEventException | IllegalArgumentException poison) {
             deadMessages.record(record.getId().getValue(), envelope, attempt, "validation", poison);
             log.error("result=dead errorCategory=validation topic={} exceptionType={}",
                     topic, poison.getClass().getSimpleName(), poison);

@@ -1,11 +1,10 @@
 package cn.jualn.miniapp.module.interact.service;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.interact.service.impl.InteractionAccess;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.interact.bo.UserLikeBO;
 import cn.jualn.miniapp.module.interact.dto.inner.UserLikeQuery;
@@ -142,7 +141,7 @@ public class InteractionLikeQueries {
         UserLikeQuery actualQuery = query == null ? new UserLikeQuery() : query;
         Long actorId = access.requireLogin();
         if (actualQuery.getUserId() != null && !actorId.equals(actualQuery.getUserId())) {
-            throw new BusinessException(ResultCode.FORBIDDEN);
+            throw ContractProblemException.forbidden("无权限访问");
         }
         actualQuery.setUserId(actorId);
         int pageSize = normalizePageSize(actualQuery.getPageSize());
@@ -181,13 +180,8 @@ public class InteractionLikeQueries {
         try {
             access.guardPublic(TargetType.fromCode(record.getTargetType()), record.getTargetId(), false);
             return true;
-        } catch (BusinessException rejected) {
-            if (Set.of(ResultCode.NOT_FOUND, ResultCode.TARGET_NOT_FOUND, ResultCode.POST_NOT_FOUND,
-                            ResultCode.COMMENT_NOT_FOUND, ResultCode.ACTIVITY_NOT_FOUND, ResultCode.EXAM_NOT_FOUND)
-                    .contains(rejected.getResultCode())) return false;
-            throw rejected;
         } catch (ContractProblemException rejected) {
-            if (rejected.getStatus().value() == 404) return false;
+            if (rejected.getStatus() == HttpStatus.NOT_FOUND) return false;
             throw rejected;
         }
     }

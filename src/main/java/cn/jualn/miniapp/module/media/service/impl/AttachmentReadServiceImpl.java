@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.module.media.service.impl;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.activity.service.ActivityPublicAccess;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
@@ -32,7 +32,7 @@ public class AttachmentReadServiceImpl implements AttachmentReadService {
     @Override
     public MediaAttachmentBO getPublicAttachment(Long attachmentId) {
         MediaAttachmentBO value = mediaService.getAttachment(attachmentId);
-        if("CANDIDATE".equals(value.getRetention())) throw new BusinessException(ResultCode.MEDIA_ATTACHMENT_NOT_FOUND);
+        if("CANDIDATE".equals(value.getRetention())) throw ContractProblemException.notFound("附件不存在");
         boolean display = cn.jualn.miniapp.web.PublicDisplay.isAnonymousRead();
         boolean web = cn.jualn.miniapp.common.web.MobileWebRequest.active();
         boolean visible = false;
@@ -62,7 +62,7 @@ public class AttachmentReadServiceImpl implements AttachmentReadService {
             if (visible) break;
         }
         if (!visible) {
-            throw new BusinessException(ResultCode.MEDIA_ATTACHMENT_NOT_FOUND);
+            throw ContractProblemException.notFound("附件不存在");
         }
         return value;
     }
@@ -75,11 +75,8 @@ public class AttachmentReadServiceImpl implements AttachmentReadService {
             if("VIDEO".equals(value.getKind()) || (value.getObjectKey()!=null && value.getObjectKey().startsWith("article/retained/"))) mediaAccess.authorizeArticleMedia();
             if(value.getUrl()!=null && value.getUrl().contains(cn.jualn.miniapp.module.media.service.MediaDeliveryUrls.PATH))value.setUrl(deliveryUrls.getObject().adminVariant(value.getUrl()));
             return value;
-        } catch (BusinessException forbidden) {
-            if(forbidden.getResultCode()==ResultCode.FORBIDDEN) throw new BusinessException(ResultCode.MEDIA_ATTACHMENT_NOT_FOUND);
-            throw forbidden;
-        } catch (cn.jualn.miniapp.common.exception.ContractProblemException forbidden) {
-            if(forbidden.getStatus()==org.springframework.http.HttpStatus.FORBIDDEN) throw new BusinessException(ResultCode.MEDIA_ATTACHMENT_NOT_FOUND);
+        } catch (ContractProblemException forbidden) {
+            if(forbidden.getStatus()==HttpStatus.FORBIDDEN) throw ContractProblemException.notFound("附件不存在");
             throw forbidden;
         }
     }

@@ -58,18 +58,6 @@ spring:
       port: ${DEV_REDIS_PORT:16379}
       password: ${REDIS_PASSWORD:}
 
-springdoc:
-  api-docs:
-    enabled: true
-  swagger-ui:
-    enabled: true
-    path: /swagger-ui.html
-# knife4j的增强配置，不需要增强可以不配
-knife4j:
-  enable: true
-  setting:
-    language: zh_cn
-
 server:
   address: ${DEV_SERVER_ADDRESS:127.0.0.1}
   port: ${DEV_SERVER_PORT:8080}

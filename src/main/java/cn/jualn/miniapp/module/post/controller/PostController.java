@@ -1,10 +1,11 @@
 package cn.jualn.miniapp.module.post.controller;
 
 import cn.jualn.miniapp.common.result.PageResult;
-import cn.jualn.miniapp.common.result.Result;
+import cn.jualn.miniapp.common.web.HttpResponses;
 import cn.jualn.miniapp.module.media.service.MediaService;
 import cn.jualn.miniapp.module.post.PostProblems;
 import cn.jualn.miniapp.module.post.bo.PostListBO;
+import cn.jualn.miniapp.module.post.bo.PostCommunityBO;
 import cn.jualn.miniapp.module.post.bo.PostVersionedBO;
 import cn.jualn.miniapp.module.post.converter.PostConverter;
 import cn.jualn.miniapp.module.post.dto.request.PostCreateRequest;
@@ -14,11 +15,13 @@ import cn.jualn.miniapp.module.post.service.PostEditingService;
 import cn.jualn.miniapp.module.post.service.PostQueries;
 import cn.jualn.miniapp.module.post.service.PostService;
 import cn.jualn.miniapp.module.post.vo.PostDetailVO;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
+import java.net.URI;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -49,19 +52,20 @@ public class PostController {
      * @return 新帖子列表 BO
      */
     @PostMapping
-    public Object createPost(@Valid @RequestBody PostCreateRequest request,
+    public ResponseEntity<CreationResult> createPost(@Valid @RequestBody PostCreateRequest request,
             @RequestHeader(value="Idempotency-Key",required=false) String key) {
         var command = postConverter.toCreateBO(request);
         if (cn.jualn.miniapp.common.web.MobileWebRequest.active()
                 && command.getPostType() != cn.jualn.miniapp.module.post.PostType.MENTOR_QA)
             throw new cn.jualn.miniapp.common.exception.ContractProblemException(org.springframework.http.HttpStatus.FORBIDDEN,
                     "/problems/forbidden", "Only mentor questions are available to this Web session");
-        var submission=community.create(command,key);
-        var result=Result.ok(community.mine(submission.id()).post());
-        return new CreationResult(result.getCode(),result.getMessage(),result.getData(),result.getTimestamp(),result.getTraceId(),submission);
+        var submission = community.create(command, key);
+        var post = postConverter.toDetailVO(community.mine(submission.id()).post());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .location(URI.create("/v1/users/me/posts/" + submission.id()))
+                .body(new CreationResult(post, submission));
     }
-    public record CreationResult(Integer code,String message,cn.jualn.miniapp.module.post.bo.PostDetailBO data,Long timestamp,String traceId,
-            cn.jualn.miniapp.module.post.bo.PostCommunityBO.Submission submission) { }
+    public record CreationResult(@JsonUnwrapped PostDetailVO post, PostCommunityBO.Submission submission) { }
 
     /**
      * 帖子广场分页列表。
@@ -70,8 +74,8 @@ public class PostController {
      * @return 帖子分页结果
      */
     @GetMapping
-    public Result<PageResult<PostListBO>> pagePost(@Valid PostPageQuery query) {
-        return Result.ok(queries.pagePost(postConverter.toPageBO(query)));
+    public ResponseEntity<PageResult<PostListBO>> pagePost(@Valid PostPageQuery query) {
+        return HttpResponses.noStore(queries.pagePost(postConverter.toPageBO(query)));
     }
 
     /**
@@ -83,12 +87,12 @@ public class PostController {
      * @return 帖子分页结果
      */
     @GetMapping("/liked")
-    public Result<PageResult<PostListBO>> pageUserLikedPosts(
+    public ResponseEntity<PageResult<PostListBO>> pageUserLikedPosts(
             @RequestParam @NotNull Long userId,
             @RequestParam(required = false) Long lastLikeId,
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) Integer pageSize,
             @RequestParam(defaultValue = "NORMAL") String postType) {
-        return Result.ok(queries.pageUserLikedPosts(userId, lastLikeId, pageSize, postType));
+        return HttpResponses.noStore(queries.pageUserLikedPosts(userId, lastLikeId, pageSize, postType));
     }
 
     /**
@@ -108,7 +112,7 @@ public class PostController {
             throw PostProblems.invalid("view", "INVALID_VALUE", "Unsupported view");
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .varyBy("Authorization").body(Result.ok(postConverter.toDetailVO(queries.getPostDetail(postId))));
+                .varyBy("Authorization").body(postConverter.toDetailVO(queries.getPostDetail(postId)));
     }
 
     @PatchMapping("/{postId}")
@@ -140,8 +144,8 @@ public class PostController {
      * @return 操作结果
      */
     @DeleteMapping("/{postId}")
-    public Result<String> removePost(@PathVariable @NotNull Long postId) {
+    public ResponseEntity<Void> removePost(@PathVariable @NotNull Long postId) {
         postService.removePost(postId);
-        return Result.ok(null);
+        return HttpResponses.noContent();
     }
 }

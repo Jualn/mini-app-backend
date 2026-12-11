@@ -1,4 +1,5 @@
 package cn.jualn.miniapp.module.activity.service;
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.entity.ActivityRegistration;
 import java.time.LocalDateTime;

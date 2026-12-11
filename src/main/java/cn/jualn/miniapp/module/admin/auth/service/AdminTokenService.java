@@ -1,9 +1,11 @@
+
 package cn.jualn.miniapp.module.admin.auth.service;
 
+import org.springframework.http.HttpStatus;
 import cn.dev33.satoken.stp.parameter.SaLoginParameter;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.exception.AdminAccountRestrictedException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
+
+
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.admin.auth.store.AdminAuthStore;
 import cn.jualn.miniapp.module.admin.auth.config.AdminAuthProperties;
@@ -21,7 +23,6 @@ import cn.dev33.satoken.jwt.SaJwtUtil;
 import cn.dev33.satoken.jwt.exception.SaJwtException;
 import cn.jualn.miniapp.module.admin.auth.store.AdminQrLoginStore;
 import cn.jualn.miniapp.module.admin.auth.bo.qrlogin.*;
-import cn.jualn.miniapp.common.exception.SystemException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 
@@ -54,7 +55,7 @@ public class AdminTokenService {
         long userId=requireAuthenticatedSession();
         var decision=authorization.current(userId);
         if(!decision.canUseAdmin()) {
-            throw new BusinessException(ResultCode.FORBIDDEN);
+            throw ContractProblemException.forbidden("无权限访问");
         }
         return userId;
     }
@@ -64,19 +65,19 @@ public class AdminTokenService {
         AdminStpUtil.STP_LOGIC.checkLogin();
         String token = AdminStpUtil.STP_LOGIC.getTokenValue();
         if (adminAuthStore.isTokenRevoked(AdminAuthCrypto.sha256(token))) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED, "管理端登录状态已经失效");
+            throw ContractProblemException.unauthorized("管理端登录状态已经失效");
         }
 
         long userId = AdminStpUtil.STP_LOGIC.getLoginIdAsLong();
         if (!validQrActivation(token, userId)) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED, "管理端登录状态已经失效");
+            throw ContractProblemException.unauthorized("管理端登录状态已经失效");
         }
         try {
             userAccounts.requireSessionVersion(userId, AdminStpUtil.STP_LOGIC.getExtra(
                     cn.jualn.miniapp.module.user.service.UserAccountService.SESSION_VERSION));
-        } catch (BusinessException failure) {
-            if (failure.getResultCode() == ResultCode.UNAUTHORIZED && userAccounts.isAdminSessionRestricted(userId)) {
-                throw new AdminAccountRestrictedException();
+        } catch (ContractProblemException failure) {
+            if (failure.getStatus() == HttpStatus.UNAUTHORIZED && userAccounts.isAdminSessionRestricted(userId)) {
+                throw ContractProblemException.restrictedAdminAuthentication();
             }
             throw failure;
         }
@@ -93,18 +94,18 @@ public class AdminTokenService {
         UserProfileBO profile;
         try {
             profile = userService.getUserProfile(userId);
-        } catch (BusinessException e) {
-            if (e.getResultCode() != ResultCode.USER_NOT_FOUND) throw e;
+        } catch (ContractProblemException e) {
+            if (e.getStatus() != HttpStatus.NOT_FOUND) throw e;
             revokeCurrentToken();
-            throw new BusinessException(ResultCode.UNAUTHORIZED, "管理端登录状态已经失效");
+            throw ContractProblemException.unauthorized("管理端登录状态已经失效");
         }
         if (profile.getStatus() == cn.jualn.miniapp.module.user.enums.UserStatus.BANNED
                 || profile.getStatus() == cn.jualn.miniapp.module.user.enums.UserStatus.MUTED) {
             revokeCurrentToken();
-            throw new AdminAccountRestrictedException();
+            throw ContractProblemException.restrictedAdminAuthentication();
         }
         if (profile.getStatus() != cn.jualn.miniapp.module.user.enums.UserStatus.NORMAL) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED, "管理端登录状态已经失效");
+            throw ContractProblemException.unauthorized("管理端登录状态已经失效");
         }
         return profile;
     }
@@ -114,7 +115,10 @@ public class AdminTokenService {
         try {
             long userId = requireAuthenticatedSessionIdentity();
             return new AdminQrLoginResultBO(token, identity(userId, requireSessionProfile(userId)), 0);
-        } catch (SystemException | org.springframework.dao.DataAccessException unavailable) {
+        } catch (ContractProblemException | org.springframework.dao.DataAccessException unavailable) {
+            if (unavailable instanceof ContractProblemException problem && !problem.getStatus().is5xxServerError()) {
+                throw problem;
+            }
             var failure = new cn.jualn.miniapp.common.exception.ContractProblemException(
                     org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "/problems/authentication-unavailable",
                     "Admin session could not be checked");
@@ -137,7 +141,7 @@ public class AdminTokenService {
             }
         } catch (cn.dev33.satoken.exception.NotLoginException ended) {
             // Idempotent cleanup also works after grant loss or account restriction.
-        } catch (BusinessException invalid) {
+        } catch (ContractProblemException invalid) {
             throw invalid;
         } catch (RuntimeException failure) {
             var unavailable = new cn.jualn.miniapp.common.exception.ContractProblemException(
@@ -162,10 +166,10 @@ public class AdminTokenService {
 
     public AdminQrCandidateBO prepareQrCandidate(long userId, String sessionId, UserProfileBO profile, long now) {
         var current=authorization.current(userId);
-        if(!current.canUseAdmin()) throw new BusinessException(ResultCode.UNAUTHORIZED);
+        if(!current.canUseAdmin()) throw ContractProblemException.unauthorized("未登录或Token已过期");
         qrStore.requireSameTokenStorage();
         long ttl = properties.getTokenTtl().toMillis();
-        if (ttl <= Duration.ofMinutes(5).toMillis()) throw new SystemException("Invalid admin token TTL for QR recovery");
+        if (ttl <= Duration.ofMinutes(5).toMillis()) throw ContractProblemException.serviceUnavailable("Invalid admin token TTL for QR recovery");
         String token = AdminStpUtil.STP_LOGIC.createTokenValue(userId, "default-device", ttl / 1000,
                 Map.of(QR_MARKER, sessionId,
                     cn.jualn.miniapp.module.user.service.UserAccountService.SESSION_VERSION,
@@ -173,7 +177,7 @@ public class AdminTokenService {
         try {
             return new AdminQrCandidateBO(token, AdminAuthCrypto.sha256(token),
                     objectMapper.writeValueAsString(identity(userId, profile)), Math.addExact(now, ttl));
-        } catch (JsonProcessingException e) { throw new SystemException("Cannot freeze QR login profile"); }
+        } catch (JsonProcessingException e) { throw ContractProblemException.serviceUnavailable("Cannot freeze QR login profile"); }
     }
 
     private static AdminQrIdentityBO identity(long userId, UserProfileBO profile) {
@@ -185,19 +189,19 @@ public class AdminTokenService {
 
     public void materializeQrCandidate(long userId, AdminQrCandidateBO candidate, long now) {
         qrStore.requireSameTokenStorage();
-        if (now >= candidate.tokenExpiresAt()) throw new SystemException("QR candidate deadline elapsed");
+        if (now >= candidate.tokenExpiresAt()) throw ContractProblemException.serviceUnavailable("QR candidate deadline elapsed");
         if (!AdminAuthCrypto.sameDigest(AdminAuthCrypto.sha256(candidate.token()), candidate.tokenHash())) {
-            throw new SystemException("QR candidate integrity failure");
+            throw ContractProblemException.serviceUnavailable("QR candidate integrity failure");
         }
         long remaining = (candidate.tokenExpiresAt() - now) / 1000;
-        if (remaining <= 0) throw new SystemException("QR candidate deadline elapsed");
+        if (remaining <= 0) throw ContractProblemException.serviceUnavailable("QR candidate deadline elapsed");
         // createLoginSession is login's persistence path without response/cookie delivery of an uncommitted candidate.
         AdminStpUtil.STP_LOGIC.createLoginSession(userId, new SaLoginParameter()
                 .setToken(candidate.token()).setTimeout(remaining).setIsConcurrent(true).setIsShare(false)
                 .setIsLastingCookie(false).setIsWriteHeader(false));
         if (!String.valueOf(userId).equals(String.valueOf(AdminStpUtil.STP_LOGIC.getLoginIdByToken(candidate.token())))
                 || AdminStpUtil.STP_LOGIC.getSessionByLoginId(userId, false) == null) {
-            throw new SystemException("QR candidate login is not ready");
+            throw ContractProblemException.serviceUnavailable("QR candidate login is not ready");
         }
     }
 
@@ -209,7 +213,7 @@ public class AdminTokenService {
         if (!authorization.current(userId).canUseAdmin() || !"ASSIGNMENT".equals(qrResult(candidate).profile().authorizationModel())) return false;
         if (!AdminAuthCrypto.sameDigest(AdminAuthCrypto.sha256(candidate.token()), candidate.tokenHash()) || now >= candidate.tokenExpiresAt()) return false;
         try { if (!sessionId.equals(qrSessionId(candidate.token()))) return false; }
-        catch (BusinessException invalid) { if (invalid.getResultCode() == ResultCode.UNAUTHORIZED) return false; throw invalid; }
+        catch (ContractProblemException invalid) { if (invalid.getStatus() == HttpStatus.UNAUTHORIZED) return false; throw invalid; }
         userAccounts.requireSessionVersion(userId, SaJwtUtil.getPayloadsNotCheck(candidate.token(), AdminStpUtil.LOGIN_TYPE,
                 AdminStpUtil.STP_LOGIC.getConfigOrGlobal().getJwtSecretKey()).get(
                     cn.jualn.miniapp.module.user.service.UserAccountService.SESSION_VERSION));
@@ -226,7 +230,7 @@ public class AdminTokenService {
     public AdminQrLoginResultBO qrResult(AdminQrCandidateBO candidate) {
         try { return new AdminQrLoginResultBO(candidate.token(), objectMapper.readValue(candidate.profileJson(), AdminQrIdentityBO.class),
                 candidate.tokenExpiresAt()); }
-        catch (JsonProcessingException e) { throw new SystemException("Cannot read frozen QR login profile"); }
+        catch (JsonProcessingException e) { throw ContractProblemException.serviceUnavailable("Cannot read frozen QR login profile"); }
     }
 
     private boolean validQrActivation(String token, long userId) {
@@ -240,9 +244,9 @@ public class AdminTokenService {
             // Simple JWT has no eff claim. This API still verifies signature/loginType; Redis owns expiry.
             marker = SaJwtUtil.getPayloadsNotCheck(token, AdminStpUtil.LOGIN_TYPE,
                     AdminStpUtil.STP_LOGIC.getConfigOrGlobal().getJwtSecretKey()).get(QR_MARKER);
-        } catch (SaJwtException e) { throw new BusinessException(ResultCode.UNAUTHORIZED, "管理端登录状态已经失效"); }
+        } catch (SaJwtException e) { throw ContractProblemException.unauthorized("管理端登录状态已经失效"); }
         if (!(marker instanceof String id) || !id.matches("[A-Za-z0-9_-]{22}")) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED, "管理端登录状态已经失效");
+            throw ContractProblemException.unauthorized("管理端登录状态已经失效");
         }
         return (String) marker;
     }

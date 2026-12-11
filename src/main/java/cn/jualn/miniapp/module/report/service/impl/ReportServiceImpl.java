@@ -2,9 +2,8 @@ package cn.jualn.miniapp.module.report.service.impl;
 
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.result.PageResult;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.report.bo.ReportBO;
 import cn.jualn.miniapp.module.report.bo.ReportCreateBO;
@@ -73,7 +72,7 @@ public class ReportServiceImpl implements ReportService {
         return reportConverter.toBO(report);
     }
 
-    @Override public ReportBO getMyReport(long id) {var r=reportMapper.selectById(id);if(r==null || !java.util.Objects.equals(r.getReporterId(),requireUserId()))throw new BusinessException(ResultCode.REPORT_NOT_FOUND);return reportConverter.toBO(r);}
+    @Override public ReportBO getMyReport(long id) {var r=reportMapper.selectById(id);if(r==null || !java.util.Objects.equals(r.getReporterId(),requireUserId()))throw ContractProblemException.notFound("举报记录不存在");return reportConverter.toBO(r);}
 
     @Override
     public PageResult<ReportBO> pageCurrentUserReports(ReportPageBO query) {
@@ -120,7 +119,7 @@ public class ReportServiceImpl implements ReportService {
     private Long requireUserId() {
         Long userId = UserContext.getUserId();
         if (userId == null) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED);
+            throw ContractProblemException.unauthorized("未登录或Token已过期");
         }
         return userId;
     }
@@ -135,7 +134,7 @@ public class ReportServiceImpl implements ReportService {
 
     private void assertTargetType(TargetType targetType) {
         if (!ALLOWED_TARGET_TYPES.contains(targetType)) {
-            throw new BusinessException(ResultCode.REPORT_TARGET_UNSUPPORTED);
+            throw ContractProblemException.badRequest("不支持的举报对象类型");
         }
     }
 }

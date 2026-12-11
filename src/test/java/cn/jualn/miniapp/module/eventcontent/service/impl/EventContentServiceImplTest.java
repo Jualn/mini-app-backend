@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.eventcontent.service.impl;
 
 import cn.jualn.miniapp.common.enums.*;
 import cn.jualn.miniapp.module.media.enums.MediaType;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.eventcontent.bo.*;
 import cn.jualn.miniapp.module.eventcontent.entity.*;
 import cn.jualn.miniapp.module.eventcontent.mapper.*;
@@ -41,11 +41,11 @@ class EventContentServiceImplTest {
         verify(sections, times(2)).insert(any(EventSection.class));
     }
     @Test void missingSectionsRejected() {
-        assertThrows(BusinessException.class, () -> service.saveSections(TargetType.EXAM, 1L, null));
+        assertThrows(ContractProblemException.class, () -> service.saveSections(TargetType.EXAM, 1L, null));
     }
     @Test void foreignAttachmentRejected() {
         when(media.listAttachments(TargetType.ACTIVITY, 1L)).thenReturn(List.of());
-        assertThrows(BusinessException.class, () -> service.saveActions(TargetType.ACTIVITY, 1L,
+        assertThrows(ContractProblemException.class, () -> service.saveActions(TargetType.ACTIVITY, 1L,
                 List.of(EventActionBO.builder().actionKey("join").actionType(5).label("加群").attachmentId(99L).build())));
         verify(actions, never()).insert(any(EventAction.class));
     }
@@ -77,7 +77,7 @@ class EventContentServiceImplTest {
     }
 
     @Test void externalRegistrationActionStillRequiresHttpUrl() {
-        assertThrows(BusinessException.class, () -> service.saveActions(TargetType.ACTIVITY, 1L,
+        assertThrows(ContractProblemException.class, () -> service.saveActions(TargetType.ACTIVITY, 1L,
                 List.of(EventActionBO.builder().actionKey("web").actionType(7).label("网页报名")
                         .description("请报名").build())));
         verify(actions, never()).insert(any(EventAction.class));
@@ -85,7 +85,7 @@ class EventContentServiceImplTest {
 
     @Test void rejectsUnsafeUrl() {
         when(media.listAttachments(TargetType.EXAM, 1L)).thenReturn(List.of());
-        assertThrows(BusinessException.class, () -> service.saveActions(TargetType.EXAM, 1L,
+        assertThrows(ContractProblemException.class, () -> service.saveActions(TargetType.EXAM, 1L,
                 List.of(EventActionBO.builder().actionKey("official").actionType(1).label("官网").targetValue("javascript:alert(1)").build())));
     }
     @Test void omittedActionsDoNotDeleteExistingReferences() {
@@ -96,6 +96,6 @@ class EventContentServiceImplTest {
     }
     @Test void coverMustBeOwnedImage() {
         when(media.listAttachments(TargetType.ACTIVITY, 1L)).thenReturn(List.of(MediaAttachmentBO.builder().id(9L).type(MediaType.PDF).build()));
-        assertThrows(BusinessException.class, () -> service.validateCover(TargetType.ACTIVITY, 1L, 9L));
+        assertThrows(ContractProblemException.class, () -> service.validateCover(TargetType.ACTIVITY, 1L, 9L));
     }
 }

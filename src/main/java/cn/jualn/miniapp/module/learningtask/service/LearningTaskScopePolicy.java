@@ -144,7 +144,7 @@ public class LearningTaskScopePolicy {
     }
 
     private boolean review(Action action) {
-        return action == Action.REVIEW || action == Action.REVIEW_READ;
+        return action == Action.REVIEW || action == Action.REVIEW_READ || action == Action.REVIEW_QUEUE;
     }
 
     public void task(long actor, Action action, Long task) {
@@ -198,7 +198,7 @@ public class LearningTaskScopePolicy {
 
     public void independentCorrection(long actor, String personId) {
         if (personId != null && persons.historicallyBound(personId, actor))
-            throw new ContractProblemException(HttpStatus.FORBIDDEN, "/problems/forbidden", "Self review is not allowed");
+            throw ContractProblemException.forbidden("Self review is not allowed");
     }
 
     public void creditUse(long actor, Target target, String organization, boolean manage) {
@@ -242,10 +242,8 @@ public class LearningTaskScopePolicy {
     public ReadScope readable(long actor, boolean review) {
         begin(actor);
         var sources = new ArrayList<>(sources(actor, review ? "LEARNING_REVIEW" : "LEARNING_MANAGE"));
-        if (review) sources.addAll(sources(actor, "LEARNING_REVIEW_CORRECT", "learning-submission:correct"));
         var decision = authorization.currentNow(actor);
-        boolean owner = decision.managementOwner("LEARNING_TASK", review ? "learning-submission:read" : "learning-task:read") != null
-                || review && decision.managementOwner("LEARNING_TASK", "learning-submission:correct") != null;
+        boolean owner = decision.managementOwner("LEARNING_TASK", review ? "learning-submission:read" : "learning-task:read") != null;
         var ids = tasks.selectList(null).stream().filter(t -> t.getManagementTarget() != null).filter(t -> {
             var target = storedTarget(t.getManagementTarget());
             return owner || sources.stream().anyMatch(s -> covers(selection(s).target(), target));

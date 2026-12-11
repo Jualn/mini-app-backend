@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.eventcontent.service;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import org.junit.jupiter.api.Test;
 import java.time.LocalDateTime;
 import static org.junit.jupiter.api.Assertions.*;
@@ -30,13 +30,13 @@ class EventTimePolicyTest {
         assertEquals("UNAVAILABLE", EventTimePolicy.registration(0,3,now.minusDays(1),2,now.plusDays(1),2,now));
     }
     @Test void datePrecisionRequiresMidnight() {
-        assertThrows(BusinessException.class, () -> EventTimePolicy.precision(LocalDateTime.of(2026,9,7,12,0),1));
+        assertThrows(ContractProblemException.class, () -> EventTimePolicy.precision(LocalDateTime.of(2026,9,7,12,0),1));
         assertEquals(0, EventTimePolicy.precision(null,null));
     }
     @Test void minuteStartCanEndOnSameCalendarDate() {
         var date = LocalDateTime.of(2026,9,7,0,0);
         assertDoesNotThrow(() -> EventTimePolicy.range(date.plusHours(9), date, 1));
-        assertThrows(BusinessException.class, () -> EventTimePolicy.range(date.plusDays(1), date, 1));
-        assertThrows(BusinessException.class, () -> EventTimePolicy.range(date.plusHours(9), date, 2));
+        assertThrows(ContractProblemException.class, () -> EventTimePolicy.range(date.plusDays(1), date, 1));
+        assertThrows(ContractProblemException.class, () -> EventTimePolicy.range(date.plusHours(9), date, 2));
     }
 }

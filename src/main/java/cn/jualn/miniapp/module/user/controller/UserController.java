@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.module.user.controller;
 
 import cn.jualn.miniapp.module.user.service.UserAgreementService;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.common.web.LegacySuccess;
 import cn.jualn.miniapp.module.user.bo.EffectiveProfileBO;
 import cn.jualn.miniapp.module.user.dto.request.EffectiveProfileUpdateRequest;
 import cn.jualn.miniapp.module.user.vo.EffectiveProfileVO;
@@ -10,7 +10,6 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 
 import cn.dev33.satoken.annotation.SaCheckLogin;
-import cn.jualn.miniapp.common.result.Result;
 import cn.jualn.miniapp.module.user.converter.UserConverter;
 import cn.jualn.miniapp.module.user.dto.request.UserAgreementRequest;
 import cn.jualn.miniapp.module.user.dto.request.UserProfileUpdateRequest;
@@ -19,10 +18,6 @@ import cn.jualn.miniapp.module.user.service.UserService;
 import cn.jualn.miniapp.module.user.vo.UserAgreementStatusVO;
 import cn.jualn.miniapp.module.user.vo.UserPublicProfileVO;
 import cn.jualn.miniapp.module.user.vo.UserProfileVO;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.Parameters;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
@@ -38,7 +33,6 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/v1/users")
 @RequiredArgsConstructor
-@Tag(name = "用户资料")
 public class UserController {
 
     private final UserService userService;
@@ -57,8 +51,7 @@ public class UserController {
         try {
             id = Long.valueOf(userId);
         } catch (NumberFormatException invalid) {
-            throw new BusinessException(
-                    ResultCode.USER_NOT_FOUND);
+            throw ContractProblemException.notFound("User not found");
         }
         return effectiveResponse(userService.getEffectiveProfile(id));
     }
@@ -82,10 +75,9 @@ public class UserController {
      * @return 当前用户资料
      */
     @SaCheckLogin
-    @Operation(summary = "获取当前用户资料")
     @GetMapping("/me")
-    public Result<UserProfileVO> getCurrentProfile() {
-        return Result.ok(userConverter.toVO(userService.getCurrentProfile()));
+    public ResponseEntity<LegacySuccess<UserProfileVO>> getCurrentProfile() {
+        return ResponseEntity.ok(LegacySuccess.of(userConverter.toVO(userService.getCurrentProfile())));
     }
 
     /**
@@ -94,12 +86,9 @@ public class UserController {
      * @param userId 目标用户 ID
      * @return 用户公开资料
      */
-    @Parameters({
-            @Parameter(name = "userId", description = "目标用户 ID", required = true, example = "123")
-    })
     @GetMapping("/public/{userId}")
-    public Result<UserPublicProfileVO> getPublicProfile(@PathVariable @NotNull Long userId) {
-        return Result.ok(userConverter.toPublicRespVO(userService.getPublicProfile(userId)));
+    public ResponseEntity<LegacySuccess<UserPublicProfileVO>> getPublicProfile(@PathVariable @NotNull Long userId) {
+        return ResponseEntity.ok(LegacySuccess.of(userConverter.toPublicRespVO(userService.getPublicProfile(userId))));
     }
 
     /**
@@ -109,8 +98,8 @@ public class UserController {
      * @return 更新结果
      */
     @PutMapping("/me")
-    public Result<UserProfileVO> updateCurrentProfile(@Valid @RequestBody UserProfileUpdateRequest req) {
-        return Result.ok(userConverter.toVO(userService.updateCurrentProfile(userConverter.toUpdateBO(req))));
+    public ResponseEntity<LegacySuccess<UserProfileVO>> updateCurrentProfile(@Valid @RequestBody UserProfileUpdateRequest req) {
+        return ResponseEntity.ok(LegacySuccess.of(userConverter.toVO(userService.updateCurrentProfile(userConverter.toUpdateBO(req)))));
     }
 
     /**
@@ -120,9 +109,9 @@ public class UserController {
      * @return 提交结果
      */
     @PostMapping("/me/agreement")
-    public Result<String> agreeAgreement(@Valid @RequestBody UserAgreementRequest req) {
+    public ResponseEntity<LegacySuccess<Void>> agreeAgreement(@Valid @RequestBody UserAgreementRequest req) {
         userAgreements.agreeCurrentAgreement(req.getVersion());
-        return Result.ok(null);
+        return ResponseEntity.ok(LegacySuccess.of(null));
     }
 
     /**
@@ -131,12 +120,12 @@ public class UserController {
      * @return 协议状态
      */
     @GetMapping("/me/agreement")
-    public Result<UserAgreementStatusVO> getCurrentAgreementStatus() {
+    public ResponseEntity<LegacySuccess<UserAgreementStatusVO>> getCurrentAgreementStatus() {
         UserAgreementBO agreement = userAgreements.getCurrentAgreement();
         if (agreement == null) {
-            return Result.ok(UserAgreementStatusVO.builder().agreed(false).build());
+            return ResponseEntity.ok(LegacySuccess.of(UserAgreementStatusVO.builder().agreed(false).build()));
         }
-        return Result.ok(userConverter.toAgreementStatusRespVO(agreement));
+        return ResponseEntity.ok(LegacySuccess.of(userConverter.toAgreementStatusRespVO(agreement)));
     }
 
 }

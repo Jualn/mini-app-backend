@@ -1,9 +1,9 @@
 package cn.jualn.miniapp.module.content.service.impl;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.user.enums.UserStatus;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.comment.bo.AdminCommentActionBO;
 import cn.jualn.miniapp.module.comment.enums.CommentStatus;
 import cn.jualn.miniapp.module.comment.service.CommentGovernanceService;
@@ -76,7 +76,7 @@ public class AdminContentServiceImpl implements AdminContentService {
         else {
             namespaces=java.util.stream.Stream.concat(decision.grants().stream().map(g->g.namespace()),decision.ownerCapabilities().stream().map(c->c.namespace()))
                     .distinct().filter(n->!"ARTICLE".equals(n)&&decision.allows("content:read",n)).toList();
-            if(namespaces.isEmpty()) throw new BusinessException(ResultCode.FORBIDDEN);
+            if(namespaces.isEmpty()) throw ContractProblemException.forbidden("无权限访问");
             if(query!=null && "post".equals(query.getType())) authorization.require(actor, "POST","content:read");
         }
 
@@ -169,18 +169,18 @@ public class AdminContentServiceImpl implements AdminContentService {
     private AdminContentDetailBO detail(AdminContentType type,Long contentId,boolean reportEvidence) {
         if(type==AdminContentType.COMMENT && authorization.current(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong()).source()
                 ==cn.jualn.miniapp.module.authorization.model.RbacModels.Source.ASSIGNMENT && "ARTICLE".equals(commentService.managementNamespace(contentId)))
-            throw new BusinessException(ResultCode.FORBIDDEN);
+            throw ContractProblemException.forbidden("无权限访问");
         if (type == null) {
-            throw new BusinessException(ResultCode.INVALID_TARGET_TYPE, "仅支持帖子和评论");
+            throw ContractProblemException.badRequest("仅支持帖子和评论");
         }
         if (contentId == null) {
-            throw new BusinessException(ResultCode.TARGET_NOT_FOUND);
+            throw ContractProblemException.notFound("目标资源不存在");
         }
         AdminContentDetailRow row = type == AdminContentType.POST
                 ? adminContentMapper.selectPostDetail(contentId)
                 : adminContentMapper.selectCommentDetail(contentId);
         if (row == null) {
-            throw new BusinessException(ResultCode.TARGET_NOT_FOUND, "内容不存在");
+            throw ContractProblemException.notFound("内容不存在");
         }
 
         AdminContentDetailBO detail = toDetailBO(row);
@@ -222,12 +222,12 @@ public class AdminContentServiceImpl implements AdminContentService {
     public void executeAction(AdminContentActionBO command) {
         if (command == null || command.getOperatorId() == null || command.getType() == null
                 || command.getContentId() == null || command.getAction() == null) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "内容管理操作参数不完整");
+            throw ContractProblemException.conflict("conflict", "内容管理操作参数不完整");
         }
         String reason = trimToNull(command.getReason());
         if ((command.getAction() == AdminContentAction.TAKE_DOWN
                 || command.getAction() == AdminContentAction.RESTORE) && reason == null) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "下架或恢复必须填写原因");
+            throw ContractProblemException.conflict("conflict", "下架或恢复必须填写原因");
         }
 
         if (command.getType() == AdminContentType.POST) {
@@ -239,7 +239,7 @@ public class AdminContentServiceImpl implements AdminContentService {
 
     @Override
     public void executeReportTakeDown(AdminContentActionBO command) {
-        if(command==null || command.getAction()!=AdminContentAction.TAKE_DOWN) throw new BusinessException(ResultCode.INVALID_OPERATION);
+        if(command==null || command.getAction()!=AdminContentAction.TAKE_DOWN) throw ContractProblemException.conflict("conflict","操作不合法");
         if(command.getType()==AdminContentType.POST) postService.takeDownReportedPost(AdminPostActionBO.builder()
                 .operatorId(command.getOperatorId()).postId(command.getContentId()).reason(command.getReason()).build());
         else commentService.takeDownReportedComment(AdminCommentActionBO.builder()
@@ -265,7 +265,7 @@ public class AdminContentServiceImpl implements AdminContentService {
     private void executeCommentAction(AdminContentActionBO command, String reason) {
         if (command.getAction() != AdminContentAction.TAKE_DOWN
                 && command.getAction() != AdminContentAction.RESTORE) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "评论不支持置顶或推荐");
+            throw ContractProblemException.conflict("conflict", "评论不支持置顶或推荐");
         }
         AdminCommentActionBO action = AdminCommentActionBO.builder()
                 .operatorId(command.getOperatorId())

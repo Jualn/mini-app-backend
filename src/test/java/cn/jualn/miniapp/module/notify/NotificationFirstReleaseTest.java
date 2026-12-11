@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.notify;
 
 import cn.jualn.miniapp.common.constant.UserContext;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.notify.bo.NotificationDeliveryBO;
 import cn.jualn.miniapp.module.notify.channel.NotificationChannels;
@@ -148,13 +147,13 @@ class NotificationFirstReleaseTest {
         var wrong=new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target("ORGANIZATION",null,"1");
         for(var grant:List.of(new Grant("g","NOTICE_MONITOR","NOTIFICATION","GLOBAL",List.of("notice:read"),null),new Grant("g","NOTICE_MONITOR","NOTIFICATION","GLOBAL",List.of("notice:read"),null,"NOTICE_MONITOR",wrong))){
             when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(grant),List.of()));
-            assertThrows(BusinessException.class,()->auth.requirePlatform(9,"NOTIFICATION","NOTICE_MONITOR","notice:read"));
+            assertThrows(ContractProblemException.class,()->auth.requirePlatform(9,"NOTIFICATION","NOTICE_MONITOR","notice:read"));
         }
         var valid=new Grant("g","NOTICE_MONITOR","NOTIFICATION","GLOBAL",List.of("notice:read"),null,"NOTICE_MONITOR",platform);
         when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(valid),List.of()));
         assertDoesNotThrow(()->auth.requirePlatform(9,"NOTIFICATION","NOTICE_MONITOR","notice:read"));
         when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(),List.of()));
-        assertThrows(BusinessException.class,()->auth.requirePlatform(9,"NOTIFICATION","NOTICE_MONITOR","notice:read"));
+        assertThrows(ContractProblemException.class,()->auth.requirePlatform(9,"NOTIFICATION","NOTICE_MONITOR","notice:read"));
     }
     @Test void personBindingMustStillMatchBeforePointsOrLearningDelivery(){
         var persons=mock(cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.class);
@@ -177,7 +176,7 @@ class NotificationFirstReleaseTest {
         var reader=mock(RbacAuthorizationReader.class);var auth=new CurrentAuthorization(reader);
         var capability=new OwnerCapability("root","NOTIFICATION","GLOBAL",List.of("notice:read"));
         when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(),List.of(capability)));
-        assertThrows(BusinessException.class,()->auth.requirePlatform(9,"NOTIFICATION","NOTICE_MONITOR","notice:read"));
+        assertThrows(ContractProblemException.class,()->auth.requirePlatform(9,"NOTIFICATION","NOTICE_MONITOR","notice:read"));
         var root=new Grant("root","ROOT","AUTHORIZATION","GLOBAL",List.of("authorization:root-manage"),null);
         when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of(root),List.of(capability)));
         assertDoesNotThrow(()->auth.requirePlatform(9,"NOTIFICATION","NOTICE_MONITOR","notice:read"));

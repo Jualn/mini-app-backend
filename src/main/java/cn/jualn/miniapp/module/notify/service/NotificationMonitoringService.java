@@ -1,4 +1,5 @@
 package cn.jualn.miniapp.module.notify.service;
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
@@ -56,8 +57,11 @@ public class NotificationMonitoringService {
         if("UNKNOWN".equals(state))return "PROVIDER_OUTCOME_UNKNOWN";
         if("FAILED".equals(state)&&"remote".equals(category))return "PROVIDER_REJECTED";
         if(code==null)return "";
-        if(code.equals(Integer.toString(cn.jualn.miniapp.common.result.ResultCode.WX_OPENID_NOT_BOUND.getCode())))return "IDENTITY_REQUIRED";
+        // Older delivery records persist 7004 for an unbound Official Account identity.
+        if ("7004".equals(code)) return "IDENTITY_REQUIRED";
         return switch(code){
+            case "identity_required" -> "IDENTITY_REQUIRED";
+            case "subscription_unavailable" -> "PREFERENCE_DISABLED";
             case "channel_disabled" -> "PREFERENCE_DISABLED";
             case "channel_unavailable","template_unavailable","legacy_template_unfrozen" -> "TEMPLATE_UNAVAILABLE";
             case "business_ineligible" -> "BUSINESS_INELIGIBLE";

@@ -1,9 +1,9 @@
 package cn.jualn.miniapp.module.authorization.service;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.authorization.support.RbacProblems;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,7 +29,7 @@ public class CurrentAuthorization {
 
     public void requireArticle(long user, String permission) {
         java.util.function.Consumer<Decision> check = d -> {
-            if (!d.allows(permission, "ARTICLE")) throw new BusinessException(ResultCode.FORBIDDEN);
+            if (!d.allows(permission, "ARTICLE")) throw ContractProblemException.forbidden("无权限访问");
         };
         if (lease == null) check.accept(reader.read(user));
         else lease.require(user, check);
@@ -37,7 +37,7 @@ public class CurrentAuthorization {
 
     public void requireWork(long user, String duty, String namespace, String... permissions) {
         java.util.function.Consumer<Decision> check = d -> {
-            if (!d.allowsWork(duty, namespace, permissions)) throw new BusinessException(ResultCode.FORBIDDEN);
+            if (!d.allowsWork(duty, namespace, permissions)) throw ContractProblemException.forbidden("无权限访问");
         };
         if (lease == null) check.accept(reader.read(user));
         else lease.require(user, check);
@@ -46,14 +46,14 @@ public class CurrentAuthorization {
     /** Platform business effects need one explicit duty witness or a current ROOT owner capability.
      * GLOBAL alone never supplies a business target. */
     public void requirePlatform(long user, String namespace, String duty, String... permissions) {
-        if (permissions.length == 0) throw new BusinessException(ResultCode.FORBIDDEN);
+        if (permissions.length == 0) throw ContractProblemException.forbidden("无权限访问");
         java.util.function.Consumer<Decision> check = decision -> {
             boolean owner = decision.ownerCapabilities().stream().anyMatch(capability ->
                     decision.owns(capability.rootAssignmentId()) && namespace.equals(capability.namespace())
                     && "GLOBAL".equals(capability.scopeType())
                     && capability.permissionCodes().containsAll(java.util.Arrays.asList(permissions)));
             if (!decision.allowsWork(duty, namespace, permissions) && !owner)
-                throw new BusinessException(ResultCode.FORBIDDEN);
+                throw ContractProblemException.forbidden("无权限访问");
         };
         if (lease == null) check.accept(reader.read(user)); else lease.require(user, check);
     }
@@ -64,7 +64,7 @@ public class CurrentAuthorization {
             if (!reader.platformCapabilityReady(duty, namespace, permission, decision))
                 throw RbacProblems.problem(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
                         "authorization-capability-not-ready");
-            throw new BusinessException(ResultCode.FORBIDDEN);
+            throw ContractProblemException.forbidden("无权限访问");
         };
         if (lease == null) check.accept(reader.read(user)); else lease.require(user, check);
     }
@@ -80,7 +80,7 @@ public class CurrentAuthorization {
             if (!decision.allowsWork("ACTIVITY_REGISTRATION_READ", namespace, permission)
                     && !decision.allowsWork("ACTIVITY_REGISTRATION_EXPORT", namespace, permission)
                     && !decision.allowsWork("ACTIVITY_REGISTRATION_DISPOSE", namespace, permission)) {
-                throw new BusinessException(ResultCode.FORBIDDEN);
+                throw ContractProblemException.forbidden("无权限访问");
             }
         };
         if (lease == null) check.accept(reader.read(user)); else lease.require(user, check);
@@ -94,10 +94,10 @@ public class CurrentAuthorization {
     private void check(Decision decision, String namespace, String[] permissions) {
         // Article operations use ArticleAuthorization; generic content/review/disposal entry points stay closed.
         if (decision.source() == Source.ASSIGNMENT && "ARTICLE".equals(namespace))
-            throw new BusinessException(ResultCode.FORBIDDEN);
+            throw ContractProblemException.forbidden("无权限访问");
         boolean allowed = decision.accountEligible() && decision.source() == Source.ASSIGNMENT
                 && decision.allowsAll(namespace, permissions);
-        if (!allowed) throw new BusinessException(ResultCode.FORBIDDEN);
+        if (!allowed) throw ContractProblemException.forbidden("无权限访问");
     }
 
     /**
@@ -113,14 +113,14 @@ public class CurrentAuthorization {
     }
 
     public static String namespace(cn.jualn.miniapp.common.enums.TargetType type) {
-        if (type == null) throw new BusinessException(ResultCode.FORBIDDEN);
+        if (type == null) throw ContractProblemException.forbidden("无权限访问");
         return switch (type) {
             case POST -> "POST";
             case ACTIVITY -> "ACTIVITY";
             case EXAM -> "PUBLIC_EVENT";
             case OFFICIAL_CONTENT -> "OFFICIAL_CONTENT";
             case ARTICLE -> "ARTICLE";
-            default -> throw new BusinessException(ResultCode.FORBIDDEN);
+            default -> throw ContractProblemException.forbidden("无权限访问");
         };
     }
 }

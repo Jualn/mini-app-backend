@@ -12,7 +12,8 @@ class RbacLocalManagementSupportTest {
         var catalog=new RbacCatalog();
         var root=new RbacModels.Grant("root-id","ROOT","AUTHORIZATION","GLOBAL",java.util.List.of("authorization:root-manage"),null);
         var caps=catalog.ownerCapabilities(java.util.List.of(root),java.util.Map.of());
-        assertTrue(caps.stream().anyMatch(c->c.namespace().equals("POINTS")&&c.permissionCodes().contains("points:review")));
+        assertTrue(caps.stream().anyMatch(c->c.namespace().equals("POINTS")&&c.permissionCodes().contains("points:service-proposal-review")));
+        assertFalse(caps.stream().anyMatch(c->c.permissionCodes().contains("points:review")));
         assertFalse(caps.stream().anyMatch(c->c.namespace().equals("ARTICLE")&&c.permissionCodes().contains("review:decide")));
         assertTrue(caps.stream().allMatch(c->c.rootAssignmentId().equals("root-id")));
         assertTrue(catalog.ownerCapabilities(java.util.List.of(),java.util.Map.of()).isEmpty());
@@ -28,7 +29,8 @@ class RbacLocalManagementSupportTest {
         assertTrue(catalog.supports("ARTICLE",Set.of("article:read","article:edit","article-category:manage")));
         assertTrue(catalog.supports("ACTIVITY",Set.of("activity:read","activity:publish")));
         assertTrue(catalog.supports("LEARNING_TASK",Set.of("learning-task:read","learning-submission:review")));
-        assertTrue(catalog.supports("POINTS",Set.of("points:review")));
+        assertTrue(catalog.supports("POINTS",Set.of("points:service-proposal-review")));
+        assertFalse(catalog.supports("POINTS",Set.of("points:review")));
         assertFalse(catalog.supports("POST",Set.of("post:restore")));
         assertFalse(catalog.supports("USER",Set.of("user:role")));
         assertFalse(catalog.supports("SYSTEM",Set.of("system:configure")));
@@ -46,7 +48,8 @@ class RbacLocalManagementSupportTest {
             assertNull(context.getStartupFailure());
             var catalog = context.getBean(RbacCatalog.class);
             assertTrue(catalog.supports("USER", Set.of("user:read")));
-            assertTrue(catalog.supports("POINTS", Set.of("points:review")));
+            assertTrue(catalog.supports("POINTS", Set.of("points:service-proposal-review")));
+            assertFalse(catalog.supports("POINTS", Set.of("points:review")));
             assertFalse(catalog.supports("POINTS", Set.of("points:rule-manage")));
             assertFalse(catalog.supports("SYSTEM", Set.of("system:configure")));
                     });

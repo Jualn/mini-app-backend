@@ -129,7 +129,7 @@ public class AdminMobileWebInvitations {
         if (!decision.accountEligible() || decision.source() != Source.ASSIGNMENT || decision.grants().stream().noneMatch(grant ->
                 "ROOT".equals(grant.roleCode()) && grant.allows("authorization:root-manage", "AUTHORIZATION")
                         && grant.allows("authorization:assignment-manage", "AUTHORIZATION"))) {
-            throw new ContractProblemException(HttpStatus.FORBIDDEN, "/problems/forbidden", "Invitation administration requires ROOT");
+            throw ContractProblemException.forbidden("Invitation administration requires ROOT");
         }
     }
 
@@ -138,6 +138,6 @@ public class AdminMobileWebInvitations {
     }
 
     private static ContractProblemException missing() {
-        return new ContractProblemException(HttpStatus.NOT_FOUND, "/problems/not-found", "Person not found");
+        return ContractProblemException.notFound("Person not found");
     }
 }

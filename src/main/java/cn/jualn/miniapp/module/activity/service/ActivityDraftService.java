@@ -6,8 +6,7 @@ import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
 import cn.jualn.miniapp.module.eventcontent.service.EventTimePolicy;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.activity.bo.*;
 import cn.jualn.miniapp.module.activity.entity.Activity;
@@ -59,7 +58,7 @@ public class ActivityDraftService {
         activity.setLikeCount(0);
         activity.setViewCount(0);
         if (activityMapper.insert(activity) != 1) {
-            throw new BusinessException(ResultCode.ACTIVITY_OPERATION_NOT_ALLOWED, "活动草稿创建失败");
+            throw ContractProblemException.conflict("conflict", "活动草稿创建失败");
         }
         saveAdminChildren(activity.getId(), command);
         log.info("[管理端活动] 管理员 {} 创建草稿 {}", command.getOperatorId(), activity.getId());
@@ -73,7 +72,7 @@ public class ActivityDraftService {
 
         validateAdminSave(command);
         if (command.getId() == null) {
-            throw new BusinessException(ResultCode.ACTIVITY_PARAM_INVALID, "活动ID不能为空");
+            throw ContractProblemException.badRequest("活动ID不能为空");
         }
         Activity current = activityMapper.selectForUpdate(command.getId());
         assertAdminEditable(current);
@@ -111,7 +110,7 @@ public class ActivityDraftService {
                 current.getRegistrationMode(), nextRegistrationMode,
                 command.getParticipantMode() == null ? current.getParticipantMode() : command.getParticipantMode());
         if (current.getCapacityUnit() != null && current.getCapacityUnit() == 2 && command.getCapacityUnit() == null)
-            throw new BusinessException(ResultCode.ACTIVITY_PARAM_INVALID, "此活动按队限制容量，请使用新版编辑器");
+            throw ContractProblemException.badRequest("此活动按队限制容量，请使用新版编辑器");
 
         int updated = activityMapper.update(null,
                 new LambdaUpdateWrapper<Activity>()
@@ -128,7 +127,7 @@ public class ActivityDraftService {
                         .eq(Activity::getPublishStatus, lifecycle.publication(current))
                         .isNull(Activity::getDeletedAt));
         if (updated != 1) {
-            throw new BusinessException(ResultCode.ACTIVITY_OPERATION_NOT_ALLOWED, "活动草稿更新失败");
+            throw ContractProblemException.conflict("conflict", "活动草稿更新失败");
         }
         saveAdminChildren(command.getId(), command);
         Activity saved = activityMapper.selectForUpdate(command.getId());
@@ -152,9 +151,9 @@ public class ActivityDraftService {
 
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public AdminActivityDetailBO replaceAdminActivity(AdminActivitySaveBO command, String ifMatch) {
-        if (command == null || command.getId() == null) throw new BusinessException(ResultCode.ACTIVITY_PARAM_INVALID);
+        if (command == null || command.getId() == null) throw ContractProblemException.badRequest("活动参数不合法");
         Activity current = activityMapper.selectForUpdate(command.getId());
-        if (current == null) throw new BusinessException(ResultCode.ACTIVITY_NOT_FOUND);
+        if (current == null) throw ContractProblemException.notFound("活动不存在");
         StrongEtag.require(ifMatch, "activity", command.getId(), current.getContractVersion() == null ? 1L : current.getContractVersion());
         updateAdminActivity(command);
         return adminQueries.getAdminActivityDetail(command.getId());
@@ -191,7 +190,7 @@ public class ActivityDraftService {
         Integer capacity = command.getCapacity();
         Integer unit = command.getCapacityUnit();
         if ((capacity == null) != (unit == null))
-            throw new BusinessException(ResultCode.ACTIVITY_PARAM_INVALID, "容量与单位必须同时填写");
+            throw ContractProblemException.badRequest("容量与单位必须同时填写");
 
         int rows = activityMapper.update(null, new LambdaUpdateWrapper<Activity>()
                 .set(command.isCanonicalFullReplacement() || command.getAllowRegistrationAfterStart() != null, Activity::getAllowRegistrationAfterStart, Boolean.TRUE.equals(command.getAllowRegistrationAfterStart()))
@@ -202,40 +201,40 @@ public class ActivityDraftService {
                 .set(Activity::getCapacity, capacity).set(Activity::getCapacityUnit, unit)
                 .set(Activity::getCoverAttachmentId, coverId)
                 .eq(Activity::getId, activityId));
-        if (rows != 1) throw new BusinessException(ResultCode.ACTIVITY_OPERATION_NOT_ALLOWED, "活动子资源保存失败");
+        if (rows != 1) throw ContractProblemException.conflict("conflict", "活动子资源保存失败");
     }
 
     private void validateAdminSave(AdminActivitySaveBO command) {
         if (command == null || command.getOperatorId() == null) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED);
+            throw ContractProblemException.unauthorized("未登录或Token已过期");
         }
         if (command.getRegistrationMode() != null && !java.util.Set.of(0, 1, 2, 3, 4).contains(command.getRegistrationMode()))
-            throw new BusinessException(ResultCode.ACTIVITY_PARAM_INVALID, "报名方式不合法");
+            throw ContractProblemException.badRequest("报名方式不合法");
         if (command.getFormSchema() != null && !command.getFormSchema().isNull())
             cn.jualn.miniapp.module.activity.service.ActivityFormPolicy.schema(command.getFormSchema());
         if (command.getParticipantMode() != null && !Set.of(1, 2).contains(command.getParticipantMode()))
-            throw new BusinessException(ResultCode.ACTIVITY_PARAM_INVALID, "参与形式不合法");
+            throw ContractProblemException.badRequest("参与形式不合法");
         if (command.getCapacity() != null && command.getCapacity() <= 0)
-            throw new BusinessException(ResultCode.ACTIVITY_PARAM_INVALID, "容量必须大于0");
+            throw ContractProblemException.badRequest("容量必须大于0");
         if (command.getCapacityUnit() != null && command.getCapacityUnit() != 1 && command.getCapacityUnit() != 2)
-            throw new BusinessException(ResultCode.ACTIVITY_PARAM_INVALID, "容量单位不合法");
+            throw ContractProblemException.badRequest("容量单位不合法");
         if ((command.getCapacity() == null) != (command.getCapacityUnit() == null))
-            throw new BusinessException(ResultCode.ACTIVITY_PARAM_INVALID, "容量与单位必须同时填写");
+            throw ContractProblemException.badRequest("容量与单位必须同时填写");
         if (command.getParticipantMode() != null && command.getCapacityUnit() != null
                 && !command.getParticipantMode().equals(command.getCapacityUnit()))
-            throw new BusinessException(ResultCode.ACTIVITY_PARAM_INVALID, "参与形式与容量单位不一致");
+            throw ContractProblemException.badRequest("参与形式与容量单位不一致");
         if (Integer.valueOf(2).equals(command.getParticipantMode()) && command.getRegistrationMode() != null
                 && Set.of(2, 4).contains(command.getRegistrationMode()))
-            throw new BusinessException(ResultCode.ACTIVITY_PARAM_INVALID, "平台表单仅支持个人报名");
+            throw ContractProblemException.badRequest("平台表单仅支持个人报名");
         for (var item : safeList(command.getTimelineItems())) {
             EventTimePolicy.range(item.getStartTime(), item.getEndTime(), item.getEndPrecision());
         }
     }
 
     private void assertAdminEditable(Activity activity) {
-        if (activity == null) throw new BusinessException(ResultCode.ACTIVITY_NOT_FOUND);
+        if (activity == null) throw ContractProblemException.notFound("活动不存在");
         if (activity.getDeletedAt() != null)
-            throw new BusinessException(ResultCode.ACTIVITY_OPERATION_NOT_ALLOWED, "已删除活动不可编辑");
+            throw ContractProblemException.conflict("conflict", "已删除活动不可编辑");
     }
 
     private void afterCommit(Runnable task) {

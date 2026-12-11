@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.third.cos.service;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.third.cos.client.CosClient;
 import cn.jualn.miniapp.third.cos.config.CosProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -30,7 +30,7 @@ class CosAttachmentUrlTest {
                 "https://cdn.example/activity/upload/1/%252e%252e/a.pdf", "https://cdn.example/activity/upload/1/../a.pdf",
                 "https://cdn.example/activity/upload/1/a.pdf?key=x", "https://user@cdn.example/activity/upload/1/a.pdf",
                 "https://cdn.example:444/activity/upload/1/a.pdf", "https://public.example/other/a.pdf")) {
-            assertThrows(BusinessException.class, () -> service.resolveManagedObjectKey(url), url);
+            assertThrows(ContractProblemException.class, () -> service.resolveManagedObjectKey(url), url);
         }
     }
 }

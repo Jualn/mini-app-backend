@@ -1,8 +1,7 @@
 package cn.jualn.miniapp.module.audit.service.impl;
 
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.observability.ObservabilityContext;
 import cn.jualn.miniapp.infrastructure.async.job.JobDefinition;
@@ -55,20 +54,20 @@ public class AuditReservationServiceImpl implements AuditReservationService {
     @Transactional(rollbackFor = Exception.class)
     public AuditReserveResultBO reserveAuditLogs(AuditReserveBO bo) {
         if (bo == null) {
-            throw new BusinessException(ResultCode.AUDIT_PARAM_INVALID, "审核预占参数不能为空");
+            throw ContractProblemException.badRequest("审核预占参数不能为空");
         }
 
         assertAuditScene(bo.getAuditScene());
         Long actor=(bo.getAuditScene()==AuditScene.ARTICLE || bo.getAuditScene()==AuditScene.OFFICIAL_CONTENT_CANDIDATE) ? bo.getAuthenticatedActorAccountId() : UserContext.getUserId();
-        if((bo.getAuditScene()==AuditScene.ARTICLE || bo.getAuditScene()==AuditScene.OFFICIAL_CONTENT_CANDIDATE) && (actor==null || actor<=0)) throw new BusinessException(ResultCode.AUDIT_PARAM_INVALID,"Article audit requires trusted actor context");
+        if((bo.getAuditScene()==AuditScene.ARTICLE || bo.getAuditScene()==AuditScene.OFFICIAL_CONTENT_CANDIDATE) && (actor==null || actor<=0)) throw ContractProblemException.badRequest("Article audit requires trusted actor context");
 
         if (bo.getTargetId() == null) {
-            throw new BusinessException(ResultCode.AUDIT_PARAM_INVALID, "targetId 不能为空");
+            throw ContractProblemException.badRequest("targetId 不能为空");
         }
 
         if (bo.isManualOnly()) {
             if (!cn.jualn.miniapp.module.audit.service.ContentSafetyReviewService.supported(bo.getAuditScene()))
-                throw new BusinessException(ResultCode.AUDIT_SCENE_UNSUPPORTED);
+                throw ContractProblemException.badRequest("不支持的审核场景");
             var intake = ContentAuditLog.builder().targetType(bo.getAuditScene().getCode()).targetId(bo.getTargetId())
                     .auditSource(AuditSourceEnum.WEB_MANUAL_INTAKE.getCode()).finalResult(AuditStatus.PENDING.getCode()).build();
             contentAuditLogMapper.insert(intake);
@@ -158,7 +157,7 @@ public class AuditReservationServiceImpl implements AuditReservationService {
 
     private void assertAuditScene(AuditScene auditScene) {
         if (!AUDIT_ALLOWED_SCENES.contains(auditScene)) {
-            throw new BusinessException(ResultCode.AUDIT_SCENE_UNSUPPORTED, "不支持的 auditScene: " + auditScene);
+            throw ContractProblemException.badRequest("不支持的审核场景");
         }
     }
 }

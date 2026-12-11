@@ -2,7 +2,6 @@ package cn.jualn.miniapp.module.activity.service.impl;
 
 import cn.jualn.miniapp.module.activity.service.ActivityTestServices;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.module.activity.bo.AdminActivitySaveBO;
 import cn.jualn.miniapp.module.activity.converter.AdminActivityConverter;
@@ -133,14 +132,14 @@ class ActivityParticipantModeDatabaseTest {
         assertThrows(ContractProblemException.class, () -> service.lifecycle().publishAdminActivity(id, 9L));
         for (int invalid : new int[]{0, 3, 9}) {
             var command = draft(null, null); command.setParticipantMode(invalid);
-            assertThrows(BusinessException.class, () -> service.drafts().createAdminActivity(command));
+            assertThrows(ContractProblemException.class, () -> service.drafts().createAdminActivity(command));
         }
         var unpaired = draft(null, null); unpaired.setCapacity(10);
-        assertThrows(BusinessException.class, () -> service.drafts().createAdminActivity(unpaired));
+        assertThrows(ContractProblemException.class, () -> service.drafts().createAdminActivity(unpaired));
         var mismatched = draft(null, "TEAM"); mismatched.setCapacity(10); mismatched.setCapacityUnit(1);
-        assertThrows(BusinessException.class, () -> service.drafts().createAdminActivity(mismatched));
+        assertThrows(ContractProblemException.class, () -> service.drafts().createAdminActivity(mismatched));
         var platformTeam = draft(null, "TEAM"); platformTeam.setRegistrationMode(2);
-        assertThrows(BusinessException.class, () -> service.drafts().createAdminActivity(platformTeam));
+        assertThrows(ContractProblemException.class, () -> service.drafts().createAdminActivity(platformTeam));
     }
     @Test void migrationAllowsSqlNullAndPreservesUpgradeFixtures() {
         var column = jdbc.queryForMap("SELECT IS_NULLABLE,COLUMN_DEFAULT,COLUMN_TYPE,COLUMN_COMMENT FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='activity' AND column_name='participant_mode'");

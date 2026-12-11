@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.wx.notice;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import org.springframework.util.StringUtils;
 import java.util.Map;
 import java.util.regex.*;
@@ -74,10 +73,7 @@ public final class WxNotificationTargetResolver {
             Object raw = payload.get(key);
 
             if (raw == null || !StringUtils.hasText(raw.toString())) {
-                throw new BusinessException(
-                        ResultCode.WX_NOTICE_PAYLOAD_INVALID,
-                        "服务号通知 pagePath 参数缺失：" + key
-                );
+                throw payloadInvalid();
             }
 
             String encoded = URLEncoder.encode(raw.toString(), StandardCharsets.UTF_8).replace("+", "%20");
@@ -88,7 +84,7 @@ public final class WxNotificationTargetResolver {
         return sb.toString();
     }
 
-    private BusinessException payloadInvalid() {
-        return new BusinessException(ResultCode.WX_NOTICE_PAYLOAD_INVALID, "TEMPLATE_INPUT_INVALID");
+    private ContractProblemException payloadInvalid() {
+        return ContractProblemException.badRequest("TEMPLATE_INPUT_INVALID");
     }
 }

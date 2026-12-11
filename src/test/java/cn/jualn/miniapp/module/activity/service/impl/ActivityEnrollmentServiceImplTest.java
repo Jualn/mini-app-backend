@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.activity.service.impl;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.activity.bo.ActivityEnrollBO;
@@ -134,7 +134,7 @@ class ActivityEnrollmentServiceImplTest {
                 .notifyEnable(1)
                 .build();
 
-        assertThrows(BusinessException.class, () -> service.updateNotifyEnable(command));
+        assertThrows(ContractProblemException.class, () -> service.updateNotifyEnable(command));
 
         verify(activityEnrollmentMapper, never()).updateById(any(ActivityEnrollment.class));
     }
@@ -154,7 +154,7 @@ class ActivityEnrollmentServiceImplTest {
     void absentRelationshipDoesNotExposeAnUnavailableSubject() {
         UserContext.setUserId(7L);
         var service = new ActivityEnrollmentServiceImpl(activityEnrollmentMapper, activityMapper, org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.ActivityReminderCatchUp.class), redisService, targetValidator);
-        org.junit.jupiter.api.Assertions.assertThrows(cn.jualn.miniapp.common.exception.BusinessException.class,
+        org.junit.jupiter.api.Assertions.assertThrows(ContractProblemException.class,
                 () -> service.getSubscriptionState(10L));
         verify(activityMapper).selectByIdNotDeleted(10L);
         org.mockito.Mockito.verifyNoInteractions(redisService);

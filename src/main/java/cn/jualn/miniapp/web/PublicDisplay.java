@@ -34,7 +34,7 @@ public final class PublicDisplay {
     }
 
     public static ContractProblemException notFound() {
-        return new ContractProblemException(HttpStatus.NOT_FOUND, "/problems/not-found", "Content not found");
+        return ContractProblemException.notFound("Content not found");
     }
 
 }

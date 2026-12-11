@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.third.wx.client;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
 import cn.jualn.miniapp.third.wx.dto.*;
@@ -72,7 +72,7 @@ public class WxClient {
      *
      * @param code 小程序前端调用 wx.login 获取的临时登录凭证
      * @return 小程序会话信息（含 openid、sessionKey、unionid 等）
-     * @throws ExternalServiceException 当微信接口返回失败或响应为空时抛出
+     * @throws ContractProblemException 当微信接口返回失败或响应为空时抛出
      */
     public MiniSessionResponse getMiniSession(String code) {
         URI url = wxUri(MINI_CODE2SESSION_URL,
@@ -93,7 +93,7 @@ public class WxClient {
      *
      * @param forceRefresh 是否强制跳过缓存并重新向微信请求 token
      * @return 可用于服务号接口调用的 access_token
-     * @throws ExternalServiceException 当微信接口返回失败或响应为空时抛出
+     * @throws ContractProblemException 当微信接口返回失败或响应为空时抛出
      */
     public String getMpAccessToken(boolean forceRefresh) {
         String cacheKey = RedisKeyConstant.wxAccessToken("mp", wxProperties.getMp().getAppId());
@@ -133,7 +133,7 @@ public class WxClient {
      *
      * @param forceRefresh 是否强制跳过缓存并重新向微信请求 token
      * @return 可用于小程序接口调用的 access_token
-     * @throws ExternalServiceException 当微信接口返回失败或响应为空时抛出
+     * @throws ContractProblemException 当微信接口返回失败或响应为空时抛出
      */
     public String getMiniAccessToken(boolean forceRefresh) {
         String cacheKey = RedisKeyConstant.wxAccessToken("ma", wxProperties.getMa().getAppId());
@@ -171,7 +171,7 @@ public class WxClient {
      *
      * @param request 文本审核请求体
      * @return 微信审核结果（含 traceId/result/detail）
-     * @throws ExternalServiceException 当微信接口返回失败或响应为空时抛出
+     * @throws ContractProblemException 当微信接口返回失败或响应为空时抛出
      */
     public WxMsgSecCheckResponse msgSecCheck(WxMsgSecCheckRequest request) {
         String token = getMiniAccessToken(false);
@@ -189,7 +189,7 @@ public class WxClient {
      *
      * @param request 多媒体审核请求体
      * @return 微信异步审核提交结果（含 traceId）
-     * @throws ExternalServiceException 当微信接口返回失败或响应为空时抛出
+     * @throws ContractProblemException 当微信接口返回失败或响应为空时抛出
      */
     public WxMediaCheckAsyncResponse mediaCheckAsync(WxMediaCheckAsyncRequest request) {
         String token = getMiniAccessToken(false);
@@ -208,7 +208,7 @@ public class WxClient {
      * @param scene         二维码场景值（用于回调绑定或业务追踪）
      * @param expireSeconds 二维码过期秒数
      * @return 创建二维码结果（ticket、url、expireSeconds）
-     * @throws ExternalServiceException 当微信接口返回失败或响应为空时抛出
+     * @throws ContractProblemException 当微信接口返回失败或响应为空时抛出
      */
     public MpQrCodeCreateResponse createQrSceneTicket(String scene, int expireSeconds) {
         String token = getMpAccessToken(false);
@@ -226,7 +226,7 @@ public class WxClient {
      *
      * @param mpOpenid 服务号侧用户 openid
      * @return 服务号用户信息
-     * @throws ExternalServiceException 当微信接口返回失败或响应为空时抛出
+     * @throws ContractProblemException 当微信接口返回失败或响应为空时抛出
      */
     public MpUserInfoResponse getMpUserInfo(String mpOpenid) {
         String token = getMpAccessToken(false);
@@ -357,10 +357,10 @@ public class WxClient {
                     return assertWxSuccess(response, "WeChat subscription send failed");
                 } finally { noticeDeadline.remove(); }
             }).subscribeOn(Schedulers.boundedElastic()).block(budget);
-        } catch (ExternalServiceException classified) { throw classified; }
+        } catch (ContractProblemException classified) { throw classified; }
         catch (RuntimeException uncertain) {
             // Never expose HTTP causes containing credential-bearing URIs or provider bodies.
-            throw new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", "WeChat subscription outcome unknown");
+            throw ContractProblemException.serviceUnavailable("WeChat subscription outcome unknown");
         }
     }
 
@@ -382,13 +382,13 @@ public class WxClient {
                         response = callSendMiniSubscribeMessage(request, token);
                     }
                     if (response == null || response.getErrcode() == null)
-                        throw new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", "Mini Program subscription outcome unknown");
+                        throw ContractProblemException.serviceUnavailable("Mini Program subscription outcome unknown");
                     return assertWxSuccess(response, "Mini Program subscription send rejected");
                 } finally { noticeDeadline.remove(); }
             }).subscribeOn(Schedulers.boundedElastic()).block(budget);
-        } catch (ExternalServiceException classified) { throw classified; }
+        } catch (ContractProblemException classified) { throw classified; }
         catch (RuntimeException uncertain) {
-            throw new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", "Mini Program subscription outcome unknown");
+            throw ContractProblemException.serviceUnavailable("Mini Program subscription outcome unknown");
         }
     }
 
@@ -439,8 +439,8 @@ public class WxClient {
             }
             log.warn("result=failure errorCategory={} provider=wechat operation=miniCode code={}", category, providerCode);
             // Discard provider URI/body/cause: it may contain access_token, scene or secrets.
-            throw new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", providerCode,
-                    "Mini program code is temporarily unavailable");
+            throw ContractProblemException.externalServiceUnavailable(
+                    "Mini program code is temporarily unavailable", providerCode);
         } finally {
             sample.stop(meterRegistry.timer("jualn.admin.qr.login.wechat.code.duration",
                     "result", result, "error.category", category));
@@ -602,10 +602,10 @@ public class WxClient {
         final com.fasterxml.jackson.databind.JsonNode body;
         try { body = parser.readTree(rawBody); }
         catch (com.fasterxml.jackson.core.JsonProcessingException failure) {
-            throw new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", "Malformed text safety response");
+            throw ContractProblemException.serviceUnavailable("Malformed text safety response");
         }
         if (body == null) {
-            throw new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", "Missing text safety response");
+            throw ContractProblemException.serviceUnavailable("Missing text safety response");
         }
         // Log on the calling thread so the existing HTTP trace MDC remains attached.
         if (log.isDebugEnabled()) {
@@ -620,7 +620,7 @@ public class WxClient {
             return response;
         } catch (IllegalArgumentException failure) {
             // Jackson's raw message/cause may contain provider text; do not propagate it to logging.
-            throw new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat", "Malformed text safety response");
+            throw ContractProblemException.serviceUnavailable("Malformed text safety response");
         }
     }
 
@@ -656,17 +656,15 @@ public class WxClient {
      * @param errorPrefix 自定义错误前缀，用于拼接业务日志与异常文案
      * @param <T>         继承自 WxApiResult 的具体响应类型
      * @return 校验通过后的原始 response
-     * @throws ExternalServiceException 当响应为空或 errcode 非 0 时抛出
+     * @throws ContractProblemException 当响应为空或 errcode 非 0 时抛出
      */
     private <T extends WxApiResult> T assertWxSuccess(T response, String errorPrefix) {
         if (response == null) {
-            throw new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat",
-                    errorPrefix + "，微信返回为空");
+            throw ContractProblemException.externalServiceUnavailable(errorPrefix + "，微信返回为空");
         }
         if (!response.isSuccess()) {
-            String detail = errorPrefix + "，errcode=" + response.getErrcode();
-            throw new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat",
-                    String.valueOf(response.getErrcode()), detail);
+            throw ContractProblemException.externalServiceUnavailable(
+                    errorPrefix, String.valueOf(response.getErrcode()));
         }
         return response;
     }
@@ -709,8 +707,7 @@ public class WxClient {
 
     private void validateCredential(String value, Integer expiresIn, String credentialName) {
         if (!StringUtils.hasText(value) || expiresIn == null || expiresIn <= 200) {
-            throw new ExternalServiceException(ResultCode.WX_API_ERROR, "wechat",
-                    credentialName + " 返回内容无效");
+            throw ContractProblemException.externalServiceUnavailable(credentialName + " 返回内容无效");
         }
     }
 

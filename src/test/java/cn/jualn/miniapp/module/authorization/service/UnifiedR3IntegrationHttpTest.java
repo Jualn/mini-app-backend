@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.authorization.service;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.support.RbacTime;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
 
@@ -81,7 +82,7 @@ class UnifiedR3IntegrationHttpTest extends AuthorizationIntegrationFixture {
         var intent=new UnifiedModels.Intent("GRANT",Long.toString(actor),List.of(selection),rootAssignment,null,null,"explicit short-lived isolated publication source");
         var unified=app.getBean(UnifiedAuthorizationService.class);var preview=unified.preview(ROOT,intent,UUID.randomUUID().toString());unified.commit(ROOT,new UnifiedModels.Commit(preview.previewId(),intent),UUID.randomUUID().toString());
         var tx=new org.springframework.transaction.support.TransactionTemplate(app.getBean(org.springframework.transaction.PlatformTransactionManager.class));tx.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_READ_COMMITTED);
-        assertThrows(cn.jualn.miniapp.common.exception.BusinessException.class,()->tx.execute(status->{
+        assertThrows(ContractProblemException.class,()->tx.execute(status->{
             app.getBean(cn.jualn.miniapp.module.officialcontent.service.OfficialPublicationWriter.class).commit(actor,id,true,tag,1);
             try {Thread.sleep(4100);} catch(InterruptedException e){Thread.currentThread().interrupt();throw new IllegalStateException(e);}
             return null;

@@ -1,13 +1,13 @@
 package cn.jualn.miniapp.module.points.service;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
 
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import cn.jualn.miniapp.module.points.PointsProblems.Dependency;
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.observability.ObservabilityContext;
 import cn.jualn.miniapp.infrastructure.async.job.JobDefinition;
 import cn.jualn.miniapp.infrastructure.async.job.JobExecutionContext;
@@ -83,13 +83,13 @@ public class PointsResultNotifications {
         if(!"ACTIVE".equals(current.status())) {resolve(result,"PERSON_UNAVAILABLE");return;}
         if(!java.util.Objects.equals(current.userId(),result.userId()) || !java.util.Objects.equals(current.bindingId(),result.bindingId())) {resolve(result,"BINDING_CHANGED");return;}
         try { login.require(result.userId()); }
-        catch(BusinessException unavailableRecipient) {
-            if(unavailableRecipient.getResultCode()==ResultCode.USER_BANNED
-                    || unavailableRecipient.getResultCode()==ResultCode.USER_NOT_FOUND) {resolve(result,"ACCOUNT_UNAVAILABLE");return;}
-            // The generic worker treats BusinessException as a permanent validation error.
+        catch (ContractProblemException unavailableRecipient) {
+            if(unavailableRecipient.getStatus()==HttpStatus.FORBIDDEN
+                    || unavailableRecipient.getStatus()==HttpStatus.NOT_FOUND) {resolve(result,"ACCOUNT_UNAVAILABLE");return;}
+            // The generic worker treats ContractProblemException as a permanent validation error.
             // Unverified account facts are an infrastructure retry, never recipient denial.
             throw new IllegalStateException("Notification recipient account cannot be verified: "
-                    +unavailableRecipient.getResultCode().name());
+                    +unavailableRecipient.getStatus().name());
         }
         context.requireOwnership();
         var type=NotifyType.valueOf(result.type());

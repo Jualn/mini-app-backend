@@ -1,11 +1,10 @@
 package cn.jualn.miniapp.module.post.service;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.media.service.MediaQueries;
 import cn.jualn.miniapp.module.post.PostProblems;
 import cn.jualn.miniapp.module.post.bo.PostEditBO;
@@ -139,10 +138,10 @@ public class PostEditingService {
     private void authorize(Post post) {
         long actor = requireUser();
         if (post == null) {
-            throw new BusinessException(ResultCode.POST_NOT_FOUND);
+            throw ContractProblemException.notFound("帖子不存在");
         }
         if (!Objects.equals(post.getUserId(), actor)) {
-            throw new BusinessException(ResultCode.POST_NOT_FOUND);
+            throw ContractProblemException.notFound("帖子不存在");
         }
         if (!Set.of("NORMAL", "MENTOR_QA").contains(post.getPostType())) {
             throw PostProblems.invalid("postType", "INVALID_VALUE", "Unsupported stored type");
@@ -152,7 +151,7 @@ public class PostEditingService {
     private long requireUser() {
         Long user = UserContext.getUserId();
         if (user == null) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED);
+            throw ContractProblemException.unauthorized("未登录或Token已过期");
         }
         return user;
     }

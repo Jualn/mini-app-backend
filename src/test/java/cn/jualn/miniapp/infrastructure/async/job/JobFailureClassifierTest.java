@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.infrastructure.async.job;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -19,11 +18,17 @@ class JobFailureClassifierTest {
     }
 
     @Test
-    void businessFailureIsPermanentEvenWhenWrapped() {
+    void malformedJobIsPermanentEvenWhenWrapped() {
         var result = classifier.classify(new RuntimeException(
-                new BusinessException(ResultCode.INVALID_OPERATION)));
+                new IllegalArgumentException("Invalid job input")));
 
         assertEquals(JobFailureClassifier.Kind.PERMANENT, result.kind());
+    }
+
+    @Test
+    void publicProblemDoesNotClassifyAJobAsPoison() {
+        var result = classifier.classify(ContractProblemException.serviceUnavailable("Dependency unavailable"));
+        assertEquals(JobFailureClassifier.Kind.RETRYABLE, result.kind());
     }
 
     @Test

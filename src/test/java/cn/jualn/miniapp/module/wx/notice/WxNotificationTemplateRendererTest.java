@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.wx.notice;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -26,14 +26,14 @@ class WxNotificationTemplateRendererTest {
 
     @Test
     void invalidTimeIsNotSentAsListOrArbitraryString() {
-        assertThrows(BusinessException.class, () -> render(Map.of("value", List.of(2026, 99, 29, 10, 30)), "datetime", null, true));
-        assertThrows(BusinessException.class, () -> render(Map.of("value", "not a time"), "datetime", null, true));
+        assertThrows(ContractProblemException.class, () -> render(Map.of("value", List.of(2026, 99, 29, 10, 30)), "datetime", null, true));
+        assertThrows(ContractProblemException.class, () -> render(Map.of("value", "not a time"), "datetime", null, true));
     }
 
     @Test
     void optionalTextDefaultsButRequiredTextFails() {
         assertEquals("fallback", render(Map.of(), "text", null, false));
-        assertThrows(BusinessException.class, () -> render(Map.of(), "text", null, true));
+        assertThrows(ContractProblemException.class, () -> render(Map.of(), "text", null, true));
     }
 
     @Test
@@ -45,7 +45,7 @@ class WxNotificationTemplateRendererTest {
     void pathValuesCannotInjectAnotherQueryParameter() {
         assertEquals("/pages/detail?id=A%26admin%3Dtrue", renderer.resolvePath(
                 "/pages/detail?id={id}", Map.of("id", "A&admin=true")));
-        assertThrows(BusinessException.class, () -> renderer.resolvePath("pages/detail?id={id}", Map.of()));
+        assertThrows(ContractProblemException.class, () -> renderer.resolvePath("pages/detail?id={id}", Map.of()));
         assertNull(renderer.resolvePath(null, Map.of()));
     }
 

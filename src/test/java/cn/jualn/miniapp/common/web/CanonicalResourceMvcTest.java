@@ -2,10 +2,8 @@ package cn.jualn.miniapp.common.web;
 
 import cn.jualn.miniapp.module.activity.enums.ActivityCategory;
 import cn.jualn.miniapp.module.media.enums.MediaType;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.activity.bo.ActivityDetailBO;
 import cn.jualn.miniapp.module.activity.bo.ActivityRegistrationBO;
 import cn.jualn.miniapp.module.activity.bo.RegistrationVersionBO;
@@ -90,7 +88,7 @@ class CanonicalResourceMvcTest {
                 .andExpect(jsonPath("$.kind").value("PDF"))
                 .andExpect(jsonPath("$.objectKey").doesNotExist())
                 .andExpect(jsonPath("$.targetId").doesNotExist());
-        when(attachments.getPublicAttachment(8L)).thenThrow(new BusinessException(ResultCode.MEDIA_ATTACHMENT_NOT_FOUND));
+        when(attachments.getPublicAttachment(8L)).thenThrow(ContractProblemException.notFound("附件不存在"));
         mvc.perform(get("/v1/attachments/8")).andExpect(status().isNotFound());
     }
 

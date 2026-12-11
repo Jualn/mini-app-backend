@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.publicevent.service.impl;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventTestServices;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.web.StrongEtag;

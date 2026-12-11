@@ -256,15 +256,16 @@ class ContentSafetyReviewDatabaseTest {
         try {
             var mapper=new cn.jualn.miniapp.config.JacksonConfig().objectMapper(new org.springframework.http.converter.json.Jackson2ObjectMapperBuilder());
             var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new cn.jualn.miniapp.module.audit.controller.admin.AdminReviewController(admin,new AdminReviewConverter()))
-                .setControllerAdvice(new cn.jualn.miniapp.module.audit.controller.admin.ContentSafetyProblemAdvice(new cn.jualn.miniapp.common.exception.GlobalExceptionHandler()))
+                .setControllerAdvice(new cn.jualn.miniapp.module.audit.controller.admin.ContentSafetyProblemAdvice())
                 .setMessageConverters(new org.springframework.http.converter.json.MappingJackson2HttpMessageConverter(mapper))
                 .addFilters(new cn.jualn.miniapp.module.audit.controller.admin.ContentSafetyNoStoreFilter()).build();
             var page=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/v1/admin/reviews")).andReturn().getResponse();
             assertEquals(200,page.getStatus());assertEquals("no-store",page.getHeader("Cache-Control"));
-            java.nio.file.Files.writeString(java.nio.file.Path.of("target/content-safety-page.json"),mapper.writeValueAsString(mapper.readTree(page.getContentAsString()).get("data")));
+            java.nio.file.Files.writeString(java.nio.file.Path.of("target/content-safety-page.json"),
+                    mapper.writeValueAsString(mapper.readTree(page.getContentAsString())));
             var detail=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/v1/admin/reviews/"+task)).andReturn().getResponse();
             assertEquals(200,detail.getStatus());assertEquals("no-store",detail.getHeader("Cache-Control"));
-            var data=mapper.readTree(detail.getContentAsString()).get("data");assertEquals("pending",data.at("/review/state").asText());assertTrue(data.at("/evidence/complete").asBoolean());
+            var data=mapper.readTree(detail.getContentAsString());assertEquals("pending",data.at("/review/state").asText());assertTrue(data.at("/evidence/complete").asBoolean());
             java.nio.file.Files.writeString(java.nio.file.Path.of("target/content-safety-detail.json"),mapper.writeValueAsString(data));
             admin.decide(command(task,9,"mvc-approved-key"));
             var conflict=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v1/admin/reviews/"+task+"/decisions").header("Idempotency-Key","mvc-another-request").contentType("application/json").content("{\"action\":\"approve\"}")).andReturn().getResponse();

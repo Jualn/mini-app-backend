@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.comment.service;
 
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.result.*;
 import cn.jualn.miniapp.module.comment.bo.CommentCreateBO;
 import cn.jualn.miniapp.module.comment.bo.CommunityCommentBO.*;
@@ -100,8 +100,8 @@ public class CommunityCommentService {
     }
     private boolean formal(Comment c) {return c.getParentId()==null && posts.isQa(c.getTargetId());}
     private String kind(Comment c) {return posts.isQa(c.getTargetId())?(c.getParentId()==null?"MENTOR_ANSWER":"DISCUSSION"):null;}
-    private boolean visible(Comment c) { if(c.getDeletedAt()!=null || c.getStatus()!=1)return false;try {posts.require(c.getTargetId(),false);}catch(BusinessException failure){return false;}if(c.getParentId()==null)return true;var p=comments.get(c.getParentId());return p!=null && (p.getStatus()==1 && p.getDeletedAt()==null || Set.of(3,4).contains(p.getStatus()) && Boolean.TRUE.equals(c.getCommunityThread())); }
+    private boolean visible(Comment c) { if(c.getDeletedAt()!=null || c.getStatus()!=1)return false;try {posts.require(c.getTargetId(),false);}catch (ContractProblemException failure){return false;}if(c.getParentId()==null)return true;var p=comments.get(c.getParentId());return p!=null && (p.getStatus()==1 && p.getDeletedAt()==null || Set.of(3,4).contains(p.getStatus()) && Boolean.TRUE.equals(c.getCommunityThread())); }
     private void requireNormal(long id) {if(!java.util.Set.of("NORMAL","MENTOR_QA").contains(posts.require(id,false).postType()))throw missing();}
     private static Long parseId(String value) {if(value==null)return null;try {long id=Long.parseLong(value);if(id>0)return id;}catch(NumberFormatException ignored){}throw ArticleCursor.invalid();}
-    private static BusinessException missing() {return new BusinessException(ResultCode.COMMENT_NOT_FOUND);}
+    private static ContractProblemException missing() {return ContractProblemException.notFound("评论不存在");}
 }

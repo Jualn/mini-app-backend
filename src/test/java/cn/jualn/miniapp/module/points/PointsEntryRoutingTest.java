@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.module.points;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.*;
 import cn.jualn.miniapp.web.ContextInterceptor;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.config.WebMvcConfig;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
 import cn.jualn.miniapp.module.points.controller.*;
@@ -29,7 +29,7 @@ class PointsEntryRoutingTest {
             when(tokens.requireAuthenticatedSession()).thenReturn(9L);
             when(context.getBean(ServiceHoursService.class).records(eq(9L),eq(true),isNull(),isNull(),isNull(),
                     isNull(),isNull(),isNull(),isNull(),eq(50),isNull()))
-                    .thenThrow(new BusinessException(ResultCode.FORBIDDEN));
+                    .thenThrow(ContractProblemException.forbidden("无权限访问"));
             var mvc=MockMvcBuilders.webAppContextSetup(context).addFilters(new PointsNoStoreFilter()).build();
             mvc.perform(get("/v1/admin/points/service-records")).andExpect(status().isForbidden())
                     .andExpect(header().string("Cache-Control","no-store")).andExpect(jsonPath("$.type").value("/problems/forbidden"));
@@ -44,7 +44,7 @@ class PointsEntryRoutingTest {
             when(tokens.requireAuthenticatedSession()).thenReturn(9L);
             when(context.getBean(PersonAuthentication.class).actor()).thenReturn(9L);
             when(context.getBean(PointAcceptanceSettingsService.class).list(9L,1,20))
-                    .thenThrow(new BusinessException(ResultCode.FORBIDDEN));
+                    .thenThrow(ContractProblemException.forbidden("无权限访问"));
             var mvc=MockMvcBuilders.webAppContextSetup(context).addFilters(new PointsNoStoreFilter()).build();
             mvc.perform(get("/v1/admin/points/accepting-organizations")).andExpect(status().isForbidden())
                     .andExpect(header().string("Cache-Control","no-store"));

@@ -18,7 +18,7 @@ import java.util.List;
 /**
  * 活动对象转换器。
  */
-@Mapper(componentModel = "spring", uses = {TimelineConverter.class, EnumConverter.class, ActivityEnumMappings.class})
+@Mapper(componentModel = "spring", unmappedTargetPolicy = org.mapstruct.ReportingPolicy.IGNORE, uses = {TimelineConverter.class, EnumConverter.class, ActivityEnumMappings.class})
 public interface ActivityConverter {
     cn.jualn.miniapp.module.eventcontent.bo.EventSectionBO toEventSectionBO(EventSectionRequest request);
 

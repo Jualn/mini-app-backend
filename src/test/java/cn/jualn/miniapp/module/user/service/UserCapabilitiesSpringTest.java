@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.user.service;
 
 import cn.jualn.miniapp.common.constant.UserContext;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
@@ -65,7 +65,7 @@ class UserCapabilitiesSpringTest {
             });
             var transactions = new TransactionTemplate(context.getBean(DataSourceTransactionManager.class));
             transactions.executeWithoutResult(status -> {
-                assertThrows(BusinessException.class,
+                assertThrows(ContractProblemException.class,
                         () -> context.getBean(UserAccountService.class).assertLoginAllowed(7L));
                 assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
                 assertFalse(status.isRollbackOnly());

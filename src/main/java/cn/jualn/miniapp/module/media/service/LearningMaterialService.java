@@ -378,11 +378,12 @@ public class LearningMaterialService {
     }
 
     private static ContractProblemException unavailable() {
-        return new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE, "/problems/learning-task-dependency-unavailable", "PRIVATE_MEDIA");
+        return new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE,
+                "/problems/learning-task-dependency-unavailable", "PRIVATE_MEDIA");
     }
 
     private static ContractProblemException missing() {
-        return new ContractProblemException(HttpStatus.NOT_FOUND, "/problems/not-found", "Resource not found");
+        return ContractProblemException.notFound("Resource not found");
     }
 
     private static ContractProblemException conflict(String code) {

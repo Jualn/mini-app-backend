@@ -61,8 +61,6 @@ public class MediaDeliveryUrls {
     }
 
     private static ContractProblemException unavailable() {
-        return new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE,
-                "/problems/service-unavailable",
-                "Controlled media URL unavailable");
+        return ContractProblemException.serviceUnavailable("Controlled media URL unavailable");
     }
 }

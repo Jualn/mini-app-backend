@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.admin.auth;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
+import org.springframework.http.HttpStatus;
 import cn.dev33.satoken.SaManager;
 import cn.dev33.satoken.config.SaTokenConfig;
 import cn.dev33.satoken.context.SaHolder;
@@ -158,7 +160,7 @@ class AdminQrLoginRedisTest {
         String token = AdminStpUtil.STP_LOGIC.createLoginSession(subject);
         SaTokenContextMockUtil.setMockContext();
         ((SaRequestForMock) SaHolder.getRequest()).headerMap.put("Authorization", "Bearer " + token);
-        assertThrows(BusinessException.class, tokens::requireAdminAccess);
+        assertThrows(ContractProblemException.class, tokens::requireAdminAccess);
     }
 
     @Test void hundredConsumersReserveOneTokenAndCommitOneActivation() throws Exception {
@@ -198,7 +200,7 @@ class AdminQrLoginRedisTest {
         tokens.materializeQrCandidate(subject, candidate, web(f, "read").now());
         SaTokenContextMockUtil.setMockContext();
         ((SaRequestForMock) SaHolder.getRequest()).headerMap.put("Authorization", "Bearer " + candidate.token());
-        assertThrows(BusinessException.class, tokens::requireAdminAccess);
+        assertThrows(ContractProblemException.class, tokens::requireAdminAccess);
         SaTokenContextMockUtil.clearContext();
         var recovered = service(tokens).consumeSession(f.id(), f.secret(), "synthetic-recovery");
         assertEquals(candidate.token(), recovered.token());
@@ -264,15 +266,15 @@ class AdminQrLoginRedisTest {
                 Duration.ofMinutes(2), Duration.ofMinutes(5), 1500));
         assertFalse(redis.hasKey(RedisKeyConstant.adminQrScene(AdminAuthCrypto.sha256("different"))));
         redis.opsForValue().set(RedisKeyConstant.adminQrActivation(f.id()), "synthetic-wrongtype");
-        assertThrows(SystemException.class, () -> web(f, "cancel"));
+        assertThrows(ContractProblemException.class, () -> web(f, "cancel"));
         assertEquals("PENDING", redis.opsForHash().get(RedisKeyConstant.adminQrSession(f.id()), "status"));
-        assertThrows(SystemException.class, () -> store.activated(f.id(), f.secretHash(), 1));
+        assertThrows(ContractProblemException.class, () -> store.activated(f.id(), f.secretHash(), 1));
     }
 
     @Test void confirmedAdmissionLossRejectsButDatabaseFailureDoesNot() {
         long subject = subjects.incrementAndGet(); Fixture f = confirmed(subject);
-        when(users.getUserProfile(subject)).thenThrow(new SystemException("Synthetic database failure"));
-        assertThrows(SystemException.class, () -> service.consumeSession(f.id(), f.secret(), "synthetic-db"));
+        when(users.getUserProfile(subject)).thenThrow(ContractProblemException.serviceUnavailable("Synthetic database failure"));
+        assertThrows(ContractProblemException.class, () -> service.consumeSession(f.id(), f.secret(), "synthetic-db"));
         assertEquals(CONFIRMED, web(f, "read").session().status());
         UserProfileBO denied = profile(subject); denied.setStatus(UserStatus.BANNED);
         doReturn(denied).when(users).getUserProfile(subject);
@@ -308,7 +310,7 @@ class AdminQrLoginRedisTest {
         enabled.scanSession(captor.getValue(), subjects.incrementAndGet(), "synthetic-create");
         assertArrayEquals(bytes.toByteArray(), enabled.readCode(created.session().sessionId(), created.pollSecret(), "synthetic-create"));
         redis.opsForValue().set(RedisKeyConstant.adminQrImage(created.session().sessionId()), "synthetic-corrupt-image");
-        assertThrows(SystemException.class, () -> enabled.readCode(created.session().sessionId(), created.pollSecret(), "synthetic-create"));
+        assertThrows(ContractProblemException.class, () -> enabled.readCode(created.session().sessionId(), created.pollSecret(), "synthetic-create"));
         doThrow(AdminQrLoginStore.problem(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "code-unavailable"))
                 .when(wx).generateMiniProgramCode(any(), any(), any(), anyBoolean());
         assertThrows(ContractProblemException.class, () -> enabled.createSession("synthetic-create-failed"));
@@ -389,7 +391,7 @@ class AdminQrLoginRedisTest {
                     if (competitor.equals("expire")) expire(f);
                     else new AdminAuthStore(redis).revokeToken(candidate.tokenHash(), Duration.ofMinutes(5));
                     return web(f, "read").session().status();
-                } catch (ContractProblemException | SystemException expected) { return null; }
+                } catch (ContractProblemException expected) { return null; }
             });
             var after = web(f, "read");
             if (after.session().status() != CONSUMED) assertFalse(store.activated(f.id(), candidate.tokenHash(), subject));
@@ -420,14 +422,14 @@ class AdminQrLoginRedisTest {
         SaManager.getSaTokenDao().set(AdminStpUtil.STP_LOGIC.splicingKeyTokenValue(forged), Long.toString(subject), 60);
         SaTokenContextMockUtil.setMockContext();
         ((SaRequestForMock) SaHolder.getRequest()).headerMap.put("Authorization", "Bearer " + forged);
-        assertThrows(BusinessException.class, tokens::requireAdminAccess);
+        assertThrows(ContractProblemException.class, tokens::requireAdminAccess);
         SaTokenContextMockUtil.clearContext();
         redis.delete(RedisKeyConstant.adminQrActivation(f.id()));
         assertEquals("/problems/qr-login-session-already-consumed", assertThrows(ContractProblemException.class,
                 () -> service.consumeSession(f.id(), f.secret(), "synthetic-corruption")).getType());
         var same = web(f, "read"); assertEquals(result.token(), same.candidate().token()); assertEquals(CONSUMED, same.session().status());
         redis.opsForHash().delete(RedisKeyConstant.adminQrSession(f.id()), "candidateProfileJson");
-        assertThrows(SystemException.class, () -> web(f, "cancel"));
+        assertThrows(ContractProblemException.class, () -> web(f, "cancel"));
         assertEquals("CONSUMED", redis.opsForHash().get(RedisKeyConstant.adminQrSession(f.id()), "status"));
     }
 

@@ -1,11 +1,11 @@
 package cn.jualn.miniapp.module.comment.service;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import cn.jualn.miniapp.module.content.service.ReportTargetAuthorization;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.audit.service.ContentSafetyAuthorization;
 import cn.jualn.miniapp.module.audit.service.ContentSafetyInvalidation;
@@ -66,7 +66,7 @@ public class CommentGovernanceService {
         if(c.getStatus()!=4 || c.getAuditStatus()!=1 || community.historyFor(id).stream().noneMatch(h->"TAKE_DOWN".equals(h.action())))return false;
         if(c.getTargetType()==1 && growth.link(c.getTargetId())!=null)return growth.safeVersion(c.getTargetId());
         try {targets.requireSubject(cn.jualn.miniapp.common.enums.TargetType.POST,c.getTargetId(),false);return true;}
-        catch(BusinessException unavailable){if(unavailable.getResultCode()==ResultCode.POST_NOT_FOUND)return false;throw unavailable;}
+        catch (ContractProblemException unavailable){if(unavailable.getStatus()==HttpStatus.NOT_FOUND)return false;throw unavailable;}
     }
     public void lockForReport(long id) { targets.lockForRemoval(id); }
 
@@ -87,7 +87,7 @@ public class CommentGovernanceService {
         targets.lockForRemoval(command.getCommentId());
         AdminCommentStateRow state = commentMapper.selectAdminStateById(command.getCommentId());
         if (state == null) {
-            throw new BusinessException(ResultCode.COMMENT_NOT_FOUND);
+            throw ContractProblemException.notFound("评论不存在");
         }
         int updated = commentMapper.update(null,
                 new LambdaUpdateWrapper<Comment>()
@@ -97,7 +97,7 @@ public class CommentGovernanceService {
                         .eq(Comment::getStatus, CommentStatus.NORMAL.getCode())
                         .isNull(Comment::getDeletedAt));
         if (updated == 0) {
-            throw new BusinessException(ResultCode.DATA_CONFLICT, "评论当前状态不允许下架");
+            throw ContractProblemException.conflict("conflict", "评论当前状态不允许下架");
         }
         counters.decrease(state.getTargetType(), state.getTargetId(), state.getParentId());
         if(targets.isNormalPostComment(command.getCommentId())) {var c=community.get(command.getCommentId());community.history(c.getId(),command.getOperatorId(),"TAKE_DOWN",command.getReason());notices.handled(c.getUserId(),c.getId(),0,"hide:"+community.historyFor(c.getId()).get(0).id(),true);}
@@ -120,7 +120,7 @@ public class CommentGovernanceService {
         targets.lockForRemoval(command.getCommentId());
         AdminCommentStateRow state = commentMapper.selectAdminStateById(command.getCommentId());
         if (state == null) {
-            throw new BusinessException(ResultCode.COMMENT_NOT_FOUND);
+            throw ContractProblemException.notFound("评论不存在");
         }
         if(targets.isNormalPostComment(command.getCommentId()) && community.historyFor(command.getCommentId()).stream().noneMatch(h->"TAKE_DOWN".equals(h.action()))) throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict("post-legacy-unresolved","No proven hide source");
         if(targets.isNormalPostComment(command.getCommentId()) && state.getParentId()!=null) {
@@ -130,8 +130,7 @@ public class CommentGovernanceService {
         if(state.getTargetType()==1) targets.requireSubject(cn.jualn.miniapp.common.enums.TargetType.POST,state.getTargetId(),true);
         if(targets.isQaPostComment(command.getCommentId()) && state.getParentId()==null && !mentorAnswers.getObject().restorable(command.getCommentId())) throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict("post-legacy-unresolved","Original published answer evidence is required");
         if (commentMapper.restoreAdminComment(command.getCommentId()) == 0) {
-            throw new BusinessException(ResultCode.DATA_CONFLICT,
-                    "只有审核通过且由管理员下架的评论可以恢复");
+            throw ContractProblemException.conflict("conflict", "只有审核通过且由管理员下架的评论可以恢复");
         }
         counters.increase(state.getTargetType(), state.getTargetId(), state.getParentId());
         if(targets.isNormalPostComment(command.getCommentId())) {var c=community.get(command.getCommentId());community.history(c.getId(),command.getOperatorId(),"RESTORE",command.getReason());notices.handled(c.getUserId(),c.getId(),0,"restore:"+community.historyFor(c.getId()).get(0).id(),true);}
@@ -155,7 +154,7 @@ public class CommentGovernanceService {
         validateReviewAction(commentId, operatorId, false, remark);
         AdminCommentStateRow state = commentMapper.selectAdminStateById(commentId);
         if (state == null) {
-            throw new BusinessException(ResultCode.COMMENT_NOT_FOUND);
+            throw ContractProblemException.notFound("评论不存在");
         }
         applyContentSafety(commentId, "approved");
         log.info("[CommentService.approveCommentReview][完成] operatorId={}, commentId={}", operatorId, commentId);
@@ -169,9 +168,9 @@ public class CommentGovernanceService {
         if (commentMapper.rejectAdminReview(commentId) != 1) {
             AdminCommentStateRow state = commentMapper.selectAdminStateById(commentId);
             if (state == null) {
-                throw new BusinessException(ResultCode.COMMENT_NOT_FOUND);
+                throw ContractProblemException.notFound("评论不存在");
             }
-            throw new BusinessException(ResultCode.DATA_CONFLICT, "评论当前状态不允许拒绝复核");
+            throw ContractProblemException.conflict("conflict", "评论当前状态不允许拒绝复核");
         }
         if(targets.isNormalPostComment(commentId)) {var rejected=community.get(commentId);if(rejected!=null)notices.handled(rejected.getUserId(),commentId,0,"rejected",true);}
         log.info("[CommentService.rejectCommentReview][完成] operatorId={}, commentId={}", operatorId, commentId);
@@ -182,7 +181,7 @@ public class CommentGovernanceService {
         if ("approved".equals(state)) {
             var current = commentMapper.selectById(commentId);
             if (current == null || current.getStatus() != 0 || current.getAuditStatus() != 0)
-                throw new BusinessException(ResultCode.DATA_CONFLICT, "审核目标已变化");
+                throw ContractProblemException.conflict("conflict", "审核目标已变化");
             safetyCallback.getObject().activateCommentAfterAuditPass(commentId);
             return;
         }
@@ -191,31 +190,31 @@ public class CommentGovernanceService {
             return;
         }
         if (commentMapper.rejectAdminReview(commentId) != 1)
-            throw new BusinessException(ResultCode.DATA_CONFLICT, "审核目标已变化");
+            throw ContractProblemException.conflict("conflict", "审核目标已变化");
         if(targets.isNormalPostComment(commentId)) {var c=community.get(commentId);if(c!=null)notices.handled(c.getUserId(),commentId,0,state,true);}
     }
 
     private void validateReviewAction(Long commentId, Long operatorId, boolean reasonRequired, String reason) {
         if (commentId == null || operatorId == null) {
-            throw new BusinessException(ResultCode.AUDIT_PARAM_INVALID, "人工复核参数不完整");
+            throw ContractProblemException.badRequest("人工复核参数不完整");
         }
         if (reasonRequired && !StringUtils.hasText(reason)) {
-            throw new BusinessException(ResultCode.AUDIT_PARAM_INVALID, "拒绝原因不能为空");
+            throw ContractProblemException.badRequest("拒绝原因不能为空");
         }
     }
 
     private void validateAdminAction(AdminCommentActionBO command) {
         if (command == null || command.getOperatorId() == null || command.getCommentId() == null) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "管理操作参数不能为空");
+            throw ContractProblemException.conflict("conflict", "管理操作参数不能为空");
         }
         if (!StringUtils.hasText(command.getReason()) || command.getReason().length()>255) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "操作原因不能为空");
+            throw ContractProblemException.conflict("conflict", "操作原因不能为空");
         }
     }
 
     public String managementNamespace(Long commentId) {
         var state = commentMapper.selectAdminStateById(commentId);
-        if (state == null) throw new BusinessException(ResultCode.COMMENT_NOT_FOUND);
+        if (state == null) throw ContractProblemException.notFound("评论不存在");
         return CommentTargetAccess.namespace(state.getTargetType());
     }
 }

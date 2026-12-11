@@ -1,8 +1,7 @@
 package cn.jualn.miniapp.module.notify.service.capability;
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.constant.UserContext;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.notify.bo.NotificationCatalogBO;
 import cn.jualn.miniapp.module.notify.channel.NotificationChannels;
 import cn.jualn.miniapp.module.notify.model.NotificationCategory;
@@ -32,7 +31,7 @@ public class NotificationCatalogQueries {
     public NotificationCatalogBO.Options options(NotificationCategory category) { return options(category,null,null); }
     public NotificationCatalogBO.Options options(NotificationCategory category,
             NotificationSubscriptionScene scene, Long resourceId){
-        if(UserContext.getUserId()==null)throw new BusinessException(ResultCode.UNAUTHORIZED);
+        if(UserContext.getUserId()==null)throw ContractProblemException.unauthorized("未登录或Token已过期");
         if (scene != null && category != null || (scene == null || !scene.resourceRequired()) && resourceId != null
                 || scene != null && scene.resourceRequired() && resourceId == null || resourceId != null && resourceId <= 0)
             throw ContractProblemException.validation(new ContractProblemException.Violation("query","sceneCode","INVALID","订阅场景与上下文不匹配"));

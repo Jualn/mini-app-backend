@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.learningtask;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Audience;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.FileKind;
@@ -40,21 +41,21 @@ class LearningTaskHttpGateTest {
         var json=new ObjectMapper().addMixIn(ProblemDetail.class,ProblemDetailJacksonMixin.class);
         var fileService=mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskFiles.class, invocation -> {throw unavailable(Dependency.AUTHORIZATION);});
         var options=mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskRecipientOptions.class, invocation -> {throw unavailable(Dependency.AUTHORIZATION);});
-        var errors=new GlobalExceptionHandler();
-        var providers=mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskProviders.class);
+        var errors = new GlobalExceptionHandler();
+        var providers = mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskProviders.class);
         org.mockito.Mockito.when(providers.authorize(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any())).thenThrow(unavailable(Dependency.AUTHORIZATION));
-        var converter=new cn.jualn.miniapp.module.learningtask.converter.LearningTaskDraftConverter();
-        var articleOptions=mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskArticleOptions.class, invocation->{throw unavailable(Dependency.AUTHORIZATION);});
-        var selected=mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskSelectedRecipients.class, invocation->{throw unavailable(Dependency.AUTHORIZATION);});
-        var configuration=mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskConfigurationQueries.class, invocation->{throw unavailable(Dependency.AUTHORIZATION);});
-        var mvc=MockMvcBuilders.standaloneSetup(new cn.jualn.miniapp.module.learningtask.controller.LearningTaskConfigurationController(configuration,converter),new cn.jualn.miniapp.module.learningtask.controller.LearningTaskSelectedRecipientsController(selected,converter),new LearningTaskController(fileService,new cn.jualn.miniapp.module.learningtask.converter.LearningTaskDraftConverter()),new cn.jualn.miniapp.module.learningtask.controller.LearningTaskOptionsController(options),new cn.jualn.miniapp.module.learningtask.controller.LearningTaskArticleOptionsController(articleOptions),new cn.jualn.miniapp.module.learningtask.controller.LearningTaskDraftController(mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskService.class),providers,converter),
+        var converter = new cn.jualn.miniapp.module.learningtask.converter.LearningTaskDraftConverter();
+        var articleOptions = mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskArticleOptions.class, invocation->{throw unavailable(Dependency.AUTHORIZATION);});
+        var selected = mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskSelectedRecipients.class, invocation->{throw unavailable(Dependency.AUTHORIZATION);});
+        var configuration = mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskConfigurationQueries.class, invocation->{throw unavailable(Dependency.AUTHORIZATION);});
+        var mvc = MockMvcBuilders.standaloneSetup(new cn.jualn.miniapp.module.learningtask.controller.LearningTaskConfigurationController(configuration,converter),new cn.jualn.miniapp.module.learningtask.controller.LearningTaskSelectedRecipientsController(selected,converter),new LearningTaskController(fileService,new cn.jualn.miniapp.module.learningtask.converter.LearningTaskDraftConverter()),new cn.jualn.miniapp.module.learningtask.controller.LearningTaskOptionsController(options),new cn.jualn.miniapp.module.learningtask.controller.LearningTaskArticleOptionsController(articleOptions),new cn.jualn.miniapp.module.learningtask.controller.LearningTaskDraftController(mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskService.class),providers,converter),
                 new cn.jualn.miniapp.module.learningtask.controller.LearningTaskSliceController(mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskService.class),
                         mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskSliceQueries.class),providers,converter,new cn.jualn.miniapp.module.learningtask.converter.LearningTaskSliceConverter(converter),
                         mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskRecipientDisplays.class)),
                 new cn.jualn.miniapp.module.learningtask.controller.LearningTaskSubmissionController(mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskService.class),providers,
                         mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskSliceQueries.class),mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskSubmissionQueries.class),converter,
                         new cn.jualn.miniapp.module.learningtask.converter.LearningTaskSliceConverter(converter)))
-                .setControllerAdvice(new LearningTaskProblemAdvice(errors),errors)
+                .setControllerAdvice(new LearningTaskProblemAdvice(),errors)
                 .setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();
         var paths=json.readTree(Files.readString(source)); int covered=0;
         for(var fields=paths.fields();fields.hasNext();) {

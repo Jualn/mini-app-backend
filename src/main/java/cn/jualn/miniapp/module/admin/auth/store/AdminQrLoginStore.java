@@ -2,7 +2,6 @@ package cn.jualn.miniapp.module.admin.auth.store;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.exception.SystemException;
 import cn.jualn.miniapp.module.admin.auth.bo.qrlogin.*;
 import cn.jualn.miniapp.module.admin.auth.enums.AdminQrLoginV2Status;
 import cn.jualn.miniapp.module.admin.auth.support.AdminAuthCrypto;
@@ -72,7 +71,7 @@ public class AdminQrLoginStore {
     public void limit(String operation, String discriminator, int maximum) {
         List<byte[]> result = evaluate(rateScript,
                 List.of(RedisKeyConstant.adminQrRate(operation, AdminAuthCrypto.sha256(discriminator))), List.of());
-        if (value(result, 0).equals("CORRUPT")) throw new SystemException("Corrupt QR login rate state");
+        if (value(result, 0).equals("CORRUPT")) throw ContractProblemException.serviceUnavailable("Corrupt QR login rate state");
         if (Long.parseLong(value(result, 0)) > maximum) {
             throw new RateLimited(Math.max(1, (Long.parseLong(value(result, 1)) + 999) / 1000));
         }
@@ -93,7 +92,7 @@ public class AdminQrLoginStore {
                 + "if different==0 and v[2]==ARGV[2] and tonumber(v[3])>now then return 1 end; return 0").getBytes(StandardCharsets.UTF_8);
         Long result = redis.execute((RedisCallback<Long>) connection -> connection.scriptingCommands().eval(
                 gateScript, ReturnType.INTEGER, 1, utf8(RedisKeyConstant.adminQrActivation(id)), utf8(hash), utf8(userId)));
-        if (result == null || result < 0) throw new SystemException("Corrupt QR login activation state");
+        if (result == null || result < 0) throw ContractProblemException.serviceUnavailable("Corrupt QR login activation state");
         return result == 1;
     }
 
@@ -103,7 +102,7 @@ public class AdminQrLoginStore {
         if (!(cn.dev33.satoken.SaManager.getSaTokenDao() instanceof cn.dev33.satoken.dao.SaTokenDaoForRedisTemplate dao)
                 || dao.stringRedisTemplate == null
                 || dao.stringRedisTemplate.getConnectionFactory() != redis.getConnectionFactory()) {
-            throw new SystemException("QR and Sa-Token require the same Redis connection factory/database");
+            throw ContractProblemException.serviceUnavailable("QR and Sa-Token require the same Redis connection factory/database");
         }
     }
 
@@ -121,7 +120,7 @@ public class AdminQrLoginStore {
         input.addAll(args);
         List<byte[]> result = redis.execute((RedisCallback<List<byte[]>>) connection ->
                 connection.scriptingCommands().eval(source, ReturnType.MULTI, keys.size(), input.toArray(byte[][]::new)));
-        if (result == null || result.isEmpty()) throw new SystemException("Missing QR login script result");
+        if (result == null || result.isEmpty()) throw ContractProblemException.serviceUnavailable("Missing QR login script result");
         return result;
     }
 
@@ -130,7 +129,7 @@ public class AdminQrLoginStore {
         if (outcome.equals("MISSING")) throw problem(mobile ? HttpStatus.NOT_FOUND : HttpStatus.UNAUTHORIZED,
                 mobile ? "invalid-scene" : "invalid-web-credential");
         if (outcome.equals("SUBJECT_CONFLICT")) throw problem(HttpStatus.CONFLICT, "subject-conflict");
-        if (outcome.equals("CORRUPT") || outcome.equals("NOT_READY")) throw new SystemException("QR login state unavailable");
+        if (outcome.equals("CORRUPT") || outcome.equals("NOT_READY")) throw ContractProblemException.serviceUnavailable("QR login state unavailable");
         String from = value(result, 1), to = value(result, 3);
         if (!from.isEmpty()) {
             meters.counter("jualn.admin.qr.login.transition", "from", from, "to", to).increment();

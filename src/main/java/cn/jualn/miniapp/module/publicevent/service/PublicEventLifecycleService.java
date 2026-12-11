@@ -2,8 +2,7 @@ package cn.jualn.miniapp.module.publicevent.service;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
@@ -41,7 +40,7 @@ public class PublicEventLifecycleService {
 
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public PublicEventDetailBO transitionAdminPublicEvent(Long id, Long operatorId, String ifMatch, String action) {
-        String permission=switch(action){case "publish"->"public-event:publish";case "unpublish"->"public-event:unpublish";case "cancel","end"->"public-event:lifecycle";default->throw new BusinessException(ResultCode.FORBIDDEN);};
+        String permission=switch(action){case "publish"->"public-event:publish";case "unpublish"->"public-event:unpublish";case "cancel","end"->"public-event:lifecycle";default->throw ContractProblemException.forbidden("无权限访问");};
         authorization.require(operatorId, "PUBLIC_EVENT",permission);
 
         requireOperator(operatorId);
@@ -81,7 +80,7 @@ public class PublicEventLifecycleService {
                             "state-conflict", "Only a published active public event can be ended");
                 nextLifecycle = 1;
             }
-            default -> throw new BusinessException(ResultCode.BAD_REQUEST, "Unknown lifecycle action");
+            default -> throw ContractProblemException.badRequest("Unknown lifecycle action");
         }
         if(examInfoMapper.transitionContract(id,version,nextPublication,nextLifecycle,publishing)!=1)
             throw cn.jualn.miniapp.common.exception.ContractProblemException.preconditionFailed();
@@ -161,14 +160,14 @@ public class PublicEventLifecycleService {
     }
 
     private PublicEvent lockedEvent(Long id) {
-        if (id == null) throw new BusinessException(ResultCode.BAD_REQUEST);
+        if (id == null) throw ContractProblemException.badRequest("请求参数错误");
         PublicEvent exam = examInfoMapper.selectForUpdate(id);
-        if (exam == null) throw new BusinessException(ResultCode.EXAM_NOT_FOUND);
+        if (exam == null) throw ContractProblemException.notFound("考试信息不存在");
         return exam;
     }
 
     private void requireOperator(Long id) {
-        if (id == null) throw new BusinessException(ResultCode.UNAUTHORIZED);
+        if (id == null) throw ContractProblemException.unauthorized("未登录或Token已过期");
     }
 
     private cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Snapshot subjectSnapshot(PublicEvent event, String title, String body) {

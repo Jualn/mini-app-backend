@@ -105,7 +105,7 @@ public interface LearningTaskProviders {
 
     default void requireOtherReviewer(long actor, long submittedBy, String personId) {
         if (actor == submittedBy)
-            throw new ContractProblemException(HttpStatus.FORBIDDEN, "/problems/forbidden", "Self review is not allowed");
+            throw ContractProblemException.forbidden("Self review is not allowed");
     }
 
     /**

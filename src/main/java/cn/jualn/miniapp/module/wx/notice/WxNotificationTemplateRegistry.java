@@ -3,8 +3,7 @@ package cn.jualn.miniapp.module.wx.notice;
 import cn.jualn.miniapp.module.notify.channel.NotificationTemplateStatus;
 import cn.jualn.miniapp.module.notify.model.NotificationCategory;
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
@@ -111,7 +110,7 @@ public class WxNotificationTemplateRegistry {
                 .map(Map.Entry::getValue).filter(s->"READY".equals(s.status())).toList();
     }
     public String bindingRef(String type,String channel){var template=resolve(type,channel);return template==null?null:template.bindingRef();}
-    public WxEffectiveTemplate effective(String ref){var template=templates.get(ref);if(template==null)throw new BusinessException(ResultCode.WX_NOTICE_TEMPLATE_UNAVAILABLE);return template;}
+    public WxEffectiveTemplate effective(String ref){var template=templates.get(ref);if(template==null)throw ContractProblemException.serviceUnavailable("通知模板不可用");return template;}
     public List<WxMpNoticeTemplateView> listSubscribeVisibleTemplates(){return List.of();}
     public boolean isSnapshotEnabled(WxDeliveryTemplateSnapshot snapshot){
         if(snapshot==null || !isChannelEnabled(snapshot.channel()))return false;

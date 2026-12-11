@@ -121,7 +121,7 @@ FROM async_dead_message ORDER BY last_seen_at DESC,id DESC LIMIT 50;
 
 ### 8.1 微信登录异常与凭据泄漏
 
-微信异常日志中的 `code` 是项目 ResultCode，`providerCode` 才是供应商错误码；`unknown` 表示缺失或未通过日志安全检查，不能由 `code=1000` 推断微信故障原因。用 `traceId` 关联请求，不开启完整 URL、body 或异常 message 日志获取细节。
+HTTP 异常日志中的 `code` 为 HTTP 状态，`providerCode` 为供应商错误码。`unknown` 表示缺失或未通过日志安全检查。排障使用 `traceId` 关联请求，并查看受控的供应商日志摘要。
 
 如果已有日志包含 AppSecret，代码修复不能撤销泄漏：保留受限访问的取证副本，在微信后台轮换对应账号 AppSecret，同步生产秘密配置并按既有部署流程更新应用；检查旧 token 缓存及相关登录/取 token 能力。限制日志副本和附件传播，按既有保留策略处理。JNDI 探测字符串本身不是执行成功证据，应结合生产依赖、访问日志与异常外连核实。
 

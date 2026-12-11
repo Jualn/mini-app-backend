@@ -1,8 +1,6 @@
 package cn.jualn.miniapp.third.cos.service;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.third.cos.client.CosClient;
 import cn.jualn.miniapp.third.cos.config.CosProperties;
 import cn.jualn.miniapp.third.cos.config.CosStorageBuckets;
@@ -57,7 +55,7 @@ public class CosService {
 
     private CosUploadCredentialDTO generateScopedUploadCredential(List<String> objectKeys) {
         if (objectKeys == null || objectKeys.isEmpty()) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "objectKeys 不能为空");
+            throw ContractProblemException.conflict("conflict", "objectKeys 不能为空");
         }
         // 调用 SDK 的 STS 接口获取临时凭证
         Response resp = cosClient.getExactCredential(objectKeys);
@@ -88,8 +86,7 @@ public class CosService {
 
         } catch (Exception e) {
             // 解析失败直接抛出异常，避免返回不完整的凭证
-            throw new ExternalServiceException(ResultCode.EXTERNAL_SERVICE_ERROR, "cos",
-                    "failed to parse sts response", e);
+            throw ContractProblemException.dependencyUnavailable("/problems/external-service-error","cos","failed to parse sts response",e);
         }
 
         return builder.build();
@@ -107,7 +104,7 @@ public class CosService {
     /** 删除一个已不再被业务数据引用的 COS 对象。 */
     public void deleteObject(String objectKey) {
         if (objectKey == null || objectKey.isBlank() || objectKey.contains("..")) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "objectKey 不合法");
+            throw ContractProblemException.conflict("conflict", "objectKey 不合法");
         }
         cosClient.deleteObject(objectKey);
     }
@@ -159,9 +156,9 @@ public class CosService {
                 return key;
             }
         } catch (IllegalArgumentException ex) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "受管附件地址不合法");
+            throw ContractProblemException.conflict("conflict", "受管附件地址不合法");
         }
-        throw new BusinessException(ResultCode.INVALID_OPERATION, "受管附件地址不属于配置的对象路径");
+        throw ContractProblemException.conflict("conflict", "受管附件地址不属于配置的对象路径");
     }
 
     /** Exact aliases used only to protect legacy URL-only registrations from cleanup. */

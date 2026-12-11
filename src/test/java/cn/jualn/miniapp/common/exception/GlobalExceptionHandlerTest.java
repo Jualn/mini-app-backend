@@ -1,11 +1,11 @@
 package cn.jualn.miniapp.common.exception;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import cn.jualn.miniapp.config.JacksonConfig;
-import cn.jualn.miniapp.common.result.ResultCode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.AfterEach;
@@ -27,7 +27,6 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.hasKey;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -114,11 +113,11 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void externalFailurePreservesCatalogStatusAndDoesNotExposeProviderDetail() throws Exception {
+    void externalFailurePreservesStatusAndDoesNotExposeProviderDetail() throws Exception {
         mvc.perform(get("/test/external-unavailable"))
                 .andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.type").value("/problems/service-unavailable"))
-                .andExpect(jsonPath("$.title").value("Service unavailable"))
+                .andExpect(jsonPath("$.type").value("/problems/external-service-error"))
+                .andExpect(jsonPath("$.title").value("Service Unavailable"))
                 .andExpect(jsonPath("$.detail").value("服务号通知模板不可用"))
                 .andExpect(jsonPath("$", not(hasKey("provider"))))
                 .andExpect(jsonPath("$", not(hasKey("code"))));
@@ -127,25 +126,24 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void everyInternalFailureCodeMapsToNonSuccessProblem() {
-        for (ResultCode code : ResultCode.values()) {
-            if (code == ResultCode.SUCCESS) {
-                continue;
-            }
-            ApiProblemCatalog.Definition definition = ApiProblemCatalog.forResultCode(code);
-            assertNotNull(definition.status());
-            assertFalse(definition.status().is2xxSuccessful(), code.name());
-            assertNotNull(definition.type());
-            assertFalse(definition.type().isBlank(), code.name());
-        }
+    void requiredAndStaleRevisionsHaveDifferentPublicProblems() {
+        var handler = new GlobalExceptionHandler();
+        var missing = handler.handleContractProblem(ContractProblemException.preconditionRequired());
+        var stale = handler.handleContractProblem(ContractProblemException.preconditionFailed());
+        assertEquals(428, missing.getStatusCode().value());
+        assertEquals("/problems/revision-required", missing.getBody().getType().toString());
+        assertEquals(412, stale.getStatusCode().value());
+        assertEquals("/problems/revision-mismatch", stale.getBody().getType().toString());
     }
 
     @Test
     void providerCodeCannotInjectLogLinesOrUnboundedText() {
         GlobalExceptionHandler handler = new GlobalExceptionHandler();
         for (String code : new String[]{"40029\nsecret=injected", "x".repeat(65), "${jndi:ldap://example.invalid}"}) {
-            handler.handleExternalService(new ExternalServiceException(
-                    ResultCode.WX_API_ERROR, "wechat", code, "synthetic-secret"));
+            var response = handler.handleContractProblem(
+                    ContractProblemException.externalServiceUnavailable("Upstream unavailable", code));
+            assertEquals(502, response.getStatusCode().value());
+            assertFalse(response.getBody().toString().contains(code));
         }
         assertEquals(3, errorLogCount());
         for (ILoggingEvent event : logAppender.list) {
@@ -169,7 +167,7 @@ class GlobalExceptionHandlerTest {
 
         @GetMapping("/test/conflict")
         void conflict() {
-            throw new BusinessException(ResultCode.ACTIVITY_FULL, "本场活动名额已满");
+            throw ContractProblemException.conflict("conflict", "本场活动名额已满");
         }
 
         @GetMapping("/test/failure")
@@ -185,10 +183,7 @@ class GlobalExceptionHandlerTest {
 
         @GetMapping("/test/external-unavailable")
         void externalUnavailable() {
-            throw new ExternalServiceException(
-                    ResultCode.WX_NOTICE_TEMPLATE_UNAVAILABLE,
-                    "wechat",
-                    "provider template id missing: secret-internal-detail");
+            throw ContractProblemException.dependencyUnavailable("/problems/external-service-error", "wechat", "服务号通知模板不可用");
         }
     }
 

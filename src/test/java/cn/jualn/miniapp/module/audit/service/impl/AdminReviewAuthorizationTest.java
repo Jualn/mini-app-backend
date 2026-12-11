@@ -4,7 +4,6 @@ import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.audit.bo.AdminReviewDecisionBO;
 import cn.jualn.miniapp.module.audit.entity.ContentAuditLog;
@@ -52,11 +51,11 @@ class AdminReviewAuthorizationTest {
     @Test void decisionNeedsReadAndDecideInTheSamePersistentNamespace() {
         var command=command(4);when(comments.managementNamespace(21L)).thenReturn("ACTIVITY");
         grants("POST","review:read","review:decide");
-        assertThrows(BusinessException.class,()->service.decide(command));
+        assertThrows(ContractProblemException.class,()->service.decide(command));
         grants("ACTIVITY","review:decide");
-        assertThrows(BusinessException.class,()->service.decide(command));
+        assertThrows(ContractProblemException.class,()->service.decide(command));
         grants("ACTIVITY","review:read");
-        assertThrows(BusinessException.class,()->service.decide(command));
+        assertThrows(ContractProblemException.class,()->service.decide(command));
         verify(logs,never()).insert(any(ContentAuditLog.class));verify(comments,never()).approveCommentReview(any(),any(),any());
     }
     @Test void reviewDecisionDoesNotRequireDispositionButInvokesTheOwner() {
@@ -70,17 +69,17 @@ class AdminReviewAuthorizationTest {
     @Test void userProfileScenesCannotBorrowAccountGovernanceOrContentReview() {
         for(int scene:List.of(5,6,7,8)) {
             var command=command(scene);grants("USER","user:read","user:manage","review:read","review:decide");
-            assertThrows(BusinessException.class,()->service.decide(command));
+            assertThrows(ContractProblemException.class,()->service.decide(command));
         }
         verify(logs,never()).insert(any(ContentAuditLog.class));
     }
     @Test void unknownSceneAndArticleCommentStayClosed() {
-        for(int scene:List.of(99,11,3,9,10)) assertThrows(BusinessException.class,()->service.decide(command(scene)));
+        for(int scene:List.of(99,11,3,9,10)) assertThrows(ContractProblemException.class,()->service.decide(command(scene)));
         var command=command(4);rounds.find(7L).setResourceNamespace("ARTICLE");when(comments.managementNamespace(21L)).thenReturn("ARTICLE");
         grants("ARTICLE","review:read","review:decide");
-        assertThrows(BusinessException.class,()->service.decide(command));
+        assertThrows(ContractProblemException.class,()->service.decide(command));
         when(reader.read(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",LocalDateTime.now(),true,List.of()));
-        assertThrows(BusinessException.class,()->service.decide(command));
+        assertThrows(ContractProblemException.class,()->service.decide(command));
         verify(logs,never()).insert(any(ContentAuditLog.class));
     }
 }

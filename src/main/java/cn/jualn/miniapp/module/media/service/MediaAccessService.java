@@ -4,8 +4,7 @@ import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.module.media.bo.AdminAttachmentReadBO;
 
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper;
 import cn.jualn.miniapp.module.media.service.MediaUploadRecordService;
 import lombok.RequiredArgsConstructor;
@@ -95,14 +94,14 @@ public class MediaAccessService implements MediaAccess {
                 articleMediaService.authorizeRead();
             }
             var allowed=mediaAttachmentMapper.readableArticleMedia(List.of(attachmentId),actor,true,articleOrganizations.mediaOrganizations());
-            if(!allowed.contains(attachmentId)) throw new BusinessException(ResultCode.MEDIA_ATTACHMENT_NOT_FOUND);
+            if(!allowed.contains(attachmentId)) throw ContractProblemException.notFound("附件不存在");
             return;
         }
         if (currentTargets.isEmpty() && !Objects.equals(readable.getRegisteredBy(), actor))
-            throw new BusinessException(ResultCode.MEDIA_ATTACHMENT_NOT_FOUND);
+            throw ContractProblemException.notFound("附件不存在");
         var decision = authorization.current(actor);
         if (!decision.accountEligible()) {
-            throw new BusinessException(ResultCode.FORBIDDEN);
+            throw ContractProblemException.forbidden("无权限访问");
         }
         var targets = currentTargets;
         var types = new ArrayList<TargetType>();
@@ -113,7 +112,7 @@ public class MediaAccessService implements MediaAccess {
             types.add(uploadRecordService.registeredPurpose(attachmentId, actor));
         }
         if (!reusableAllowed(decision, types)) {
-            throw new BusinessException(ResultCode.FORBIDDEN);
+            throw ContractProblemException.forbidden("无权限访问");
         }
     }
 

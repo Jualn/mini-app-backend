@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.third.wx.client;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.audit.bo.AuditTextCheckBO;
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
 import cn.jualn.miniapp.module.audit.enums.AuditStatus;
@@ -43,7 +45,7 @@ class WxTextSafetyDiagnosticsTest {
 
     @Test void malformedProviderFieldsStillBecomeDependencyFailureWithoutSensitiveCause() {
         var client = client("{\"errcode\":0,\"detail\":\"secret\"}");
-        var failure = assertThrows(cn.jualn.miniapp.common.exception.ExternalServiceException.class,
+        var failure = assertThrows(ContractProblemException.class,
                 () -> client.msgSecCheck(cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest.builder().build()));
         assertFalse(failure.getMessage().contains("secret"));
         assertNull(failure.getCause());
@@ -73,7 +75,7 @@ class WxTextSafetyDiagnosticsTest {
 
     @Test void duplicateKeysAndTrailingDocumentsNeverBecomePass() {
         for (String body : new String[]{"{\"errcode\":1,\"errcode\":0}", "{} {}", "  "}) {
-            assertThrows(cn.jualn.miniapp.common.exception.ExternalServiceException.class,
+            assertThrows(ContractProblemException.class,
                     () -> client(body).msgSecCheck(cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest.builder().build()));
         }
     }

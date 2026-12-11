@@ -2,9 +2,7 @@ package cn.jualn.miniapp.module.points.service;
 
 import cn.jualn.miniapp.module.points.PointsProblems.Dependency;
 import cn.dev33.satoken.stp.StpUtil;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.points.PointsHttpAccess;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
@@ -50,9 +48,9 @@ public class UnavailablePointsDependencies implements PointsDependencies {
             var problem=unavailable(Dependency.AUTHORIZATION);problem.initCause(failure);throw problem;
         }
         if(decision.userId()!=actor || !decision.accountEligible() || decision.source()!=Source.ASSIGNMENT) {
-            throw new BusinessException(ResultCode.FORBIDDEN);
+            throw ContractProblemException.forbidden("无权限访问");
         }
-        if(!codes.stream().allMatch(code->decision.allows(code,"POINTS"))) throw new BusinessException(ResultCode.FORBIDDEN);
+        if(!codes.stream().allMatch(code->decision.allows(code,"POINTS"))) throw ContractProblemException.forbidden("无权限访问");
         if(!catalog.supports("POINTS",codes)) throw unavailable(Dependency.AUTHORIZATION);
     }
     public static Set<String> permissions(Action action) {

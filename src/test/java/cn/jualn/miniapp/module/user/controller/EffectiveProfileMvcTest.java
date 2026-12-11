@@ -1,8 +1,7 @@
 package cn.jualn.miniapp.module.user.controller;
 
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.config.JacksonConfig;
 import cn.jualn.miniapp.module.audit.service.ProfileSafetyCheckService;
 import cn.jualn.miniapp.module.user.bo.EffectiveProfileBO;
@@ -68,9 +67,14 @@ class EffectiveProfileMvcTest {
         verifyNoInteractions(service);
     }
     @Test void authForbiddenAndMissingRemainStandardProblems() throws Exception {
-        for (ResultCode code : new ResultCode[]{ResultCode.UNAUTHORIZED, ResultCode.FORBIDDEN, ResultCode.USER_NOT_FOUND}) {
-            doThrow(new BusinessException(code)).when(service).getEffectiveProfile(any());
-            mvc.perform(get("/v1/users/me/profile")).andExpect(status().is(code == ResultCode.UNAUTHORIZED ? 401 : code == ResultCode.FORBIDDEN ? 403 : 404));
+        var failures = java.util.List.of(ContractProblemException.unauthorized("Authentication required"),
+                ContractProblemException.forbidden("Forbidden"),
+                ContractProblemException.notFound("Subject missing"));
+        for (var failure : failures) {
+            doThrow(failure).when(service).getEffectiveProfile(any());
+            mvc.perform(get("/v1/users/me/profile"))
+                    .andExpect(status().is(failure.getStatus().value()))
+                    .andExpect(jsonPath("$.type").value(failure.getType()));
         }
         mvc.perform(get("/v1/users/not-an-existing-id/profile")).andExpect(status().isNotFound());
     }

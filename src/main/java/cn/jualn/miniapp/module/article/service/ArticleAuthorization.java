@@ -33,8 +33,7 @@ public class ArticleAuthorization {
         };
         if(current!=null) {current.requireArticle(operator,permission);return operator;}
         if (!reader.read(operator).allows(permission, "ARTICLE")) {
-            throw new ContractProblemException(HttpStatus.FORBIDDEN, "/problems/forbidden",
-                    "Current Article capability is required");
+            throw ContractProblemException.forbidden("Current Article capability is required");
         }
         return operator;
     }

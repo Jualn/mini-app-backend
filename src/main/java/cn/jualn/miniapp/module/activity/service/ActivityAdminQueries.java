@@ -6,8 +6,7 @@ import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
 import cn.jualn.miniapp.module.activity.enums.ActivityCategory;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
-import cn.jualn.miniapp.common.result.ResultCode;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.bo.*;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
@@ -73,7 +72,7 @@ public class ActivityAdminQueries {
     AdminActivityDetailBO readAfterWrite(Long id) {
         Activity activity = activityMapper.selectAdminActivityById(id);
         if (activity == null) {
-            throw new BusinessException(ResultCode.ACTIVITY_NOT_FOUND);
+            throw ContractProblemException.notFound("活动不存在");
         }
         return AdminActivityDetailBO.builder()
                 .deletedAt(activity.getDeletedAt()).deletedBy(activity.getDeletedBy())

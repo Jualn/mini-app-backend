@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.user.service.impl;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.common.web.NameReadBO;
 import cn.jualn.miniapp.common.web.NameRow;
@@ -7,7 +8,6 @@ import cn.jualn.miniapp.common.web.NameRow;
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.ContractProblemException.Violation;
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
 import cn.jualn.miniapp.module.audit.service.ProfileSafetyCheckService;
 import cn.jualn.miniapp.module.media.bo.ProfileMediaSnapshotBO;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -18,9 +18,7 @@ import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.user.enums.UserStatus;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.pagination.AdminIdCursorCodec;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.media.service.MediaService;
 import cn.jualn.miniapp.module.user.bo.*;
@@ -91,7 +89,7 @@ public class UserServiceImpl implements UserService {
 
     private UserProfile requireProfile(Long userId) {
         UserProfile profile = userProfileMapper.selectById(userId);
-        if (profile == null) throw new BusinessException(ResultCode.USER_NOT_FOUND);
+        if (profile == null) throw ContractProblemException.notFound("用户不存在");
         return profile;
     }
 
@@ -108,7 +106,7 @@ public class UserServiceImpl implements UserService {
     private void assertProfileAllowed(UserProfile profile) {
         if (Objects.equals(profile.getStatus(), UserStatus.BANNED.getCode())
                 && (profile.getBanExpireAt() == null || profile.getBanExpireAt().isAfter(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))))) {
-            throw new BusinessException(ResultCode.FORBIDDEN);
+            throw ContractProblemException.forbidden("无权限访问");
         }
     }
 
@@ -125,7 +123,7 @@ public class UserServiceImpl implements UserService {
                 userProfileMapper.selectById(userId));
         if (profileBO == null) {
             log.warn("[UserService.getCurrentProfile][用户不存在] userId={}", userId);
-            throw new BusinessException(ResultCode.USER_NOT_FOUND);
+            throw ContractProblemException.notFound("用户不存在");
         }
 
         log.debug("[UserService.getCurrentProfile][完成] userId={}, costMs={}", userId, System.currentTimeMillis() - start);
@@ -135,11 +133,11 @@ public class UserServiceImpl implements UserService {
     @Override
     public UserProfileBO getUserProfile(Long userId) {
         if (userId == null) {
-            throw new BusinessException(ResultCode.USER_ID_REQUIRED);
+            throw ContractProblemException.badRequest("用户ID不能为空");
         }
         UserProfileBO profileBO = userConverter.toProfileBO(userProfileMapper.selectById(userId));
         if (profileBO == null) {
-            throw new BusinessException(ResultCode.USER_NOT_FOUND);
+            throw ContractProblemException.notFound("用户不存在");
         }
         profileBO.setStatus(accounts.getUserAuthInfo(userId).getStatus());
         return profileBO;
@@ -152,7 +150,7 @@ public class UserServiceImpl implements UserService {
 
         var management=managementDirectory();
         String kind=query.getManagementKind();
-        if(kind!=null && !java.util.Set.of("ROOT","DUTY","DELEGATION","NONE").contains(kind)) throw new BusinessException(ResultCode.INVALID_OPERATION);
+        if(kind!=null && !java.util.Set.of("ROOT","DUTY","DELEGATION","NONE").contains(kind)) throw ContractProblemException.conflict("conflict","操作不合法");
         var filtered=kind!=null || query.getDutyCode()!=null;
         var excluded="NONE".equals(kind)?management.entrySet().stream().filter(e->e.getValue().canUseAdmin()).map(java.util.Map.Entry::getKey).toList():List.<Long>of();
         var allowed="NONE".equals(kind) && query.getDutyCode()==null?null:filtered?management.entrySet().stream().filter(e ->
@@ -234,11 +232,11 @@ public class UserServiceImpl implements UserService {
         authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "USER","user:read");
 
         if (userId == null) {
-            throw new BusinessException(ResultCode.USER_ID_REQUIRED);
+            throw ContractProblemException.badRequest("用户ID不能为空");
         }
         AdminUserDetailRow row = userProfileMapper.selectAdminUserDetail(userId);
         if (row == null) {
-            throw new BusinessException(ResultCode.USER_NOT_FOUND);
+            throw ContractProblemException.notFound("用户不存在");
         }
         return AdminUserDetailBO.builder()
                 .management(cn.jualn.miniapp.module.user.bo.AccountManagement.from(managementReader.readInTransaction(row.getId())))
@@ -297,7 +295,7 @@ public class UserServiceImpl implements UserService {
     @Override
     public UserPublicProfileBO getPublicProfile(Long userId) {
         if (userId == null) {
-            throw new BusinessException(ResultCode.USER_ID_REQUIRED);
+            throw ContractProblemException.badRequest("用户ID不能为空");
         }
 
         UserPublicProfileBO userProfile = loadCachedValue(
@@ -308,7 +306,7 @@ public class UserServiceImpl implements UserService {
         );
 
         if (userProfile == null) {
-            throw new BusinessException(ResultCode.USER_NOT_FOUND);
+            throw ContractProblemException.notFound("用户不存在");
         }
         return userProfile;
     }
@@ -319,7 +317,7 @@ public class UserServiceImpl implements UserService {
     @Override
     public UserSimpleBO getSimpleInfo(Long userId) {
         if (userId == null) {
-            throw new BusinessException(ResultCode.USER_ID_REQUIRED);
+            throw ContractProblemException.badRequest("用户ID不能为空");
         }
 
         UserSimpleBO userSimpleBO = loadCachedValue(
@@ -329,7 +327,7 @@ public class UserServiceImpl implements UserService {
                 () -> userProfileMapper.selectUserSimpleBOById(userId)
         );
         if (userSimpleBO == null) {
-            throw new BusinessException(ResultCode.USER_NOT_FOUND);
+            throw ContractProblemException.notFound("用户不存在");
         }
         return userSimpleBO;
     }
@@ -401,19 +399,19 @@ public class UserServiceImpl implements UserService {
     @Transactional(propagation = Propagation.NEVER)
     public UserProfileBO updateCurrentProfile(UserProfileUpdateBO bo) {
         if (bo == null) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "请求参数不能为空");
+            throw ContractProblemException.conflict("conflict", "请求参数不能为空");
         }
 
         Long userId = requireUserId();
         log.debug("[UserService.updateCurrentProfile][开始] userId={}", userId);
 
         if (!hasAnyProfileUpdateField(bo)) {
-            throw new BusinessException(ResultCode.USER_PROFILE_EMPTY);
+            throw ContractProblemException.badRequest("没有可更新的资料字段");
         }
 
         UserProfile existingProfile = userProfileMapper.selectById(userId);
         if (existingProfile == null) {
-            throw new BusinessException(ResultCode.USER_NOT_FOUND);
+            throw ContractProblemException.notFound("用户不存在");
         }
         assertProfileAllowed(existingProfile);
         validateProfileFields(bo);
@@ -457,14 +455,14 @@ public class UserServiceImpl implements UserService {
         // No candidate has been written. Lock only during validation and final local commit.
         return new TransactionTemplate(transactionManager).execute(status -> {
             UserProfile current = userProfileMapper.selectProfileForUpdate(userId);
-            if (current == null) throw new BusinessException(ResultCode.USER_NOT_FOUND);
+            if (current == null) throw ContractProblemException.notFound("用户不存在");
             assertProfileAllowed(current);
             if (!Objects.equals(current.getProfileRevision(), existingProfile.getProfileRevision())) {
                 throw ProfileSafetyCheckService.unavailable();
             }
             try {
                 mediaService.bindPendingUploads(TargetType.USER, userId, newObjectKeys);
-            } catch (BusinessException invalidReference) {
+            } catch (ContractProblemException invalidReference) {
                 throw invalidProfile(bo.getAvatarObjectKey() != null ? "/avatarObjectKey" : "/backgroundObjectKey",
                         "INVALID_REFERENCE", "媒体引用不可用");
             }
@@ -490,20 +488,15 @@ public class UserServiceImpl implements UserService {
     private ProfileMediaSnapshotBO prepareProfileSnapshot(String key, String pointer) {
         try {
             return mediaService.prepareProfileSnapshot(key);
-        } catch (BusinessException invalid) {
-            throw invalidProfile(pointer, "INVALID_REFERENCE", "媒体引用不可用");
-        } catch (cn.jualn.miniapp.common.exception.ContractProblemException failure) {
-            if(failure.getStatus()==org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE) {
+        } catch (ContractProblemException failure) {
+            if (failure.getStatus().is5xxServerError()) {
                 var problem=ProfileSafetyCheckService.unavailable();problem.initCause(failure);throw problem;
             }
             if(failure.getStatus()==org.springframework.http.HttpStatus.BAD_REQUEST
+                    || failure.getStatus()==org.springframework.http.HttpStatus.CONFLICT
                     || "/problems/attachment-not-ready".equals(failure.getType()))
                 throw invalidProfile(pointer,"INVALID_REFERENCE","媒体引用不可用");
             throw failure;
-        } catch (ExternalServiceException failure) {
-            var problem = ProfileSafetyCheckService.unavailable();
-            problem.initCause(failure);
-            throw problem;
         }
     }
 
@@ -542,7 +535,7 @@ public class UserServiceImpl implements UserService {
     private Long requireUserId() {
         Long userId = UserContext.getUserId();
         if (userId == null) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED);
+            throw ContractProblemException.unauthorized("未登录或Token已过期");
         }
         return userId;
     }
@@ -589,7 +582,7 @@ public class UserServiceImpl implements UserService {
 
         if (bo.getAvatarObjectKey() != null) {
             if (!StringUtils.hasText(bo.getAvatarObjectKey())) {
-                throw new BusinessException(ResultCode.INVALID_OPERATION, "头像 objectKey 不能为空");
+                throw ContractProblemException.conflict("conflict", "头像 objectKey 不能为空");
             }
             String objectKey = bo.getAvatarObjectKey().trim();
             bo.setAvatarObjectKey(objectKey);
@@ -597,12 +590,12 @@ public class UserServiceImpl implements UserService {
             collectReplacedObjectKey(removedObjectKeys, existingProfile.getAvatarObjectKey(), objectKey);
         } else if (bo.getAvatarUrl() != null
                 && !Objects.equals(bo.getAvatarUrl(), existingProfile.getAvatarUrl())) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "更新头像必须提交 objectKey");
+            throw ContractProblemException.conflict("conflict", "更新头像必须提交 objectKey");
         }
 
         if (bo.getBackgroundObjectKey() != null) {
             if (!StringUtils.hasText(bo.getBackgroundObjectKey())) {
-                throw new BusinessException(ResultCode.INVALID_OPERATION, "背景图 objectKey 不能为空");
+                throw ContractProblemException.conflict("conflict", "背景图 objectKey 不能为空");
             }
             String objectKey = bo.getBackgroundObjectKey().trim();
             bo.setBackgroundObjectKey(objectKey);
@@ -610,7 +603,7 @@ public class UserServiceImpl implements UserService {
             collectReplacedObjectKey(removedObjectKeys, existingProfile.getBackgroundObjectKey(), objectKey);
         } else if (bo.getBackgroundUrl() != null
                 && !Objects.equals(bo.getBackgroundUrl(), existingProfile.getBackgroundUrl())) {
-            throw new BusinessException(ResultCode.INVALID_OPERATION, "更新背景图必须提交 objectKey");
+            throw ContractProblemException.conflict("conflict", "更新背景图必须提交 objectKey");
         }
 
         return removedObjectKeys;
@@ -625,7 +618,7 @@ public class UserServiceImpl implements UserService {
     private String resolveProfileReference(String objectKey, String pointer) {
         try {
             return mediaService.resolveOwnedUploadUrl(TargetType.USER, objectKey);
-        } catch (BusinessException invalidReference) {
+        } catch (ContractProblemException invalidReference) {
             throw invalidProfile(pointer, "INVALID_REFERENCE", "媒体引用不可用");
         }
     }

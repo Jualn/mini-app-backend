@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.audit.async;
 
 import cn.jualn.miniapp.infrastructure.async.job.JobHandler;
 import cn.jualn.miniapp.infrastructure.async.job.UnknownOutcomeException;
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.audit.bo.AuditMediaCheckBO;
 import cn.jualn.miniapp.module.audit.service.AuditService;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
@@ -41,7 +41,7 @@ public class AuditMediaJobHandler implements JobHandler<AuditMediaJobPayload> {
                     .mediaUrl(providerUrl).mediaType(payload.mediaType()).scene(payload.scene())
                     .openid(openid)
                     .build());
-        } catch (ExternalServiceException | WebClientException uncertain) {
+        } catch (ContractProblemException | WebClientException uncertain) {
             if(execution!=null) execution.unknown(logId);
             throw new UnknownOutcomeException("Media audit submission outcome is unknown", uncertain);
         }

@@ -6,7 +6,7 @@ import cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader;
 import cn.dev33.satoken.context.mock.SaTokenContextMockUtil;
 import cn.dev33.satoken.exception.NotLoginException;
 import cn.dev33.satoken.stp.StpUtil;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.*;
 import cn.jualn.miniapp.module.post.service.PostDictionaryAuthorization;
@@ -27,16 +27,16 @@ class PostDictionaryAuthorizationTest {
             assertThrows(NotLoginException.class,auth::read);
             AdminStpUtil.STP_LOGIC.switchTo(9L);
             assertDoesNotThrow(auth::read);
-            assertThrows(BusinessException.class,()->auth.write(9));
+            assertThrows(ContractProblemException.class,()->auth.write(9));
             when(reader.read(9)).thenReturn(decision("POST",List.of("post-dictionary:manage")));
             assertDoesNotThrow(()->auth.write(9));
-            assertThrows(BusinessException.class,auth::read);
+            assertThrows(ContractProblemException.class,auth::read);
             when(reader.read(8)).thenReturn(decision("POST",List.of("post-dictionary:manage")));
-            assertThrows(BusinessException.class,()->auth.write(8));
+            assertThrows(ContractProblemException.class,()->auth.write(8));
             when(reader.read(9)).thenReturn(decision("ACTIVITY",List.of("post-dictionary:manage")));
-            assertThrows(BusinessException.class,()->auth.write(9));
+            assertThrows(ContractProblemException.class,()->auth.write(9));
             when(reader.read(9)).thenReturn(decision("POST",List.of()));
-            assertThrows(BusinessException.class,auth::read);
+            assertThrows(ContractProblemException.class,auth::read);
         } finally {SaTokenContextMockUtil.clearContext();}
     }
     private Decision decision(String namespace,List<String> permissions) {

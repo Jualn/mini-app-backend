@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.wx.notice;
 
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.service.ActivityEnrollmentService;
 import cn.jualn.miniapp.module.activity.service.ActivityNotificationSource;
 import cn.jualn.miniapp.module.notify.bo.ReminderPlanBO;
@@ -146,15 +146,15 @@ class WxNotificationDeploymentTemplatesTest {
         var withoutAnswer = new WxNotificationTemplateRegistry(properties, accounts);
         assertNotNull(withoutAnswer.resolve("POST_COMMENTED", sender.channel()));
         assertNull(withoutAnswer.resolve("POST_COMMENTED", sender.channel(), formal));
-        assertThrows(BusinessException.class, () -> sender(withoutAnswer).prepareDelivery(NotifyType.POST_COMMENTED, formal));
+        assertThrows(ContractProblemException.class, () -> sender(withoutAnswer).prepareDelivery(NotifyType.POST_COMMENTED, formal));
     }
 
     @Test void mandatoryReviewFactsAndRegistrationDeadlineCannotBeInvented() throws Exception {
         var registry = new WxNotificationTemplateRegistry(configuration(), accounts);
         var values = frozen(); values.put("auditResult", "处理完毕");
-        assertThrows(BusinessException.class, () -> sender(registry).prepareDelivery(NotifyType.AUDIT_RESULT, values));
+        assertThrows(ContractProblemException.class, () -> sender(registry).prepareDelivery(NotifyType.AUDIT_RESULT, values));
         values.remove("registrationDeadlineTime");
-        assertThrows(BusinessException.class, () -> sender(registry).prepareDelivery(NotifyType.ACTIVITY_REGISTRATION_START_REMINDER, values));
+        assertThrows(ContractProblemException.class, () -> sender(registry).prepareDelivery(NotifyType.ACTIVITY_REGISTRATION_START_REMINDER, values));
     }
 
     @Test void learningReviewUsesTheBusinessInstantWithoutLosingTheShanghaiOffset() {

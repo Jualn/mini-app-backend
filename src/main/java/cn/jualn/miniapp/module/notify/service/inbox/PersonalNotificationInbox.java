@@ -4,9 +4,7 @@ import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.notify.entity.Notification;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
@@ -119,7 +117,7 @@ public class PersonalNotificationInbox {
 
     private long requireUserId() {
         Long userId = UserContext.getUserId();
-        if (userId == null) throw new BusinessException(ResultCode.UNAUTHORIZED, "未登录或登录态已过期");
+        if (userId == null) throw ContractProblemException.unauthorized("未登录或登录态已过期");
         return userId;
     }
 
@@ -135,7 +133,7 @@ public class PersonalNotificationInbox {
     }
 
     private ContractProblemException notFound() {
-        return new ContractProblemException(HttpStatus.NOT_FOUND, "/problems/not-found", "资源不存在");
+        return ContractProblemException.notFound("资源不存在");
     }
 
     private void invalidateLegacyUnreadAfterCommit(long userId) {

@@ -3,9 +3,7 @@ package cn.jualn.miniapp.module.points.service;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.points.PointsProblems.Dependency;
 import cn.dev33.satoken.stp.StpUtil;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.RbacCatalog;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
@@ -133,7 +131,7 @@ public class CurrentPointsDependencies extends UnavailablePointsDependencies {
     @Override
     public void finishPerson(Action action, long actor, String person) {
         finalCheck(() -> {
-            if (authenticate(action) != actor) throw new BusinessException(ResultCode.FORBIDDEN);
+            if (authenticate(action) != actor) throw ContractProblemException.forbidden("无权限访问");
             var at = facts.beginFinalCheck(context());
             requireCurrent(actor, action, at);
             managePerson(actor, person, action, true);
@@ -227,7 +225,7 @@ public class CurrentPointsDependencies extends UnavailablePointsDependencies {
                     TransactionSynchronizationManager.unbindResourceIfPossible(RESOURCE);
                 }
             });
-            if (authenticate(action) != actor) throw new BusinessException(ResultCode.FORBIDDEN);
+            if (authenticate(action) != actor) throw ContractProblemException.forbidden("无权限访问");
             requireCurrent(actor, action);
         } catch (ContractProblemException failure) {
             throw mapped(failure, Dependency.AUTHORIZATION);
@@ -256,9 +254,9 @@ public class CurrentPointsDependencies extends UnavailablePointsDependencies {
                 return;
             }
             var decision = at == null ? authorization.currentNow(actor) : authorization.current(actor, at);
-            if (!decision.accountEligible()) throw new BusinessException(ResultCode.FORBIDDEN);
+            if (!decision.accountEligible()) throw ContractProblemException.forbidden("无权限访问");
             if (decision.source() != RbacModels.Source.ASSIGNMENT || !permissions(action).stream().allMatch(code -> decision.allows(code, "POINTS")))
-                throw new BusinessException(ResultCode.FORBIDDEN);
+                throw ContractProblemException.forbidden("无权限访问");
             if (!catalog.supports("POINTS", permissions(action))) throw unavailable(Dependency.AUTHORIZATION);
         } catch (DataAccessException failure) {
             var problem = unavailable(Dependency.AUTHORIZATION);
@@ -357,7 +355,7 @@ public class CurrentPointsDependencies extends UnavailablePointsDependencies {
     @Override
     public void finishApplication(Action action, long actor, Application application, boolean eligibilityRequired) {
         finalCheck(() -> {
-            if (authenticate(action) != actor) throw new BusinessException(ResultCode.FORBIDDEN);
+            if (authenticate(action) != actor) throw ContractProblemException.forbidden("无权限访问");
             var at = facts.beginFinalCheck(context());
             requireCurrent(actor, action, at);
             if (!ordinary(action)) acceptance().application(actor, application, action, context(), true);
@@ -419,7 +417,7 @@ public class CurrentPointsDependencies extends UnavailablePointsDependencies {
     @Override
     public void finish(Action action, long actor, long user, boolean eligibilityRequired) {
         finalCheck(() -> {
-            if (authenticate(action) != actor) throw new BusinessException(ResultCode.FORBIDDEN);
+            if (authenticate(action) != actor) throw ContractProblemException.forbidden("无权限访问");
             var at = facts.beginFinalCheck(context());
             requireCurrent(actor, action, at);
             if (!ordinary(action) || actor != user) throw unavailable(Dependency.AUTHORIZATION);
@@ -430,7 +428,7 @@ public class CurrentPointsDependencies extends UnavailablePointsDependencies {
     @Override
     public PersonFactReaders.PointsQuery query(long actor, String person, String organizationId) {
         var result = facts.pointsPlan(actor, person, organizationId, context());
-        if ("DENIED".equals(result.decision())) throw new BusinessException(ResultCode.FORBIDDEN);
+        if ("DENIED".equals(result.decision())) throw ContractProblemException.forbidden("无权限访问");
         if (!"READY".equals(result.decision()))
             throw unavailable(result.reason().startsWith("MEMBERSHIP") ? Dependency.PERSON_RESOLVER : Dependency.AUTHORIZATION);
         return result.plan();

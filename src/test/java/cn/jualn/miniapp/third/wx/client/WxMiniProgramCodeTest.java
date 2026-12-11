@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.third.wx.client;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
 import com.sun.net.httpserver.HttpServer;
@@ -96,7 +96,7 @@ class WxMiniProgramCodeTest {
     @Test void secondTokenExpiryStopsWithoutGeneralPostRetryAndDoesNotLeakProviderText() {
         replies.add(json(200, "{\"errcode\":42001,\"errmsg\":\"synthetic-sensitive-body\"}"));
         replies.add(json(200, "{\"errcode\":42001,\"errmsg\":\"synthetic-sensitive-body\"}"));
-        var failure = assertThrows(ExternalServiceException.class, this::generate);
+        var failure = assertThrows(ContractProblemException.class, this::generate);
         assertEquals("42001", failure.getProviderCode());
         assertFalse(failure.toString().contains("sensitive-body")); assertNull(failure.getCause());
         assertEquals(2, posts.get()); assertEquals(1, tokens.get());
@@ -107,7 +107,7 @@ class WxMiniProgramCodeTest {
         appender.start(); logger.addAppender(appender);
         try {
             replies.add(json(200, "{\"errcode\":45009,\"errmsg\":\"synthetic-sensitive-body\"}"));
-            var failure = assertThrows(ExternalServiceException.class, this::generate);
+            var failure = assertThrows(ContractProblemException.class, this::generate);
             assertEquals("45009", failure.getProviderCode());
             var events = appender.list.stream().filter(event -> event.getFormattedMessage().contains("operation=miniCode")).toList();
             assertEquals(1, events.size());
@@ -127,7 +127,7 @@ class WxMiniProgramCodeTest {
                 new Reply(200, "image/png", new byte[]{1,2,3}), new Reply(200, "image/png", image("png", 2049, 1)),
                 new Reply(200, "image/png", new byte[2097153]), new Reply(200, "text/html", image("png", 1, 1)));
         for (Reply reply : invalid) {
-            int before = posts.get(); replies.add(reply); assertThrows(ExternalServiceException.class, this::generate);
+            int before = posts.get(); replies.add(reply); assertThrows(ContractProblemException.class, this::generate);
             assertEquals(before + 1, posts.get());
         }
         assertEquals(0, tokens.get());
@@ -159,7 +159,7 @@ class WxMiniProgramCodeTest {
             var result = caller.submit(() -> {
                 try (var schedulers = mockStatic(reactor.core.scheduler.Schedulers.class, CALLS_REAL_METHODS)) {
                     schedulers.when(reactor.core.scheduler.Schedulers::parallel).thenReturn(timer);
-                    assertThrows(ExternalServiceException.class, () -> stalledClient.generateMiniProgramCode(
+                    assertThrows(ContractProblemException.class, () -> stalledClient.generateMiniProgramCode(
                             "page", "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef", "trial", true));
                 }
             });

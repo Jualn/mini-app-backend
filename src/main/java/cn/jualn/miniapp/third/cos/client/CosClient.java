@@ -1,8 +1,6 @@
 package cn.jualn.miniapp.third.cos.client;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.third.cos.config.CosProperties;
 import cn.jualn.miniapp.third.cos.config.CosStorageBuckets;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -111,7 +109,7 @@ public class CosClient {
             return CosStsClient.getCredential(config);
         } catch (Exception e) {
             log.warn("result=failure errorCategory=remote provider=cos exceptionType={}", e.getClass().getSimpleName());
-            var problem = new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE, "/problems/service-unavailable", "Safe upload credentials unavailable");
+            var problem = ContractProblemException.serviceUnavailable("Safe upload credentials unavailable");
             problem.initCause(e);
             throw problem;
         }
@@ -135,7 +133,7 @@ public class CosClient {
         } catch (ContractProblemException e) {
             throw e;
         } catch (IOException | RuntimeException e) {
-            throw new ExternalServiceException(ResultCode.EXTERNAL_SERVICE_ERROR, "cos", "failed to read managed media", e);
+            throw ContractProblemException.dependencyUnavailable("/problems/external-service-error","cos","failed to read managed media",e);
         }
     }
     // test-only helpers (parsing/canonical request) have been moved to test sources
@@ -162,8 +160,7 @@ public class CosClient {
         try {
             cosSdkClient.deleteObject(bucketFor(objectKey), objectKey);
         } catch (Exception e) {
-            throw new ExternalServiceException(ResultCode.EXTERNAL_SERVICE_ERROR, "cos",
-                    "failed to delete cos object", e);
+            throw ContractProblemException.dependencyUnavailable("/problems/external-service-error","cos","failed to delete cos object",e);
         }
     }
 
@@ -180,10 +177,9 @@ public class CosClient {
         } catch (CosServiceException failure) {
             if (failure.getStatusCode() == 404)
                 throw ContractProblemException.conflict("attachment-not-ready", "Upload object is not ready");
-            throw new ExternalServiceException(ResultCode.EXTERNAL_SERVICE_ERROR, "cos", "failed to copy managed media", failure);
+            throw ContractProblemException.dependencyUnavailable("/problems/external-service-error","cos","failed to copy managed media",failure);
         } catch (RuntimeException failure) {
-            throw new ExternalServiceException(ResultCode.EXTERNAL_SERVICE_ERROR, "cos",
-                    "failed to copy profile media", failure);
+            throw ContractProblemException.dependencyUnavailable("/problems/external-service-error","cos","failed to copy profile media",failure);
         }
     }
 
@@ -196,7 +192,7 @@ public class CosClient {
             request.setRange(start, end);
             return cosSdkClient.getObject(request);
         } catch (RuntimeException failure) {
-            throw new ExternalServiceException(ResultCode.EXTERNAL_SERVICE_ERROR, "cos", "failed to read controlled media", failure);
+            throw ContractProblemException.dependencyUnavailable("/problems/external-service-error","cos","failed to read controlled media",failure);
         }
     }
 
@@ -211,7 +207,7 @@ public class CosClient {
             if (!"https".equals(url.getProtocol())) throw new IllegalStateException("HTTPS storage URL required");
             return url.toString();
         } catch (RuntimeException failure) {
-            throw new ExternalServiceException(ResultCode.EXTERNAL_SERVICE_ERROR, "cos", "failed to authorize media safety read", failure);
+            throw ContractProblemException.dependencyUnavailable("/problems/external-service-error","cos","failed to authorize media safety read",failure);
         }
     }
 }

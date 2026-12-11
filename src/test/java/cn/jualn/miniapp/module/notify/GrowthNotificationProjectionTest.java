@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.notify;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.notify.service.NotificationContentAccess;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationSnapshotProjection;
 import cn.jualn.miniapp.module.notify.entity.Notification;

@@ -95,9 +95,9 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         db.update("INSERT INTO activity_registration(activity_id,user_id,form_data,status,form_version,submitted_at,created_at,updated_at) VALUES(?,?,'{\"student\":\"original\"}',1,'f1',NOW(),NOW(),NOW())",activity,applicant);
         long id=db.queryForObject("SELECT MAX(id) FROM activity_registration",Long.class);var initial=new RegistrationVersionBO(id,1);
         try {
-            sessionActor(observer);assertThrows(cn.jualn.miniapp.common.exception.BusinessException.class,()->service.invalidateContract(activity,id,"denied",initial));
+            sessionActor(observer);assertThrows(ContractProblemException.class,()->service.invalidateContract(activity,id,"denied",initial));
             sessionActor(disposer);
-            assertEquals(404,assertThrows(cn.jualn.miniapp.common.exception.BusinessException.class,()->service.invalidateContract(activity+99999,id,"wrong activity",initial)).getResultCode().getCode());
+            assertEquals(404,assertThrows(ContractProblemException.class,()->service.invalidateContract(activity+99999,id,"wrong activity",initial)).getStatus().value());
             assertEquals(428,assertThrows(ContractProblemException.class,()->service.invalidateContract(activity,id,"required",null)).getStatus().value());
             var results=race(()->{sessionActor(disposer);return service.invalidateContract(activity,id,"first A",initial);},()->{sessionActor(disposer);return service.invalidateContract(activity,id,"first B",initial);});
             assertEquals(1,results.stream().filter(ActivityRegistrationBO.class::isInstance).count(),results.toString());

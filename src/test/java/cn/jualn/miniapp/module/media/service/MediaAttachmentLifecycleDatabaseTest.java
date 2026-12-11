@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.media.service;
 
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.media.bo.AttachmentLinkBO;
 import cn.jualn.miniapp.module.media.converter.MediaConverter;
@@ -109,9 +109,9 @@ class MediaAttachmentLifecycleDatabaseTest {
 
     @Test void cleanupWinsAndRecoveredCleaningCannotBeRegistered() {
         expire(); assertEquals(1, records.claimCleanup(id(), LocalDateTime.now(), List.of(url)));
-        assertThrows(BusinessException.class, this::register);
+        assertThrows(ContractProblemException.class, this::register);
         jdbc.update("UPDATE media_upload_record SET status=0,cleanup_after=DATE_ADD(NOW(), INTERVAL 1 HOUR) WHERE object_key=?", key);
-        assertThrows(BusinessException.class, this::register);
+        assertThrows(ContractProblemException.class, this::register);
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM media_attachment", Integer.class));
     }
 
@@ -219,7 +219,7 @@ class MediaAttachmentLifecycleDatabaseTest {
         expire(); doThrow(new IllegalStateException("synthetic provider failure")).when(cos).deleteObject(key);
         assertEquals(0, uploads.cleanupExpiredBatch()); assertEquals(0, status());
         assertNotNull(jdbc.queryForObject("SELECT cleanup_started_at FROM media_upload_record WHERE object_key=?", LocalDateTime.class, key));
-        assertThrows(BusinessException.class, this::register);
+        assertThrows(ContractProblemException.class, this::register);
         reset(cos); expire(); assertEquals(1, uploads.cleanupExpiredBatch()); verify(cos).deleteObject(key);
     }
 

@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.common.async;
 
 import cn.jualn.miniapp.common.observability.ObservabilityContext;
-import org.jspecify.annotations.NonNull;
+import org.springframework.lang.NonNull;
 import org.slf4j.MDC;
 import org.springframework.core.task.TaskDecorator;
 

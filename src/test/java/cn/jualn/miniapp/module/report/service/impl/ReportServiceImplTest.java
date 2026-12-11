@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.report.service.impl;
 
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.result.PageResult;
 import cn.jualn.miniapp.module.report.bo.ReportBO;
 import cn.jualn.miniapp.module.report.bo.ReportCreateBO;

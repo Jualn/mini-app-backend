@@ -4,9 +4,8 @@ import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
 import cn.jualn.miniapp.module.interact.service.InteractionCounts;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.result.PageResult;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.comment.bo.CommentPageBO;
 import cn.jualn.miniapp.module.comment.converter.CommentConverter;
 import cn.jualn.miniapp.module.comment.entity.Comment;
@@ -184,14 +183,14 @@ public class CommentQueries {
 
     private Long requireTargetId(Long targetId) {
         if (targetId == null) {
-            throw new BusinessException(ResultCode.COMMENT_PARAM_INVALID, "targetId 不能为空");
+            throw ContractProblemException.badRequest("targetId 不能为空");
         }
         return targetId;
     }
 
     private void assertTargetType(TargetType targetType) {
         if (!ALLOWED_TARGET_TYPES.contains(targetType)) {
-            throw new BusinessException(ResultCode.INVALID_TARGET_TYPE, "targetType 无效");
+            throw ContractProblemException.badRequest("targetType 无效");
         }
     }
 

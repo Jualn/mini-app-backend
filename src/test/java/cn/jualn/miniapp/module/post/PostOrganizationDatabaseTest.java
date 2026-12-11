@@ -1,9 +1,9 @@
 package cn.jualn.miniapp.module.post;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.module.post.bo.PostCreateBO;
@@ -241,15 +241,15 @@ class PostOrganizationDatabaseTest {
         assertEquals(400,assertThrows(ContractProblemException.class,()->comments.createComment(comment(id,root,otherRoot))).getStatus().value());
         var spoof=comment(id,root,root);spoof.setReplyToUid(99L);assertThrows(ContractProblemException.class,()->comments.createComment(spoof));
         long reply=comments.createComment(comment(id,root,root));jdbc.update("UPDATE comment SET status=1 WHERE id=?",reply);
-        assertThrows(BusinessException.class,()->comments.createComment(comment(id,reply,root)));
+        assertThrows(ContractProblemException.class,()->comments.createComment(comment(id,reply,root)));
         assertEquals(400,assertThrows(ContractProblemException.class,()->comments.createComment(comment(id,root,null))).getStatus().value());
     }
     @Test void normalCommentKeepsLegacyUidAndInvisiblePostCannotBeCommentedOrRead() {
         long id=post(false,List.of()),root=visibleAnswer(id);var c=comment(id,root,null);c.setReplyToUid(93L);
         long reply=comments.createComment(c);assertEquals(93L,jdbc.queryForObject("SELECT reply_to_uid FROM comment WHERE id=?",Long.class,reply));
         jdbc.update("UPDATE post SET audit_status=2 WHERE id=?",id);
-        assertThrows(BusinessException.class,()->comments.createComment(comment(id,null,null)));
-        var query=new CommentPageBO();query.setTargetType(TargetType.POST);query.setTargetId(id);assertThrows(BusinessException.class,()->commentQueries.pageComment(query));
+        assertThrows(ContractProblemException.class,()->comments.createComment(comment(id,null,null)));
+        var query=new CommentPageBO();query.setTargetType(TargetType.POST);query.setTargetId(id);assertThrows(ContractProblemException.class,()->commentQueries.pageComment(query));
     }
     @Test void staleCreationAuditCallbackCannotOverwriteCheckedEdit() {
         long id=post(false,List.of());edits.edit(id,change("checked new text"),edits.get(id).etag());
@@ -315,17 +315,17 @@ class PostOrganizationDatabaseTest {
     }
     @Test void actualResponsesConformToCanonicalSchemasAndHaveDynamicReplyPermissions() throws Exception {
         long id=post(true,List.of()),root=visibleAnswer(id);long reply=comments.createComment(comment(id,root,root));jdbc.update("UPDATE comment SET status=1 WHERE id=?",reply);
-        capture("PostResult",mvc.perform(get("/v1/post/{id}",id)).andExpect(status().isOk()).andExpect(jsonPath("data.commentPermission.state").value("BLOCKED")).andReturn());
+        capture("PostResult",mvc.perform(get("/v1/post/{id}",id)).andExpect(status().isOk()).andExpect(jsonPath("commentPermission.state").value("BLOCKED")).andReturn());
         capture("PostFeedResult",mvc.perform(get("/v1/post").param("postType","ALL").param("pageSize","1")).andExpect(status().isOk()).andReturn());
         capture("PostEditableRepresentation",mvc.perform(get("/v1/post/{id}",id).param("view","edit")).andExpect(status().isOk()).andReturn());
         capture("PostCategoryPage",mvc.perform(get("/v1/post-categories").param("postType","MENTOR_QA").param("pageSize","1")).andExpect(status().isOk()).andReturn());
         capture("PostTopicPage",mvc.perform(get("/v1/topics")).andExpect(status().isOk()).andReturn());
-        capture("PostCommentPageResult",mvc.perform(get("/v1/comment").param("targetType","POST").param("targetId",Long.toString(id))).andExpect(status().isOk()).andExpect(jsonPath("data.list[0].replyPermission.state").value("ALLOWED")).andReturn());
-        capture("PostReplyPageResult",mvc.perform(get("/v1/comment/replies").param("targetType","POST").param("targetId",Long.toString(id)).param("parentId",Long.toString(root))).andExpect(status().isOk()).andExpect(jsonPath("data.list[0].replyToCommentId").value(Long.toString(root))).andReturn());
+        capture("PostCommentPageResult",mvc.perform(get("/v1/comment").param("targetType","POST").param("targetId",Long.toString(id))).andExpect(status().isOk()).andExpect(jsonPath("list[0].replyPermission.state").value("ALLOWED")).andReturn());
+        capture("PostReplyPageResult",mvc.perform(get("/v1/comment/replies").param("targetType","POST").param("targetId",Long.toString(id)).param("parentId",Long.toString(root))).andExpect(status().isOk()).andExpect(jsonPath("list[0].replyToCommentId").value(Long.toString(root))).andReturn());
     }
     @Test void normalLegacyRepliesAndOptionalAttachmentFieldsConform() throws Exception {
         long id=post(false,List.of()),root=visibleAnswer(id);var c=comment(id,root,null);c.setReplyToUid(77L);long reply=comments.createComment(c);jdbc.update("UPDATE comment SET status=1 WHERE id=?",reply);
-        capture("PostReplyPageResult",mvc.perform(get("/v1/comment/replies").param("targetType","POST").param("targetId",Long.toString(id)).param("parentId",Long.toString(root))).andExpect(status().isOk()).andExpect(jsonPath("data.list[0].replyToCommentId").doesNotExist()).andReturn());
+        capture("PostReplyPageResult",mvc.perform(get("/v1/comment/replies").param("targetType","POST").param("targetId",Long.toString(id)).param("parentId",Long.toString(root))).andExpect(status().isOk()).andExpect(jsonPath("list[0].replyToCommentId").doesNotExist()).andReturn());
         var attachment=cn.jualn.miniapp.module.media.bo.MediaAttachmentBO.builder().type(MediaType.IMAGE).url("https://cdn.example/legacy").build();
         when(context.getBean(TestMediaService.class).listAttachments(TargetType.POST,id)).thenReturn(List.of(attachment));
         var old=edits.get(id);attachment.setVerified(true);assertNotEquals(old.etag(),edits.get(id).etag());

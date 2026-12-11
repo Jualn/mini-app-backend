@@ -36,7 +36,7 @@ public class AttachmentManagementService {
     private void authorize(long actor) {
         var decision = authorization.current(actor);
         if (!decision.canUseAdmin())
-            throw new ContractProblemException(HttpStatus.FORBIDDEN, "/problems/forbidden", "Current administrator is required");
+            throw ContractProblemException.forbidden("Current administrator is required");
     }
 
     @Transactional(isolation = Isolation.REPEATABLE_READ)
@@ -61,7 +61,7 @@ public class AttachmentManagementService {
         var value = attachments.lock(id);
         if (value == null || !Boolean.TRUE.equals(value.getRegistered()) || Boolean.TRUE.equals(value.getDeleted())
                 || !Objects.equals(value.getRegisteredBy(), actor) || value.getTargetType() != null || value.getTargetId() != null)
-            throw new ContractProblemException(HttpStatus.NOT_FOUND, "/problems/not-found", "Attachment unavailable");
+            throw ContractProblemException.notFound("Attachment unavailable");
         if (!"FORMAL".equals(value.getRetention()))
             throw ContractProblemException.conflict("attachment-not-formal", "Wait for candidate cleanup");
         if (references.inUse(id))

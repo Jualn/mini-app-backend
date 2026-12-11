@@ -1,9 +1,9 @@
 package cn.jualn.miniapp.module.user.service.impl;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.admin.operation.service.AdminOperationLogService;
@@ -84,11 +84,11 @@ class EffectiveProfileDatabaseTest {
 
     @Test void actorAuthenticationAndExistingRestrictionAreEnforced() {
         UserContext.clear();
-        assertThrows(BusinessException.class, () -> service.getEffectiveProfile(id));
+        assertThrows(ContractProblemException.class, () -> service.getEffectiveProfile(id));
         UserContext.setUserId(id);
         jdbc.update("UPDATE user_profile SET status=3 WHERE id=?", id);
-        assertThrows(BusinessException.class, () -> service.getEffectiveProfile(id + 1));
-        assertThrows(BusinessException.class, () -> service.updateEffectiveProfile(UserProfileUpdateBO.builder().bio("x").build()));
+        assertThrows(ContractProblemException.class, () -> service.getEffectiveProfile(id + 1));
+        assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(UserProfileUpdateBO.builder().bio("x").build()));
         unchanged();
     }
     @Test void nicknameDuplicatesAndUnicodeCodePointsAreAllowed() {
@@ -122,7 +122,7 @@ class EffectiveProfileDatabaseTest {
         assertEquals("", service.getEffectiveProfile(null).getBio());
     }
     @Test void emptyBlankAndOverlongCommandsCannotCommit() {
-        assertThrows(BusinessException.class, () -> service.updateEffectiveProfile(new UserProfileUpdateBO()));
+        assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(new UserProfileUpdateBO()));
         for (String value : List.of("", " \t\n", "😀".repeat(11))) {
             assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(UserProfileUpdateBO.builder().nickname(value).build()));
         }
@@ -209,7 +209,7 @@ class EffectiveProfileDatabaseTest {
             assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(UserProfileUpdateBO.builder().backgroundObjectKey(key).build()));
             unchanged();
         }
-        doThrow(new BusinessException(cn.jualn.miniapp.common.result.ResultCode.INVALID_OPERATION))
+        doThrow(ContractProblemException.conflict("conflict", "Upload reference unavailable"))
                 .when(media).resolveOwnedUploadUrl(any(), anyString());
         var failure = assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(
                 UserProfileUpdateBO.builder().backgroundObjectKey("https://untrusted.example/image").nickname("新昵称").build()));
@@ -255,14 +255,14 @@ class EffectiveProfileDatabaseTest {
         snapshot();
         doAnswer(call -> {
             jdbc.update("UPDATE user_profile SET gender=2 WHERE id=?", id);
-            throw new BusinessException(cn.jualn.miniapp.common.result.ResultCode.INVALID_OPERATION);
+            throw ContractProblemException.conflict("conflict", "Upload reference unavailable");
         }).when(media).bindPendingUploads(any(), any(), any());
         assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(UserProfileUpdateBO.builder()
                 .avatarObjectKey("user/upload/test/avatar").nickname("新昵称").build()));
         unchanged(); assertEquals("0", field("gender"));
     }
     @Test void invalidReferenceUsesTheContractPointerAndCannotChangeText() {
-        doThrow(new BusinessException(cn.jualn.miniapp.common.result.ResultCode.INVALID_OPERATION))
+        doThrow(ContractProblemException.conflict("conflict", "Upload reference unavailable"))
                 .when(media).resolveOwnedUploadUrl(any(), anyString());
         var failure = assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(
                 UserProfileUpdateBO.builder().avatarObjectKey("user/other/image").nickname("新昵称").build()));

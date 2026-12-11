@@ -1,8 +1,6 @@
 package cn.jualn.miniapp.module.activity.service;
 
-import cn.jualn.miniapp.common.exception.BusinessException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
@@ -64,15 +62,15 @@ public class ActivityRegistrationPolicyService {
         ActivityPublicAccess.requirePublished(activity);
         if (!Integer.valueOf(2).equals(activity.getRegistrationMode())
                 && !Integer.valueOf(4).equals(activity.getRegistrationMode())) {
-            throw new BusinessException(ResultCode.ACTIVITY_NOT_FOUND);
+            throw ContractProblemException.notFound("活动不存在");
         }
         return evaluate(user, activity);
     }
 
     public void requireEligible(long user, Activity activity) {
         if ("DENIED".equals(evaluate(user, activity).status())) {
-            throw new ContractProblemException(HttpStatus.FORBIDDEN, "/problems/activity-registration-ineligible",
-                    "当前账号不符合活动报名资格");
+            throw new ContractProblemException(HttpStatus.FORBIDDEN,
+                    "/problems/activity-registration-ineligible", "当前账号不符合活动报名资格");
         }
     }
 
@@ -149,8 +147,7 @@ public class ActivityRegistrationPolicyService {
     }
 
     private static ContractProblemException unavailable() {
-        return new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE, "/problems/service-unavailable",
-                "报名资格数据不可用");
+        return ContractProblemException.serviceUnavailable("报名资格数据不可用");
     }
 
     private static JsonNode requestAudience(JsonNode request) {
@@ -184,7 +181,7 @@ public class ActivityRegistrationPolicyService {
     }
 
     private static Activity requireActivity(Activity activity) {
-        if (activity == null) throw new BusinessException(ResultCode.ACTIVITY_NOT_FOUND);
+        if (activity == null) throw ContractProblemException.notFound("活动不存在");
         return activity;
     }
 

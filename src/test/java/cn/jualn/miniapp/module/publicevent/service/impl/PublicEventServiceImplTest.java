@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.publicevent.service.impl;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventTestServices;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
@@ -140,7 +141,7 @@ class PublicEventServiceImplTest {
                 redisService, interactService, examSubscriptionService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.notify.service.NotifyService.class), new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()));
         service.managementAudit(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
         when(examInfoMapper.selectByIdNotDeleted(88L)).thenReturn(PublicEvent.builder().id(88L).publishStatus(2).build());
-        org.junit.jupiter.api.Assertions.assertThrows(cn.jualn.miniapp.common.exception.BusinessException.class,
+        org.junit.jupiter.api.Assertions.assertThrows(ContractProblemException.class,
                 () -> service.queries().getExamDetail(88L));
         org.mockito.Mockito.verifyNoInteractions(redisService, mediaService);
     }

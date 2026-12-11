@@ -1,9 +1,8 @@
 package cn.jualn.miniapp.module.media.service;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.exception.ExternalServiceException;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.module.article.service.*;
 import cn.jualn.miniapp.module.media.bo.*;
 import cn.jualn.miniapp.module.media.entity.MediaUploadRecord;
@@ -76,8 +75,7 @@ public class ArticleMediaService {
                 || credential.getSessionToken() == null || credential.getSessionToken().isBlank()
                 || credential.getExpiredTime() == null || credential.getExpiredTime() <= Instant.now().getEpochSecond()
                 || !keys.equals(credential.getObjectKeys()))
-            throw new ExternalServiceException(
-                    ResultCode.EXTERNAL_SERVICE_ERROR, "cos", "Article upload credentials are incomplete");
+            throw ContractProblemException.externalServiceUnavailable("Article upload credentials are incomplete");
         writer.pending(keys, files, operator);
         return credential;
     }

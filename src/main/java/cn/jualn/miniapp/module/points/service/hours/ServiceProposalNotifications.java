@@ -1,9 +1,9 @@
 package cn.jualn.miniapp.module.points.service.hours;
 
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
-import cn.jualn.miniapp.common.exception.BusinessException;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.observability.ObservabilityContext;
-import cn.jualn.miniapp.common.result.ResultCode;
 import cn.jualn.miniapp.infrastructure.async.job.JobDefinition;
 import cn.jualn.miniapp.infrastructure.async.job.JobExecutionContext;
 import cn.jualn.miniapp.infrastructure.async.job.JobHandler;
@@ -72,8 +72,8 @@ class ServiceProposalNotifications {
         }
         try {
             accounts.require(result.user());
-        } catch (BusinessException failure) {
-            if (failure.getResultCode() != ResultCode.USER_BANNED && failure.getResultCode() != ResultCode.USER_NOT_FOUND)
+        } catch (ContractProblemException failure) {
+            if (failure.getStatus() != HttpStatus.FORBIDDEN && failure.getStatus() != HttpStatus.NOT_FOUND)
                 throw new IllegalStateException("Service proposal notification recipient could not be verified", failure);
             mark(result, "ACCOUNT_UNAVAILABLE");
             return;
