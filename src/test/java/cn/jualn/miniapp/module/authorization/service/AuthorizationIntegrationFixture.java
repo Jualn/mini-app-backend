@@ -24,8 +24,11 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.context.TypeExcludeFilter;
 import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.annotation.*;
+import org.springframework.core.type.classreading.MetadataReader;
+import org.springframework.core.type.classreading.MetadataReaderFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import static org.junit.jupiter.api.Assertions.*;
@@ -70,7 +73,14 @@ class AuthorizationIntegrationFixture {
         }
         AuthorizationTestRoot.bootstrap(url,source(url),ROOT);
         // Event stream XREADGROUP blocks for two seconds; command timeout must exceed it.
-        app=(ServletWebServerApplicationContext)new SpringApplicationBuilder(MiniAppApplication.class,Fixture.class).run(
+        String testClassPath = AuthorizationIntegrationFixture.class.getProtectionDomain().getCodeSource().getLocation().toExternalForm();
+        app=(ServletWebServerApplicationContext)new SpringApplicationBuilder(MiniAppApplication.class,Fixture.class)
+                .initializers(context -> context.getBeanFactory().registerSingleton("isolatedApplicationScan", new TypeExcludeFilter() {
+                    @Override
+                    public boolean match(MetadataReader reader, MetadataReaderFactory readers) throws java.io.IOException {
+                        return reader.getResource().getURL().toExternalForm().startsWith(testClassPath);
+                    }
+                })).run(
                 "--spring.profiles.active=points-integration","--points.integration.test-policy=FOUR_PROPOSED_STAGES_V1",
                 "--logging.config=classpath:logback-unified-integration.xml","--server.address=127.0.0.1","--server.port=0","--spring.datasource.url="+source(url).getUrl(),
                 "--spring.datasource.username=${MANAGED_PERSON_TEST_DB_USER:root}","--spring.datasource.password=${MANAGED_PERSON_TEST_DB_PASSWORD:}","--spring.datasource.hikari.minimum-idle=1","--spring.datasource.hikari.maximum-pool-size=2","--spring.datasource.hikari.connection-timeout=2500",
@@ -87,14 +97,14 @@ class AuthorizationIntegrationFixture {
         assertTrue(SaManager.getSaTokenDao().getClass().getName().contains("Redis"));
         root=qr(ROOT);expect(200,"GET","/v1/admin/authorization/me/duty-options",root,null);duty(GOVERNOR,"PERSON_ORGANIZATION_READ",new UnifiedModels.Target("PLATFORM",null,null));
         duty(STEWARD,"PERSON_IDENTITY_MAINTAIN",new UnifiedModels.Target("PLATFORM",null,null));duty(STEWARD,"PERSON_ORGANIZATION_READ",new UnifiedModels.Target("PLATFORM",null,null));
-        duty(REVIEWER,"POINTS_REVIEW",new UnifiedModels.Target("PLATFORM",null,null));
+        duty(REVIEWER,"SERVICE_PROPOSAL_REVIEW",new UnifiedModels.Target("PLATFORM",null,null));
         governor=qr(GOVERNOR);steward=qr(STEWARD);reviewer=qr(REVIEWER);user=ordinary(USER);outsider=ordinary(OUTSIDER);
     }
     @AfterAll void stop() throws Exception {
         try {
             JSON.writerWithDefaultPrettyPrinter().writeValue(DIR.resolve("http.json").toFile(),wire);
             if(db!=null) JSON.writerWithDefaultPrettyPrinter().writeValue(DIR.resolve("auth-facts.json").toFile(),Map.of(
-                    "authority",db.queryForList("SELECT user_id,source,version FROM rbac_authorization_authority ORDER BY user_id"),
+                    "authority",db.queryForList("SELECT user_id,version FROM rbac_authorization_authority ORDER BY user_id"),
                     "assignments",db.queryForList("SELECT id,user_id,role_code,namespace,grant_change_id,revoke_change_id FROM rbac_user_role_assignment"),
                     "offlineEffects",db.queryForList("SELECT id,operation_id,user_id,assignment_id FROM rbac_offline_effect"),
                     "userStatuses",db.queryForList("SELECT id,status,ban_expire_at FROM user_profile ORDER BY id"),

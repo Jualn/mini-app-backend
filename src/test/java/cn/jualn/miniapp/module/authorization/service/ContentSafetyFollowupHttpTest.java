@@ -15,7 +15,6 @@ import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse;
 @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="points.integration.jdbcUrl",
         matches="jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/points_integration_test_[a-z0-9]+")
 class ContentSafetyFollowupHttpTest extends ContentSafetyCrossHttpTest {
- final List<Map<String,Object>> outcomes=new ArrayList<>();
  Map<String,String> key(){return Map.of("Idempotency-Key",UUID.randomUUID().toString());}
  UnifiedModels.Receipt grantUntil(long actor,String duty,Instant until) throws Exception {
   String authority=app.getBean(RbacAuthorizationReader.class).read(ROOT).grants().stream().filter(g->"ROOT".equals(g.roleCode())).findFirst().orElseThrow().assignmentId();
@@ -35,9 +34,10 @@ class ContentSafetyFollowupHttpTest extends ContentSafetyCrossHttpTest {
   return call("POST",AUTH+"/duty-changes",root,new UnifiedModels.Commit(preview,new UnifiedModels.Intent("REVOKE",null,null,null,"SCOPE",scope,"concurrent actual revocation")),key());
  }
  void noDecision(long t) {assertEquals("pending",db.queryForObject("SELECT state FROM content_safety_review WHERE task_id=?",String.class,t));assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM content_audit_log WHERE review_task_id=? AND audit_source=2",Integer.class,t));}
- @Test void followupAcceptance() throws Exception {
+ @Test void activityAndPublicEventCommentsKeepTheirTargetThroughReview() throws Exception {
+  var outcomes=new ArrayList<Map<String,Object>>();
   when(app.getBean(WxClient.class).msgSecCheck(any())).thenAnswer(i->{var r=new WxMsgSecCheckResponse();r.setErrcode(0);var result=new WxMsgSecCheckResponse.ResultInfo();result.setSuggest("risky");r.setResult(result);return r;});
-  long a=930120,e=930121;syntheticUser(a,true);syntheticUser(e,true);
+  long a=930125,e=930126;syntheticUser(a,true);syntheticUser(e,true);
   duty(a,"ACTIVITY_SAFETY_REVIEW",new UnifiedModels.Target("PLATFORM",null,null));duty(e,"PUBLIC_EVENT_COMMENT_REVIEW",new UnifiedModels.Target("PLATFORM",null,null));String ta=qr(a),te=qr(e);
   for(boolean activity:List.of(true,false)) {
    String path=activity?"/v1/admin/activities":"/v1/admin/public-events",type=activity?"ACTIVITY":"EXAM",token=activity?ta:te;
@@ -60,10 +60,17 @@ class ContentSafetyFollowupHttpTest extends ContentSafetyCrossHttpTest {
     outcomes.add(Map.of("case",type+"-"+action,"comment",comment,"task",t,"publicVisible",visible,"dbStatus",db.queryForObject("SELECT status FROM comment WHERE id=?",Integer.class,comment)));
    }
   }
+  var dir=Path.of("target/safety-followup-evidence");Files.createDirectories(dir);
+  JSON.writerWithDefaultPrettyPrinter().writeValue(dir.resolve("comment-targets.json").toFile(),outcomes);
+ }
+
+ @Test void followupAcceptance() throws Exception {
+  var outcomes=new ArrayList<Map<String,Object>>();
+  when(app.getBean(WxClient.class).msgSecCheck(any())).thenAnswer(i->{var r=new WxMsgSecCheckResponse();r.setErrcode(0);var result=new WxMsgSecCheckResponse.ResultInfo();result.setSuggest("risky");r.setResult(result);return r;});
   var executor=Executors.newFixedThreadPool(2);
   try {
    // Decision obtains its real authorization lease, then waits on the target; revocation must wait.
-   long actor=930122;syntheticUser(actor,true);var grant=duty(actor,"POST_SAFETY_REVIEW",new UnifiedModels.Target("PLATFORM",null,null));String token=qr(actor);
+   long actor=930127;syntheticUser(actor,true);var grant=duty(actor,"POST_SAFETY_REVIEW",new UnifiedModels.Target("PLATFORM",null,null));String token=qr(actor);
    long post=createPost("decision wins concurrent revocation"),t=task(post);awaitState(t,"pending");String preview=revokePreview(grant.scopeGrantIds().get(0));
    try(var lock=source(url).getConnection()) {lock.setAutoCommit(false);lock.createStatement().executeQuery("SELECT id FROM post WHERE id="+post+" FOR UPDATE");
     var decide=executor.submit(()->call("POST","/v1/admin/reviews/"+t+"/decisions",token,Map.of("action","approve"),key()));blocked("post");
@@ -71,7 +78,7 @@ class ContentSafetyFollowupHttpTest extends ContentSafetyCrossHttpTest {
    }
    assertEquals("approved",db.queryForObject("SELECT state FROM content_safety_review WHERE task_id=?",String.class,t));assertTrue(Set.of(401,403).contains(call("POST","/v1/admin/reviews/"+t+"/decisions",token,Map.of("action","approve"),key()).statusCode()));outcomes.add(Map.of("case","decision-before-revoke","task",t,"result","one approved then authorization withdrawn"));
    // Revocation holds governance and waits on the real subject row; decision must then lose authorization.
-   long second=930123;syntheticUser(second,true);var g2=duty(second,"POST_SAFETY_REVIEW",new UnifiedModels.Target("PLATFORM",null,null));String tk2=qr(second);long p2=createPost("revocation wins"),t2=task(p2);awaitState(t2,"pending");String pr2=revokePreview(g2.scopeGrantIds().get(0));
+   long second=930128;syntheticUser(second,true);var g2=duty(second,"POST_SAFETY_REVIEW",new UnifiedModels.Target("PLATFORM",null,null));String tk2=qr(second);long p2=createPost("revocation wins"),t2=task(p2);awaitState(t2,"pending");String pr2=revokePreview(g2.scopeGrantIds().get(0));
    try(var lock=source(url).getConnection()) {lock.setAutoCommit(false);lock.createStatement().executeQuery("SELECT id FROM user_profile WHERE id="+second+" FOR UPDATE");
     var revoke=executor.submit(()->revoke(g2.scopeGrantIds().get(0),pr2));blocked("user_profile");var decide=executor.submit(()->call("POST","/v1/admin/reviews/"+t2+"/decisions",tk2,Map.of("action","approve"),key()));Thread.sleep(200);assertFalse(decide.isDone());lock.commit();checked(200,revoke.get(15,TimeUnit.SECONDS));assertTrue(Set.of(401,403).contains(decide.get(15,TimeUnit.SECONDS).statusCode()));
    }noDecision(t2);outcomes.add(Map.of("case","revoke-before-decision","task",t2,"result","pending; no manual effect"));
