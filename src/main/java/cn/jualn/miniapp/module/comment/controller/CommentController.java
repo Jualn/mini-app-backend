@@ -3,7 +3,6 @@ package cn.jualn.miniapp.module.comment.controller;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.result.PageResult;
 import cn.jualn.miniapp.common.web.HttpResponses;
-import cn.jualn.miniapp.common.web.LegacySuccess;
 import cn.jualn.miniapp.module.comment.bo.CommunityCommentBO;
 import cn.jualn.miniapp.module.comment.converter.CommentConverter;
 import cn.jualn.miniapp.module.comment.dto.request.CommentCreateRequest;
@@ -13,8 +12,11 @@ import cn.jualn.miniapp.module.comment.service.CommentService;
 import cn.jualn.miniapp.module.comment.vo.CommentVO;
 import cn.jualn.miniapp.module.comment.vo.ReplyVO;
 import cn.jualn.miniapp.module.media.service.MediaService;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import java.time.OffsetDateTime;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -54,14 +56,27 @@ public class CommentController {
                     "/problems/forbidden", "Only mentor answers and discussions are available to this Web session");
         if(command.getTargetType()==TargetType.POST && posts.isNormal(command.getTargetId())) {
             var submission = community.create(command, key);
-            return HttpResponses.noStore(new CreationResult(submission.id(), submission));
+            return HttpResponses.noStore(new CreationResult<>(submission.id(), submission));
         }
         if (command.getImageObjectKey() != null && !command.getImageObjectKey().isBlank())
             command.setImageObjectKey(media.prepareOwnedImage(TargetType.COMMENT, command.getImageObjectKey()));
-        return HttpResponses.noStore(LegacySuccess.of(commentService.createComment(command)));
+        var accepted = commentService.acceptComment(command);
+        // This write creates a pending comment. Approval, counters and notifications are handled by audit processing.
+        if (accepted.targetType() == TargetType.POST) {
+            var submission = new CommunityCommentBO.Submission(accepted.id(), accepted.targetId(), accepted.parentId(),
+                    accepted.acceptedAt(), "PRIVATE", "CHECKING", List.of("DELETE"), null);
+            return HttpResponses.noStore(new CreationResult<>(accepted.id(), submission));
+        }
+        var submission = new TargetCommentSubmission(accepted.id(), accepted.targetType(), accepted.targetId(),
+                accepted.parentId(), accepted.acceptedAt(), "PRIVATE", "CHECKING", List.of("DELETE"));
+        return HttpResponses.noStore(new CreationResult<>(accepted.id(), submission));
     }
 
-    public record CreationResult(Long commentId, CommunityCommentBO.Submission submission) { }
+    public record CreationResult<T>(Long commentId, T submission) { }
+
+    public record TargetCommentSubmission(Long id, TargetType targetType, Long targetId,
+            @JsonInclude(JsonInclude.Include.ALWAYS) Long parentId, OffsetDateTime acceptedAt,
+            String visibility, String safety, List<String> availableActions) { }
 
     /**
      * 一级评论分页

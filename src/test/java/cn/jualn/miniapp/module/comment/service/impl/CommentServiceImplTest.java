@@ -12,6 +12,7 @@ import cn.jualn.miniapp.module.comment.entity.Comment;
 import cn.jualn.miniapp.module.comment.enums.CommentStatus;
 import cn.jualn.miniapp.module.comment.mapper.CommentMapper;
 import cn.jualn.miniapp.module.comment.bo.CommentItemBO;
+import cn.jualn.miniapp.module.comment.service.CommentTargetAccess;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject;
 import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
 import cn.jualn.miniapp.module.post.service.PostPublicAccess;
@@ -23,12 +24,16 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -75,27 +80,38 @@ class CommentServiceImplTest {
         UserContext.clear();
     }
 
-    @Test
-    void createComment_shouldInsertIncreaseCountAndSendAudit() {
+    @ParameterizedTest
+    @EnumSource(value = TargetType.class, names = {"POST", "ACTIVITY", "EXAM"})
+    void acceptanceRetainsThePersistedSubjectAndReservesAudit(TargetType type) {
         UserContext.setUserId(7L);
-        CommentServiceImpl service = new CommentServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), new cn.jualn.miniapp.module.comment.service.PostQaCommentPolicy(new cn.jualn.miniapp.module.post.service.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.UnavailableMentorQualification())), commentMapper, postService, userAccounts, org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.service.CommentTargetAccess.class), auditReservationService, mediaService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.service.CanonicalCommentService.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.service.CommentCounters.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper.class));
+        var targetAccess = org.mockito.Mockito.mock(CommentTargetAccess.class);
+        CommentServiceImpl service = new CommentServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), new cn.jualn.miniapp.module.comment.service.PostQaCommentPolicy(new cn.jualn.miniapp.module.post.service.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.UnavailableMentorQualification())), commentMapper, postService, userAccounts, targetAccess, auditReservationService, mediaService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.service.CanonicalCommentService.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.service.CommentCounters.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper.class));
 
         CommentCreateBO command = new CommentCreateBO();
-        command.setTargetType(TargetType.POST);
+        command.setTargetType(type);
         command.setTargetId(100L);
         command.setContent("hello");
         doAnswer(invocation -> {
             Comment comment = invocation.getArgument(0);
+            assertEquals(type.getCode(), comment.getTargetType());
+            assertEquals(100L, comment.getTargetId());
+            assertEquals(CommentStatus.PENDING.getCode(), comment.getStatus());
             comment.setId(501L);
+            comment.setCreatedAt(LocalDateTime.parse("2026-12-11T08:00:00"));
             return 1;
         }).when(commentMapper).insert(any(Comment.class));
         when(auditReservationService.reserveAuditLogs(any())).thenReturn(
                 AuditReserveResultBO.builder().textAuditLogId(9L).build());
 
-        Long commentId = service.createComment(command);
+        var accepted = service.acceptComment(command);
 
-        assertEquals(501L, commentId);
-        verify(postService).require(100L,true);
+        assertEquals(501L, accepted.id());
+        assertEquals(type, accepted.targetType());
+        assertEquals(100L, accepted.targetId());
+        assertEquals(OffsetDateTime.parse("2026-12-11T08:00:00+08:00"), accepted.acceptedAt());
+        verify(targetAccess).requireSubject(type, 100L, true);
+        if (type == TargetType.POST) verify(postService).require(100L, true);
+        else org.mockito.Mockito.verifyNoInteractions(postService);
         verify(commentMapper).insert(any(Comment.class));
         verify(auditReservationService).reserveAuditLogs(any());
         verify(commentMapper, never()).increaseReplyCount(anyLong());

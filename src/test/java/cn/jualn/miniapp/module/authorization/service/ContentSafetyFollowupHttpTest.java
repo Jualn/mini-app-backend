@@ -45,7 +45,14 @@ class ContentSafetyFollowupHttpTest extends ContentSafetyCrossHttpTest {
    var created=call("POST",path,root,draft,Map.of());var resource=checked(201,created);long parent=resource.path(activity?"activityId":"publicEventId").asLong();assertTrue(parent>0,resource.toString());
    checked(200,call("POST",path+"/"+parent+":publish",root,null,Map.of("If-Match",created.headers().firstValue("ETag").orElseThrow())));
    for(String action:List.of("approve","reject")) {
-    long comment=data(checked(200,call("POST","/v1/comment",user,Map.of("targetType",type,"targetId",parent,"content",type+" "+action+" safety candidate"),Map.of()))).asLong();long t=task(comment);awaitState(t,"pending");
+    var accepted=checked(200,call("POST","/v1/comment",user,Map.of("targetType",type,"targetId",parent,"content",type+" "+action+" safety candidate"),Map.of()));
+    long comment=accepted.path("commentId").asLong();assertTrue(comment>0,accepted.toString());
+    var submission=accepted.path("submission");assertEquals(comment,submission.path("id").asLong());
+    assertEquals(type,submission.path("targetType").asText());assertEquals(parent,submission.path("targetId").asLong());
+    assertFalse(submission.has("postId"));assertEquals("PRIVATE",submission.path("visibility").asText());
+    assertEquals("CHECKING",submission.path("safety").asText());
+    assertEquals(parent,db.queryForObject("SELECT target_id FROM comment WHERE id=?",Long.class,comment));
+    long t=task(comment);awaitState(t,"pending");
     var d=detail(t,token);assertEquals(activity?"activity-comment":"public-event-comment",d.path("review").path("scene").asText());assertTrue(d.path("evidence").path("complete").asBoolean());expect(403,"GET","/v1/admin/reviews/"+t,activity?te:ta,null);
     var body=new HashMap<String,Object>();body.put("action",action);if(action.equals("reject"))body.put("reasonCode","other");checked(204,call("POST","/v1/admin/reviews/"+t+"/decisions",token,body,key()));
     assertEquals(action.equals("approve")?"approved":"rejected",db.queryForObject("SELECT state FROM content_safety_review WHERE task_id=?",String.class,t));

@@ -54,6 +54,17 @@ public class CommentServiceImpl implements CommentService {
 
     @Transactional(rollbackFor = Exception.class,isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public Long createComment(CommentCreateBO command) {
+        return insertPendingComment(command).getId();
+    }
+
+    @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public AcceptedComment acceptComment(CommentCreateBO command) {
+        var comment = insertPendingComment(command);
+        return new AcceptedComment(comment.getId(), TargetType.fromCode(comment.getTargetType()), comment.getTargetId(),
+                comment.getParentId(), comment.getCreatedAt().atZone(java.time.ZoneId.of("Asia/Shanghai")).toOffsetDateTime());
+    }
+
+    private Comment insertPendingComment(CommentCreateBO command) {
         if (command == null) {
             throw ContractProblemException.badRequest("请求参数不能为空");
         }
@@ -151,7 +162,7 @@ public class CommentServiceImpl implements CommentService {
         log.debug("[CommentService.createComment][完成] userId={}, commentId={}, costMs={}",
                 userId, comment.getId(), System.currentTimeMillis() - start);
 
-        return comment.getId();
+        return comment;
     }
 
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
