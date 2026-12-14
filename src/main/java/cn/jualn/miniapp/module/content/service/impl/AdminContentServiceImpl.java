@@ -120,9 +120,10 @@ public class AdminContentServiceImpl implements AdminContentService {
         List<AdminContentListBO> items = rows.stream().map(this::toListBO).toList();
         var locations=growthTargets.locations(items.stream().map(i->new cn.jualn.miniapp.module.content.bo.ManagementTarget.Reference(i.getType(),i.getId())).toList());
         for(var item:items)item.setManagementTarget(locations.get(item.getType()+":"+item.getId()));
+        if (!growth) items.forEach(item -> restrictPlatformActions(item, decision));
         if(growth)for(var item:items){
             item.setGrowthRecord(growthTargets.link(item.getType(),item.getId()));
-            var actions=new ArrayList<String>();actions.add("view");
+            var actions=new ArrayList<String>();
             for(var action:item.getAvailableActions()) {
                 String permission=java.util.Set.of("pin","unpin","feature","unfeature").contains(action)?"post:curate":"post".equals(item.getType())?"post:dispose":"comment:dispose";
                 if(growthAccess.allowed(decision,item.getGrowthRecord(),"POST_MODERATE","content:read",permission))actions.add(action);
@@ -205,7 +206,7 @@ public class AdminContentServiceImpl implements AdminContentService {
             var state=growthRecords.management(growthLink.postId(),operator,duty,duty.equals("POST_MODERATE")?"content:read":"report:read");
             detail.setAttachments(List.of());detail.setEditableEtag(state.editableEtag());if(type==AdminContentType.POST)detail.setManagementHistory(state.managementHistory());
             detail.setGrowthLifecycle(state.growthLifecycle());detail.setGrowthMedia(state.growthMedia().stream().map(f->new cn.jualn.miniapp.module.media.bo.GrowthMediaBO.File(f.mediaId(),f.kind(),f.originalName(),f.contentType(),f.sizeBytes(),f.safety(),deliveryUrls.getObject().adminVariant(f.contentUrl()),f.unboundExpiresAt())).toList());detail.setCommunityLifecycle(null);
-            var actions=new ArrayList<String>();actions.add("view");
+            var actions=new ArrayList<String>();
             String dispose=type==AdminContentType.POST?"post:dispose":"comment:dispose";
             if(!state.growthLifecycle().authorDeleted() && growthAccess.allowedAdmin(growthLink.postId(),operator,"POST_MODERATE","content:read",dispose)){
                 if(type==AdminContentType.COMMENT){if(commentService.canRestore(contentId))actions.add("restore");else if("published".equals(row.getStatus()))actions.add("take-down");}
@@ -214,7 +215,11 @@ public class AdminContentServiceImpl implements AdminContentService {
             }
             if(type==AdminContentType.POST && !state.growthLifecycle().authorDeleted() && !state.growthLifecycle().adminHidden() && growthAccess.allowedAdmin(growthLink.postId(),operator,"POST_MODERATE","content:read","post:curate"))actions.add("change-category");
             detail.setAvailableActions(actions);
+        } else if (!reportEvidence) {
+            restrictPlatformActions(detail, authorization.current(
+                    cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong()));
         }
+        if (reportEvidence) detail.setAvailableActions(List.of());
         return detail;
     }
 
@@ -328,6 +333,28 @@ public class AdminContentServiceImpl implements AdminContentService {
         item.setRawStatus(row.getRawStatus());
         if("post".equals(row.getType()) && "MENTOR_QA".equals(row.getPostType()))item.setQaSummary(mentorQuestions.getObject().summary(row.getId()));
 
+    }
+
+    // Intersect lifecycle candidates with the caller's actual target permissions.
+    // The list already has a batched target map and one authorization decision.
+    static void restrictPlatformActions(AdminContentListBO item,
+            cn.jualn.miniapp.module.authorization.model.RbacModels.Decision decision) {
+        var target = item.getManagementTarget();
+        if (target == null || target.businessTarget() == null ||
+                !"PLATFORM".equals(target.businessTarget().type()) ||
+                !decision.allows("content:read", target.namespace())) {
+            item.setAvailableActions(List.of());
+            return;
+        }
+        boolean post = "post".equals(item.getType());
+        item.setAvailableActions(item.getAvailableActions().stream().filter(action -> switch (action) {
+            case "pin", "unpin", "feature", "unfeature", "change-category" ->
+                    post && "POST".equals(target.namespace()) && decision.allows("post:curate", "POST");
+            case "take-down", "restore" -> post
+                    ? "POST".equals(target.namespace()) && decision.allows("post:dispose", "POST")
+                    : "comment".equals(item.getType()) && decision.allows("comment:dispose", target.namespace());
+            default -> false;
+        }).toList());
     }
 
     private List<String> availableActions(AdminContentListRow row) {
