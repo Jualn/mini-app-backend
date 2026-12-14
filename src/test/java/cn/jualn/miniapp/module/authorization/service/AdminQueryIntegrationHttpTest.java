@@ -62,6 +62,14 @@ class AdminQueryIntegrationHttpTest extends AuthorizationIntegrationFixture {
         var grant = duty(actor, "USER_ACCOUNT_GOVERN", new UnifiedModels.Target("PLATFORM", null, null));
         String token = qr(actor);
         String summary = AUTH + "/me/duty-summary?dutyCode=USER_ACCOUNT_GOVERN&dutyCode=LEARNING_REVIEW";
+        assertFalse(expect(200, "GET", AUTH + "/me/capabilities", token, null).has("dutyContext"));
+        var contextResponse = call("GET", AUTH + "/me/capabilities", token, null, Map.of("X-Admin-Context", "duties"));
+        checkedNoStore(200, contextResponse);
+        var context = checked(200, contextResponse).path("dutyContext");
+        var codes = JSON.convertValue(context.path("effectiveDutyCodes"), List.class);
+        assertTrue(codes.contains("USER_ACCOUNT_GOVERN"));
+        assertFalse(codes.contains("LEARNING_REVIEW"));
+        assertTrue(context.path("hasDelegationHistory").isBoolean());
         var value = expect(200, "GET", summary, token, null);
         assertEquals(Long.toString(actor), value.path("userId").asText());
         assertTrue(value.path("items").get(0).path("effective").asBoolean());

@@ -10,6 +10,24 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RbacHttpAdapterTest {
+    @Test void optInContextKeepsLegacyWireAndClampsDeadlineToEarliestGrant() throws Exception {
+        var now = LocalDateTime.of(2026, 12, 14, 9, 0);
+        var grant = new RbacModels.Grant("a", "READER", "USER", "GLOBAL",
+                java.util.List.of("user:read"), now.plusSeconds(5));
+        var decision = new RbacModels.Decision(42, RbacModels.Source.ASSIGNMENT, "v", "c",
+                now, true, java.util.List.of(grant));
+        var projection = RbacQueryService.projectCapabilities(decision);
+        assertEquals(now.plusSeconds(5), projection.refreshAfter());
+        var converter = new cn.jualn.miniapp.module.authorization.web.RbacHttpConverter();
+        var mapper = RbacJson.mapper();
+        assertFalse(mapper.readTree(mapper.writeValueAsBytes(converter.capabilities(projection))).has("dutyContext"));
+        var facts = new cn.jualn.miniapp.module.authorization.web.RbacHttpModels.DutyContext(
+                java.util.List.of("USER_ACCOUNT_GOVERN"), true);
+        var result = mapper.readTree(mapper.writeValueAsBytes(converter.capabilities(projection, facts)));
+        assertEquals("USER_ACCOUNT_GOVERN", result.at("/dutyContext/effectiveDutyCodes/0").asText());
+        assertTrue(result.at("/dutyContext/hasDelegationHistory").asBoolean());
+    }
+
     @Test void publicExpiryValidatesRawPrecisionAndNormalizesTheInstantWithoutRounding() {
         assertNull(RbacTime.expiry(null));
         for(int digits=0;digits<=6;digits++) {

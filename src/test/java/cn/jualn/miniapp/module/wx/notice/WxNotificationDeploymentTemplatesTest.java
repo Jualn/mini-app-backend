@@ -77,7 +77,8 @@ class WxNotificationDeploymentTemplatesTest {
         values.put("registrationDeadlineTime", "2026-11-21T20:00:00");
         values.put("auditResult", "已通过"); values.put("auditTime", "2026-11-21T10:10:00");
         values.put("auditReason", "PRIVATE_REVIEW_NOTE_MUST_NOT_LEAK");
-        values.put("presentation", Map.of("subjectTitle", "校园交流活动", "context", "天气原因",
+        values.put("businessTime", "2026-11-23T18:00:00");
+        values.put("presentation", Map.of("body", "学习任务", "subjectTitle", "校园交流活动", "context", "天气原因",
                 "changes", List.of(Map.of("label", "地点", "before", "一楼", "after", "二楼"))));
         values.put("target", Map.of("type", "ACTIVITY_DETAIL", "activityId", "42"));
         return values;
@@ -85,7 +86,7 @@ class WxNotificationDeploymentTemplatesTest {
 
     @AfterEach void clearUser() { UserContext.clear(); }
 
-    @Test void directoryContainsAllNineRealTemplatesAndDeduplicatesSharedBindings() throws Exception {
+    @Test void directoryContainsAllElevenRealTemplatesAndDeduplicatesSharedBindings() throws Exception {
         var properties = configuration();
         var registry = new WxNotificationTemplateRegistry(properties, accounts);
         var sender = sender(registry);
@@ -93,12 +94,12 @@ class WxNotificationDeploymentTemplatesTest {
                 new ObjectMapper(), registry);
         UserContext.setUserId(2L);
         var options = new NotificationCatalogQueries(new NotificationChannels(List.of(adapter))).options(null);
-        assertEquals(9, properties.getDefinitions().size());
-        assertEquals(9, options.items().size());
-        assertEquals(9, options.items().stream().map(item -> item.templateId()).distinct().count());
+        assertEquals(11, properties.getDefinitions().size());
+        assertEquals(11, options.items().size());
+        assertEquals(11, options.items().stream().map(item -> item.templateId()).distinct().count());
         assertTrue(options.items().stream().allMatch(item -> item.subscriptionKind().equals("ONE_TIME")));
         assertEquals(Set.of("新的评论提醒", "活动取消通知", "活动变更通知", "报名截止通知", "活动报名通知", "审核结果通知",
-                "提问回复通知", "活动开始提醒", "新的回复提醒"), options.items().stream().map(item -> item.title()).collect(java.util.stream.Collectors.toSet()));
+                "提问回复通知", "活动开始提醒", "新的回复提醒", "任务即将到期提醒", "新任务发布通知"), options.items().stream().map(item -> item.title()).collect(java.util.stream.Collectors.toSet()));
         var reviews = options.items().stream().filter(item -> item.title().equals("审核结果通知")).findFirst().orElseThrow();
         assertEquals(Set.of("AUDIT_RESULT", "LEARNING_TASK", "POINTS"), Set.copyOf(reviews.categories()));
         assertFalse(reviews.notificationTypes().contains("POST_REPORT_RESOLVED"));
@@ -129,7 +130,7 @@ class WxNotificationDeploymentTemplatesTest {
         }
         var requests = ArgumentCaptor.forClass(MiniSubscribeMessageRequest.class);
         verify(provider, times(properties.getBindings().size())).sendMiniSubscribeMessage(requests.capture());
-        assertEquals(9, requests.getAllValues().stream().map(MiniSubscribeMessageRequest::templateId).distinct().count());
+        assertEquals(11, requests.getAllValues().stream().map(MiniSubscribeMessageRequest::templateId).distinct().count());
     }
 
     @Test void formalMentorAnswerNeverUsesTheOrdinaryCommentTemplateOrFallback() throws Exception {
