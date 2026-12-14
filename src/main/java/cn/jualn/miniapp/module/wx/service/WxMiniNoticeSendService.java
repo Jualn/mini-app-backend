@@ -41,7 +41,8 @@ public class WxMiniNoticeSendService implements WxNoticeDeliveryAdapter {
 
     public boolean isTemplateConfigured(NotifyType type) {
         if (!isChannelEnabled() || type == null || properties.getMa() == null
-                || (!StringUtils.hasText(properties.getMa().getAppId()) || !StringUtils.hasText(properties.getMa().getAppSecret()))) return false;
+                || (!StringUtils.hasText(properties.getMa().getAppId()) || !StringUtils.hasText(properties.getMa().getAppSecret())))
+            return false;
         var template = templates.resolve(type.name(), CHANNEL);
         return template != null && template.enabled();
     }

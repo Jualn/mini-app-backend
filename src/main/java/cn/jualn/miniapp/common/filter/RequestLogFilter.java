@@ -7,9 +7,8 @@ import jakarta.servlet.AsyncListener;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.web.servlet.HandlerMapping;
@@ -24,6 +23,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
+@Slf4j
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
 public class RequestLogFilter extends OncePerRequestFilter {
@@ -32,7 +32,6 @@ public class RequestLogFilter extends OncePerRequestFilter {
 
     private static final int MAX_TRACE_ID_LENGTH = 64;
     private static final Pattern VALID_TRACE_ID = Pattern.compile("[A-Za-z0-9_-]+");
-    private static final Logger log = LoggerFactory.getLogger(RequestLogFilter.class);
     private static final String STATE = RequestLogFilter.class.getName() + ".state";
     private static final Set<String> METHODS = Set.of("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE");
 

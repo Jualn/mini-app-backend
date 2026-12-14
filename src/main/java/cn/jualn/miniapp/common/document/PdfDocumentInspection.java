@@ -8,6 +8,7 @@ import org.apache.pdfbox.pdfparser.PDFParser;
 import org.apache.pdfbox.pdfparser.PDFStreamParser;
 import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.checkerframework.checker.nullness.qual.NonNull;
 
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
@@ -113,7 +114,8 @@ final class PdfDocumentInspection {
                 } else if (COSName.A.equals(key) && !"StructElem".equals(dict.getNameAsString(COSName.TYPE))) {
                     // Other owners do not get an executable action slot.
                     if (dict.getDictionaryObject(key) instanceof COSDictionary candidate
-                            && (candidate.containsKey(COSName.S) || COSName.getPDFName("Action").equals(candidate.getCOSName(COSName.TYPE)))) active();
+                            && (candidate.containsKey(COSName.S) || COSName.getPDFName("Action").equals(candidate.getCOSName(COSName.TYPE))))
+                        active();
                 }
                 visit(dict.getItem(key), depth + 1);
             }
@@ -154,7 +156,8 @@ final class PdfDocumentInspection {
                 && array.getObject(1) instanceof COSName mode && DEST_MODES.contains(mode.getName())) {
             for (int i = 2; i < array.size(); i++) {
                 COSBase coordinate = array.getObject(i);
-                if (coordinate != null && !(coordinate instanceof COSNumber) && !(coordinate instanceof COSNull)) active();
+                if (coordinate != null && !(coordinate instanceof COSNumber) && !(coordinate instanceof COSNull))
+                    active();
             }
             return;
         }
@@ -296,11 +299,13 @@ final class PdfDocumentInspection {
             this.image = image;
         }
 
-        @Override public void write(int value) {
+        @Override
+        public void write(int value) {
             count(1);
         }
 
-        @Override public void write(byte[] buffer, int offset, int length) {
+        @Override
+        public void write(byte @NonNull [] buffer, int offset, int length) {
             count(length);
         }
 
@@ -310,7 +315,8 @@ final class PdfDocumentInspection {
             if (image) {
                 if (streamBytes > STREAM_LIMIT) throw reject("A PDF image exceeds the 40 MiB decoded size limit.");
                 imageBytes += length;
-                if (imageBytes > IMAGE_TOTAL_LIMIT) throw reject("PDF images exceed the 1 GiB total decoded size limit.");
+                if (imageBytes > IMAGE_TOTAL_LIMIT)
+                    throw reject("PDF images exceed the 1 GiB total decoded size limit.");
             } else {
                 ordinaryBytes += length;
                 if (ordinaryBytes > STREAM_LIMIT) throw reject("PDF content exceeds the 40 MiB decoded size limit.");

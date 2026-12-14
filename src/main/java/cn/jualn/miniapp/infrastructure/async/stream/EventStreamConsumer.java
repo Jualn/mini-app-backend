@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.infrastructure.async.stream;
 
 import cn.jualn.miniapp.common.observability.ObservabilityContext;
+import org.checkerframework.checker.nullness.qual.NonNull;
 import org.slf4j.MDC;
 import cn.jualn.miniapp.infrastructure.async.AsyncMetricNames;
 import cn.jualn.miniapp.infrastructure.async.message.DeadMessageService;
@@ -9,6 +10,7 @@ import cn.jualn.miniapp.infrastructure.async.message.MessageEnvelope;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.dao.DataAccessException;
@@ -30,12 +32,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 @Slf4j
 @Component
-public class EventStreamConsumer implements SmartLifecycle, org.springframework.beans.factory.DisposableBean {
+public class EventStreamConsumer implements SmartLifecycle, DisposableBean {
     private static final Duration BLOCK = Duration.ofSeconds(2);
     private static final Duration RECLAIM_IDLE = Duration.ofSeconds(120);
     private static final int MAX_DELIVERY_ATTEMPTS = 8;
@@ -75,8 +79,11 @@ public class EventStreamConsumer implements SmartLifecycle, org.springframework.
                 for (; submitted < 2; submitted++) {
                     String consumerName = instanceId + "-" + submitted;
                     executor.execute(() -> {
-                        try { consumeLoop(consumerName); }
-                        finally { consumerStopped(); }
+                        try {
+                            consumeLoop(consumerName);
+                        } finally {
+                            consumerStopped();
+                        }
                     });
                 }
             } catch (RuntimeException failure) {
@@ -258,9 +265,14 @@ public class EventStreamConsumer implements SmartLifecycle, org.springframework.
         callbacks.forEach(Runnable::run);
     }
 
-    @Override public void stop() { stop(() -> { }); }
+    @Override
+    public void stop() {
+        stop(() -> {
+        });
+    }
 
-    @Override public void stop(Runnable callback) {
+    @Override
+    public void stop(@NonNull Runnable callback) {
         synchronized (lifecycleMonitor) {
             running.set(false);
             lifecycleMonitor.notifyAll();
@@ -272,11 +284,12 @@ public class EventStreamConsumer implements SmartLifecycle, org.springframework.
         callback.run();
     }
 
-    @Override public void destroy() {
-        var stopped = new java.util.concurrent.CountDownLatch(1);
+    @Override
+    public void destroy() {
+        var stopped = new CountDownLatch(1);
         stop(stopped::countDown);
         try {
-            if (!stopped.await(30, java.util.concurrent.TimeUnit.SECONDS)) {
+            if (!stopped.await(30, TimeUnit.SECONDS)) {
                 log.warn("Event stream consumers did not finish within the shutdown deadline");
             }
         } catch (InterruptedException interrupted) {
@@ -285,6 +298,13 @@ public class EventStreamConsumer implements SmartLifecycle, org.springframework.
         }
     }
 
-    @Override public boolean isRunning() { return running.get(); }
-    @Override public int getPhase() { return Integer.MAX_VALUE - 100; }
+    @Override
+    public boolean isRunning() {
+        return running.get();
+    }
+
+    @Override
+    public int getPhase() {
+        return Integer.MAX_VALUE - 100;
+    }
 }

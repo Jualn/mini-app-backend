@@ -64,7 +64,8 @@ final class WordDocumentInspection {
                         || Arrays.asList(name.split("/")).contains("..")) {
                     throw reject("The DOCX package contains invalid or excessive ZIP entries.");
                 }
-                if (name.contains("/embeddings/") || name.contains("/activex/") || name.endsWith("/vbaproject.bin")) active();
+                if (name.contains("/embeddings/") || name.contains("/activex/") || name.endsWith("/vbaproject.bin"))
+                    active();
                 try (var input = zip.getInputStream(entry)) {
                     byte[] bytes = input.readNBytes(DocumentInspector.MAX_FILE_BYTES + 1);
                     budget.charge(bytes.length);
@@ -77,7 +78,8 @@ final class WordDocumentInspection {
                     if (entry.getSize() != bytes.length || entry.getCrc() != checksum.getValue()) {
                         throw reject("The DOCX package failed its ZIP integrity check.");
                     }
-                    if (name.endsWith(".svg")) throw reject("SVG document attachments are outside the passive image profile.");
+                    if (name.endsWith(".svg"))
+                        throw reject("SVG document attachments are outside the passive image profile.");
                     if (name.endsWith(".rels") || name.endsWith(".xml")) inspectXml(factory, bytes, name);
                 }
             }
@@ -140,7 +142,8 @@ final class WordDocumentInspection {
                 if (instructionDepth == depth) instructionDepth = -1;
                 if (textDepth == depth) textDepth = -1;
                 if (bodyPart && "p".equals(xml.getLocalName())
-                        && (WORD.equals(xml.getNamespaceURI()) || WORD_STRICT.equals(xml.getNamespaceURI()))) output.write("\n", 0, 1);
+                        && (WORD.equals(xml.getNamespaceURI()) || WORD_STRICT.equals(xml.getNamespaceURI())))
+                    output.write("\n", 0, 1);
                 depth--;
             }
         }
@@ -202,7 +205,8 @@ final class WordDocumentInspection {
             try (var document = new HWPFDocument(fs); var extractor = new WordExtractor(document)) {
                 String raw = document.getDocumentText();
                 budget.charge((long) raw.length() * 2);
-                if (raw.length() > DocumentInspector.MAX_TEXT) throw reject("The DOC exceeds the text inspection limit.");
+                if (raw.length() > DocumentInspector.MAX_TEXT)
+                    throw reject("The DOC exceeds the text inspection limit.");
                 readBinaryFields(raw);
                 var story = document.getOverallRange();
                 for (int i = 0; i < story.numCharacterRuns(); i++) {
@@ -234,8 +238,10 @@ final class WordDocumentInspection {
         for (var entry : directory) {
             budget.checkTime();
             String name = entry.getName().toLowerCase(Locale.ROOT);
-            if (Set.of("vba", "macros", "_vba_project_cur", "encryptedpackage", "encryptioninfo").contains(name)) active();
-            if ("objectpool".equals(name) && (!entry.isDirectoryEntry() || ((DirectoryEntry) entry).getEntryCount() > 0)) active();
+            if (Set.of("vba", "macros", "_vba_project_cur", "encryptedpackage", "encryptioninfo").contains(name))
+                active();
+            if ("objectpool".equals(name) && (!entry.isDirectoryEntry() || ((DirectoryEntry) entry).getEntryCount() > 0))
+                active();
             if (entry.isDirectoryEntry()) inspectOle((DirectoryEntry) entry, depth + 1);
         }
     }

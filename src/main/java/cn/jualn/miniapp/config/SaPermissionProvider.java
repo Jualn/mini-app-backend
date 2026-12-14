@@ -2,6 +2,8 @@ package cn.jualn.miniapp.config;
 
 import cn.dev33.satoken.stp.StpInterface;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
+import cn.jualn.miniapp.module.authorization.model.RbacModels;
+import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -14,22 +16,22 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SaPermissionProvider implements StpInterface {
 
-    private final cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization;
+    private final CurrentAuthorization authorization;
 
     @Override
     public List<String> getPermissionList(Object loginId, String loginType) {
-        var decision = loadAdmin(loginId,loginType);
-        return decision==null?List.of():authorization.candidates(decision);
+        var decision = loadAdmin(loginId, loginType);
+        return decision == null ? List.of() : authorization.candidates(decision);
     }
 
     @Override
     public List<String> getRoleList(Object loginId, String loginType) {
-        var decision=loadAdmin(loginId,loginType);
-        if(decision==null || !decision.canUseAdmin()) return List.of();
-        return decision.grants().stream().map(g->g.roleCode()).distinct().toList();
+        var decision = loadAdmin(loginId, loginType);
+        if (decision == null || !decision.canUseAdmin()) return List.of();
+        return decision.grants().stream().map(RbacModels.Grant::roleCode).distinct().toList();
     }
 
-    private cn.jualn.miniapp.module.authorization.model.RbacModels.Decision loadAdmin(Object loginId, String loginType) {
+    private RbacModels.Decision loadAdmin(Object loginId, String loginType) {
         if (!AdminStpUtil.LOGIN_TYPE.equals(loginType) || loginId == null) {
             return null;
         }

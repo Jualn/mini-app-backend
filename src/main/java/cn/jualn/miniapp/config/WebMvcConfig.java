@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.config;
 
 import cn.jualn.miniapp.common.web.AdminQuery;
+import cn.jualn.miniapp.module.auth.service.MobileWebInvitations;
 import cn.jualn.miniapp.module.home.controller.HomeController;
 import cn.jualn.miniapp.module.home.service.HomeSummaryAccess;
 import cn.jualn.miniapp.common.web.AdminQueryNoStoreFilter;
@@ -11,14 +12,18 @@ import cn.jualn.miniapp.module.authorization.web.RbacHttpAccess;
 import cn.jualn.miniapp.module.person.PersonHttpAccess;
 import cn.jualn.miniapp.module.person.controller.PersonNoStoreFilter;
 import cn.jualn.miniapp.module.points.PointsHttpAccess;
+import cn.jualn.miniapp.module.user.service.UserAccountService;
 import cn.jualn.miniapp.web.ContextInterceptor;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
 import cn.jualn.miniapp.module.admin.auth.support.AdminBrowserSession;
 import cn.jualn.miniapp.module.admin.auth.support.AdminQrLoginRoutes;
+import cn.jualn.miniapp.web.MobileWebSessionAccess;
+import cn.jualn.miniapp.web.PublicDisplay;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.NonNull;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
@@ -44,17 +49,17 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     private final ContextInterceptor contextInterceptor;
     private final AdminTokenService adminTokenService;
-    private final cn.jualn.miniapp.module.user.service.UserAccountService userService;
+    private final UserAccountService userService;
     private final HomeSummaryAccess homeSummaryAccess;
 
     @Value("${app.cors.allowed-origin-patterns:*}")
     private String[] corsAllowedOriginPatterns;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private cn.jualn.miniapp.web.PublicDisplay publicDisplay;
+    @Autowired(required = false)
+    private PublicDisplay publicDisplay;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private cn.jualn.miniapp.web.MobileWebSessionAccess mobileWebSessions;
+    @Autowired(required = false)
+    private MobileWebSessionAccess mobileWebSessions;
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
@@ -83,7 +88,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                                             StpUtil.checkLogin();
                                             userService.assertLoginAllowed(StpUtil.getLoginIdAsLong());
                                             userService.requireSessionVersion(StpUtil.getLoginIdAsLong(),
-                                                    StpUtil.getExtra(cn.jualn.miniapp.module.user.service.UserAccountService.SESSION_VERSION));
+                                                    StpUtil.getExtra(UserAccountService.SESSION_VERSION));
                                         });
                             });
 
@@ -117,14 +122,14 @@ public class WebMvcConfig implements WebMvcConfigurer {
                                 StpUtil.checkLogin();
                                 long actor = StpUtil.getLoginIdAsLong();
                                 userService.assertLoginAllowed(actor);
-                                userService.requireSessionVersion(actor, StpUtil.getExtra(cn.jualn.miniapp.module.user.service.UserAccountService.SESSION_VERSION));
+                                userService.requireSessionVersion(actor, StpUtil.getExtra(UserAccountService.SESSION_VERSION));
                             }
                             return true;
                         }
                         if (path.startsWith("/v1/auth") || path.startsWith("/v1/admin/auth/"))
                             res.setHeader("Cache-Control", "no-store");
-                        if (req.getMethod().equals("POST") && (path.equals(cn.jualn.miniapp.module.auth.service.MobileWebInvitations.ENROLL)
-                                || path.equals(cn.jualn.miniapp.module.auth.service.MobileWebInvitations.BIND))) return true;
+                        if (req.getMethod().equals("POST") && (path.equals(MobileWebInvitations.ENROLL)
+                                || path.equals(MobileWebInvitations.BIND))) return true;
                         if (req.getMethod().equals("POST") && (path.equals("/v1/auth/logout")
                                 || path.equals("/v1/admin/auth/logout")
                                 || path.equals(AdminBrowserSession.PATH))) {
@@ -169,7 +174,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                             StpUtil.checkLogin();
                             userService.assertLoginAllowed(StpUtil.getLoginIdAsLong());
                             userService.requireSessionVersion(StpUtil.getLoginIdAsLong(),
-                                    StpUtil.getExtra(cn.jualn.miniapp.module.user.service.UserAccountService.SESSION_VERSION));
+                                    StpUtil.getExtra(UserAccountService.SESSION_VERSION));
                             return true;
                         }
                         if (AdminQrLoginRoutes.web(path, req.getMethod())) return true;

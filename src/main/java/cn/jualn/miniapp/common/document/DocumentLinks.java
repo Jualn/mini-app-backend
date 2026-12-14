@@ -17,7 +17,8 @@ final class DocumentLinks {
     private static final Pattern TARGET = Pattern.compile("(?s)^(?:\"([^\"\\r\\n]+)\"|([^\\s\"\\\\]+))(?:\\s+.*)?$");
     private static final Pattern LOCAL_BOOKMARK = Pattern.compile("(?is)^\\\\l\\s+(?:\"[^\"\\r\\n]+\"|[^\\s\"\\\\]+)(?:\\s+.*)?$");
 
-    private DocumentLinks() {}
+    private DocumentLinks() {
+    }
 
     static String checked(String target) {
         if (target == null || target.isBlank() || target.length() > 4096
@@ -37,7 +38,8 @@ final class DocumentLinks {
                     case "mailto" -> {
                         if (!uri.getRawSchemeSpecificPart().isBlank()) return target;
                     }
-                    default -> { }
+                    default -> {
+                    }
                 }
             }
         } catch (IllegalArgumentException ignored) {

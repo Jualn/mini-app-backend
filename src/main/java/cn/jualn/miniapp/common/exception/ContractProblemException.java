@@ -159,15 +159,13 @@ public final class ContractProblemException extends RuntimeException {
     }
 
     public static ContractProblemException dependencyUnavailable(String type, String dependency, String detail, Throwable cause) {
-        var problem = new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE, type, detail);
-        problem.dependency = dependency;
+        var problem = dependencyUnavailable(type, dependency, detail);
         if (cause != null) problem.initCause(cause);
         return problem;
     }
 
     public static ContractProblemException dependencyUnavailable(String type, String dependency, String detail, String providerCode) {
-        var problem = new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE, type, detail);
-        problem.dependency = dependency;
+        var problem = dependencyUnavailable(type, dependency, detail);
         problem.providerCode = providerCode;
         return problem;
     }

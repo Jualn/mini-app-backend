@@ -184,6 +184,6 @@ public class CosVideoAuditClient {
     }
 
     private static ContractProblemException unavailable(Throwable cause) {
-        return ContractProblemException.dependencyUnavailable("/problems/external-service-error","cos","CI video audit response unavailable",cause);
+        return ContractProblemException.dependencyUnavailable("/problems/external-service-error", "cos", "CI video audit response unavailable", cause);
     }
 }

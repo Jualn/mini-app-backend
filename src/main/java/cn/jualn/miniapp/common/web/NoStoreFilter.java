@@ -4,8 +4,11 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+
 import java.io.IOException;
 import java.util.function.Predicate;
+
+import org.checkerframework.checker.nullness.qual.NonNull;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -25,7 +28,7 @@ public class NoStoreFilter extends OncePerRequestFilter {
     }
 
     @Override
-    protected final void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+    protected final void doFilterInternal(@NonNull HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         response.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.noStore().getHeaderValue());
         if (varyAuthorization) response.addHeader(HttpHeaders.VARY, HttpHeaders.AUTHORIZATION);

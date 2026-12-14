@@ -45,11 +45,13 @@ public class MobileWebSessionAccess {
     private final CommentTargetAccess comments;
 
     public void check(HttpServletRequest request, String path) {
-        if (request.getHeader("Authorization") == null || !path.startsWith("/v1/") && !path.startsWith("/timeline/")) return;
+        if (request.getHeader("Authorization") == null || !path.startsWith("/v1/") && !path.startsWith("/timeline/"))
+            return;
         String token = StpUtil.getTokenValue();
         if (token == null) return;
         try {
-            if (!AuthServiceImpl.MOBILE_WEB.equals(StpUtil.getStpLogic().getExtra(token, AuthServiceImpl.CHANNEL))) return;
+            if (!AuthServiceImpl.MOBILE_WEB.equals(StpUtil.getStpLogic().getExtra(token, AuthServiceImpl.CHANNEL)))
+                return;
         } catch (NotLoginException | SaJwtException failure) {
             return; // Route-specific authentication still handles other tokens.
         }
@@ -69,15 +71,18 @@ public class MobileWebSessionAccess {
         if ("POST".equals(method) && REGISTRATION.matcher(path).matches()) return;
         if (("GET".equals(method) || "PUT".equals(method) || "DELETE".equals(method)) && path.endsWith("/me")
                 && REGISTRATION.matcher(path.substring(0, path.length() - 3)).matches()) return;
-        if ("GET".equals(method) && (GROWTH_READS.contains(path) || GROWTH_ITEM.matcher(path).matches() || qaRead(request, path))) return;
+        if ("GET".equals(method) && (GROWTH_READS.contains(path) || GROWTH_ITEM.matcher(path).matches() || qaRead(request, path)))
+            return;
         if ("POST".equals(method) && (GROWTH_WRITES.contains(path) || "/v1/post".equals(path) || "/v1/comment".equals(path)
                 || "/v1/media/upload/credential".equals(path))) return;
         if ("GET".equals(method) && (POINTS_READ.matcher(path).matches() || LEARNING_READ.matcher(path).matches()
                 || "/v1/users/me/learning-tasks".equals(path))) return;
-        if ("POST".equals(method) && (POINTS_WRITE.matcher(path).matches() || LEARNING_WRITE.matcher(path).matches())) return;
+        if ("POST".equals(method) && (POINTS_WRITE.matcher(path).matches() || LEARNING_WRITE.matcher(path).matches()))
+            return;
         if (("GET".equals(method) || "HEAD".equals(method)) && MEDIA_CONTENT.matcher(path).matches()) return;
         if ("DELETE".equals(method) && ownContentDelete(path)) return;
-        if (("PATCH".equals(method) && webPost(POST_ITEM.matcher(path))) || ("POST".equals(method) && webPost(POST_EDIT.matcher(path)))) return;
+        if (("PATCH".equals(method) && webPost(POST_ITEM.matcher(path))) || ("POST".equals(method) && webPost(POST_EDIT.matcher(path))))
+            return;
         throw ContractProblemException.forbidden("Operation unavailable to this Web session");
     }
 
@@ -94,7 +99,8 @@ public class MobileWebSessionAccess {
                     && target.length == 1 && posts.isQa(asId(target[0]));
         }
         var comment = QA_COMMENT.matcher(path);
-        if (path.startsWith("/v1/users/me/post-comments/") && comment.matches()) return comments.isQaPostComment(asId(comment.group(1)));
+        if (path.startsWith("/v1/users/me/post-comments/") && comment.matches())
+            return comments.isQaPostComment(asId(comment.group(1)));
         var context = QA_CONTEXT.matcher(path);
         if (context.matches()) {
             var subject = request.getParameterValues("postId");
@@ -118,7 +124,10 @@ public class MobileWebSessionAccess {
     }
 
     private static long asId(String value) {
-        try { return Long.parseLong(value); }
-        catch (NumberFormatException invalid) { return 0; }
+        try {
+            return Long.parseLong(value);
+        } catch (NumberFormatException invalid) {
+            return 0;
+        }
     }
 }

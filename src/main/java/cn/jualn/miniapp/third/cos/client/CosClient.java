@@ -17,6 +17,7 @@ import org.springframework.stereotype.Component;
 import com.tencent.cloud.Response;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -120,7 +121,7 @@ public class CosClient {
      */
     public void downloadObject(String objectKey, Path destination, long maxBytes) {
         try (var input = cosSdkClient.getObject(bucketFor(objectKey), objectKey).getObjectContent();
-             var output = java.nio.file.Files.newOutputStream(destination)) {
+             var output = Files.newOutputStream(destination)) {
             byte[] buffer = new byte[65536];
             long total = 0;
             int count;

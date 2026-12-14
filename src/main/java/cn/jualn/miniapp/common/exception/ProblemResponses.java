@@ -23,7 +23,8 @@ import java.util.Objects;
  */
 public final class ProblemResponses {
 
-    private ProblemResponses() {}
+    private ProblemResponses() {
+    }
 
     // ── Contract / business entry points (public for module Advice) ──
 

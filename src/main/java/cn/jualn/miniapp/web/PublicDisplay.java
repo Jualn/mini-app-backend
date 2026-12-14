@@ -10,20 +10,24 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.util.regex.Pattern;
 
-/** Identifies anonymous requests admitted by the temporary display switch. */
+/**
+ * Identifies anonymous requests admitted by the temporary display switch.
+ */
 @Component
 public final class PublicDisplay {
     private static final String ATTRIBUTE = PublicDisplay.class.getName();
     private static final Pattern ROUTE = Pattern.compile(
             "/v1/(home/summary|article-categories|(articles|activities|official-contents)(/[1-9][0-9]{0,18})?|attachments/[1-9][0-9]{0,18})");
     private final boolean enabled;
+
     public PublicDisplay(@Value("${app.public-display.enabled:false}") boolean enabled) {
         this.enabled = enabled;
     }
 
     public boolean allowsAnonymous(HttpServletRequest request, String path) {
         if (!enabled || !"GET".equals(request.getMethod()) || !ROUTE.matcher(path).matches()
-                || request.getHeader("Authorization") != null || cn.dev33.satoken.stp.StpUtil.getTokenValue() != null) return false;
+                || request.getHeader("Authorization") != null || cn.dev33.satoken.stp.StpUtil.getTokenValue() != null)
+            return false;
         request.setAttribute(ATTRIBUTE, true);
         return true;
     }

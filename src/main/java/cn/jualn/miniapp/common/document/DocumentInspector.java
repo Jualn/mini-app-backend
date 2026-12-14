@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.common.document;
 
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
+import org.checkerframework.checker.nullness.qual.NonNull;
 
 import java.io.IOException;
 import java.io.Writer;
@@ -11,7 +12,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.concurrent.Semaphore;
 
-/** Passive inspection of a local, immutable document snapshot. No business permissions or network access. */
+/**
+ * Passive inspection of a local, immutable document snapshot. No business permissions or network access.
+ */
 public final class DocumentInspector {
     public static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     static final int MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -33,7 +36,9 @@ public final class DocumentInspector {
     public static final class Busy extends RuntimeException {
     }
 
-    /** Share across documents in one publication to bound total work without an unbounded wait. */
+    /**
+     * Share across documents in one publication to bound total work without an unbounded wait.
+     */
     public static final class Budget {
         private final long started = System.nanoTime();
         private long remainingDecodedBytes = 2L * 1024 * 1024 * 1024;
@@ -97,13 +102,13 @@ public final class DocumentInspector {
         }
 
         @Override
-        public void write(char[] chars, int offset, int length) {
+        public void write(char @NonNull [] chars, int offset, int length) {
             checkLength(length);
             text.append(chars, offset, length);
         }
 
         @Override
-        public void write(String value, int offset, int length) {
+        public void write(@NonNull String value, int offset, int length) {
             checkLength(length);
             text.append(value, offset, offset + length);
         }
@@ -127,7 +132,12 @@ public final class DocumentInspector {
             return new Result(text.toString().trim(), List.copyOf(links));
         }
 
-        @Override public void flush() {}
-        @Override public void close() {}
+        @Override
+        public void flush() {
+        }
+
+        @Override
+        public void close() {
+        }
     }
 }
