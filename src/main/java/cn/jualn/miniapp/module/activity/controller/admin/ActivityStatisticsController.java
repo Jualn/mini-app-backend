@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.activity.controller.admin;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.activity.service.ActivityStatisticsQueries;
 import cn.jualn.miniapp.module.activity.vo.admin.ActivityStatisticsVO;
@@ -19,6 +21,6 @@ public class ActivityStatisticsController {
         var result = queries.read(activityId, AdminStpUtil.STP_LOGIC.getLoginIdAsLong());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new ActivityStatisticsVO(
                 result.submittedCount(), result.cancelledCount(), result.registrationTotal(), result.subscriberCount(),
-                result.asOf().atZone(java.time.ZoneId.of("Asia/Shanghai")).toOffsetDateTime()));
+                result.asOf().atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime()));
     }
 }

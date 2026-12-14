@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.infrastructure.async.job;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import java.time.Duration;
 import java.time.LocalDateTime;
 
@@ -15,12 +17,12 @@ public final class JobExecutionContext {
         this.jobId = jobId;
         this.ownershipToken = ownershipToken;
         this.mapper = mapper;
-        this.budgetDeadline = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).plus(executionBudget);
+        this.budgetDeadline = LocalDateTime.now(TimeConfig.BUSINESS_ZONE).plus(executionBudget);
     }
 
     /** Renew before each bounded batch. Budget exhaustion yields to durable retry instead of looping forever. */
     public void prepareBatch() {
-        if (!LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).isBefore(budgetDeadline)) {
+        if (!LocalDateTime.now(TimeConfig.BUSINESS_ZONE).isBefore(budgetDeadline)) {
             throw new JobYieldException("job execution budget exhausted");
         }
         if (mapper.renewLease(jobId, ownershipToken, LEASE_SECONDS) != 1) {

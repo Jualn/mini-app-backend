@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.activity.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
@@ -82,7 +84,7 @@ public class ActivityDraftService {
                     ? command.getParticipantMode() : current.getParticipantMode());
         }
         var originalTimeline = timelineService.listTimelinesByTarget(TargetType.ACTIVITY, current.getId());
-        String originalStage = ActivityStagePolicy.state(0, originalTimeline, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")));
+        String originalStage = ActivityStagePolicy.state(0, originalTimeline, LocalDateTime.now(TimeConfig.BUSINESS_ZONE));
         if (current.getFormVersion() != null && command.getFormSchema() != null && !command.getFormSchema().isNull()) {
             var frozen = current.getFrozenFormFields() != null ? ActivityFormPolicy.parse(current.getFrozenFormFields())
                     : current.getFormSchema() == null ? null : ActivityFormPolicy.parse(current.getFormSchema()).path("fields");
@@ -132,7 +134,7 @@ public class ActivityDraftService {
         saveAdminChildren(command.getId(), command);
         Activity saved = activityMapper.selectForUpdate(command.getId());
         if ("ENDED".equals(originalStage) && !"ENDED".equals(ActivityStagePolicy.state(0,
-                timelineService.listTimelinesByTarget(TargetType.ACTIVITY, saved.getId()), LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")))))
+                timelineService.listTimelinesByTarget(TargetType.ACTIVITY, saved.getId()), LocalDateTime.now(TimeConfig.BUSINESS_ZONE))))
             throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict("state-conflict", "已自然结束的活动不能通过编辑主时间重开");
         if (lifecycle.publication(saved) == 1) {
             lifecycle.validateAdminSubmission(saved);

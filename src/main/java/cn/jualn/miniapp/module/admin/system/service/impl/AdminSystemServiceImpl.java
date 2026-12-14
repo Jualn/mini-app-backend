@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.admin.system.service.impl;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.infrastructure.async.AsyncMetricNames;
 import cn.jualn.miniapp.module.admin.system.bo.AdminSystemOverviewBO;
 import cn.jualn.miniapp.module.admin.system.service.AdminSystemService;
@@ -38,7 +40,7 @@ public class AdminSystemServiceImpl implements AdminSystemService {
     public AdminSystemOverviewBO getOverview() {
         authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "SYSTEM","system:read");
 
-        OffsetDateTime checkedAt = OffsetDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        OffsetDateTime checkedAt = OffsetDateTime.now(TimeConfig.BUSINESS_ZONE);
         List<AdminSystemOverviewBO.ServiceHealthBO> services = new ArrayList<>();
         services.add(healthy(
                 "admin-api",

@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.activity.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import cn.jualn.miniapp.module.notify.model.NotificationSubscriptionScene;
@@ -21,7 +23,7 @@ public class ActivitySubscriptionOptions implements NotificationSubscriptionCont
     }
     public List<NotifyType> types(NotificationSubscriptionScene scene, long id) {
         var detail = queries.getActivityResource(id); // Existing visibility and participation authority.
-        var now = LocalDateTime.now(ZoneId.of("Asia/Shanghai"));
+        var now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         if (!Integer.valueOf(1).equals(detail.getPublishStatus()) || !Integer.valueOf(0).equals(detail.getLifecycleStatus())
                 || "ENDED".equals(detail.getStageState()) || "CANCELLED".equals(detail.getStageState())) return List.of();
         var mine = registrations.getMine(id);

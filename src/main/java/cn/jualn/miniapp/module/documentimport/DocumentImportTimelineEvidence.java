@@ -18,7 +18,6 @@ import java.util.regex.Pattern;
 /** Bounded temporal evidence interpretation with explicit, traceable business policies. */
 final class DocumentImportTimelineEvidence {
     // Trusted business policy, matching TimelineSchedulePolicy and the canonical calendar zone.
-    static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     private static final Pattern DATE = Pattern.compile(
             "(?<![0-9])(?:(\\d{4})\\s*年\\s*)?(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日"
                     + "|(?<![0-9])(\\d{4})-(\\d{2})-(\\d{2})(?![0-9])");

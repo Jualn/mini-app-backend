@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.officialcontent.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.admin.operation.service.AdminOperationLogService;
@@ -29,7 +31,7 @@ public class OfficialPublicationWriter {
         if(!java.util.Set.of("DRAFT","PUBLISHED","UNPUBLISHED").contains(before) || !publish && "DRAFT".equals(before))
             throw ContractProblemException.conflict("official-content-state-conflict","Cannot unpublish a draft");
         if(desired.equals(before)) return value;
-        var now=java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).withNano(0);
+        var now=java.time.LocalDateTime.now(TimeConfig.BUSINESS_ZONE).withNano(0);
         value.setPublishStatus(desired);value.setRevision(Math.addExact(value.getRevision(),1L));
         value.setUpdatedBy(actor);value.setUpdatedAt(now);
         if(publish && value.getPublishedAt()==null) value.setPublishedAt(now);

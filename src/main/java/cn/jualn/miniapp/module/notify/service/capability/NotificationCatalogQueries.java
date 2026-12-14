@@ -1,4 +1,6 @@
 package cn.jualn.miniapp.module.notify.service.capability;
+
+import cn.jualn.miniapp.config.TimeConfig;
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -71,6 +73,6 @@ public class NotificationCatalogQueries {
         }
         return new NotificationCatalogBO.Status(now(),channels.configurationRevision(),List.copyOf(items));
     }
-    public static OffsetDateTime now(){return OffsetDateTime.now(ZoneId.of("Asia/Shanghai"));}
+    public static OffsetDateTime now(){return OffsetDateTime.now(TimeConfig.BUSINESS_ZONE);}
     public static ContractProblemException unavailable(){return new ContractProblemException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"/problems/service-unavailable","通知依赖暂不可用");}
 }

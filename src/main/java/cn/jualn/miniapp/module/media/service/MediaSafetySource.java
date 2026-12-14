@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.media.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper;
 import cn.jualn.miniapp.third.cos.client.CosClient;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +20,7 @@ public class MediaSafetySource {
         var file=records.selectById(id);
         if(file==null || !MediaObjectKeys.isCommunityRetained(file.getObjectKey()) || !"VERIFIED".equals(file.getDeclaredKind())
                 || file.getCleanupStartedAt()!=null || (file.getStatus()!=0 && file.getStatus()!=1)
-                || file.getStatus()==0 && !file.getCleanupAfter().isAfter(java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))))throw MediaContentService.missing();
+                || file.getStatus()==0 && !file.getCleanupAfter().isAfter(java.time.LocalDateTime.now(TimeConfig.BUSINESS_ZONE)))throw MediaContentService.missing();
         return cos.providerReadUrl(file.getObjectKey());
     }
 }

@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.publicevent.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import cn.jualn.miniapp.module.notify.model.NotificationSubscriptionScene;
 import cn.jualn.miniapp.module.notify.service.NotificationSubscriptionContext;
@@ -19,7 +21,7 @@ public class PublicEventSubscriptionOptions implements NotificationSubscriptionC
         if (Boolean.TRUE.equals(detail.getSubscribed())) return List.of();
         var subject = new PublicEvent(); subject.setPublishStatus(detail.getPublishStatus());
         subject.setLifecycleStatus(detail.getLifecycleStatus()); subject.setTitle(detail.getTitle());
-        var now = LocalDateTime.now(ZoneId.of("Asia/Shanghai"));
+        var now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         return new PublicEventReminderPolicy().evaluate(subject,detail.getTimelineItems(),now).stream()
                 .filter(rule -> rule.notificationType() == NotifyType.PUBLIC_EVENT_REGISTRATION_DEADLINE_REMINDER
                         && rule.subjectStartsAt() != null && rule.subjectStartsAt().isAfter(now))

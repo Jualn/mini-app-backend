@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.post.service.impl;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.user.service.UserAccountService;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
@@ -70,7 +72,7 @@ public class PostServiceImpl implements PostService {
             { throw cn.jualn.miniapp.module.post.PostProblems.invalid("attachmentItems","INVALID_VALUE","Unsupported Post attachments"); }
         var topicIds = command.getTopicIds() == null ? List.<Long>of() : command.getTopicIds();
         organization.validateReferences(command.getPostType().name(), command.getCategoryId(), topicIds);
-        var acceptedAt=LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        var acceptedAt=LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         boolean manual = cn.jualn.miniapp.common.web.MobileWebRequest.active();
         Post post = Post.builder()
                 .postType(command.getPostType().name()).categoryId(command.getCategoryId()).revision(0L).auditRevision(0L)
@@ -85,7 +87,7 @@ public class PostServiceImpl implements PostService {
                 .status(manual ? PostStatus.AUDITING.getCode() : PostStatus.PUBLISHED.getCode())
                 // 默认先置为 PENDING，后面根据是否真的有审核任务修正
                 .auditStatus(AuditStatus.PENDING.getCode())
-                .publishedAt(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")))
+                .publishedAt(LocalDateTime.now(TimeConfig.BUSINESS_ZONE))
                 .build();
 
         postMapper.insert(post);
@@ -155,7 +157,7 @@ public class PostServiceImpl implements PostService {
         postMapper.update(
                 new LambdaUpdateWrapper<Post>()
                         .set(Post::getStatus, PostStatus.DELETED.getCode())
-                        .set(Post::getDeletedAt, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")))
+                        .set(Post::getDeletedAt, LocalDateTime.now(TimeConfig.BUSINESS_ZONE))
                         .eq(Post::getId, postId)
         );
         safetyReviews.getObject().invalidateTarget(1,postId,"target-deleted");

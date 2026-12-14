@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.report.service.impl;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -189,7 +191,7 @@ public class AdminReportCaseServiceImpl implements AdminReportCaseService {
             }
         }
 
-        LocalDateTime handledAt = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        LocalDateTime handledAt = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         int updated = reportMapper.resolvePendingCase(
                 targetTypeCode,
                 command.getTargetId(),
@@ -240,7 +242,7 @@ public class AdminReportCaseServiceImpl implements AdminReportCaseService {
         item.setFirstReportedAt(row.getFirstReportedAt());
         item.setLastReportedAt(row.getLastReportedAt());
         item.setWaitingMinutes("pending".equals(row.getStatus())
-                ? Math.max(0, Duration.between(row.getFirstReportedAt(), LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))).toMinutes())
+                ? Math.max(0, Duration.between(row.getFirstReportedAt(), LocalDateTime.now(TimeConfig.BUSINESS_ZONE)).toMinutes())
                 : 0L);
         item.setPreviousAuditLabel(previousAuditLabel(row));
         return item;

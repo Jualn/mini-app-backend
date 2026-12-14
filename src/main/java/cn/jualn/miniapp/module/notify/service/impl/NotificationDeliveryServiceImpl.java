@@ -1,4 +1,6 @@
 package cn.jualn.miniapp.module.notify.service.impl;
+
+import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationInboxService;
 
 import cn.jualn.miniapp.module.notify.channel.DeliverySkippedException;
@@ -67,7 +69,7 @@ public class NotificationDeliveryServiceImpl implements NotificationDeliveryServ
                     .channel(NotificationChannel.IN_APP.name())
                     .status("DELIVERED")
                     .attemptCount(0)
-                    .deliveredAt(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")))
+                    .deliveredAt(LocalDateTime.now(TimeConfig.BUSINESS_ZONE))
                     .build());
             visible = true;
         }
@@ -120,7 +122,7 @@ public class NotificationDeliveryServiceImpl implements NotificationDeliveryServ
         jobService.create(new JobDefinition(
                 "notification.wechat-deliver", 2, ObservabilityContext.ensureOperationId(),
                 "delivery:" + delivery.getId(), "notification-delivery", String.valueOf(delivery.getId()),
-                new NotificationDeliveryJobPayload(delivery.getId()), LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")), 4));
+                new NotificationDeliveryJobPayload(delivery.getId()), LocalDateTime.now(TimeConfig.BUSINESS_ZONE), 4));
     }
 
     @Override
@@ -217,10 +219,10 @@ public class NotificationDeliveryServiceImpl implements NotificationDeliveryServ
                         || !adapter.isFrozenAvailable(templateSnapshot, notifyType)
                         || !activityEligibility.isEligible(notification, frozen)) throw new EligibilityLostException();
                 boolean claimed = context == null
-                        ? deliveryMapper.startProviderAttempt(deliveryId, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))) == 1
+                        ? deliveryMapper.startProviderAttempt(deliveryId, LocalDateTime.now(TimeConfig.BUSINESS_ZONE)) == 1
                         : Boolean.TRUE.equals(transactionTemplate.execute(status -> {
                             context.requireOwnership();
-                            return deliveryMapper.startProviderAttempt(deliveryId, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))) == 1;
+                            return deliveryMapper.startProviderAttempt(deliveryId, LocalDateTime.now(TimeConfig.BUSINESS_ZONE)) == 1;
                         }));
                 if (!claimed) throw new AttemptNotClaimedException();
                 attempted.set(true);
@@ -231,7 +233,7 @@ public class NotificationDeliveryServiceImpl implements NotificationDeliveryServ
             final NotificationSendResult outcome = result;
             switch (outcome.outcome()) {
                 case ACCEPTED -> finishWithOwnership(context, "DELIVERED", () -> deliveryMapper.markDelivered(
-                        deliveryId, outcome.messageId(), LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))));
+                        deliveryId, outcome.messageId(), LocalDateTime.now(TimeConfig.BUSINESS_ZONE)));
                 case UNKNOWN -> finishWithOwnership(context, "UNKNOWN", () -> deliveryMapper.markTerminal(
                         deliveryId, "UNKNOWN", "remote", null, "Provider outcome is unknown"));
                 case REJECTED_PERMANENT -> finishWithOwnership(context, "FAILED", () -> deliveryMapper.markTerminal(

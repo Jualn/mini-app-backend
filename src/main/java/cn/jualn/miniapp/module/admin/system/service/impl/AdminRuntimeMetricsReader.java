@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.admin.system.service.impl;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.infrastructure.async.AsyncMetricNames;
 import cn.jualn.miniapp.module.admin.system.bo.AdminSystemOverviewBO;
 import io.micrometer.core.instrument.Counter;
@@ -33,7 +35,7 @@ class AdminRuntimeMetricsReader {
     AdminSystemOverviewBO.RuntimeMetricsBO snapshot() {
         long startedAtMillis = ManagementFactory.getRuntimeMXBean().getStartTime();
         OffsetDateTime startedAt = OffsetDateTime.ofInstant(
-                Instant.ofEpochMilli(startedAtMillis), ZoneId.of("Asia/Shanghai"));
+                Instant.ofEpochMilli(startedAtMillis), TimeConfig.BUSINESS_ZONE);
         long uptimeSeconds = Math.max(0L, (System.currentTimeMillis() - startedAtMillis) / 1000L);
         return AdminSystemOverviewBO.RuntimeMetricsBO.builder()
                 .scope("CURRENT_PROCESS")

@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.officialcontent.converter;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.officialcontent.bo.*;
 import cn.jualn.miniapp.module.officialcontent.dto.admin.OfficialContentSaveRequest;
 import cn.jualn.miniapp.module.officialcontent.vo.*;
@@ -22,7 +24,7 @@ public class OfficialContentConverter {
     public OfficialContentVO toVO(OfficialContentBO value, boolean detail) {
         return OfficialContentVO.builder().id(value.id().toString()).title(value.title()).summary(value.summary())
                 .publisher(value.publisher()).category(value.category()).publishStatus(value.publishStatus())
-                .publishedAt(value.publishedAt() == null ? null : value.publishedAt().atZone(ZoneId.of("Asia/Shanghai")).toOffsetDateTime().toString())
+                .publishedAt(value.publishedAt() == null ? null : value.publishedAt().atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime().toString())
                 .body(detail ? value.body() : null).images(detail ? value.images().stream().map(v -> media(v, "IMAGE")).toList() : null)
                 .video(detail && value.video() != null ? media(value.video(), "VIDEO") : null).build();
     }

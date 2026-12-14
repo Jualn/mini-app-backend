@@ -1,4 +1,6 @@
 package cn.jualn.miniapp.module.article.converter;
+
+import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.module.article.bo.*;
 import cn.jualn.miniapp.module.article.vo.ArticleRepresentations.*;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
@@ -29,7 +31,7 @@ public class ArticleConverter {
   cn.jualn.miniapp.module.article.service.ArticleBodyCodec.invalidQuery("#/deleted","Boolean true or false required");return false;
  }
  public static String id(Long id) { return id==null?null:id.toString(); }
- public static String time(LocalDateTime time) { return time==null?null:time.atOffset(ZoneOffset.ofHours(8)).format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME); }
+ public static String time(LocalDateTime time) { return PlatformTime.formatBusinessIso(time); }
  public Category category(ArticleCategoryBO c) { return new Category(id(c.id()),id(c.parentId()),c.name(),c.displayOrder(),c.enabled(),time(c.createdAt()),time(c.updatedAt()),c.sceneCodes()); }
  public Publisher publisher(ArticlePublisherBO p) { return new Publisher(id(p.id()),p.displayName(),time(p.updatedAt()),operator(p.updatedBy())); }
  public Operator operator(Long id) { return new Operator("ADMIN",id(id)); }

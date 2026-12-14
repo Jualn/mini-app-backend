@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.notify.reminder;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.observability.ObservabilityContext;
 import cn.jualn.miniapp.infrastructure.async.job.JobDefinition;
 import cn.jualn.miniapp.infrastructure.async.job.JobService;
@@ -25,7 +27,7 @@ public class ReminderReconcileService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void reconcile(int sourceType, long sourceId, long generation,
                           List<ReminderSpec> expected, LocalDateTime now) {
-        LocalDateTime evaluatedAt = now == null ? LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")) : now;
+        LocalDateTime evaluatedAt = now == null ? LocalDateTime.now(TimeConfig.BUSINESS_ZONE) : now;
         List<ReminderSpec> validRules = expected == null ? List.of() : expected.stream()
                 .filter(spec -> spec != null && spec.sendAt() != null)
                 .toList();

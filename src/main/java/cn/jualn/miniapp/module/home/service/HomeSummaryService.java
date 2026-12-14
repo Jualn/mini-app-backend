@@ -22,7 +22,6 @@ import java.util.function.Supplier;
 public class HomeSummaryService {
     private static final long REQUEST_BUDGET = Duration.ofSeconds(2).toNanos();
     private static final long MODULE_BUDGET = Duration.ofMillis(1500).toNanos();
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
 
     private final HomeSummaryQueries queries;
     private final ContextCopyDecorator context = new ContextCopyDecorator();

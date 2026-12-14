@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.officialcontent.service.impl;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
@@ -214,7 +216,7 @@ public class OfficialContentServiceImpl implements OfficialContentService {
     }
 
     private static LocalDateTime now() {
-        return LocalDateTime.now(ZoneId.of("Asia/Shanghai"));
+        return LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
     }
 
     private static void invalid(String pointer, String code, String detail) {

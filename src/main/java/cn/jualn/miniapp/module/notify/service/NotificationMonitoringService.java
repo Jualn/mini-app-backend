@@ -1,4 +1,6 @@
 package cn.jualn.miniapp.module.notify.service;
+
+import cn.jualn.miniapp.config.TimeConfig;
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -37,8 +39,8 @@ public class NotificationMonitoringService {
             if(from==null||until==null||!from.isBefore(until)||Duration.between(from.toInstant(),until.toInstant()).compareTo(Duration.ofDays(31))>0)
                 throw ContractProblemException.validation(new ContractProblemException.Violation("query","from","RANGE","时间范围必须大于零且不超过31天"));
             if(from.toInstant().isBefore(Instant.now().minus(Duration.ofDays(90))))throw NotificationCatalogQueries.unavailable();
-            var start=LocalDateTime.ofInstant(from.toInstant(),ZoneId.of("Asia/Shanghai"));
-            var end=LocalDateTime.ofInstant(until.toInstant(),ZoneId.of("Asia/Shanghai"));
+            var start=LocalDateTime.ofInstant(from.toInstant(),TimeConfig.BUSINESS_ZONE);
+            var end=LocalDateTime.ofInstant(until.toInstant(),TimeConfig.BUSINESS_ZONE);
             String selected=channel==null?null:channel.name();
             if(mapper.unknown(start,end,selected)>0)throw NotificationCatalogQueries.unavailable();
             var totals=new LinkedHashMap<java.util.List<String>,Long>();

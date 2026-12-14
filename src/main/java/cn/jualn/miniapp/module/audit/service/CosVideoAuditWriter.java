@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.audit.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.observability.ObservabilityContext;
 import cn.jualn.miniapp.infrastructure.async.job.*;
 import cn.jualn.miniapp.module.audit.async.CosVideoAuditPayload;
@@ -77,5 +79,5 @@ public class CosVideoAuditWriter {
     }
     public static String dataId(MediaVideoAudit row) { return "article-video-audit:"+row.getId(); }
     private void save(MediaVideoAudit row) { row.setUpdatedAt(now()); if(rows.updateById(row)!=1) throw new IllegalStateException("Video audit fact update failed"); }
-    private static LocalDateTime now() { return LocalDateTime.now(ZoneId.of("Asia/Shanghai")); }
+    private static LocalDateTime now() { return LocalDateTime.now(TimeConfig.BUSINESS_ZONE); }
 }

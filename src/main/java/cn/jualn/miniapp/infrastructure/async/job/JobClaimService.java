@@ -1,11 +1,14 @@
 package cn.jualn.miniapp.infrastructure.async.job;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,7 +20,7 @@ public class JobClaimService {
 
     @Transactional
     public List<AsyncJob> claimDue(String owner, int limit) {
-        LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         List<AsyncJob> selected = mapper.selectDueForUpdate(now, limit);
         List<AsyncJob> claimed = new ArrayList<>(selected.size());
         for (AsyncJob job : selected) {
@@ -34,7 +37,7 @@ public class JobClaimService {
 
     @Transactional
     public int recoverExpired(int limit, RetrySchedule retrySchedule) {
-        LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         int recovered = 0;
         for (AsyncJob job : mapper.selectExpiredForUpdate(now, limit)) {
             boolean dead = job.getAttempt() >= job.getMaxAttempts();

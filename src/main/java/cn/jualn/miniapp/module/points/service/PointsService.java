@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.points.service;
 
+import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.media.bo.PointMaterialBO;
@@ -41,7 +42,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -113,7 +113,7 @@ public class PointsService {
 
     public PointsService(PointsMapper db,
                          PointsDependencies dependencies,
-                         @Qualifier("applicationClock") Clock clock,
+                         Clock clock,
                          PointsPrivateMaterials materials,
                          PlatformTransactionManager manager) {
         this.db = db;
@@ -702,7 +702,7 @@ public class PointsService {
     }
 
     private LocalDateTime now() {
-        return LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
+        return PlatformTime.utcNow(clock).truncatedTo(ChronoUnit.MICROS);
     }
 
     public static void validateKey(String key) {

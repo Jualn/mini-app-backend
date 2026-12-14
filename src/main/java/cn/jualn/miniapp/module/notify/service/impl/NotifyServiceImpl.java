@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.notify.service.impl;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
@@ -71,7 +73,7 @@ public class NotifyServiceImpl implements NotifyService {
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void catchUpReminder(cn.jualn.miniapp.module.notify.async.ReminderCatchUpPayload payload, JobExecutionContext context) {
         var rule = payload.rule();
-        var now = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        var now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         if (rule == null || rule.sendAt().isAfter(now) || rule.subjectStartsAt() == null || !rule.subjectStartsAt().isAfter(now)) return;
         var intent = new cn.jualn.miniapp.module.notify.reminder.ReminderExecution(payload.activityId(), null,
                 rule.timelineId(), rule.notificationType().getCode(), rule.ruleKey(), rule.subjectStartsAt(), rule.sendAt());
@@ -174,7 +176,7 @@ public class NotifyServiceImpl implements NotifyService {
         if ((type != TargetType.ACTIVITY && type != TargetType.EXAM) || id == null)
             throw ContractProblemException.conflict("conflict", "提醒来源不合法");
         int sourceType = type == TargetType.ACTIVITY ? 1 : 2;
-        reminderReconcileService.reconcile(sourceType, id, 0L, List.of(), LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")));
+        reminderReconcileService.reconcile(sourceType, id, 0L, List.of(), LocalDateTime.now(TimeConfig.BUSINESS_ZONE));
         // A non-null legacy sendAt is intentionally ignored. Canonical owners evaluate their
         // subject-specific Timeline policy and call reconcileReminders with a real generation.
     }
@@ -212,7 +214,7 @@ public class NotifyServiceImpl implements NotifyService {
                 "activity:" + activityId + ":event:" + eventKey,
                 "activity", String.valueOf(activityId),
                 new ActivityBusinessNotificationJobPayload(activityId, eventKey, title, content),
-                LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")), 6));
+                LocalDateTime.now(TimeConfig.BUSINESS_ZONE), 6));
     }
 
     @Override
@@ -237,7 +239,7 @@ public class NotifyServiceImpl implements NotifyService {
                 recipientScope, title, content, snapshot, cn.jualn.miniapp.module.notify.service.NotificationObservation.now());
         jobService.create(new JobDefinition("business-notification.fanout", 1,
                 ObservabilityContext.ensureOperationId(), eventIdentity, targetType.name(),
-                String.valueOf(targetId), payload, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")), 6));
+                String.valueOf(targetId), payload, LocalDateTime.now(TimeConfig.BUSINESS_ZONE), 6));
     }
 
     @Override
@@ -341,7 +343,7 @@ public class NotifyServiceImpl implements NotifyService {
                 var owner = reminderSubjectStatuses.stream().filter(status -> status.sourceType() == batchPlan.getSourceType()).findFirst();
                 if (!Integer.valueOf(3).equals(batchPlan.getSourceType())
                         && (owner.isEmpty() || !owner.get().lockCurrentAndEligible(intent,
-                            LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))))) return false;
+                            LocalDateTime.now(TimeConfig.BUSINESS_ZONE)))) return false;
                 if (context != null) context.requireOwnership();
                 NotifyPlan currentPlan = notifyPlanMapper.selectById(planId);
                 if (currentPlan == null || !Integer.valueOf(3).equals(currentPlan.getStatus())
@@ -435,8 +437,7 @@ public class NotifyServiceImpl implements NotifyService {
         if (Integer.valueOf(1).equals(plan.getSourceType()) && Integer.valueOf(8).equals(plan.getNotifyType())
                 && plan.getSubjectStartsAt() != null && plan.getSubjectStartsAt().getNano() == 0)
             eligible = users.stream().filter(user -> notificationMapper.selectHistoricalStartOccurrence(user, TargetType.ACTIVITY.getCode(),
-                    plan.getSourceId(), plan.getSubjectStartsAt().format(
-                        java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))) == null).toList();
+                    plan.getSourceId(), cn.jualn.miniapp.common.time.PlatformTime.formatLegacy(plan.getSubjectStartsAt())) == null).toList();
         return source(plan.getSourceType()).reminders(eligible,
                 cn.jualn.miniapp.module.notify.service.ReminderPlanSnapshot.of(plan));
     }
@@ -532,7 +533,7 @@ public class NotifyServiceImpl implements NotifyService {
                 .filter(status -> status.sourceType() == plan.getSourceType())
                 .findFirst()
                 .map(status -> status.isCurrentAndEligible(reminderIntent(plan),
-                        LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))))
+                        LocalDateTime.now(TimeConfig.BUSINESS_ZONE)))
                 .orElse(false);
     }
 

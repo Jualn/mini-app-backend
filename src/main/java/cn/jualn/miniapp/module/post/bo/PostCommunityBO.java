@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.post.bo;
 
+import cn.jualn.miniapp.common.time.PlatformTime;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -24,6 +25,6 @@ public final class PostCommunityBO {
             OffsetDateTime favoritedAt, OffsetDateTime lastViewedAt, OffsetDateTime expiresAt) { }
     public record Management(Long id, Long operatorId, String action, String reason, Long revision,
             @com.fasterxml.jackson.annotation.JsonIgnore java.time.LocalDateTime createdAt) {
-        @com.fasterxml.jackson.annotation.JsonProperty("occurredAt") public OffsetDateTime occurredAt() { return createdAt.atOffset(java.time.ZoneOffset.ofHours(8)); }
+        @com.fasterxml.jackson.annotation.JsonProperty("occurredAt") public OffsetDateTime occurredAt() { return PlatformTime.toApi(createdAt); }
     }
 }

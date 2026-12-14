@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.notify.service.impl;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.pagination.AdminIdCursorCodec;
 import cn.jualn.miniapp.module.notify.bo.AdminNotificationPlanItemBO;
@@ -100,7 +102,7 @@ public class AdminNotificationPlanServiceImpl implements AdminNotificationPlanSe
 
 
     private AdminNotificationPlanSummaryBO loadSummary() {
-        LocalDateTime todayStart = LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")).atStartOfDay();
+        LocalDateTime todayStart = LocalDate.now(TimeConfig.BUSINESS_ZONE).atStartOfDay();
         LocalDateTime tomorrowStart = todayStart.plusDays(1);
         return summary(todayStart, tomorrowStart);
     }

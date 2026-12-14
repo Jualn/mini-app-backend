@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.audit.converter;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.audit.bo.*;
 import cn.jualn.miniapp.module.audit.dto.admin.AdminReviewDecisionRequest;
 import cn.jualn.miniapp.module.audit.dto.admin.AdminReviewPageQuery;
@@ -143,7 +145,7 @@ public class AdminReviewConverter {
         if (submittedAt == null || !"pending".equals(status)) {
             return 0L;
         }
-        return Math.max(0L, Duration.between(submittedAt, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))).toMinutes());
+        return Math.max(0L, Duration.between(submittedAt, LocalDateTime.now(TimeConfig.BUSINESS_ZONE)).toMinutes());
     }
 
     private String stringValue(Long value) {

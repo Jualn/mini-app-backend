@@ -13,7 +13,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class PersonalRegistrationConverter {
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     private static final java.util.regex.Pattern ETAG = java.util.regex.Pattern.compile(
             "\"activity-registration-([1-9][0-9]*)-v([1-9][0-9]*)\"");
 

@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.infrastructure.async.outbox;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.observability.ObservabilityContext;
 import cn.jualn.miniapp.infrastructure.async.AsyncMetricNames;
 import cn.jualn.miniapp.infrastructure.async.job.RetrySchedule;
@@ -45,14 +47,14 @@ public class OutboxPublisher {
             String topic = handlers.metricTopic(event.getTopic(), event.getSchemaVersion());
             try {
                 transport.publish(event);
-                if (mapper.markPublished(event.getId(), owner, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))) == 1) {
+                if (mapper.markPublished(event.getId(), owner, LocalDateTime.now(TimeConfig.BUSINESS_ZONE)) == 1) {
                     meters.counter(AsyncMetricNames.OUTBOX_PUBLISH, "topic", topic, "result", "success").increment();
                 } else {
                     meters.counter(AsyncMetricNames.OUTBOX_PUBLISH, "topic", topic, "result", "stale_owner").increment();
                     log.warn("result=failure errorCategory=conflict reason=stale_outbox_owner topic={}", topic);
                 }
             } catch (IllegalArgumentException permanent) {
-                int updated = mapper.markDead(event.getId(), owner, "validation", sanitize(permanent), LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")));
+                int updated = mapper.markDead(event.getId(), owner, "validation", sanitize(permanent), LocalDateTime.now(TimeConfig.BUSINESS_ZONE));
                 meters.counter(AsyncMetricNames.OUTBOX_PUBLISH, "topic", topic, "result", "failure").increment();
                 if (updated == 1) {
                     meters.counter(AsyncMetricNames.OUTBOX_DEAD, "topic", topic,
@@ -64,7 +66,7 @@ public class OutboxPublisher {
                 }
             } catch (RuntimeException retryableOrUnknown) {
                 if (event.getAttempt() >= MAX_ATTEMPTS) {
-                    if (mapper.markDead(event.getId(), owner, "redis", sanitize(retryableOrUnknown), LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))) == 1) {
+                    if (mapper.markDead(event.getId(), owner, "redis", sanitize(retryableOrUnknown), LocalDateTime.now(TimeConfig.BUSINESS_ZONE)) == 1) {
                         meters.counter(AsyncMetricNames.OUTBOX_DEAD, "topic", topic,
                                 "error.category", "redis").increment();
                         log.error("result=dead errorCategory=redis topic={} exceptionType={}",
@@ -73,7 +75,7 @@ public class OutboxPublisher {
                         log.warn("result=failure errorCategory=conflict reason=stale_outbox_owner topic={}", topic);
                     }
                 } else {
-                    if (mapper.markRetry(event.getId(), owner, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).plus(retries.delay(event.getAttempt())),
+                    if (mapper.markRetry(event.getId(), owner, LocalDateTime.now(TimeConfig.BUSINESS_ZONE).plus(retries.delay(event.getAttempt())),
                             "redis", sanitize(retryableOrUnknown)) == 1) {
                         meters.counter(AsyncMetricNames.OUTBOX_RETRY, "topic", topic,
                                 "error.category", "redis").increment();

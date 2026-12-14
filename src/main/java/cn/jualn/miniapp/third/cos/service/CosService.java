@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.third.cos.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.third.cos.client.CosClient;
 import cn.jualn.miniapp.third.cos.config.CosProperties;
@@ -76,7 +78,7 @@ public class CosService {
             String token = cred.path("sessionToken").asText(null);
 
             long expiredTime = root.path("expiredTime").asLong(0L);
-            LocalDateTime expireAt = LocalDateTime.ofInstant(java.time.Instant.ofEpochSecond(expiredTime), ZoneId.of("Asia/Shanghai"));
+            LocalDateTime expireAt = LocalDateTime.ofInstant(java.time.Instant.ofEpochSecond(expiredTime), TimeConfig.BUSINESS_ZONE);
 
             builder.tmpSecretId(tmpSecretId)
                     .tmpSecretKey(tmpSecretKey)

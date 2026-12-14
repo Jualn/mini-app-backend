@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.activity.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.activity.mapper.AdminActivityListRow;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
@@ -43,7 +45,7 @@ public class ActivityAdminQueries {
                 keywordId,
                 (page - 1) * pageSize,
                 pageSize);
-        var now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        var now = java.time.LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         var timelines = timelineService.listTimelinesByTargets(TargetType.ACTIVITY, rows.stream().map(AdminActivityListRow::getId).toList());
         List<AdminActivityListBO> items = rows.stream().map(row -> {
             var item = toAdminListBO(row);

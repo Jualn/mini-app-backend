@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.media.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.enums.*;
 import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.common.exception.*;
@@ -126,7 +128,7 @@ public class AttachmentRegistrationService {
   try {return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(List.of(kind,name,url))));}
   catch(java.io.IOException | java.security.NoSuchAlgorithmException e) {throw new IllegalStateException(e);}
  }
- static LocalDateTime now() {return LocalDateTime.now(ZoneId.of("Asia/Shanghai")).truncatedTo(java.time.temporal.ChronoUnit.MICROS);}
+ static LocalDateTime now() {return LocalDateTime.now(TimeConfig.BUSINESS_ZONE).truncatedTo(java.time.temporal.ChronoUnit.MICROS);}
  static ContractProblemException gone(String code) {return new ContractProblemException(HttpStatus.GONE,"/problems/"+code,"Attachment registration is no longer available");}
  static ContractProblemException unavailable(Throwable cause) {
   String category=cause instanceof org.springframework.dao.DataAccessException || cause instanceof org.springframework.transaction.TransactionException?"database":cause instanceof ContractProblemException?"remote":"internal";

@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.notify.converter;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.notify.bo.*;
 import cn.jualn.miniapp.module.notify.dto.request.*;
@@ -47,7 +49,7 @@ public class NotificationPersonalConverter {
                 "EXAM".equals(value.target().type())?"PUBLIC_EVENT":value.target().type(),value.target().resourceId().toString());
         return new CanonicalNotificationPageVO.Item(value.notificationId().toString(),
                 type==null?"UNKNOWN_"+value.type():type.legacyRepresentation().name(),value.category(),value.title(),value.content(),target,value.isRead(),
-                value.createdAt().atZone(ZoneId.of("Asia/Shanghai")).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME));
+                value.createdAt().atZone(TimeConfig.BUSINESS_ZONE).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME));
     }
     private void unknown(java.util.Map<String,Object> fields,String prefix) {
         if(!fields.isEmpty())throw invalid(prefix+"/"+fields.keySet().iterator().next(),"UNKNOWN_PROPERTY","不支持的字段");

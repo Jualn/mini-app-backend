@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.article.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.web.StrongEtag;
@@ -285,7 +287,7 @@ public class ArticleWriter {
     }
 
     public static LocalDateTime now() {
-        return LocalDateTime.now(ZoneId.of("Asia/Shanghai")).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        return LocalDateTime.now(TimeConfig.BUSINESS_ZONE).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
     }
 
     public static <T> T require(T value) {

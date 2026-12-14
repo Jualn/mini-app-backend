@@ -16,7 +16,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class AdminActivityRegistrationResourceConverter {
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
 
     public record CandidatePage(List<Candidate> items, int page, int pageSize, long totalItems) { }
     public record Candidate(String activityId, String title, String publishStatus, String lifecycleStatus) { }

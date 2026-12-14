@@ -1,5 +1,9 @@
 package cn.jualn.miniapp.module.media.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+import cn.jualn.miniapp.common.time.PlatformTime;
+
+import cn.jualn.miniapp.third.cos.dto.CosUploadCredentialDTO;
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.media.bo.GrowthMediaBO.*;
 import cn.jualn.miniapp.module.media.bo.AttachmentItemBO;
@@ -33,6 +37,7 @@ public class GrowthMediaService {
     private final MediaDeliveryUrls urls;
     private final CosService storage;
     private final PlatformTransactionManager transactions;
+    private final ManagedAttachmentInspector inspector;
 
     public Upload upload(Scope scope, List<Declaration> declarations, Runnable authorize) {
         validate(declarations);
@@ -66,14 +71,14 @@ public class GrowthMediaService {
         if (rows == null || rows.isEmpty() || !now().isBefore(rows.get(0).getExpiresAt()))
             throw conflict("growth-state-conflict");
         // Exact-key STS forbids overwrite and public ACL. No cloud calls under Person or Post locks.
-        cn.jualn.miniapp.third.cos.dto.CosUploadCredentialDTO credential;
+        CosUploadCredentialDTO credential;
         try {
             credential = storage.generateExactUploadCredential(rows.stream().map(GrowthMediaRow::getSourceKey).toList());
         } catch (RuntimeException failure) {
             throw unavailable();
         }
         new TransactionTemplate(transactions).executeWithoutResult(tx -> authorize.run());
-        return new Upload(rows.get(0).getUploadId(), Instant.ofEpochSecond(credential.getExpiredTime()).atOffset(ZoneOffset.ofHours(8)), offset(rows.get(0).getExpiresAt()),
+        return new Upload(rows.get(0).getUploadId(), PlatformTime.toApi(Instant.ofEpochSecond(credential.getExpiredTime())), offset(rows.get(0).getExpiresAt()),
                 new Credentials(credential.getBucket(), credential.getRegion(), credential.getObjectKeys(), credential.getTmpSecretId(), credential.getTmpSecretKey(), credential.getSessionToken(), credential.getExpiredTime(), null));
     }
 
@@ -101,7 +106,7 @@ public class GrowthMediaService {
         if (!"VERIFIED".equals(allocated.getDeclaredKind())) {
             try {
                 storage.copyObject(row.getSourceKey(), snapshot);
-                var checked = new ManagedAttachmentInspector(storage).inspect(snapshot, "IMAGE");
+                var checked = inspector.inspect(snapshot, kindFromContentType(row.getContentType()));
                 if (!row.getContentType().equals(checked.contentType()) || row.getSizeBytes() != checked.sizeBytes())
                     throw invalid();
                 new TransactionTemplate(transactions).executeWithoutResult(tx -> {
@@ -163,7 +168,7 @@ public class GrowthMediaService {
             var file = records.selectById(id);
             if (file == null || !"VERIFIED".equals(file.getDeclaredKind()) || file.getCleanupStartedAt() != null || file.getStatus() != 0 && file.getStatus() != 1)
                 throw missing();
-            result.add(AttachmentItemBO.builder().type(MediaType.IMAGE).objectKey(file.getObjectKey()).url(urls.forKey(file.getObjectKey())).originalName(r.getOriginalName()).sortOrder(order++).build());
+            result.add(AttachmentItemBO.builder().type(mediaTypeFromKind(kindFromContentType(r.getContentType()))).objectKey(file.getObjectKey()).url(urls.forKey(file.getObjectKey())).originalName(r.getOriginalName()).sortOrder(order++).build());
         }
         return List.copyOf(result);
     }
@@ -180,7 +185,8 @@ public class GrowthMediaService {
                 uploads.bindPending(scope.user(), TargetType.POST, post, List.of(items.get(i).getObjectKey()));
             if (contexts.bind(ids.get(i), post) != 1) throw missing();
             var item = items.get(i);
-            attachments.insert(MediaAttachment.builder().targetType(1).targetId(post).type(MediaType.IMAGE.getCode()).kind("IMAGE").objectKey(item.getObjectKey()).url(item.getUrl()).originalName(item.getOriginalName()).sortOrder(i).deleted(false).build());
+            var mediaKind = kindFromContentType(row.getContentType());
+            attachments.insert(MediaAttachment.builder().targetType(1).targetId(post).type(mediaTypeFromKind(mediaKind).getCode()).kind(mediaKind).objectKey(item.getObjectKey()).url(item.getUrl()).originalName(item.getOriginalName()).sortOrder(i).deleted(false).build());
         }
     }
 
@@ -204,7 +210,7 @@ public class GrowthMediaService {
             if (r == null || r.getStatus() != 1 || !"VERIFIED".equals(r.getDeclaredKind()) || !MediaObjectKeys.isCommunityRetained(r.getObjectKey()))
                 throw missing();
             var context = contexts.file(id);
-            return new File(id, "IMAGE", context == null ? "图片" : context.getOriginalName(), r.getDeclaredContentType(), r.getDeclaredSizeBytes(), safety, urls.adminVariant(urls.forKey(r.getObjectKey())), null);
+            return new File(id, context == null || context.getContentType() == null ? "IMAGE" : kindFromContentType(context.getContentType()), context == null ? "图片" : context.getOriginalName(), r.getDeclaredContentType(), r.getDeclaredSizeBytes(), safety, urls.adminVariant(urls.forKey(r.getObjectKey())), null);
         }).toList();
     }
 
@@ -212,7 +218,7 @@ public class GrowthMediaService {
         if (r == null || r.getMediaId() == null) throw missing();
         var media = records.selectById(r.getMediaId());
         if (media == null) throw missing();
-        return new File(r.getMediaId(), "IMAGE", r.getOriginalName(), r.getContentType(), r.getSizeBytes(), safety, urls.forKey(media.getObjectKey()), r.getBoundPostId() == null ? offset(r.getUnboundExpiresAt()) : null);
+        return new File(r.getMediaId(), kindFromContentType(r.getContentType()), r.getOriginalName(), r.getContentType(), r.getSizeBytes(), safety, urls.forKey(media.getObjectKey()), r.getBoundPostId() == null ? offset(r.getUnboundExpiresAt()) : null);
     }
 
     private void require(GrowthMediaRow r, Scope s) {
@@ -245,9 +251,7 @@ public class GrowthMediaService {
                 throw invalid();
             if ("VIDEO".equals(f.kind())) {
                 if (!"video/mp4".equals(f.contentType())) throw invalid();
-                throw unavailable();
-            }
-            if (!"IMAGE".equals(f.kind()) || !Set.of("image/jpeg", "image/png", "image/webp", "image/gif").contains(Objects.toString(f.contentType(), "")))
+            } else if (!"IMAGE".equals(f.kind()) || !Set.of("image/jpeg", "image/png", "image/webp", "image/gif").contains(Objects.toString(f.contentType(), "")))
                 throw invalid();
         }
     }
@@ -258,11 +262,11 @@ public class GrowthMediaService {
     }
 
     private static LocalDateTime now() {
-        return LocalDateTime.now(ZoneId.of("Asia/Shanghai")).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        return LocalDateTime.now(TimeConfig.BUSINESS_ZONE).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
     }
 
     private static OffsetDateTime offset(LocalDateTime t) {
-        return t.atOffset(ZoneOffset.ofHours(8));
+        return PlatformTime.toApi(t);
     }
 
     private static ContractProblemException missing() {
@@ -279,5 +283,14 @@ public class GrowthMediaService {
 
     private static ContractProblemException unavailable() {
         return new ContractProblemException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "/problems/growth-media-unavailable", "Effective growth video inspection is unavailable");
+    }
+
+    static String kindFromContentType(String contentType) {
+        if (contentType == null) return "IMAGE";
+        return contentType.startsWith("video/") ? "VIDEO" : "IMAGE";
+    }
+
+    static MediaType mediaTypeFromKind(String kind) {
+        return "VIDEO".equals(kind) ? MediaType.VIDEO : MediaType.IMAGE;
     }
 }

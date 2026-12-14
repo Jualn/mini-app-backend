@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.wx.notice.builder;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
 
@@ -25,6 +27,6 @@ public interface WxNoticeBuilder {
     default void putCommonFields(Map<String, Object> data, NotifyPayload payload) {
         data.putIfAbsent("targetId", payload.getTargetId());
         data.putIfAbsent("targetType", payload.getTargetType() != null ? payload.getTargetType().name() : "");
-        data.putIfAbsent("notifyTime", LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")));
+        data.putIfAbsent("notifyTime", LocalDateTime.now(TimeConfig.BUSINESS_ZONE));
     }
 }

@@ -1,4 +1,6 @@
 package cn.jualn.miniapp.module.notify.service.capability;
+
+import cn.jualn.miniapp.config.TimeConfig;
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -32,7 +34,7 @@ public class NotificationCapabilityQueries {
                 items.add(new NotificationCapabilitiesBO.Item(NotificationCategory.of(type).name(),type.name(),channel.name(),ready,
                         inApp?"NOT_REQUIRED":ready?"PROVIDER_VERIFIED_AT_SEND":"UNKNOWN",List.copyOf(reasons)));
             }
-            return new NotificationCapabilitiesBO(OffsetDateTime.now(ZoneId.of("Asia/Shanghai")),List.copyOf(items));
+            return new NotificationCapabilitiesBO(OffsetDateTime.now(TimeConfig.BUSINESS_ZONE),List.copyOf(items));
         }catch(org.springframework.dao.DataAccessException unavailable){throw new ContractProblemException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"/problems/service-unavailable","通知依赖暂不可用");}
     }
 }

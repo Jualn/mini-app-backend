@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.timeline.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import cn.jualn.miniapp.module.timeline.dto.request.TimelineScheduleRequest;
@@ -9,7 +11,6 @@ import java.time.ZoneId;
 
 /** Canonical schedule validation and mapping over the legacy precision-aware storage shape. */
 public final class TimelineSchedulePolicy {
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
 
     private TimelineSchedulePolicy() {
     }

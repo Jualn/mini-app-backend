@@ -18,7 +18,6 @@ import cn.jualn.miniapp.module.timeline.service.TimelineSchedulePolicy;
 
 @Component
 public class PublicEventResourceConverter {
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
 
     public PublicEventPageBO query(String cursor, int pageSize, String query, String sort,
             String type, String lifecycleStatus) {

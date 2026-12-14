@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.media.service;
 
+import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.media.bo.PointMaterialBO.*;
 import cn.jualn.miniapp.module.media.entity.PointMaterialRow;
@@ -68,7 +69,7 @@ public class PointMaterialService {
     }
 
     public PointMaterialService(PointMaterialMapper files, PointMaterialProvider provider, PlatformTransactionManager manager,
-                                @Qualifier("applicationClock") Clock clock) {
+                                Clock clock) {
         this.files = files;
         this.provider = provider;
         this.tx = new TransactionTemplate(manager);
@@ -388,7 +389,7 @@ public class PointMaterialService {
 
     private LocalDateTime now() {
         var instant = clock.instant();
-        return LocalDateTime.ofInstant(instant, ZoneOffset.UTC).withNano((instant.getNano() / 1000) * 1000);
+        return PlatformTime.fromInstant(instant).withNano((instant.getNano() / 1000) * 1000);
     }
 
     private void outsideTransaction() {

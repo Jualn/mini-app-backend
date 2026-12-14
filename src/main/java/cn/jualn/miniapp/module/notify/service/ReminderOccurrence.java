@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.notify.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.notify.entity.NotifyPlan;
 
 /** Scheduling identity and offset are deliberately absent from canonical business identity. */
@@ -20,7 +22,7 @@ public final class ReminderOccurrence {
             return "plan:" + plan.getId() + ":user:" + userId;
         }
         return "reminder:" + plan.getSourceType() + ":" + plan.getSourceId() + ":" + plan.getNotifyType()
-                + ":" + plan.getSubjectStartsAt().atZone(java.time.ZoneId.of("Asia/Shanghai")).toInstant()
+                + ":" + plan.getSubjectStartsAt().atZone(TimeConfig.BUSINESS_ZONE).toInstant()
                 + ":user:" + userId;
     }
 }

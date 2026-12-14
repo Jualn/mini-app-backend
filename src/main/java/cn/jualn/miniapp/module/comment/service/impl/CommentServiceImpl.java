@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.comment.service.impl;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
 import cn.jualn.miniapp.module.audit.service.ContentSafetyInvalidation;
@@ -61,7 +63,7 @@ public class CommentServiceImpl implements CommentService {
     public AcceptedComment acceptComment(CommentCreateBO command) {
         var comment = insertPendingComment(command);
         return new AcceptedComment(comment.getId(), TargetType.fromCode(comment.getTargetType()), comment.getTargetId(),
-                comment.getParentId(), comment.getCreatedAt().atZone(java.time.ZoneId.of("Asia/Shanghai")).toOffsetDateTime());
+                comment.getParentId(), comment.getCreatedAt().atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime());
     }
 
     private Comment insertPendingComment(CommentCreateBO command) {
@@ -189,7 +191,7 @@ public class CommentServiceImpl implements CommentService {
         commentMapper.update(new LambdaUpdateWrapper<Comment>()
                 .eq(Comment::getId, commentId)
                 .set(Comment::getStatus, deleteStatus)
-                .set(Comment::getDeletedAt, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))));
+                .set(Comment::getDeletedAt, LocalDateTime.now(TimeConfig.BUSINESS_ZONE)));
 
         safetyReviews.getObject().invalidateTarget(4, commentId, "target-deleted");
         boolean shouldDecreaseCount =

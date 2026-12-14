@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.wx.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
@@ -55,7 +57,7 @@ public class WxBindService {
                 .scene(scene)
                 .ticket(qrCode.getTicket())
                 .qrUrl(qrUrl)
-                .expireAt(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).plusSeconds(DEFAULT_SCENE_EXPIRE_SECONDS))
+                .expireAt(LocalDateTime.now(TimeConfig.BUSINESS_ZONE).plusSeconds(DEFAULT_SCENE_EXPIRE_SECONDS))
                 .build();
     }
 

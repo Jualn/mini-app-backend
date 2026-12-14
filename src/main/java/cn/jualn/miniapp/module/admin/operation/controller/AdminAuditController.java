@@ -2,6 +2,7 @@ package cn.jualn.miniapp.module.admin.operation.controller;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditQueries;
 import cn.jualn.miniapp.module.admin.operation.bo.AdminAuditBO.*;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
+import cn.jualn.miniapp.common.time.PlatformTime;
 import java.time.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
@@ -26,7 +27,7 @@ public class AdminAuditController {
     }
     private long actor() {long actor=AdminAuditHttpAccess.authenticate(tokens);queries.root(actor);return actor;}
     private LocalDateTime time(String value) {
-        try {return OffsetDateTime.parse(value).withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime();}
+        try {return PlatformTime.fromApiToUtc(OffsetDateTime.parse(value));}
         catch(java.time.format.DateTimeParseException failure) {throw AdminAuditQueries.invalid();}
     }
     private ResponseEntity<Page> ok(Page value) {return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(value);}

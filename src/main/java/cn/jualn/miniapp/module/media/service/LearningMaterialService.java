@@ -1,5 +1,8 @@
 package cn.jualn.miniapp.module.media.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+import cn.jualn.miniapp.common.time.PlatformTime;
+
 import cn.jualn.miniapp.module.article.service.ArticleCursor;
 import cn.jualn.miniapp.module.media.bo.PointMaterialBO.*;
 import cn.jualn.miniapp.module.media.entity.LearningMaterialRow;
@@ -32,7 +35,8 @@ public class LearningMaterialService {
     private final LearningMaterialStorage storage;
     private final TransactionTemplate tx;
     private final Clock clock;
-    private final ConcurrentHashMap<String, Credentials> credentials = new ConcurrentHashMap<>();
+    private final ObjectMapper objectMapper = new ObjectMapper()
+            .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
     private final Set<String> signing = ConcurrentHashMap.newKeySet();
 
     @Scheduled(fixedDelay = 1000)
@@ -54,7 +58,7 @@ public class LearningMaterialService {
     public record Capabilities(int maximumFiles, List<String> availableKinds, String asOf) {
     }
 
-    public LearningMaterialService(LearningMaterialMapper files, LearningMaterialStorage storage, PlatformTransactionManager manager, @Qualifier("learningTaskClock") Clock clock) {
+    public LearningMaterialService(LearningMaterialMapper files, LearningMaterialStorage storage, PlatformTransactionManager manager, Clock clock) {
         this.files = files;
         this.storage = storage;
         this.clock = clock;
@@ -309,7 +313,7 @@ public class LearningMaterialService {
 
     private String encode(File file) {
         try {
-            return new ObjectMapper().writeValueAsString(file);
+            return objectMapper.writeValueAsString(file);
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
@@ -317,7 +321,7 @@ public class LearningMaterialService {
 
     private File decode(String json) {
         try {
-            return new ObjectMapper().readValue(json, File.class);
+            return objectMapper.readValue(value, File.class);
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
@@ -352,19 +356,19 @@ public class LearningMaterialService {
     }
 
     private LocalDateTime now() {
-        return LocalDateTime.ofInstant(clock.instant(), ZoneId.of("Asia/Shanghai")).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        return PlatformTime.businessNow(clock).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
     }
 
     private LocalDateTime utcNow() {
-        return LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+        return PlatformTime.utcNow(clock);
     }
 
     private static LocalDateTime utc(LocalDateTime time) {
-        return time.atZone(ZoneId.of("Asia/Shanghai")).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
+        return time.atZone(TimeConfig.BUSINESS_ZONE).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
     }
 
     private static String wire(LocalDateTime time) {
-        return time.atZone(ZoneId.of("Asia/Shanghai")).format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME);
+        return time.atZone(TimeConfig.BUSINESS_ZONE).format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME);
     }
 
     private static void outside() {

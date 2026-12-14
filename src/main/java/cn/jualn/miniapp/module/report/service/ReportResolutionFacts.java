@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.report.service;
 
+import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.module.report.mapper.ReportMapper;
 import cn.jualn.miniapp.module.report.mapper.ReportResolutionMapper;
 import cn.jualn.miniapp.module.report.entity.ReportResolution;
@@ -41,7 +42,7 @@ public class ReportResolutionFacts {
         return resolutions.history(type,id).stream().map(x -> {
             try {
                 var ids=json.readValue(x.reportIds(),new com.fasterxml.jackson.core.type.TypeReference<List<String>>(){});
-                return new cn.jualn.miniapp.module.report.bo.ReportResolutionBO(x.id(),x.handlerId(),x.handledAt().atOffset(java.time.ZoneOffset.ofHours(8)),x.decision(),x.contentAction(),x.outcome(),x.remark(),ids);
+                return new cn.jualn.miniapp.module.report.bo.ReportResolutionBO(x.id(),x.handlerId(),PlatformTime.toApi(x.handledAt()),x.decision(),x.contentAction(),x.outcome(),x.remark(),ids);
             } catch(com.fasterxml.jackson.core.JsonProcessingException failure) {throw new IllegalStateException(failure);}
         }).toList();
     }

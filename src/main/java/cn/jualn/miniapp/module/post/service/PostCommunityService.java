@@ -1,5 +1,8 @@
 package cn.jualn.miniapp.module.post.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+import cn.jualn.miniapp.common.time.PlatformTime;
+
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
@@ -216,7 +219,7 @@ public class PostCommunityService {
     private static Long id(String value) { if(value==null)return null; try { long id=Long.parseLong(value); if(id>0)return id; } catch(NumberFormatException ignored) { } throw ArticleCursor.invalid(); }
     public static void typeFilter(String type) {if(!Set.of("NORMAL","MENTOR_QA","ALL").contains(type))throw PostProblems.invalid("postType","INVALID_VALUE","Unsupported type");}
     public static void size(int size) { if(size<1||size>50)throw PostProblems.invalid("pageSize","INVALID_VALUE","Use pageSize 1..50"); }
-    public static LocalDateTime now() { return LocalDateTime.now(ZoneId.of("Asia/Shanghai")); }
-    public static OffsetDateTime offset(LocalDateTime time) { return time==null?null:time.atOffset(ZoneOffset.ofHours(8)); }
+    public static LocalDateTime now() { return LocalDateTime.now(TimeConfig.BUSINESS_ZONE); }
+    public static OffsetDateTime offset(LocalDateTime time) { return PlatformTime.toApi(time); }
     private static ContractProblemException missing() { return ContractProblemException.notFound("帖子不存在"); }
 }

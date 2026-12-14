@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.post.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
 import cn.jualn.miniapp.module.interact.service.InteractionCounts;
@@ -62,7 +64,7 @@ public class PostQueries {
             if (anchor != null) {
                 actualQuery.setLastId(anchor.id());
             }
-            posts = postMapper.pageOrganizedPosts(new cn.jualn.miniapp.module.post.bo.PostFilterBO(actualQuery.getPostType(), actualQuery.getCategoryId(), actualQuery.getTopicId(), actualQuery.getUserId(), actualQuery.getKeyword(), resolveListStatus(actualQuery.getStatus()), actualQuery.getLastId(), LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).minusMinutes(PENDING_AUDIT_VISIBLE_MINUTES), pageSize + 1,actualQuery.getAnswerState()));
+            posts = postMapper.pageOrganizedPosts(new cn.jualn.miniapp.module.post.bo.PostFilterBO(actualQuery.getPostType(), actualQuery.getCategoryId(), actualQuery.getTopicId(), actualQuery.getUserId(), actualQuery.getKeyword(), resolveListStatus(actualQuery.getStatus()), actualQuery.getLastId(), LocalDateTime.now(TimeConfig.BUSINESS_ZONE).minusMinutes(PENDING_AUDIT_VISIBLE_MINUTES), pageSize + 1,actualQuery.getAnswerState()));
         } finally {
             actualQuery.setLastId(originalLast);
         }

@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.media.service.impl;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
@@ -187,7 +189,7 @@ public class MediaServiceImpl implements MediaService {
             if (!existingIds.contains(id) && !Objects.equals(entity.getRegisteredBy(), actor))
                 throw ContractProblemException.forbidden("Only the uploader can add a new attachment reference");
             if ("CANDIDATE".equals(entity.getRetention())) {
-                if (!entity.getExpiresAt().isAfter(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))))
+                if (!entity.getExpiresAt().isAfter(LocalDateTime.now(TimeConfig.BUSINESS_ZONE)))
                     throw ContractProblemException.conflict("attachment-candidate-expired", "Candidate expired");
                 if (!Boolean.TRUE.equals(entity.getVerified()))
                     throw ContractProblemException.conflict("attachment-not-ready", "Candidate has not passed technical verification");
@@ -236,7 +238,7 @@ public class MediaServiceImpl implements MediaService {
             );
         }
         CosUploadCredentialDTO credential = cosService.generateUploadCredential(objectKeys);
-        LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         LocalDateTime cleanupAfter = credential.getExpireAt() == null
                 || !credential.getExpireAt().isAfter(now)
                 ? now.plusHours(2)

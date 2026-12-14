@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.notify.service.inbox;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.notify.bo.NotificationCenterBO;
@@ -131,7 +133,7 @@ public class NotificationSnapshotProjection {
     }
 
     private String time(LocalDateTime value) {
-        return value == null ? null : value.atZone(ZoneId.of("Asia/Shanghai"))
+        return value == null ? null : value.atZone(TimeConfig.BUSINESS_ZONE)
                 .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
     }
 }

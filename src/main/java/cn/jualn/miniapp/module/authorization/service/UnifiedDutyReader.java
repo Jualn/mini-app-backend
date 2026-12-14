@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.authorization.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.authorization.model.DutyOperations;
 
 import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
@@ -201,7 +203,7 @@ public class UnifiedDutyReader {
         }
         var ban = subject.getBanExpireAt();
         if (ban != null) {
-            ban = ban.atZone(java.time.ZoneId.of("Asia/Shanghai")).withZoneSameInstant(java.time.ZoneOffset.UTC).toLocalDateTime();
+            ban = ban.atZone(TimeConfig.BUSINESS_ZONE).withZoneSameInstant(java.time.ZoneOffset.UTC).toLocalDateTime();
         }
         var result = earlier(at, limit, ban);
         for (var assignment : rbac.assignments(user)) {

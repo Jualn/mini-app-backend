@@ -1,4 +1,6 @@
 package cn.jualn.miniapp.module.activity.service;
+
+import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.observability.ObservabilityContext;
 import cn.jualn.miniapp.infrastructure.async.job.*;
@@ -18,7 +20,7 @@ public class ActivityReminderCatchUp {
     private final TimelineService timeline;
     @Transactional(propagation = Propagation.MANDATORY)
     public void joined(Activity activity, long user, boolean registration) {
-        var now = LocalDateTime.now(ZoneId.of("Asia/Shanghai"));
+        var now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         var rules = new ActivityReminderPolicy().evaluate(activity, timeline.listTimelinesByTarget(TargetType.ACTIVITY, activity.getId()), now);
         for (var rule : rules) {
             if (registration && !"ACTIVITY_START_REMINDER".equals(rule.ruleKey())) continue;

@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.media.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -126,7 +128,7 @@ public class ArticleMediaService {
 
         String snapshot = "article/retained/" + operator + "/" + UUID.randomUUID();
         // Persist cleanup responsibility before the remote copy; no lost response creates an untracked object.
-        lifecycle.recordPending(operator, TargetType.ARTICLE, List.of(snapshot), LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).plusDays(1));
+        lifecycle.recordPending(operator, TargetType.ARTICLE, List.of(snapshot), LocalDateTime.now(TimeConfig.BUSINESS_ZONE).plusDays(1));
         cos.copyObject(source, snapshot);
         var metadata = inspector.inspect(snapshot, kind, upload.getDeclaredContentType(), upload.getDeclaredSizeBytes());
         return () -> converter.toBO(writer.register(operator, source, snapshot, kind, ArticleBodyCodec.trim(name), metadata));
@@ -138,7 +140,7 @@ public class ArticleMediaService {
         if (values.size() != references.size()) invalidReference();
         for (var value : values) {
             if (Boolean.TRUE.equals(value.getDeleted()) || "CANDIDATE".equals(value.getRetention()) && (value.getExpiresAt() == null
-                    || !value.getExpiresAt().isAfter(LocalDateTime.now(ZoneId.of("Asia/Shanghai"))))
+                    || !value.getExpiresAt().isAfter(LocalDateTime.now(TimeConfig.BUSINESS_ZONE)))
                     || !Boolean.TRUE.equals(value.getRegistered())
                     || !Boolean.TRUE.equals(value.getVerified())
                     || value.getObjectKey() == null

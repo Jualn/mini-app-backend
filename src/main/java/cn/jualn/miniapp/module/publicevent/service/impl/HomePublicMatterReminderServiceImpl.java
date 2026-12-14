@@ -20,7 +20,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class HomePublicMatterReminderServiceImpl implements HomePublicMatterReminderService {
     static final int MAX_ITEMS = 5;
-    static final ZoneId DISPLAY_ZONE = ZoneId.of("Asia/Shanghai");
 
     private final PublicEventMapper examInfoMapper;
     private final Clock applicationClock;

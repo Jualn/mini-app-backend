@@ -1,5 +1,8 @@
 package cn.jualn.miniapp.module.admin.operation.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+import cn.jualn.miniapp.common.time.PlatformTime;
+
 import cn.jualn.miniapp.module.admin.operation.bo.AdminAuditBO.*;
 import cn.jualn.miniapp.module.admin.operation.mapper.AdminAuditMapper;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
@@ -27,7 +30,7 @@ public class AdminAuditJournal {
     private final ObjectMapper json;
 
     public static LocalDateTime utcBusiness(LocalDateTime time) {
-        return time.atZone(ZoneId.of("Asia/Shanghai")).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
+        return time.atZone(TimeConfig.BUSINESS_ZONE).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
     }
 
     public static String wire(LocalDateTime time) {
@@ -250,7 +253,7 @@ public class AdminAuditJournal {
             var original = decode(row.getPayload());
             var value = original.path("after").get("expiresAt");
             if (value == null || value.isNull()) continue;
-            var expiry = java.time.OffsetDateTime.parse(value.asText()).withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime();
+            var expiry = PlatformTime.fromApiToUtc(java.time.OffsetDateTime.parse(value.asText()));
             if (expiry.isAfter(now)) continue;
             var primary = original.path("relatedRecords").get(0);
             if (primary == null) throw new IllegalStateException("Missing audit reference");
@@ -334,7 +337,7 @@ public class AdminAuditJournal {
 
     private String utcFactTime(String value) {
         try {
-            return wire(OffsetDateTime.parse(value).withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime());
+            return wire(PlatformTime.fromApiToUtc(OffsetDateTime.parse(value)));
         } catch (DateTimeParseException noOffset) {
             try {
                 return wire(LocalDateTime.parse(value));

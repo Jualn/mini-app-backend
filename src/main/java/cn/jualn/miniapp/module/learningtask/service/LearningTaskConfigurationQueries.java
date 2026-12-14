@@ -20,7 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class LearningTaskConfigurationQueries {
-    private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
     private final LearningTaskService tasks;
     private final LearningTaskAuthorizationPolicy authorization;
     private final LearningTaskScopePolicy scopes;

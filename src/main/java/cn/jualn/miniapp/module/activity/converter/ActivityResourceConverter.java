@@ -29,7 +29,6 @@ import cn.jualn.miniapp.module.timeline.service.TimelineSchedulePolicy;
 @Component
 @RequiredArgsConstructor
 public class ActivityResourceConverter {
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     private static final Set<String> DISCOVERY_DEPARTMENTS =
             Set.of("information", "science", "finance", "humanities", "foundation");
     private final ObjectMapper objectMapper;

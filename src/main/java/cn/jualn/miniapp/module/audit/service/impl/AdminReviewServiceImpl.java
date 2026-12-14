@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.audit.service.impl;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.user.enums.UserStatus;
@@ -460,7 +462,7 @@ public class AdminReviewServiceImpl implements AdminReviewService {
 
     private long oldestWaitingMinutes(AdminReviewSummaryRow summary) {
         if (summary == null || summary.getOldestPendingAt() == null) return 0L;
-        return Math.max(0L, Duration.between(summary.getOldestPendingAt(), LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))).toMinutes());
+        return Math.max(0L, Duration.between(summary.getOldestPendingAt(), LocalDateTime.now(TimeConfig.BUSINESS_ZONE)).toMinutes());
     }
 
     private String encodeCursor(AdminReviewRow row, String sort) {

@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.timeline.service;
 
+import cn.jualn.miniapp.common.time.PlatformTime;
+
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 
 import java.util.List;
@@ -43,13 +45,13 @@ public final class ActionableTimelineChangeDetector {
     private static String anchorValue(TimelineFactBO node) {
         if (node == null || node.getStartTime() == null) return null;
         return Integer.valueOf(1).equals(node.getStartPrecision()) ? node.getStartTime().toLocalDate().toString()
-                : node.getStartTime().atOffset(java.time.ZoneOffset.ofHours(8)).toString();
+                : PlatformTime.toApi(node.getStartTime()).toString();
     }
     private static String scheduleValue(TimelineFactBO node, boolean main) {
         String start = anchorValue(node);
         if (start == null || !main || node.getEndTime() == null) return start;
         return start + " / " + (Integer.valueOf(1).equals(node.getEndPrecision()) ? node.getEndTime().toLocalDate()
-                : node.getEndTime().atOffset(java.time.ZoneOffset.ofHours(8)));
+                : PlatformTime.toApi(node.getEndTime()));
     }
     public static boolean activityLocationChanged(String before, String after) {
         return !java.util.Objects.equals(locationValue(before), locationValue(after));
@@ -82,8 +84,8 @@ public final class ActionableTimelineChangeDetector {
             TimelineFactBO newNode = uniqueExact(after, semantic);
             if (oldNode != null && newNode != null && !Objects.equals(oldNode.getStartTime(), newNode.getStartTime())) {
                 String label = newNode.getLabel() == null || newNode.getLabel().isBlank() ? semantic : newNode.getLabel();
-                result.add(new Change(label, oldNode.getStartTime().atOffset(java.time.ZoneOffset.ofHours(8)).toString(),
-                        newNode.getStartTime().atOffset(java.time.ZoneOffset.ofHours(8)).toString()));
+                result.add(new Change(label, PlatformTime.toApi(oldNode.getStartTime()).toString(),
+                        PlatformTime.toApi(newNode.getStartTime()).toString()));
             }
         }
         return List.copyOf(result);

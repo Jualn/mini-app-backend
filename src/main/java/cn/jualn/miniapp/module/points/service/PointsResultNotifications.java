@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.points.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
 
@@ -102,7 +104,7 @@ public class PointsResultNotifications {
                 .title(type.getDesc()).content("请查看积分申请与积分记录。").sourceKey("points:"+result.occurrence())
                 .snapshot(snapshot).contentData((type==NotifyType.POINT_APPLICATION_APPROVED || type==NotifyType.POINT_APPLICATION_REJECTED) && result.reviewedAt()!=null
                         ? new cn.jualn.miniapp.module.notify.payload.data.AuditResultNoticeData("积分申请",type==NotifyType.POINT_APPLICATION_APPROVED?"已通过":"未通过","",
-                                result.reviewedAt().atZone(java.time.ZoneOffset.UTC).withZoneSameInstant(java.time.ZoneId.of("Asia/Shanghai")).toLocalDateTime()) : null)
+                                result.reviewedAt().atZone(java.time.ZoneOffset.UTC).withZoneSameInstant(TimeConfig.BUSINESS_ZONE).toLocalDateTime()) : null)
                 .recipientPersonId(result.personId()).recipientBindingId(result.bindingId()).build());
         resolve(result,"INBOX_ACCEPTED");
     }

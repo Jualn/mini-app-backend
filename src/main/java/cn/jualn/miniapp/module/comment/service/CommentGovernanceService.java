@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.comment.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -92,7 +94,7 @@ public class CommentGovernanceService {
         int updated = commentMapper.update(null,
                 new LambdaUpdateWrapper<Comment>()
                         .set(Comment::getStatus, CommentStatus.ADMIN_DELETED.getCode())
-                        .set(Comment::getDeletedAt, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")))
+                        .set(Comment::getDeletedAt, LocalDateTime.now(TimeConfig.BUSINESS_ZONE))
                         .eq(Comment::getId, command.getCommentId())
                         .eq(Comment::getStatus, CommentStatus.NORMAL.getCode())
                         .isNull(Comment::getDeletedAt));

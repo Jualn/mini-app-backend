@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.wx.assembler;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
 import cn.jualn.miniapp.module.notify.payload.data.NoticeKeys;
@@ -39,7 +41,7 @@ public class WxNoticePayloadAssembler {
         putIfAbsent(data, NoticeKeys.TARGET_ID, payload.getTargetId());
         putIfAbsent(data, NoticeKeys.TARGET_TYPE,
                 payload.getTargetType() != null ? payload.getTargetType().name() : "");
-        putIfAbsent(data, NoticeKeys.NOTIFY_TIME, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")));
+        putIfAbsent(data, NoticeKeys.NOTIFY_TIME, LocalDateTime.now(TimeConfig.BUSINESS_ZONE));
 
         return data;
     }

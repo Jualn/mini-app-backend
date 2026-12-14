@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.post.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.authorization.model.DutyOperations;
 
 import cn.jualn.miniapp.module.post.GrowthProblems;
@@ -24,7 +26,7 @@ public class GrowthRecordAccess {
     @org.springframework.beans.factory.annotation.Autowired private cn.jualn.miniapp.module.authorization.service.BusinessAuthorizationLease lease;
     public Link link(long id) {try{return links.find(id);}catch(DataAccessException e){throw GrowthProblems.source();}}
     public boolean mayRead(long id,Long actor,boolean interaction){var post=posts.selectById(id);return post!=null && readable(post,actor,interaction);}
-    public boolean safeVersion(long id){var post=posts.selectById(id);return post!=null && PostPublicAccess.visible(post,java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")));}
+    public boolean safeVersion(long id){var post=posts.selectById(id);return post!=null && PostPublicAccess.visible(post,java.time.LocalDateTime.now(TimeConfig.BUSINESS_ZONE));}
     public boolean readable(Post post,Long actor,boolean interaction) {
         var link=link(post.getId());if(link==null)return false;
         if(actor==null || post.getDeletedAt()!=null)return false;
@@ -32,7 +34,7 @@ public class GrowthRecordAccess {
         String person=qualification.currentPerson(actor);
         if(person==null)return false;
         if(!interaction && link.personId().equals(person))return true;
-        return PostPublicAccess.visible(post,java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))) && qualification.member(actor,link.organizationId());
+        return PostPublicAccess.visible(post,java.time.LocalDateTime.now(TimeConfig.BUSINESS_ZONE)) && qualification.member(actor,link.organizationId());
     }
     public void original(Post post,long actor,boolean publishing) {
         accounts.assertLoginAllowed(actor);

@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.interact.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.interact.service.impl.InteractionAccess;
 import cn.jualn.miniapp.module.article.service.ArticleService;
 import cn.jualn.miniapp.module.interact.mapper.ViewLogMapper;
@@ -47,7 +49,7 @@ public class InteractionViews {
         if(targetType==TargetType.POST) {
             long actor=access.requireLogin();
             if(community.recordOpening(actor,targetId)) {
-                var day=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai"));
+                var day=java.time.LocalDate.now(TimeConfig.BUSINESS_ZONE);
                 if(!postFacts.viewed(actor,targetId,day)) { postFacts.view(actor,targetId,day); community.countOpening(targetId); }
                 return;
             }
@@ -57,7 +59,7 @@ public class InteractionViews {
             try {
                 viewLogMapper.insert(cn.jualn.miniapp.module.interact.entity.ViewLog.builder().userId(userId)
                         .targetType(targetType.getCode()).targetId(targetId)
-                        .viewDay(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai"))).build());
+                        .viewDay(java.time.LocalDate.now(TimeConfig.BUSINESS_ZONE)).build());
             } catch (DuplicateKeyException duplicate) {
                 return;
             }

@@ -67,7 +67,7 @@ mybatis-plus:
     banner: false
     db-config:
       logic-delete-field: deletedAt # logical delete field
-      logic-delete-value: "NOW()" # value used when deleting
+      logic-delete-value: "now()" # deletedAt set by MetaObjectHandler (app-generated); database NOW() is fallback only
       logic-not-delete-value: "NULL" # value used when not deleted
       id-type: auto # auto-increment primary key strategy
   mapper-locations: classpath*:/mapper/*.xml
@@ -153,9 +153,9 @@ spring:
     banner-mode: off
     # 明确指定为 Servlet 应用，避免被误判为 Reactive 应用导致启动 Netty 服务器 跟Tomcat冲突无法启动
     web-application-type: servlet
-  # Jackson global settings (overridden by JacksonConfig.java if needed)
-  Jackson:
-    time-zone: Asia/Shanghai
+  # Jackson global settings (overridden by JacksonConfig's custom ObjectMapper).
+  # Timezone is governed by TimeConfig.BUSINESS_ZONE, not by this property.
+  jackson:
     date-format: yyyy-MM-dd HH:mm:ss
   servlet:
     multipart:
@@ -192,6 +192,38 @@ wx:
   notification:
     environment: ${WX_NOTIFICATION_ENVIRONMENT:local}
     definitions:
+      # 模板编号 27165
+      mini-task-deadline:
+        channel: WECHAT_MINI_PROGRAM
+        account-ref: ma-primary
+        product: MINI_PROGRAM_SUBSCRIBE
+        title: 任务即将到期提醒
+        subscription-kind: ONE_TIME
+        template-id: aHi7uncAETAnbZKihNNrsWsiknxe5zJBvigLHsL7VuM
+        version: 1
+        evidence-ref: docs/wechat-integration.md#168-模板使用位置
+        mini-program-state: ${WX_NOTIFICATION_MINI_PROGRAM_STATE:formal}
+        fields:
+          thing1: {data-type: TEXT, required: true, max-length: 20}
+          time2: {data-type: DATETIME, required: true}
+          phrase3: {data-type: TEXT, required: false, max-length: 5, allowed-values: [未开始, 待补交]}
+          thing5: {data-type: TEXT, required: false, max-length: 20}
+      # 模板编号 71322
+      mini-task-published:
+        channel: WECHAT_MINI_PROGRAM
+        account-ref: ma-primary
+        product: MINI_PROGRAM_SUBSCRIBE
+        title: 新任务发布通知
+        subscription-kind: ONE_TIME
+        template-id: D0P_n-rvi4B6HTR5eL7VVD2oPEkmIpFL5CvU8HfIeM4
+        version: 1
+        evidence-ref: docs/wechat-integration.md#168-模板使用位置
+        mini-program-state: ${WX_NOTIFICATION_MINI_PROGRAM_STATE:formal}
+        fields:
+          thing1: {data-type: TEXT, required: true, max-length: 20}
+          thing2: {data-type: TEXT, required: true, max-length: 20}
+          time3: {data-type: DATETIME, required: true}
+          thing7: {data-type: TEXT, required: false, max-length: 20}
       mini-post-comment:
         channel: WECHAT_MINI_PROGRAM
         account-ref: ma-primary
@@ -325,6 +357,54 @@ wx:
           thing2: {data-type: TEXT, required: false, max-length: 20}
           date3: {data-type: DATETIME, required: true}
     bindings:
+      mini-task-first-deadline-reminder:
+        notification-type: LEARNING_TASK_FIRST_DEADLINE_REMINDER
+        channel: WECHAT_MINI_PROGRAM
+        account-ref: ma-primary
+        definition-ref: mini-task-deadline
+        version: 1
+        jump-target: INBOX
+        fields:
+          thing1: {source: taskTitle, formatter: text, overflow: truncate}
+          time2: {source: businessTime, formatter: datetime, zone: Asia/Shanghai}
+          phrase3: {source: noticeHint, formatter: text, overflow: reject, default-value: 未开始}
+          thing5: {source: noticeHint, formatter: text, overflow: truncate, default-value: 请在截止前完成任务}
+      mini-task-supplement-deadline-reminder:
+        notification-type: LEARNING_TASK_SUPPLEMENT_DEADLINE_REMINDER
+        channel: WECHAT_MINI_PROGRAM
+        account-ref: ma-primary
+        definition-ref: mini-task-deadline
+        version: 1
+        jump-target: INBOX
+        fields:
+          thing1: {source: taskTitle, formatter: text, overflow: truncate}
+          time2: {source: businessTime, formatter: datetime, zone: Asia/Shanghai}
+          phrase3: {source: noticeHint, formatter: text, overflow: reject, default-value: 待补交}
+          thing5: {source: noticeHint, formatter: text, overflow: truncate, default-value: 请在截止前完成补交}
+      mini-task-assigned:
+        notification-type: LEARNING_TASK_ASSIGNED
+        channel: WECHAT_MINI_PROGRAM
+        account-ref: ma-primary
+        definition-ref: mini-task-published
+        version: 1
+        jump-target: INBOX
+        fields:
+          thing1: {source: taskTitle, formatter: text, overflow: truncate}
+          thing2: {source: noticeTitle, formatter: text, overflow: truncate}
+          time3: {source: businessTime, formatter: datetime, zone: Asia/Shanghai}
+          thing7: {source: noticeHint, formatter: text, overflow: truncate, default-value: 请进入小程序查看任务要求}
+      mini-task-assignment-added:
+        notification-type: LEARNING_TASK_ASSIGNMENT_ADDED
+        channel: WECHAT_MINI_PROGRAM
+        account-ref: ma-primary
+        definition-ref: mini-task-published
+        version: 1
+        jump-target: INBOX
+        fields:
+          thing1: {source: taskTitle, formatter: text, overflow: truncate}
+          thing2: {source: noticeTitle, formatter: text, overflow: truncate}
+          time3: {source: businessTime, formatter: datetime, zone: Asia/Shanghai}
+          thing7: {source: noticeHint, formatter: text, overflow: truncate, default-value: 请进入小程序查看任务要求}
       mini-post-comment:
         notification-type: POST_COMMENTED
         channel: WECHAT_MINI_PROGRAM

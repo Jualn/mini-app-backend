@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.activity.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.activity.service.ActivityReminderSubjectStatus;
@@ -34,7 +36,7 @@ public class ActivityDeliveryEligibility implements NotificationDeliveryEligibil
         long activityId = notification.targetId(), userId = notification.userId();
         if (type != NotifyType.ACTIVITY_REMIND && !type.isTimedReminder())
             return activityStatus.isDirectEventEligible(activityId, userId, type);
-        LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Shanghai"));
+        LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         if (notification.planReferenced()) {
             var plan = notification.plan();
             if (plan == null || !Integer.valueOf(1).equals(plan.getSourceType())
@@ -53,7 +55,7 @@ public class ActivityDeliveryEligibility implements NotificationDeliveryEligibil
         try {
             String value = start.toString();
             anchor = value.endsWith("Z") || value.matches(".*[+-][0-9]{2}:[0-9]{2}$")
-                    ? java.time.OffsetDateTime.parse(value).atZoneSameInstant(ZoneId.of("Asia/Shanghai")).toLocalDateTime()
+                    ? java.time.OffsetDateTime.parse(value).atZoneSameInstant(TimeConfig.BUSINESS_ZONE).toLocalDateTime()
                     : LocalDateTime.parse(value.replace(' ', 'T'));
         } catch (java.time.format.DateTimeParseException invalid) {
             return false;

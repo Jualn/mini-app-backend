@@ -15,12 +15,12 @@ import cn.jualn.miniapp.module.person.bo.PersonBO.ScopeChange;
 import cn.jualn.miniapp.module.person.bo.PersonBO.Target;
 import cn.jualn.miniapp.module.person.bo.PersonBO.Verification;
 
+import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.module.person.service.facts.PersonFoundationService;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -103,6 +103,6 @@ public final class PersonRequests {
     private static LocalDateTime time(JsonNode n,String name) {
         if(!n.has(name)) return null;String value=string(n,name,40);
         if(!value.matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})")) throw invalid(name);
-        try { return OffsetDateTime.parse(value).withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime(); } catch(java.time.DateTimeException failure) { throw invalid(name); }
+        try { return PlatformTime.fromApiToUtc(OffsetDateTime.parse(value)); } catch(java.time.DateTimeException failure) { throw invalid(name); }
     }
 }

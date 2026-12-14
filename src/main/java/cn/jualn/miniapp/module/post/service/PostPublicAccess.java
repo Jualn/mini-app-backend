@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.post.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.audit.enums.AuditStatus;
 import cn.jualn.miniapp.module.post.bo.PostCommentAccessBO;
@@ -34,13 +36,13 @@ public class PostPublicAccess {
             if(mutation && org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive())org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(new org.springframework.transaction.support.TransactionSynchronization(){@Override public void beforeCommit(boolean readOnly){if(!growth.getObject().mayRead(id,actor,true))throw ContractProblemException.notFound("帖子不存在");}});
             return new PostCommentAccessBO(post.getUserId(),post.getPostType());
         }
-        if (post == null || !visible(post, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")))) {
+        if (post == null || !visible(post, LocalDateTime.now(TimeConfig.BUSINESS_ZONE))) {
             throw ContractProblemException.notFound("帖子不存在");
         }
         return new PostCommentAccessBO(post.getUserId(), post.getPostType());
     }
 
-    public boolean isPubliclyVisible(long id) { var p=posts.selectById(id);return p!=null && growth.getObject().link(id)==null && visible(p,LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))); }
+    public boolean isPubliclyVisible(long id) { var p=posts.selectById(id);return p!=null && growth.getObject().link(id)==null && visible(p,LocalDateTime.now(TimeConfig.BUSINESS_ZONE)); }
     public boolean isNormal(long id) { var p=posts.includingDeleted(id); return p!=null && java.util.Set.of("NORMAL","MENTOR_QA").contains(p.getPostType()); }
     public boolean isQa(long id) {var p=posts.includingDeleted(id);return p!=null && "MENTOR_QA".equals(p.getPostType());}
     public boolean isGrowth(long id){return growth.getObject().link(id)!=null;}
@@ -54,7 +56,7 @@ public class PostPublicAccess {
     }
     public static void publicAuditCondition(LambdaQueryWrapper<Post> query) {
         excludeGrowth(query);
-        LocalDateTime now=LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        LocalDateTime now=LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         query.eq(Post::getAdminHidden,false).and(w -> w.eq(Post::getAuditStatus,1)
                 .or(p -> p.eq(Post::getAuditStatus,0).eq(Post::getCommunityVersion,true).gt(Post::getTemporaryVisibleUntil,now)));
     }

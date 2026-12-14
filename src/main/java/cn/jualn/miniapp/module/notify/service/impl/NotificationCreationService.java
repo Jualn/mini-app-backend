@@ -1,4 +1,6 @@
 package cn.jualn.miniapp.module.notify.service.impl;
+
+import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationSnapshotProjection;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationInboxService;
 
@@ -141,7 +143,7 @@ public class NotificationCreationService implements cn.jualn.miniapp.module.noti
         if (category == null) return new Result(Outcome.SKIPPED, null);
         Notification notification = Notification.builder()
                 // notification.created_at is second precision; avoid MySQL rounding into the future.
-                .createdAt(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).truncatedTo(java.time.temporal.ChronoUnit.SECONDS))
+                .createdAt(LocalDateTime.now(TimeConfig.BUSINESS_ZONE).truncatedTo(java.time.temporal.ChronoUnit.SECONDS))
                 .userId(payload.getReceiverId())
                 .senderId(payload.getSenderId())
                 .type(payload.getType().getCode())

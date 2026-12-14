@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.publicevent.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.publicevent.enums.PublicEventStatus;
 import cn.jualn.miniapp.common.enums.TargetType;
@@ -95,7 +97,7 @@ public class PublicEventQueries {
         List<PublicEventDetailBO> list = examConverter.toDetailList(examInfos);
         Map<Long, List<cn.jualn.miniapp.module.timeline.bo.TimelineFactBO>> timelines =
                 timelineService.listTimelinesByTargets(TargetType.EXAM, list.stream().map(PublicEventDetailBO::getId).toList());
-        LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         for (PublicEventDetailBO item : list) {
             item.setCardTimeline(CardTimelinePolicy.select(
                     timelines.getOrDefault(item.getId(), List.of()), now));
@@ -116,7 +118,7 @@ public class PublicEventQueries {
         detail.setAttachmentItems(mediaQueries.listAttachments(TargetType.EXAM, exam.getId()));
         detail.setTimelineItems(timelineService.listTimelinesByTarget(TargetType.EXAM, exam.getId()));
         detail.setCardTimeline(CardTimelinePolicy.select(detail.getTimelineItems(),
-                LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))));
+                LocalDateTime.now(TimeConfig.BUSINESS_ZONE)));
         detail.setSections(eventContentService.sections(TargetType.EXAM, exam.getId()));
         detail.setActions(eventContentService.actions(TargetType.EXAM, exam.getId()));
         return detail;

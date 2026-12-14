@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.points.service.hours;
 
+import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
@@ -25,7 +26,6 @@ import java.util.TreeSet;
 import java.util.UUID;
 
 public final class ServiceHoursProtocol {
-    static final ZoneId SHANGHAI = ZoneId.of("Asia/Shanghai");
     static final String RULE = "service-hours-r1";
     static final Set<String> CATEGORIES = Set.of("VOLUNTEERING", "DUTY_SERVICE", "SOCIAL_PRACTICE");
 
@@ -140,7 +140,7 @@ public final class ServiceHoursProtocol {
 
     static LocalDateTime instant(JsonNode body, String field) {
         try {
-            return OffsetDateTime.parse(text(body, field, 60)).withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime()
+            return PlatformTime.fromApiToUtc(OffsetDateTime.parse(text(body, field, 60)))
                     .truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         } catch (DateTimeParseException failure) {
             throw invalid(field);

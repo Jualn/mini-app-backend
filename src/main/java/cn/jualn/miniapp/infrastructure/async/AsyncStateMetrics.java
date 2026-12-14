@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.infrastructure.async;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.infrastructure.async.job.AsyncJobMapper;
 import cn.jualn.miniapp.infrastructure.async.outbox.OutboxMapper;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -44,7 +46,7 @@ public class AsyncStateMetrics {
     @Scheduled(fixedDelayString = "${async-processing.metrics.refresh-interval:30000}")
     public void refresh() {
         try {
-            LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+            LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
             OutboxStateSnapshot outboxState = outbox.selectStateSnapshot(now);
             JobStateSnapshot jobState = jobs.selectStateSnapshot(now);
             outboxPending.set((double) outboxState.pending());

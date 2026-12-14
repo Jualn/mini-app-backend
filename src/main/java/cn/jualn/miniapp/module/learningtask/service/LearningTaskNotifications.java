@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.learningtask.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
@@ -42,7 +44,7 @@ public class LearningTaskNotifications {
     private final Clock clock;
     private final UserLearningTaskRecipientService recipients;
     public LearningTaskNotifications(LearningTaskMapper tasks,LearningAssignmentMapper assignments,LearningTaskLedgerMapper ledger,
-            NotifyService notifications,JobService jobs,@Qualifier("learningTaskClock") Clock clock,UserLearningTaskRecipientService recipients) {
+            NotifyService notifications,JobService jobs,Clock clock,UserLearningTaskRecipientService recipients) {
         this.tasks=tasks; this.assignments=assignments; this.ledger=ledger; this.notifications=notifications;
         this.jobs=jobs; this.clock=clock; this.recipients=recipients;
     }
@@ -60,7 +62,7 @@ public class LearningTaskNotifications {
             notifications.processNotificationPayload(NotifyPayload.builder().receiverId(notice.userId()).type(type)
                     .title(type.getDesc()).content(notice.title()).targetId(notice.taskId()).sourceKey("learning-task:"+notice.occurrence())
                     .snapshot(snapshot).contentData(type==NotifyType.LEARNING_TASK_REVIEW_APPROVED || type==NotifyType.LEARNING_TASK_REVIEW_REJECTED
-                            ? new cn.jualn.miniapp.module.notify.payload.data.AuditResultNoticeData("学习任务",type==NotifyType.LEARNING_TASK_REVIEW_APPROVED?"已通过":"未通过","",LocalDateTime.now(clock.withZone(ZoneId.of("Asia/Shanghai")))) : null)
+                            ? new cn.jualn.miniapp.module.notify.payload.data.AuditResultNoticeData("学习任务",type==NotifyType.LEARNING_TASK_REVIEW_APPROVED?"已通过":"未通过","",LocalDateTime.now(clock.withZone(TimeConfig.BUSINESS_ZONE))) : null)
                     .recipientPersonId(notice.subject()==null?null:notice.subject().personId()).recipientBindingId(notice.bindingId())
                     .businessTime(type==NotifyType.LEARNING_TASK_SUPPLEMENT_DEADLINE_REMINDER?notice.supplementDeadline():notice.afterDeadline()).build());
         }
@@ -107,7 +109,7 @@ public class LearningTaskNotifications {
         if(assignment==null || !assignment.getTaskId().equals(task.getId()) || !subject(assignment).equals(candidate.subject())
                 || !eligible(task,assignment,candidate.kind())) { return; }
         LocalDateTime deadline="FIRST_DEADLINE_REMINDER".equals(candidate.kind())?assignment.effectiveFirstDeadline(task.getFirstDeadline()):assignment.getSupplementDeadline();
-        LocalDateTime now=LocalDateTime.ofInstant(clock.instant(),ZoneId.of("Asia/Shanghai"));
+        LocalDateTime now=LocalDateTime.ofInstant(clock.instant(),TimeConfig.BUSINESS_ZONE);
         if(deadline==null || !deadline.toString().equals(candidate.deadline()) || !now.isBefore(deadline)
                 || now.isBefore(deadline.minusHours(24))
                 || "FIRST_DEADLINE_REMINDER".equals(candidate.kind()) && firstRevision(task, assignment)!=candidate.revision()) { return; }
@@ -136,5 +138,5 @@ public class LearningTaskNotifications {
     private String key(Reminder candidate) {
         return candidate.assignmentId()+":"+candidate.kind()+":"+("FIRST_DEADLINE_REMINDER".equals(candidate.kind())?candidate.revision():candidate.deadline());
     }
-    private String wire(LocalDateTime time) { return time==null?null:time.atZone(ZoneId.of("Asia/Shanghai")).format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME); }
+    private String wire(LocalDateTime time) { return time==null?null:time.atZone(TimeConfig.BUSINESS_ZONE).format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME); }
 }

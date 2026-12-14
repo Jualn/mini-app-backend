@@ -40,8 +40,8 @@ import org.springframework.stereotype.Component;
 /** Maps the canonical admin protocol; persistence and lifecycle rules stay in services. */
 @Component
 public class AdminActivityConverter {
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     private static final ObjectMapper JSON = new ObjectMapper()
+            .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule())
             .setSerializationInclusion(JsonInclude.Include.NON_NULL);
 
     public AdminActivityQueryBO toQueryBO(AdminActivityPageQuery query) {

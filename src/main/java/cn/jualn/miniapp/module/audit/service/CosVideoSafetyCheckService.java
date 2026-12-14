@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.audit.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.article.service.ArticleSafetyChecks;
 import cn.jualn.miniapp.module.article.service.ArticleSafetyChecks.Reason;
@@ -51,7 +53,7 @@ public class CosVideoSafetyCheckService implements VideoSafetyChecks {
         var row=new MediaVideoAudit(); row.setAttachmentId(attachmentId); row.setObjectKey(objectKey); row.setSizeBytes(sizeBytes);
         row.setBucket(cos.getBucket()); row.setRegion(cos.getRegion()); row.setBizType(policy.getBizType());
         row.setSnapshotIntervalSeconds(policy.getSnapshotIntervalSeconds()); row.setOperatorId(operatorId);
-        row.setPolicyKey(policyKey()); row.setDeadlineAt(LocalDateTime.now(ZoneId.of("Asia/Shanghai")).plusMinutes(policy.getDeadlineMinutes()));
+        row.setPolicyKey(policyKey()); row.setDeadlineAt(LocalDateTime.now(TimeConfig.BUSINESS_ZONE).plusMinutes(policy.getDeadlineMinutes()));
         try {
             return writer.reserve(row);
         } catch (DataAccessException failure) {

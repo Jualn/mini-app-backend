@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.activity.service.impl;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.pagination.AdminIdCursorCodec;
@@ -59,7 +61,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
 
     private ActivityFormBO form(Activity a) {
         return new ActivityFormBO(a.getId(), a.getFormVersion(), parse(a.getFormSchema()), a.getCapacity(), count(a.getId()),
-                exists(a.getId()), true, state(a, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))));
+                exists(a.getId()), true, state(a, LocalDateTime.now(TimeConfig.BUSINESS_ZONE)));
     }
 
     private String state(Activity a, LocalDateTime now) {
@@ -85,10 +87,10 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         }
         require(existing == null || (existing.getStatus() == 2 || existing.getStatus() == 3), "报名已作废，不能重新提交");
         registrationPolicy.requireEligible(userId, a);
-        require("OPEN".equals(state(a, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")))), "当前不在可提交报名的时间或状态");
+        require("OPEN".equals(state(a, LocalDateTime.now(TimeConfig.BUSINESS_ZONE))), "当前不在可提交报名的时间或状态");
         require(Integer.valueOf(1).equals(a.getParticipantMode()), "平台表单仅支持个人");
         require(a.getCapacity() == null || count(activityId) < a.getCapacity(), "平台收表名额已满");
-        LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         if (existing == null) {
             existing = new ActivityRegistration();
             existing.setActivityId(activityId);
@@ -129,7 +131,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         if (existing != null) requireVersion(expectedVersion, existing);
         registrationPolicy.requireEligible(userId, activity);
         assertSubmissionOpen(activity);
-        LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         boolean created = existing == null;
         if (created) {
             existing = new ActivityRegistration();
@@ -165,10 +167,10 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         JsonNode schema = parse(activity.getFormSchema());
         registrationConflict(schema.path("allowModification").asBoolean(true),
                 "registration-modification-disabled", "当前表单不允许修改");
-        registrationConflict("OPEN".equals(state(activity, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")))),
+        registrationConflict("OPEN".equals(state(activity, LocalDateTime.now(TimeConfig.BUSINESS_ZONE))),
                 "registration-not-open", "当前不在可修改报名的时间或状态");
         JsonNode normalized = normalizedAnswers(schema, answerObject(answers));
-        LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         if (registrationMapper.replaceVersioned(existing.getId(), version(existing), normalized.toString(), now) != 1)
             throw ContractProblemException.preconditionFailed();
         return detail(mine(activityId, userId), schema, activity);
@@ -186,13 +188,13 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         registrationConflict(existing.getStatus() == 1,
                 "registration-state-conflict", "报名状态不可取消");
         registrationConflict(canCancel(activity), "registration-cancellation-closed", "当前活动已关闭取消报名");
-        if (registrationMapper.cancelVersioned(existing.getId(), version(existing), LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))) != 1)
+        if (registrationMapper.cancelVersioned(existing.getId(), version(existing), LocalDateTime.now(TimeConfig.BUSINESS_ZONE)) != 1)
             throw ContractProblemException.preconditionFailed();
         return detail(mine(activityId, userId), parse(activity.getFormSchema()), activity);
     }
 
     private void assertSubmissionOpen(Activity activity) {
-        registrationConflict("OPEN".equals(state(activity, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")))),
+        registrationConflict("OPEN".equals(state(activity, LocalDateTime.now(TimeConfig.BUSINESS_ZONE))),
                 "registration-not-open", "当前不在可提交报名的时间或状态");
         registrationConflict(Integer.valueOf(1).equals(activity.getParticipantMode()),
                 "registration-not-open", "平台表单仅支持个人及明确截止时刻");
@@ -244,7 +246,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
                 seek == null ? null : seek.id(), pageSize + 1);
         boolean more = rows.size() > pageSize;
         if (more) rows = rows.subList(0, pageSize);
-        LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         var items = rows.stream().map(row -> {
             Activity activity = activityMapper.selectRegistrationActivity(row.getActivityId());
             if (activity == null) throw new IllegalStateException("Historical registration has no activity");
@@ -275,7 +277,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         if (row.getStatus() == 2) return;
         require(row.getStatus() == 1, "已作废的报名不能取消");
         registrationConflict(canCancel(activity), "registration-cancellation-closed", "当前活动已关闭取消报名");
-        require(registrationMapper.cancel(row.getId(), LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))) == 1, "报名状态已变化");
+        require(registrationMapper.cancel(row.getId(), LocalDateTime.now(TimeConfig.BUSINESS_ZONE)) == 1, "报名状态已变化");
     }
 
     @Override
@@ -363,7 +365,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         registrationConflict(row.getStatus() == 1 && invalidationOpen(activity),
                 "registration-cancellation-closed", "The registration can no longer be cancelled");
         if (registrationMapper.invalidate(row.getId(), actor, reason.trim(),
-                LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))) != 1) throw ContractProblemException.preconditionFailed();
+                LocalDateTime.now(TimeConfig.BUSINESS_ZONE)) != 1) throw ContractProblemException.preconditionFailed();
         return detail(record(activityId, registrationId), parse(activity.getFormSchema()));
     }
 
@@ -371,7 +373,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         var timeline=timelineService.listTimelinesByTarget(cn.jualn.miniapp.common.enums.TargetType.ACTIVITY,activity.getId());
         if (!Boolean.TRUE.equals(activity.getAllowRegistrationAfterStart()) && ActivityStagePolicy.main(timeline)==null) return false;
         return participationPolicy.canCancel(activity.getLifecycleStatus(),activity.getDeletedAt()!=null,
-                Boolean.TRUE.equals(activity.getAllowRegistrationAfterStart()),timeline,LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")));
+                Boolean.TRUE.equals(activity.getAllowRegistrationAfterStart()),timeline,LocalDateTime.now(TimeConfig.BUSINESS_ZONE));
     }
 
     private static void assertNotInvalidated(ActivityRegistration row) {
@@ -512,7 +514,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         }
         b.setCanCancel(Integer.valueOf(1).equals(r.getStatus()) && activity != null && canCancel(activity));
         b.setCanModify(Integer.valueOf(1).equals(r.getStatus()) && schema.path("allowModification").asBoolean(true)
-                && activity != null && "OPEN".equals(state(activity, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")))));
+                && activity != null && "OPEN".equals(state(activity, LocalDateTime.now(TimeConfig.BUSINESS_ZONE))));
         b.setAnswers(answers);
         return b;
     }
@@ -521,7 +523,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         return participationPolicy.canCancel(activity.getLifecycleStatus(), activity.getDeletedAt() != null,
                 Boolean.TRUE.equals(activity.getAllowRegistrationAfterStart()),
                 timelineService.listTimelinesByTarget(cn.jualn.miniapp.common.enums.TargetType.ACTIVITY, activity.getId()),
-                LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")));
+                LocalDateTime.now(TimeConfig.BUSINESS_ZONE));
     }
 
     private static boolean platform(Integer mode) {

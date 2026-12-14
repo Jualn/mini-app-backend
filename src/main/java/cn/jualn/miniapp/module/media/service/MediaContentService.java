@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.media.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import org.springframework.beans.factory.annotation.Autowired;
 
 import cn.jualn.miniapp.module.media.entity.MediaUploadRecord;
@@ -33,7 +35,7 @@ public class MediaContentService {
                 || file.getCleanupStartedAt()!=null || file.getDeclaredSizeBytes()==null || file.getDeclaredSizeBytes()<=0
                 || file.getDeclaredSizeBytes()>10485760 || file.getDeclaredContentType()==null
                 || !List.of("image/jpeg","image/png","image/webp","image/gif").contains(file.getDeclaredContentType()))throw missing();
-        if(file.getStatus()==0 && file.getBoundTargetId()==null && file.getCleanupAfter().isAfter(LocalDateTime.now(ZoneId.of("Asia/Shanghai")))
+        if(file.getStatus()==0 && file.getBoundTargetId()==null && file.getCleanupAfter().isAfter(LocalDateTime.now(TimeConfig.BUSINESS_ZONE))
                 && !admin && actor!=null && actor.equals(file.getUserId())) {
             if(growth.isGrowth(id) && !growth.candidateAllowed(id,actor,growthAuthorization::candidate))throw missing();
             return project(file);

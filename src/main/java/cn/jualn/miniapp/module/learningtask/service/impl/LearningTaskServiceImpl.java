@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.learningtask.service.impl;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
@@ -93,7 +95,6 @@ public class LearningTaskServiceImpl implements LearningTaskService {
     @org.springframework.beans.factory.annotation.Autowired
     private cn.jualn.miniapp.module.learningtask.service.LearningTaskSubmitterSummaryReader summaries;
 
-    private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
     private static final TypeReference<List<Long>> IDS = new TypeReference<>() {
     };
     private final LearningTaskMapper tasks;
@@ -516,7 +517,7 @@ public class LearningTaskServiceImpl implements LearningTaskService {
             long credited = assignments.stream().filter(a -> "COMPLETED".equals(a.getProgress()) && credit(task) != null
                     && "COUNTED".equals(providers.creditResult(credit(task), a.getId()).get("state"))).count();
             return details(task, java.util.Map.of("previewId", id, "expiresAt",
-                    expires.atZone(java.time.ZoneId.of("Asia/Shanghai")).toOffsetDateTime().toString(),
+                    expires.atZone(java.time.TimeConfig.BUSINESS_ZONE).toOffsetDateTime().toString(),
                     "pendingCount", java.math.BigInteger.valueOf(pending), "rejectedCount", java.math.BigInteger.valueOf(rejected),
                     "creditedCount", java.math.BigInteger.valueOf(credited), "affectedCount",
                     java.math.BigInteger.valueOf(assignments.stream().filter(a -> a.getLatestSubmissionId() != null).count())));
@@ -651,7 +652,7 @@ public class LearningTaskServiceImpl implements LearningTaskService {
                                     String decision, String reason, LocalDateTime now) {
         var evidence = new LearningTaskBO.CorrectionEvidence(java.util.UUID.randomUUID().toString(),
                 submission.getId().toString(), Long.toString(actor),
-                now.atZone(java.time.ZoneId.of("Asia/Shanghai")).toOffsetDateTime(), decision, reason);
+                now.atZone(java.time.TimeConfig.BUSINESS_ZONE).toOffsetDateTime(), decision, reason);
         String representation = write(evidence);
         ledger.reviewCorrection(evidence.correctionId(), assignment.getId(), submission.getId(), now, representation);
         assignment.setLatestReviewCorrection(representation);
@@ -700,7 +701,7 @@ public class LearningTaskServiceImpl implements LearningTaskService {
         return once(actor, false, "changeLearningTaskAssignmentWindow", assignmentId, key, command, () -> {
             checkAssignment(tag, task, assignment);
             var now = now();
-            var endsAt = precision(LocalDateTime.ofInstant(command.endsAt().toInstant(), java.time.ZoneId.of("Asia/Shanghai")));
+            var endsAt = precision(LocalDateTime.ofInstant(command.endsAt().toInstant(), java.time.TimeConfig.BUSINESS_ZONE));
             if (!active(assignment) || !"PUBLISHED".equals(task.getStatus()) || !now.isBefore(endsAt))
                 throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict("learning-window-conflict", "任务或期限不可补开");
             var reason = command.reason();

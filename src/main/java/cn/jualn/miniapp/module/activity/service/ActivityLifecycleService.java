@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.activity.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
@@ -299,7 +301,7 @@ public class ActivityLifecycleService {
     }
 
     void refreshActivityReminder(Activity activity) {
-        LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         List<TimelineFactBO> timeline =
                 timelineService.listTimelinesByTarget(TargetType.ACTIVITY, activity.getId());
         notifyService.reconcileReminders(TargetType.ACTIVITY, activity.getId(),

@@ -6,6 +6,7 @@ import cn.jualn.miniapp.module.activity.converter.PersonalRegistrationConverter;
 import cn.jualn.miniapp.module.activity.vo.MyActivityRegistrationItemVO;
 import cn.jualn.miniapp.module.activity.vo.ActivitySummaryVO;
 import cn.jualn.miniapp.module.timeline.service.TimelineSchedulePolicy;
+import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.common.web.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
@@ -35,7 +36,7 @@ public class MyActivityRegistrationsController {
                     category, a.organizer(), a.primaryLocation(), a.mainSchedule() == null ? null : TimelineSchedulePolicy.view(a.mainSchedule()),
                     a.publishStatus() == 1 ? "PUBLISHED" : a.publishStatus() == 2 ? "UNPUBLISHED" : "DRAFT",
                     a.lifecycleStatus() == 1 ? "ENDED" : a.lifecycleStatus() == 2 ? "CANCELLED" : "ACTIVE", a.publicAccess(),
-                    new ActivitySummaryVO.Availability(a.stageState(), a.evaluatedAt().atOffset(java.time.ZoneOffset.ofHours(8))));
+                    new ActivitySummaryVO.Availability(a.stageState(), PlatformTime.toApi(a.evaluatedAt())));
             return new MyActivityRegistrationItemVO(activity, converter.toVO(item.registration()),
                     StrongEtag.of("activity-registration", item.registration().getId(), item.registration().getContractVersion()));
         }).toList();

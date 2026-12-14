@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.user.service.impl;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.common.web.NameReadBO;
@@ -105,7 +107,7 @@ public class UserServiceImpl implements UserService {
 
     private void assertProfileAllowed(UserProfile profile) {
         if (Objects.equals(profile.getStatus(), UserStatus.BANNED.getCode())
-                && (profile.getBanExpireAt() == null || profile.getBanExpireAt().isAfter(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))))) {
+                && (profile.getBanExpireAt() == null || profile.getBanExpireAt().isAfter(LocalDateTime.now(TimeConfig.BUSINESS_ZONE)))) {
             throw ContractProblemException.forbidden("无权限访问");
         }
     }

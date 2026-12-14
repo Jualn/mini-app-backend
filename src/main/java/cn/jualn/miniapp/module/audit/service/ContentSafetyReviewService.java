@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.audit.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -55,7 +57,7 @@ public class ContentSafetyReviewService {
         r.setSubmissionVersion(UUID.randomUUID().toString());
         r.setManualIntake(result.getManualTaskId() != null);
         r.setState(r.isManualIntake() ? "pending" : "checking");
-        r.setCreatedAt(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")));
+        r.setCreatedAt(LocalDateTime.now(TimeConfig.BUSINESS_ZONE));
         var attachments=new ArrayList<AdminReviewDetailBO.Attachment>();
         if(input.getAuditScene()==AuditScene.POST) {
             var p=mapper.lockPost(input.getTargetId());if(p==null) throw unavailable();
@@ -112,7 +114,7 @@ public class ContentSafetyReviewService {
         }
         var c=mapper.comment(r.getTargetId());if(c==null) return "target-deleted";
         boolean subject=switch(c.getTargetType()) {
-            case 1 -> {var p=lock?mapper.lockPost(c.getTargetId()):mapper.post(c.getTargetId());yield p!=null && p.getDeletedAt()==null && p.getStatus()==2 && !Boolean.TRUE.equals(p.getAdminHidden()) && (Integer.valueOf(1).equals(p.getAuditStatus()) || Boolean.TRUE.equals(p.getCommunityVersion()) && p.getTemporaryVisibleUntil()!=null && LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).isBefore(p.getTemporaryVisibleUntil()));}
+            case 1 -> {var p=lock?mapper.lockPost(c.getTargetId()):mapper.post(c.getTargetId());yield p!=null && p.getDeletedAt()==null && p.getStatus()==2 && !Boolean.TRUE.equals(p.getAdminHidden()) && (Integer.valueOf(1).equals(p.getAuditStatus()) || Boolean.TRUE.equals(p.getCommunityVersion()) && p.getTemporaryVisibleUntil()!=null && LocalDateTime.now(TimeConfig.BUSINESS_ZONE).isBefore(p.getTemporaryVisibleUntil()));}
             case 2 -> "1".equals(lock?mapper.lockActivity(c.getTargetId()):mapper.activity(c.getTargetId()));
             case 3 -> "1".equals(lock?mapper.lockEvent(c.getTargetId()):mapper.event(c.getTargetId()));
             default -> false;
@@ -163,7 +165,7 @@ public class ContentSafetyReviewService {
     }
     @Transactional(propagation=Propagation.MANDATORY)
     public void finishManual(ContentSafetyReview r,boolean approved) {
-        r.setState(approved?"approved":"rejected");r.setDecisionOrigin("manual");r.setDecidedAt(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")));mapper.save(r);
+        r.setState(approved?"approved":"rejected");r.setDecisionOrigin("manual");r.setDecidedAt(LocalDateTime.now(TimeConfig.BUSINESS_ZONE));mapper.save(r);
     }
     /** Called by the durable audit.completed handler, inside its consumption transaction. */
     @Transactional(propagation=Propagation.MANDATORY)
@@ -187,6 +189,6 @@ public class ContentSafetyReviewService {
             if(r.getTargetType()==1) posts.getObject().applyContentSafety(r.getTargetId(),r.getBusinessRevision(),next);
             else comments.getObject().applyContentSafety(r.getTargetId(),next);
         }
-        r.setState(next);if(next.equals("approved") || next.equals("rejected")) {r.setDecisionOrigin("automatic");r.setDecidedAt(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")));}mapper.save(r);
+        r.setState(next);if(next.equals("approved") || next.equals("rejected")) {r.setDecisionOrigin("automatic");r.setDecidedAt(LocalDateTime.now(TimeConfig.BUSINESS_ZONE));}mapper.save(r);
     }
 }

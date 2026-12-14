@@ -1,4 +1,6 @@
 package cn.jualn.miniapp.module.audit.service;
+
+import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.audit.mapper.ContentSafetyReviewMapper;
 import cn.jualn.miniapp.infrastructure.async.outbox.OutboxService;
 import cn.jualn.miniapp.infrastructure.async.job.UnknownOutcomeException;
@@ -25,7 +27,7 @@ public class ContentSafetyCheckExecution {
         if("failed".equals(check.getExecutionState())) {
             // This state is only recorded before invoking the remote provider. A new attempt is safe.
             var log=cn.jualn.miniapp.module.audit.entity.ContentAuditLog.builder().targetType(round.getTargetType()).targetId(round.getTargetId())
-                .reviewTaskId(round.getTaskId()).auditSource(1).finalResult(0).createdAt(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))).build();logs.insert(log);
+                .reviewTaskId(round.getTaskId()).auditSource(1).finalResult(0).createdAt(LocalDateTime.now(TimeConfig.BUSINESS_ZONE)).build();logs.insert(log);
             var replacement=new cn.jualn.miniapp.module.audit.entity.ContentSafetyCheck();replacement.setAuditLogId(log.getId());replacement.setTaskId(round.getTaskId());replacement.setInputReference(check.getInputReference());replacement.setSupersedesCheckId(check.getAuditLogId());mapper.insertCheck(replacement);check=replacement;
         }
         if(mapper.begin(check.getAuditLogId())==1) return check.getAuditLogId();
@@ -47,7 +49,7 @@ public class ContentSafetyCheckExecution {
     @Transactional
     public void markMissingCallbacks() {
         // No remote resubmission: a late callback may still resolve this same attempt.
-        for(var r:mapper.waiting()) if(r.getCreatedAt().isBefore(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).minusMinutes(15))) {
+        for(var r:mapper.waiting()) if(r.getCreatedAt().isBefore(LocalDateTime.now(TimeConfig.BUSINESS_ZONE).minusMinutes(15))) {
             mapper.lock(r.getTaskId());
             for(var c:mapper.checks(r.getTaskId())) if(mapper.unknown(c.getAuditLogId())==1)
                 outbox.append("audit.completed",1,null,"audit-log",c.getAuditLogId().toString(),new AuditCompletedEventPayload(c.getAuditLogId(),AuditScene.fromCode(r.getTargetType()),r.getTargetId(),false,null));

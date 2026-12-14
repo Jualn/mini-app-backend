@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.infrastructure.async.job;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.observability.ObservabilityContext;
 import cn.jualn.miniapp.infrastructure.async.AsyncMetricNames;
 import io.micrometer.core.instrument.Counter;
@@ -53,7 +55,7 @@ public class JobWorker {
                 executor.execute(() -> execute(job));
             } catch (RejectedExecutionException rejected) {
                 String jobType = handlers.metricType(job.getJobType(), job.getSchemaVersion());
-                String result = mapper.markRetry(job.getId(), owner, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).plusSeconds(10),
+                String result = mapper.markRetry(job.getId(), owner, LocalDateTime.now(TimeConfig.BUSINESS_ZONE).plusSeconds(10),
                         "internal", "executor_saturated") == 1 ? "rejected" : "stale_owner";
                 meters.counter(AsyncMetricNames.JOB_EXECUTION, "job.type", jobType,
                         "result", result, "error.category", "internal").increment();
@@ -90,7 +92,7 @@ public class JobWorker {
             JobExecutionContext execution = new JobExecutionContext(job.getId(), job.getLeaseOwner(), mapper,
                     Duration.ofSeconds(90));
             handlers.dispatch(job, execution);
-            if (mapper.markSucceeded(job.getId(), job.getLeaseOwner(), LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))) != 1) {
+            if (mapper.markSucceeded(job.getId(), job.getLeaseOwner(), LocalDateTime.now(TimeConfig.BUSINESS_ZONE)) != 1) {
                 log.warn("result=failure errorCategory=conflict reason=stale_job_owner jobType={}", jobType);
                 result = "stale_owner";
                 errorCategory = "conflict";
@@ -116,7 +118,7 @@ public class JobWorker {
         boolean exhausted = job.getAttempt() >= job.getMaxAttempts();
         if (failure.kind() == JobFailureClassifier.Kind.PERMANENT
                 || failure.kind() == JobFailureClassifier.Kind.UNKNOWN || exhausted) {
-            if (mapper.markDead(job.getId(), job.getLeaseOwner(), failure.category(), message, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))) != 1) {
+            if (mapper.markDead(job.getId(), job.getLeaseOwner(), failure.category(), message, LocalDateTime.now(TimeConfig.BUSINESS_ZONE)) != 1) {
                 log.warn("result=failure errorCategory=conflict reason=stale_job_owner jobType={}", jobType);
                 return new FailureResult("stale_owner", "conflict");
             }
@@ -128,7 +130,7 @@ public class JobWorker {
                     failure.category());
         }
         if (mapper.markRetry(job.getId(), job.getLeaseOwner(),
-                LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).plus(retrySchedule.delay(job.getAttempt())), failure.category(), message) != 1) {
+                LocalDateTime.now(TimeConfig.BUSINESS_ZONE).plus(retrySchedule.delay(job.getAttempt())), failure.category(), message) != 1) {
             log.warn("result=failure errorCategory=conflict reason=stale_job_owner jobType={}", jobType);
             return new FailureResult("stale_owner", "conflict");
         }

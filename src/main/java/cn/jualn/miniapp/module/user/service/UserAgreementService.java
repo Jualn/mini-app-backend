@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.user.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -45,7 +47,7 @@ public class UserAgreementService {
             userAgreementMapper.insert(userAgreement);
         } else {
             userAgreement.setVersion(version);
-            userAgreement.setAgreedAt(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")));
+            userAgreement.setAgreedAt(LocalDateTime.now(TimeConfig.BUSINESS_ZONE));
             userAgreementMapper.updateById(userAgreement);
         }
 

@@ -1,5 +1,9 @@
 package cn.jualn.miniapp.module.activity.service.impl;
 
+import cn.jualn.miniapp.common.time.PlatformTime;
+
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.entity.ActivityRegistration;
 import cn.jualn.miniapp.module.activity.service.ActivityFormPolicy;
@@ -140,7 +144,7 @@ final class ActivityRegistrationExport {
     }
 
     private static String xlsxTime(LocalDateTime value) {
-        return value == null ? "" : value.atZone(ZoneId.of("Asia/Shanghai")).format(XLSX_TIME);
+        return value == null ? "" : value.atZone(TimeConfig.BUSINESS_ZONE).format(XLSX_TIME);
     }
 
     private static String xlsxDisplay(JsonNode field, JsonNode answer) {
@@ -164,7 +168,7 @@ final class ActivityRegistrationExport {
     }
 
     private static String time(LocalDateTime value) {
-        return value == null ? "" : value.atOffset(java.time.ZoneOffset.ofHours(8)).toString();
+        return value == null ? "" : PlatformTime.toApi(value).toString();
     }
 
     private static void line(StringBuilder target, List<String> cells) {

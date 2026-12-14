@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.media.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.module.media.bo.AdminAttachmentReadBO;
 
@@ -46,7 +48,7 @@ public class MediaAccessService implements MediaAccess {
                     var value = metadata.get(id);
                     boolean articleResource=articleIds.contains(id);
                     if(articleResource && articleFailure!=null) throw articleFailure;
-                    if (value == null || ("CANDIDATE".equals(value.getRetention()) && !value.getExpiresAt().isAfter(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))))
+                    if (value == null || ("CANDIDATE".equals(value.getRetention()) && !value.getExpiresAt().isAfter(LocalDateTime.now(TimeConfig.BUSINESS_ZONE)))
                             || (types.isEmpty() && !Objects.equals(value.getRegisteredBy(),actor)) || (articleResource?!articleReadable.contains(id):!reusableAllowed(decision, types))) {
                         result.add(new AdminAttachmentReadBO(id, "UNAVAILABLE", null, null));
                         continue;

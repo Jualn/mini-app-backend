@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.infrastructure.async.outbox;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -35,7 +37,7 @@ public class OutboxService {
         event.setAggregateType(aggregateType);
         event.setAggregateId(aggregateId);
         event.setPayload(write(payload));
-        event.setNextAttemptAt(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")));
+        event.setNextAttemptAt(LocalDateTime.now(TimeConfig.BUSINESS_ZONE));
         mapper.insert(event);
         return event.getMessageId();
     }

@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.user.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
 import java.time.ZoneId;
@@ -26,7 +28,7 @@ public class UserCurrentLoginAccess {
         // User restriction timestamps use Beijing business time; this database clock explicitly returns UTC.
         var utc=users.selectCurrentUtcTime();
         if(utc==null) throw ContractProblemException.serviceUnavailable("Current account time cannot be verified");
-        var now=utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(ZoneId.of("Asia/Shanghai")).toLocalDateTime();
+        var now=utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(TimeConfig.BUSINESS_ZONE).toLocalDateTime();
         if(row.getStatus()==3 && (row.getBanExpireAt()==null || row.getBanExpireAt().isAfter(now)))
             throw ContractProblemException.forbidden("账号已被封禁");
     }

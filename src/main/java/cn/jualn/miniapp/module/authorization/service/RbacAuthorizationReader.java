@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.authorization.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
 import cn.jualn.miniapp.module.authorization.support.RbacProblems;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
@@ -143,7 +145,7 @@ public class RbacAuthorizationReader {
     static boolean accountEligible(Subject subject, LocalDateTime now) {
         if (subject == null || subject.getStatus() == null || !Set.of(1, 2, 3).contains(subject.getStatus()))
             throw RbacProblems.unavailable();
-        var accountNow = now.atOffset(ZoneOffset.UTC).atZoneSameInstant(ZoneId.of("Asia/Shanghai")).toLocalDateTime();
+        var accountNow = now.atOffset(ZoneOffset.UTC).atZoneSameInstant(TimeConfig.BUSINESS_ZONE).toLocalDateTime();
         return subject.getDeletedAt() == null && (subject.getStatus() == 1 || subject.getBanExpireAt() != null && !subject.getBanExpireAt().isAfter(accountNow));
     }
 }

@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.user.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import org.springframework.transaction.annotation.Propagation;
 
 import cn.dev33.satoken.stp.StpUtil;
@@ -59,7 +61,7 @@ public class UserAccountService {
             return false;
         }
         return auth.getBanExpireAt() == null
-                || auth.getBanExpireAt().isAfter(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")));
+                || auth.getBanExpireAt().isAfter(LocalDateTime.now(TimeConfig.BUSINESS_ZONE));
     }
 
     public static final String SESSION_VERSION = "accountSessionVersion";
@@ -93,7 +95,7 @@ public class UserAccountService {
     public void lockCommunityWriter(long id) {
         var row=userProfileMapper.lockContentAccount(id);if(row==null)throw ContractProblemException.unauthorized("未登录或Token已过期");
         var auth=toUserAuthBO(row);
-        if(auth.getBanExpireAt()!=null && !auth.getBanExpireAt().isAfter(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")))) auth.setStatus(UserStatus.NORMAL);
+        if(auth.getBanExpireAt()!=null && !auth.getBanExpireAt().isAfter(LocalDateTime.now(TimeConfig.BUSINESS_ZONE))) auth.setStatus(UserStatus.NORMAL);
         requireCommunity(auth);
     }
     private void requireCommunity(UserAuthBO auth) {
@@ -177,7 +179,7 @@ public class UserAccountService {
 
         LocalDateTime expireAt = command.getDurationDays() == null
                 ? null
-                : LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).plusDays(command.getDurationDays());
+                : LocalDateTime.now(TimeConfig.BUSINESS_ZONE).plusDays(command.getDurationDays());
         int updated = userProfileMapper.update(null,
                 new LambdaUpdateWrapper<UserProfile>()
                         .set(UserProfile::getStatus, targetStatus.getCode())
@@ -227,7 +229,7 @@ public class UserAccountService {
         LocalDateTime expireAt = auth.getBanExpireAt();
         if (auth.getStatus() == UserStatus.NORMAL
                 || expireAt == null
-                || expireAt.isAfter(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")))) {
+                || expireAt.isAfter(LocalDateTime.now(TimeConfig.BUSINESS_ZONE))) {
             return auth;
         }
 
@@ -238,7 +240,7 @@ public class UserAccountService {
                         .set(UserProfile::getBanExpireAt, null)
                         .eq(UserProfile::getId, auth.getId())
                         .eq(UserProfile::getStatus, auth.getStatus().getCode())
-                        .le(UserProfile::getBanExpireAt, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")))
+                        .le(UserProfile::getBanExpireAt, LocalDateTime.now(TimeConfig.BUSINESS_ZONE))
                         .isNull(UserProfile::getDeletedAt));
         evictUserProfileCache(auth.getId());
         if (updated > 0) {

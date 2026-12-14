@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.infrastructure.async.stream;
 
+import cn.jualn.miniapp.common.time.PlatformTime;
+
 import cn.jualn.miniapp.infrastructure.async.message.MessageEnvelope;
 import cn.jualn.miniapp.infrastructure.async.outbox.OutboxEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -11,7 +13,6 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -33,7 +34,7 @@ public class EventStreamTransport {
         fields.put("messageId", event.getMessageId());
         fields.put("topic", event.getTopic());
         fields.put("schemaVersion", String.valueOf(event.getSchemaVersion()));
-        fields.put("createdAt", event.getCreatedAt().atOffset(ZoneOffset.ofHours(8)).toString());
+        fields.put("createdAt", PlatformTime.toApi(event.getCreatedAt()).toString());
         if (event.getOperationId() != null) fields.put("operationId", event.getOperationId());
         fields.put("payload", event.getPayload());
         return String.valueOf(redisTemplate.opsForStream()

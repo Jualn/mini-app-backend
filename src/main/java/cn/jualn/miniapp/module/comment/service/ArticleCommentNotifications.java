@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.comment.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import cn.jualn.miniapp.module.notify.bo.NotificationCenterBO;
@@ -27,7 +29,7 @@ public class ArticleCommentNotifications {
                 actor, new NotificationCenterBO.Subject("COMMENT", Long.toString(repliedCommentId)), target(articleId, newCommentId));
         notifications.processNotificationPayload(NotifyPayload.builder().receiverId(recipient).senderId(actorId).type(NotifyType.COMMENT_REPLIED)
                 .title("有人回复了你").content(excerpt(content))
-                .contentData(new cn.jualn.miniapp.module.notify.payload.data.ReplyNoticeData(excerpt(quote),excerpt(content),actor==null?"":actor.nickname(),java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))))
+                .contentData(new cn.jualn.miniapp.module.notify.payload.data.ReplyNoticeData(excerpt(quote),excerpt(content),actor==null?"":actor.nickname(),java.time.LocalDateTime.now(TimeConfig.BUSINESS_ZONE)))
                 .targetType(TargetType.ARTICLE).targetId(articleId).snapshot(snapshot)
                 .sourceKey("reply:" + newCommentId + ":receiver:" + recipient + ":approved").build());
     }

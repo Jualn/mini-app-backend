@@ -34,8 +34,8 @@ import org.springframework.stereotype.Component;
 /** Canonical admin representation mapping; business state belongs to draft and lifecycle capabilities. */
 @Component
 public class AdminPublicEventConverter {
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = new ObjectMapper()
+            .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
 
     public AdminPublicEventQueryBO toQueryBO(AdminPublicEventPageQuery query) {
         return AdminPublicEventQueryBO.builder().keyword(trim(query.getQ()))

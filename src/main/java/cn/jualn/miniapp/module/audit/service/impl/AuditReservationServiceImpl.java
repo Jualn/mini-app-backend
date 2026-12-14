@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.audit.service.impl;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.constant.UserContext;
@@ -96,7 +98,7 @@ public class AuditReservationServiceImpl implements AuditReservationService {
                     "audit-log:" + textLog.getId(), "content-audit-log", String.valueOf(textLog.getId()),
                     new AuditTextJobPayload(textLog.getId(), bo.getAuditScene(), bo.getTargetId(),
                             text, wxScene(bo.getAuditScene()), actor),
-                    LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")), 4));
+                    LocalDateTime.now(TimeConfig.BUSINESS_ZONE), 4));
             }
         }
 
@@ -119,7 +121,7 @@ public class AuditReservationServiceImpl implements AuditReservationService {
                         "audit-log:" + mediaLog.getId(), "content-audit-log", String.valueOf(mediaLog.getId()),
                         new AuditMediaJobPayload(mediaLog.getId(), bo.getAuditScene(), bo.getTargetId(),
                                 item.getMediaUrl(), item.getMediaType(), wxScene(bo.getAuditScene()), actor),
-                        LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")), 4));
+                        LocalDateTime.now(TimeConfig.BUSINESS_ZONE), 4));
 
                 mediaResults.add(AuditReserveResultBO.MediaItem.builder()
                         .auditLogId(mediaLog.getId())

@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.audit.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
 import cn.jualn.miniapp.module.audit.entity.ContentAuditLog;
 import cn.jualn.miniapp.module.audit.enums.AuditSourceEnum;
@@ -43,7 +45,7 @@ public class AuditLogService {
         var log = ContentAuditLog.builder().targetType(scene.getCode())
                 .targetId(uploaderId).auditSource(AuditSourceEnum.WX_AUTO.getCode())
                 .finalResult(AuditStatus.PENDING.getCode())
-                .createdAt(LocalDateTime.now(ZoneId.of("Asia/Shanghai"))).build();
+                .createdAt(LocalDateTime.now(TimeConfig.BUSINESS_ZONE)).build();
         if (logs.insert(log) != 1 || log.getId() == null)
             throw new IllegalStateException("Private material audit reservation failed");
         return log.getId();

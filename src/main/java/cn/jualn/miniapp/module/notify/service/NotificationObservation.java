@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.notify.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -13,11 +15,11 @@ public final class NotificationObservation {
             for (var synchronization : TransactionSynchronizationManager.getSynchronizations()) {
                 if (synchronization instanceof Boundary boundary) return boundary.time;
             }
-            var boundary = new Boundary(LocalDateTime.now(ZoneId.of("Asia/Shanghai")).truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
+            var boundary = new Boundary(LocalDateTime.now(TimeConfig.BUSINESS_ZONE).truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
             TransactionSynchronizationManager.registerSynchronization(boundary);
             return boundary.time;
         }
-        return LocalDateTime.now(ZoneId.of("Asia/Shanghai")).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        return LocalDateTime.now(TimeConfig.BUSINESS_ZONE).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
     }
     private static final class Boundary implements TransactionSynchronization {
         private final LocalDateTime time;

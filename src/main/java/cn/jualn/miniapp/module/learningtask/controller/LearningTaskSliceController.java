@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.learningtask.controller;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.learningtask.LearningTaskEtags;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO;
 import cn.jualn.miniapp.module.learningtask.converter.LearningTaskDraftConverter;
@@ -167,7 +169,7 @@ public class LearningTaskSliceController {
         if (request.firstDeadline() == null) {
             throw cn.jualn.miniapp.module.learningtask.LearningTaskProblems.invalid("firstDeadline");
         }
-        return taskResponse(tasks.deadline(drafts.taskId(taskId), new LearningTaskBO.Deadline(request.firstDeadline().atZoneSameInstant(java.time.ZoneId.of("Asia/Shanghai")).toLocalDateTime(), request.reason()), tag, key));
+        return taskResponse(tasks.deadline(drafts.taskId(taskId), new LearningTaskBO.Deadline(request.firstDeadline().atZoneSameInstant(TimeConfig.BUSINESS_ZONE).toLocalDateTime(), request.reason()), tag, key));
     }
 
     @PostMapping("/v1/admin/learning-tasks/{taskId}:cancel")

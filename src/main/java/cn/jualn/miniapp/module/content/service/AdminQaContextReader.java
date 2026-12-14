@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.content.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.content.bo.AdminPostProjection.*;
 import cn.jualn.miniapp.module.content.mapper.AdminContentMapper;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
@@ -34,7 +36,7 @@ public class AdminQaContextReader {
         boolean visible=preview!=null;
         Node root=r.answerRoot()==null?null:node(r.answerRoot(),"comment",visible?mapper.answerPreview(r.answerRoot(),r.question(),r.answerRoot()):null);
         Node reply=r.replyTo()==null?null:node(r.replyTo(),"comment",visible && root!=null && "AVAILABLE".equals(root.availability())?mapper.answerPreview(r.replyTo(),r.question(),r.answerRoot()):null);
-        return new QaContext(question,root,reply,OffsetDateTime.now(ZoneId.of("Asia/Shanghai")).toString(),r.questionVersion());
+        return new QaContext(question,root,reply,OffsetDateTime.now(TimeConfig.BUSINESS_ZONE).toString(),r.questionVersion());
     }
     private Node node(Long id,String type,String preview) {return preview==null?Node.unavailable():new Node("AVAILABLE",id.toString(),type,preview);}
 }

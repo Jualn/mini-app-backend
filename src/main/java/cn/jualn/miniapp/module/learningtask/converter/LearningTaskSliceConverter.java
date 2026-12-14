@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.learningtask.converter;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO;
 import cn.jualn.miniapp.module.learningtask.service.LearningTaskRecipientOptions;
 import cn.jualn.miniapp.module.learningtask.vo.admin.LearningTaskSliceVO;
@@ -42,7 +44,7 @@ public class LearningTaskSliceConverter {
         return new LearningTaskSliceVO.AudienceMember(member.subject(), member.availability(), nullable(member.deliveryUserId()),
                 member.bindingId(), member.alreadyAssigned(), recipientDisplay);
     }
-    public String time(LocalDateTime value) { return value==null?null:value.atZone(ZoneId.of("Asia/Shanghai")).format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME); }
+    public String time(LocalDateTime value) { return value==null?null:value.atZone(TimeConfig.BUSINESS_ZONE).format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME); }
     private String id(long value) { return Long.toString(value); }
     private String nullable(Long value) { return value==null?null:value.toString(); }
 }

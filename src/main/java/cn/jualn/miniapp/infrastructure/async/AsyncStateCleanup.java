@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.infrastructure.async;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.infrastructure.async.job.AsyncJobMapper;
 import cn.jualn.miniapp.infrastructure.async.outbox.OutboxMapper;
 import cn.jualn.miniapp.infrastructure.async.message.EventConsumptionMapper;
@@ -23,7 +25,7 @@ public class AsyncStateCleanup {
     @Scheduled(cron = "${async-processing.cleanup.cron:0 25 4 * * *}", zone = "Asia/Shanghai")
     @Transactional
     public void cleanupOneBatch() {
-        LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         outbox.deletePublishedBefore(now.minusDays(14), BATCH);
         outbox.deleteDeadBefore(now.minusDays(90), BATCH);
         jobs.deleteCompletedBefore("SUCCEEDED", now.minusDays(30), BATCH);

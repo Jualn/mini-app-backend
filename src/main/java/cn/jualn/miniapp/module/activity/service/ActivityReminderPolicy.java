@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.activity.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import cn.jualn.miniapp.module.notify.reminder.ReminderSpec;
@@ -22,7 +24,7 @@ public class ActivityReminderPolicy {
                 || !Integer.valueOf(0).equals(activity.getLifecycleStatus())) {
             return List.of();
         }
-        LocalDateTime evaluatedAt = now == null ? LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")) : now;
+        LocalDateTime evaluatedAt = now == null ? LocalDateTime.now(TimeConfig.BUSINESS_ZONE) : now;
         if ("ENDED".equals(ActivityStagePolicy.state(activity.getLifecycleStatus(), timeline, evaluatedAt))) return List.of();
         java.util.ArrayList<ReminderSpec> result = new java.util.ArrayList<>();
         addUniqueRule(result, timeline, TimelineSemantic.ACTIVITY_START.name(), START_OFFSET,

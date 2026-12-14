@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.media.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.enums.*;
 import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.module.article.service.*;
@@ -33,7 +35,7 @@ public class ArticleMediaWriter {
         for (int i = 0; i < keys.size(); i++) {
             var file = files.get(i);
             records.add(MediaUploadRecord.builder().objectKey(keys.get(i)).userId(operator).targetType(TargetType.ARTICLE.getCode())
-                    .status(0).cleanupAfter(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).plusHours(3)).retryCount(0).declaredKind(file.kind())
+                    .status(0).cleanupAfter(LocalDateTime.now(TimeConfig.BUSINESS_ZONE).plusHours(3)).retryCount(0).declaredKind(file.kind())
                     .declaredContentType(file.contentType()).declaredSizeBytes(file.sizeBytes()).build());
         }
         if (uploads.insertBatch(records) != records.size())
@@ -76,7 +78,7 @@ public class ArticleMediaWriter {
     static void requirePending(MediaUploadRecord record, long operator) {
         if (record == null || !Long.valueOf(operator).equals(record.getUserId()) || !Integer.valueOf(8).equals(record.getTargetType())
                 || !Integer.valueOf(0).equals(record.getStatus()) || record.getCleanupStartedAt() != null
-                || record.getBoundAttachmentId() != null || record.getBoundTargetId() != null || !record.getCleanupAfter().isAfter(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))))
+                || record.getBoundAttachmentId() != null || record.getBoundTargetId() != null || !record.getCleanupAfter().isAfter(LocalDateTime.now(TimeConfig.BUSINESS_ZONE)))
             ArticleBodyCodec.invalid("#/url", "Upload is not available to this administrator");
     }
 }

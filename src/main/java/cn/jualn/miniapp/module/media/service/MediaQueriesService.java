@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.media.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -57,7 +59,7 @@ public class MediaQueriesService implements MediaQueries {
     public MediaAttachmentBO getAttachment(Long attachmentId) {
         if (attachmentId == null || attachmentId <= 0) throw ContractProblemException.notFound("附件不存在");
         MediaAttachment value = mediaAttachmentMapper.selectById(attachmentId);
-        if (value == null || Boolean.TRUE.equals(value.getDeleted()) || ("CANDIDATE".equals(value.getRetention()) && !value.getExpiresAt().isAfter(LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))))) throw ContractProblemException.notFound("附件不存在");
+        if (value == null || Boolean.TRUE.equals(value.getDeleted()) || ("CANDIDATE".equals(value.getRetention()) && !value.getExpiresAt().isAfter(LocalDateTime.now(TimeConfig.BUSINESS_ZONE)))) throw ContractProblemException.notFound("附件不存在");
         return mediaConverter.toBO(value);
     }
 

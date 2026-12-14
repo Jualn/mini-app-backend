@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.publicevent.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -114,7 +116,7 @@ public class PublicEventLifecycleService {
     }
 
     void refreshEventReminder(PublicEvent exam) {
-        LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         List<cn.jualn.miniapp.module.timeline.bo.TimelineFactBO> timeline =
                 timelineService.listTimelinesByTarget(TargetType.EXAM, exam.getId());
         notifyService.reconcileReminders(TargetType.EXAM, exam.getId(),

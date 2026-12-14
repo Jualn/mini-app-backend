@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.comment.service.impl;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.audit.annotation.AuditTarget;
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
 import cn.jualn.miniapp.module.interact.service.InteractionSubjects;
@@ -162,7 +164,7 @@ public class CommentAuditCallback implements AuditResultCallback {
                         content.getTitle() == null ? "" : content.getTitle(),
                         truncate(comment.getContent(), 20),
                         senderName,
-                        comment.getCreatedAt() == null ? LocalDateTime.now(ZoneId.of("Asia/Shanghai")) : comment.getCreatedAt(),
+                        comment.getCreatedAt() == null ? LocalDateTime.now(TimeConfig.BUSINESS_ZONE) : comment.getCreatedAt(),
                         content.getPreview()))
                 .build();
 
@@ -201,7 +203,7 @@ public class CommentAuditCallback implements AuditResultCallback {
                         truncate(quoted.getContent(), 20),
                         truncate(comment.getContent(), 20),
                         senderName,
-                        LocalDateTime.now(ZoneId.of("Asia/Shanghai"))))
+                        LocalDateTime.now(TimeConfig.BUSINESS_ZONE)))
                 .build();
 
         notifyService.processNotificationPayload(payload);

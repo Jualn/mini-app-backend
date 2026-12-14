@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.publicevent.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import cn.jualn.miniapp.module.notify.reminder.ReminderSpec;
@@ -20,7 +22,7 @@ public class PublicEventReminderPolicy {
                 || !Integer.valueOf(0).equals(event.getLifecycleStatus())) {
             return List.of();
         }
-        LocalDateTime evaluatedAt = now == null ? LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")) : now;
+        LocalDateTime evaluatedAt = now == null ? LocalDateTime.now(TimeConfig.BUSINESS_ZONE) : now;
         java.util.ArrayList<ReminderSpec> result = new java.util.ArrayList<>();
         addUniqueRule(result, timeline, TimelineSemantic.PUBLIC_EVENT_START.name(), START_OFFSET,
                 "PUBLIC_EVENT_START_REMINDER", NotifyType.PUBLIC_EVENT_START_REMINDER,

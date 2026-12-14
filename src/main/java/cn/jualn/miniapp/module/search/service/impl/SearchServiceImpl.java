@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.search.service.impl;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.activity.enums.ActivityStatus;
@@ -246,7 +248,7 @@ public class SearchServiceImpl implements SearchService {
     }
 
     private LocalDateTime normalizePublishedAt(LocalDateTime publishedAt) {
-        return publishedAt == null ? LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")) : publishedAt;
+        return publishedAt == null ? LocalDateTime.now(TimeConfig.BUSINESS_ZONE) : publishedAt;
     }
 
     /**

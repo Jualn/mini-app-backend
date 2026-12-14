@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.config;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.async.ScheduledContextDecorator;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,7 +22,7 @@ public class SchedulingConfig implements SchedulingConfigurer {
     @Bean("taskScheduler")
     public ThreadPoolTaskScheduler taskScheduler() {
         ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
-        scheduler.setClock(java.time.Clock.system(java.time.ZoneId.of("Asia/Shanghai")));
+        scheduler.setClock(java.time.Clock.system(TimeConfig.BUSINESS_ZONE));
         // 2核机器，定时任务不多，2个线程够用
         // 当前任务：互动计数回写（可按需扩展）
         scheduler.setPoolSize(2);

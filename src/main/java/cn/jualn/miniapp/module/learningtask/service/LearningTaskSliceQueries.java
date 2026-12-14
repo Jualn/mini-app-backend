@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.learningtask.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO;
@@ -30,7 +32,7 @@ public class LearningTaskSliceQueries {
     private final Clock clock;
     public LearningTaskSliceQueries(LearningTaskService tasks,LearningTaskProviders providers,LearningTaskSliceMapper mapper,
             LearningTaskLedgerMapper ledger,LearningTaskSliceConverter converter,LearningTaskRecipientDisplays recipientDisplays,
-            @Qualifier("learningTaskClock") Clock clock) {
+            Clock clock) {
         this.tasks=tasks; this.providers=providers; this.mapper=mapper; this.ledger=ledger; this.converter=converter;
         this.recipientDisplays=recipientDisplays; this.clock=clock;
     }
@@ -76,7 +78,7 @@ public class LearningTaskSliceQueries {
     public LearningTaskSliceVO.Statistics statistics(long task) {
         providers.authorize(LearningTaskBO.Action.STATISTICS,task,null);
         var t=tasks.get(task).task();
-        LocalDateTime now=LocalDateTime.ofInstant(clock.instant(),ZoneId.of("Asia/Shanghai"));
+        LocalDateTime now=LocalDateTime.ofInstant(clock.instant(),TimeConfig.BUSINESS_ZONE);
         int active=0,completed=0,notStarted=0,pending=0,rejected=0,overdue=0,onTime=0,historicalCompleted=0,revoked=0;
         var all=ledger.assignments(task);
         for(var a:all) {

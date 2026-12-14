@@ -1,10 +1,16 @@
 package cn.jualn.miniapp.module.wx.notice;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.MapperFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import java.nio.charset.StandardCharsets;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.List;
@@ -17,13 +23,20 @@ import java.util.List;
 @Component
 public class WxNotificationTemplateRenderer {
 
-    public record Preview(boolean valid, WxDeliveryTemplateSnapshot snapshot, List<String> errors) { }
+    public record Preview(boolean valid, WxDeliveryTemplateSnapshot snapshot, List<String> errors) {
+    }
 
-    /** Pure offline preview: no identity lookup, token, provider client or business queries. */
+    /**
+     * Pure offline preview: no identity lookup, token, provider client or business queries.
+     */
     public Preview preview(WxNotificationTemplateRegistry registry, String bindingRef, Map<String, Object> frozen) {
-        try { return new Preview(true, renderBinding(registry, bindingRef, frozen), List.of()); }
-        catch (ContractProblemException invalid) { return new Preview(false, null, List.of(invalid.getMessage())); }
-        catch (RuntimeException invalid) { return new Preview(false, null, List.of("TEMPLATE_INPUT_INVALID")); }
+        try {
+            return new Preview(true, renderBinding(registry, bindingRef, frozen), List.of());
+        } catch (ContractProblemException invalid) {
+            return new Preview(false, null, List.of(invalid.getMessage()));
+        } catch (RuntimeException invalid) {
+            return new Preview(false, null, List.of("TEMPLATE_INPUT_INVALID"));
+        }
     }
 
     public WxDeliveryTemplateSnapshot renderBinding(WxNotificationTemplateRegistry registry, String ref, Map<String, Object> frozen) {
@@ -45,15 +58,19 @@ public class WxNotificationTemplateRenderer {
             Object raw = template.bindingRef().startsWith("legacy:") ? frozen.get(field.source()) : WxNoticeFieldCatalog.read(frozen, field.source());
             if (raw == null || raw instanceof String text && !StringUtils.hasText(text)) raw = field.defaultValue();
             String value;
-            try { value = cn.jualn.miniapp.third.wx.notice.WxTemplateValueFormatter.format(raw, field.formatter(), "Asia/Shanghai", field.zone()); }
-            catch (RuntimeException invalid) { throw fieldInvalid(key, "TYPE_OR_FORMAT"); }
+            try {
+                value = cn.jualn.miniapp.third.wx.notice.WxTemplateValueFormatter.format(raw, field.formatter(), "Asia/Shanghai", field.zone());
+            } catch (RuntimeException invalid) {
+                throw fieldInvalid(key, "TYPE_OR_FORMAT");
+            }
             if (!StringUtils.hasText(value) && field.required()) throw fieldInvalid(key, "REQUIRED");
             if (value == null) value = "";
             if (field.maxLength() != null && value.codePointCount(0, value.length()) > field.maxLength()) {
                 if (!"truncate".equals(field.overflow())) throw fieldInvalid(key, "LENGTH");
                 value = limitLength(value, field.maxLength());
             }
-            if (!field.allowedValues().isEmpty() && !field.allowedValues().contains(value)) throw fieldInvalid(key, "ALLOWED_VALUES");
+            if (!field.allowedValues().isEmpty() && !field.allowedValues().contains(value))
+                throw fieldInvalid(key, "ALLOWED_VALUES");
             data.put(key, value);
         });
         return Map.copyOf(data);
@@ -64,18 +81,21 @@ public class WxNotificationTemplateRenderer {
     }
 
     public static String digest(String content) {
-        try { return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
-                .digest(content.getBytes(StandardCharsets.UTF_8))); }
-        catch (java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+        try {
+            return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(content.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
     }
 
     public static String configurationDigest(Object config) {
         try {
-            var json = new com.fasterxml.jackson.databind.ObjectMapper()
-                    .configure(com.fasterxml.jackson.databind.MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, true)
-                    .configure(com.fasterxml.jackson.databind.SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
+            var json = new ObjectMapper()
+                    .configure(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, true)
+                    .configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
             return digest(json.writeValueAsString(config));
-        } catch (com.fasterxml.jackson.core.JsonProcessingException invalid) {
+        } catch (JsonProcessingException invalid) {
             throw new IllegalStateException("Template configuration digest failed");
         }
     }

@@ -17,7 +17,6 @@ import static cn.jualn.miniapp.module.learningtask.LearningTaskProblems.missing;
 
 @Component
 public class LearningTaskDraftConverter {
-    private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
 
     public LearningTaskBO.Save create(LearningTaskDraftRequest.Create request) {
         return new LearningTaskBO.Save(request.title(), request.description(), articleId(request.articleId()),

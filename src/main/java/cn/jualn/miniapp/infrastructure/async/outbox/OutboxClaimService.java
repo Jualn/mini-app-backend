@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.infrastructure.async.outbox;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,7 +17,7 @@ public class OutboxClaimService {
 
     @Transactional
     public List<OutboxEvent> claim(String owner, int limit) {
-        LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         List<OutboxEvent> claimed = new ArrayList<>();
         for (OutboxEvent event : mapper.selectDueForUpdate(now, limit)) {
             if (mapper.claim(event.getId(), owner, now.plusSeconds(120)) == 1) {

@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.activity.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.eventcontent.service.EventContactCodec;
@@ -113,7 +115,7 @@ public class ActivityQueries {
         result.setActions(eventContentService.actions(TargetType.ACTIVITY, id));
         result.setContacts(cn.jualn.miniapp.web.PublicDisplay.isAnonymousRead()
                 ? List.of() : eventContactCodec.read(result.getContactsJson(), null, null, null));
-        LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         result.setCardTimeline(CardTimelinePolicy.select(result.getTimelineItems(), now));
         if (participationPolicy.platform(result.getRegistrationMode())) {
             var form = activityRegistrationService.getForm(id);
@@ -145,7 +147,7 @@ public class ActivityQueries {
         Map<Long, List<cn.jualn.miniapp.module.timeline.bo.TimelineFactBO>> timelines =
                 timelineService.listTimelinesByTargets(TargetType.ACTIVITY,
                         page.getList().stream().map(ActivityListBO::getId).toList());
-        LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         for (ActivityListBO item : page.getList()) {
             MediaAttachmentBO cover = item.getCoverAttachmentId() == null ? null : covers.get(item.getCoverAttachmentId());
             if (cover != null && Integer.valueOf(TargetType.ACTIVITY.getCode()).equals(cover.getTargetType())

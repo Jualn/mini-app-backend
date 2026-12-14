@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.infrastructure.async.outbox;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +26,6 @@ public class OutboxOperations {
 
     @Transactional
     public boolean manualRetryDead(long eventId) {
-        return mapper.retryDead(eventId, LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))) == 1;
+        return mapper.retryDead(eventId, LocalDateTime.now(TimeConfig.BUSINESS_ZONE)) == 1;
     }
 }

@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.user.audit;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
@@ -57,7 +59,7 @@ public abstract class AbstractUserProfileAuditCallback implements AuditResultCal
                         truncate(auditObject, 20),
                         "未通过",
                         truncate(actualReason, 20),
-                        LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))
+                        LocalDateTime.now(TimeConfig.BUSINESS_ZONE)
                 ))
                 .build());
     }

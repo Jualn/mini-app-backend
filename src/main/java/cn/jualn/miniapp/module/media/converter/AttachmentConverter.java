@@ -1,12 +1,15 @@
 package cn.jualn.miniapp.module.media.converter;
 
+import cn.jualn.miniapp.config.TimeConfig;
+
 import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.module.media.bo.AdminAttachmentReadBO;
 import cn.jualn.miniapp.module.media.vo.AdminAttachmentQueryVO;
-
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import cn.jualn.miniapp.module.media.vo.AttachmentVO;
+
 import java.util.Objects;
+
 import org.springframework.stereotype.Component;
 
 @Component
@@ -21,21 +24,23 @@ public class AttachmentConverter {
                     AdminQuery.problem(failure));
         }
     }
+
     public AttachmentVO toVO(MediaAttachmentBO value) {
-        boolean articleDocument=("PDF".equals(value.getKind()) || "WORD".equals(value.getKind()))
-                && value.getObjectKey()!=null && value.getObjectKey().startsWith("article/retained/");
+        boolean articleDocument = ("PDF".equals(value.getKind()) || "WORD".equals(value.getKind()))
+                && value.getObjectKey() != null && value.getObjectKey().startsWith("article/retained/");
         return new AttachmentVO(value.getId().toString(), value.getKind() != null ? value.getKind() :
                 switch (Objects.requireNonNull(value.getType(), "attachment type")) {
                     case IMAGE -> "IMAGE";
                     case PDF -> "PDF";
                     case WORD -> "WORD";
                     case URL -> "LINK";
+                    case VIDEO -> "VIDEO";
                 }, value.getOriginalName() == null ? "attachment-" + value.getId() : value.getOriginalName(),
                 value.getUrl(), "VIDEO".equals(value.getKind()) ? new AttachmentVO.Playback(
-                        value.getContentType(), value.getWidth(), value.getHeight(), value.getDurationSeconds()) : null,
+                value.getContentType(), value.getWidth(), value.getHeight(), value.getDurationSeconds()) : null,
                 value.getRetention() == null ? "FORMAL" : value.getRetention(),
-                "CANDIDATE".equals(value.getRetention()) && value.getExpiresAt()!=null
-                    ? value.getExpiresAt().atZone(java.time.ZoneId.of("Asia/Shanghai")).toOffsetDateTime() : null,
-                articleDocument?value.getContentType():null,articleDocument?value.getSizeBytes():null);
+                "CANDIDATE".equals(value.getRetention()) && value.getExpiresAt() != null
+                        ? value.getExpiresAt().atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime() : null,
+                articleDocument ? value.getContentType() : null, articleDocument ? value.getSizeBytes() : null);
     }
 }
