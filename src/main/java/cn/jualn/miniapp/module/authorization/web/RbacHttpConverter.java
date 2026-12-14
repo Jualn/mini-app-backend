@@ -27,9 +27,12 @@ public class RbacHttpConverter {
         return new AssignmentDetail(Long.toString(p.userId()),p.authorizationVersion(),p.catalogVersion(),RbacTime.wire(p.evaluatedAt()),assignment(p.items().get(0),p.evaluatedAt()));
     }
     public Capabilities capabilities(RbacQueryService.CapabilitiesBO c) {
+        return capabilities(c, null);
+    }
+    public Capabilities capabilities(RbacQueryService.CapabilitiesBO c, DutyContext context) {
         var d=c.decision();return new Capabilities(Long.toString(d.userId()),"ASSIGNMENT",d.canUseAdmin(),d.authorizationVersion(),d.catalogVersion(),
                 RbacTime.wire(d.evaluatedAt()),RbacTime.wire(c.refreshAfter()),d.grants().stream().map(g->new CapabilityGrant(g.assignmentId(),g.roleCode(),g.namespace(),new Scope(g.scopeType()),g.permissionCodes(),RbacTime.wire(g.expiresAt()))).toList(),
-                d.ownerCapabilities().stream().map(caps -> new RbacHttpModels.OwnerCapability(caps.rootAssignmentId(),caps.namespace(),new Scope(caps.scopeType()),caps.permissionCodes())).toList());
+                d.ownerCapabilities().stream().map(caps -> new RbacHttpModels.OwnerCapability(caps.rootAssignmentId(),caps.namespace(),new Scope(caps.scopeType()),caps.permissionCodes())).toList(),context);
     }
     public AuditPage audit(RbacQueryService.AuditPageBO page) {
         return new AuditPage(page.items().stream().map(i->{var c=i.change();return new AuditEntry(c.getId(),c.getOperationId(),Long.toString(c.getActorUserId()),Long.toString(c.getTargetUserId()),c.getAction(),c.getAssignmentId(),RbacTime.wire(c.getOccurredAt()),c.getReason(),"SUCCEEDED",

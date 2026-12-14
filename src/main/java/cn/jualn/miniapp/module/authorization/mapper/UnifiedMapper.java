@@ -19,6 +19,8 @@ public interface UnifiedMapper {
 
     List<AuthorityRow> authorities();
 
+    boolean hasDelegationHistory(@Param("actor") long actor);
+
     int insertAuthority(AuthorityRow row);
 
     int revokeAuthority(@Param("id") String id, @Param("actor") long actor, @Param("reason") String reason, @Param("now") LocalDateTime now);

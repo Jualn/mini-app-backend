@@ -19,8 +19,10 @@ public final class RbacHttpModels {
     public record AssignmentDetail(String userId,String authorizationVersion,String catalogVersion,String evaluatedAt,Assignment assignment) {}
     public record CapabilityGrant(String assignmentId,String roleCode,String namespace,Scope scope,List<String> permissionCodes,String expiresAt) {}
     public record OwnerCapability(String rootAssignmentId,String namespace,Scope scope,List<String> permissionCodes) {}
+    public record DutyContext(List<String> effectiveDutyCodes, boolean hasDelegationHistory) {}
     public record Capabilities(String userId,String authorizationModel,boolean canUseAdmin,String authorizationVersion,String catalogVersion,
-                               String evaluatedAt,String refreshAfter,List<CapabilityGrant> grants,List<OwnerCapability> ownerCapabilities) {}
+                               String evaluatedAt,String refreshAfter,List<CapabilityGrant> grants,List<OwnerCapability> ownerCapabilities,
+                               @JsonInclude(JsonInclude.Include.NON_NULL) DutyContext dutyContext) {}
     public record AuditEntry(String changeId,String operationId,String actorUserId,String targetUserId,String action,String assignmentId,
                              String occurredAt,String reason,String result,Assignment before,Assignment after) {}
     public record AuditPage(List<AuditEntry> items,@JsonInclude(JsonInclude.Include.NON_NULL) String nextCursor) {}

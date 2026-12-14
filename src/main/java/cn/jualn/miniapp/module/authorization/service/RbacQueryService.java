@@ -114,7 +114,10 @@ public class RbacQueryService {
     }
 
     public CapabilitiesBO capabilities(long actor) {
-        Decision d = reader.readCurrent(actor, mapper.now());
+        return projectCapabilities(reader.readCurrent(actor, mapper.now()));
+    }
+
+    static CapabilitiesBO projectCapabilities(Decision d) {
         LocalDateTime refresh = d.evaluatedAt().plusSeconds(60);
         for (var grant : d.grants())
             if (grant.expiresAt() != null && grant.expiresAt().isBefore(refresh)) refresh = grant.expiresAt();

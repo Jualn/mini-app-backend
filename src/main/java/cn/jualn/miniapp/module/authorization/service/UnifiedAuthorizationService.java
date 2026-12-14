@@ -237,6 +237,49 @@ public class UnifiedAuthorizationService {
         return new EffectiveDuties(Long.toString(user), target.getVersion(), c.actor().catalogVersion(), RbacTime.wire(c.at()), p.items(), p.next());
     }
 
+    public record AdminContext(RbacQueryService.CapabilitiesBO capabilities,
+                               List<String> effectiveDutyCodes, boolean hasDelegationHistory) {}
+
+    // One gate, actor and evaluation instant for grants, scope boundaries and duty flags.
+    public AdminContext adminContext(long actor) {
+        persons.lock(false);
+        var at = rbac.now();
+        var decision = authorization.readCurrent(actor, at);
+        var base = RbacQueryService.projectCapabilities(decision);
+        if (!decision.canUseAdmin()) return new AdminContext(base, List.of(), false);
+        var codes = duties.templates().stream().map(template -> template.dutyCode()).distinct().toList();
+        var summary = evaluateDuties(decision, codes, persons.forUser(actor), at, base.refreshAfter());
+        var effective = summary.items().stream().filter(UnifiedModels.DutySummaryItem::effective)
+                .map(UnifiedModels.DutySummaryItem::dutyCode).toList();
+        boolean history = mapper.hasDelegationHistory(actor);
+        if (!summary.refreshAfter().isAfter(rbac.now())) throw AdminQuery.unavailable();
+        return new AdminContext(new RbacQueryService.CapabilitiesBO(decision, summary.refreshAfter()), effective, history);
+    }
+
+    private record EvaluatedDuties(LocalDateTime refreshAfter, List<UnifiedModels.DutySummaryItem> items) {}
+
+    private EvaluatedDuties evaluateDuties(RbacModels.Decision currentDecision, List<String> requested,
+            List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope> rows,
+            LocalDateTime at, LocalDateTime limit) {
+        var refresh = limit;
+        var items = new ArrayList<UnifiedModels.DutySummaryItem>();
+        var byDuty = rows.stream().filter(row -> row.dutyCode() != null).collect(java.util.stream.Collectors.groupingBy(
+                cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope::dutyCode));
+        for (var code : requested) {
+            boolean effective = reader.managementOwner(currentDecision, code) != null;
+            if (duties.supported(code)) {
+                for (var scope : byDuty.getOrDefault(code, List.of())) {
+                    // Evaluate every source even after finding a match.
+                    boolean current = "EFFECTIVE".equals(reader.reason(scope, at));
+                    effective = effective || current;
+                    refresh = reader.refreshBoundary(scope, at, refresh);
+                }
+            }
+            items.add(new UnifiedModels.DutySummaryItem(code, effective));
+        }
+        return new EvaluatedDuties(refresh, items);
+    }
+
     public UnifiedModels.DutySummary dutySummary(long actor, List<String> requested) {
         AdminQuery.validate(requested, "dutyCode", 32);
         for (var code : requested) {
@@ -261,22 +304,9 @@ public class UnifiedAuthorizationService {
             var version = reader.runtimeVersion(catalog.runtimeVersion(permissions, roles));
             var rows = persons.forUser(actor);
             var currentDecision = authorization.readCurrent(actor, at);
-            var refresh = at.plusSeconds(60);
-            var items = new ArrayList<UnifiedModels.DutySummaryItem>();
-            for (var code : requested) {
-                boolean effective = reader.managementOwner(currentDecision, code) != null;
-                if (duties.supported(code)) {
-                    for (var scope : rows) {
-                        if (code.equals(scope.dutyCode())) {
-                            // Evaluate every relevant source: a true item must not hide another unknown source.
-                            boolean current = "EFFECTIVE".equals(reader.reason(scope, at));
-                            effective = effective || current;
-                            refresh = reader.refreshBoundary(scope, at, refresh);
-                        }
-                    }
-                }
-                items.add(new UnifiedModels.DutySummaryItem(code, effective));
-            }
+            var summary = evaluateDuties(currentDecision, requested, rows, at, at.plusSeconds(60));
+            var refresh = summary.refreshAfter();
+            var items = summary.items();
             if (subject.getVersion() == null || subject.getVersion().isBlank() || !refresh.isAfter(rbac.now())) {
                 throw AdminQuery.unavailable();
             }
