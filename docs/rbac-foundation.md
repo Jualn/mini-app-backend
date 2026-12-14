@@ -2,6 +2,12 @@
 
 正式语义由固定 Contracts 版本的 `api/catalogs/rbac-v1.json`、`duty-templates-v1.json` 及 `docs/coordination/authorization-v1-release.md` 管理。Backend 的 `tools/contracts.lock.json` 固定修订与输入摘要，`node tools/validate-authorization-v1.mjs` 校验资源投影。当前目录为 87 Permission、77 Role、86 Duty。旧整数积分与已退役的服务时长报表任命保留历史证据，统一积分和学习任务增量职责按正式目录独立授予。
 
+## 当前管理员的界面授权
+
+`getMyAdminCapabilities` 在请求头 `X-Admin-Context: duties` 下由 UnifiedAuthorizationService 在同一读事务计算当前能力、完整有效职责码和本人受委派历史标志，使用所有来源中最早的刷新边界。省略偏好保持旧响应。UI 可复用到截止时间，业务读写必须使用当前服务端授权，不能要求调用方先查职责。新业务的对象动作随业务结果批量提供，人员或组织选项按用途分页，避免逐行查询或客户端自行拼装授权。跨端规则见 Contracts API Guidelines。
+
+在 R4 业务目录过渡期间，用 `node tools/pin-contracts.mjs <基础提交完整 SHA> --admin-context <授权契约完整 SHA>` 固定输入。仅叠加锁文件列出的三份授权文件。升级到已包含这些定义的统一版本后，去掉扩展参数重新固定并核对生成物。
+
 ## 四类事实与职责
 
 - 能力定义：Permission、Role、Duty、namespace、允许范围及委派限制。Contracts 决定，正常版本迁移安装；不维护环境独立的业务发布状态。

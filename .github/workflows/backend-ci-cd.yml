@@ -67,7 +67,7 @@ jobs:
 
       - name: Read pinned Contracts revision
         id: contracts
-        run: node -e "const x=require('./tools/contracts.lock.json');if(!/^[a-f0-9]{40}$/.test(x.sourceRevision))process.exit(1);console.log('revision='+x.sourceRevision)" >> "$GITHUB_OUTPUT"
+        run: node -e "const x=require('./tools/contracts.lock.json');if(!/^[a-f0-9]{40}$/.test(x.sourceRevision))process.exit(1);console.log('revision='+x.sourceRevision);if(x.adminContext){if(!/^[a-f0-9]{40}$/.test(x.adminContext.revision))process.exit(1);console.log('context='+x.adminContext.revision)}" >> "$GITHUB_OUTPUT"
       - name: Checkout frozen Contracts
         uses: actions/checkout@v7
         with:
@@ -76,8 +76,26 @@ jobs:
           token: ${{ secrets.CONTRACTS_TOKEN }}
           path: contracts
           persist-credentials: false
+      - name: Checkout pinned admin context extension
+        if: steps.contracts.outputs.context != ''
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/jualn-campus-contracts
+          ref: ${{ steps.contracts.outputs.context }}
+          token: ${{ secrets.CONTRACTS_TOKEN }}
+          path: admin-context
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /api/paths/rbac.yaml
+            /api/schemas/rbac.yaml
+            /api/paths/admin-query.yaml
+          persist-credentials: false
       - name: Verify canonical definitions
         run: |
+          if [ -n "${{ steps.contracts.outputs.context }}" ]; then
+            cp admin-context/api/paths/{rbac,admin-query}.yaml contracts/api/paths/
+            cp admin-context/api/schemas/rbac.yaml contracts/api/schemas/
+          fi
           mv contracts ../contracts
           node tools/validate-authorization-v1.mjs
 

@@ -13,7 +13,7 @@
 业务内容记录与键归 `notify/payload/data`，`NotifyPayload.contentData` 提供渠道无关事实。持久 JSON 保留原 `wxData` 字段名；新内容使用 COMMENT、REPLY、AUDIT_RESULT、ACTIVITY_REMINDER、BROADCAST 类型标识，解码器同时只接受这五种已知记录原先的 `cn.jualn.miniapp.module.wx.notice.data.*` Java 类型名，不动态加载任意类。v1 Job 的 noticeType 仅保留为历史字符串，原 Handler 继续 UNKNOWN 收尾，不据此重发。上述类型表示为内部载荷兼容规则，公开通知响应与已冻结 Delivery V1 JSON 不变。
 
 
-LearningTask V1 的来源事实和固定 T-24h 规则由 LearningTask owner 持有，不能套用 Activity 的订阅人群。`LearningTaskNotifications` 在原业务事务调用既有 `NotifyService.processNotificationPayload`，写入 Notification 和 inbox sequence；九种 LearningTask 类型只走 SYSTEM / IN_APP，旧投影不增加渠道偏好类别。历史 sourceKey 去重与统一已读保持；这证明本地收件箱受理，不表示真人收到或微信送达。未来提醒复用 `learning-task.reminder` Job 和通用 Worker；Job 是任务/分配事实的执行投影，执行时重新锁定来源并检查资格、deadlineRevision/固定补交窗口。完成/撤销/取消/关闭使候选失效，RUNNING 候选也必须重验；写收件箱与 Job ownership fence 同事务。已合法计划但延迟的候选在截止前可恢复，T-24h 已过才创建的任务不即时补发。实现和隔离/真实环境证据分别见 [LearningTask](learning-task.md)，不扩大本文的发布声明。
+LearningTask V1 的来源事实和固定 T-24h 规则由 LearningTask owner 持有，不能套用 Activity 的订阅人群。`LearningTaskNotifications` 在原业务事务调用既有 `NotifyService.processNotificationPayload`，写入 Notification 和 inbox sequence；九种 LearningTask 类型使用 LEARNING_TASK 偏好，站内受理后的小程序投递范围见[微信模板使用位置](wechat-integration.md#168-模板使用位置)。历史 sourceKey 去重与统一已读保持；这证明本地收件箱受理，不表示真人收到或微信送达。未来提醒复用 `learning-task.reminder` Job 和通用 Worker；Job 是任务/分配事实的执行投影，执行时重新锁定来源并检查资格、deadlineRevision/固定补交窗口。完成/撤销/取消/关闭使候选失效，RUNNING 候选也必须重验；写收件箱与 Job ownership fence 同事务。已合法计划但延迟的候选在截止前可恢复，T-24h 已过才创建的任务不即时补发。实现和隔离/真实环境证据分别见 [LearningTask](learning-task.md)，不扩大本文的发布声明。
 
 服务时长提议的批准和驳回在终审事务内创建 `points.service-proposal-notification` Job。Worker 核验执行所有权、原收件绑定和当前账号，再调用 NotifyService 写入 SYSTEM 收件箱，使用 POINTS 偏好。提议和终审状态共同去重。通知保存服务提议 subject，纯文本只提示查看结果。微信小程序复用通过审核的通用审核结果模板配置，真实模板资格、外部投递和停用回退按目标环境验收。见 [服务时长与积分](points.md)。
 

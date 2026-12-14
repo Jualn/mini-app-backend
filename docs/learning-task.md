@@ -44,7 +44,7 @@ PERSON 与 ACCOUNT 的解析按各自 owner 和当前同源 LEARNING_MANAGE 来�
 
 ## 通知与提醒
 
-`LearningTaskNotifications.accept` 在原业务事务内调用通知 owner，稳定 sourceKey 与 inbox_seq 保证站内受理；冻结 assignmentId、实际投递 User、标题和变化信息，不复制私密材料。既有九类 SYSTEM/IN_APP 通知不因此开放微信渠道，未定义的“成果已提交”通知不自行增加。
+`LearningTaskNotifications.accept` 在原业务事务内调用通知 owner，稳定 sourceKey 与 inbox_seq 保证站内受理；冻结 assignmentId、实际投递 User、标题和变化信息，不复制私密材料。九类通知归入 LEARNING_TASK，分配、追加分配、首次及补交截止提醒、审核通过及驳回可按[微信模板配置](wechat-integration.md#168-模板使用位置)投递小程序，未定义的“成果已提交”通知不自行增加。
 
 提醒复用既有 Job/Worker。首次 T-24h 绑定 deadlineRevision，补交 T-24h 绑定固定 supplementDeadline；创建时已过 T-24h 不即时补发。执行重新锁 task/assignment，复核当前责任、原绑定、账号、进度、期限、版本与 Job ownership；完成/撤销/取消/关闭使候选失效，不自动将原提醒改投新绑定账号。已合法计划但延迟的候选可在截止前恢复。
 
