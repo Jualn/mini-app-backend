@@ -10,7 +10,8 @@ public enum MediaType {
     URL(1),
     IMAGE(2),
     PDF(3),
-    WORD(4);
+    WORD(4),
+    VIDEO(5);
 
     private final int code;
 

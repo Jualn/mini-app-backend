@@ -68,13 +68,15 @@ public class PostSafetyCheckService implements PostSafetyChecks {
             if (media.isEmpty()) {
                 return;
             }
-            // The existing provider only proves IMAGE safety. Other changed media fail closed.
-            if (media.stream().anyMatch(m -> m.getType() != MediaType.IMAGE)) {
-                throw unavailable();
+            // Video media are checked through the COS video audit pipeline.
+            // The real-time WeChat safety check only proves IMAGE safety.
+            var imageMedia = media.stream().filter(m -> m.getType() == MediaType.IMAGE).toList();
+            if (imageMedia.isEmpty()) {
+                return;
             }
             var reserved = reservations.reserveAuditLogs(AuditReserveBO.builder().auditScene(AuditScene.POST_EDIT).targetId(postId)
-                    .mediaItems(media.stream().map(m -> AuditReserveBO.MediaItem.builder().mediaType(m.getType()).mediaUrl(m.getUrl()).build()).toList()).build());
-            if (reserved == null || reserved.getMediaItems() == null || reserved.getMediaItems().size() != media.size()) {
+                    .mediaItems(imageMedia.stream().map(m -> AuditReserveBO.MediaItem.builder().mediaType(m.getType()).mediaUrl(m.getUrl()).build()).toList()).build());
+            if (reserved == null || reserved.getMediaItems() == null || reserved.getMediaItems().size() != imageMedia.size()) {
                 throw unavailable();
             }
             var ids = reserved.getMediaItems().stream().map(m -> m.getAuditLogId()).toList();

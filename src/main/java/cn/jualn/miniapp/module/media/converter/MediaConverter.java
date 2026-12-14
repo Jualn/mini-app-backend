@@ -21,6 +21,7 @@ public interface MediaConverter {
     MediaAttachmentSaveBO toSaveDTO(MediaAttachmentSaveRequest request);
 
     List<MediaAttachmentBO> toBOList(List<MediaAttachment> entities);
+
     MediaAttachmentBO toBO(MediaAttachment entity);
 
     List<MediaAttachmentSimpleBO> toSimpleBOList(List<MediaAttachment> entities);
@@ -50,6 +51,7 @@ public interface MediaConverter {
                     case IMAGE -> "IMAGE";
                     case PDF -> "PDF";
                     case WORD -> "WORD";
+                    case VIDEO -> "VIDEO";
                 });
             }
             mediaAttachment.setRegistered(Boolean.TRUE);
