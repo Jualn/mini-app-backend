@@ -2,7 +2,6 @@ package cn.jualn.miniapp.module.user.controller;
 
 import cn.jualn.miniapp.module.user.service.UserAgreementService;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.web.LegacySuccess;
 import cn.jualn.miniapp.module.user.bo.EffectiveProfileBO;
 import cn.jualn.miniapp.module.user.dto.request.EffectiveProfileUpdateRequest;
 import cn.jualn.miniapp.module.user.vo.EffectiveProfileVO;
@@ -76,8 +75,8 @@ public class UserController {
      */
     @SaCheckLogin
     @GetMapping("/me")
-    public ResponseEntity<LegacySuccess<UserProfileVO>> getCurrentProfile() {
-        return ResponseEntity.ok(LegacySuccess.of(userConverter.toVO(userService.getCurrentProfile())));
+    public ResponseEntity<UserProfileVO> getCurrentProfile() {
+        return ResponseEntity.ok(userConverter.toVO(userService.getCurrentProfile()));
     }
 
     /**
@@ -87,8 +86,8 @@ public class UserController {
      * @return 用户公开资料
      */
     @GetMapping("/public/{userId}")
-    public ResponseEntity<LegacySuccess<UserPublicProfileVO>> getPublicProfile(@PathVariable @NotNull Long userId) {
-        return ResponseEntity.ok(LegacySuccess.of(userConverter.toPublicRespVO(userService.getPublicProfile(userId))));
+    public ResponseEntity<UserPublicProfileVO> getPublicProfile(@PathVariable @NotNull Long userId) {
+        return ResponseEntity.ok(userConverter.toPublicRespVO(userService.getPublicProfile(userId)));
     }
 
     /**
@@ -98,8 +97,8 @@ public class UserController {
      * @return 更新结果
      */
     @PutMapping("/me")
-    public ResponseEntity<LegacySuccess<UserProfileVO>> updateCurrentProfile(@Valid @RequestBody UserProfileUpdateRequest req) {
-        return ResponseEntity.ok(LegacySuccess.of(userConverter.toVO(userService.updateCurrentProfile(userConverter.toUpdateBO(req)))));
+    public ResponseEntity<UserProfileVO> updateCurrentProfile(@Valid @RequestBody UserProfileUpdateRequest req) {
+        return ResponseEntity.ok(userConverter.toVO(userService.updateCurrentProfile(userConverter.toUpdateBO(req))));
     }
 
     /**
@@ -109,9 +108,9 @@ public class UserController {
      * @return 提交结果
      */
     @PostMapping("/me/agreement")
-    public ResponseEntity<LegacySuccess<Void>> agreeAgreement(@Valid @RequestBody UserAgreementRequest req) {
+    public ResponseEntity<Void> agreeAgreement(@Valid @RequestBody UserAgreementRequest req) {
         userAgreements.agreeCurrentAgreement(req.getVersion());
-        return ResponseEntity.ok(LegacySuccess.of(null));
+        return ResponseEntity.noContent().build();
     }
 
     /**
@@ -120,12 +119,12 @@ public class UserController {
      * @return 协议状态
      */
     @GetMapping("/me/agreement")
-    public ResponseEntity<LegacySuccess<UserAgreementStatusVO>> getCurrentAgreementStatus() {
+    public ResponseEntity<UserAgreementStatusVO> getCurrentAgreementStatus() {
         UserAgreementBO agreement = userAgreements.getCurrentAgreement();
         if (agreement == null) {
-            return ResponseEntity.ok(LegacySuccess.of(UserAgreementStatusVO.builder().agreed(false).build()));
+            return ResponseEntity.ok(UserAgreementStatusVO.builder().agreed(false).build());
         }
-        return ResponseEntity.ok(LegacySuccess.of(userConverter.toAgreementStatusRespVO(agreement)));
+        return ResponseEntity.ok(userConverter.toAgreementStatusRespVO(agreement));
     }
 
 }

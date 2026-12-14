@@ -31,9 +31,9 @@ public class WxBindController {
     }
 
     @GetMapping("/oauth-url")
-    public LegacySuccess<Map<String, String>> createBindOauthUrl() {
+    public Map<String, String> createBindOauthUrl() {
         String url = wxMpOauthService.buildBindOauthUrl(requireCurrentUserId());
-        return LegacySuccess.of(Map.of("url", url));
+        return Map.of("url", url);
     }
 
     @GetMapping("/status")

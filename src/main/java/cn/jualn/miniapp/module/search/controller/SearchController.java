@@ -37,20 +37,20 @@ public class SearchController {
     }
 
     @GetMapping
-    public LegacySuccess<PageResult<SearchResultVO>> pageSearch(@Valid SearchPageQuery query) {
+    public PageResult<SearchResultVO> pageSearch(@Valid SearchPageQuery query) {
         SearchPageBO pageBO = searchConverter.toPageBO(query);
         PageResult<SearchResultBO> pageResult = searchService.pageSearch(pageBO);
-        return LegacySuccess.of(PageResult.of(
+        return PageResult.of(
                 searchConverter.toVOList(pageResult.getList()),
                 pageResult.getHasMore(),
                 pageResult.getNextCursor()
-        ));
+        );
     }
 
     @GetMapping("/count")
-    public LegacySuccess<List<SearchTabCountVO>> countSearchTabs(@Valid SearchPageQuery query) {
+    public List<SearchTabCountVO> countSearchTabs(@Valid SearchPageQuery query) {
         List<SearchTabCountBO> counts = searchService.countSearchTabs(query.getKeyword());
-        return LegacySuccess.of(searchConverter.toTabVOList(counts));
+        return searchConverter.toTabVOList(counts);
     }
 }
 

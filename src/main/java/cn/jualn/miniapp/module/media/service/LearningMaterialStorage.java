@@ -39,11 +39,12 @@ public class LearningMaterialStorage {
     private final AuditService audits;
     private final UserWechatIdentityService users;
     private final TransactionTemplate tx;
+    private final Clock clock;
 
 
     public LearningMaterialStorage(COSClient cos, CosProperties properties, ObjectMapper json, ManagedArticleMediaInspector inspector,
                                    LearningMaterialMapper files, AuditLogService logs, AuditService audits, UserWechatIdentityService users, PlatformTransactionManager manager,
-                                   @Value("${app.learning-task.private-bucket:}") String bucket) {
+                                   @Value("${app.learning-task.private-bucket:}") String bucket, Clock clock) {
         this.cos = cos;
         this.bucket = bucket;
         this.inspector = inspector;
@@ -51,6 +52,7 @@ public class LearningMaterialStorage {
         this.logs = logs;
         this.audits = audits;
         this.users = users;
+        this.clock = clock;
         this.tx = new TransactionTemplate(manager);
         this.transport = new CosPointMaterialProvider(cos, properties, json, this::safe, bucket, inspector);
     }
@@ -124,7 +126,7 @@ public class LearningMaterialStorage {
             return new Reservation(audit, true);
         });
         if (reservation.submit()) {
-            String url = cos.generatePresignedUrl(bucket, retained, Date.from(Instant.now().plusSeconds(900)), HttpMethodName.GET).toExternalForm();
+            String url = cos.generatePresignedUrl(bucket, retained, Date.from(clock.instant().plusSeconds(900)), HttpMethodName.GET).toExternalForm();
             if (!url.startsWith("https://"))
                 throw PointMaterialProblems.unavailable(PointMaterialProblems.Dependency.PRIVATE_MEDIA);
             audits.doMediaCheck(AuditMediaCheckBO.builder().auditLogId(reservation.audit()).auditScene(AuditScene.LEARNING_TASK_MATERIAL)

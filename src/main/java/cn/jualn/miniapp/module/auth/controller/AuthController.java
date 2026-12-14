@@ -1,6 +1,5 @@
 package cn.jualn.miniapp.module.auth.controller;
 
-import cn.jualn.miniapp.common.web.LegacySuccess;
 import cn.jualn.miniapp.module.auth.dto.LoginRequest;
 import cn.jualn.miniapp.module.auth.service.LoginAttemptLimiter;
 import cn.jualn.miniapp.module.auth.vo.LoginVO;
@@ -45,8 +44,8 @@ public class AuthController {
      * @return loginRespVO token对象
      */
     @PostMapping({"", "/login"})
-    public LegacySuccess<LoginVO> login(@Valid @RequestBody LoginRequest req, HttpServletRequest request) {
+    public LoginVO login(@Valid @RequestBody LoginRequest req, HttpServletRequest request) {
         attempts.require(RequestPeer.address(request));
-        return LegacySuccess.of(authService.login(req.getCode()));
+        return authService.login(req.getCode());
     }
 }
