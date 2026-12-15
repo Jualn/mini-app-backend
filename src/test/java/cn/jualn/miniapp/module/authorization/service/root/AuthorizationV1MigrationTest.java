@@ -3,6 +3,7 @@ package cn.jualn.miniapp.module.authorization.service.root;
 import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
 import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReaderFixture;
 import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
+import cn.jualn.miniapp.module.authorization.service.FormalAuthorizationCatalogTest;
 import cn.jualn.miniapp.module.authorization.service.catalog.UnifiedDutyCatalog;
 import cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader;
 import cn.jualn.miniapp.module.authorization.service.evidence.RbacEvidenceCodec;
@@ -50,7 +51,7 @@ class AuthorizationV1MigrationTest {
         try(var session=Objects.requireNonNull(factory.getObject()).openSession()) {
             var mapper=session.getMapper(RbacMapper.class);var catalog=new RbacCatalog();
             catalog.verify(mapper.permissions(),mapper.roles(),mapper.members());
-            assertEquals(87,catalog.permissions().size());assertEquals(77,catalog.roles().size());
+            FormalAuthorizationCatalogTest.assertPinned(catalog);
         }
     }
     @Test void emptyAndBothHistoricalCatalogStatesConvergeWithoutChangingPersonnel() throws Exception {

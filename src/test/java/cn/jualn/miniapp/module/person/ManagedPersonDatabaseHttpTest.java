@@ -113,15 +113,7 @@ class ManagedPersonDatabaseHttpTest {
         auth = context.getBean(PersonFoundationTestFixture.TestAuthentication.class);
         base = "http://127.0.0.1:" + ((ServletWebServerApplicationContext) context).getWebServer().getPort();
         addUser(1); addUser(2); addUser(9);
-        db.update("UPDATE rbac_authorization_authority SET version=UUID() WHERE user_id=1");
-
-        String assignment = key(), change = key();
-        db.update("INSERT INTO rbac_user_role_assignment(id,user_id,role_code,namespace,scope_type,granted_at,version,grant_change_id) VALUES(?,1,'ROOT','AUTHORIZATION','GLOBAL',UTC_TIMESTAMP(6),?,?)", assignment, key(), change);
-        var mapper = context.getBean(cn.jualn.miniapp.module.authorization.mapper.RbacMapper.class);
-        var assigned = mapper.assignments(1).get(0);
-        var receipt = new cn.jualn.miniapp.module.authorization.model.RbacModels.Receipt(change, key(), "GRANT", assigned.getGrantedAt(), mapper.subject(1).getVersion(), assigned);
-        db.update("INSERT INTO rbac_authorization_change(id,operation_id,actor_user_id,target_user_id,assignment_id,action,idempotency_key,request_fingerprint,reason,snapshot_version,after_snapshot,receipt,occurred_at) VALUES(?,?,2,1,?,'GRANT',?,REPEAT('a',64),'synthetic existing root',1,?,?,?)",
-                change, receipt.operationId(), assignment, key(), json.writeValueAsString(assigned), json.writeValueAsString(receipt), assigned.getGrantedAt());
+        cn.jualn.miniapp.module.authorization.service.root.AuthorizationTestRoot.bootstrap(url, source(url), 1);
         assertTrue(org.springframework.aop.support.AopUtils.isAopProxy(people));
         var metadata = new LinkedHashMap<String, Object>();
         for (String table : List.of("person_profile", "person_major_class_registration", "person_identifier", "person_identifier_occupation", "person_identifier_value_history", "person_account_binding", "person_account_binding_slot")) {
@@ -590,7 +582,15 @@ class ManagedPersonDatabaseHttpTest {
         var old=new org.springframework.jdbc.core.JdbcTemplate(upgradeSource);
         // Copy only explicit fixture dependencies, keeping every FK enabled and generated column owner intact.
         for(String table:List.of("user_profile","person_foundation_event","person_command_receipt","person_profile","person_organization","person_account_binding","person_membership")) {
-            var cols=db.queryForList("SELECT column_name FROM information_schema.columns WHERE table_schema=? AND table_name=? AND extra NOT LIKE '%GENERATED%' ORDER BY ordinal_position",String.class,oldSchema,table);
+            // V87 lacks later fields such as admission_year; V102 retired user_profile.role.
+            var cols=db.queryForList("""
+                    SELECT dst.column_name FROM information_schema.columns dst
+                    JOIN information_schema.columns src ON src.table_schema=? AND src.table_name=dst.table_name
+                        AND src.column_name=dst.column_name
+                    WHERE dst.table_schema=? AND dst.table_name=? AND dst.generation_expression=''
+                    ORDER BY dst.ordinal_position
+                    """,String.class,oldSchema,upgradeSchema,table);
+            assertTrue(cols.contains("id"), table);
             String columns=cols.stream().map(c->"`"+c+"`").collect(java.util.stream.Collectors.joining(","));
             old.update("INSERT INTO "+table+"("+columns+") SELECT "+columns+" FROM "+oldSchema+"."+table+" src WHERE NOT EXISTS(SELECT 1 FROM "+table+" dst WHERE dst.id=src.id)");
         }
@@ -599,7 +599,7 @@ class ManagedPersonDatabaseHttpTest {
         old.update("INSERT INTO point_ledger(person_id,submitted_binding_id,applicant_user_id,application_id,kind,points_delta,operator_user_id,reason,created_at,accepting_organization_id,membership_id) VALUES(?,?,?,?,'GRANT',12,?,'historical review',UTC_TIMESTAMP(6),?,?)",person,binding.value().bindingId(),submitted,application,reviewer,historicalOrg,member.value().membershipId());
         long grant=old.queryForObject("SELECT MAX(id) FROM point_ledger",Long.class);
         old.update("UPDATE point_application SET status='APPROVED',reviewer_user_id=?,review_note='historical review',awarded_points=12,grant_ledger_id=?,reviewed_at=UTC_TIMESTAMP(6) WHERE id=?",reviewer,grant,application);
-        var upgraded=org.flywaydb.core.Flyway.configure().dataSource(upgradeSource).load();assertEquals(1,upgraded.migrate().migrationsExecuted);upgraded.validate();assertEquals(0,upgraded.migrate().migrationsExecuted);
+        var upgraded=Flyway.configure().dataSource(upgradeSource).target("88").load();assertEquals(1,upgraded.migrate().migrationsExecuted);upgraded.validate();assertEquals(0,upgraded.migrate().migrationsExecuted);
         assertEquals(12,old.queryForObject("SELECT awarded_points FROM point_application WHERE id=?",Integer.class,application));
         assertEquals("historical review",old.queryForObject("SELECT review_note FROM point_application WHERE id=?",String.class,application));
         assertEquals(12,old.queryForObject("SELECT points_delta FROM point_ledger WHERE id=?",Integer.class,grant));
@@ -900,10 +900,15 @@ class ManagedPersonDatabaseHttpTest {
         old.update("INSERT INTO point_application(applicant_user_id,title,description,file_ids,status,created_at) VALUES(9002,'guard sentinel','guard sentinel',JSON_ARRAY('synthetic'),'PENDING',UTC_TIMESTAMP(6))");
         var preserved=new LinkedHashMap<String,String>();
         for(var table:List.of("user_profile","person_profile","person_major_class_registration","rbac_user_role_assignment","person_business_scope")) preserved.put(table,json.writeValueAsString(old.queryForList("SELECT * FROM "+table+" ORDER BY id".replace(" ORDER BY id",table.equals("person_major_class_registration")?" ORDER BY person_id":" ORDER BY id"))));
-        var upgrade=Flyway.configure().dataSource(source(upgradeUrl)).load();assertThrows(org.flywaydb.core.api.FlywayException.class,upgrade::migrate);
+        // This fixture snapshots V65 rows verbatim. V102 deliberately retires several of those columns.
+        var upgrade=Flyway.configure().dataSource(source(upgradeUrl)).target("66").load();
+        assertThrows(org.flywaydb.core.api.FlywayException.class,upgrade::migrate);
         assertEquals(1,old.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='person_fact_current' AND column_name='user_id'",Integer.class));
         assertEquals(1,old.queryForObject("SELECT COUNT(*) FROM point_application",Integer.class));
-        old.update("DELETE FROM point_application WHERE applicant_user_id=9002");upgrade.repair();upgrade.migrate();upgrade.validate();
+        old.update("DELETE FROM point_application WHERE applicant_user_id=9002");upgrade.repair();
+        assertEquals(1, upgrade.migrate().migrationsExecuted);
+        upgrade.validate();
+        assertEquals(0, upgrade.migrate().migrationsExecuted);
         for(var table:preserved.keySet()) assertEquals(preserved.get(table),json.writeValueAsString(old.queryForList("SELECT * FROM "+table+(table.equals("person_major_class_registration")?" ORDER BY person_id":" ORDER BY id"))),table);
         assertEquals("UNCLASSIFIED",old.queryForObject("SELECT type FROM person_organization WHERE id=?",String.class,organization));
         assertEquals(0,old.queryForObject("SELECT COUNT(*) FROM person_fact_current",Integer.class));assertEquals(0,old.queryForObject("SELECT COUNT(*) FROM person_membership",Integer.class));
@@ -1078,7 +1083,10 @@ class ManagedPersonDatabaseHttpTest {
         data.update("INSERT INTO person_roster_completeness(organization_id,verification,version,membership_digest,source_reference) VALUES(?,'VERIFIED',?,REPEAT('a',64),'legacy synthetic proof')",organization,key());
         data.update("INSERT INTO person_foundation_event(id,aggregate_type,aggregate_id,aggregate_version,operation,after_json,operator_user_id,recorded_at,reason,verification_reference,source,receipt_id) VALUES(?,'ROSTER_IMPORT',?,1,'createPartyRosterImport','{}',1,UTC_TIMESTAMP(6),'r','s','ADMIN_VERIFIED_SOURCE',?)",importEvent,batch,key());
         data.update("INSERT INTO party_roster_import(id,organization_id,creator,source_reference,file_fingerprint,workbook,columns_json,state,revision,expires_at,last_event_id) VALUES(?,?,1,'s',REPEAT('a',64),X'0102','[]','UPLOADED',1,UTC_TIMESTAMP(6)+INTERVAL 24 HOUR,?)",batch,organization,importEvent);
-        var migration=Flyway.configure().dataSource(legacy).load();migration.migrate();migration.validate();
+        var migration=Flyway.configure().dataSource(legacy).target("87").load();
+        assertEquals(1, migration.migrate().migrationsExecuted);
+        migration.validate();
+        assertEquals(0, migration.migrate().migrationsExecuted);
         assertEquals("UNCONFIRMED",data.queryForObject("SELECT status FROM person_roster_completeness WHERE organization_id=?",String.class,organization));
         assertEquals("UNKNOWN",data.queryForObject("SELECT verification FROM person_roster_completeness WHERE organization_id=?",String.class,organization));
         assertEquals(1,data.queryForObject("SELECT COUNT(*) FROM party_roster_import WHERE id=? AND workbook=X'0102' AND file_retain_until=expires_at+INTERVAL 24 HOUR",Integer.class,batch));

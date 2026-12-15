@@ -137,7 +137,7 @@ class ActivityV1DatabaseTest {
         catchUp = proxy(new ActivityReminderCatchUp(jobs,timeline));
         authorization = mock(CurrentAuthorization.class);
         people = mock(PersonBusinessScopes.class);
-        policies = proxy(new ActivityRegistrationPolicyService(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicVisibility(), cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), authorization, activities, people, JSON));
+        policies = proxy(new ActivityRegistrationPolicyService(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicVisibility(), cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), activities, people, JSON));
         registrations = proxy(new ActivityRegistrationServiceImpl(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicVisibility(), cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), authorization,activities,records,new ActivityParticipationPolicy(),timeline,history,catchUp,policies));
         content = mock(EventContentService.class);
         when(content.actions(eq(TargetType.ACTIVITY),anyLong())).thenReturn(List.of(cn.jualn.miniapp.module.eventcontent.bo.EventActionBO.builder().actionType(7).actionKey("external").label("external").targetValue("https://example.test/join").sortOrder(0).build()));

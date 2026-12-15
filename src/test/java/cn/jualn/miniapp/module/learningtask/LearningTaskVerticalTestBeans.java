@@ -62,15 +62,7 @@ class LearningTaskVerticalTestBeans {
     @Bean cn.jualn.miniapp.module.notify.converter.NotificationPersonalConverter personalConverter() { return new cn.jualn.miniapp.module.notify.converter.NotificationPersonalConverter(); }
 
     @Bean cn.jualn.miniapp.module.notify.converter.NotificationCenterConverter centerConverter() { return org.mapstruct.factory.Mappers.getMapper(cn.jualn.miniapp.module.notify.converter.NotificationCenterConverter.class); }
-    @Bean RbacCatalog testCatalog() throws Exception {
-        var constructor=RbacCatalog.class.getDeclaredConstructor(java.util.Set.class); constructor.setAccessible(true);
-        java.util.Set<String> codes=new java.util.HashSet<>();
-        try(var input=new org.springframework.core.io.ClassPathResource("rbac/rbac-v1.json").getInputStream()) {
-            var artifact=new ObjectMapper().readTree(input);
-            for(var permission:artifact.get("permissions")) { codes.add(permission.get("code").asText()); }
-        }
-        return constructor.newInstance(codes); // TEST ONLY support manifest; production constructor remains closed.
-    }
+    @Bean RbacCatalog testCatalog() { return new RbacCatalog(); }
     @Bean MapperFactoryBean<cn.jualn.miniapp.module.person.mapper.PersonMapper> personMapper(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.person.mapper.PersonMapper.class,s);}
     @Bean MapperFactoryBean<cn.jualn.miniapp.module.person.mapper.PersonBusinessMapper> businessMapper(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.person.mapper.PersonBusinessMapper.class,s);}
     @Bean MapperFactoryBean<cn.jualn.miniapp.module.authorization.mapper.UnifiedMapper> unifiedMapper(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.authorization.mapper.UnifiedMapper.class,s);}

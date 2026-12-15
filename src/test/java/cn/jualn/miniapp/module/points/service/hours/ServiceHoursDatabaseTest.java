@@ -109,8 +109,20 @@ class ServiceHoursDatabaseTest {
         data = source(url);
         Flyway.configure().dataSource(data).target("107").load().migrate();
         var migration = Flyway.configure().dataSource(data).load();
-        assertEquals(18, migration.migrate().migrationsExecuted);
+        var before = migration.info();
+        assertEquals("107", before.current().getVersion().getVersion());
+        var pending = java.util.Arrays.stream(before.pending())
+                .map(step -> step.getVersion().getVersion()).toList();
+        // V108–125 introduced unified credits; V126–133 added participation and assessment.
+        // Require both historical blocks and execute any later migrations resolved by Flyway.
+        var required = java.util.stream.IntStream.rangeClosed(108, 133).mapToObj(Integer::toString).toList();
+        assertEquals(required, pending.stream().limit(required.size()).toList());
+        var upgraded = migration.migrate();
+        assertEquals(pending.size(), upgraded.migrationsExecuted);
+        assertEquals(pending, upgraded.migrations.stream().map(step -> step.version).toList());
         migration.validate();
+        assertEquals(0, migration.info().pending().length);
+        assertEquals(0, migration.migrate().migrationsExecuted);
     }
 
     private static DriverManagerDataSource source(String url) {
