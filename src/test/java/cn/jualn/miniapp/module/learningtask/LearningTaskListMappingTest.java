@@ -2,16 +2,17 @@ package cn.jualn.miniapp.module.learningtask;
 
 import cn.jualn.miniapp.config.JacksonConfig;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.AdminPage;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Audience;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.OrganizationSelection;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Requirements;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Status;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Task;
-import cn.jualn.miniapp.module.learningtask.controller.LearningTaskDraftController;
-import cn.jualn.miniapp.module.learningtask.converter.LearningTaskDraftConverter;
-import cn.jualn.miniapp.module.learningtask.service.LearningTaskProviders;
-import cn.jualn.miniapp.module.learningtask.service.LearningTaskService;
+import cn.jualn.miniapp.module.learningtask.model.OrganizationSelection;
+import cn.jualn.miniapp.module.learningtask.model.TaskAudience;
+import cn.jualn.miniapp.module.learningtask.model.TaskDetail;
+import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
+import cn.jualn.miniapp.module.learningtask.model.TaskStatus;
+import cn.jualn.miniapp.module.learningtask.service.draft.AdminTaskPage;
+import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskDrafts;
+import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskQueries;
+import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
+import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftController;
+import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftConverter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -34,14 +35,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class LearningTaskListMappingTest {
     @Test void actualListJsonPreservesStringIdsNumericCountsAndAbsentOptionalAudienceFields() throws Exception {
         var json = new JacksonConfig().objectMapper(Jackson2ObjectMapperBuilder.json());
-        var service = mock(LearningTaskService.class);
-        var grouped = new Audience(List.of("person-alpha"), List.of(), List.of(), null,
+        var service = mock(LearningTaskQueries.class);
+        var grouped = new TaskAudience(List.of("person-alpha"), List.of(), List.of(), null,
                 List.of(new OrganizationSelection("org-alpha", List.of("person-alpha"))));
-        var explicit = new Audience(List.of("person-beta"), List.of(), List.of(), null);
-        var accounts = new Audience(List.of(), List.of("9007199254740993001"), List.of(), null);
-        when(service.listAdmin(any())).thenReturn(new AdminPage(
+        var explicit = new TaskAudience(List.of("person-beta"), List.of(), List.of(), null);
+        var accounts = new TaskAudience(List.of(), List.of("9007199254740993001"), List.of(), null);
+        when(service.listAdmin(any())).thenReturn(new AdminTaskPage(
                 List.of(task(grouped), task(explicit), task(accounts), task(null)), 1, 20, 4));
-        var mvc = MockMvcBuilders.standaloneSetup(new LearningTaskDraftController(service,
+        var mvc = MockMvcBuilders.standaloneSetup(new LearningTaskDraftController(mock(LearningTaskDrafts.class), service,
                         mock(LearningTaskProviders.class), new LearningTaskDraftConverter()))
                 .setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();
         var result = mvc.perform(get("/v1/admin/learning-tasks").param("page", "1").param("pageSize", "20"))
@@ -72,10 +73,10 @@ class LearningTaskListMappingTest {
         assertFalse(body.path("items").path(3).has("audience"));
     }
 
-    private Task task(Audience audience) {
+    private TaskDetail task(TaskAudience audience) {
         var at = LocalDateTime.of(2026, 11, 22, 18, 0);
-        return new Task(9007199254740993001L, "列表任务", "说明", null, Status.DRAFT,
-                new Requirements(true, 0, 0, 0, List.of()), false, at.plusDays(1), 1,
+        return new TaskDetail(9007199254740993001L, "列表任务", "说明", null, TaskStatus.DRAFT,
+                new TaskRequirements(true, 0, 0, 0, List.of()), false, at.plusDays(1), 1,
                 audience, 1, 9007199254740993001L, at, at, null, null, null, null, null, null,
                 new Target("ORGANIZATION", null, "org-alpha"));
     }

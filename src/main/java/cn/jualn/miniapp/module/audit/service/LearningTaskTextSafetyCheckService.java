@@ -2,8 +2,8 @@ package cn.jualn.miniapp.module.audit.service;
 
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.learningtask.LearningTaskProblems;
-import cn.jualn.miniapp.module.learningtask.service.LearningTaskTextSafety;
+import cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems;
+import cn.jualn.miniapp.module.learningtask.api.LearningTaskTextSafety;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest;

@@ -1,14 +1,14 @@
 package cn.jualn.miniapp.module.learningtask;
 
+import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Decision;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Source;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
 import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
 import cn.jualn.miniapp.module.authorization.service.UnifiedDutyReader;
-import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper;
-import cn.jualn.miniapp.module.learningtask.service.LearningTaskResponsibilities;
-import cn.jualn.miniapp.module.learningtask.service.LearningTaskScopePolicy;
+import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
+import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
 import cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService;
@@ -18,12 +18,13 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class LearningTaskConfigurationScopeTest {
     @Test void savedOrganizationIdDoesNotGrantDirectoryDisclosure() {

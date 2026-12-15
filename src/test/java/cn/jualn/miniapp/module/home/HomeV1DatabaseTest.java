@@ -115,7 +115,7 @@ class HomeV1DatabaseTest {
                 new ClassPathResource("mapper/ArticleMapper.xml"), new ClassPathResource("mapper/MediaAttachmentMapper.xml"));
         var sql = new SqlSessionTemplate(factory.getObject());
         var mapper = sql.getMapper(HomeBannerMapper.class);
-        var articles = new ArticleServiceImpl(sql.getMapper(ArticleMapper.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskArticleUsage.class), sql.getMapper(ArticleCategoryMapper.class),
+        var articles = new ArticleServiceImpl(sql.getMapper(ArticleMapper.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskArticleUsage.class), sql.getMapper(ArticleCategoryMapper.class),
                 null, null, null, null, null, null, null, null, json, null);
         var timelines = mock(TimelineService.class);
         var now = LocalDateTime.now(ZoneId.of("Asia/Shanghai"));
@@ -126,7 +126,7 @@ class HomeV1DatabaseTest {
         when(timelines.listTimelinesByTargets(any(), any())).thenReturn(Map.of(
                 31L, List.of(ongoing), 32L, List.of(finished), 33L, List.of(future), 34L, List.of(date),
                 35L, List.of(ongoing, future), 36L, List.of(future)));
-        var activities = new ActivityQueries(null, sql.getMapper(ActivityMapper.class), null, null, null,
+        var activities = new ActivityQueries(null, null, sql.getMapper(ActivityMapper.class), null, null, null,
                 null, timelines, null, null, null, null, null);
         var authorization = mock(CurrentAuthorization.class);
         var decision = mock(RbacModels.Decision.class);

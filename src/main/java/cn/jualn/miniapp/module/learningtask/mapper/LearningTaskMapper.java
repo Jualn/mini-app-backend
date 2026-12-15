@@ -1,14 +1,12 @@
 package cn.jualn.miniapp.module.learningtask.mapper;
 
 import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
+import cn.jualn.miniapp.module.learningtask.service.access.TaskReadScope;
+import cn.jualn.miniapp.module.learningtask.service.draft.AdminTaskQuery;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-
-import java.util.List;
-
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.AdminQuery;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.ReadScope;
 import org.apache.ibatis.annotations.Select;
 
 @Mapper
@@ -23,9 +21,8 @@ public interface LearningTaskMapper extends BaseMapper<LearningTask> {
 
     int saveLocked(LearningTask row);
 
-    List<LearningTask> adminPage(@Param("query") AdminQuery query, @Param("scope") ReadScope scope,
+    List<LearningTask> adminPage(@Param("query") AdminTaskQuery query, @Param("scope") TaskReadScope scope,
                                  @Param("offset") long offset);
 
-    long adminCount(@Param("query") AdminQuery query, @Param("scope") ReadScope scope);
+    long adminCount(@Param("query") AdminTaskQuery query, @Param("scope") TaskReadScope scope);
 }
-

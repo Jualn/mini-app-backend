@@ -1,31 +1,60 @@
 package cn.jualn.miniapp.module.learningtask;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.web.StrongEtag;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Action;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Allocation;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Apply;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Audience;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Deadline;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Decision;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Edit;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.FileKind;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Material;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Notice;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.PreviewRequest;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Progress;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Purpose;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Requirements;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Result;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Review;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.ReviewStatus;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Revoke;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Save;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Status;
-import cn.jualn.miniapp.module.learningtask.service.LearningTaskProviders;
-import cn.jualn.miniapp.module.learningtask.service.LearningTaskService;
+import cn.jualn.miniapp.module.learningtask.api.ReviewCorrectionCommand;
+import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
-import cn.jualn.miniapp.module.learningtask.service.impl.LearningTaskServiceImpl;
+import cn.jualn.miniapp.module.learningtask.model.AllocationStatus;
+import cn.jualn.miniapp.module.learningtask.model.AssignmentProgress;
+import cn.jualn.miniapp.module.learningtask.model.AssignmentSubject;
+import cn.jualn.miniapp.module.learningtask.model.LearningTaskEtags;
+import cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems;
+import cn.jualn.miniapp.module.learningtask.model.MaterialFileKind;
+import cn.jualn.miniapp.module.learningtask.model.PublicationPurpose;
+import cn.jualn.miniapp.module.learningtask.model.ReviewStatus;
+import cn.jualn.miniapp.module.learningtask.model.SubmissionWindow;
+import cn.jualn.miniapp.module.learningtask.model.SubmitterSummary;
+import cn.jualn.miniapp.module.learningtask.model.TaskAudience;
+import cn.jualn.miniapp.module.learningtask.model.TaskRecipient;
+import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
+import cn.jualn.miniapp.module.learningtask.model.TaskSnapshot;
+import cn.jualn.miniapp.module.learningtask.model.TaskStatus;
+import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy;
+import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
+import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
+import cn.jualn.miniapp.module.learningtask.service.access.TaskReadScope;
+import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentQueries;
+import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentReads;
+import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskAssignments;
+import cn.jualn.miniapp.module.learningtask.service.assignment.RevokeAssignmentCommand;
+import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientDisplays;
+import cn.jualn.miniapp.module.learningtask.service.credit.LearningTaskCreditChanges;
+import cn.jualn.miniapp.module.learningtask.service.draft.EditTaskCommand;
+import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskDrafts;
+import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskQueries;
+import cn.jualn.miniapp.module.learningtask.service.draft.SaveDraftCommand;
+import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
+import cn.jualn.miniapp.module.learningtask.service.notification.TaskNotice;
+import cn.jualn.miniapp.module.learningtask.service.publication.AdjustDeadlineCommand;
+import cn.jualn.miniapp.module.learningtask.service.publication.ApplyPreviewCommand;
+import cn.jualn.miniapp.module.learningtask.service.publication.LearningTaskLifecycle;
+import cn.jualn.miniapp.module.learningtask.service.publication.LearningTaskPublication;
+import cn.jualn.miniapp.module.learningtask.service.publication.PreviewAudienceCommand;
+import cn.jualn.miniapp.module.learningtask.service.review.LearningTaskReviews;
+import cn.jualn.miniapp.module.learningtask.service.review.LearningTaskSubmitterSummaryReader;
+import cn.jualn.miniapp.module.learningtask.service.review.ReviewDecision;
+import cn.jualn.miniapp.module.learningtask.service.review.ReviewSubmissionCommand;
+import cn.jualn.miniapp.module.learningtask.service.submission.LearningSubmissionReads;
+import cn.jualn.miniapp.module.learningtask.service.submission.LearningTaskFiles;
+import cn.jualn.miniapp.module.learningtask.service.submission.LearningTaskSubmissionQueries;
+import cn.jualn.miniapp.module.learningtask.service.submission.LearningTaskSubmissions;
+import cn.jualn.miniapp.module.learningtask.service.submission.SubmitMaterialCommand;
+import cn.jualn.miniapp.module.learningtask.web.LearningTaskProblemAdvice;
+import cn.jualn.miniapp.module.learningtask.web.assignment.LearningAssignmentConverter;
+import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftConverter;
+import cn.jualn.miniapp.module.learningtask.web.submission.LearningSubmissionConverter;
+import cn.jualn.miniapp.module.learningtask.web.submission.LearningTaskFileController;
+import cn.jualn.miniapp.module.learningtask.web.submission.LearningTaskSubmissionController;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -54,9 +83,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.mybatis.spring.annotation.MapperScan;
-import org.springframework.context.annotation.Bean;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -64,9 +93,10 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.TransactionTemplate;
-import static cn.jualn.miniapp.module.learningtask.LearningTaskProblems.Dependency;
-import static cn.jualn.miniapp.module.learningtask.LearningTaskProblems.conflict;
-import static cn.jualn.miniapp.module.learningtask.LearningTaskProblems.unavailable;
+
+import static cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.Dependency;
+import static cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.conflict;
+import static cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.unavailable;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -99,16 +129,36 @@ class LearningTaskDatabaseTest {
         var flyway=org.flywaydb.core.Flyway.configure().dataSource(data).load();flyway.migrate();flyway.validate();
     }
     AnnotationConfigApplicationContext context;
-    LearningTaskService service;
+    private LearningTaskDrafts drafts;
+    private LearningTaskQueries catalog;
+    private LearningTaskPublication publication;
+    private LearningTaskLifecycle lifecycle;
+    private LearningTaskCreditChanges creditChanges;
+    private LearningTaskReviews reviews;
+    private LearningTaskAssignments allocation;
+    private LearningAssignmentReads assignmentReads;
+    private LearningTaskSubmissions materials;
+    private LearningSubmissionReads submissionReads;
     JdbcTemplate db;
     TestProviders provider;
     MutableClock clock;
     final LocalDateTime start=LocalDateTime.of(2026,10,14,10,0);
     @BeforeEach void setup() {
         context=new AnnotationConfigApplicationContext(Config.class);
-        service=context.getBean(LearningTaskService.class); db=context.getBean(JdbcTemplate.class);
+        drafts = context.getBean(LearningTaskDrafts.class);
+        catalog = context.getBean(LearningTaskQueries.class);
+        publication = context.getBean(LearningTaskPublication.class);
+        lifecycle = context.getBean(LearningTaskLifecycle.class);
+        creditChanges = context.getBean(LearningTaskCreditChanges.class);
+        reviews = context.getBean(LearningTaskReviews.class);
+        allocation = context.getBean(LearningTaskAssignments.class);
+        assignmentReads = context.getBean(LearningAssignmentReads.class);
+        materials = context.getBean(LearningTaskSubmissions.class);
+        submissionReads = context.getBean(LearningSubmissionReads.class);
+        db=context.getBean(JdbcTemplate.class);
         provider=context.getBean(TestProviders.class); clock=context.getBean(MutableClock.class); at(start);
-        assertTrue(org.springframework.aop.support.AopUtils.isAopProxy(service));
+        for (Object owner : List.of(drafts, catalog, publication, lifecycle, creditChanges, reviews, allocation, assignmentReads, materials, submissionReads))
+            assertTrue(org.springframework.aop.support.AopUtils.isAopProxy(owner), owner.getClass().getName());
         db.update("INSERT INTO user_profile(id,openid) VALUES(42,'learning-user42'),(43,'learning-user43') ON DUPLICATE KEY UPDATE openid=VALUES(openid)");
         // Keep FK checks active, including the circular latest-submission history relation.
         db.update("UPDATE learning_task_assignment SET latest_submission_id=NULL");
@@ -131,19 +181,19 @@ class LearningTaskDatabaseTest {
         });
         var media=new cn.jualn.miniapp.module.media.service.LearningMaterialService(mediaMapper,storage,context.getBean(DataSourceTransactionManager.class),clock);
         provider.fileBinding=(user,assignment,submission,files,requirements)->media.bind(user,assignment,submission,files,requirements.allowedFileKinds().stream().map(Enum::name).toList());
-        var rules=new Requirements(false,0,1,1,List.of(FileKind.VIDEO));var current=ready(rules,true);
-        var ids=new cn.jualn.miniapp.module.learningtask.converter.LearningTaskDraftConverter();
-        var converter=new cn.jualn.miniapp.module.learningtask.converter.LearningTaskSliceConverter(ids);
-        var queries=new cn.jualn.miniapp.module.learningtask.service.LearningTaskSliceQueries(service,provider,context.getBean(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskSliceMapper.class),context.getBean(LearningTaskLedgerMapper.class),converter,org.mockito.Mockito.mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskRecipientDisplays.class),clock);
-        var files=new cn.jualn.miniapp.module.learningtask.service.LearningTaskFiles(service,queries,provider,media,org.mockito.Mockito.mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskAuthorizationPolicy.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskScopePolicy.class),context.getBean(DataSourceTransactionManager.class));
+        var rules=new TaskRequirements(false,0,1,1,List.of(MaterialFileKind.VIDEO));var current=ready(rules,true);
+        var ids=new LearningTaskDraftConverter();
+        var converter=new LearningAssignmentConverter(ids);
+        var queries=new LearningAssignmentQueries(assignmentReads,provider,context.getBean(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskSliceMapper.class),context.getBean(LearningTaskLedgerMapper.class),catalog,org.mockito.Mockito.mock(LearningTaskRecipientDisplays.class),clock);
+        var files=new LearningTaskFiles(submissionReads,assignmentReads,queries,provider,media,org.mockito.Mockito.mock(LearningTaskAuthorizationPolicy.class),org.mockito.Mockito.mock(LearningTaskScopePolicy.class),context.getBean(DataSourceTransactionManager.class));
         var errors=new cn.jualn.miniapp.common.exception.GlobalExceptionHandler();
         var wireJson=new cn.jualn.miniapp.config.JacksonConfig().objectMapper(new org.springframework.http.converter.json.Jackson2ObjectMapperBuilder());
         wireJson.addMixIn(org.springframework.http.ProblemDetail.class,org.springframework.http.converter.json.ProblemDetailJacksonMixin.class);
-        var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new cn.jualn.miniapp.module.learningtask.controller.LearningTaskController(files,ids),
-            new cn.jualn.miniapp.module.learningtask.controller.LearningTaskSubmissionController(service,provider,queries,org.mockito.Mockito.mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskSubmissionQueries.class),ids,converter))
-            .setControllerAdvice(new cn.jualn.miniapp.module.learningtask.controller.LearningTaskProblemAdvice(),errors).setMessageConverters(new org.springframework.http.converter.json.MappingJackson2HttpMessageConverter(wireJson)).build();
-        java.util.function.Function<Result,Long> video=result->{
-            Runnable owner=()->service.mine(result.task().taskId(),result.assignment().assignmentId());
+        var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new LearningTaskFileController(files,ids),
+            new LearningTaskSubmissionController(submissionReads,materials,reviews,provider,queries,org.mockito.Mockito.mock(LearningTaskSubmissionQueries.class),ids,new LearningSubmissionConverter(converter)))
+            .setControllerAdvice(new LearningTaskProblemAdvice(),errors).setMessageConverters(new org.springframework.http.converter.json.MappingJackson2HttpMessageConverter(wireJson)).build();
+        java.util.function.Function<TaskSnapshot,Long> video=result->{
+            Runnable owner=()->assignmentReads.mine(result.task().taskId(),result.assignment().assignmentId());
             var upload=media.upload(42,result.assignment().assignmentId(),List.of(new cn.jualn.miniapp.module.media.bo.PointMaterialBO.Declaration("成果.mp4","VIDEO","video/mp4",100)),key(),owner,owner);
             return Long.parseLong(media.register(42,result.assignment().assignmentId(),upload.uploadId(),0,key(),owner,owner).fileId());
         };
@@ -157,7 +207,7 @@ class LearningTaskDatabaseTest {
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.fileIds[0]").value(Long.toString(first))).andReturn().getResponse();
         recordBusinessWire(wireResponses,"LearningTaskSubmission",submittedResponse);
         long submitted=db.queryForObject("SELECT latest_submission_id FROM learning_task_assignment WHERE id=?",Long.class,current.assignment().assignmentId());
-        var pending=service.ownSubmission(current.task().taskId(),current.assignment().assignmentId(),submitted);
+        var pending=submissionReads.ownSubmission(current.task().taskId(),current.assignment().assignmentId(),submitted);
         var fileResponse=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(assignmentPath+"/files/"+first))
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.unboundExpiresAt").doesNotExist()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control","no-store")).andReturn().getResponse();
         recordBusinessWire(wireResponses,"LearningTaskFile",fileResponse);
@@ -166,16 +216,16 @@ class LearningTaskDatabaseTest {
         recordBusinessWire(wireResponses,"LearningTaskFileAccess",accessResponse);
         provider.user=43;
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(assignmentPath+"/files/"+first)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNotFound());provider.user=42;
-        assertNull(pending.submission().text());assertEquals(Progress.PENDING_REVIEW,pending.assignment().progress());assertNull(pending.assignment().completedAt());
-        var rejected=review(pending,Decision.REJECT);long second=video.apply(rejected);
-        var resubmitted=service.submit(current.task().taskId(),current.assignment().assignmentId(),new Material(null,List.of(second),null),assignmentTag(rejected),key());
+        assertNull(pending.submission().text());assertEquals(AssignmentProgress.PENDING_REVIEW,pending.assignment().progress());assertNull(pending.assignment().completedAt());
+        var rejected=review(pending,ReviewDecision.REJECT);long second=video.apply(rejected);
+        var resubmitted=materials.submit(current.task().taskId(),current.assignment().assignmentId(),new SubmitMaterialCommand(null,List.of(second),null),assignmentTag(rejected),key());
         assertEquals(2,resubmitted.submission().attempt());
-        var history=service.history(current.task().taskId(),current.assignment().assignmentId());assertEquals(2,history.size());assertEquals(List.of(first),history.get(0).fileIds());assertEquals(ReviewStatus.REJECTED,history.get(0).reviewStatus());
+        var history=submissionReads.history(current.task().taskId(),current.assignment().assignmentId());assertEquals(2,history.size());assertEquals(List.of(first),history.get(0).fileIds());assertEquals(ReviewStatus.REJECTED,history.get(0).reviewStatus());
         assertEquals(pending.submission().submissionId(),db.queryForObject("SELECT submission_id FROM media_learning_file WHERE file_id=?",Long.class,first));
         var another=ready(rules,true);long submissions=count("learning_task_submission");
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/v1/users/me/learning-task-assignments/"+another.assignment().assignmentId()+"/files/"+first)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNotFound());
-        problem(400,()->service.submit(another.task().taskId(),another.assignment().assignmentId(),new Material(null,List.of(first),null),assignmentTag(another),key()));
-        assertEquals(submissions,count("learning_task_submission"));assertEquals(Progress.NOT_STARTED,service.mine(another.task().taskId(),another.assignment().assignmentId()).assignment().progress());
+        problem(400,()->materials.submit(another.task().taskId(),another.assignment().assignmentId(),new SubmitMaterialCommand(null,List.of(first),null),assignmentTag(another),key()));
+        assertEquals(submissions,count("learning_task_submission"));assertEquals(AssignmentProgress.NOT_STARTED,assignmentReads.mine(another.task().taskId(),another.assignment().assignmentId()).assignment().progress());
         JsonNode capabilities = wireJson.valueToTree(media.capabilities());
         wireResponses.add(java.util.Map.of("schema","LearningTaskFileCapabilities","status",200,"producer","Media service with storage double","body",capabilities));
         new ObjectMapper().writerWithDefaultPrettyPrinter().writeValue(java.nio.file.Path.of("target/learning-task-v1-business-http-responses.json").toFile(),wireResponses);
@@ -185,21 +235,21 @@ class LearningTaskDatabaseTest {
     }
     @Test void expiredPreviewAndReceiptKeepFrozenMembersButLoseApplicability() {
         var draft=draft(rules(true,0,false),false);String requestKey=key();
-        var command=new PreviewRequest(Purpose.PUBLISH,draft.task().audience());
-        var original=service.preview(draft.task().taskId(),command,taskTag(draft),requestKey);
+        var command=new PreviewAudienceCommand(PublicationPurpose.PUBLISH,draft.task().audience());
+        var original=publication.preview(draft.task().taskId(),command,taskTag(draft),requestKey);
         assertTrue(original.preview().canApply());at(start.plusMinutes(5));
-        var expired=service.preview(draft.task().taskId(),original.preview().previewId());
+        var expired=publication.preview(draft.task().taskId(),original.preview().previewId());
         assertEquals(original.preview().members(),expired.preview().members());assertTrue(!expired.preview().canApply());
         assertTrue(!LearningTaskEtags.preview(original.preview()).equals(LearningTaskEtags.preview(expired.preview())));
-        assertEquals(expired.preview(),service.preview(draft.task().taskId(),command,"old-tag",requestKey).preview());
-        assertEquals(original.preview().members(),service.previewMembers(draft.task().taskId(),original.preview().previewId(),1,20).items());
-        problem(409,()->service.apply(draft.task().taskId(),new Apply(original.preview().previewId(),null),Purpose.PUBLISH,taskTag(draft),key()));
+        assertEquals(expired.preview(),publication.preview(draft.task().taskId(),command,"old-tag",requestKey).preview());
+        assertEquals(original.preview().members(),publication.previewMembers(draft.task().taskId(),original.preview().previewId(),1,20).items());
+        problem(409,()->publication.apply(draft.task().taskId(),new ApplyPreviewCommand(original.preview().previewId(),null),PublicationPurpose.PUBLISH,taskTag(draft),key()));
         provider.failure=Dependency.AUTHORIZATION;
-        problem(503,()->service.preview(draft.task().taskId(),original.preview().previewId()));
+        problem(503,()->publication.preview(draft.task().taskId(),original.preview().previewId()));
     }
     @Test void blockedExistingResponsibilityHasOnlyOnePreviewClassification() {
         var current=ready(rules(true,0,false),false);provider.unavailableUsers=Set.of(42L);
-        var preview=service.preview(current.task().taskId(),new PreviewRequest(Purpose.ADD,new Audience(List.of(),List.of("42","43"),null,null)),taskTag(current),key()).preview();
+        var preview=publication.preview(current.task().taskId(),new PreviewAudienceCommand(PublicationPurpose.ADD,new TaskAudience(List.of(),List.of("42","43"),null,null)),taskTag(current),key()).preview();
         assertEquals(2,preview.members().size());assertEquals(1,preview.blockedCount());assertEquals(0,preview.alreadyAssignedCount());assertEquals(1,preview.newAssignmentCount());
         assertTrue(!preview.canApply());
     }
@@ -207,53 +257,53 @@ class LearningTaskDatabaseTest {
         provider.resolved=List.of(9L);provider.user=9;
         var current=ready(rules(false,1,false),true);var pending=material(current,"本人提交成果");
         long audits=count("learning_task_audit"),notifications=count("outbox_event");
-        problem(403,()->review(pending,Decision.APPROVE));
-        var unchanged=service.mine(pending.task().taskId(),pending.assignment().assignmentId());
-        assertEquals(Progress.PENDING_REVIEW,unchanged.assignment().progress());assertNull(unchanged.assignment().completedAt());
+        problem(403,()->review(pending,ReviewDecision.APPROVE));
+        var unchanged=assignmentReads.mine(pending.task().taskId(),pending.assignment().assignmentId());
+        assertEquals(AssignmentProgress.PENDING_REVIEW,unchanged.assignment().progress());assertNull(unchanged.assignment().completedAt());
         assertEquals("PENDING_REVIEW",db.queryForObject("SELECT review_status FROM learning_task_submission WHERE id=?",String.class,pending.submission().submissionId()));
         assertEquals(audits,count("learning_task_audit"));assertEquals(notifications,count("outbox_event"));
     }
     @Test void unavailableDeliveryDoesNotBreakDeadlineReviewRevocationOrCancellation() {
         var current=ready(rules(false,1,false),true);var pending=material(current,"已提交成果");provider.unavailableUsers=Set.of(42L);
-        var approved=review(pending,Decision.APPROVE);assertEquals(Progress.COMPLETED,approved.assignment().progress());
-        var changed=service.deadline(current.task().taskId(),new Deadline(start.plusDays(2),"调整截止"),taskTag(approved),key());
-        var assignment=service.adminAssignment(current.task().taskId(),current.assignment().assignmentId());
-        problem(409,()->service.revoke(current.task().taskId(),current.assignment().assignmentId(),new Revoke("责任撤销"),assignmentTag(assignment),key()));
+        var approved=review(pending,ReviewDecision.APPROVE);assertEquals(AssignmentProgress.COMPLETED,approved.assignment().progress());
+        var changed=lifecycle.deadline(current.task().taskId(),new AdjustDeadlineCommand(start.plusDays(2),"调整截止"),taskTag(approved),key());
+        var assignment=assignmentReads.adminAssignment(current.task().taskId(),current.assignment().assignmentId());
+        problem(409,()->allocation.revoke(current.task().taskId(),current.assignment().assignmentId(),new RevokeAssignmentCommand("责任撤销"),assignmentTag(assignment),key()));
         assertEquals("ACCOUNT_UNAVAILABLE",provider.lastNotices.get(0).availability());
-        var cancelled=service.cancel(current.task().taskId(),"停止任务",taskTag(changed),key());
-        assertEquals(Status.CANCELLED,cancelled.task().status());
+        var cancelled=lifecycle.cancel(current.task().taskId(),"停止任务",taskTag(changed),key());
+        assertEquals(TaskStatus.CANCELLED,cancelled.task().status());
         provider.unavailableUsers=Set.of();var another=ready(rules(true,0,false),false);provider.unavailableUsers=Set.of(42L);
-        service.cancel(another.task().taskId(),"接收账号失效后取消",taskTag(another),key());
+        lifecycle.cancel(another.task().taskId(),"接收账号失效后取消",taskTag(another),key());
         assertEquals("ACCOUNT_UNAVAILABLE",provider.lastNotices.get(0).availability());
         assertEquals(Long.valueOf(42),provider.lastNotices.get(0).userId());
     }
     void at(LocalDateTime t) { clock.value.set(t.atZone(ZoneId.of("Asia/Shanghai")).toInstant()); }
     String key() { return UUID.randomUUID().toString(); }
-    Requirements rules(boolean confirmation, int text, boolean optionalFiles) {
-        return new Requirements(confirmation,text,0,optionalFiles?1:0,optionalFiles?List.of(FileKind.PDF):List.of());
+    TaskRequirements rules(boolean confirmation, int text, boolean optionalFiles) {
+        return new TaskRequirements(confirmation,text,0,optionalFiles?1:0,optionalFiles?List.of(MaterialFileKind.PDF):List.of());
     }
-    Save command(Requirements rules,boolean review) {
-        return new Save("专题学习","任务说明",null,rules,review,start.plusDays(1),new Audience(List.of(),List.of("42"),null,null));
+    SaveDraftCommand command(TaskRequirements rules,boolean review) {
+        return new SaveDraftCommand("专题学习","任务说明",null,rules,review,start.plusDays(1),new TaskAudience(List.of(),List.of("42"),null,null));
     }
-    Result draft(Requirements rules,boolean review) { return service.create(command(rules,review),key()); }
-    String taskTag(Result r) { return LearningTaskEtags.task(r.task()); }
-    String assignmentTag(Result r) { return LearningTaskEtags.assignment(r.task(),r.assignment()); }
-    String submissionTag(Result r) { return LearningTaskEtags.review(r); }
-    Result publish(Result draft) {
-        var p=service.preview(draft.task().taskId(),new PreviewRequest(Purpose.PUBLISH,draft.task().audience()),taskTag(draft),key());
-        return service.apply(draft.task().taskId(),new Apply(p.preview().previewId(),null),Purpose.PUBLISH,taskTag(draft),key());
+    TaskSnapshot draft(TaskRequirements rules,boolean review) { return drafts.create(command(rules,review),key()); }
+    String taskTag(TaskSnapshot r) { return LearningTaskEtags.task(r.task()); }
+    String assignmentTag(TaskSnapshot r) { return LearningTaskEtags.assignment(r.task(),r.assignment()); }
+    String submissionTag(TaskSnapshot r) { return LearningTaskEtags.review(r); }
+    TaskSnapshot publish(TaskSnapshot draft) {
+        var p=publication.preview(draft.task().taskId(),new PreviewAudienceCommand(PublicationPurpose.PUBLISH,draft.task().audience()),taskTag(draft),key());
+        return publication.apply(draft.task().taskId(),new ApplyPreviewCommand(p.preview().previewId(),null),PublicationPurpose.PUBLISH,taskTag(draft),key());
     }
-    Result ready(Requirements rules,boolean review) {
+    TaskSnapshot ready(TaskRequirements rules,boolean review) {
         at(start);
         var t=publish(draft(rules,review)); long id=db.queryForObject("SELECT id FROM learning_task_assignment WHERE task_id=?",Long.class,t.task().taskId());
-        return service.mine(t.task().taskId(),id);
+        return assignmentReads.mine(t.task().taskId(),id);
     }
-    Result material(Result r,String text) {
-        var current=service.mine(r.task().taskId(),r.assignment().assignmentId());
-        return service.submit(r.task().taskId(),r.assignment().assignmentId(),new Material(text,List.of(),r.task().requirements().confirmationRequired()?true:null),assignmentTag(current),key());
+    TaskSnapshot material(TaskSnapshot r,String text) {
+        var current=assignmentReads.mine(r.task().taskId(),r.assignment().assignmentId());
+        return materials.submit(r.task().taskId(),r.assignment().assignmentId(),new SubmitMaterialCommand(text,List.of(),r.task().requirements().confirmationRequired()?true:null),assignmentTag(current),key());
     }
-    Result review(Result r,Decision decision) {
-        return service.review(r.task().taskId(),r.assignment().assignmentId(),r.submission().submissionId(),new Review(decision,decision==Decision.REJECT?"请补充":null),submissionTag(r),key());
+    TaskSnapshot review(TaskSnapshot r,ReviewDecision decision) {
+        return reviews.review(r.task().taskId(),r.assignment().assignmentId(),r.submission().submissionId(),new ReviewSubmissionCommand(decision,decision==ReviewDecision.REJECT?"请补充":null),submissionTag(r),key());
     }
     long count(String table) { return db.queryForObject("SELECT COUNT(*) FROM "+table,Long.class); }
     ContractProblemException problem(int status,Runnable action) {
@@ -263,15 +313,15 @@ class LearningTaskDatabaseTest {
         var original = ready(rules(false, 1, false), true);
         long task = original.task().taskId();
         long assignment = original.assignment().assignmentId();
-        var change = new Edit(null, null, false, null, rules(false, 3, false), null, null, null);
-        var updated = service.edit(task, change, taskTag(original));
+        var change = new EditTaskCommand(null, null, false, null, rules(false, 3, false), null, null, null);
+        var updated = drafts.edit(task, change, taskTag(original));
         assertEquals(2L, updated.task().configurationVersion());
         assertEquals("/problems/learning-task-requirements-changed", problem(409, () ->
-                service.submit(task, assignment, new Material("三字以上", List.of(), null, "1"), assignmentTag(original), key())).getType());
-        var current = service.mine(task, assignment);
-        service.submit(task, assignment, new Material("三字以上", List.of(), null, "2"), assignmentTag(current), key());
+                materials.submit(task, assignment, new SubmitMaterialCommand("三字以上", List.of(), null, "1"), assignmentTag(original), key())).getType());
+        var current = assignmentReads.mine(task, assignment);
+        materials.submit(task, assignment, new SubmitMaterialCommand("三字以上", List.of(), null, "2"), assignmentTag(current), key());
         assertEquals("/problems/learning-task-rule-frozen", problem(409, () ->
-                service.edit(task, new Edit(null, null, false, null, rules(false, 4, false), null, null, null), taskTag(updated))).getType());
+                drafts.edit(task, new EditTaskCommand(null, null, false, null, rules(false, 4, false), null, null, null), taskTag(updated))).getType());
     }
 
     @Test void reopenedWindowAndReviewCorrectionPreserveOriginalDecision() {
@@ -279,56 +329,56 @@ class LearningTaskDatabaseTest {
         long task = initial.task().taskId();
         long assignment = initial.assignment().assignmentId();
         at(initial.task().firstDeadline().plusHours(1));
-        var closedWindow = service.mine(task, assignment);
+        var closedWindow = assignmentReads.mine(task, assignment);
         var ends = initial.task().firstDeadline().plusDays(1).atOffset(java.time.ZoneOffset.ofHours(8));
-        var reopened = service.window(task, assignment,
-                new cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Window("FIRST_SUBMISSION", ends, false, "补开期限"),
+        var reopened = allocation.window(task, assignment,
+                new SubmissionWindow("FIRST_SUBMISSION", ends, false, "补开期限"),
                 assignmentTag(closedWindow), key());
         assertEquals(ends.toLocalDateTime(), reopened.assignment().effectiveFirstDeadline());
         assertEquals(false, reopened.assignment().firstSubmissionWindow().creditEligible());
-        var original = review(material(reopened, "个人补交材料"), Decision.APPROVE);
-        var corrected = service.correct(task, assignment,
-                new cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.ReviewCorrection(original.submission().submissionId(),
+        var original = review(material(reopened, "个人补交材料"), ReviewDecision.APPROVE);
+        var corrected = reviews.correct(task, assignment,
+                new ReviewCorrectionCommand(original.submission().submissionId(),
                         "REJECT", "复核后发现成果不符合要求"), assignmentTag(original), key());
-        assertEquals(Progress.REJECTED, corrected.assignment().progress());
+        assertEquals(AssignmentProgress.REJECTED, corrected.assignment().progress());
         assertEquals(ReviewStatus.APPROVED, corrected.submission().reviewStatus());
         assertEquals("REJECT", corrected.assignment().latestReviewCorrection().decision());
     }
 
     @Test void confirmationHasNoSubmissionAndCompletionSurvivesDeniedRevocationAndCancellation() {
         var r=ready(rules(true,0,true),false);
-        var done=service.confirm(r.task().taskId(),r.assignment().assignmentId(),assignmentTag(r),key());
-        assertEquals(Progress.COMPLETED,done.assignment().progress()); assertNull(done.assignment().firstSubmittedAt());
+        var done=allocation.confirm(r.task().taskId(),r.assignment().assignmentId(),assignmentTag(r),key());
+        assertEquals(AssignmentProgress.COMPLETED,done.assignment().progress()); assertNull(done.assignment().firstSubmittedAt());
         assertEquals(0,count("learning_task_submission")); assertNotNull(done.assignment().confirmedAt());
-        problem(409,()->service.revoke(done.task().taskId(),done.assignment().assignmentId(),new Revoke("普通撤销"),assignmentTag(done),key()));
-        var unchanged=service.adminAssignment(done.task().taskId(),done.assignment().assignmentId());
+        problem(409,()->allocation.revoke(done.task().taskId(),done.assignment().assignmentId(),new RevokeAssignmentCommand("普通撤销"),assignmentTag(done),key()));
+        var unchanged=assignmentReads.adminAssignment(done.task().taskId(),done.assignment().assignmentId());
         assertEquals(done.assignment().completedAt(),unchanged.assignment().completedAt()); assertEquals("COMPLETED",unchanged.assignment().displayStatus());
-        var cancelled=service.cancel(done.task().taskId(),"取消任务",taskTag(done),key());
-        var history=service.mine(done.task().taskId(),done.assignment().assignmentId());
-        assertEquals(Status.CANCELLED,cancelled.task().status()); assertEquals("COMPLETED",history.assignment().displayStatus());
+        var cancelled=lifecycle.cancel(done.task().taskId(),"取消任务",taskTag(done),key());
+        var history=assignmentReads.mine(done.task().taskId(),done.assignment().assignmentId());
+        assertEquals(TaskStatus.CANCELLED,cancelled.task().status()); assertEquals("COMPLETED",history.assignment().displayStatus());
         assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM learning_task_audit WHERE exceptional=1",Integer.class));
     }
     @Test void combinedConfirmationCannotBypassMaterialsAndCodePointsAreNotUtf16Units() {
         var r=ready(rules(true,2,false),true);
-        problem(409,()->service.confirm(r.task().taskId(),r.assignment().assignmentId(),assignmentTag(r),key()));
-        problem(400,()->service.submit(r.task().taskId(),r.assignment().assignmentId(),new Material(" 😀 ",List.of(),true),assignmentTag(r),key()));
-        problem(400,()->service.submit(r.task().taskId(),r.assignment().assignmentId(),new Material("\u00a0😀\u00a0",List.of(),true),assignmentTag(r),key()));
-        problem(400,()->service.submit(r.task().taskId(),r.assignment().assignmentId(),new Material("学习",List.of(),null),assignmentTag(r),key()));
+        problem(409,()->allocation.confirm(r.task().taskId(),r.assignment().assignmentId(),assignmentTag(r),key()));
+        problem(400,()->materials.submit(r.task().taskId(),r.assignment().assignmentId(),new SubmitMaterialCommand(" 😀 ",List.of(),true),assignmentTag(r),key()));
+        problem(400,()->materials.submit(r.task().taskId(),r.assignment().assignmentId(),new SubmitMaterialCommand("\u00a0😀\u00a0",List.of(),true),assignmentTag(r),key()));
+        problem(400,()->materials.submit(r.task().taskId(),r.assignment().assignmentId(),new SubmitMaterialCommand("学习",List.of(),null),assignmentTag(r),key()));
         assertEquals(0,count("learning_task_submission"));
         var pending=material(r," 😀学 ");
-        assertEquals(Progress.PENDING_REVIEW,pending.assignment().progress()); assertNull(pending.assignment().completedAt());
+        assertEquals(AssignmentProgress.PENDING_REVIEW,pending.assignment().progress()); assertNull(pending.assignment().completedAt());
         assertEquals(pending.submission().submittedAt(),pending.submission().confirmedAt());
-        var done=review(pending,Decision.APPROVE); assertEquals(Progress.COMPLETED,done.assignment().progress());
+        var done=review(pending,ReviewDecision.APPROVE); assertEquals(AssignmentProgress.COMPLETED,done.assignment().progress());
         problem(409,()->material(done,"新的学习材料"));
     }
     @Test void reviewConfigurationIsValidatedAfterPatchMergeAndPublishedRequirementsAreFrozen() {
         var c=command(rules(true,0,false),true);
-        problem(400,()->service.create(c,key()));
+        problem(400,()->drafts.create(c,key()));
         var d=draft(rules(true,0,false),false);
-        problem(400,()->service.edit(d.task().taskId(),new Edit(null,null,false,null,null,true,null,null),taskTag(d)));
+        problem(400,()->drafts.edit(d.task().taskId(),new EditTaskCommand(null,null,false,null,null,true,null,null),taskTag(d)));
         var t=publish(d);
-        problem(409,()->service.edit(t.task().taskId(),new Edit(null,null,true,null,null,null,null,null),taskTag(t)));
-        var changed=service.edit(t.task().taskId(),new Edit("更正标题",null,false,null,null,null,null,null),taskTag(t));
+        problem(409,()->drafts.edit(t.task().taskId(),new EditTaskCommand(null,null,true,null,null,null,null,null),taskTag(t)));
+        var changed=drafts.edit(t.task().taskId(),new EditTaskCommand("更正标题",null,false,null,null,null,null,null),taskTag(t));
         assertEquals("更正标题",changed.task().title());
         assertEquals(t.task().requirements(),changed.task().requirements());
     }
@@ -338,34 +388,34 @@ class LearningTaskDatabaseTest {
         assertTrue(done.assignment().onTimeFirstSubmission());
         var next=ready(rules(false,1,false),false); at(next.task().firstDeadline());
         problem(409,()->material(next,"刚好截止"));
-        assertEquals(Status.PUBLISHED,service.get(next.task().taskId()).task().status());
-        assertEquals("OVERDUE",service.mine(next.task().taskId(),next.assignment().assignmentId()).assignment().displayStatus());
+        assertEquals(TaskStatus.PUBLISHED,catalog.get(next.task().taskId()).task().status());
+        assertEquals("OVERDUE",assignmentReads.mine(next.task().taskId(),next.assignment().assignmentId()).assignment().displayStatus());
     }
     @Test void firstRejectionGrantsFixedWindowAndRepeatedRejectionAndDeadlineChangeNeverExtendIt() {
         var r=ready(rules(true,1,false),true); var submitted=material(r,"第一次");
-        at(r.task().firstDeadline().plusHours(1)); var rejected=review(submitted,Decision.REJECT);
+        at(r.task().firstDeadline().plusHours(1)); var rejected=review(submitted,ReviewDecision.REJECT);
         LocalDateTime fixed=start.plusDays(1).plusHours(73);
         assertEquals(fixed,rejected.assignment().supplementDeadline());
         assertNull(rejected.assignment().completedAt()); assertEquals("RESUBMISSION_REQUIRED",rejected.assignment().displayStatus());
-        problem(409,()->service.close(r.task().taskId(),taskTag(r),key()));
-        var changed=service.deadline(r.task().taskId(),new Deadline(fixed.plusDays(3),"首次截止调整"),taskTag(r),key());
+        problem(409,()->lifecycle.close(r.task().taskId(),taskTag(r),key()));
+        var changed=lifecycle.deadline(r.task().taskId(),new AdjustDeadlineCommand(fixed.plusDays(3),"首次截止调整"),taskTag(r),key());
         var second=material(rejected,"第二次");
         assertEquals(2,second.submission().attempt()); assertEquals(submitted.assignment().firstSubmittedAt(),second.assignment().firstSubmittedAt());
         assertEquals(submitted.assignment().confirmedAt(),second.assignment().confirmedAt());
-        at(fixed.plusHours(1)); var twice=review(second,Decision.REJECT);
+        at(fixed.plusHours(1)); var twice=review(second,ReviewDecision.REJECT);
         assertEquals(fixed,twice.assignment().supplementDeadline());
         problem(409,()->material(twice,"第三次"));
-        assertEquals(2,service.history(r.task().taskId(),r.assignment().assignmentId()).size());
-        assertEquals(ReviewStatus.REJECTED,service.history(r.task().taskId(),r.assignment().assignmentId()).get(0).reviewStatus());
-        at(changed.task().firstDeadline()); assertEquals(Status.CLOSED,service.close(r.task().taskId(),taskTag(changed),key()).task().status());
+        assertEquals(2,submissionReads.history(r.task().taskId(),r.assignment().assignmentId()).size());
+        assertEquals(ReviewStatus.REJECTED,submissionReads.history(r.task().taskId(),r.assignment().assignmentId()).get(0).reviewStatus());
+        at(changed.task().firstDeadline()); assertEquals(TaskStatus.CLOSED,lifecycle.close(r.task().taskId(),taskTag(changed),key()).task().status());
     }
     @Test void rejectionBeforeFirstDeadlineUsesLaterPublishedDeadlineAndBoundaryIsExclusive() {
         var r=ready(rules(false,1,false),true);
-        var extended=service.deadline(r.task().taskId(),new Deadline(start.plusDays(7),"延长"),taskTag(r),key());
-        var submitted=material(r,"材料"); var rejected=review(submitted,Decision.REJECT);
+        var extended=lifecycle.deadline(r.task().taskId(),new AdjustDeadlineCommand(start.plusDays(7),"延长"),taskTag(r),key());
+        var submitted=material(r,"材料"); var rejected=review(submitted,ReviewDecision.REJECT);
         assertEquals(start.plusDays(7),rejected.assignment().supplementDeadline());
         at(start.plusDays(7)); problem(409,()->material(rejected,"补交"));
-        assertEquals(Status.CLOSED,service.close(r.task().taskId(),taskTag(extended),key()).task().status());
+        assertEquals(TaskStatus.CLOSED,lifecycle.close(r.task().taskId(),taskTag(extended),key()).task().status());
     }
     @Test void candidateSafetyIsOutsideTransactionAndWriteRechecksAuthorizationAndVersion() {
         provider.safetyHook=()-> {
@@ -379,10 +429,10 @@ class LearningTaskDatabaseTest {
         provider.safetyHook=()-> {
             org.junit.jupiter.api.Assertions.assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
             provider.safetyHook=null;
-            service.edit(original.task().taskId(),new Edit("other writer",null,false,null,null,null,null,null),taskTag(original));
+            drafts.edit(original.task().taskId(),new EditTaskCommand("other writer",null,false,null,null,null,null,null),taskTag(original));
         };
-        problem(412,()->service.edit(original.task().taskId(),new Edit("stale candidate",null,false,null,null,null,null,null),taskTag(original)));
-        assertEquals("other writer",service.get(original.task().taskId()).task().title());
+        problem(412,()->drafts.edit(original.task().taskId(),new EditTaskCommand("stale candidate",null,false,null,null,null,null,null),taskTag(original)));
+        assertEquals("other writer",catalog.get(original.task().taskId()).task().title());
     }
     @Test void submissionSafetyRunsOutsideLocksAndRechecksDeadlineAndAccount() {
         var r=ready(rules(false,1,false),false);
@@ -390,66 +440,66 @@ class LearningTaskDatabaseTest {
             org.junit.jupiter.api.Assertions.assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
             at(r.task().firstDeadline());
         };
-        problem(409,()->service.submit(r.task().taskId(),r.assignment().assignmentId(),new Material("候选文字",List.of(),null),assignmentTag(r),key()));
+        problem(409,()->materials.submit(r.task().taskId(),r.assignment().assignmentId(),new SubmitMaterialCommand("候选文字",List.of(),null),assignmentTag(r),key()));
         assertEquals(0,count("learning_task_submission"));
         at(start); provider.safetyHook=()->provider.failure=Dependency.AUTHORIZATION;
-        problem(503,()->service.submit(r.task().taskId(),r.assignment().assignmentId(),new Material("候选文字",List.of(),null),assignmentTag(r),key()));
+        problem(503,()->materials.submit(r.task().taskId(),r.assignment().assignmentId(),new SubmitMaterialCommand("候选文字",List.of(),null),assignmentTag(r),key()));
         provider.failure=null; provider.safetyHook=null;
-        assertNull(service.mine(r.task().taskId(),r.assignment().assignmentId()).assignment().completedAt());
+        assertNull(assignmentReads.mine(r.task().taskId(),r.assignment().assignmentId()).assignment().completedAt());
     }
     @Test void submissionCandidateCannotPublishAfterTaskChangesDuringRemoteSafety() {
         var r=ready(rules(false,1,false),false);
         provider.safetyHook=()-> {
             org.junit.jupiter.api.Assertions.assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
-            service.cancel(r.task().taskId(),"安全检查期间取消",taskTag(r),key());
+            lifecycle.cancel(r.task().taskId(),"安全检查期间取消",taskTag(r),key());
         };
-        problem(412,()->service.submit(r.task().taskId(),r.assignment().assignmentId(),new Material("候选文字",List.of(),null),assignmentTag(r),key()));
+        problem(412,()->materials.submit(r.task().taskId(),r.assignment().assignmentId(),new SubmitMaterialCommand("候选文字",List.of(),null),assignmentTag(r),key()));
         assertEquals(0,count("learning_task_submission"));
-        assertNull(service.mine(r.task().taskId(),r.assignment().assignmentId()).assignment().completedAt());
+        assertNull(assignmentReads.mine(r.task().taskId(),r.assignment().assignmentId()).assignment().completedAt());
     }
     @Test void previewClassificationRemainsFrozenAfterApplyAndExpiry() {
         var draft=draft(rules(true,0,false),false);
-        var preview=service.preview(draft.task().taskId(),new PreviewRequest(Purpose.PUBLISH,draft.task().audience()),taskTag(draft),key());
-        service.apply(draft.task().taskId(),new Apply(preview.preview().previewId(),null),Purpose.PUBLISH,taskTag(draft),key());
-        assertEquals(1,service.preview(draft.task().taskId(),preview.preview().previewId()).preview().newAssignmentCount());
-        org.junit.jupiter.api.Assertions.assertFalse(service.previewMembers(draft.task().taskId(),preview.preview().previewId(),1,20).items().get(0).alreadyAssigned());
+        var preview=publication.preview(draft.task().taskId(),new PreviewAudienceCommand(PublicationPurpose.PUBLISH,draft.task().audience()),taskTag(draft),key());
+        publication.apply(draft.task().taskId(),new ApplyPreviewCommand(preview.preview().previewId(),null),PublicationPurpose.PUBLISH,taskTag(draft),key());
+        assertEquals(1,publication.preview(draft.task().taskId(),preview.preview().previewId()).preview().newAssignmentCount());
+        org.junit.jupiter.api.Assertions.assertFalse(publication.previewMembers(draft.task().taskId(),preview.preview().previewId(),1,20).items().get(0).alreadyAssigned());
         // V66 made the frozen subject members authoritative; legacy V44 user-only classification columns were retired.
         db.update("UPDATE learning_task_preview SET new_assignment_count=NULL,already_assigned_count=NULL WHERE id=?",preview.preview().previewId());
         at(start.plusMinutes(10));
-        assertEquals(1,service.preview(draft.task().taskId(),preview.preview().previewId()).preview().newAssignmentCount());
-        assertEquals(1,service.previewMembers(draft.task().taskId(),preview.preview().previewId(),1,20).totalItems());
+        assertEquals(1,publication.preview(draft.task().taskId(),preview.preview().previewId()).preview().newAssignmentCount());
+        assertEquals(1,publication.previewMembers(draft.task().taskId(),preview.preview().previewId(),1,20).totalItems());
     }
     @Test void closeWaitsForPendingReviewAfterDeadlineAndTerminalTasksCannotReopen() {
         var r=ready(rules(false,1,false),true); var pending=material(r,"材料"); at(r.task().firstDeadline());
-        problem(409,()->service.close(r.task().taskId(),taskTag(r),key()));
-        assertEquals("PENDING_REVIEW",service.mine(r.task().taskId(),r.assignment().assignmentId()).assignment().displayStatus());
-        review(pending,Decision.APPROVE);
-        var closed=service.close(r.task().taskId(),taskTag(r),key());
-        problem(409,()->service.cancel(r.task().taskId(),"不能取消",taskTag(closed),key()));
-        problem(409,()->service.deadline(r.task().taskId(),new Deadline(start.plusDays(9),"不能重开"),taskTag(closed),key()));
+        problem(409,()->lifecycle.close(r.task().taskId(),taskTag(r),key()));
+        assertEquals("PENDING_REVIEW",assignmentReads.mine(r.task().taskId(),r.assignment().assignmentId()).assignment().displayStatus());
+        review(pending,ReviewDecision.APPROVE);
+        var closed=lifecycle.close(r.task().taskId(),taskTag(r),key());
+        problem(409,()->lifecycle.cancel(r.task().taskId(),"不能取消",taskTag(closed),key()));
+        problem(409,()->lifecycle.deadline(r.task().taskId(),new AdjustDeadlineCommand(start.plusDays(9),"不能重开"),taskTag(closed),key()));
     }
     @Test void sameKeyReplaysOriginalSnapshotBeforeOldEtagButConflictingBodyAndOtherOwnerFail() {
-        var r=ready(rules(false,1,false),true); String key=key(); Material c=new Material("原成果",List.of(),null);
-        var first=service.submit(r.task().taskId(),r.assignment().assignmentId(),c,assignmentTag(r),key);
-        var reviewed=review(first,Decision.APPROVE);
-        assertEquals(first,service.submit(r.task().taskId(),r.assignment().assignmentId(),c,"invalid old etag",key));
-        assertEquals(Progress.COMPLETED,service.mine(r.task().taskId(),r.assignment().assignmentId()).assignment().progress());
-        problem(409,()->service.submit(r.task().taskId(),r.assignment().assignmentId(),new Material("换正文",List.of(),null),assignmentTag(reviewed),key));
-        provider.user=43; problem(404,()->service.submit(r.task().taskId(),r.assignment().assignmentId(),c,assignmentTag(r),key));
+        var r=ready(rules(false,1,false),true); String key=key(); SubmitMaterialCommand c=new SubmitMaterialCommand("原成果",List.of(),null);
+        var first=materials.submit(r.task().taskId(),r.assignment().assignmentId(),c,assignmentTag(r),key);
+        var reviewed=review(first,ReviewDecision.APPROVE);
+        assertEquals(first,materials.submit(r.task().taskId(),r.assignment().assignmentId(),c,"invalid old etag",key));
+        assertEquals(AssignmentProgress.COMPLETED,assignmentReads.mine(r.task().taskId(),r.assignment().assignmentId()).assignment().progress());
+        problem(409,()->materials.submit(r.task().taskId(),r.assignment().assignmentId(),new SubmitMaterialCommand("换正文",List.of(),null),assignmentTag(reviewed),key));
+        provider.user=43; problem(404,()->materials.submit(r.task().taskId(),r.assignment().assignmentId(),c,assignmentTag(r),key));
         assertEquals(1,count("learning_task_submission"));
     }
     @Test void confirmIsIdempotentAndFreshRepeatedCompletionCannotAddFacts() {
         var r=ready(rules(true,0,false),false); String key=key();
-        var done=service.confirm(r.task().taskId(),r.assignment().assignmentId(),assignmentTag(r),key);
-        assertEquals(done,service.confirm(r.task().taskId(),r.assignment().assignmentId(),assignmentTag(r),key));
-        problem(409,()->service.confirm(r.task().taskId(),r.assignment().assignmentId(),assignmentTag(done),key()));
+        var done=allocation.confirm(r.task().taskId(),r.assignment().assignmentId(),assignmentTag(r),key);
+        assertEquals(done,allocation.confirm(r.task().taskId(),r.assignment().assignmentId(),assignmentTag(r),key));
+        problem(409,()->allocation.confirm(r.task().taskId(),r.assignment().assignmentId(),assignmentTag(done),key()));
         assertEquals(0,count("learning_task_submission"));
     }
     @Test void twoConcurrentPublishesHaveOneWinnerAndOneAssignmentNotification() throws Exception {
         var d=draft(rules(true,0,false),false);
-        var p=service.preview(d.task().taskId(),new PreviewRequest(Purpose.PUBLISH,d.task().audience()),taskTag(d),key());
-        var results=race(()->service.apply(d.task().taskId(),new Apply(p.preview().previewId(),null),Purpose.PUBLISH,taskTag(d),key()),
-                ()->service.apply(d.task().taskId(),new Apply(p.preview().previewId(),null),Purpose.PUBLISH,taskTag(d),key()));
+        var p=publication.preview(d.task().taskId(),new PreviewAudienceCommand(PublicationPurpose.PUBLISH,d.task().audience()),taskTag(d),key());
+        var results=race(()->publication.apply(d.task().taskId(),new ApplyPreviewCommand(p.preview().previewId(),null),PublicationPurpose.PUBLISH,taskTag(d),key()),
+                ()->publication.apply(d.task().taskId(),new ApplyPreviewCommand(p.preview().previewId(),null),PublicationPurpose.PUBLISH,taskTag(d),key()));
         assertEquals(List.of(200,412),results); assertEquals(1,count("learning_task_assignment"));
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM outbox_event WHERE topic='learning-task.test'",Integer.class));
     }
@@ -457,166 +507,166 @@ class LearningTaskDatabaseTest {
         var r=ready(rules(false,1,false),true);
         assertEquals(List.of(200,412),race(()->material(r,"A"),()->material(r,"B")));
         assertEquals(1,count("learning_task_submission"));
-        var another=ready(rules(false,1,false),true); String key=key(); var body=new Material("相同",List.of(),null);
-        assertEquals(List.of(200,200),race(()->service.submit(another.task().taskId(),another.assignment().assignmentId(),body,assignmentTag(another),key),
-                ()->service.submit(another.task().taskId(),another.assignment().assignmentId(),body,assignmentTag(another),key)));
+        var another=ready(rules(false,1,false),true); String key=key(); var body=new SubmitMaterialCommand("相同",List.of(),null);
+        assertEquals(List.of(200,200),race(()->materials.submit(another.task().taskId(),another.assignment().assignmentId(),body,assignmentTag(another),key),
+                ()->materials.submit(another.task().taskId(),another.assignment().assignmentId(),body,assignmentTag(another),key)));
         assertEquals(2,count("learning_task_submission"));
     }
     @Test void concurrentReviewersAndRepeatedReviewPreserveExactlyOneDecision() throws Exception {
         var pending=material(ready(rules(false,1,false),true),"材料");
-        assertEquals(List.of(200,412),race(()->review(pending,Decision.APPROVE),()->review(pending,Decision.REJECT)));
-        var current=service.history(pending.task().taskId(),pending.assignment().assignmentId()).get(0);
-        String latest=LearningTaskEtags.review(service.adminSubmission(current.submissionId()));
-        problem(409,()->service.review(pending.task().taskId(),pending.assignment().assignmentId(),current.submissionId(),new Review(Decision.APPROVE,null),latest,key()));
+        assertEquals(List.of(200,412),race(()->review(pending,ReviewDecision.APPROVE),()->review(pending,ReviewDecision.REJECT)));
+        var current=submissionReads.history(pending.task().taskId(),pending.assignment().assignmentId()).get(0);
+        String latest=LearningTaskEtags.review(submissionReads.adminSubmission(current.submissionId()));
+        problem(409,()->reviews.review(pending.task().taskId(),pending.assignment().assignmentId(),current.submissionId(),new ReviewSubmissionCommand(ReviewDecision.APPROVE,null),latest,key()));
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM learning_task_audit WHERE operation='reviewLearningTaskSubmission'",Integer.class));
     }
     @Test void reviewAndCancelSerializeWithoutRewritingCancelledPendingHistory() throws Exception {
         for(int n=0;n<8;n++) {
             var pending=material(ready(rules(false,1,false),true),"材料");
-            List<Integer> results=race(()->review(pending,Decision.APPROVE),
-                    ()->service.cancel(pending.task().taskId(),"取消",taskTag(pending),key()));
+            List<Integer> results=race(()->review(pending,ReviewDecision.APPROVE),
+                    ()->lifecycle.cancel(pending.task().taskId(),"取消",taskTag(pending),key()));
             assertTrue(results.equals(List.of(200,200))||results.equals(List.of(200,412)));
-            var mine=service.mine(pending.task().taskId(),pending.assignment().assignmentId());
-            assertEquals(Status.CANCELLED,mine.task().status());
-            var s=service.history(pending.task().taskId(),pending.assignment().assignmentId()).get(0);
-            assertEquals(s.reviewStatus()==ReviewStatus.APPROVED?Progress.COMPLETED:Progress.PENDING_REVIEW,mine.assignment().progress());
+            var mine=assignmentReads.mine(pending.task().taskId(),pending.assignment().assignmentId());
+            assertEquals(TaskStatus.CANCELLED,mine.task().status());
+            var s=submissionReads.history(pending.task().taskId(),pending.assignment().assignmentId()).get(0);
+            assertEquals(s.reviewStatus()==ReviewStatus.APPROVED?AssignmentProgress.COMPLETED:AssignmentProgress.PENDING_REVIEW,mine.assignment().progress());
         }
     }
     @Test void ordinaryRevocationAndSubmissionCompeteOnTheSameParentLock() throws Exception {
         for(int n=0;n<8;n++) {
             var r=ready(rules(false,1,false),true);
-            List<Integer> result=race(()->material(r,"提交"),()->service.revoke(r.task().taskId(),r.assignment().assignmentId(),new Revoke("撤销"),assignmentTag(r),key()));
+            List<Integer> result=race(()->material(r,"提交"),()->allocation.revoke(r.task().taskId(),r.assignment().assignmentId(),new RevokeAssignmentCommand("撤销"),assignmentTag(r),key()));
             assertTrue(result.equals(List.of(200,409))||result.equals(List.of(200,412)));
-            var a=service.mine(r.task().taskId(),r.assignment().assignmentId()).assignment();
-            if(a.allocationStatus()==Allocation.REVOKED) { assertNull(a.firstSubmittedAt()); }
-            else { assertEquals(Progress.PENDING_REVIEW,a.progress()); }
+            var a=assignmentReads.mine(r.task().taskId(),r.assignment().assignmentId()).assignment();
+            if(a.allocationStatus()==AllocationStatus.REVOKED) { assertNull(a.firstSubmittedAt()); }
+            else { assertEquals(AssignmentProgress.PENDING_REVIEW,a.progress()); }
         }
     }
     @Test void revokedUserIsSkippedByAddAndNoNewAssignmentOrNotificationIsCreated() {
         var r=ready(rules(true,0,false),false);
-        service.revoke(r.task().taskId(),r.assignment().assignmentId(),new Revoke("撤销"),assignmentTag(r),key());
-        var p=service.preview(r.task().taskId(),new PreviewRequest(Purpose.ADD,new Audience(List.of(),List.of("42","43"),null,null)),taskTag(r),key());
+        allocation.revoke(r.task().taskId(),r.assignment().assignmentId(),new RevokeAssignmentCommand("撤销"),assignmentTag(r),key());
+        var p=publication.preview(r.task().taskId(),new PreviewAudienceCommand(PublicationPurpose.ADD,new TaskAudience(List.of(),List.of("42","43"),null,null)),taskTag(r),key());
         assertEquals(1,p.preview().alreadyAssignedCount()); assertEquals(1,p.preview().newAssignmentCount());
-        var added=service.apply(r.task().taskId(),new Apply(p.preview().previewId(),"追加"),Purpose.ADD,taskTag(r),key());
+        var added=publication.apply(r.task().taskId(),new ApplyPreviewCommand(p.preview().previewId(),"追加"),PublicationPurpose.ADD,taskTag(r),key());
         assertEquals(1,added.addedCount()); assertEquals(1,added.alreadyAssignedCount());
-        assertEquals(Allocation.REVOKED,service.mine(r.task().taskId(),r.assignment().assignmentId()).assignment().allocationStatus());
-        var zero=service.preview(r.task().taskId(),new PreviewRequest(Purpose.ADD,new Audience(List.of(),List.of("42"),null,null)),taskTag(added),key());
-        assertEquals("/problems/learning-task-no-recipients",problem(409,()->service.apply(r.task().taskId(),new Apply(zero.preview().previewId(),"追加"),Purpose.ADD,taskTag(added),key())).getType());
+        assertEquals(AllocationStatus.REVOKED,assignmentReads.mine(r.task().taskId(),r.assignment().assignmentId()).assignment().allocationStatus());
+        var zero=publication.preview(r.task().taskId(),new PreviewAudienceCommand(PublicationPurpose.ADD,new TaskAudience(List.of(),List.of("42"),null,null)),taskTag(added),key());
+        assertEquals("/problems/learning-task-no-recipients",problem(409,()->publication.apply(r.task().taskId(),new ApplyPreviewCommand(zero.preview().previewId(),"追加"),PublicationPurpose.ADD,taskTag(added),key())).getType());
         assertEquals(2,count("learning_task_assignment"));
     }
     @Test void previewExpiresAtFiveMinutesAndMembershipOrTaskVersionChangesInvalidateIt() {
         var d=draft(rules(true,0,false),false);
-        var p=service.preview(d.task().taskId(),new PreviewRequest(Purpose.PUBLISH,d.task().audience()),taskTag(d),key());
+        var p=publication.preview(d.task().taskId(),new PreviewAudienceCommand(PublicationPurpose.PUBLISH,d.task().audience()),taskTag(d),key());
         at(start.plusMinutes(5));
-        problem(409,()->service.apply(d.task().taskId(),new Apply(p.preview().previewId(),null),Purpose.PUBLISH,taskTag(d),key()));
+        problem(409,()->publication.apply(d.task().taskId(),new ApplyPreviewCommand(p.preview().previewId(),null),PublicationPurpose.PUBLISH,taskTag(d),key()));
         at(start);
         provider.resolved=List.of(43L);
-        problem(409,()->service.apply(d.task().taskId(),new Apply(p.preview().previewId(),null),Purpose.PUBLISH,taskTag(d),key()));
+        problem(409,()->publication.apply(d.task().taskId(),new ApplyPreviewCommand(p.preview().previewId(),null),PublicationPurpose.PUBLISH,taskTag(d),key()));
         provider.resolved=null;
-        var changed=service.edit(d.task().taskId(),new Edit("新标题",null,false,null,null,null,null,null),taskTag(d));
-        problem(409,()->service.apply(d.task().taskId(),new Apply(p.preview().previewId(),null),Purpose.PUBLISH,taskTag(changed),key()));
+        var changed=drafts.edit(d.task().taskId(),new EditTaskCommand("新标题",null,false,null,null,null,null,null),taskTag(d));
+        problem(409,()->publication.apply(d.task().taskId(),new ApplyPreviewCommand(p.preview().previewId(),null),PublicationPurpose.PUBLISH,taskTag(changed),key()));
         assertEquals(0,count("learning_task_assignment"));
     }
     @Test void missingProvidersAndNotificationFailureRollBackAllBusinessAndRequestFacts() {
         var d=draft(rules(false,1,true),true);
         provider.failure=Dependency.PERSON_RESOLVER;
-        problem(503,()->service.preview(d.task().taskId(),new PreviewRequest(Purpose.PUBLISH,d.task().audience()),taskTag(d),key()));
+        problem(503,()->publication.preview(d.task().taskId(),new PreviewAudienceCommand(PublicationPurpose.PUBLISH,d.task().audience()),taskTag(d),key()));
         assertEquals(0,count("learning_task_preview")); provider.failure=null;
-        var p=service.preview(d.task().taskId(),new PreviewRequest(Purpose.PUBLISH,d.task().audience()),taskTag(d),key());
+        var p=publication.preview(d.task().taskId(),new PreviewAudienceCommand(PublicationPurpose.PUBLISH,d.task().audience()),taskTag(d),key());
         provider.failure=Dependency.NOTIFICATION_ACCEPTANCE; String request=key();
-        problem(503,()->service.apply(d.task().taskId(),new Apply(p.preview().previewId(),null),Purpose.PUBLISH,taskTag(d),request));
-        assertEquals(Status.DRAFT,service.get(d.task().taskId()).task().status()); assertEquals(0,count("learning_task_assignment"));
+        problem(503,()->publication.apply(d.task().taskId(),new ApplyPreviewCommand(p.preview().previewId(),null),PublicationPurpose.PUBLISH,taskTag(d),request));
+        assertEquals(TaskStatus.DRAFT,catalog.get(d.task().taskId()).task().status()); assertEquals(0,count("learning_task_assignment"));
         assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM outbox_event WHERE topic='learning-task.test'",Integer.class));
         assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM learning_task_request WHERE request_key=?",Integer.class,request));
         provider.failure=null;
-        service.apply(d.task().taskId(),new Apply(p.preview().previewId(),null),Purpose.PUBLISH,taskTag(d),request);
+        publication.apply(d.task().taskId(),new ApplyPreviewCommand(p.preview().previewId(),null),PublicationPurpose.PUBLISH,taskTag(d),request);
         long assignment=db.queryForObject("SELECT id FROM learning_task_assignment WHERE task_id=?",Long.class,d.task().taskId());
-        var r=service.mine(d.task().taskId(),assignment);
-        problem(503,()->service.submit(d.task().taskId(),assignment,new Material("附件",List.of(999L),null),assignmentTag(r),key()));
-        assertEquals(0,count("learning_task_submission")); assertNull(service.mine(d.task().taskId(),assignment).assignment().latestSubmissionId());
+        var r=assignmentReads.mine(d.task().taskId(),assignment);
+        problem(503,()->materials.submit(d.task().taskId(),assignment,new SubmitMaterialCommand("附件",List.of(999L),null),assignmentTag(r),key()));
+        assertEquals(0,count("learning_task_submission")); assertNull(assignmentReads.mine(d.task().taskId(),assignment).assignment().latestSubmissionId());
         provider.failure=Dependency.CONTENT_SAFETY; problem(503,()->material(r,"安全检查不可用"));
         assertEquals(0,count("learning_task_submission"));
     }
     @Test void rollbackAfterReviewAndCancellationRetainsOriginalFactsAndAllowsSameKeyRecovery() {
         var pending=material(ready(rules(false,1,false),true),"成果"); provider.failure=Dependency.NOTIFICATION_ACCEPTANCE;
-        String request=key(); problem(503,()->service.review(pending.task().taskId(),pending.assignment().assignmentId(),pending.submission().submissionId(),
-                new Review(Decision.REJECT,"补充"),submissionTag(pending),request));
-        assertEquals(Progress.PENDING_REVIEW,service.mine(pending.task().taskId(),pending.assignment().assignmentId()).assignment().progress());
-        assertNull(service.mine(pending.task().taskId(),pending.assignment().assignmentId()).assignment().supplementDeadline());
-        problem(503,()->service.cancel(pending.task().taskId(),"取消",taskTag(pending),key()));
-        assertEquals(Status.PUBLISHED,service.get(pending.task().taskId()).task().status());
+        String request=key(); problem(503,()->reviews.review(pending.task().taskId(),pending.assignment().assignmentId(),pending.submission().submissionId(),
+                new ReviewSubmissionCommand(ReviewDecision.REJECT,"补充"),submissionTag(pending),request));
+        assertEquals(AssignmentProgress.PENDING_REVIEW,assignmentReads.mine(pending.task().taskId(),pending.assignment().assignmentId()).assignment().progress());
+        assertNull(assignmentReads.mine(pending.task().taskId(),pending.assignment().assignmentId()).assignment().supplementDeadline());
+        problem(503,()->lifecycle.cancel(pending.task().taskId(),"取消",taskTag(pending),key()));
+        assertEquals(TaskStatus.PUBLISHED,catalog.get(pending.task().taskId()).task().status());
         provider.failure=null;
-        var rejected=service.review(pending.task().taskId(),pending.assignment().assignmentId(),pending.submission().submissionId(),
-                new Review(Decision.REJECT,"补充"),submissionTag(pending),request);
-        assertEquals(Progress.REJECTED,rejected.assignment().progress());
+        var rejected=reviews.review(pending.task().taskId(),pending.assignment().assignmentId(),pending.submission().submissionId(),
+                new ReviewSubmissionCommand(ReviewDecision.REJECT,"补充"),submissionTag(pending),request);
+        assertEquals(AssignmentProgress.REJECTED,rejected.assignment().progress());
     }
     @Test void publicationFailsBeforeAssignmentsWhenOptionalPrivateFilesOrTextSafetyAreUnavailable() {
         var d=draft(rules(true,0,true),false);
-        var p=service.preview(d.task().taskId(),new PreviewRequest(Purpose.PUBLISH,d.task().audience()),taskTag(d),key());
+        var p=publication.preview(d.task().taskId(),new PreviewAudienceCommand(PublicationPurpose.PUBLISH,d.task().audience()),taskTag(d),key());
         provider.failure=Dependency.PRIVATE_MEDIA;
-        assertEquals("PRIVATE_MEDIA",problem(503,()->service.apply(d.task().taskId(),new Apply(p.preview().previewId(),null),Purpose.PUBLISH,taskTag(d),key())).getMessage());
-        assertEquals(0,count("learning_task_assignment")); assertEquals(Status.DRAFT,service.get(d.task().taskId()).task().status());
+        assertEquals("PRIVATE_MEDIA",problem(503,()->publication.apply(d.task().taskId(),new ApplyPreviewCommand(p.preview().previewId(),null),PublicationPurpose.PUBLISH,taskTag(d),key())).getMessage());
+        assertEquals(0,count("learning_task_assignment")); assertEquals(TaskStatus.DRAFT,catalog.get(d.task().taskId()).task().status());
         provider.failure=null;
         var text=draft(rules(false,1,false),true);
-        var tp=service.preview(text.task().taskId(),new PreviewRequest(Purpose.PUBLISH,text.task().audience()),taskTag(text),key());
+        var tp=publication.preview(text.task().taskId(),new PreviewAudienceCommand(PublicationPurpose.PUBLISH,text.task().audience()),taskTag(text),key());
         provider.failure=Dependency.CONTENT_SAFETY;
-        problem(503,()->service.apply(text.task().taskId(),new Apply(tp.preview().previewId(),null),Purpose.PUBLISH,taskTag(text),key()));
+        problem(503,()->publication.apply(text.task().taskId(),new ApplyPreviewCommand(tp.preview().previewId(),null),PublicationPurpose.PUBLISH,taskTag(text),key()));
         assertEquals(0,count("learning_task_assignment"));
         provider.failure=Dependency.AUTHORIZATION;
-        problem(503,()->service.get(d.task().taskId()));
+        problem(503,()->catalog.get(d.task().taskId()));
     }
     @Test void firstDeadlineExtensionReopensOnlyFirstSubmissionAndNeverRecomputesAcceptedFacts() {
         var r=ready(rules(false,1,false),false);
         at(r.task().firstDeadline()); problem(409,()->material(r,"已截止"));
-        var changed=service.deadline(r.task().taskId(),new Deadline(start.plusDays(2),"重新开放"),taskTag(r),key());
+        var changed=lifecycle.deadline(r.task().taskId(),new AdjustDeadlineCommand(start.plusDays(2),"重新开放"),taskTag(r),key());
         var completed=material(r,"重开后的首次提交");
         assertTrue(completed.assignment().onTimeFirstSubmission());
         var submittedAt=completed.assignment().firstSubmittedAt();
-        service.deadline(r.task().taskId(),new Deadline(start.plusDays(3),"再次延长"),taskTag(changed),key());
-        var actual=service.mine(r.task().taskId(),r.assignment().assignmentId());
+        lifecycle.deadline(r.task().taskId(),new AdjustDeadlineCommand(start.plusDays(3),"再次延长"),taskTag(changed),key());
+        var actual=assignmentReads.mine(r.task().taskId(),r.assignment().assignmentId());
         assertEquals(submittedAt,actual.assignment().firstSubmittedAt()); assertTrue(actual.assignment().onTimeFirstSubmission());
     }
     @Test void twoConcurrentConfirmationsAndRepeatedSameReviewKeyDoNotDuplicateFacts() throws Exception {
         var r=ready(rules(true,0,false),false);
-        assertEquals(List.of(200,412),race(()->service.confirm(r.task().taskId(),r.assignment().assignmentId(),assignmentTag(r),key()),
-                ()->service.confirm(r.task().taskId(),r.assignment().assignmentId(),assignmentTag(r),key())));
+        assertEquals(List.of(200,412),race(()->allocation.confirm(r.task().taskId(),r.assignment().assignmentId(),assignmentTag(r),key()),
+                ()->allocation.confirm(r.task().taskId(),r.assignment().assignmentId(),assignmentTag(r),key())));
         assertEquals(0,count("learning_task_submission"));
-        var pending=material(ready(rules(false,1,false),true),"成果"); String key=key(); Review decision=new Review(Decision.APPROVE,null);
-        var approved=service.review(pending.task().taskId(),pending.assignment().assignmentId(),pending.submission().submissionId(),decision,submissionTag(pending),key);
-        assertEquals(approved,service.review(pending.task().taskId(),pending.assignment().assignmentId(),pending.submission().submissionId(),decision,"stale",key));
-        problem(409,()->service.review(pending.task().taskId(),pending.assignment().assignmentId(),pending.submission().submissionId(),new Review(Decision.REJECT,"更改审核"),submissionTag(approved),key));
+        var pending=material(ready(rules(false,1,false),true),"成果"); String key=key(); ReviewSubmissionCommand decision=new ReviewSubmissionCommand(ReviewDecision.APPROVE,null);
+        var approved=reviews.review(pending.task().taskId(),pending.assignment().assignmentId(),pending.submission().submissionId(),decision,submissionTag(pending),key);
+        assertEquals(approved,reviews.review(pending.task().taskId(),pending.assignment().assignmentId(),pending.submission().submissionId(),decision,"stale",key));
+        problem(409,()->reviews.review(pending.task().taskId(),pending.assignment().assignmentId(),pending.submission().submissionId(),new ReviewSubmissionCommand(ReviewDecision.REJECT,"更改审核"),submissionTag(approved),key));
     }
     @Test void cancellationLeavesPendingReviewUntouchedAndRejectsFurtherDecisionsAndSubmissions() {
         var pending=material(ready(rules(true,1,false),true),"待审成果");
-        service.cancel(pending.task().taskId(),"取消",taskTag(pending),key());
-        problem(412,()->review(pending,Decision.REJECT));
-        problem(409,()->review(service.adminSubmission(pending.submission().submissionId()),Decision.REJECT));
-        var after=service.mine(pending.task().taskId(),pending.assignment().assignmentId());
-        assertEquals(Progress.PENDING_REVIEW,after.assignment().progress()); assertEquals("CANCELLED",after.assignment().displayStatus());
-        assertEquals(ReviewStatus.PENDING_REVIEW,service.history(pending.task().taskId(),pending.assignment().assignmentId()).get(0).reviewStatus());
+        lifecycle.cancel(pending.task().taskId(),"取消",taskTag(pending),key());
+        problem(412,()->review(pending,ReviewDecision.REJECT));
+        problem(409,()->review(submissionReads.adminSubmission(pending.submission().submissionId()),ReviewDecision.REJECT));
+        var after=assignmentReads.mine(pending.task().taskId(),pending.assignment().assignmentId());
+        assertEquals(AssignmentProgress.PENDING_REVIEW,after.assignment().progress()); assertEquals("CANCELLED",after.assignment().displayStatus());
+        assertEquals(ReviewStatus.PENDING_REVIEW,submissionReads.history(pending.task().taskId(),pending.assignment().assignmentId()).get(0).reviewStatus());
         problem(409,()->material(after,"不再受理")); assertNull(after.assignment().supplementDeadline());
     }
     @Test void zeroPeoplePreviewDoesNotPublishAndSubmissionRelationshipCannotBeSubstituted() {
         var d=draft(rules(true,0,false),false); provider.resolved=List.of();
-        var p=service.preview(d.task().taskId(),new PreviewRequest(Purpose.PUBLISH,d.task().audience()),taskTag(d),key());
+        var p=publication.preview(d.task().taskId(),new PreviewAudienceCommand(PublicationPurpose.PUBLISH,d.task().audience()),taskTag(d),key());
         assertEquals(0,p.preview().newAssignmentCount());
-        problem(409,()->service.apply(d.task().taskId(),new Apply(p.preview().previewId(),null),Purpose.PUBLISH,taskTag(d),key()));
-        assertEquals(Status.DRAFT,service.get(d.task().taskId()).task().status()); provider.resolved=null;
+        problem(409,()->publication.apply(d.task().taskId(),new ApplyPreviewCommand(p.preview().previewId(),null),PublicationPurpose.PUBLISH,taskTag(d),key()));
+        assertEquals(TaskStatus.DRAFT,catalog.get(d.task().taskId()).task().status()); provider.resolved=null;
         var first=material(ready(rules(false,1,false),true),"第一任务");
         var second=ready(rules(false,1,false),true);
-        problem(404,()->service.review(second.task().taskId(),second.assignment().assignmentId(),first.submission().submissionId(),
-                new Review(Decision.APPROVE,null),submissionTag(first),key()));
-        problem(404,()->service.mine(second.task().taskId(),first.assignment().assignmentId()));
+        problem(404,()->reviews.review(second.task().taskId(),second.assignment().assignmentId(),first.submission().submissionId(),
+                new ReviewSubmissionCommand(ReviewDecision.APPROVE,null),submissionTag(first),key()));
+        problem(404,()->assignmentReads.mine(second.task().taskId(),first.assignment().assignmentId()));
     }
     @Test void expiredDraftCanBePreviewedButCannotPublishWithPastDeadlineAndTerminalWritesStayRejected() {
         var d=draft(rules(true,0,false),false); at(d.task().firstDeadline());
-        var p=service.preview(d.task().taskId(),new PreviewRequest(Purpose.PUBLISH,d.task().audience()),taskTag(d),key());
-        problem(400,()->service.apply(d.task().taskId(),new Apply(p.preview().previewId(),null),Purpose.PUBLISH,taskTag(d),key()));
+        var p=publication.preview(d.task().taskId(),new PreviewAudienceCommand(PublicationPurpose.PUBLISH,d.task().audience()),taskTag(d),key());
+        problem(400,()->publication.apply(d.task().taskId(),new ApplyPreviewCommand(p.preview().previewId(),null),PublicationPurpose.PUBLISH,taskTag(d),key()));
         assertEquals(0,count("learning_task_assignment"));
         var r=ready(rules(true,0,false),false);
-        var cancelled=service.cancel(r.task().taskId(),"取消",taskTag(r),key());
-        problem(409,()->service.edit(r.task().taskId(),new Edit("不能编辑",null,false,null,null,null,null,null),taskTag(cancelled)));
-        problem(409,()->service.preview(r.task().taskId(),new PreviewRequest(Purpose.ADD,new Audience(List.of(),List.of("43"),null,null)),taskTag(cancelled),key()));
+        var cancelled=lifecycle.cancel(r.task().taskId(),"取消",taskTag(r),key());
+        problem(409,()->drafts.edit(r.task().taskId(),new EditTaskCommand("不能编辑",null,false,null,null,null,null,null),taskTag(cancelled)));
+        problem(409,()->publication.preview(r.task().taskId(),new PreviewAudienceCommand(PublicationPurpose.ADD,new TaskAudience(List.of(),List.of("43"),null,null)),taskTag(cancelled),key()));
     }
     @Test void realDatabaseUniquenessAndForeignKeysRejectBypassWrites() throws Exception {
         var r=ready(rules(false,1,false),true);
@@ -633,18 +683,18 @@ class LearningTaskDatabaseTest {
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM learning_task_assignment WHERE task_id=?",Integer.class,d.task().taskId()));
         assertNotNull(pending.submission());
     }
-    Result directAssignment(long taskId) {
+    TaskSnapshot directAssignment(long taskId) {
         try {
             db.update("INSERT INTO learning_task_assignment(task_id,user_id,assigned_at,assigned_by) VALUES(?,43,?,9)",taskId,start); return null;
         } catch(org.springframework.dao.DuplicateKeyException e) { throw conflict("state-conflict"); }
     }
     @Test void preconditionsAndNoOpDeadlineAndLegacyFixtureArePreserved() {
         var r=ready(rules(true,0,false),false);
-        problem(428,()->service.confirm(r.task().taskId(),r.assignment().assignmentId(),null,key()));
-        problem(400,()->service.confirm(r.task().taskId(),r.assignment().assignmentId(),"W/"+assignmentTag(r),key()));
-        problem(412,()->service.confirm(r.task().taskId(),r.assignment().assignmentId(),"\"old\"",key()));
+        problem(428,()->allocation.confirm(r.task().taskId(),r.assignment().assignmentId(),null,key()));
+        problem(400,()->allocation.confirm(r.task().taskId(),r.assignment().assignmentId(),"W/"+assignmentTag(r),key()));
+        problem(412,()->allocation.confirm(r.task().taskId(),r.assignment().assignmentId(),"\"old\"",key()));
         int outbox=db.queryForObject("SELECT COUNT(*) FROM outbox_event WHERE topic='learning-task.test'",Integer.class);
-        var same=service.deadline(r.task().taskId(),new Deadline(r.task().firstDeadline(),"未变化"),taskTag(r),key());
+        var same=lifecycle.deadline(r.task().taskId(),new AdjustDeadlineCommand(r.task().firstDeadline(),"未变化"),taskTag(r),key());
         assertEquals(r.task().revision(),same.task().revision());
         assertEquals(outbox,db.queryForObject("SELECT COUNT(*) FROM outbox_event WHERE topic='learning-task.test'",Integer.class));
         assertEquals("preserve-before-v38",db.queryForObject("SELECT content FROM post WHERE title='legacy-learning-fixture'",String.class));
@@ -667,22 +717,22 @@ class LearningTaskDatabaseTest {
     }
     @Test void previewBindsFullArticleAvailabilityAndLegacyNullBindingIsNeverApplied() {
         var d=draft(rules(true,0,false),false);
-        var old=service.preview(d.task().taskId(),new PreviewRequest(Purpose.PUBLISH,d.task().audience()),taskTag(d),key());
+        var old=publication.preview(d.task().taskId(),new PreviewAudienceCommand(PublicationPurpose.PUBLISH,d.task().audience()),taskTag(d),key());
         db.update("UPDATE learning_task_preview SET task_etag=NULL WHERE id=?",old.preview().previewId());
-        problem(409,()->service.apply(d.task().taskId(),new Apply(old.preview().previewId(),null),Purpose.PUBLISH,taskTag(d),key()));
+        problem(409,()->publication.apply(d.task().taskId(),new ApplyPreviewCommand(old.preview().previewId(),null),PublicationPurpose.PUBLISH,taskTag(d),key()));
         db.update("INSERT INTO article_publisher(id,display_name,updated_by,updated_at) VALUES(1,'lt-domain-publisher',9,?) ON DUPLICATE KEY UPDATE display_name=VALUES(display_name)",start);
         db.update("INSERT INTO article(title,summary,body,plain_text,publisher_id,publish_status,created_by,updated_by,created_at,updated_at) VALUES('lt-domain-article','',JSON_OBJECT(),'',1,'DRAFT',9,9,?,?)",start,start);
         long article=db.queryForObject("SELECT MAX(id) FROM article WHERE title='lt-domain-article'",Long.class);
         db.update("UPDATE learning_task SET article_id=? WHERE id=?",article,d.task().taskId());
-        var unavailable=service.get(d.task().taskId());
-        var preview=service.preview(d.task().taskId(),new PreviewRequest(Purpose.PUBLISH,d.task().audience()),taskTag(unavailable),key());
+        var unavailable=catalog.get(d.task().taskId());
+        var preview=publication.preview(d.task().taskId(),new PreviewAudienceCommand(PublicationPurpose.PUBLISH,d.task().audience()),taskTag(unavailable),key());
         provider.publicArticles=Set.of(article);
-        var available=service.get(d.task().taskId());
+        var available=catalog.get(d.task().taskId());
         assertTrue(!taskTag(unavailable).equals(taskTag(available)));
-        problem(409,()->service.apply(d.task().taskId(),new Apply(preview.preview().previewId(),null),Purpose.PUBLISH,taskTag(available),key()));
+        problem(409,()->publication.apply(d.task().taskId(),new ApplyPreviewCommand(preview.preview().previewId(),null),PublicationPurpose.PUBLISH,taskTag(available),key()));
         assertEquals(0,count("learning_task_assignment"));
     }
-    List<Integer> race(Supplier<Result> a,Supplier<Result> b) throws Exception {
+    List<Integer> race(Supplier<TaskSnapshot> a,Supplier<TaskSnapshot> b) throws Exception {
         ExecutorService pool=Executors.newFixedThreadPool(2); CountDownLatch start=new CountDownLatch(1);
         try {
             Future<Integer> one=pool.submit(()->{ start.await(); return status(a); });
@@ -690,7 +740,7 @@ class LearningTaskDatabaseTest {
             start.countDown(); var results=new ArrayList<>(List.of(one.get(15,TimeUnit.SECONDS),two.get(15,TimeUnit.SECONDS))); Collections.sort(results); return results;
         } finally { pool.shutdownNow(); }
     }
-    int status(Supplier<Result> work) { try { work.get(); return 200; } catch(ContractProblemException e) { return e.getStatus().value(); } }
+    int status(Supplier<TaskSnapshot> work) { try { work.get(); return 200; } catch(ContractProblemException e) { return e.getStatus().value(); } }
 
     static class MutableClock extends Clock {
         final AtomicReference<Instant> value=new AtomicReference<>();
@@ -700,7 +750,7 @@ class LearningTaskDatabaseTest {
     }
     /** TEST ONLY. Does not claim personnel, authorization, private storage or notification integration. */
     static class TestProviders implements LearningTaskProviders {
-        interface FileBinding {void bind(long user,long assignment,long submission,List<Long> files,Requirements requirements);}
+        interface FileBinding {void bind(long user,long assignment,long submission,List<Long> files,TaskRequirements requirements);}
         volatile FileBinding fileBinding;
         final JdbcTemplate db;
         volatile Dependency failure;
@@ -708,34 +758,34 @@ class LearningTaskDatabaseTest {
         volatile long user=42;
         volatile Set<Long> publicArticles=Set.of();
         volatile Set<Long> unavailableUsers=Set.of();
-        volatile List<Notice> lastNotices=List.of();
+        volatile List<TaskNotice> lastNotices=List.of();
         volatile Runnable safetyHook;
         TestProviders(JdbcTemplate db) { this.db=db; }
         // This fixture proves the old state machine; current scope/provider checks use separate full application tests.
-        public cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.ReadScope reviewableTasks(){return readableTasks();}
+        public TaskReadScope reviewableTasks(){return readableTasks();}
         public void creationTarget(long actor,cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target target){}
         public String audienceVersion(long actor,long task) {return "explicit-synthetic-account-fixture";}
-        public String own(long actor,cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Subject subject) {if(!"ACCOUNT".equals(subject.type()) || !Long.toString(actor).equals(subject.userId())) throw cn.jualn.miniapp.module.learningtask.LearningTaskProblems.missing();return null;}
-        public cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Recipient recipient(cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Subject subject) {long user=Long.parseLong(subject.userId());return new cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Recipient(subject,user,null,unavailableUsers.contains(user)?"ACCOUNT_UNAVAILABLE":"AVAILABLE");}
-        public List<cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Recipient> resolve(long actor,long task,Audience audience){return resolve(actor,audience);}
+        public String own(long actor,AssignmentSubject subject) {if(!"ACCOUNT".equals(subject.type()) || !Long.toString(actor).equals(subject.userId())) throw LearningTaskProblems.missing();return null;}
+        public TaskRecipient recipient(AssignmentSubject subject) {long user=Long.parseLong(subject.userId());return new TaskRecipient(subject,user,null,unavailableUsers.contains(user)?"ACCOUNT_UNAVAILABLE":"AVAILABLE");}
+        public List<TaskRecipient> resolve(long actor,long task,TaskAudience audience){return resolve(actor,audience);}
         public void finish(long actor,boolean user){}
-        public long authorize(Action action,Long task,Long owner) {
+        public long authorize(TaskAction action,Long task,Long owner) {
             fail(Dependency.AUTHORIZATION);
-            return action==Action.MY_READ||action==Action.SUBMIT||action==Action.CONFIRM?user:9;
+            return action==TaskAction.MY_READ||action==TaskAction.SUBMIT||action==TaskAction.CONFIRM?user:9;
         }
-        public List<cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Recipient> resolve(long actor,Audience audience) { fail(Dependency.PERSON_RESOLVER); return (resolved==null?audience.accountUserIds().stream().map(Long::valueOf).toList():resolved).stream().map(user->recipient(cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Subject.account(user))).toList(); }
-        public cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.ReadScope readableTasks() { return new cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.ReadScope(db.queryForList("SELECT id FROM learning_task WHERE created_by=9",Long.class)); }
+        public List<TaskRecipient> resolve(long actor,TaskAudience audience) { fail(Dependency.PERSON_RESOLVER); return (resolved==null?audience.accountUserIds().stream().map(Long::valueOf).toList():resolved).stream().map(user->recipient(AssignmentSubject.account(user))).toList(); }
+        public TaskReadScope readableTasks() { return new TaskReadScope(db.queryForList("SELECT id FROM learning_task WHERE created_by=9",Long.class)); }
         public java.util.Set<Long> publiclyVisibleArticles(java.util.Set<Long> ids) { return publicArticles; }
         public void article(long actor,long article) { throw conflict("resource-unavailable"); }
         public void textSafety(long actor,String text) { if(safetyHook!=null) { safetyHook.run(); } fail(Dependency.CONTENT_SAFETY); }
-        public void publicationCapabilities(Requirements requirements) {
+        public void publicationCapabilities(TaskRequirements requirements) {
             if(requirements.maximumFiles()>0) { fail(Dependency.PRIVATE_MEDIA); }
             if(requirements.minimumTextLength()>0) { fail(Dependency.CONTENT_SAFETY); }
         }
-        public void bindPrivateFiles(long user,long assignment,long submission,List<Long> files,Requirements r) {if(fileBinding!=null) {fileBinding.bind(user,assignment,submission,files,r);return;} throw unavailable(Dependency.PRIVATE_MEDIA); }
-        public void accept(List<Notice> notices) {
+        public void bindPrivateFiles(long user,long assignment,long submission,List<Long> files,TaskRequirements r) {if(fileBinding!=null) {fileBinding.bind(user,assignment,submission,files,r);return;} throw unavailable(Dependency.PRIVATE_MEDIA); }
+        public void accept(List<TaskNotice> notices) {
             lastNotices=List.copyOf(notices);
-            for(Notice n:notices) { db.update(
+            for(TaskNotice n:notices) { db.update(
                 "INSERT INTO outbox_event(message_id,topic,schema_version,aggregate_type,aggregate_id,payload,status,next_attempt_at) VALUES(?,'learning-task.test',1,'LEARNING_TASK',?,JSON_OBJECT('occurrence',?,'type',?),'PENDING',?)",
                 UUID.randomUUID().toString().replace("-",""),Long.toString(n.taskId()),n.occurrence(),n.type(),LocalDateTime.of(2026,10,14,10,0)); }
             fail(Dependency.NOTIFICATION_ACCEPTANCE); // deliberate failure AFTER local durable writes.
@@ -745,7 +795,7 @@ class LearningTaskDatabaseTest {
     }
     @TestConfiguration @EnableTransactionManagement
     @MapperScan("cn.jualn.miniapp.module.learningtask.mapper")
-    @Import(LearningTaskServiceImpl.class)
+    @Import(LearningTaskUseCases.class)
     static class Config {
         @Bean DataSource dataSource() {
             String url=System.getProperty("event.test.jdbcUrl");
@@ -755,12 +805,12 @@ class LearningTaskDatabaseTest {
         @Bean JdbcTemplate jdbc(DataSource ds) { return new JdbcTemplate(ds); }
         @Bean DataSourceTransactionManager transactions(DataSource ds) { return new DataSourceTransactionManager(ds); }
         @Bean ObjectMapper json() { return new ObjectMapper().findAndRegisterModules(); }
-        @Bean(name="learningTaskClock") MutableClock clock() { return new MutableClock(); }
+        @Bean(name="applicationClock") MutableClock clock() { return new MutableClock(); }
         @Bean TestProviders providers(JdbcTemplate db) { return new TestProviders(db); }
         @Bean cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal adminAudit() {return org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class);}
-        @Bean cn.jualn.miniapp.module.learningtask.service.LearningTaskSubmitterSummaryReader summaries() {
-            var summaries=org.mockito.Mockito.mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskSubmitterSummaryReader.class);
-            org.mockito.Mockito.when(summaries.read(org.mockito.ArgumentMatchers.any())).thenReturn(new cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.SubmitterSummary("UNAVAILABLE",null));return summaries;
+        @Bean LearningTaskSubmitterSummaryReader summaries() {
+            var summaries=org.mockito.Mockito.mock(LearningTaskSubmitterSummaryReader.class);
+            org.mockito.Mockito.when(summaries.read(org.mockito.ArgumentMatchers.any())).thenReturn(new SubmitterSummary("UNAVAILABLE",null));return summaries;
         }
         @Bean SqlSessionFactory sessions(DataSource ds) throws Exception {
             var factory=new MybatisSqlSessionFactoryBean(); factory.setDataSource(ds);

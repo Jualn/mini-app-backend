@@ -8,7 +8,7 @@ import cn.jualn.miniapp.module.article.entity.*;
 import cn.jualn.miniapp.module.article.mapper.*;
 import cn.jualn.miniapp.module.article.service.*;
 import cn.jualn.miniapp.module.interact.service.InteractionStatisticsService;
-import cn.jualn.miniapp.module.learningtask.service.LearningTaskArticleUsage;
+import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskArticleUsage;
 import cn.jualn.miniapp.module.media.service.ArticleMediaService;
 import cn.jualn.miniapp.module.media.service.MediaQueries;
 import cn.jualn.miniapp.web.PublicDisplay;

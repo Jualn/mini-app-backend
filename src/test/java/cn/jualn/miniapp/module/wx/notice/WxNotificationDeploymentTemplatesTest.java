@@ -161,14 +161,14 @@ class WxNotificationDeploymentTemplatesTest {
     @Test void learningReviewUsesTheBusinessInstantWithoutLosingTheShanghaiOffset() {
         var notices=mock(cn.jualn.miniapp.module.notify.service.NotifyService.class);
         var clock=java.time.Clock.fixed(java.time.Instant.parse("2026-11-20T18:30:00Z"),java.time.ZoneOffset.UTC);
-        var service=new cn.jualn.miniapp.module.learningtask.service.LearningTaskNotifications(
+        var service=new cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskNotifications(
                 mock(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper.class),
                 mock(cn.jualn.miniapp.module.learningtask.mapper.LearningAssignmentMapper.class),
                 mock(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper.class),notices,
                 mock(cn.jualn.miniapp.infrastructure.async.job.JobService.class),clock,
                 mock(cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService.class));
         org.springframework.test.util.ReflectionTestUtils.setField(service,"noticeLedger",mock(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskNoticeMapper.class));
-        service.accept(List.of(new cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Notice("review:1","REVIEW_APPROVED",1,2,2L,"学习任务",null,null,null,null,null,"AVAILABLE")));
+        service.accept(List.of(new cn.jualn.miniapp.module.learningtask.service.notification.TaskNotice("review:1","REVIEW_APPROVED",1,2,2L,"学习任务",null,null,null,null,null,"AVAILABLE")));
         var capture=ArgumentCaptor.forClass(cn.jualn.miniapp.module.notify.payload.NotifyPayload.class);
         verify(notices).processNotificationPayload(capture.capture());
         assertEquals(LocalDateTime.of(2026,11,21,2,30),capture.getValue().getContentData().toMap().get("auditTime"));

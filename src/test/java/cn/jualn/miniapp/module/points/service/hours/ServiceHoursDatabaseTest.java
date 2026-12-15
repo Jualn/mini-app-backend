@@ -555,14 +555,14 @@ class ServiceHoursDatabaseTest {
                 """, task, ADMIN);
         var transactions = new org.springframework.transaction.support.TransactionTemplate(new DataSourceTransactionManager(data));
         transactions.executeWithoutResult(status -> learning.update(planId, revisionId, PERSON, task, 700000002L,
-                700000003L, date, date, "PENDING_REVIEW", true));
+                700000003L, date, date, "PENDING_REVIEW", true, null, null, false));
         var entry = transactions.execute(status -> learning.entry(planId, 700000002L));
         assertEquals("PENDING", entry.get("state"));
         transactions.executeWithoutResult(status -> learning.update(planId, revisionId, PERSON, task, 700000002L,
-                700000003L, date, date, "APPROVED", true));
+                700000003L, date, date, "APPROVED", true, null, null, false));
         assertEquals("1.00", points.summary(USER, planId, date, date).get("totalPoints"));
         transactions.executeWithoutResult(status -> learning.update(planId, revisionId, PERSON, task, 700000002L,
-                700000004L, date, date, "APPROVED", true));
+                700000004L, date, date, "APPROVED", true, null, null, false));
         assertEquals(entry.get("entryId"), transactions.execute(status -> learning.entry(planId, 700000002L)).get("entryId"));
         assertEquals("1.00", points.summary(USER, planId, date, date).get("totalPoints"));
         transactions.executeWithoutResult(status -> learning.revoke(planId, 700000002L, "复核撤回"));

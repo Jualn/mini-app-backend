@@ -1,22 +1,23 @@
 package cn.jualn.miniapp.module.authorization.service;
 
-import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
+import cn.jualn.miniapp.module.authorization.mapper.*;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.*;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
-import cn.jualn.miniapp.module.authorization.mapper.*;
+import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper;
+import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
+import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
+import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.points.mapper.*;
 import cn.jualn.miniapp.module.points.service.PointsAcceptancePolicy;
-import cn.jualn.miniapp.module.learningtask.service.*;
-import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper;
-import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Action;
 import cn.jualn.miniapp.module.user.service.*;
 import java.time.LocalDateTime;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.*;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -93,14 +94,14 @@ class RootManagementPolicyTest {
         try {
             policy.creation(9,new Target("PLATFORM",null,null));
             policy.creation(9,new Target("ORGANIZATION",null,"A"));
-            policy.task(9,Action.READ,1L);policy.task(9,Action.READ,2L);
+            policy.task(9,TaskAction.READ,1L);policy.task(9,TaskAction.READ,2L);
             assertEquals(List.of(1L,2L),policy.readable(9,false).taskIds());
             two.setManagementTarget("{\"type\":\"UNKNOWN\"}");
-            assertEquals(503,assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->policy.task(9,Action.READ,2L)).getStatus().value());
+            assertEquals(503,assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->policy.task(9,TaskAction.READ,2L)).getStatus().value());
             two.setManagementTarget("{\"type\":\"ORGANIZATION\",\"organizationId\":\"B\"}");
             when(auth.currentNow(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v2","c",at,true,List.of()));
             assertEquals(404,assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->policy.finish(9,false)).getStatus().value());
-            assertEquals(404,assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->policy.task(9,Action.READ,1L)).getStatus().value());
+            assertEquals(404,assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->policy.task(9,TaskAction.READ,1L)).getStatus().value());
         } finally {
             for(var sync:TransactionSynchronizationManager.getSynchronizations()) sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK);
             TransactionSynchronizationManager.clearSynchronization();TransactionSynchronizationManager.setActualTransactionActive(false);

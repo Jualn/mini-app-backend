@@ -1,26 +1,26 @@
 package cn.jualn.miniapp.module.learningtask;
 
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO;
-import cn.jualn.miniapp.module.learningtask.converter.LearningTaskDraftConverter;
-import cn.jualn.miniapp.module.learningtask.dto.admin.LearningTaskDraftJson;
+import cn.jualn.miniapp.module.learningtask.model.TaskAudience;
+import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientOptions;
+import cn.jualn.miniapp.module.learningtask.web.audience.LearningTaskOptionsController;
+import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftConverter;
+import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftJson;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import cn.jualn.miniapp.module.learningtask.controller.LearningTaskOptionsController;
-import cn.jualn.miniapp.module.learningtask.service.LearningTaskRecipientOptions;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.verify;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -49,9 +49,9 @@ class LearningTaskSelectionTest {
         assertEquals(List.of("p1", "p2"), value.personIds());
         assertEquals(List.of(), value.filters());
         assertEquals(List.of("p1"), value.organizationSelections().get(0).personIds());
-        var stored = json.readValue(json.writeValueAsString(value), LearningTaskBO.Audience.class);
+        var stored = json.readValue(json.writeValueAsString(value), TaskAudience.class);
         assertEquals(value, stored);
-        var legacy = json.readValue("{\"personIds\":[\"p1\"],\"accountUserIds\":[],\"filters\":[]}", LearningTaskBO.Audience.class);
+        var legacy = json.readValue("{\"personIds\":[\"p1\"],\"accountUserIds\":[],\"filters\":[]}", TaskAudience.class);
         assertEquals(List.of(), legacy.organizationSelections());
         assertFalse(json.writeValueAsString(legacy).contains("organizationSelections"));
     }

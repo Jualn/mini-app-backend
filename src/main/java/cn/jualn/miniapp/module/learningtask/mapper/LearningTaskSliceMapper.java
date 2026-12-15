@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.module.learningtask.mapper;
 
 import cn.jualn.miniapp.module.learningtask.entity.LearningAssignment;
+import cn.jualn.miniapp.module.learningtask.service.access.TaskReadScope;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
@@ -17,7 +18,7 @@ public interface LearningTaskSliceMapper {
     int submissions(@Param("task") long task,@Param("resubmissions") boolean resubmissions);
     List<Long> submissionHistory(@Param("assignment") long assignment,@Param("offset") long offset,@Param("limit") int limit);
     int submissionHistoryCount(@Param("assignment") long assignment);
-    List<Long> reviewQueue(@Param("scope") cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.ReadScope scope,@Param("actionable") boolean actionable,@Param("task") Long task,@Param("status") String status,
+    List<Long> reviewQueue(@Param("scope") TaskReadScope scope,@Param("actionable") boolean actionable,@Param("task") Long task,@Param("status") String status,
                            @Param("offset") long offset,@Param("limit") int limit);
-    int reviewQueueCount(@Param("scope") cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.ReadScope scope,@Param("actionable") boolean actionable,@Param("task") Long task,@Param("status") String status);
+    int reviewQueueCount(@Param("scope") TaskReadScope scope,@Param("actionable") boolean actionable,@Param("task") Long task,@Param("status") String status);
 }

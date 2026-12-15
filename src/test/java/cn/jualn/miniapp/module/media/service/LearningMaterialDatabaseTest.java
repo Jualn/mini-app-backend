@@ -138,27 +138,27 @@ class LearningMaterialDatabaseTest {
         var persons=personScopes();String person=person("同名人员");String binding=UUID.randomUUID().toString();
         db.update("INSERT INTO person_account_binding(id,user_id,person_id,status,revision,started_at,verification_method,source_reference,started_by) VALUES(?,9,?,'ACTIVE',1,UTC_TIMESTAMP(6),'ADMIN_MANUAL','synthetic trusted rebind',9)",binding,person);
         var users=mock(cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService.class);when(users.available(List.of(9L))).thenReturn(List.of(9L));
-        var responsibilities=new cn.jualn.miniapp.module.learningtask.service.LearningTaskResponsibilities(persons,users);
-        var provider=new cn.jualn.miniapp.module.learningtask.service.UnavailableLearningTaskProviders(mock(cn.jualn.miniapp.module.article.service.ArticleReferenceReadService.class),mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskAuthorizationPolicy.class),mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskTextSafety.class),users,mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskNotifications.class));
+        var responsibilities=new cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities(persons,users);
+        var provider=new cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskIntegrations(mock(cn.jualn.miniapp.module.article.service.ArticleReferenceReadService.class),mock(cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy.class),mock(cn.jualn.miniapp.module.learningtask.api.LearningTaskTextSafety.class),users,mock(cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskNotifications.class));
         org.springframework.test.util.ReflectionTestUtils.setField(provider,"responsibilities",responsibilities);
         tx.executeWithoutResult(s->{persons.lock(false);var error=assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->provider.requireOtherReviewer(9,42,person));assertEquals(403,error.getStatus().value());provider.requireOtherReviewer(9,42,"another-person");});
         db.update("UPDATE person_profile SET status='ARCHIVED' WHERE id=?",person);
-        tx.executeWithoutResult(s->{persons.lock(false);var recipient=responsibilities.recipient(cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Subject.person(person));assertEquals("PERSON_UNAVAILABLE",recipient.availability());assertEquals(9L,recipient.deliveryUserId());assertEquals(binding,recipient.bindingId());});
+        tx.executeWithoutResult(s->{persons.lock(false);var recipient=responsibilities.recipient(cn.jualn.miniapp.module.learningtask.model.AssignmentSubject.person(person));assertEquals("PERSON_UNAVAILABLE",recipient.availability());assertEquals(9L,recipient.deliveryUserId());assertEquals(binding,recipient.bindingId());});
     }
     @Test void unavailableNotificationIsDurableWithoutDeliveryAndAcceptanceFailureRollsBack() {
         var notify=mock(cn.jualn.miniapp.module.notify.service.NotifyService.class);
-        var notices=new cn.jualn.miniapp.module.learningtask.service.LearningTaskNotifications(mock(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper.class),mock(cn.jualn.miniapp.module.learningtask.mapper.LearningAssignmentMapper.class),mock(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper.class),notify,mock(cn.jualn.miniapp.infrastructure.async.job.JobService.class),clock,mock(cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService.class));
+        var notices=new cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskNotifications(mock(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper.class),mock(cn.jualn.miniapp.module.learningtask.mapper.LearningAssignmentMapper.class),mock(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper.class),notify,mock(cn.jualn.miniapp.infrastructure.async.job.JobService.class),clock,mock(cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService.class));
         var ledger=mapper(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskNoticeMapper.class);org.springframework.test.util.ReflectionTestUtils.setField(notices,"noticeLedger",ledger);
-        String occurrence=key();var subject=cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Subject.person("stable-person");
-        var skipped=new cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Notice(occurrence,"CANCELLED",501,601,42L,"task",null,null,null,subject,"fixed-binding","ACCOUNT_UNAVAILABLE");
+        String occurrence=key();var subject=cn.jualn.miniapp.module.learningtask.model.AssignmentSubject.person("stable-person");
+        var skipped=new cn.jualn.miniapp.module.learningtask.service.notification.TaskNotice(occurrence,"CANCELLED",501,601,42L,"task",null,null,null,subject,"fixed-binding","ACCOUNT_UNAVAILABLE");
         tx.executeWithoutResult(s->notices.accept(List.of(skipped)));verifyNoInteractions(notify);
-        String unbound=key();var noBinding=new cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Notice(unbound,"CANCELLED",501,602,null,"task",null,null,null,subject,null,"NO_BINDING");
+        String unbound=key();var noBinding=new cn.jualn.miniapp.module.learningtask.service.notification.TaskNotice(unbound,"CANCELLED",501,602,null,"task",null,null,null,subject,null,"NO_BINDING");
         tx.executeWithoutResult(s->notices.accept(List.of(noBinding)));verifyNoInteractions(notify);assertNull(db.queryForObject("SELECT delivery_user_id FROM learning_task_notice WHERE occurrence=?",Long.class,unbound));
         assertEquals("fixed-binding",db.queryForObject("SELECT binding_id FROM learning_task_notice WHERE occurrence=?",String.class,occurrence));
         assertEquals(42L,db.queryForObject("SELECT delivery_user_id FROM learning_task_notice WHERE occurrence=?",Long.class,occurrence));
         db.update("UPDATE learning_task_notice SET created_at=DATE_SUB(NOW(6),INTERVAL 91 DAY) WHERE occurrence=?",occurrence);
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM learning_task_notice WHERE occurrence=?",Integer.class,occurrence));
-        String failed=key();var accepted=new cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Notice(failed,"CANCELLED",501,601,42L,"task",null,null,null,subject,"fixed-binding","AVAILABLE");
+        String failed=key();var accepted=new cn.jualn.miniapp.module.learningtask.service.notification.TaskNotice(failed,"CANCELLED",501,601,42L,"task",null,null,null,subject,"fixed-binding","AVAILABLE");
         doThrow(new org.springframework.dao.DataAccessResourceFailureException("synthetic inbox unavailable")).when(notify).processNotificationPayload(any());
         assertThrows(RuntimeException.class,()->tx.executeWithoutResult(s->notices.accept(List.of(accepted))));
         assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM learning_task_notice WHERE occurrence=?",Integer.class,failed));

@@ -1,29 +1,38 @@
 package cn.jualn.miniapp.module.learningtask;
 
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO;
-import cn.jualn.miniapp.module.learningtask.controller.LearningTaskSliceController;
-import cn.jualn.miniapp.module.learningtask.converter.LearningTaskDraftConverter;
-import cn.jualn.miniapp.module.learningtask.converter.LearningTaskSliceConverter;
-import cn.jualn.miniapp.module.learningtask.service.*;
-import org.junit.jupiter.api.Test;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import cn.jualn.miniapp.module.learningtask.model.AssignmentSubject;
+import cn.jualn.miniapp.module.learningtask.model.AudiencePreview;
+import cn.jualn.miniapp.module.learningtask.model.PreviewMember;
+import cn.jualn.miniapp.module.learningtask.model.PublicationPurpose;
+import cn.jualn.miniapp.module.learningtask.model.TaskSnapshot;
+import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientDisplays;
+import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
+import cn.jualn.miniapp.module.learningtask.service.publication.LearningTaskLifecycle;
+import cn.jualn.miniapp.module.learningtask.service.publication.LearningTaskPublication;
+import cn.jualn.miniapp.module.learningtask.service.publication.PreviewAudienceCommand;
+import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftConverter;
+import cn.jualn.miniapp.module.learningtask.web.publication.LearningPublicationConverter;
+import cn.jualn.miniapp.module.learningtask.web.publication.LearningTaskPublicationController;
 import java.time.LocalDateTime;
 import java.util.List;
-import static org.mockito.Mockito.*;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
 import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 class LearningTaskPreviewHttpTest {
     @Test void createdReplayedAndReadPreviewHaveTheSameStrongEtag() throws Exception {
-        var service=mock(LearningTaskService.class);
-        var preview=new LearningTaskBO.Preview(7,1,LearningTaskBO.Purpose.PUBLISH,List.of(2L,5L).stream().map(user->new LearningTaskBO.AudienceMember(LearningTaskBO.Subject.account(user),"AVAILABLE",user,null,false)).toList(),2,0,
+        var service=mock(LearningTaskPublication.class);
+        var preview=new AudiencePreview(7,1,PublicationPurpose.PUBLISH,List.of(2L,5L).stream().map(user->new PreviewMember(AssignmentSubject.account(user),"AVAILABLE",user,null,false)).toList(),2,0,
                 LocalDateTime.of(2026,10,17,22,0),LocalDateTime.of(2026,10,17,22,5),0);
-        var result=new LearningTaskBO.Result(null,null,null,preview,0,0);
-        when(service.preview(eq(1L),any(LearningTaskBO.PreviewRequest.class),anyString(),anyString())).thenReturn(result);
+        var result=new TaskSnapshot(null,null,null,preview,0,0);
+        when(service.preview(eq(1L),any(PreviewAudienceCommand.class),anyString(),anyString())).thenReturn(result);
         when(service.preview(1L,7L)).thenReturn(result);
-        var mvc=MockMvcBuilders.standaloneSetup(new LearningTaskSliceController(service,mock(LearningTaskSliceQueries.class),
-                mock(LearningTaskProviders.class),new LearningTaskDraftConverter(),new LearningTaskSliceConverter(new LearningTaskDraftConverter()),
+        var mvc=MockMvcBuilders.standaloneSetup(new LearningTaskPublicationController(service,mock(LearningTaskLifecycle.class),
+                mock(LearningTaskProviders.class),new LearningTaskDraftConverter(),new LearningPublicationConverter(),
                 mock(LearningTaskRecipientDisplays.class))).build();
         String etag = null;
         for(int attempt=0;attempt<2;attempt++) {

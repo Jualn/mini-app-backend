@@ -14,7 +14,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 /** Real durable journal for existing owner mechanism suites. Context projections use the same owner Mappers; management context callers must supply CurrentAuthorization. */
 @Configuration
-@Import(cn.jualn.miniapp.module.learningtask.service.LearningTaskSubmitterSummaryReader.class)
+@Import(cn.jualn.miniapp.module.learningtask.service.review.LearningTaskSubmitterSummaryReader.class)
 public class AdminAuditTestConfiguration {
     static <T> T mapper(SqlSessionFactory factory,Class<T> type) {
         if(!factory.getConfiguration().hasMapper(type))factory.getConfiguration().addMapper(type);

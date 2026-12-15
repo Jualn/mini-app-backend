@@ -226,7 +226,7 @@ class AuthorizationIntegrationFixture {
             public void text(long actor,String text) {assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());}
             public void media(long actor,long id,java.util.List<cn.jualn.miniapp.module.media.bo.MediaAttachmentBO> media) {assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());var hook=OFFICIAL_SAFETY_HOOK.getAndSet(null);if(hook!=null)hook.run();}
         };}
-        @Bean @Primary cn.jualn.miniapp.module.learningtask.service.LearningTaskTextSafety isolatedLearningSafety() {return (actor,text)->{if(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())throw new IllegalStateException("Safety must run outside transaction");};}
+        @Bean @Primary cn.jualn.miniapp.module.learningtask.api.LearningTaskTextSafety isolatedLearningSafety() {return (actor,text)->{if(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())throw new IllegalStateException("Safety must run outside transaction");};}
         @Bean @Primary WxClient integrationWx() {
             WxClient wx=mock(WxClient.class);
             when(wx.getMiniSession(anyString())).thenAnswer(i->{String code=i.getArgument(0);if(!code.matches("points-930(?:00[1-6]|1[0-2][0-9])"))throw new IllegalArgumentException("Synthetic users only");var session=new MiniSessionResponse();session.setOpenid("points-integration-"+code.substring(7));session.setSessionKey("synthetic-only");return session;});

@@ -1,8 +1,5 @@
 package cn.jualn.miniapp.module.learningtask;
 
-import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
-import cn.jualn.miniapp.module.authorization.mapper.UnifiedMapper;
-
 import cn.dev33.satoken.SaManager;
 import cn.dev33.satoken.config.SaTokenConfig;
 import cn.dev33.satoken.context.SaTokenContext;
@@ -20,19 +17,34 @@ import cn.jualn.miniapp.config.JacksonConfig;
 import cn.jualn.miniapp.module.article.mapper.ArticleMapper;
 import cn.jualn.miniapp.module.article.service.ArticleReferenceReadService;
 import cn.jualn.miniapp.module.article.service.impl.ArticleReferenceReadServiceImpl;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Action;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Audience;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Notice;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.ReadScope;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Requirements;
-import cn.jualn.miniapp.module.learningtask.controller.LearningTaskController;
-import cn.jualn.miniapp.module.learningtask.controller.LearningTaskDraftController;
-import cn.jualn.miniapp.module.learningtask.controller.LearningTaskProblemAdvice;
-import cn.jualn.miniapp.module.learningtask.converter.LearningTaskDraftConverter;
-import cn.jualn.miniapp.module.learningtask.service.LearningTaskEntryGate;
-import cn.jualn.miniapp.module.learningtask.service.LearningTaskProviders;
-import cn.jualn.miniapp.module.learningtask.service.UnavailableLearningTaskProviders;
-import cn.jualn.miniapp.module.learningtask.service.impl.LearningTaskServiceImpl;
+import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
+import cn.jualn.miniapp.module.authorization.mapper.UnifiedMapper;
+import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
+import cn.jualn.miniapp.module.learningtask.model.AssignmentSubject;
+import cn.jualn.miniapp.module.learningtask.model.TaskAudience;
+import cn.jualn.miniapp.module.learningtask.model.TaskRecipient;
+import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
+import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy;
+import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
+import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
+import cn.jualn.miniapp.module.learningtask.service.access.TaskReadScope;
+import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentQueries;
+import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskIntegrations;
+import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
+import cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskNotifications;
+import cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskReminderHandler;
+import cn.jualn.miniapp.module.learningtask.service.notification.TaskNotice;
+import cn.jualn.miniapp.module.learningtask.service.submission.LearningTaskSubmissionQueries;
+import cn.jualn.miniapp.module.learningtask.web.LearningTaskProblemAdvice;
+import cn.jualn.miniapp.module.learningtask.web.assignment.LearningAssignmentController;
+import cn.jualn.miniapp.module.learningtask.web.assignment.LearningAssignmentConverter;
+import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftController;
+import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftConverter;
+import cn.jualn.miniapp.module.learningtask.web.publication.LearningPublicationConverter;
+import cn.jualn.miniapp.module.learningtask.web.publication.LearningTaskPublicationController;
+import cn.jualn.miniapp.module.learningtask.web.submission.LearningSubmissionConverter;
+import cn.jualn.miniapp.module.learningtask.web.submission.LearningTaskFileController;
+import cn.jualn.miniapp.module.learningtask.web.submission.LearningTaskSubmissionController;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -88,9 +100,10 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
-import static cn.jualn.miniapp.module.learningtask.LearningTaskProblems.Dependency;
-import static cn.jualn.miniapp.module.learningtask.LearningTaskProblems.missing;
-import static cn.jualn.miniapp.module.learningtask.LearningTaskProblems.unavailable;
+
+import static cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.Dependency;
+import static cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.missing;
+import static cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.unavailable;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -137,7 +150,7 @@ class LearningTaskDraftHttpTest {
         user=session(StpUtil.getStpLogic(),42L);
     }
     @BeforeEach void reset() {
-        ((MutableHttpClock)context.getBean("learningTaskClock")).value=Instant.parse("2026-10-14T03:22:33.123456Z");
+        ((MutableHttpClock)context.getBean("applicationClock")).value=Instant.parse("2026-10-14T03:22:33.123456Z");
         provider.productionDenial=false; provider.safetyUnavailable=false; provider.revoked=false; provider.formal=null; provider.integrated=null;
         for(String table:List.of("person_business_scope","rbac_delegation_authority","rbac_duty_preview","rbac_duty_cursor","rbac_unified_command"))db.update("DELETE FROM "+table);
         db.update("DELETE FROM rbac_authorization_change");
@@ -213,10 +226,10 @@ class LearningTaskDraftHttpTest {
                 List.of(new cn.jualn.miniapp.module.authorization.model.RbacModels.Grant("fixture","fixture","LEARNING_TASK","GLOBAL",
                         List.of("learning-task:read","learning-task:edit"),null)));
         org.mockito.Mockito.when(authorization.current(9)).thenReturn(decision);
-        provider.formal=new cn.jualn.miniapp.module.learningtask.service.LearningTaskAuthorizationPolicy(authorization,catalog,
+        provider.formal=new LearningTaskAuthorizationPolicy(authorization,catalog,
                 org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserAccountService.class),
-                org.mockito.Mockito.mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskScopePolicy.class));
-        var scopeDouble=org.mockito.Mockito.mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskScopePolicy.class);
+                org.mockito.Mockito.mock(LearningTaskScopePolicy.class));
+        var scopeDouble=org.mockito.Mockito.mock(LearningTaskScopePolicy.class);
         org.mockito.Mockito.when(scopeDouble.decision(org.mockito.ArgumentMatchers.anyLong())).thenAnswer(i->authorization.current(i.getArgument(0)));
         org.springframework.test.util.ReflectionTestUtils.setField(provider.formal,"scopes",scopeDouble);
         String key=key();
@@ -240,7 +253,7 @@ class LearningTaskDraftHttpTest {
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM learning_task",Integer.class));
     }
     @Test void productionPortsExecuteTwoUserConfirmationSliceWithRealReaderDatabaseAndInbox() throws Exception {
-        assertEquals("2026-10-17T08:00:00+08:00",context.getBean(cn.jualn.miniapp.module.learningtask.converter.LearningTaskSliceConverter.class)
+        assertEquals("2026-10-17T08:00:00+08:00",context.getBean(LearningAssignmentConverter.class)
                 .time(LocalDateTime.of(2026,10,17,8,0)));
         verticalExchanges.clear();
         db.update("DELETE FROM rbac_user_role_assignment WHERE user_id=10");
@@ -252,7 +265,7 @@ class LearningTaskDraftHttpTest {
 
         db.update("DELETE FROM rbac_user_role_assignment WHERE user_id=9 AND role_code='LEARNING_MANAGER'");
         String grant=boundLearningDuty(9,"LEARNING_MANAGE");
-        provider.integrated=context.getBean(UnavailableLearningTaskProviders.class);
+        provider.integrated=context.getBean(LearningTaskIntegrations.class);
         var wx=context.getBean(cn.jualn.miniapp.third.wx.client.WxClient.class);
         org.mockito.Mockito.when(wx.msgSecCheck(org.mockito.ArgumentMatchers.any())).thenAnswer(invocation -> {
             assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
@@ -286,11 +299,11 @@ class LearningTaskDraftHttpTest {
         assertEquals(2,db.queryForObject("SELECT COUNT(*) FROM notification WHERE type=24 AND JSON_UNQUOTE(JSON_EXTRACT(content_payload,'$.subject.resourceId'))=? AND inbox_seq IS NOT NULL",Integer.class,task));
         assertEquals(2,db.queryForObject("SELECT COUNT(*) FROM async_job WHERE job_type='learning-task.reminder' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.taskId'))=?",Integer.class,task));
         var candidatePayloads=db.queryForList("SELECT payload FROM async_job WHERE job_type='learning-task.reminder' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.taskId'))=? ORDER BY id",String.class,task);
-        var firstCandidate=json.readValue(candidatePayloads.get(0),cn.jualn.miniapp.module.learningtask.service.LearningTaskNotifications.Reminder.class);
-        ((MutableHttpClock)context.getBean("learningTaskClock")).value=Instant.now();
-        var reminderOwner=context.getBean(cn.jualn.miniapp.module.learningtask.service.LearningTaskNotifications.class);
+        var firstCandidate=json.readValue(candidatePayloads.get(0),LearningTaskNotifications.Reminder.class);
+        ((MutableHttpClock)context.getBean("applicationClock")).value=Instant.now();
+        var reminderOwner=context.getBean(LearningTaskNotifications.class);
         var queued=new ArrayList<Runnable>();
-        var registry=new cn.jualn.miniapp.infrastructure.async.job.JobHandlerRegistry(json,List.of(context.getBean(cn.jualn.miniapp.module.learningtask.service.LearningTaskReminderHandler.class)));
+        var registry=new cn.jualn.miniapp.infrastructure.async.job.JobHandlerRegistry(json,List.of(context.getBean(LearningTaskReminderHandler.class)));
         var worker=new cn.jualn.miniapp.infrastructure.async.job.JobWorker(context.getBean(cn.jualn.miniapp.infrastructure.async.job.JobClaimService.class),
                 context.getBean(cn.jualn.miniapp.infrastructure.async.job.AsyncJobMapper.class),registry,new cn.jualn.miniapp.infrastructure.async.job.JobFailureClassifier(),
                 new cn.jualn.miniapp.infrastructure.async.job.RetrySchedule(),queued::add,new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
@@ -404,7 +417,7 @@ class LearningTaskDraftHttpTest {
         var closing=create(command,key()); status(201,closing); String closingPath=location(closing);
         var closingPreview=call("POST",closingPath+"/audience-previews","{\"purpose\":\"PUBLISH\",\"audience\":{\"userIds\":[\"42\",\"43\"]}}",admin,Map.of("If-Match",etag(closing),"Idempotency-Key",key())); status(201,closingPreview);
         var closingPublished=call("POST",closingPath+":publish","{\"previewId\":\""+tree(closingPreview).path("previewId").asText()+"\"}",admin,Map.of("If-Match",etag(closing),"Idempotency-Key",key())); status(200,closingPublished);
-        ((MutableHttpClock)context.getBean("learningTaskClock")).value=java.time.OffsetDateTime.parse(tree(closingPublished).path("firstDeadline").asText()).toInstant();
+        ((MutableHttpClock)context.getBean("applicationClock")).value=java.time.OffsetDateTime.parse(tree(closingPublished).path("firstDeadline").asText()).toInstant();
         var closed=call("POST",closingPath+":close",null,admin,Map.of("If-Match",etag(closingPublished),"Idempotency-Key",key())); status(200,closed); record("LearningTaskAdminDetail",closed);
     }
     @Test void realHttpDraftCreateReadPatchAndReplayPreserveOriginalWireAndMicroseconds() throws Exception {
@@ -561,7 +574,7 @@ class LearningTaskDraftHttpTest {
         }
         db.update("DELETE FROM rbac_user_role_assignment WHERE user_id IN (9,10)");
         boundLearningDuty(9,"LEARNING_MANAGE");boundLearningDuty(10,"LEARNING_REVIEW");
-        provider.integrated=context.getBean(UnavailableLearningTaskProviders.class);
+        provider.integrated=context.getBean(LearningTaskIntegrations.class);
         var response=new cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse();response.setErrcode(0);response.setVerifiedPassStructure(true);
         var result=new cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse.ResultInfo();result.setSuggest("pass");response.setResult(result);
         org.mockito.Mockito.when(context.getBean(cn.jualn.miniapp.third.wx.client.WxClient.class).msgSecCheck(org.mockito.ArgumentMatchers.any())).thenAnswer(invocation->{
@@ -650,26 +663,26 @@ class LearningTaskDraftHttpTest {
     /** TEST ONLY: trusted fixtures define these grants. No property, profile or bean can install them in main. */
     static class ControlledDraftProviders implements LearningTaskProviders {
         final JdbcTemplate db;
-        final UnavailableLearningTaskProviders unavailable;
+        final LearningTaskIntegrations unavailable;
         volatile boolean productionDenial;
         volatile boolean safetyUnavailable;
         volatile boolean revoked;
-        volatile cn.jualn.miniapp.module.learningtask.service.LearningTaskAuthorizationPolicy formal;
+        volatile LearningTaskAuthorizationPolicy formal;
         volatile LearningTaskProviders integrated;
         ControlledDraftProviders(JdbcTemplate db,ArticleReferenceReadService articles) {
             this.db=db;
-            var policy=org.mockito.Mockito.mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskAuthorizationPolicy.class);
+            var policy=org.mockito.Mockito.mock(LearningTaskAuthorizationPolicy.class);
             org.mockito.Mockito.when(policy.authorize(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any()))
                     .thenThrow(unavailable(Dependency.AUTHORIZATION));
-            var notices=org.mockito.Mockito.mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskNotifications.class);
+            var notices=org.mockito.Mockito.mock(LearningTaskNotifications.class);
             org.mockito.Mockito.doThrow(unavailable(Dependency.NOTIFICATION_ACCEPTANCE)).when(notices).accept(org.mockito.ArgumentMatchers.any());
             org.mockito.Mockito.doThrow(unavailable(Dependency.NOTIFICATION_ACCEPTANCE)).when(notices).reconcile(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.any());
-            unavailable=new UnavailableLearningTaskProviders(articles,policy,(actor,text)->{throw unavailable(Dependency.CONTENT_SAFETY);},
+            unavailable=new LearningTaskIntegrations(articles,policy,(actor,text)->{throw unavailable(Dependency.CONTENT_SAFETY);},
                     org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService.class),notices);
         }
-        public long authorize(Action action,Long task,Long owner) {
+        public long authorize(TaskAction action,Long task,Long owner) {
             if(integrated!=null) { return integrated.authorize(action,task,owner); }
-            if(action==Action.MY_READ || action==Action.CONFIRM || action==Action.SUBMIT) {
+            if(action==TaskAction.MY_READ || action==TaskAction.CONFIRM || action==TaskAction.SUBMIT) {
                 StpUtil.checkLogin();
                 if(productionDenial) { throw unavailable(Dependency.AUTHORIZATION); }
                 return StpUtil.getLoginIdAsLong();
@@ -679,12 +692,12 @@ class LearningTaskDraftHttpTest {
             if(formal!=null) { return formal.authorize(action,owner); }
             long actor=AdminStpUtil.STP_LOGIC.getLoginIdAsLong();
             int valid=db.queryForObject("SELECT COUNT(*) FROM user_profile WHERE id=? AND status=1 AND deleted_at IS NULL",Integer.class,actor);
-            if(valid!=1||revoked||!Set.of(Action.CREATE,Action.EDIT,Action.READ).contains(action)||
-                    (actor!=9&&actor!=10)||(actor==10&&action!=Action.READ)) {
+            if(valid!=1||revoked||!Set.of(TaskAction.CREATE,TaskAction.EDIT,TaskAction.READ).contains(action)||
+                    (actor!=9&&actor!=10)||(actor==10&&action!=TaskAction.READ)) {
                 throw new ContractProblemException(HttpStatus.FORBIDDEN,"/problems/forbidden","Controlled test grant absent");
             }
             if(task!=null) {
-                if(action==Action.CREATE&&owner!=null) {
+                if(action==TaskAction.CREATE&&owner!=null) {
                     if(owner!=actor) { throw missing(); }
                 } else if(db.queryForObject("SELECT COUNT(*) FROM learning_task WHERE id=? AND created_by=?",Integer.class,task,actor)!=1) {
                     throw missing();
@@ -692,37 +705,38 @@ class LearningTaskDraftHttpTest {
             }
             return actor;
         }
-        public ReadScope readableTasks() {
+        public TaskReadScope readableTasks() {
             if(integrated!=null) { return integrated.readableTasks(); }
-            long actor=authorize(Action.READ,null,null);
-            if(formal!=null) { return ReadScope.globalNamespace(); }
-            return new ReadScope(db.queryForList("SELECT id FROM learning_task WHERE created_by=?",Long.class,actor));
+            long actor=authorize(TaskAction.READ,null,null);
+            if(formal!=null) { return TaskReadScope.globalNamespace(); }
+            return new TaskReadScope(db.queryForList("SELECT id FROM learning_task WHERE created_by=?",Long.class,actor));
         }
         public Set<Long> publiclyVisibleArticles(Set<Long> ids) { return unavailable.publiclyVisibleArticles(ids); }
         public String audienceVersion(long actor,long task) {return integrated==null?unavailable.audienceVersion(actor,task):integrated.audienceVersion(actor,task);}
-        public String own(long actor,cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Subject subject) {return integrated==null?unavailable.own(actor,subject):integrated.own(actor,subject);}
-        public cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Recipient recipient(cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Subject subject) {return integrated==null?unavailable.recipient(subject):integrated.recipient(subject);}
-        public List<cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Recipient> resolve(long actor,Audience audience) { return integrated==null?unavailable.resolve(actor,audience):integrated.resolve(actor,audience); }
-        public ReadScope reviewableTasks(){return integrated==null?readableTasks():integrated.reviewableTasks();}
+        public String own(long actor,AssignmentSubject subject) {return integrated==null?unavailable.own(actor,subject):integrated.own(actor,subject);}
+        public TaskRecipient recipient(AssignmentSubject subject) {return integrated==null?unavailable.recipient(subject):integrated.recipient(subject);}
+        public List<TaskRecipient> resolve(long actor,TaskAudience audience) { return integrated==null?unavailable.resolve(actor,audience):integrated.resolve(actor,audience); }
+        public TaskReadScope reviewableTasks(){return integrated==null?readableTasks():integrated.reviewableTasks();}
         public void creationTarget(long actor,cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target target){if(integrated!=null)integrated.creationTarget(actor,target);}
-        public List<cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Recipient> resolve(long actor,long task,Audience audience){return integrated==null?resolve(actor,audience):integrated.resolve(actor,task,audience);}
+        public List<TaskRecipient> resolve(long actor,long task,TaskAudience audience){return integrated==null?resolve(actor,audience):integrated.resolve(actor,task,audience);}
         public void finish(long actor,boolean user){if(integrated!=null)integrated.finish(actor,user);}
         public void article(long actor,long id) { unavailable.article(actor,id); }
         public void textSafety(long actor,String text) { if(integrated!=null) { integrated.textSafety(actor,text); return; } if(safetyUnavailable) { throw unavailable(Dependency.CONTENT_SAFETY); } }
-        public void publicationCapabilities(Requirements rules) { if(integrated!=null) { integrated.publicationCapabilities(rules); return; } unavailable.publicationCapabilities(rules); }
-        public void bindPrivateFiles(long user,long assignment,long submission,List<Long> ids,Requirements rules) { unavailable.bindPrivateFiles(user,assignment,submission,ids,rules); }
-        public void accept(List<Notice> notices) { if(integrated!=null) { integrated.accept(notices); return; } unavailable.accept(notices); }
+        public void publicationCapabilities(TaskRequirements rules) { if(integrated!=null) { integrated.publicationCapabilities(rules); return; } unavailable.publicationCapabilities(rules); }
+        public void bindPrivateFiles(long user,long assignment,long submission,List<Long> ids,TaskRequirements rules) { unavailable.bindPrivateFiles(user,assignment,submission,ids,rules); }
+        public void accept(List<TaskNotice> notices) { if(integrated!=null) { integrated.accept(notices); return; } unavailable.accept(notices); }
         public void reconcile(long task,LocalDateTime now) { if(integrated!=null) { integrated.reconcile(task,now); return; } unavailable.reconcile(task,now); }
     }
     @TestConfiguration @EnableWebMvc @EnableTransactionManagement
     @MapperScan("cn.jualn.miniapp.module.learningtask.mapper")
-    @Import({cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,LearningTaskServiceImpl.class,LearningTaskDraftController.class,LearningTaskController.class,
-            cn.jualn.miniapp.module.learningtask.controller.LearningTaskSliceController.class,
-            cn.jualn.miniapp.module.learningtask.controller.LearningTaskSubmissionController.class,
-            cn.jualn.miniapp.module.learningtask.service.LearningTaskSubmissionQueries.class,
-            cn.jualn.miniapp.module.learningtask.service.LearningTaskSliceQueries.class,
-            cn.jualn.miniapp.module.learningtask.converter.LearningTaskSliceConverter.class,
-            LearningTaskEntryGate.class,LearningTaskProblemAdvice.class,LearningTaskDraftConverter.class,
+    @Import({cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,LearningTaskUseCases.class,LearningTaskDraftController.class,LearningTaskFileController.class,
+            LearningAssignmentController.class, LearningTaskPublicationController.class,
+            LearningPublicationConverter.class, LearningSubmissionConverter.class,
+            LearningTaskSubmissionController.class,
+            LearningTaskSubmissionQueries.class,
+            LearningAssignmentQueries.class,
+            LearningAssignmentConverter.class,
+            LearningTaskProblemAdvice.class,LearningTaskDraftConverter.class,
             GlobalExceptionHandler.class,ArticleReferenceReadServiceImpl.class,JacksonConfig.class,LearningTaskVerticalTestBeans.class})
     static class Config {
         @Bean TomcatServletWebServerFactory webServer() throws Exception {
@@ -762,12 +776,12 @@ class LearningTaskDraftHttpTest {
         }
         @Bean JdbcTemplate jdbc(DataSource ds) { return new JdbcTemplate(ds); }
         @Bean DataSourceTransactionManager transactions(DataSource ds) { return new DataSourceTransactionManager(ds); }
-        @Bean(name="learningTaskClock") Clock clock() { return new MutableHttpClock(); }
+        @Bean(name="applicationClock") Clock clock() { return new MutableHttpClock(); }
         @Bean @org.springframework.context.annotation.Primary ControlledDraftProviders providers(JdbcTemplate db,ArticleReferenceReadService articles) { return new ControlledDraftProviders(db,articles); }
         @Bean SqlSessionFactory sessions(DataSource ds) throws Exception {
             var factory=new MybatisSqlSessionFactoryBean(); factory.setDataSource(ds);
             var global=new com.baomidou.mybatisplus.core.config.GlobalConfig();
-            global.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler());
+            global.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler(clock()));
             factory.setGlobalConfig(global);
             var config=new MybatisConfiguration(); config.setMapUnderscoreToCamelCase(true); factory.setConfiguration(config);
             var resolver=new PathMatchingResourcePatternResolver();

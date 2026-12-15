@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.points.service.hours;
 
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO;
-import cn.jualn.miniapp.module.learningtask.service.LearningTaskService;
+import cn.jualn.miniapp.module.learningtask.api.LearningReviewCorrections;
+import cn.jualn.miniapp.module.learningtask.api.ReviewCorrectionCommand;
 import cn.jualn.miniapp.module.media.bo.PointMaterialBO;
 import cn.jualn.miniapp.module.media.service.PointMaterialService;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
@@ -18,10 +18,10 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import static cn.jualn.miniapp.common.exception.ContractProblemException.conflict;
+import static cn.jualn.miniapp.module.points.service.hours.PointsAssessments.*;
 import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursAuthorization.Duty.*;
 import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursProtocol.*;
 import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursService.page;
-import static cn.jualn.miniapp.module.points.service.hours.PointsAssessments.*;
 
 @Service
 @RequiredArgsConstructor
@@ -35,7 +35,7 @@ public class PointsAppeals {
     private final PointsQueryService queries;
     private final ServiceHoursService hours;
     private final CompetitionClaims competitions;
-    private final LearningTaskService learning;
+    private final LearningReviewCorrections learning;
     private final PointMaterialService materials;
     private final PersonBusinessScopes people;
     private final ObjectMapper json;
@@ -250,7 +250,7 @@ public class PointsAppeals {
                 fields(change,"submissionId","decision","reason");
                 if (!"LEARNING_TASK".equals(source.path("kind").asText())
                         || !id(change,"submissionId").equals(source.path("submissionId").asText())) throw invalid(field);
-                var command = new LearningTaskBO.ReviewCorrection(numericId(id(change,"submissionId")),
+                var command = new ReviewCorrectionCommand(numericId(id(change,"submissionId")),
                         choice(change,"decision",Set.of("APPROVE","REJECT","REOPEN")),text(change,"reason",2000));
                 if (apply) learning.correctAppeal(actor,appeal.person(),numericId(id(source,"taskId")),
                         numericId(id(source,"assignmentId")),command);

@@ -36,7 +36,7 @@ public class ArticleWriter {
     private AdminAuditJournal managementAudit;
 
     private final ArticleMapper articles;
-    @Autowired private cn.jualn.miniapp.module.learningtask.service.LearningTaskArticleUsage taskUsage;
+    @Autowired private cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskArticleUsage taskUsage;
     private final ArticleCategoryMapper categories;
     private final ArticlePublisherMapper publishers;
     private final MediaService media;

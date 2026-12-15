@@ -496,7 +496,7 @@ class ArticleDatabaseTest {
   @Bean DataSourceTransactionManager transactions(DataSource source) { return new DataSourceTransactionManager(source); }
   @Bean SqlSessionFactory sessions(DataSource source) throws Exception {
    var factory=new MybatisSqlSessionFactoryBean(); factory.setDataSource(source); var config=new MybatisConfiguration(); config.setMapUnderscoreToCamelCase(true); factory.setConfiguration(config);
-   var global=new com.baomidou.mybatisplus.core.config.GlobalConfig(); global.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler()); factory.setGlobalConfig(global);
+   var global=new com.baomidou.mybatisplus.core.config.GlobalConfig(); global.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC())); factory.setGlobalConfig(global);
    factory.setMapperLocations(new ClassPathResource("mapper/ArticleMapper.xml"),new ClassPathResource("mapper/ArticleCategoryMapper.xml"),new ClassPathResource("mapper/ArticlePublisherMapper.xml"),new ClassPathResource("mapper/CommentMapper.xml"),new ClassPathResource("mapper/LikeRecordMapper.xml"),new ClassPathResource("mapper/MediaAttachmentMapper.xml"),new ClassPathResource("mapper/MediaUploadRecordMapper.xml"),new ClassPathResource("mapper/InteractionStatisticsMapper.xml")); return factory.getObject();
   }
   <T> MapperFactoryBean<T> mapper(Class<T> type,SqlSessionFactory sessions) { var bean=new MapperFactoryBean<>(type); bean.setSqlSessionFactory(sessions); return bean; }
@@ -511,7 +511,7 @@ class ArticleDatabaseTest {
   @Bean MapperFactoryBean<MediaAttachmentMapper> attachments(SqlSessionFactory s) { return mapper(MediaAttachmentMapper.class,s); }
   @Bean MapperFactoryBean<MediaUploadRecordMapper> uploads(SqlSessionFactory s) { return mapper(MediaUploadRecordMapper.class,s); }
   @Bean MapperFactoryBean<cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper> taskMapper(SqlSessionFactory s) {return mapper(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper.class,s);}
-  @Bean cn.jualn.miniapp.module.learningtask.service.LearningTaskArticleUsage taskUsage(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper tasks) {return new cn.jualn.miniapp.module.learningtask.service.LearningTaskArticleUsage(tasks);}
+  @Bean cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskArticleUsage taskUsage(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper tasks) {return new cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskArticleUsage(tasks);}
   @Bean ArticleAuthorization auth() { var auth=mock(ArticleAuthorization.class); when(auth.require(any())).thenReturn(9L); return auth; }
   @Bean ArticleOrganizationPolicy organizations(ArticleAuthorization auth,ArticleMapper mapper) {
    var policy=mock(ArticleOrganizationPolicy.class);

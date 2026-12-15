@@ -433,9 +433,9 @@ INBOX/SEMANTIC_TARGET 使用同一 notificationId 的消息恢复入口；只有
 | 活动开始提醒 | 活动开始前提醒；[ActivityNotificationSource](../src/main/java/cn/jualn/miniapp/module/activity/service/ActivityNotificationSource.java) | 同上 |
 | 活动报名通知 | 报名开始前提醒；同上，同时冻结开始和截止时间；不是报名成功通知 | 同上 |
 | 报名截止通知 | 活动/公共事项报名截止前提醒；上述 Source 与 [PublicEventNotificationSource](../src/main/java/cn/jualn/miniapp/module/publicevent/service/PublicEventNotificationSource.java) | 对应活动或 `/subpkg_public_event/pages/detail/detail?publicEventId=…` |
-| 任务即将到期提醒 | [LearningTaskNotifications](../src/main/java/cn/jualn/miniapp/module/learningtask/service/LearningTaskNotifications.java) 首次截止、补交截止前提醒，按提醒类型显示未开始或待补交，使用对应个人截止时间 | /pages/message/message，使用同一 ID 恢复 |
+| 任务即将到期提醒 | [LearningTaskNotifications](../src/main/java/cn/jualn/miniapp/module/learningtask/service/notification/LearningTaskNotifications.java) 首次截止、补交截止前提醒，按提醒类型显示未开始或待补交，使用对应个人截止时间 | /pages/message/message，使用同一 ID 恢复 |
 | 新任务发布通知 | 同上，发布分配及追加分配（含恢复分配），任务描述用分配事件名称，截止时间用个人首次截止时间 | 同上 |
-| 审核结果通知 | 学习成果审核通过/驳回、积分申请批准/驳回；[LearningTaskNotifications](../src/main/java/cn/jualn/miniapp/module/learningtask/service/LearningTaskNotifications.java)、[PointsResultNotifications](../src/main/java/cn/jualn/miniapp/module/points/service/PointsResultNotifications.java)。只发安全通用摘要及真实结果/时间，不含审核备注；不代发举报结案、内容处置、积分冲正。通用 AUDIT_RESULT 已映射，现有资料回调仍不新增通知 | `/pages/message/message`，使用同一ID恢复 |
+| 审核结果通知 | 学习成果审核通过/驳回、积分申请批准/驳回；[LearningTaskNotifications](../src/main/java/cn/jualn/miniapp/module/learningtask/service/notification/LearningTaskNotifications.java)、[PointsResultNotifications](../src/main/java/cn/jualn/miniapp/module/points/service/PointsResultNotifications.java)。只发安全通用摘要及真实结果/时间，不含审核备注；不代发举报结案、内容处置、积分冲正。通用 AUDIT_RESULT 已映射，现有资料回调仍不新增通知 | `/pages/message/message`，使用同一ID恢复 |
 
 普通评论和导师回答仍共用 `POST_COMMENTED` / COMMENT 偏好，Registry 仅按业务冻结的正式回答标记选择独立绑定，目录返回两个真实模板；不增加公开类型或通用条件引擎。
 

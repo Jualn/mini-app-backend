@@ -159,7 +159,7 @@ class NotificationFirstReleaseTest {
         var persons=mock(cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.class);
         var login=mock(UserCurrentLoginAccess.class);
         var points=new cn.jualn.miniapp.module.points.service.PointsNotificationEligibility(persons,login);
-        var learning=new cn.jualn.miniapp.module.learningtask.service.LearningTaskNotificationEligibility(persons,login);
+        var learning=new cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskNotificationEligibility(persons,login);
         var evidence=Map.<String,Object>of("recipientPersonId","person-1","recipientBindingId","binding-original");
         var point=new NotificationDeliveryBO(NotifyType.SERVICE_PROPOSAL_APPROVED.getCode(),null,null,2L,false,null);
         var task=new NotificationDeliveryBO(NotifyType.LEARNING_TASK_ASSIGNED.getCode(),null,null,2L,false,null);

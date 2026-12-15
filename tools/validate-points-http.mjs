@@ -19,8 +19,10 @@ const pointsControllers = `${controllerDir}/points/controller`;
 const files = readdirSync(pointsControllers).filter(name => name.endsWith('Controller.java'))
     .map(name => `${pointsControllers}/${name}`);
 files.push(`${controllerDir}/activity/controller/ActivityRegistrationPolicyController.java`);
-for (const file of ['LearningTaskCreditController', 'LearningTaskWindowController', 'LearningTaskPointsOptionsController'])
-    files.push(`${controllerDir}/learningtask/controller/${file}.java`);
+const taskWeb = `${controllerDir}/learningtask/web`;
+files.push(`${taskWeb}/credit/LearningTaskCreditController.java`,
+    `${taskWeb}/assignment/LearningTaskWindowController.java`,
+    `${taskWeb}/credit/LearningTaskPointsOptionsController.java`);
 const controllerSources = files.map(file => readFileSync(file, 'utf8')).filter(source => /@RestController\b/.test(source));
 const constants = new Map(controllerSources.flatMap(source =>
     [...source.matchAll(/static final String (\w+)\s*=\s*([^;]+);/g)].map(match => [match[1], match[2]])));

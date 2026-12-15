@@ -1,27 +1,40 @@
 package cn.jualn.miniapp.module.article;
 
-import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.article.bo.*;
-import cn.jualn.miniapp.module.article.service.*;
-import cn.jualn.miniapp.module.article.service.impl.ArticleReferenceReadServiceImpl;
-import cn.jualn.miniapp.module.article.mapper.*;
-import cn.jualn.miniapp.module.article.converter.ArticleConverter;
-import cn.jualn.miniapp.module.article.dto.ArticleSaveRequest;
-import cn.jualn.miniapp.module.article.controller.ArticleFavoriteController;
-import cn.jualn.miniapp.module.media.service.*;
-import cn.jualn.miniapp.module.media.bo.*;
-import cn.jualn.miniapp.common.exception.*;
-import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.dev33.satoken.SaManager;
 import cn.dev33.satoken.stp.StpUtil;
+import cn.jualn.miniapp.common.exception.*;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
-import org.junit.jupiter.api.*;
-import org.springframework.context.annotation.*;
-import org.mybatis.spring.mapper.MapperFactoryBean;
-import org.apache.ibatis.session.SqlSessionFactory;
+import cn.jualn.miniapp.common.web.StrongEtag;
+import cn.jualn.miniapp.module.article.bo.*;
+import cn.jualn.miniapp.module.article.controller.ArticleFavoriteController;
+import cn.jualn.miniapp.module.article.converter.ArticleConverter;
+import cn.jualn.miniapp.module.article.mapper.*;
+import cn.jualn.miniapp.module.article.service.*;
+import cn.jualn.miniapp.module.article.service.impl.ArticleReferenceReadServiceImpl;
+import cn.jualn.miniapp.module.learningtask.model.LearningTaskEtags;
+import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
+import cn.jualn.miniapp.module.learningtask.service.draft.EditTaskCommand;
+import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskDrafts;
+import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskQueries;
+import cn.jualn.miniapp.module.learningtask.service.draft.SaveDraftCommand;
+import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
+import cn.jualn.miniapp.module.learningtask.service.publication.AudiencePreviewState;
+import cn.jualn.miniapp.module.learningtask.service.receipt.LearningTaskReceipts;
+import cn.jualn.miniapp.module.learningtask.service.receipt.LearningTaskStorageJson;
+import cn.jualn.miniapp.module.learningtask.service.state.LockedTaskState;
+import cn.jualn.miniapp.module.learningtask.service.state.TaskSnapshots;
+import cn.jualn.miniapp.module.learningtask.service.state.TaskVersions;
+import cn.jualn.miniapp.module.media.bo.*;
+import cn.jualn.miniapp.module.media.service.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.*;
 import java.util.concurrent.*;
+import org.apache.ibatis.session.SqlSessionFactory;
+import org.junit.jupiter.api.*;
+import org.mybatis.spring.mapper.MapperFactoryBean;
+import org.springframework.context.annotation.*;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -219,9 +232,9 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM article_favorite WHERE user_id=42",Integer.class));
  }
  @Test void actualTaskReferenceCommitSerializesWithWithdrawalAndBlocksDeletion() throws Exception {
-  var live=published();var service=context.getBean(cn.jualn.miniapp.module.learningtask.service.LearningTaskService.class);
-  var save=new cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Save("Racing task","Description",live.id(),new cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Requirements(true,0,0,0,List.of()),false,java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).plusDays(1),null);
-  var references=context.getBean(ArticleReferenceReadService.class);var providers=context.getBean(cn.jualn.miniapp.module.learningtask.service.LearningTaskProviders.class);
+  var live=published();var service=context.getBean(LearningTaskDrafts.class);
+  var save=new SaveDraftCommand("Racing task","Description",live.id(),new TaskRequirements(true,0,0,0,List.of()),false,java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).plusDays(1),null);
+  var references=context.getBean(ArticleReferenceReadService.class);var providers=context.getBean(LearningTaskProviders.class);
   var held=new CountDownLatch(1);var release=new CountDownLatch(1);var pool=Executors.newFixedThreadPool(2);String key=UUID.randomUUID().toString();
   doAnswer(i->{references.requirePublicReference(i.getArgument(1));if(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()) {held.countDown();assertTrue(release.await(10,TimeUnit.SECONDS));}return null;}).when(providers).article(anyLong(),anyLong());
   try {
@@ -252,15 +265,15 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   record(wireEvidence,"ArticleFavoriteState",local.perform(delete("/v1/articles/"+id+"/favorite")).andExpect(status().isOk()).andExpect(jsonPath("$.favorited").value(false)).andReturn().getResponse());
  }
  @Test void realTaskCreateAndUnchangedCorrectionSurviveMaterialWithdrawal() {
-  var live=published();var service=context.getBean(cn.jualn.miniapp.module.learningtask.service.LearningTaskService.class);
-  var save=new cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Save("Task","Description",live.id(),new cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Requirements(true,0,0,0,List.of()),false,java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).plusDays(1),null);
+  var live=published();var service=context.getBean(LearningTaskDrafts.class);
+  var save=new SaveDraftCommand("Task","Description",live.id(),new TaskRequirements(true,0,0,0,List.of()),false,java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).plusDays(1),null);
   Long task=null;String requestKey=UUID.randomUUID().toString();
   try {
    var created=service.create(save,requestKey);task=created.task().taskId();assertEquals(live.id(),created.task().articleId());
    assertEquals(live.id(),jdbc.queryForObject("SELECT article_id FROM learning_task WHERE id=?",Long.class,task));
-   var hidden=articles.unpublish(live.id(),etag(live));var current=service.get(task);
+   var hidden=articles.unpublish(live.id(),etag(live));var current=context.getBean(LearningTaskQueries.class).get(task);
    assertEquals("UNAVAILABLE",current.task().articleAvailability());
-   var edited=service.edit(task,new cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Edit("Corrected",null,false,null,null,null,null,null),cn.jualn.miniapp.module.learningtask.LearningTaskEtags.task(current.task()));
+   var edited=service.edit(task,new EditTaskCommand("Corrected",null,false,null,null,null,null,null),LearningTaskEtags.task(current.task()));
    assertEquals("Corrected",edited.task().title());assertEquals(live.id(),edited.task().articleId());
    assertEquals("/problems/article-in-use",assertThrows(ContractProblemException.class,()->articles.delete(hidden.id(),etag(hidden))).getType());
    assertThrows(ContractProblemException.class,()->service.create(save,UUID.randomUUID().toString()));
@@ -397,7 +410,14 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   });
   assertEquals(1, mapper.selectBatchIds(List.of(log.getId())).get(0).getFinalResult());
  }
- @Configuration @Import({ArticleFavorites.class,ArticleReferenceReadServiceImpl.class,cn.jualn.miniapp.module.learningtask.service.impl.LearningTaskServiceImpl.class})
+ @Configuration @Import({ArticleFavorites.class,ArticleReferenceReadServiceImpl.class,LearningTaskDrafts.class,
+         LearningTaskQueries.class,
+         LearningTaskReceipts.class,
+         LockedTaskState.class,
+         TaskSnapshots.class,
+         AudiencePreviewState.class,
+         TaskVersions.class,
+         LearningTaskStorageJson.class})
  static class ContentConfig extends ArticleDatabaseTest.Config {
   @Override @Bean SqlSessionFactory sessions(javax.sql.DataSource source) throws Exception {
    var factory=super.sessions(source);
@@ -409,9 +429,9 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   @Bean MapperFactoryBean<cn.jualn.miniapp.module.learningtask.mapper.LearningSubmissionMapper> submissionMapper(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.learningtask.mapper.LearningSubmissionMapper.class,s);}
   @Bean MapperFactoryBean<cn.jualn.miniapp.module.learningtask.mapper.LearningPreviewMapper> previewMapper(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.learningtask.mapper.LearningPreviewMapper.class,s);}
   @Bean MapperFactoryBean<cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper> ledgerMapper(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper.class,s);}
-  @Bean(name="learningTaskClock") java.time.Clock clock(){return java.time.Clock.systemUTC();}
-  @Bean cn.jualn.miniapp.module.learningtask.service.LearningTaskProviders taskProviders(ArticleReferenceReadService references) {
-   var providers=mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskProviders.class);
+  @Bean(name="applicationClock") java.time.Clock clock(){return java.time.Clock.systemUTC();}
+  @Bean LearningTaskProviders taskProviders(ArticleReferenceReadService references) {
+   var providers=mock(LearningTaskProviders.class);
    when(providers.authorize(any(),nullable(Long.class),nullable(Long.class))).thenReturn(9L);
    when(providers.publiclyVisibleArticles(anySet())).thenAnswer(i->references.publiclyVisibleIds(i.getArgument(0)));
    doAnswer(i->{references.requirePublicReference(i.getArgument(1));return null;}).when(providers).article(anyLong(),anyLong());

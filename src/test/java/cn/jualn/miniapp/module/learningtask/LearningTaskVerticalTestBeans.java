@@ -1,25 +1,20 @@
 package cn.jualn.miniapp.module.learningtask;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.notify.service.inbox.NotificationStreamCursorCodec;
-import cn.jualn.miniapp.module.notify.service.inbox.NotificationSnapshotProjection;
-import cn.jualn.miniapp.module.notify.service.inbox.NotificationCenterServiceImpl;
-
-import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
-import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
-import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
-
+import cn.jualn.miniapp.module.audit.service.LearningTaskTextSafetyCheckService;
+import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader;
 import cn.jualn.miniapp.module.authorization.service.RbacCatalog;
-import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
-import cn.jualn.miniapp.module.audit.service.LearningTaskTextSafetyCheckService;
-import cn.jualn.miniapp.module.learningtask.service.LearningTaskAuthorizationPolicy;
-import cn.jualn.miniapp.module.learningtask.service.LearningTaskNotifications;
-import cn.jualn.miniapp.module.learningtask.service.UnavailableLearningTaskProviders;
+import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy;
+import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
+import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskIntegrations;
+import cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskNotifications;
+import cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskReminderHandler;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
-import cn.jualn.miniapp.module.notify.service.inbox.NotificationInboxService;
 import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.notify.service.inbox.NotificationInboxService;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
 import cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
@@ -32,20 +27,21 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+
 import static org.mockito.Mockito.mock;
 
 /** Isolated wiring: actual LT/User/RBAC/Notification/Job persistence, only Wx and cache are external doubles. */
 @TestConfiguration
-@Import({cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,cn.jualn.miniapp.module.learningtask.service.LearningTaskScopePolicy.class,
+@Import({cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,LearningTaskScopePolicy.class,
         cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.class,cn.jualn.miniapp.module.person.service.facts.PersonCatalog.class,
         cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess.class,
         cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization.class,
         cn.jualn.miniapp.module.authorization.service.UnifiedDutyReader.class,cn.jualn.miniapp.module.authorization.service.UnifiedDutyCatalog.class,
         cn.jualn.miniapp.module.authorization.service.UnifiedAuthorizationService.class,
         CurrentAuthorization.class,RbacAuthorizationReader.class,AuthorizationPermissions.class,LearningTaskAuthorizationPolicy.class,
-        UnavailableLearningTaskProviders.class,LearningTaskTextSafetyCheckService.class,UserLearningTaskRecipientService.class,
+        LearningTaskIntegrations.class,LearningTaskTextSafetyCheckService.class,UserLearningTaskRecipientService.class,
         LearningTaskNotifications.class,NotificationInboxService.class,cn.jualn.miniapp.infrastructure.async.job.JobService.class,
-        cn.jualn.miniapp.module.learningtask.service.LearningTaskReminderHandler.class,
+        LearningTaskReminderHandler.class,
         cn.jualn.miniapp.infrastructure.async.job.JobClaimService.class,
         cn.jualn.miniapp.module.notify.service.inbox.NotificationCenterServiceImpl.class,
         cn.jualn.miniapp.module.notify.service.inbox.NotificationSnapshotProjection.class,

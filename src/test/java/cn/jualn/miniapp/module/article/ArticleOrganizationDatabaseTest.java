@@ -231,12 +231,12 @@ class ArticleOrganizationDatabaseTest {
  @Test void learningOptionsUseOnlyTaskScopeAndAllowCrossOrganizationPublicMaterial() throws Exception {
   grant(editor,"ARTICLE_EDIT",a);grant(editor,"ARTICLE_PUBLISH",a);grant(editor,"ARTICLE_EDIT",b);grant(editor,"ARTICLE_PUBLISH",b);
   var first=live(a);var second=live(b);long learner=user();grant(learner,"LEARNING_MANAGE",a);use(learner);
-  var options=context.getBean(cn.jualn.miniapp.module.learningtask.service.LearningTaskArticleOptions.class);
+  var options=context.getBean(cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskArticleOptions.class);
   assertThrows(RuntimeException.class,()->articles.getAdmin(first.id()));
   var page=options.list(null,"ORGANIZATION",a,null,null,1);assertEquals(1,page.items().size());assertNotNull(page.nextCursor());
   var next=options.list(null,"ORGANIZATION",a,null,page.nextCursor(),1);assertEquals(1,next.items().size());assertNotEquals(page.items().get(0).articleId(),next.items().get(0).articleId());
   assertEquals(2,options.list(null,"ORGANIZATION",a,null,null,20).items().size());
-  var optionMvc=MockMvcBuilders.standaloneSetup(new cn.jualn.miniapp.module.learningtask.controller.LearningTaskArticleOptionsController(options)).setMessageConverters(new MappingJackson2HttpMessageConverter(new ObjectMapper())).build();
+  var optionMvc=MockMvcBuilders.standaloneSetup(new cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskArticleOptionsController(options)).setMessageConverters(new MappingJackson2HttpMessageConverter(new ObjectMapper())).build();
   record("ArticleReferenceOptionPage",optionMvc.perform(get("/v1/admin/learning-task-article-options").param("targetType","ORGANIZATION").param("organizationId",a)).andExpect(status().isOk()).andReturn().getResponse());
   assertThrows(ContractProblemException.class,()->options.list(null,"ORGANIZATION",b,null,null,20));
   assertThrows(ContractProblemException.class,()->options.list(null,"PLATFORM",a,null,null,20));
@@ -291,7 +291,7 @@ class ArticleOrganizationDatabaseTest {
  }
 
  @Configuration @Import({cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,PersonBusinessScopes.class,PersonCatalog.class,TransactionalAuthorization.class,UnifiedDutyCatalog.class,UnifiedDutyReader.class,UnifiedAuthorizationService.class,
- cn.jualn.miniapp.module.learningtask.service.LearningTaskArticleOptions.class,cn.jualn.miniapp.module.learningtask.service.LearningTaskScopePolicy.class,cn.jualn.miniapp.module.learningtask.service.LearningTaskAuthorizationPolicy.class,cn.jualn.miniapp.module.article.service.impl.ArticleReferenceReadServiceImpl.class,cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess.class})
+ cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskArticleOptions.class,cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy.class,cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy.class,cn.jualn.miniapp.module.article.service.impl.ArticleReferenceReadServiceImpl.class,cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess.class})
  static class Config extends ArticleDatabaseTest.Config {
   @Override @Bean SqlSessionFactory sessions(DataSource source)throws Exception {
    var factory=super.sessions(source);for(String name:List.of("RbacMapper","PersonMapper","PersonBusinessMapper","UnifiedMapper","ManagedPersonMapper","UserProfileMapper")) {var resource=new ClassPathResource("mapper/"+name+".xml");try(var in=resource.getInputStream()){new XMLMapperBuilder(in,factory.getConfiguration(),resource.toString(),factory.getConfiguration().getSqlFragments()).parse();}}
@@ -301,7 +301,7 @@ class ArticleOrganizationDatabaseTest {
   @Bean MapperFactoryBean<cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper> managedPersonMapper(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper.class,s);}
   @Bean cn.jualn.miniapp.module.authorization.service.CurrentAuthorization current(RbacAuthorizationReader reader){return new cn.jualn.miniapp.module.authorization.service.CurrentAuthorization(reader);}
   @Bean cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService recipients(){return mock(cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService.class);}
-  @Bean cn.jualn.miniapp.module.learningtask.service.LearningTaskResponsibilities responsibilities(){return mock(cn.jualn.miniapp.module.learningtask.service.LearningTaskResponsibilities.class);}
+  @Bean cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities responsibilities(){return mock(cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities.class);}
   @Bean MapperFactoryBean<cn.jualn.miniapp.module.user.mapper.UserProfileMapper> userProfileMapper(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class,s);}
   @Bean MapperFactoryBean<RbacMapper> rbacMapper(SqlSessionFactory s){return mapper(RbacMapper.class,s);}
   @Bean MapperFactoryBean<UnifiedMapper> unifiedMapper(SqlSessionFactory s){return mapper(UnifiedMapper.class,s);}

@@ -10,13 +10,18 @@
 
 ## 所有权与执行入口
 
-Controller/Converter 只处理正式请求和表示；`LearningTaskServiceImpl` 拥有任务、Assignment、Submission 与请求收据事务；`LearningTaskSubmissionQueries` 承接成果读取和审核上下文；`LearningTaskScopePolicy` 拥有任务管理归属与受众上限。User/Person、Article、私有媒体、安全检查、通知和异步调度保留各自 owner，不建立平行身份或审批模型。
+`web/` 按草稿、受众、发布、分配、提交与计分组织 HTTP 入口和表示，Converter 不查询数据库。`service/` 按状态变化与权限划分事务入口：
+
+- `LearningTaskDrafts` 保存草稿与编辑，`LearningTaskQueries` 读取管理详情与列表；`LearningTaskPublication` 冻结预览、发布和追加分配，`LearningTaskLifecycle` 负责期限、关闭及取消。
+- `LearningTaskAssignments` 负责确认、撤销及个别窗口；`LearningTaskSubmissions` 负责材料提交，`LearningTaskReviews` 负责审核与纠正。Points 仅通过 `api/LearningReviewCorrections` 在原申诉事务内复核指定人员的成果，不获得一般审核或查询能力。`LearningCreditFacts` 维护成果计分协作；`LearningTaskCreditChanges` 负责计分变更预览、应用及补算。
+- `LockedTaskState` 按父任务、分配的顺序提供持锁读取与版本更新；`LearningTaskReceipts` 在调用方事务内完成请求指纹核对、原结果回放、提交前复核及审计。`model/TaskSnapshot` 是历史收据结构，不是 HTTP 响应；兼容证据见 `LearningTaskTransactionReplayTest`（真实 Jackson 和 Spring 代理，JDBC/行数据为替身，不代替 MySQL 测试）。
+- `LearningAssignmentQueries` 与 `LearningTaskSubmissionQueries` 读取分配、统计、成果及审核上下文；`LearningTaskScopePolicy` 拥有任务管理归属与受众上限。User/Person、Article、私有媒体、安全检查、通知和异步调度保留各自 owner，不建立平行身份或审批模型。
 
 `LearningTaskConfigurationQueries` 在原任务READ授权和REPEATABLE_READ事务内提供配置显示摘要；负责方组织名称和保存的组织分组名称必须由同源读取来源覆盖。Article owner 的 `publicTitle` 只查公开可读文章标题；不扩展通用组织／文章管理权限。摘要独立no-store且不参与编辑ETag。`LearningTaskClosure` 由摘要查询与原持锁close操作共同使用，按全部有效分配判断截止、待审和补交窗口；该查询不授予生命周期操作权。依赖不可用保留真实错误，缺失可选名称不伪造ID名称；无数据库迁移。
 
 ## 候选准备与安全检查
 
-`LearningTaskServiceImpl.create/edit` 显式 NOT_SUPPORTED，短事务准备候选 → 事务外 `LearningTaskTextSafety` → 短事务重取锁并复核授权、状态、版本、候选全文、期限及条件资源。安全等待期间不持 task/request 行锁。创建首先查原收据，当前授权通过后恢复原结果，不因安全依赖随后故障而重新执行已成功事实；并发首次请求仍在最终事务竞争唯一请求身份。
+`LearningTaskDrafts.create/edit` 显式 NOT_SUPPORTED，短事务准备候选 → 事务外 `LearningTaskTextSafety` → 短事务重取锁并复核授权、状态、版本、候选全文、期限及条件资源。安全等待期间不持 task/request 行锁。创建首先查原收据，当前授权通过后恢复原结果，不因安全依赖随后故障而重新执行已成功事实；并发首次请求仍在最终事务竞争唯一请求身份。
 
 Audit owner 的 `LearningTaskTextSafetyCheckService` 复用 WxClient 和 UserService 可信 openid，scene=1（provider 已定义的资料类），按 Unicode code point 分块；只接受原始 JSON 验证的完整 pass。仅 `dev & learning-task-integration & !prod` 的已批准独立测试环境兼容已观察的 keyword 空明细：顶层数字 errcode=0、errmsg=ok、有效 trace_id，综合 suggest=pass/label=100，至少一条 content_model 明确成功且 pass/label=100；keyword 空项必须恰好只有 strategy=keyword 与数字 errcode=0。显式 null、风险字段、未知策略/字段、模型缺失、非零错误、risky/review/未知结果、冲突、非法类型及重复 JSON 键均不放行。其他环境不启用空项兼容。risky/reject 为 canonical 400 validation-error；缺 openid、错误/不确定响应、异常为 CONTENT_SAFETY 503，无自动重试。NEVER 阻止事务内调用；材料提交与创建/编辑一样，在事务外检查不可变候选，最终短事务重新验证，不在持锁事务中执行远程检查。
 

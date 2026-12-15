@@ -1,14 +1,22 @@
 package cn.jualn.miniapp.module.learningtask;
-import cn.jualn.miniapp.module.learningtask.service.*;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.*;
+
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
+import cn.jualn.miniapp.module.learningtask.model.AssignmentSubject;
+import cn.jualn.miniapp.module.learningtask.model.TaskRecipient;
+import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy;
+import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
+import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
+import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities;
+import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientOptions;
 import cn.jualn.miniapp.module.person.service.access.*;
 import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
-import org.junit.jupiter.api.*;
 import java.time.LocalDateTime;
 import java.util.*;
+import org.junit.jupiter.api.*;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+
 class LearningTaskRecipientOptionsTest {
     final LearningTaskAuthorizationPolicy authorization=mock(LearningTaskAuthorizationPolicy.class);
     final LearningTaskScopePolicy scopes=mock(LearningTaskScopePolicy.class);
@@ -31,14 +39,14 @@ class LearningTaskRecipientOptionsTest {
         when(reader.candidates(anyBoolean(),anyList(),anyList(),anyList(),any(),any(),anyInt(),any())).thenReturn(List.of(new LearningRecipientReader.Item("p1","p1","同名","专业A班"),new LearningRecipientReader.Item("p2","p2",null),new LearningRecipientReader.Item("outside","outside","不应披露")));
         when(scopes.optionCovered("PERSON","p1",List.of(target))).thenReturn(true);when(scopes.optionCovered("PERSON","p2",List.of(target))).thenReturn(true);
         when(persons.positiveOrganizations(anyString(),any())).thenReturn(List.of("org-a","private-org"));
-        when(responsibilities.recipient(Subject.person("p1"))).thenReturn(new Recipient(Subject.person("p1"),42L,"b1","AVAILABLE"));
-        when(responsibilities.recipient(Subject.person("p2"))).thenReturn(new Recipient(Subject.person("p2"),null,null,"NO_BINDING"));
+        when(responsibilities.recipient(AssignmentSubject.person("p1"))).thenReturn(new TaskRecipient(AssignmentSubject.person("p1"),42L,"b1","AVAILABLE"));
+        when(responsibilities.recipient(AssignmentSubject.person("p2"))).thenReturn(new TaskRecipient(AssignmentSubject.person("p2"),null,null,"NO_BINDING"));
         var result=options.list(42L,null,null,"PERSON",null,List.of(),List.of(),null,20);
         assertEquals(2,result.items().size());assertTrue(result.items().get(0).selectable());
         assertEquals(List.of(new LearningTaskRecipientOptions.Organization("org-a","可见组织")),result.items().get(0).display().organizations());
         assertNull(result.items().get(0).display().developmentStage());assertFalse(result.items().get(1).selectable());assertEquals("NAME_UNAVAILABLE",result.items().get(1).unavailableReason());
         assertEquals("专业A班",result.items().get(0).display().disambiguation());
-        verify(persons,never()).organizationName("private-org");verify(authorization).authorize(Action.READ,42L,null);verify(authorization,never()).authorize(Action.EDIT,42L,null);
+        verify(persons,never()).organizationName("private-org");verify(authorization).authorize(TaskAction.READ,42L,null);verify(authorization,never()).authorize(TaskAction.EDIT,42L,null);
         var json=new com.fasterxml.jackson.databind.ObjectMapper();json.writerWithDefaultPrettyPrinter().writeValue(java.nio.file.Path.of("target/learning-task-v1-recipient-wire.json").toFile(),List.of(Map.of("schema","LearningTaskRecipientOptionPage","status",200,"producer","Owning service with explicit policy and Person doubles","body",json.valueToTree(result))));
     }
     @Test void invisibleOrganizationAndDirectoryFiltersAreRejectedBeforeDirectoryRead() {
@@ -61,13 +69,13 @@ class LearningTaskRecipientOptionsTest {
         when(reader.candidates(anyBoolean(),anyList(),anyList(),anyList(),any(),eq("p2"),anyInt(),any()))
                 .thenReturn(List.of(new LearningRecipientReader.Item("p3",null,"three")));
         when(scopes.optionCovered(eq("PERSON"),anyString(),anyList())).thenReturn(true);
-        when(responsibilities.recipient(Subject.person("p2"))).thenReturn(new Recipient(Subject.person("p2"),null,null,"NO_BINDING"));
-        when(responsibilities.recipient(Subject.person("p3"))).thenReturn(new Recipient(Subject.person("p3"),3L,"b3","AVAILABLE"));
+        when(responsibilities.recipient(AssignmentSubject.person("p2"))).thenReturn(new TaskRecipient(AssignmentSubject.person("p2"),null,null,"NO_BINDING"));
+        when(responsibilities.recipient(AssignmentSubject.person("p3"))).thenReturn(new TaskRecipient(AssignmentSubject.person("p3"),3L,"b3","AVAILABLE"));
         var result=options.list(42L,null,null,"PERSON",null,List.of(),List.of(),null,1,true,List.of("p1"),false);
         assertEquals(List.of("p3"),result.items().stream().map(LearningTaskRecipientOptions.Option::id).toList());
         assertNull(result.nextCursor());
         assertTrue(result.fixedSelectionSupported());
-        verify(responsibilities,never()).recipient(Subject.person("p1"));
+        verify(responsibilities,never()).recipient(AssignmentSubject.person("p1"));
     }
 
     @Test void organizationSelectionRequiresCompleteRosterAndKeepsUnavailableMembersVisible() {
@@ -75,7 +83,7 @@ class LearningTaskRecipientOptionsTest {
                 .thenReturn(List.of(new LearningRecipientReader.Item("p1","p1","未绑定人员")));
         when(scopes.optionCovered(eq("PERSON"),anyString(),anyList())).thenReturn(true);
         when(persons.positiveOrganizations("p1",persons.now())).thenReturn(List.of("org-a"));
-        when(responsibilities.recipient(Subject.person("p1"))).thenReturn(new Recipient(Subject.person("p1"),null,null,"NO_BINDING"));
+        when(responsibilities.recipient(AssignmentSubject.person("p1"))).thenReturn(new TaskRecipient(AssignmentSubject.person("p1"),null,null,"NO_BINDING"));
         var result=options.list(42L,null,null,"PERSON",null,List.of("org-a"),List.of(),null,20,false,List.of(),true);
         assertFalse(result.items().get(0).selectable());
         assertEquals("NO_BINDING",result.items().get(0).unavailableReason());

@@ -2,12 +2,12 @@ package cn.jualn.miniapp.module.learningtask;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Recipient;
-import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Subject;
-import cn.jualn.miniapp.module.learningtask.service.LearningTaskAuthorizationPolicy;
-import cn.jualn.miniapp.module.learningtask.service.LearningTaskRecipientOptions;
-import cn.jualn.miniapp.module.learningtask.service.LearningTaskResponsibilities;
-import cn.jualn.miniapp.module.learningtask.service.LearningTaskScopePolicy;
+import cn.jualn.miniapp.module.learningtask.model.AssignmentSubject;
+import cn.jualn.miniapp.module.learningtask.model.TaskRecipient;
+import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy;
+import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
+import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities;
+import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientOptions;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.mapper.PersonBusinessMapper;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
@@ -77,8 +77,8 @@ class LearningTaskRecipientTransactionTest {
         when(scopes.articleOptionsVersion(9L, 42L, null, null)).thenReturn("authority-v1");
         when(reader.candidates(anyBoolean(), anyList(), anyList(), anyList(), any(), any(), anyInt(), any()))
                 .thenReturn(List.of(new LearningRecipientReader.Item("p1", "p1", "候选人")));
-        when(responsibilities.recipient(Subject.person("p1")))
-                .thenReturn(new Recipient(Subject.person("p1"), null, null, "NO_BINDING"));
+        when(responsibilities.recipient(AssignmentSubject.person("p1")))
+                .thenReturn(new TaskRecipient(AssignmentSubject.person("p1"), null, null, "NO_BINDING"));
         options = proxied(new LearningTaskRecipientOptions(authorization, scopes, persons, catalog,
                 responsibilities, reader), manager);
     }
