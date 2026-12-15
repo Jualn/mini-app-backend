@@ -1,12 +1,10 @@
 package cn.jualn.miniapp.module.timeline.service.impl;
 
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
 import cn.jualn.miniapp.module.timeline.bo.TimelineSaveBO;
-import cn.jualn.miniapp.module.timeline.bo.TimelineUpdateBO;
 import cn.jualn.miniapp.module.timeline.converter.TimelineConverter;
 import cn.jualn.miniapp.module.timeline.entity.Timeline;
 import cn.jualn.miniapp.module.timeline.mapper.TimelineMapper;
@@ -18,7 +16,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -49,21 +46,6 @@ class TimelineServiceImplTest {
         verify(targetValidator).assertExists(TargetType.ACTIVITY, 11L);
         verify(timelineMapper, org.mockito.Mockito.never()).delete(any());
         verify(timelineMapper).insert(any(Timeline.class));
-    }
-
-    @Test
-    void updateTimeline_shouldRequireOwningAggregate() {
-        TimelineServiceImpl service = new TimelineServiceImpl(timelineMapper, timelineConverter, targetValidator);
-        TimelineUpdateBO updateBO = TimelineUpdateBO.builder().id(1L).label("x").build();
-
-        assertThrows(ContractProblemException.class, () -> service.updateTimeline(updateBO));
-    }
-
-    @Test
-    void deleteTimeline_shouldRequireOwningAggregate() {
-        TimelineServiceImpl service = new TimelineServiceImpl(timelineMapper, timelineConverter, targetValidator);
-
-        assertThrows(ContractProblemException.class, () -> service.deleteTimeline(1L));
     }
 
     @Test

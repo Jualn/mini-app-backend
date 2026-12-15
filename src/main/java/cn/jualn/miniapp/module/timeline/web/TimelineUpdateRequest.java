@@ -1,23 +1,33 @@
-package cn.jualn.miniapp.module.timeline.dto.request;
+package cn.jualn.miniapp.module.timeline.web;
 
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
+
+/**
+ * 更新时间线请求
+ */
 @Data
-public class TimelineItemRequest {
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class TimelineUpdateRequest {
     private String nodeType;
     private String location;
     private Integer startPrecision;
     private Integer endPrecision;
     private String timeDescription;
+
+
+    @NotNull(message = "时间线ID不能为空")
+    @Positive(message = "ID必须大于0")
     private Long id;
 
-    @NotBlank(message = "时间线标签不能为空")
     @Size(max = 64, message = "标签不能超过64字")
     private String label;
 

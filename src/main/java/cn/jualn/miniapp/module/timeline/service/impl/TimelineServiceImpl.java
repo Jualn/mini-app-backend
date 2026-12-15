@@ -153,19 +153,6 @@ public class TimelineServiceImpl implements TimelineService {
     }
 
     @Override
-    public void updateTimeline(TimelineUpdateBO command) {
-
-        // Standalone writes cannot verify owning event permissions or refresh aggregate audit/cache.
-        throw ContractProblemException.conflict("conflict", "请通过活动或公共事项编辑接口修改时间线");
-
-    }
-
-    @Override
-    public void deleteTimeline(Long id) {
-        throw ContractProblemException.conflict("conflict", "请通过活动或公共事项编辑接口删除时间线");
-    }
-
-    @Override
     public List<TimelineFactBO> listTimelinesByTarget(TargetType targetType, Long targetId) {
         assertTargetType(targetType);
         targetValidator.assertExists(targetType, targetId);
