@@ -9,6 +9,7 @@ import cn.jualn.miniapp.module.home.model.HomeContent.Type;
 import cn.jualn.miniapp.module.home.service.HomeBannerService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -60,8 +61,10 @@ class HomeBannerBoundaryTest {
         String body = """
                 {"items":[{"enabled":true,"target":{"targetType":"ARTICLE","targetId":"15"}}]}
                 """;
-        mvc.perform(put(HomeController.BANNERS).header("If-Match", CURRENT).contentType("application/json").content(body))
+        mvc.perform(put(HomeController.BANNERS).header("If-Match", CURRENT)
+                        .contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk()).andExpect(header().string("ETag", CURRENT))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.items[0].target.targetId").value("15"))
                 .andExpect(jsonPath("$.items[0].titleOverride").doesNotExist());
         verify(banners, never()).clear();
