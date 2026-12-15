@@ -62,8 +62,16 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         wire("GET","/v1/admin/authorization/me/target-options?authorityId="+root()+"&dutyCode=MENTOR_MANAGE&unexpected=x",null,null,null,"application/json",400);
         wire("GET","/v1/admin/authorization/me/recipient-options?authorityId="+root()+"&dutyCode=MENTOR_MANAGE&targetType=PLATFORM&pageSize=1",null,null,null,"application/json",200);
 
-        var unavailable=wire("GET","/v1/admin/authorization/me/target-options?authorityId="+root()+"&dutyCode=MENTOR_MANAGE",null,null,null,"application/json",503);
-        assertEquals("/problems/unified-authorization-unavailable",unavailable.body().path("type").asText());
+        // A second healthy read cannot be a 503. Fail this isolated session dependency once.
+        var tokens = context.getBean(cn.jualn.miniapp.module.admin.auth.service.AdminTokenService.class);
+        doThrow(cn.jualn.miniapp.module.authorization.support.RbacProblems.unavailable())
+                .when(tokens).requireAuthenticatedSession();
+        try {
+            var unavailable=wire("GET","/v1/admin/authorization/me/target-options?authorityId="+root()+"&dutyCode=MENTOR_MANAGE",null,null,null,"application/json",503);
+            assertEquals("/problems/unified-authorization-unavailable",unavailable.body().path("type").asText());
+        } finally {
+            doAnswer(invocation -> auth.actor()).when(tokens).requireAuthenticatedSession();
+        }
         assertEquals(1,targets.items().size());assertEquals("PLATFORM",targets.items().get(0).target().type());
         var first=queries().recipientOptions(delegate,a.authorityId(),"MENTOR_MANAGE",selection.target(),null,null,1,null);
         assertEquals(1,first.items().size());assertNotNull(first.nextCursor());
@@ -139,7 +147,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         } finally {UserContext.clear();cn.dev33.satoken.SaManager.getSaTokenContext().clearContext();}
     }
     @Test void unifiedFinalUpgradePreservesHistoryAndRegistrationFacts() {
-        String url=System.getProperty("managed.person.test.jdbcUrl"),upgrade=url+"_upgrade",schema=upgrade.substring(upgrade.lastIndexOf('/')+1);
+        String url=System.getProperty("managed.person.test.jdbcUrl"),upgrade=url+"_v91_upgrade",schema=upgrade.substring(upgrade.lastIndexOf('/')+1);
         var admin=new org.springframework.jdbc.core.JdbcTemplate(source(url.substring(0,url.lastIndexOf('/'))+"/mysql"));
         assertEquals(0,admin.queryForObject("SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name=?",Integer.class,schema));
         admin.execute("CREATE DATABASE "+schema);
@@ -161,26 +169,34 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
 
     @Test void unifiedFinalGrowthOwnerProjectionUsesRealCommentParentAndScopedSummary() throws Exception {
         long staff=user();grant(1,staff,root(),"POST_MODERATE",new Target("PLATFORM",null,null));
+        String organization = organizationFacts().createOrganization(1,
+                new cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization(
+                        "Growth scope", "", null, "checked", "synthetic", "PARTY_BRANCH"), key()).value().organizationId();
         var factory=new MybatisSqlSessionFactoryBean();factory.setDataSource(context.getBean(javax.sql.DataSource.class));var config=new MybatisConfiguration();config.setMapUnderscoreToCamelCase(true);config.setCacheEnabled(false);config.addMapper(cn.jualn.miniapp.module.post.mapper.GrowthRecordMapper.class);factory.setConfiguration(config);
         factory.setMapperLocations(new ClassPathResource("mapper/GrowthContentMapper.xml"),new ClassPathResource("mapper/AdminContentMapper.xml"),new ClassPathResource("mapper/ContentAuditLogMapper.xml"));
         var session=new SqlSessionTemplate(factory.getObject());var links=session.getMapper(cn.jualn.miniapp.module.post.mapper.GrowthRecordMapper.class);
         var access=new cn.jualn.miniapp.module.post.service.GrowthRecordAccess(links,mock(cn.jualn.miniapp.module.post.mapper.PostMapper.class),mock(cn.jualn.miniapp.module.post.service.GrowthQualification.class),new CurrentAuthorization(reader()),mock(cn.jualn.miniapp.module.user.service.UserAccountService.class));
         var resolver=new cn.jualn.miniapp.module.content.service.GrowthManagementTargets(session.getMapper(cn.jualn.miniapp.module.content.mapper.GrowthContentMapper.class),access);
         db.update("INSERT INTO post(user_id,title,content,status,post_type) VALUES(1,'growth','test',2,'NORMAL')");long post=db.queryForObject("SELECT MAX(id) FROM post",Long.class);
-        db.update("INSERT INTO post_growth_record(post_id,person_id,organization_id,record_type) VALUES(?,'retained-person','fixed-growth-org','GROWTH')",post);
+        db.update("INSERT INTO post_growth_record(post_id,person_id,organization_id,record_type) VALUES(?,'retained-person',?,'GROWTH')",post,organization);
         db.update("INSERT INTO comment(user_id,content,target_type,target_id,status) VALUES(1,'comment',1,?,1)",post);long comment=db.queryForObject("SELECT MAX(id) FROM comment",Long.class);
-        var target=resolver.resolve("comment",comment).target();assertEquals("POST",target.namespace());assertEquals("ORGANIZATION",target.businessTarget().type());assertEquals("fixed-growth-org",target.businessTarget().organizationId());
+        var target=resolver.resolve("comment",comment).target();assertEquals("POST",target.namespace());assertEquals("ORGANIZATION",target.businessTarget().type());assertEquals(organization,target.businessTarget().organizationId());
         assertTrue(access.allowedAdmin(post,1,"POST_MODERATE","content:read","post:dispose"));assertFalse(access.allowedAdmin(post,staff,"POST_MODERATE","content:read","post:dispose"));
-        assertTrue(access.organizations(1,"POST_MODERATE","content:read").contains("fixed-growth-org"));assertTrue(access.organizations(staff,"POST_MODERATE","content:read").isEmpty());
+        assertTrue(access.organizations(1,"POST_MODERATE","content:read").contains(organization));assertTrue(access.organizations(staff,"POST_MODERATE","content:read").isEmpty());
         db.update("INSERT INTO activity(user_id,title,summary) VALUES(1,'parent','test')");long activity=db.queryForObject("SELECT MAX(id) FROM activity",Long.class);
         db.update("INSERT INTO comment(user_id,content,target_type,target_id,status) VALUES(1,'activity comment',2,?,1)",activity);long activityComment=db.queryForObject("SELECT MAX(id) FROM comment",Long.class);
         var ordinary=resolver.resolve("comment",activityComment).target();assertEquals("ACTIVITY",ordinary.namespace());assertEquals("PLATFORM",ordinary.businessTarget().type());
         var summaries=session.getMapper(cn.jualn.miniapp.module.content.mapper.AdminContentMapper.class);
-        assertEquals(2,summaries.selectGrowthSummary(null,"ALL",null,List.of("fixed-growth-org")).getPublished());
+        assertEquals(2,summaries.selectGrowthSummary(null,"ALL",null,List.of(organization)).getPublished());
         assertEquals(0,summaries.selectGrowthSummary(null,"ALL",null,List.of("another-org")).getPublished());
-        assertNotNull(session.getMapper(cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper.class).selectGrowthReviewSummary(List.of("POST"),"ALL",null,List.of("fixed-growth-org")));
+        assertNotNull(session.getMapper(cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper.class).selectGrowthReviewSummary(List.of("POST"),"ALL",null,List.of(organization)));
 
-        assertFalse(access.allowedAdmin(post,1,"POST_MODERATE","content:read","post:dispose"));assertTrue(access.allowedAdmin(post,1,"POST_MODERATE","content:read"));
+        // A platform moderator may read this organization only through the new POST_READ grant.
+        // Its read permission must not be combined with the unrelated platform disposal grant.
+        grant(1, staff, root(), "POST_READ", new Target("ORGANIZATION", null, organization));
+        assertFalse(access.allowedAdmin(post, staff, "POST_MODERATE", "content:read", "post:dispose"));
+        assertTrue(access.allowedAdmin(post, staff, "POST_MODERATE", "content:read"));
+        assertTrue(access.allowedAdmin(post, 1, "POST_MODERATE", "content:read", "post:dispose"));
     }
     @Test void unifiedFinalCandidateScopeFiltersBeforeSearchAndPinsMemberCycle() {
 
