@@ -33,7 +33,7 @@
 | 小程序登录 | `module/auth/service/impl/AuthServiceImpl` → `third/wx/client/WxClient.getMiniSession` | 小程序账号、code 换会话、身份关联；应用登录态归 auth，不把微信 session 当通用业务会话 |
 | 服务号绑定、关注/扫码事件 | `module/wx/service/WxBindService`、`WxSubscribeService`、`module/wx/handler` | 绑定写入归 user Service；scene 成功后消费，重复同一身份幂等，替换/争用拒绝；绑定仍不等于通知授权 |
 | 服务号 OAuth 与 JS-SDK | `module/wx/service/WxMpOauthService`、`WxJsSdkService` | OAuth state 有短租约 claim、身份解析态和可重放完成态；签名 URL 限定配置 HTTPS origin；具体官方 code/URL 规则仍需协议核验 |
-| 内容安全 | `module/audit/service/impl/AuditServiceImpl` → `WxClient`；`module/wx/handler/ma/WxaMediaCheckHandler` | 同步结果、异步任务关联及审核回调；审核业务结果归 audit |
+| 内容安全 | `AuditService` → `WxClient`；`WxaMediaCheckHandler` → `MediaAuditResults` | 微信边界验证账号并转换具名结果和存证 JSON；审核模块拥有 trace 关联、条件收尾与业务结果 |
 | 接入验证与消息回调 | `module/wx/controller/WxCallbackController` | 账号识别、验签/解密、事件路由、重复与迟到处理；业务成功后才按 provider 协议 ACK |
 | 服务号订阅通知 | `module/wx/service/WxMpNoticeSendService` → `WxClient.sendMpSubscribeMessage` | 首版固定停发；保留 Client 产品边界与历史身份，不发起新请求 |
 | 服务号模板消息 | `WxClient.sendMpTemplateMessage` | 当前仅确认 Client 方法；生产 Java 源码搜索未发现调用方，不等于已有业务投递链路 |

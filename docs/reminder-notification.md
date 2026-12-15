@@ -46,7 +46,7 @@ Activity / PublicEvent + Timeline
 
 依赖只能沿图向下。Reminder、Notification 或 WeChat 适配器不得读取 Activity/PublicEvent Mapper 或 Entity；业务模块通过公开 Service、业务 Factory 或稳定 DTO 提供需要的事实。
 
-内部扩展边界由 NotificationSource、NotificationDeliveryEligibility 表达：通知 owner 将持久化计划转换为不可变 ReminderPlanBO，并为每次投递检查重新读取计划、生成 NotificationDeliveryBO。业务实现只校验所属主体与接收者，不查询通知 Mapper。显式计划引用缺失或损坏时不得回退到旧 startTime 快照；主动业务事件不读取提醒计划。历史 Activity 开始提醒去重由 NotifyServiceImpl 在原 fan-out 事务中完成，业务身份仍由 ReminderOccurrence 定义，不依赖计划 ID 或调度偏移。
+内部扩展边界由 NotificationSource、NotificationDeliveryEligibility 表达：通知 owner 将持久化计划转换为不可变 ReminderPlanBO，并为每次投递检查重新读取计划、生成 NotificationDeliveryBO。业务实现只校验所属主体与接收者，不查询通知 Mapper。显式计划引用缺失或损坏时不得回退到旧 startTime 快照；主动业务事件不读取提醒计划。历史 Activity 开始提醒去重由 NotificationFanOut 在原 fan-out 事务中完成，业务身份仍由 ReminderOccurrence 定义，不依赖计划 ID 或调度偏移。
 
 ## 2. Reminder Policy
 
@@ -395,12 +395,12 @@ Activity V1 临近补发：ActivityReminderCatchUp 在关系变更事务内写 `
 | 规则 / 缺陷 | 当前入口 | 实现和兼容含义 |
 |---|---|---|
 | 三条定时规则 | ActivityReminderPolicy | START T-1h / END T-24h / ACTIVITY_START T-1h；报名只读 POINT，活动开始可 RANGE 起点。NONE 不生成报名提醒，内部窗口保持精确校验，外部不推断 R。 |
-| S/R 与旧开关 | ActivityEnrollmentMapper；NotifyServiceImpl.queryUserIds | S 保留 status=1 且 notify_enable=1；R 只读 activity_registration.status=1。UNION 按 userId 去重；不删除或改写历史 false，不互写两张关系表。修正无 script 注解中的 &gt;/&lt; SQL。 |
+| S/R 与旧开关 | ActivityEnrollmentMapper；NotificationFanOut.queryUserIds | S 保留 status=1 且 notify_enable=1；R 只读 activity_registration.status=1。UNION 按 userId 去重；不删除或改写历史 false，不互写两张关系表。修正无 script 注解中的 &gt;/&lt; SQL。 |
 | 定时执行资格 | ActivityReminderSubjectStatus；ReminderExecution | 比较真实规则、唯一 semantic、精度、timelineId、冻结 anchor、sendAt 与 PUBLISHED/ACTIVE，不用主体内容版本相等代替意图判断。每批短事务先锁 Activity owner，再复查 Plan 和本批接收者；远程调用不在该事务内。 |
 | reconcile / 内容 | ReminderReconcileService；NotifyPlanMapper | 时间/offset/未来 scope 变化取消旧计划，新意图在未来或 Activity 当前补发窗口 CREATE。相同规则/anchor/sendAt 保留合法逾期计划；标题/地点刷新 Plan 展示字段，同锚物理节点换号保留 Activity 意图。Activity 补发可新建执行代次，同 occurrence 已有通知仍吸收，不重发。 |
 | 旧 scope 切换 | ReminderReconcileService.sameIntent | 未来 S→并集 / S−R→S 取消旧计划并建 V1。当前 Activity 在锚点前按现行 scope 协调，scope 不匹配时取消旧意图并建立当前补发；保留可证明的原 occurrence 去重证据。 |
 | generation | ReminderReconcileService；NotifyPlanMapper.maxGeneration | 新意图代次在同一业务写锁下单调分配，避免同主体版本下旧 Plan 已取消后插入撞唯一键。主体标题版本变化不导致旧意图失效。 |
-| 有界遍历 / 重放 | NotifyServiceImpl.broadcastPlanFanOut；V33 | 每批最多 100，首次冻结 receiver userId 上界并持久保存；恢复从头查询当前资格并由业务 occurrence 唯一键吸收已生成效果。零人完成；批次资格失效取消，不冒充完成。 |
+| 有界遍历 / 重放 | NotificationFanOut.broadcastPlanFanOut；V33 | 每批最多 100，首次冻结 receiver userId 上界并持久保存；恢复从头查询当前资格并由业务 occurrence 唯一键吸收已生成效果。零人完成；批次资格失效取消，不冒充完成。 |
 | 主动时间通知 | ActionableTimelineChangeDetector.activityTimeChanges；ActivityLifecycleService.enqueueActivityActionableChanges | 三种重要 semantic 的 TEXT/不存在→精确、精确变化、精确→TEXT/删除；同类型聚合，冻结纯文本 changes。日期确定/变化/撤回和主范围终点变化适用；重复语义、普通 OTHER 和展示文字变化不猜测。PublicEvent detector 原行为保持。 |
 | 主动地点/生命周期 | ActivityLifecycleService；ActivityReminderSubjectStatus.lockBusinessEventEligible | 有效地点之间及未知↔有效地点、取消、显式提前结束沿既有类型与事件版本去重。时间/地点快照不因随后结束而替换或撤销；取消/提前结束校验对应事实，不套 ACTIVE。 |
 | 外部发送复核 | ActivityDeliveryEligibility；NotificationDeliveryServiceImpl.execute | 新通知内部保存 reminderPlanId，公共 projection 不暴露。旧 plan:user key 读原 Plan；旧冻结 startTime 可验证当前 start occurrence，不能从 sendAt/文案猜。Plan 已取消、锚点变化、关系丢失、过节点或渠道失效时 SKIPPED，不删除 Notification。provider callback 在身份/模板渲染后、调用前再次复核，实际调用前才增加 attempt。 |
@@ -422,7 +422,7 @@ V33 是 expand：Timeline label 120、description 2000、time_description 500，
 跨端语义跟随 Contracts 当前 notification paths/schema 及 notification-delivery 协调文档。首版直接采用90天站内生命周期和单一响应，不维护旧版本通知表示或导入旧消息。目标环境部署与设备收件需分别验证。
 
 - 新内部 producer 使用 `NotificationCreator.create(NotifyPayload)`，稳定 sourceKey、接收账号、类型和非空标题必填。结果为 CREATED / DUPLICATE / SKIPPED；非法输入及来源/冻结内容冲突抛异常并回滚。业务需要原子性时在原业务事务调用。`allowedChannels` 只收窄渠道，不能覆盖偏好、身份和实际 capability。所有既有合法 producer 统一生成 V1 渠道事实。重复不补建渠道、不改原内容、不复活收件箱。
-- `NotifyServiceImpl` 保留通用计划/事件执行与历史 facade；`NotificationCreationService` 拥有受理、去重、持久化和渠道规划。`NotificationSource` 由 Activity/PublicEvent owner 提供分批接收者、提醒 payload 与业务内容字段。`NotificationDeliveryEligibility` 由业务 owner 实现；notify 的 registry 不依赖 Activity 实现。学习、积分继续使用各自业务封装和既有 Job，不强制经过 ReminderPlan。
+- `NotifyServiceImpl` 提供通知意图与提醒协调；`NotificationFanOut` 负责 Job 补发及分批执行，`LegacyNotificationInbox` 隔离兼容收件箱读取；`NotificationCreationService` 拥有受理、去重、持久化和渠道规划。`NotificationSource` 由 Activity/PublicEvent owner 提供分批接收者、提醒 payload 与业务内容字段。`NotificationDeliveryEligibility` 由业务 owner 实现；notify 的 registry 不依赖 Activity 实现。学习、积分继续使用各自业务封装和既有 Job，不强制经过 ReminderPlan。
 - DELETE 只对当前本人 V 内项设置 deleted_at，不设置 readAt；合法 ID 不存在/他人/R-only/已到期/重复删除均为 204 且无额外效果。列表、R 恢复、summary、计数和已读 SQL 使用同一删除/到期条件。批量已读混入隐藏项整体失败；read-through 跳过隐藏项。用户删除不取消外部发送。
 - V1中具有站内资格（已入箱或存在 IN_APP Delivery）的项，从原 createdAt 起满 90×24 小时即从 V/R 排除。R-only 不套用本轮站内期限。`NotificationObservation` 为同一次事务提供明确上海时区、秒精度观察边界，与 notification.created_at 精度一致；日期边界不按自然日推导。计数均读同一数据库投影，旧 Redis unread projection 不再被读取，纯时间流逝不依赖失效消息。
 - 入箱序号和 global head 永不回退/重用；迟到入箱在同一用户锁下检查真实删除和期限。到期 PENDING Delivery 受控转 SKIPPED；provider claim 的条件更新也检查期限。PROCESSING 在途结果继续记录，UNKNOWN 不自动重发。旧活动 Job 的 owned handler 传递 execution context，每批和写入前检查 ownership。
