@@ -1,14 +1,13 @@
-package cn.jualn.miniapp.module.search.dto.request;
+package cn.jualn.miniapp.module.search.web;
 
 import cn.jualn.miniapp.common.enums.TargetType;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
-import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDateTime;
 
 @Data
-public class SearchPageQuery {
+public class SearchPageRequest {
 
     @NotBlank(message = "keyword 不能为空")
     private String keyword;
@@ -21,4 +20,3 @@ public class SearchPageQuery {
 
     private Integer pageSize;
 }
-

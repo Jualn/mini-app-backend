@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.search.bo;
+package cn.jualn.miniapp.module.search.web;
 
 import cn.jualn.miniapp.common.enums.TargetType;
 import lombok.Builder;
@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 
 @Data
 @Builder
-public class SearchResultBO {
+public class SearchResultResponse {
 
     private TargetType targetType;
 
@@ -26,4 +26,3 @@ public class SearchResultBO {
 
     private LocalDateTime publishedAt;
 }
-

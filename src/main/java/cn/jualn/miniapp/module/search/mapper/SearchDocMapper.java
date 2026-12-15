@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.search.mapper;
 
-import cn.jualn.miniapp.module.search.bo.SearchResultBO;
-import cn.jualn.miniapp.module.search.bo.SearchTabCountBO;
+import cn.jualn.miniapp.module.search.service.SearchResult;
+import cn.jualn.miniapp.module.search.service.SearchTabCount;
 import cn.jualn.miniapp.module.search.entity.SearchDoc;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;
@@ -25,13 +25,12 @@ public interface SearchDocMapper extends BaseMapper<SearchDoc> {
     int deleteByTarget(@Param("targetType") Integer targetType,
                        @Param("targetId") Long targetId);
 
-    List<SearchResultBO> selectSearchResults(@Param("keyword") String keyword,
+    List<SearchResult> selectSearchResults(@Param("keyword") String keyword,
                                              @Param("targetType") Integer targetType,
                                              @Param("lastPublishedAt") LocalDateTime lastPublishedAt,
                                              @Param("lastId") Long lastId,
                                              @Param("limit") Integer limit,
                                              @Param("visibility") Visibility visibility);
 
-    List<SearchTabCountBO> selectTabCounts(@Param("keyword") String keyword, @Param("visibility") Visibility visibility);
+    List<SearchTabCount> selectTabCounts(@Param("keyword") String keyword, @Param("visibility") Visibility visibility);
 }
-
