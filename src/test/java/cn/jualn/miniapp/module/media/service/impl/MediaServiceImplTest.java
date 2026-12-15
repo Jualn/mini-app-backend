@@ -89,7 +89,7 @@ class MediaServiceImplTest {
         CosUploadCredentialDTO credential = CosUploadCredentialDTO.builder().build();
         when(cosService.generateUploadCredential(any())).thenReturn(credential);
 
-        assertEquals(credential,
+        assertEquals(MediaConverter.uploadGrant(credential),
                 mediaService.generateUploadCredential(TargetType.POST, List.of("My Pic.JPG")));
 
         ArgumentCaptor<List<String>> captor = ArgumentCaptor.forClass(List.class);

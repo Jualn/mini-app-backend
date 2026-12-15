@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.media.service;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.media.bo.*;
-import cn.jualn.miniapp.third.cos.dto.CosUploadCredentialDTO;
+import cn.jualn.miniapp.module.media.model.UploadGrant;
 import java.util.*;
 /** Media preparation and lifecycle writes. The caller owns subject authorization. */
 public interface MediaService {
@@ -20,13 +20,13 @@ public interface MediaService {
     @Deprecated
     MediaAttachmentBO registerAttachment(String kind, String name, String url, Long operatorId);
 
-    CosUploadCredentialDTO generateArticleUploadCredential(List<ArticleUploadFileBO> files, long operatorId);
+    UploadGrant generateArticleUploadCredential(List<ArticleUploadFileBO> files, long operatorId);
 
     void replaceAttachmentLinks(TargetType targetType, Long targetId, List<AttachmentLinkBO> links);
 
-    CosUploadCredentialDTO generateUploadCredential(TargetType targetType, List<String> fileNames);
+    UploadGrant generateUploadCredential(TargetType targetType, List<String> fileNames);
 
-    CosUploadCredentialDTO generateAdminUploadCredential(TargetType targetType, List<String> fileNames, Long operatorId);
+    UploadGrant generateAdminUploadCredential(TargetType targetType, List<String> fileNames, Long operatorId);
 
     String resolveOwnedUploadUrl(TargetType targetType, String objectKey);
 

@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.media.dto.admin;
+package cn.jualn.miniapp.module.media.web.upload;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;

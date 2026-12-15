@@ -9,6 +9,8 @@ import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentSaveBO;
 import cn.jualn.miniapp.module.media.entity.MediaAttachment;
 import cn.jualn.miniapp.common.mapper.EnumConverter;
+import cn.jualn.miniapp.module.media.model.UploadGrant;
+import cn.jualn.miniapp.third.cos.dto.CosUploadCredentialDTO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -17,6 +19,13 @@ import java.util.stream.Collectors;
 
 @Mapper(componentModel = "spring", uses = {EnumConverter.class, cn.jualn.miniapp.module.media.converter.MediaEnumMappings.class})
 public interface MediaConverter {
+
+    static UploadGrant uploadGrant(CosUploadCredentialDTO credential) {
+        return new UploadGrant(credential.getBucket(), credential.getRegion(), credential.getObjectKeys(),
+                credential.getUploadUrl(), credential.getFileUrl(), credential.getExpireAt(), credential.getTmpSecretId(),
+                credential.getTmpSecretKey(), credential.getSessionToken(), credential.getExpiredTime(),
+                credential.getCustomDomain());
+    }
 
     MediaAttachmentSaveBO toSaveDTO(MediaAttachmentSaveRequest request);
 

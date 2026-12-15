@@ -1,12 +1,10 @@
-package cn.jualn.miniapp.module.media.controller.admin;
+package cn.jualn.miniapp.module.media.web.upload;
 
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.web.HttpResponses;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
-import cn.jualn.miniapp.module.media.dto.admin.AdminMediaUploadCredentialRequest;
 import cn.jualn.miniapp.module.media.service.MediaService;
-import cn.jualn.miniapp.third.cos.dto.CosUploadCredentialDTO;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -25,27 +23,30 @@ public class AdminMediaController {
     private final MediaService mediaService;
 
     @PostMapping("/official-content-upload-credentials")
-    public UploadCredentials getOfficialContentUploadCredential(
+    public OfficialUploadResponse getOfficialContentUploadCredential(
             @Valid @RequestBody AdminMediaUploadCredentialRequest request) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.MEDIA_WRITE);
-        return new UploadCredentials(200, mediaService.generateAdminUploadCredential(TargetType.OFFICIAL_CONTENT, request.getFileNames(),
-                AdminStpUtil.STP_LOGIC.getLoginIdAsLong()));
+        return new OfficialUploadResponse(200, UploadCredentialResponse.from(
+                mediaService.generateAdminUploadCredential(TargetType.OFFICIAL_CONTENT, request.getFileNames(),
+                        AdminStpUtil.STP_LOGIC.getLoginIdAsLong())));
     }
 
-    public record UploadCredentials(int code, CosUploadCredentialDTO data) { }
+    public record OfficialUploadResponse(int code, UploadCredentialResponse data) { }
 
     @PostMapping("/activity-upload-credentials")
-    public ResponseEntity<CosUploadCredentialDTO> getActivityUploadCredential(
+    public ResponseEntity<UploadCredentialResponse> getActivityUploadCredential(
             @Valid @RequestBody AdminMediaUploadCredentialRequest request) {
         AdminStpUtil.STP_LOGIC.checkLogin();
-        return HttpResponses.noStore(mediaService.generateAdminUploadCredential(TargetType.ACTIVITY, request.getFileNames(),
-                AdminStpUtil.STP_LOGIC.getLoginIdAsLong()));
+        return HttpResponses.noStore(UploadCredentialResponse.from(
+                mediaService.generateAdminUploadCredential(TargetType.ACTIVITY, request.getFileNames(),
+                        AdminStpUtil.STP_LOGIC.getLoginIdAsLong())));
     }
     @PostMapping("/public-event-upload-credentials")
-    public ResponseEntity<CosUploadCredentialDTO> getPublicEventUploadCredential(
+    public ResponseEntity<UploadCredentialResponse> getPublicEventUploadCredential(
             @Valid @RequestBody AdminMediaUploadCredentialRequest request) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.PUBLIC_EVENT_EDIT);
-        return HttpResponses.noStore(mediaService.generateAdminUploadCredential(TargetType.EXAM, request.getFileNames(),
-                AdminStpUtil.STP_LOGIC.getLoginIdAsLong()));
+        return HttpResponses.noStore(UploadCredentialResponse.from(
+                mediaService.generateAdminUploadCredential(TargetType.EXAM, request.getFileNames(),
+                        AdminStpUtil.STP_LOGIC.getLoginIdAsLong())));
     }
 }

@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.media.dto.request;
+package cn.jualn.miniapp.module.media.web.upload;
 
 import cn.jualn.miniapp.common.enums.TargetType;
 import jakarta.validation.constraints.NotBlank;

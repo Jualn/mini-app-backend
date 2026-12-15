@@ -16,7 +16,7 @@ import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.media.converter.MediaConverter;
 import cn.jualn.miniapp.module.media.entity.MediaAttachment;
 import cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper;
-import cn.jualn.miniapp.third.cos.dto.CosUploadCredentialDTO;
+import cn.jualn.miniapp.module.media.model.UploadGrant;
 import cn.jualn.miniapp.third.cos.service.CosService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
@@ -54,7 +54,7 @@ public class MediaServiceImpl implements MediaService {
     }
 
     @Override
-    public CosUploadCredentialDTO generateArticleUploadCredential(List<ArticleUploadFileBO> files, long operatorId) {
+    public UploadGrant generateArticleUploadCredential(List<ArticleUploadFileBO> files, long operatorId) {
         return articleMediaService.upload(files, operatorId);
     }
 
@@ -208,7 +208,7 @@ public class MediaServiceImpl implements MediaService {
     }
 
     @Override
-    public CosUploadCredentialDTO generateUploadCredential(TargetType targetType, List<String> fileNames) {
+    public UploadGrant generateUploadCredential(TargetType targetType, List<String> fileNames) {
         if (targetType == TargetType.OFFICIAL_CONTENT) {
             throw ContractProblemException.badRequest("附件目标类型不支持");
         }
@@ -216,7 +216,7 @@ public class MediaServiceImpl implements MediaService {
     }
 
     @Override
-    public CosUploadCredentialDTO generateAdminUploadCredential(TargetType targetType, List<String> fileNames, Long operatorId) {
+    public UploadGrant generateAdminUploadCredential(TargetType targetType, List<String> fileNames, Long operatorId) {
         if (operatorId == null || operatorId <= 0) throw ContractProblemException.unauthorized("未登录或Token已过期");
         if (targetType != TargetType.ACTIVITY && targetType != TargetType.EXAM && targetType != TargetType.OFFICIAL_CONTENT) {
             throw ContractProblemException.badRequest("附件目标类型不支持");
@@ -228,7 +228,7 @@ public class MediaServiceImpl implements MediaService {
         return generateCredential(targetType, fileNames, operatorId);
     }
 
-    private CosUploadCredentialDTO generateCredential(TargetType targetType, List<String> fileNames, Long userId) {
+    private UploadGrant generateCredential(TargetType targetType, List<String> fileNames, Long userId) {
         assertTargetTypeAllowed(targetType);
         if (CollectionUtils.isEmpty(fileNames)) {
             throw ContractProblemException.conflict("conflict", "fileNames 不能为空");
@@ -240,14 +240,14 @@ public class MediaServiceImpl implements MediaService {
                     buildObjectKey(targetType, userId, fileName)
             );
         }
-        CosUploadCredentialDTO credential = cosService.generateUploadCredential(objectKeys);
+        var credential = cosService.generateUploadCredential(objectKeys);
         LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         LocalDateTime cleanupAfter = credential.getExpireAt() == null
                 || !credential.getExpireAt().isAfter(now)
                 ? now.plusHours(2)
                 : credential.getExpireAt().plusHours(1);
         uploadRecordService.recordPending(userId, targetType, objectKeys, cleanupAfter);
-        return credential;
+        return MediaConverter.uploadGrant(credential);
     }
 
     @Override

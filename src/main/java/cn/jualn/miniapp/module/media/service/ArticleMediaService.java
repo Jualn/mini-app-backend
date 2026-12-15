@@ -11,7 +11,7 @@ import cn.jualn.miniapp.module.media.entity.MediaUploadRecord;
 import cn.jualn.miniapp.module.media.mapper.*;
 import cn.jualn.miniapp.module.media.converter.MediaConverter;
 import cn.jualn.miniapp.third.cos.service.CosService;
-import cn.jualn.miniapp.third.cos.dto.CosUploadCredentialDTO;
+import cn.jualn.miniapp.module.media.model.UploadGrant;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -50,7 +50,7 @@ public class ArticleMediaService {
         return "VIDEO".equals(kind) || (key != null && key.startsWith("article/"));
     }
 
-    public CosUploadCredentialDTO upload(List<ArticleUploadFileBO> files, long operator) {
+    public UploadGrant upload(List<ArticleUploadFileBO> files, long operator) {
         if (authorization.require(ArticleAuthorization.Capability.MEDIA) != operator)
             throw new IllegalStateException("Upload operator mismatch");
         if (files == null || files.isEmpty() || files.size() > 9) ArticleBodyCodec.invalid("#/files", "Use 1..9 files");
@@ -79,7 +79,7 @@ public class ArticleMediaService {
                 || !keys.equals(credential.getObjectKeys()))
             throw ContractProblemException.externalServiceUnavailable("Article upload credentials are incomplete");
         writer.pending(keys, files, operator);
-        return credential;
+        return MediaConverter.uploadGrant(credential);
     }
 
     public MediaAttachmentBO register(String kind, String name, String url, long operator) {

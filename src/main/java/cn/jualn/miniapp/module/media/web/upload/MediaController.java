@@ -1,11 +1,8 @@
-package cn.jualn.miniapp.module.media.controller;
+package cn.jualn.miniapp.module.media.web.upload;
 
-import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.web.HttpResponses;
 import org.springframework.http.ResponseEntity;
-import cn.jualn.miniapp.module.media.dto.request.MediaUploadCredentialRequest;
 import cn.jualn.miniapp.module.media.service.MediaService;
-import cn.jualn.miniapp.third.cos.dto.CosUploadCredentialDTO;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
@@ -34,13 +31,14 @@ public class MediaController {
      * @return 上传凭证
      */
     @PostMapping("/upload/credential")
-    public ResponseEntity<CosUploadCredentialDTO> getUploadCredential(@Valid @RequestBody MediaUploadCredentialRequest req) {
+    public ResponseEntity<UploadCredentialResponse> getUploadCredential(@Valid @RequestBody MediaUploadCredentialRequest req) {
         if (cn.jualn.miniapp.common.web.MobileWebRequest.active()
                 && req.getTargetType() != cn.jualn.miniapp.common.enums.TargetType.POST
                 && req.getTargetType() != cn.jualn.miniapp.common.enums.TargetType.COMMENT) {
             throw new cn.jualn.miniapp.common.exception.ContractProblemException(org.springframework.http.HttpStatus.FORBIDDEN,
                     "/problems/forbidden", "Upload target unavailable to this Web session");
         }
-        return HttpResponses.noStore(mediaService.generateUploadCredential(req.getTargetType(), req.getFileNames()));
+        return HttpResponses.noStore(UploadCredentialResponse.from(
+                mediaService.generateUploadCredential(req.getTargetType(), req.getFileNames())));
     }
 }
