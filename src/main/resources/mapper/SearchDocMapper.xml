@@ -37,7 +37,8 @@
                 IFNULL(p.view_count, 0) AS viewCount,
                 sd.published_at AS publishedAt
                 FROM search_doc sd
-                JOIN post p ON p.id = sd.target_id AND p.deleted_at IS NULL AND p.post_type='NORMAL' AND p.status=2 AND p.admin_hidden=FALSE AND (p.audit_status=1 OR (p.audit_status=0 AND p.community_version=TRUE AND p.temporary_visible_until &gt; NOW(6)))
+                JOIN post p ON p.id = sd.target_id
+                <include refid="visiblePost"/>
                 WHERE sd.target_type = 1
                 AND sd.status = 1
                 AND MATCH(sd.search_text) AGAINST(#{keyword} IN BOOLEAN MODE)
@@ -62,7 +63,7 @@
                 IFNULL(a.view_count, 0) AS viewCount,
                 sd.published_at AS publishedAt
                 FROM search_doc sd
-                JOIN activity a ON a.id = sd.target_id AND a.deleted_at IS NULL
+                JOIN activity a ON a.id = sd.target_id
                 <include refid="visibleActivity"/>
                 WHERE sd.target_type = 2
                 AND sd.status = 1
@@ -89,7 +90,8 @@
                 IFNULL(p.view_count, 0) AS viewCount,
                 sd.published_at AS publishedAt
                 FROM search_doc sd
-                JOIN post p ON p.id = sd.target_id AND p.deleted_at IS NULL AND p.post_type='NORMAL' AND p.status=2 AND p.admin_hidden=FALSE AND (p.audit_status=1 OR (p.audit_status=0 AND p.community_version=TRUE AND p.temporary_visible_until &gt; NOW(6)))
+                JOIN post p ON p.id = sd.target_id
+                <include refid="visiblePost"/>
                 WHERE sd.target_type = 1
                 AND sd.status = 1
                 AND MATCH(sd.search_text) AGAINST(#{keyword} IN BOOLEAN MODE)
@@ -107,7 +109,7 @@
                 IFNULL(a.view_count, 0) AS viewCount,
                 sd.published_at AS publishedAt
                 FROM search_doc sd
-                JOIN activity a ON a.id = sd.target_id AND a.deleted_at IS NULL
+                JOIN activity a ON a.id = sd.target_id
                 <include refid="visibleActivity"/>
                 WHERE sd.target_type = 2
                 AND sd.status = 1
@@ -131,13 +133,26 @@
             COUNT(*) AS count
         FROM search_doc sd
         WHERE sd.status = 1
-          AND (sd.target_type != 1 OR EXISTS(SELECT 1 FROM post p WHERE p.id=sd.target_id AND p.deleted_at IS NULL AND p.post_type='NORMAL' AND p.status=2 AND p.admin_hidden=FALSE AND (p.audit_status=1 OR (p.audit_status=0 AND p.community_version=TRUE AND p.temporary_visible_until &gt; NOW(6)))))
+          AND (sd.target_type != 1 OR EXISTS (
+              SELECT 1 FROM post p WHERE p.id = sd.target_id
+              <include refid="visiblePost"/>
+          ))
+          AND (sd.target_type != 2 OR EXISTS (
+              SELECT 1 FROM activity a WHERE a.id = sd.target_id
+              <include refid="visibleActivity"/>
+          ))
           AND MATCH(sd.search_text) AGAINST(#{keyword} IN BOOLEAN MODE)
         GROUP BY sd.target_type
         ORDER BY sd.target_type
     </select>
 
+    <sql id="visiblePost">
+        AND p.deleted_at IS NULL AND p.post_type='NORMAL' AND p.status=2 AND p.admin_hidden=FALSE
+        AND (p.audit_status=1 OR (p.audit_status=0 AND p.community_version=TRUE AND p.temporary_visible_until &gt; NOW(6)))
+    </sql>
+
     <sql id="visibleActivity">
+        AND a.publish_status = 1 AND a.deleted_at IS NULL
         AND NOT EXISTS (
             SELECT 1 FROM activity_management am WHERE am.activity_id=a.id
             AND am.visibility!='PUBLIC'
