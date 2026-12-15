@@ -9,14 +9,12 @@ import cn.jualn.miniapp.module.post.enums.PostStatus;
 import cn.jualn.miniapp.module.search.mapper.SearchDocMapper;
 import cn.jualn.miniapp.module.audit.enums.AuditStatus;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.Objects;
 
-/** Compatibility writes for legacy index documents; query visibility is checked separately. */
-@Service
+/** Legacy index encoding retained for compatibility checks. No active writer is registered. */
 @RequiredArgsConstructor
 class SearchIndex {
     private final SearchDocMapper searchDocMapper;
