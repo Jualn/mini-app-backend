@@ -28,7 +28,9 @@ import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Collection;
 import java.util.List;
+import java.util.stream.Stream;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Executors;
@@ -49,13 +51,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
@@ -100,7 +100,10 @@ class PointAcceptanceSettingsDatabaseTest {
         assertEquals(System.getProperty("managed.person.test.serverUuid"),admin.queryForObject("SELECT @@server_uuid",String.class));
         assertEquals(0,admin.queryForObject("SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name=?",Integer.class,schema));
         admin.execute("CREATE DATABASE "+schema);
-        var flyway=Flyway.configure().dataSource(source(url)).load();flyway.migrate();flyway.validate();
+        var data = source(url);
+        verifyDigestUpgrade(data);
+        var flyway=Flyway.configure().dataSource(data).load();flyway.migrate();flyway.validate();
+        assertEquals(0, flyway.migrate().migrationsExecuted);
         context=new AnnotationConfigApplicationContext(Config.class);db=new JdbcTemplate(context.getBean(DataSource.class));
         db.update("INSERT INTO user_profile(id,openid) VALUES(7001,'acceptance-synthetic-operator')");
         db.update("INSERT INTO rbac_authorization_authority(user_id,version,updated_at) VALUES(7001,?,UTC_TIMESTAMP(6))",UUID.randomUUID().toString());
@@ -123,24 +126,64 @@ class PointAcceptanceSettingsDatabaseTest {
     }
     String key() {return UUID.randomUUID().toString();}
     String tag(String version) {return "\""+version+"\"";}
+    // Reproduce the mixed release before V68 on the isolated schema, then continue to latest.
+    private static void verifyDigestUpgrade(DataSource data) {
+        String prior = "ea830aeddf262f2099d892e6f4cff290ffcc7ff29220abe6edad4f0a736b1424";
+        String acceptance = "2a08a320843a0f536c7449df025d1751781374cacbbc84654668b80a42466aae";
+        var sql = new JdbcTemplate(data);
+        Flyway.configure().dataSource(data).target("67").load().migrate();
+        assertEquals(List.of(prior), sql.queryForList(
+                "SELECT DISTINCT catalog_digest FROM rbac_permission_definition WHERE code <> 'points:acceptance-manage'", String.class));
+        assertEquals(List.of(prior), sql.queryForList(
+                "SELECT DISTINCT catalog_digest FROM rbac_role WHERE code <> 'POINTS_ACCEPTANCE_STEWARD_V1'", String.class));
+        assertEquals(acceptance, sql.queryForObject(
+                "SELECT catalog_digest FROM rbac_permission_definition WHERE code = 'points:acceptance-manage'", String.class));
+        assertEquals(acceptance, sql.queryForObject(
+                "SELECT catalog_digest FROM rbac_role WHERE code = 'POINTS_ACCEPTANCE_STEWARD_V1'", String.class));
+        String permissions = "SELECT code,description,namespaces,lifecycle,readiness,grantable,unavailable_reason FROM rbac_permission_definition ORDER BY code";
+        String roles = "SELECT code,name,namespaces,lifecycle,readiness,grantable,unavailable_reason FROM rbac_role ORDER BY code";
+        String membership = "SELECT role_code,permission_code FROM rbac_role_permission ORDER BY role_code,permission_code";
+        var permissionRows = sql.queryForList(permissions);
+        var roleRows = sql.queryForList(roles);
+        var members = sql.queryForList(membership);
+        var upgrade = Flyway.configure().dataSource(data).target("68").load();
+        assertEquals(1, upgrade.migrate().migrationsExecuted);
+        upgrade.validate();
+        assertEquals(permissionRows, sql.queryForList(permissions));
+        assertEquals(roleRows, sql.queryForList(roles));
+        assertEquals(members, sql.queryForList(membership));
+        assertEquals(0, sql.queryForObject("SELECT COUNT(*) FROM rbac_user_role_assignment", Integer.class));
+        assertEquals(0, sql.queryForObject("SELECT COUNT(*) FROM point_organization_acceptance", Integer.class));
+        assertEquals(0, sql.queryForObject("SELECT COUNT(*) FROM point_acceptance_evidence", Integer.class));
+        assertEquals(List.of(acceptance), sql.queryForList("SELECT DISTINCT catalog_digest FROM rbac_permission_definition", String.class));
+        assertEquals(List.of(acceptance), sql.queryForList("SELECT DISTINCT catalog_digest FROM rbac_role", String.class));
+    }
+
+    private static void assertDefinitions(Collection<RbacCatalog.Entry> active,
+                                          List<RbacModels.Definition> rows, String... history) {
+        var expected = Stream.concat(active.stream().map(RbacCatalog.Entry::code), Stream.of(history)).sorted().toList();
+        assertEquals(expected, rows.stream().map(RbacModels.Definition::getCode).sorted().toList());
+    }
+
     @Test void migratedDefinitionsPassTheRealGlobalLoginCatalogVerifier() {
         var mapper=context.getBean(RbacMapper.class);
         var catalog=new RbacCatalog();
         catalog.verify(mapper.permissions(),mapper.roles(),mapper.members());
-        assertEquals(93,mapper.permissions().size());
-        assertEquals(82,mapper.roles().size());
+        // V109 and V113 retain these retired codes as evidence, outside the formal release.
+        assertDefinitions(catalog.permissions(), mapper.permissions(), "points:adjust", "points:adjust-approve",
+                "points:read", "points:review", "points:service-hours-report", "points:service-person-history-report");
+        assertDefinitions(catalog.roles(), mapper.roles(), "POINTS_MANAGER", "POINTS_READER_V1",
+                "POINTS_REVIEWER", "SERVICE_HOURS_REPORT_V1", "SERVICE_PERSON_HISTORY_REPORT_V1");
         assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM rbac_user_role_assignment",Integer.class));
         var transaction=new TransactionTemplate(context.getBean(DataSourceTransactionManager.class));
         transaction.executeWithoutResult(status->{
-            // Reproduce an already-applied V67 with old definitions still at the V62 identity.
+            // The current verifier must still reject drift, even after a successful historical upgrade.
             db.update("UPDATE rbac_permission_definition SET catalog_digest='ea830aeddf262f2099d892e6f4cff290ffcc7ff29220abe6edad4f0a736b1424' WHERE code<>'points:acceptance-manage'");
             db.update("UPDATE rbac_role SET catalog_digest='ea830aeddf262f2099d892e6f4cff290ffcc7ff29220abe6edad4f0a736b1424' WHERE code<>'POINTS_ACCEPTANCE_STEWARD_V1'");
             assertThrows(ContractProblemException.class,()->catalog.verify(mapper.permissions(),mapper.roles(),mapper.members()));
-            new ResourceDatabasePopulator(new ClassPathResource("db/migration/V68__align_points_acceptance_catalog_digest.sql"))
-                    .execute(context.getBean(DataSource.class));
-            catalog.verify(mapper.permissions(),mapper.roles(),mapper.members());
             status.setRollbackOnly();
         });
+        catalog.verify(mapper.permissions(),mapper.roles(),mapper.members());
     }
     @Test void explicitQualificationReplayHistoryAndExistingAdmissionReaderAgree() {
         String org=organization(),key=key();var command=new Decision(true,"explicit synthetic approval");
