@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.activity.converter;
 
+import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.activity.bo.ActivityRegistrationBO;
 import cn.jualn.miniapp.module.activity.bo.RegistrationVersionBO;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -51,10 +52,10 @@ public class PersonalRegistrationConverter {
                 Objects.requireNonNull(value.getCanModify(), "modification capability"),
                 Objects.requireNonNull(value.getCanCancel(), "cancellation capability"),
                 value.getStatus() == 2 ? value.getInvalidatedAt() != null ? value.getInvalidatedBy()!=null && value.getInvalidReason()!=null ? "ADMIN" : "UNKNOWN" : "SELF" : null,
-                value.getStatus() == 2 ? value.getInvalidReason() : null);
+                value.getStatus() == 2 ? value.getInvalidReason() : null, value.getSessionId());
     }
 
     private OffsetDateTime time(LocalDateTime value) {
-        return value == null ? null : value.atZone(BUSINESS_ZONE).toOffsetDateTime();
+        return value == null ? null : value.atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime();
     }
 }

@@ -51,7 +51,7 @@ public class AdminActivityRegistrationController {
             @PathVariable @Positive Long activityId, @PathVariable @Positive Long registrationId,
             @org.springframework.web.bind.annotation.RequestHeader(value="If-Match", required=false) String match,
             @org.springframework.web.bind.annotation.RequestBody com.fasterxml.jackson.databind.JsonNode request) {
-        AdminStpUtil.STP_LOGIC.checkPermission("activity:registration:dispose");
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_REGISTRATION_DISPOSE);
         if (request == null || !request.isObject() || request.size() != 1 || !request.path("reason").isTextual())
             throw cn.jualn.miniapp.common.exception.ContractProblemException.validation(
                     new cn.jualn.miniapp.common.exception.ContractProblemException.Violation("body", "/reason", "INVALID", "A reason is required"));

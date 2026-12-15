@@ -25,6 +25,7 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class ActivityAdminQueries {
+    private final cn.jualn.miniapp.module.points.service.hours.ActivityParticipation participation;
     private final CurrentAuthorization authorization;
     private final EventContentService eventContentService;
     private final ActivityMapper activityMapper;
@@ -33,13 +34,13 @@ public class ActivityAdminQueries {
     private final TimelineService timelineService;
 
     public AdminActivityPageBO pageAdminActivities(AdminActivityQueryBO query) {
-        authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "ACTIVITY", "activity:read");
+        var scope = participation.adminScope(AdminStpUtil.STP_LOGIC.getLoginIdAsLong());
 
         int page = query.getPage() == null ? 1 : query.getPage();
         int pageSize = query.getPageSize() == null ? 20 : query.getPageSize();
         Long keywordId = parseId(query.getKeyword());
         List<AdminActivityListRow> rows = activityMapper.selectAdminActivityPage(
-                query.isDeleted(), query.getPublishStatus(),
+                scope, query.isDeleted(), query.getPublishStatus(),
                 query.getLifecycleStatus(),
                 query.getKeyword(),
                 keywordId,
@@ -49,13 +50,14 @@ public class ActivityAdminQueries {
         var timelines = timelineService.listTimelinesByTargets(TargetType.ACTIVITY, rows.stream().map(AdminActivityListRow::getId).toList());
         List<AdminActivityListBO> items = rows.stream().map(row -> {
             var item = toAdminListBO(row);
+            item.setOwner(participation.owner(row.getId()));
             item.setDeletedAt(row.getDeletedAt());
             item.setEvaluatedAt(now);
             item.setStageState(ActivityStagePolicy.state(row.getLifecycleStatus(), timelines.getOrDefault(row.getId(), List.of()), now));
             return item;
         }).toList();
         long totalItems = activityMapper.countAdminActivities(
-                query.isDeleted(), query.getPublishStatus(), query.getLifecycleStatus(), query.getKeyword(), keywordId);
+                scope, query.isDeleted(), query.getPublishStatus(), query.getLifecycleStatus(), query.getKeyword(), keywordId);
 
         return AdminActivityPageBO.builder()
                 .items(items)
@@ -66,8 +68,7 @@ public class ActivityAdminQueries {
     }
 
     public AdminActivityDetailBO getAdminActivityDetail(Long id) {
-        authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "ACTIVITY", "activity:read");
-
+        participation.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),id,"activity:read");
         return readAfterWrite(id);
     }
 
@@ -76,7 +77,7 @@ public class ActivityAdminQueries {
         if (activity == null) {
             throw ContractProblemException.notFound("活动不存在");
         }
-        return AdminActivityDetailBO.builder()
+        var detail = AdminActivityDetailBO.builder()
                 .deletedAt(activity.getDeletedAt()).deletedBy(activity.getDeletedBy())
                 .allowRegistrationAfterStart(activity.getAllowRegistrationAfterStart())
                 .contractVersion(activity.getContractVersion()).lifecycleStatus(activity.getLifecycleStatus()).formVersion(activity.getFormVersion())
@@ -107,10 +108,11 @@ public class ActivityAdminQueries {
                 .attachments(mediaQueries.listAttachments(TargetType.ACTIVITY, id))
                 .timeline(timelineService.listTimelinesByTarget(TargetType.ACTIVITY, id))
                 .build();
+        participation.detail(detail);
+        return detail;
     }
 
     public AdminActivityDetailBO getAdminActivityDraft(Long id) {
-        authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "ACTIVITY", "activity:read");
         return getAdminActivityDetail(id);
     }
 

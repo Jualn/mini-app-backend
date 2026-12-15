@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.publicevent.service.impl;
 
+import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.publicevent.bo.HomePublicMatterReminderRow;
 import cn.jualn.miniapp.module.publicevent.bo.HomePublicMatterRemindersBO;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
@@ -28,7 +29,7 @@ public class HomePublicMatterReminderServiceImpl implements HomePublicMatterRemi
     @Transactional(readOnly = true)
     public HomePublicMatterRemindersBO listForUser(long userId) {
         Instant evaluatedInstant = applicationClock.instant().truncatedTo(ChronoUnit.MICROS);
-        OffsetDateTime evaluatedAt = OffsetDateTime.ofInstant(evaluatedInstant, DISPLAY_ZONE);
+        OffsetDateTime evaluatedAt = OffsetDateTime.ofInstant(evaluatedInstant, TimeConfig.BUSINESS_ZONE);
         LocalDateTime databaseEvaluatedAt = evaluatedAt.toLocalDateTime();
 
         List<HomePublicMatterReminderRow> rows = examInfoMapper.selectHomePublicMatterReminders(
@@ -42,7 +43,7 @@ public class HomePublicMatterReminderServiceImpl implements HomePublicMatterRemi
                         row.getPublicMatterId(),
                         row.getName(),
                         row.getNodeName(),
-                        row.getReminderAt().atZone(DISPLAY_ZONE).toOffsetDateTime()))
+                        row.getReminderAt().atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime()))
                 .toList();
         return new HomePublicMatterRemindersBO(evaluatedAt, source, items);
     }

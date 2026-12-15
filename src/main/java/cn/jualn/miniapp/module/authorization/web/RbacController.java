@@ -32,15 +32,15 @@ public class RbacController {
             @RequestParam(required=false) String status,@RequestParam(required=false) String roleCode,
             @RequestParam(required=false) String namespace,@RequestParam(defaultValue="20") int pageSize,
             @RequestParam(required=false) String cursor,HttpServletRequest request) {
-        long actor=actor();long target=queries.resolveUser(actor,userId,"authorization:read");
-        query(request,Set.of("status","roleCode","namespace","pageSize","cursor"));
-        return ok(converter.assignments(queries.assignments(actor,target,new RbacQueryService.AssignmentQuery(status,roleCode,namespace,pageSize),cursor)));
+        return ok(converter.assignments(queries.assignments(actor(), userId, () -> {
+            query(request, Set.of("status", "roleCode", "namespace", "pageSize", "cursor"));
+            return new RbacQueryService.AssignmentQuery(status, roleCode, namespace, pageSize);
+        }, cursor)));
     }
 
     @GetMapping("/users/{userId}/role-assignments/{assignmentId}")
     public ResponseEntity<AssignmentDetail> assignment(@PathVariable String userId,@PathVariable String assignmentId) {
-        long actor=actor();long target=queries.resolveUser(actor,userId,"authorization:read");
-        return ok(converter.detail(queries.assignment(actor,target,assignmentId)));
+        return ok(converter.detail(queries.assignment(actor(), userId, assignmentId)));
     }
 
     @GetMapping("/me/capabilities")
@@ -57,13 +57,16 @@ public class RbacController {
             @RequestParam(required=false) String assignmentId,@RequestParam(required=false) String action,
             @RequestParam(required=false) String occurredAfter,@RequestParam(required=false) String occurredBefore,
             @RequestParam(defaultValue="20") int pageSize,@RequestParam(required=false) String cursor,HttpServletRequest request) {
-        long actor=actor();queries.root(actor,"audit-log:read");
-        query(request,Set.of("actorUserId","targetUserId","assignmentId","action","occurredAfter","occurredBefore","pageSize","cursor"));
-        try {RbacTime.range(occurredAfter,occurredBefore);}
-        catch(cn.jualn.miniapp.common.exception.ContractProblemException e) {throw RbacProblems.invalidQuery("date-time");}
-        var q=new RbacQueryService.AuditQuery(filterId(actorUserId),filterId(targetUserId),assignmentId,action,
-                boundary(occurredAfter,"occurredAfter"),boundary(occurredBefore,"occurredBefore"),pageSize);
-        return ok(converter.audit(queries.changes(actor,q,cursor)));
+        return ok(converter.audit(queries.changes(actor(), () -> {
+            query(request, Set.of("actorUserId", "targetUserId", "assignmentId", "action",
+                    "occurredAfter", "occurredBefore", "pageSize", "cursor"));
+            try { RbacTime.range(occurredAfter, occurredBefore); }
+            catch (cn.jualn.miniapp.common.exception.ContractProblemException e) {
+                throw RbacProblems.invalidQuery("date-time");
+            }
+            return new RbacQueryService.AuditQuery(filterId(actorUserId), filterId(targetUserId), assignmentId,
+                    action, boundary(occurredAfter, "occurredAfter"), boundary(occurredBefore, "occurredBefore"), pageSize);
+        }, cursor)));
     }
     private Long filterId(String value) {
         if(value==null) return null;

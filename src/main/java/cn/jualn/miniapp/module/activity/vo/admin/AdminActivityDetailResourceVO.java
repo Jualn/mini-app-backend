@@ -15,15 +15,20 @@ public record AdminActivityDetailResourceVO(
         OffsetDateTime updatedAt,
         OffsetDateTime publishedAt,
         String formVersion,
-        AdminAttachmentQueryVO.Projection attachmentDetails, OffsetDateTime deletedAt, String deletedBy) {
+        AdminAttachmentQueryVO.Projection attachmentDetails, OffsetDateTime deletedAt, String deletedBy,
+        String serviceItemId, java.util.List<java.util.Map<String,String>> sessionBindings) {
     public AdminActivityDetailResourceVO(String activityId, AdminActivityDraftResourceVO draft, String publishStatus,
             String lifecycleStatus, OffsetDateTime createdAt, OffsetDateTime updatedAt, OffsetDateTime publishedAt, String formVersion) {
-        this(activityId, draft, publishStatus, lifecycleStatus, createdAt, updatedAt, publishedAt, formVersion, null, null, null);
+        this(activityId, draft, publishStatus, lifecycleStatus, createdAt, updatedAt, publishedAt, formVersion, null, null, null, null, null);
+    }
+    public AdminActivityDetailResourceVO withParticipation(String item, java.util.List<java.util.Map<String,String>> bindings) {
+        return new AdminActivityDetailResourceVO(activityId,draft,publishStatus,lifecycleStatus,createdAt,updatedAt,publishedAt,
+                formVersion,attachmentDetails,deletedAt,deletedBy,item,bindings);
     }
     public AdminActivityDetailResourceVO withDeletion(OffsetDateTime at, String actor) {
-        return new AdminActivityDetailResourceVO(activityId, draft, publishStatus, lifecycleStatus, createdAt, updatedAt, publishedAt, formVersion, attachmentDetails, at, actor);
+        return new AdminActivityDetailResourceVO(activityId, draft, publishStatus, lifecycleStatus, createdAt, updatedAt, publishedAt, formVersion, attachmentDetails, at, actor, serviceItemId, sessionBindings);
     }
     public AdminActivityDetailResourceVO withAttachmentDetails(AdminAttachmentQueryVO.Projection details) {
-        return new AdminActivityDetailResourceVO(activityId, draft, publishStatus, lifecycleStatus, createdAt, updatedAt, publishedAt, formVersion, details, deletedAt, deletedBy);
+        return new AdminActivityDetailResourceVO(activityId, draft, publishStatus, lifecycleStatus, createdAt, updatedAt, publishedAt, formVersion, details, deletedAt, deletedBy, serviceItemId, sessionBindings);
     }
 }

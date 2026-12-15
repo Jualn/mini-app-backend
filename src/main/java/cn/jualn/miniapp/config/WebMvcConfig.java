@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.config;
 
+import cn.jualn.miniapp.module.admin.auth.service.AdminRequestAccess;
+
 import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.module.auth.service.MobileWebInvitations;
 import cn.jualn.miniapp.module.home.controller.HomeController;
@@ -151,23 +153,23 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         }
                         if (AdminQueryNoStoreFilter.resource(path)) {
                             res.setHeader("Cache-Control", "no-store");
-                            AdminQuery.read(() ->
-                                    RbacHttpAccess.authenticate(adminTokenService));
+                            AdminRequestAccess.authenticated(req, AdminQuery.read(() ->
+                                    RbacHttpAccess.authenticate(adminTokenService)));
                             return true;
                         }
                         if (PersonNoStoreFilter.resource(path)) {
                             res.setHeader("Cache-Control", "no-store");
-                            PersonHttpAccess.authenticate(adminTokenService);
+                            AdminRequestAccess.authenticated(req, PersonHttpAccess.authenticate(adminTokenService));
                             return true;
                         }
                         if (PointsHttpAccess.resource(path)) {
                             res.setHeader("Cache-Control", "no-store");
-                            PointsHttpAccess.authenticate(adminTokenService);
+                            AdminRequestAccess.authenticated(req, PointsHttpAccess.authenticate(adminTokenService));
                             return true;
                         }
                         if (RbacHttpAccess.resource(path)) {
                             res.setHeader("Cache-Control", "no-store");
-                            RbacHttpAccess.authenticate(adminTokenService);
+                            AdminRequestAccess.authenticated(req, RbacHttpAccess.authenticate(adminTokenService));
                             return true;
                         }
                         if (AdminQrLoginRoutes.mobile(path, req.getMethod())) {

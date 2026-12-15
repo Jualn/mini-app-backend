@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.learningtask.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.article.service.ArticleReferenceReadService;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Action;
@@ -52,7 +53,7 @@ public class LearningTaskConfigurationQueries {
     public Summary get(long id) {
         long actor = authorization.authorize(Action.READ, id, null);
         var task = tasks.get(id).task();
-        var now = LocalDateTime.ofInstant(clock.instant(), ZONE);
+        var now = LocalDateTime.ofInstant(clock.instant(), TimeConfig.BUSINESS_ZONE);
         String responsible = null;
         if (task.managementTarget() != null) responsible = "PLATFORM".equals(task.managementTarget().type()) ? "平台"
                 : scopes.configurationOrganizationName(actor, id, task.managementTarget().organizationId());
@@ -79,5 +80,5 @@ public class LearningTaskConfigurationQueries {
                 new Closure(closure.allowed(), closure.reason(), closure.recheckAt() == null ? null : wire(closure.recheckAt())));
     }
 
-    private String wire(LocalDateTime time) { return time.atZone(ZONE).toOffsetDateTime().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME); }
+    private String wire(LocalDateTime time) { return time.atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME); }
 }

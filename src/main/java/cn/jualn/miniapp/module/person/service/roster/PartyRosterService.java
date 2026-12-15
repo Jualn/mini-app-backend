@@ -189,7 +189,17 @@ public class PartyRosterService {
         match(match, row.getRevision());
         editable(row, c.evaluatedAt(), false);
         Object before = currentMapping(row) ? project(row, c.evaluatedAt()) : decode(facts.event(row.getLastEventId()).getAfterJson(),com.fasterxml.jackson.databind.JsonNode.class);
-        var parsed = excel.parse(workbook(row,c.evaluatedAt()), command, catalog);
+        var parsed = excel.parse(workbook(row,c.evaluatedAt()), command, catalog).stream().map(input -> {
+            var cohort = input.cohortNumber() == null || input.stageId() == null ? null
+                    : facts.cohortByNumber(row.getOrganizationId(), input.stageId(), input.cohortNumber());
+            if (cohort == null && input.cohortNumber() != null)
+                input.errors().add(new RowError("cohortNumber", "INVALID_CELL"));
+            if (input.stageEffectiveOn() != null && (input.stageEffectiveOn().getYear() < 1000
+                    || input.stageEffectiveOn().isAfter(PartyPersonnelCorrections.today(c))))
+                input.errors().add(new RowError("stageEffectiveOn", "INVALID_CELL"));
+            return new ParsedRow(input.rowNumber(), input.values(), input.stageId(), input.errors(),
+                    input.admissionYear(), input.cohortNumber(), cohort == null ? null : cohort.cohortId(), input.stageEffectiveOn());
+        }).toList();
         validateDuplicates(parsed);
         row.setMappingJson(encode(command));
         row.setPreview(encrypt("preview", parsed));
@@ -255,7 +265,8 @@ public class PartyRosterService {
             if(errors.isEmpty() && "BLOCKED".equals(resolved.view().outcome())) errors.add(new RowError("row","CONFLICT",null,
                 "PERSON_AUTHORIZED".equals(resolved.view().visibility())?resolved.reason():null,null));
             return new PreviewRow(r.rowNumber(),safe(r.values().realName(),100),r.values().studentNumber(),
-                    safe(r.values().majorClass(),200),r.stageId(),errors,resolved.view(), workbookMatch(actor, row.getOrganizationId(), r, resolved, c));
+                    safe(r.values().majorClass(),200),r.stageId(),errors,resolved.view(), workbookMatch(actor, row.getOrganizationId(), r, resolved, c),
+                    r.admissionYear(), r.cohortNumber(), r.cohortId(), r.stageEffectiveOn());
         }).toList();
         return resource(new PreviewPage(values,page,size,pageOfInputs.totalItems(),instant(c.evaluatedAt()),id,Long.toString(row.getRevision()),mapping.sheetIndex(),mapping.headerRow(),row.getPlanId(),instant(row.getPlanExpiresAt()),review),row.getRevision(),200,null);
     }
@@ -306,11 +317,8 @@ public class PartyRosterService {
     }
     private record ClassifiedRow(Resolution view,String reason) {}
 
-    private QualificationBO.PersonnelMatch personnelMatch(ParsedRow input, Resolution resolution, PersonReadContext context) {
-        return personnelMatch(input, resolution, null, context);
-    }
-
-    QualificationBO.PersonnelMatch personnelMatch(ParsedRow input, Resolution resolution, String selected, PersonReadContext context) {
+    QualificationBO.PersonnelMatch personnelMatch(ParsedRow input, Resolution resolution, String selected,
+                                                   PersonReadContext context, String organization) {
         if ("BLOCKED".equals(resolution.outcome()))
             return new QualificationBO.PersonnelMatch("UNRESOLVED", null, input.errors().isEmpty() ? "UNRESOLVED" : "INVALID_ROW");
         var person = registrationPerson(input.values().studentNumber(), selected);
@@ -328,14 +336,27 @@ public class PartyRosterService {
         var majorClass = registration == null ? null : registration.getMajorClass();
         current.put("majorClass", majorClass);
         if ("ACTIVE".equals(identity.status())) current.put("stageId", identity.stageId());
-        boolean differs = input.stageId() != null && !java.util.Objects.equals(input.stageId(), current.get("stageId"))
+        var year = facts.admissionYear(person);
+        if (year != null) current.put("admissionYear", year);
+        if (current.containsKey("stageId")) {
+            facts.experiences(person).stream().filter(x -> x.endedBefore() == null && x.stageId().equals(identity.stageId()))
+                    .findFirst().ifPresent(x -> {
+                        if (x.effectiveOn() != null) current.put("stageEffectiveOn", x.effectiveOn());
+                        if (x.cohortId() != null && organization.equals(facts.cohort(x.cohortId()).organizationId()))
+                            current.put("cohortId", x.cohortId());
+                    });
+        }
+        boolean differs = input.admissionYear() != null && !input.admissionYear().equals(year)
+                || input.cohortId() != null && !input.cohortId().equals(current.get("cohortId"))
+                || input.stageEffectiveOn() != null && !input.stageEffectiveOn().equals(current.get("stageEffectiveOn"))
+                || input.stageId() != null && !java.util.Objects.equals(input.stageId(), current.get("stageId"))
                 || input.values().majorClass() != null && !input.values().majorClass().equals(majorClass);
         return new QualificationBO.PersonnelMatch(differs ? "DIFFERS" : outcome, current, null);
     }
     private QualificationBO.PersonnelMatch workbookMatch(long actor, String organization, ParsedRow input,
                                                          ClassifiedRow classification, PersonReadContext context) {
         var view = classification.view();
-        var match = personnelMatch(input, view, context);
+        var match = personnelMatch(input, view, null, context, organization);
         if (!input.errors().isEmpty()) return match;
         if ("BLOCKED".equals(view.outcome())
                 && !Set.of("NAME_MISMATCH", "POTENTIAL_DUPLICATE").contains(
@@ -499,7 +520,7 @@ public class PartyRosterService {
         var changes = workbookCorrections(actor, organization, parsed, command, context);
         var selection = selectWorkbook(actor, batch, parsed, command.parsedPlanId(), command.skipRows(), command.review(), context, changes);
         var requiredKeeps = selection.selected().stream().filter(input -> !changes.containsKey(input.rowNumber())).filter(input ->
-                "DIFFERS".equals(personnelMatch(input, resolution(actor, batch, input, at), context).outcome()))
+                "DIFFERS".equals(personnelMatch(input, resolution(actor, batch, input, at), null, context, batch.getOrganizationId()).outcome()))
                 .map(ParsedRow::rowNumber).collect(java.util.stream.Collectors.toSet());
         var keep = command.keepCurrentRows() == null ? List.<Integer>of() : command.keepCurrentRows();
         if (keep.size() != requiredKeeps.size() || !requiredKeeps.equals(new java.util.HashSet<>(keep)))
@@ -659,7 +680,7 @@ public class PartyRosterService {
             } else if ("RETAIN".equals(action)) expected.add(member.personId());
             effects.add(new QualificationBO.ImportEffect(++sequence, row.getOrganizationId(),
                     List.of(reverseAction(action)),
-                    "ALREADY_MEMBER", action, null, new QualificationBO.ImportSource(member.realName(), null, null, null),
+                    "ALREADY_MEMBER", action, null, new QualificationBO.ImportSource(member.realName(), null, null, null, null, null, null),
                     member.membershipId(), decision == null ? null : decision.basis()));
         }
         if (complete) requireExactReviewedSet(row.getOrganizationId(), expected, retained, c.evaluatedAt());
@@ -731,6 +752,9 @@ public class PartyRosterService {
         if (managed.everBound(person, actor)) throw problem(HttpStatus.FORBIDDEN, "person-self-governance-forbidden");
         people.initializeRosterPerson(actor, person, organization, input.stageId(), source, sourceVersion, actor,
                 childKey, created, context);
+        if (created) corrections.supplement(actor, organization, person, input.admissionYear(),
+                input.admissionYear() != null, input.cohortId(), input.cohortId() != null,
+                input.stageEffectiveOn(), context, null);
         return person;
     }
 
@@ -740,7 +764,7 @@ public class PartyRosterService {
         var number = row.values().studentNumber();
         var source = new QualificationBO.ImportSource(safe(row.values().realName(), 100),
                 number == null ? null : number.length() <= 2 ? "****" : mask(number),
-                safe(row.values().majorClass(), 200), row.stageId());
+                safe(row.values().majorClass(), 200), row.stageId(), row.admissionYear(), row.cohortId(), row.stageEffectiveOn());
         if (correction != null) return new QualificationBO.ImportEffect(row.rowNumber(), batch.getOrganizationId(),
                 List.of("REUSE", "CORRECT"), "DIFFERS", "APPLY", null, source, null, null,
                 List.copyOf(correction.fields().keySet()));
@@ -750,7 +774,7 @@ public class PartyRosterService {
         }
         boolean created = identifiers.rosterPerson(row.values().studentNumber()) == null;
         boolean added = "ADD".equals(view.membershipAction());
-        var outcome = personnelMatch(row, view, context).outcome();
+        var outcome = personnelMatch(row, view, null, context, batch.getOrganizationId()).outcome();
         var actions = skip ? List.of("SKIP") : List.of(created ? "CREATE" : "REUSE", added ? "JOIN" : "UNCHANGED");
         return new QualificationBO.ImportEffect(row.rowNumber(), batch.getOrganizationId(), actions,
                 outcome, skip ? "SKIP" : "APPLY", null, source);

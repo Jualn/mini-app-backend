@@ -10,6 +10,8 @@ import lombok.Data;
 @Data
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class AdminActivityDraftResourceVO {
+    private com.fasterxml.jackson.databind.JsonNode management;
+    private com.fasterxml.jackson.databind.JsonNode participationPlan;
     private Boolean allowRegistrationAfterStart;
 
     private String title;

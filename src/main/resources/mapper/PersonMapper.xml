@@ -334,6 +334,17 @@
 </select>
 <sql id="partyMemberFilter">
  <include refid="registeredMembersFrom"/>
+ <if test="year != null">AND profile.admission_year=#{year}</if>
+ <if test="stage != null or cohort != null">
+ AND h.identity_verification='VERIFIED' AND h.identity_status='ACTIVE'
+ AND h.identity_valid_from &lt;= #{now} AND (h.identity_valid_until IS NULL OR h.identity_valid_until &gt; #{now})
+ <if test="stage != null">AND h.stage_id=#{stage}</if>
+ <if test="cohort != null">
+ AND EXISTS (SELECT 1 FROM person_stage_experience x JOIN party_cohort c ON c.id=x.cohort_id
+ WHERE x.person_id=m.person_id AND x.current_slot=1 AND x.stage_id=h.stage_id
+ AND c.organization_id=m.organization_id AND c.id=#{cohort})
+ </if>
+ </if>
  <if test="personId!=null">AND m.person_id=#{personId}</if>
  <if test="q!=null">AND (LOCATE(#{q},profile.real_name)&gt;0
   <if test="matchedPerson!=null">OR m.person_id=#{matchedPerson}</if>)</if>
@@ -364,4 +375,57 @@
  <include refid="partyMemberFilter"/>
  ORDER BY profile.real_name,m.person_id LIMIT #{limit} OFFSET #{offset}
 </select>
+<sql id="cohortColumns">
+ id AS cohort_id, organization_id, stage_id, cohort_number AS number, starts_on
+</sql>
+<sql id="cohortFilter">
+ FROM party_cohort WHERE organization_id=#{organization}
+ <if test="stage != null">AND stage_id=#{stage}</if>
+</sql>
+<select id="cohorts" resultType="cn.jualn.miniapp.module.person.mapper.PersonMapper$Cohort">
+ SELECT <include refid="cohortColumns"/> <include refid="cohortFilter"/>
+ ORDER BY stage_id, cohort_number LIMIT #{limit} OFFSET #{offset}
+</select>
+<select id="cohortCount" resultType="long">
+ SELECT COUNT(*) <include refid="cohortFilter"/>
+</select>
+<select id="cohortReceipt" resultType="cn.jualn.miniapp.module.person.mapper.PersonMapper$Cohort">
+ SELECT <include refid="cohortColumns"/> FROM party_cohort
+ WHERE organization_id=#{organization} AND created_by=#{actor} AND key_digest=#{digest}
+</select>
+<insert id="insertCohort">
+ INSERT INTO party_cohort(id,organization_id,stage_id,cohort_number,starts_on,created_by,key_digest,created_at)
+ VALUES (#{row.cohortId},#{row.organizationId},#{row.stageId},#{row.number},#{row.startsOn},#{actor},#{digest},#{at})
+</insert>
+<select id="experiences" resultType="cn.jualn.miniapp.module.person.mapper.PersonMapper$Experience">
+ SELECT id,person_id,stage_id,cohort_id,effective_on,ended_before FROM person_stage_experience
+ WHERE person_id=#{person} ORDER BY current_slot DESC,ended_before DESC,id
+</select>
+<select id="cohort" resultType="cn.jualn.miniapp.module.person.mapper.PersonMapper$Cohort">
+ SELECT <include refid="cohortColumns"/> FROM party_cohort WHERE id=#{id}
+</select>
+<select id="cohortByNumber" resultType="cn.jualn.miniapp.module.person.mapper.PersonMapper$Cohort">
+ SELECT <include refid="cohortColumns"/> FROM party_cohort
+ WHERE organization_id=#{org} AND stage_id=#{stage} AND cohort_number=#{number}
+</select>
+<insert id="openExperience">
+ INSERT INTO person_stage_experience(id,person_id,stage_id,cohort_id,effective_on,current_slot)
+ VALUES(#{id},#{personId},#{stageId},#{cohortId},#{effectiveOn},1)
+</insert>
+<update id="closeExperience">
+ UPDATE person_stage_experience SET current_slot=NULL,ended_before=#{end} WHERE id=#{id} AND current_slot=1
+</update>
+<update id="editExperience">
+ UPDATE person_stage_experience SET effective_on=#{effectiveOn},cohort_id=#{cohortId} WHERE id=#{id} AND current_slot=1
+</update>
+<select id="admissionYear" resultType="java.lang.Integer">
+ SELECT admission_year FROM person_profile WHERE id=#{person}
+</select>
+<update id="setAdmissionYear">
+ UPDATE person_profile SET admission_year=#{year} WHERE id=#{person}
+</update>
+<insert id="trainingChange">
+ INSERT INTO person_training_change(id,person_id,actor,changed_at,before_json,after_json)
+ VALUES(#{id},#{person},#{actor},#{at},#{before},#{after})
+</insert>
 </mapper>

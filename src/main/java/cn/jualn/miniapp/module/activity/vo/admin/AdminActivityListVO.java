@@ -9,6 +9,7 @@ import java.time.OffsetDateTime;
 @Data
 @Builder
 public class AdminActivityListVO {
+    private com.fasterxml.jackson.databind.JsonNode owner;
 
     private OffsetDateTime deletedAt;
     private cn.jualn.miniapp.module.activity.vo.ActivitySummaryVO.Availability stage;

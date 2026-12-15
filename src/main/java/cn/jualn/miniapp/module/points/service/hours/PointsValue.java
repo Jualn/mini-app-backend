@@ -25,6 +25,7 @@ record PointsValue(BigInteger numerator, BigInteger denominator) implements Comp
     }
 
     static PointsValue service(JsonNode rule, Integer minutes) {
+        if ("FIXED_PER_COMPLETION".equals(rule.path("kind").asText())) return decimal(rule.path("points").asText());
         if ("AGGREGATE_MINUTES".equals(rule.path("kind").asText()))
             return fraction(minutes, rule.path("minutesPerPoint").asInt());
         if (minutes == null || minutes <= rule.path("thresholdMinutes").asInt())

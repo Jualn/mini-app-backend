@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.points;
 
+import cn.jualn.miniapp.module.admin.auth.service.AdminRequestAccess;
+
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
 import cn.dev33.satoken.exception.NotLoginException;
@@ -8,11 +10,12 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 public final class PointsHttpAccess {
     private PointsHttpAccess() {}
     public static boolean resource(String path) {
-        return path.startsWith("/v1/admin/points/") || path.equals("/v1/admin/service-items")
+        return path.equals("/v1/admin/participation/options") || path.startsWith("/v1/admin/points/") || path.equals("/v1/admin/service-items")
                 || path.startsWith("/v1/admin/service-items/") || path.startsWith("/v1/admin/service-sessions/");
     }
     public static long authenticate(AdminTokenService tokens) {
-        return authenticate(tokens::requireAuthenticatedSession);
+        Long actor = AdminRequestAccess.actor();
+        return actor != null ? actor : authenticate(tokens::requireAuthenticatedSession);
     }
     /** Caller already holds current User/RBAC owner locks and checks current account eligibility. */
     public static long authenticateLocked(AdminTokenService tokens) {

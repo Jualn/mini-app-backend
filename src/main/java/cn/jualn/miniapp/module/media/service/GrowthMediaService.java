@@ -78,7 +78,7 @@ public class GrowthMediaService {
             throw unavailable();
         }
         new TransactionTemplate(transactions).executeWithoutResult(tx -> authorize.run());
-        return new Upload(rows.get(0).getUploadId(), PlatformTime.toApi(Instant.ofEpochSecond(credential.getExpiredTime())), offset(rows.get(0).getExpiresAt()),
+        return new Upload(rows.get(0).getUploadId(), Instant.ofEpochSecond(credential.getExpiredTime()).atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime(), offset(rows.get(0).getExpiresAt()),
                 new Credentials(credential.getBucket(), credential.getRegion(), credential.getObjectKeys(), credential.getTmpSecretId(), credential.getTmpSecretKey(), credential.getSessionToken(), credential.getExpiredTime(), null));
     }
 

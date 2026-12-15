@@ -18,6 +18,7 @@ import java.util.Objects;
 @Component
 @RequiredArgsConstructor
 public class ActivityReminderSubjectStatus implements ReminderSubjectStatus {
+    private final cn.jualn.miniapp.module.points.service.hours.ActivityParticipation participation;
     private final ActivityMapper activityMapper;
     private final TimelineService timelineService;
     private final ActivityEnrollmentMapper enrollmentMapper;
@@ -51,6 +52,7 @@ public class ActivityReminderSubjectStatus implements ReminderSubjectStatus {
     }
 
     public boolean isRecipient(long activityId, long userId, NotifyType type, String scope) {
+        if (!participation.visible(activityId,userId)) return false;
         boolean subscriber = enrollmentMapper.isNotifyEnabledSubscriber(activityId, userId);
         if ("SUBSCRIBERS_NOT_REGISTERED".equals(scope))
             return subscriber && !enrollmentMapper.isSubmittedRegistrant(activityId, userId);

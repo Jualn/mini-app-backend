@@ -4,6 +4,9 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
 import cn.jualn.miniapp.module.authorization.service.UnifiedDutyReader;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
+import cn.jualn.miniapp.module.authorization.model.RbacModels.Decision;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.person.service.facts.PersonReadContext;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
@@ -130,9 +133,12 @@ public class PointsAcceptancePolicy {
     }
 
     public Plan applications(long actor, String person, String organization, Query query, PersonReadContext context) {
-        var sources = readSources(actor, context.evaluatedAt());
+        var scope = new ApplicationScope(actor, context, false);
+        // Only a list plan and its row projections share this transaction's read facts.
+        TransactionSynchronizationManager.registerSynchronization(scope);
+        var sources = readSources(scope);
         var targets = sources.stream().map(SourceTarget::target).toList();
-        var corrections = historicalSources(actor, context.evaluatedAt());
+        var corrections = historicalSources(scope);
         if (targets.isEmpty() && corrections.isEmpty()) throw missing();
         var plan = new Plan(context, sources, List.of(), person, organization);
         plan.correctionSources = List.copyOf(corrections);
@@ -248,33 +254,69 @@ public class PointsAcceptancePolicy {
     }
 
     public void application(long actor, Application app, Action action, PersonReadContext context, boolean last) {
-        var at = last ? context.finalEvaluatedAt() : context.evaluatedAt();
         if (app.acceptingOrganizationId() == null || app.membershipId() == null)
             throw unavailable(Dependency.PERSON_RESOLVER);
+        var scope = last || action != Action.READ
+                ? new ApplicationScope(actor, context, last) : readScope(actor, context);
         if (action == Action.REVERSE || action == Action.CORRECT) {
-            if (app.status() != Status.APPROVED || !correctionAllowed(actor, app, action, at)) throw missing();
+            if (app.status() != Status.APPROVED || !correctionAllowed(scope, app, action)) throw missing();
             return;
         }
         if (action == Action.REVIEW || action == Action.MATERIAL_READ) {
-            if (!organizationAllowed(actor, "POINTS_REVIEW", app.acceptingOrganizationId(), at)) throw missing();
+            if (!scope.reviews(app.acceptingOrganizationId())) throw missing();
             if (action == Action.REVIEW && app.status() == Status.PENDING && !validBasis(app, context, last))
                 throw conflict("acceptance-unavailable");
             return;
         }
-        if (matches(readSources(actor, at), app) || app.status() == Status.APPROVED && matches(historicalSources(actor, at), app)) return;
+        if (matches(readSources(scope), app) || app.status() == Status.APPROVED && matches(historicalSources(scope), app)) return;
         throw missing();
     }
 
-    private List<SourceTarget> readSources(long actor, LocalDateTime at) {
-        var result = new ArrayList<>(sources(actor, "POINTS_REVIEW", at));
-        result.addAll(sources(actor, "POINTS_APPLICATION_READ", at));
+    private final class ApplicationScope implements TransactionSynchronization {
+        private final long actor;
+        private final PersonReadContext context;
+        private final LocalDateTime at;
+        private final Decision decision;
+        private final java.util.Map<String, List<SourceTarget>> byDuty = new java.util.HashMap<>();
+
+        ApplicationScope(long actor, PersonReadContext context, boolean last) {
+            this.actor = actor;
+            this.context = context;
+            this.at = last ? context.finalEvaluatedAt() : context.evaluatedAt();
+            this.decision = authorization.current(actor, at);
+        }
+
+        List<SourceTarget> sources(String duty) {
+            return byDuty.computeIfAbsent(duty, code ->
+                    PointsAcceptancePolicy.this.sources(actor, code, at, decision));
+        }
+
+        boolean reviews(String organization) {
+            return sources("POINTS_REVIEW").stream().map(SourceTarget::target)
+                    .anyMatch(t -> "PLATFORM".equals(t.type())
+                            || "ORGANIZATION".equals(t.type()) && organization.equals(t.organizationId()));
+        }
+    }
+
+    private ApplicationScope readScope(long actor, PersonReadContext context) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            for (var sync : TransactionSynchronizationManager.getSynchronizations())
+                if (sync instanceof ApplicationScope scope && scope.context == context && scope.actor == actor)
+                    return scope;
+        }
+        return new ApplicationScope(actor, context, false);
+    }
+
+    private List<SourceTarget> readSources(ApplicationScope scope) {
+        var result = new ArrayList<>(scope.sources("POINTS_REVIEW"));
+        result.addAll(scope.sources("POINTS_APPLICATION_READ"));
         return result;
     }
 
-    private List<SourceTarget> historicalSources(long actor, LocalDateTime at) {
+    private List<SourceTarget> historicalSources(ApplicationScope scope) {
         var result = new ArrayList<SourceTarget>();
         for (var code : List.of("POINTS_CORRECTION", "POINTS_GRANT_CORRECT", "POINTS_GRANT_REVOKE", "POINTS_LEDGER_READ"))
-            result.addAll(sources(actor, code, at));
+            result.addAll(scope.sources(code));
         return result;
     }
 
@@ -284,19 +326,19 @@ public class PointsAcceptancePolicy {
                 || "ORGANIZATION".equals(t.type()) && app.acceptingOrganizationId().equals(t.organizationId()));
     }
 
-    private boolean correctionAllowed(long actor, Application app, Action action, LocalDateTime at) {
-        var decision = authorization.current(actor, at);
+    private boolean correctionAllowed(ApplicationScope scope, Application app, Action action) {
+        var decision = scope.decision;
         if (!List.of("points:read", "points:adjust", "points:adjust-approve").stream().allMatch(code -> decision.allows(code, "POINTS"))) return false;
-        return matches(sources(actor, "POINTS_CORRECTION", at), app)
-                || matches(sources(actor, action == Action.CORRECT ? "POINTS_GRANT_CORRECT" : "POINTS_GRANT_REVOKE", at), app);
+        return matches(scope.sources("POINTS_CORRECTION"), app)
+                || matches(scope.sources(action == Action.CORRECT ? "POINTS_GRANT_CORRECT" : "POINTS_GRANT_REVOKE"), app);
     }
 
     public Management management(long actor, Application app, PersonReadContext context) {
         var operations = new ArrayList<String>();
         operations.add("READ_LEDGER");
-        var at = context.evaluatedAt();
-        boolean reviewer = authorization.current(actor, at).allows("points:review", "POINTS")
-                && organizationAllowed(actor, "POINTS_REVIEW", app.acceptingOrganizationId(), at);
+        var scope = readScope(actor, context);
+        boolean reviewer = scope.decision.allows("points:review", "POINTS")
+                && scope.reviews(app.acceptingOrganizationId());
         if (reviewer) operations.add("READ_MATERIALS");
         String reason = null;
         boolean own = actor == app.applicantUserId() || persons.historicallyBound(app.personId(), actor);
@@ -311,8 +353,8 @@ public class PointsAcceptancePolicy {
             }
         }
         if (!own && app.status() == Status.APPROVED && app.accounting() != null && "EFFECTIVE".equals(app.accounting().status())) {
-            if (correctionAllowed(actor, app, Action.CORRECT, at)) operations.add("CORRECT");
-            if (correctionAllowed(actor, app, Action.REVERSE, at)) operations.add("REVERSE");
+            if (correctionAllowed(scope, app, Action.CORRECT)) operations.add("CORRECT");
+            if (correctionAllowed(scope, app, Action.REVERSE)) operations.add("REVERSE");
         }
         return new Management(operations, reason);
     }
@@ -347,7 +389,11 @@ public class PointsAcceptancePolicy {
     }
 
     public List<SourceTarget> sources(long actor, String duty, LocalDateTime at) {
-        String owner = duties.managementOwner(authorization.current(actor, at), duty);
+        return sources(actor, duty, at, authorization.current(actor, at));
+    }
+
+    private List<SourceTarget> sources(long actor, String duty, LocalDateTime at, Decision decision) {
+        String owner = duties.managementOwner(decision, duty);
         if (owner != null)
             return List.of(new SourceTarget(null, owner, new UnifiedModels.Target("PLATFORM", null, null)));
         return duties.effective(actor, duty, at).stream().map(s -> new SourceTarget(s.id(), s.assignmentId(), duties.decode(s.selection(), UnifiedModels.Selection.class).target())).toList();

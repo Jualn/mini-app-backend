@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.authorization.web;
 
+import cn.jualn.miniapp.module.admin.auth.service.AdminRequestAccess;
+
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.support.RbacProblems;
@@ -20,7 +22,8 @@ public final class RbacHttpAccess {
 
     public static long authenticate(AdminTokenService tokens) {
         try {
-            return tokens.requireAuthenticatedSession();
+            Long actor = AdminRequestAccess.actor();
+            return actor != null ? actor : tokens.requireAuthenticatedSession();
         } catch (NotLoginException e) {
             throw RbacProblems.problem(HttpStatus.UNAUTHORIZED, "admin-authentication-required");
         } catch (ContractProblemException e) {

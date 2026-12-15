@@ -20,6 +20,8 @@ import lombok.Data;
  */
 @Data
 public class AdminActivitySaveRequest {
+    private com.fasterxml.jackson.databind.JsonNode management;
+    private com.fasterxml.jackson.databind.JsonNode participationPlan;
     private Boolean allowRegistrationAfterStart;
 
     @NotBlank

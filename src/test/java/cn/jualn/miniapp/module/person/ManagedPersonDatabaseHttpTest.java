@@ -1,8 +1,5 @@
 package cn.jualn.miniapp.module.person;
 
-import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
-import cn.jualn.miniapp.module.authorization.mapper.UnifiedMapper;
-
 import cn.jualn.miniapp.module.person.service.facts.PersonFoundationService;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
@@ -11,7 +8,6 @@ import cn.jualn.miniapp.module.person.service.profile.ManagedPersonIdentifierSer
 import cn.jualn.miniapp.module.person.service.profile.ManagedPersonAccess;
 import cn.jualn.miniapp.module.person.service.profile.PersonIdentifierNamespaces;
 import cn.jualn.miniapp.module.person.service.binding.ManagedPersonBindingService;
-import cn.jualn.miniapp.module.person.service.binding.PersonBindingTransitions;
 import cn.jualn.miniapp.module.person.service.roster.PartyRosterService;
 import cn.jualn.miniapp.module.person.service.qualification.MentorManagementService;
 import cn.jualn.miniapp.module.person.service.support.ManagedPersonJournal;
@@ -702,7 +698,7 @@ class ManagedPersonDatabaseHttpTest {
         });
         var transaction=new org.springframework.transaction.support.TransactionTemplate(context.getBean(org.springframework.transaction.PlatformTransactionManager.class));
         transaction.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_REPEATABLE_READ);
-        var service=new cn.jualn.miniapp.module.learningtask.service.impl.LearningTaskServiceImpl(tasks,assignments,submissions,previews,ledger,providers,json,java.time.Clock.systemUTC(),context.getBean(org.springframework.transaction.PlatformTransactionManager.class));
+        var service=new cn.jualn.miniapp.module.learningtask.service.impl.LearningTaskServiceImpl(, , tasks, assignments, submissions, previews, ledger, providers, json, java.time.Clock.systemUTC(), context.getBean(org.springframework.transaction.PlatformTransactionManager.class));
         org.springframework.test.util.ReflectionTestUtils.setField(service,"managementAudit",context.getBean(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
         var p=create("learning person");var unbound=create("unbound preview person");long a=user(),b=user();
         var original=bindings.createUserPersonBinding(1,bind(p,a),key());

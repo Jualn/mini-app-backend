@@ -12,7 +12,8 @@
 
 | 实际决策、风险或冲突涉及 | 对应来源（按需读取章节） |
 |---|---|
-| 模块、分层、对象流转、Service、MyBatis 写法 | [项目架构](docs/architecture.md) |
+| 新增或移动类、分包、对象命名、跨模块调用 | [模块内分包](docs/architecture.md#模块内分包)、[模块与数据所有权](docs/architecture.md#2-模块与数据所有权)、[层与对象](docs/architecture.md#3-层与对象) |
+| Service、MyBatis 写法 | [项目架构](docs/architecture.md) |
 | 状态、权限、持久化、失败、异步保证、验证 | [Backend Engineering](standards/backend-engineering.md) |
 | Java 类型、空值、异常、集合、资源、线程 | [Java Engineering](standards/java-engineering.md) |
 | Spring 容器、代理、事务、MVC、配置、生命周期、测试 | [Spring Boot Engineering](standards/spring-boot-engineering.md) |

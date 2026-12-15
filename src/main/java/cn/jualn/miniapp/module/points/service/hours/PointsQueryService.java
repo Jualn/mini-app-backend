@@ -68,7 +68,7 @@ public class PointsQueryService {
     public Map<String,Object> myEntries(long user, String planId, LocalDate from, LocalDate through,
                                        String project, int limit, String cursor) {
         checkRange(from, through);
-        if (project != null && !PROJECTS.contains(project)) throw invalid("project");
+        if (project != null && !PROJECTS.contains(project) && !project.matches("CUSTOM_[A-Z0-9_]{1,48}")) throw invalid("project");
         String person = authorization.self(user);
         var plan = ownPlan(person, planId);
         var policies = new Policies(plan, from, through);
@@ -181,7 +181,26 @@ public class PointsQueryService {
                         && row.through().equals(f.through())).toList();
     }
 
-    Map<String,Score> reportScores(Plan plan, Set<String> people, String organization, LocalDate from, LocalDate through) {
+    Map<String,Object> appealEntry(String planId, String person, String entryId) {
+        var plan = planService.requirePlan(planId, false);
+        var service = entries.service(planId, Set.of(person), plan.organization(), entryId, null, null);
+        if (!service.isEmpty()) {
+            var row = service.get(0);
+            return view(plan, resolve(new Policies(plan,row.from(),row.through()),service,row.from(),row.through()).get(0));
+        }
+        var tasks = learning.facts(planId,Set.of(person),plan.organization(),entryId,null,null,null);
+        if (!tasks.isEmpty()) {
+            var row = tasks.get(0);
+            return view(plan, learningResult(new Policies(plan,row.scopeFrom(),row.scopeThrough()),row,row.scopeFrom(),row.scopeThrough()));
+        }
+        var awards = competitions.entries(planId,Set.of(person),plan.organization(),entryId,null,null);
+        if (awards.isEmpty()) throw missing();
+        var row = awards.get(0);
+        return view(plan, competitionResult(new Policies(plan,row.occurredOn(),row.occurredOn()),row));
+    }
+
+    Map<String,Score> reportScores(Plan plan, Set<String> people, String organization, LocalDate from, LocalDate through,
+                                   JsonNode criteria) {
         var policies = new Policies(plan, from, through);
         var grouped = entries.service(plan.id(), people, organization, null, from, through).stream()
                 .collect(Collectors.groupingBy(Fact::personId));
@@ -193,7 +212,10 @@ public class PointsQueryService {
         for (String person : people) {
             var rows = new ArrayList<>(resolve(policies, grouped.getOrDefault(person, List.of()), from, through));
             learned.getOrDefault(person, List.of()).forEach(entry -> rows.add(learningResult(policies, entry, from, through)));
-            competition.getOrDefault(person, List.of()).forEach(entry -> rows.add(competitionResult(policies, entry)));
+            competition.getOrDefault(person, List.of()).forEach(entry -> rows.addAll(competitionPeriod(policies, entry, from, through)));
+            rows.removeIf(row -> !PointsReports.includes(criteria,"projects",row.fact().project())
+                    || "MEMBERS_DURING_PERIOD".equals(criteria.path("rosterBasis").asText())
+                    && !member(row.fact(),plan.organization()));
             result.put(person, score(policies, rows));
         }
         return result;
@@ -248,9 +270,53 @@ public class PointsQueryService {
         for (var entry : learning.facts(policies.plan.id(), people, origin, null, null, from, through))
             rows.add(learningResult(policies, entry, from, through));
         for (var entry : competitions.entries(policies.plan.id(), people, origin, null, from, through))
-            rows.add(competitionResult(policies, entry));
+            rows.addAll(competitionPeriod(policies, entry, from, through));
         rows.sort(java.util.Comparator.comparing((Result r) -> r.fact().from()).reversed().thenComparing(r -> r.fact().id()));
         return rows;
+    }
+
+    private List<Result> competitionPeriod(Policies policies, CompetitionMapper.Entry entry, LocalDate from, LocalDate through) {
+        var result = competitionResult(policies, entry);
+        if (!"UPGRADE_DELTA".equals(policies.policy(entry.revisionId()).path("settings").path("awardPeriod").asText())
+                || result.points() == null)
+            return entry.occurredOn().isBefore(from) ? List.of() : List.of(result);
+        var rule = result.rule();
+        var events = new java.util.TreeMap<LocalDate,java.math.BigDecimal>();
+        var participation = new java.math.BigDecimal(rule.path("participationPoints").asText());
+        events.put(entry.occurredOn(), participation);
+        for (var raw : competitions.history(entry.recordId())) {
+            JsonNode change;
+            try { change = json.readTree(raw); }
+            catch (JsonProcessingException e) { throw new IllegalStateException("Unreadable award history", e); }
+            if (!change.has("claimId")) {
+                events.clear();
+                events.put(entry.occurredOn(), participation);
+            }
+            if ("PARTICIPATION".equals(change.path("award").asText())) continue;
+            var day = LocalDate.parse(change.path("awardedOn").asText());
+            var points = new java.math.BigDecimal(rule.path(awardField(rule, change.path("award").asText())).asText());
+            events.merge(day, points, java.math.BigDecimal::max);
+        }
+        var best = java.math.BigDecimal.ZERO;
+        var contribution = java.math.BigDecimal.ZERO;
+        LocalDate first = null, last = null;
+        for (var event : events.entrySet()) {
+            if (event.getKey().isAfter(through)) break;
+            var increment = event.getValue().subtract(best);
+            if (!event.getKey().isBefore(from) && (increment.signum() > 0 || event.getKey().equals(entry.occurredOn()))) {
+                if (first == null) first = event.getKey();
+                last = event.getKey();
+                contribution = contribution.add(increment.max(java.math.BigDecimal.ZERO));
+            }
+            best = best.max(event.getValue());
+        }
+        if (first == null) return List.of();
+        var f = result.fact();
+        var fact = new Fact(f.id(), f.revisionId(), f.personId(), f.organizationId(), f.project(), null, null, null,
+                f.title(), first, last, f.state(), null, f.version(), f.recognizedAt(), f.changedAt(), f.changeReason(),
+                null, null, null, null, null);
+        return List.of(new Result(fact, rule, result.state(), result.reason(), result.text(),
+                PointsValue.decimal(contribution.setScale(2).toPlainString()), result.source()));
     }
 
     private Result competitionResult(Policies policies, CompetitionMapper.Entry entry) {
@@ -270,15 +336,20 @@ public class PointsQueryService {
         var rule = policies.project(entry.revisionId(), "COMPETITION");
         if ("REVOKED".equals(fact.state()))
             return new Result(fact, rule, "REVOKED", "INVALIDATED", "竞赛认定已撤销", null, source);
-        String field = switch (record.path("award").asText()) {
+        String field = awardField(rule, record.path("award").asText());
+        return eligible(policies,new Result(fact, rule, "COUNTED", "COUNTED", "竞赛认定已确认",
+                PointsValue.decimal(rule.path(field).asText()), source));
+    }
+
+    private static String awardField(JsonNode rule, String award) {
+        return switch (award) {
             case "PARTICIPATION" -> "participationPoints";
+            case "COLLEGE" -> rule.has("collegeAwardPoints") ? "collegeAwardPoints" : "schoolAwardPoints";
             case "SCHOOL" -> "schoolAwardPoints";
             case "PROVINCIAL" -> "provincialAwardPoints";
             case "NATIONAL_OR_ABOVE" -> "nationalAwardPoints";
             default -> throw new IllegalStateException("Invalid competition award");
         };
-        return new Result(fact, rule, "COUNTED", "COUNTED", "竞赛认定已确认",
-                PointsValue.decimal(rule.path(field).asText()), source);
     }
 
     Map<String,Object> learningEntry(String planId, long assignment) {
@@ -290,20 +361,38 @@ public class PointsQueryService {
                 entry, entry.scopeFrom(), entry.scopeThrough()));
     }
 
-    private static Result learningResult(Policies policies, PointsLearningMapper.Entry entry, LocalDate from, LocalDate through) {
-        var fact = new Fact(entry.id(), entry.revisionId(), entry.personId(), entry.organizationId(), "LEARNING_TASK",
-                null, null, null, entry.title(), entry.scopeFrom(), entry.scopeThrough(), entry.state(), null, entry.version(),
+    private Result learningResult(Policies policies, PointsLearningMapper.Entry entry, LocalDate from, LocalDate through) {
+        var fact = new Fact(entry.id(), entry.revisionId(), entry.personId(), entry.organizationId(), entry.project(),
+                null, null, null, entry.title(), entry.creditedOn()==null ? entry.scopeFrom() : entry.creditedOn(),
+                entry.creditedOn()==null ? entry.scopeThrough() : entry.creditedOn(), entry.state(), null, entry.version(),
                 entry.postedAt(), entry.updatedAt(), entry.changeReason(), null, null, null, null, null);
         var source = wire("kind", "LEARNING_TASK", "taskId", Long.toString(entry.taskId()),
                 "assignmentId", Long.toString(entry.assignmentId()), "submissionId", Long.toString(entry.submissionId()));
-        var rule = policies.project(entry.revisionId(), "LEARNING_TASK");
-        if ("COUNTED".equals(entry.state()) && (entry.scopeFrom().isBefore(from) || entry.scopeThrough().isAfter(through)))
+        var rule = policies.project(entry.revisionId(), entry.project());
+        if (entry.creditedOn()==null && "COUNTED".equals(entry.state()) && (entry.scopeFrom().isBefore(from) || entry.scopeThrough().isAfter(through)))
             return new Result(fact, rule, "NOT_COUNTED", "OUTSIDE_PERIOD", "任务未完整落在所选期间", null, source);
         var points = "COUNTED".equals(entry.state()) ? PointsValue.decimal(rule.path("points").asText()) : null;
-        return new Result(fact, rule, entry.state(), entry.reasonCode(), entry.statusText(), points, source);
+        return eligible(policies,new Result(fact, rule, entry.state(), entry.reasonCode(), entry.statusText(), points, source));
     }
 
-    private static List<Result> resolve(Policies policies, List<Fact> rows, LocalDate from, LocalDate through) {
+    private boolean member(Fact fact, String org) {
+        return clock.memberDuring(fact.personId(),org,start(fact.from().plusDays(1)),start(fact.through()));
+    }
+
+    private Result eligible(Policies policies, Result result) {
+        var row = result.fact();
+        var settings = policies.policy(row.revisionId()).path("settings");
+        if (settings.isMissingNode() || !"COUNTED".equals(result.state())) return result;
+        var profile = clock.profile(row.personId(),row.organizationId(),row.from());
+        var filter = settings.path("population");
+        if (PointsReports.unknown(filter,profile))
+            return new Result(row,result.rule(),"PENDING","AWAITING_CALCULATION","归属日人员资料待核对",null,result.source());
+        if (!member(row,row.organizationId()) || !PointsReports.matches(filter,row.personId(),profile))
+            return new Result(row,result.rule(),"NOT_COUNTED","RULE_NOT_APPLICABLE","归属日不满足成员或制度条件",null,result.source());
+        return result;
+    }
+
+    private List<Result> resolve(Policies policies, List<Fact> rows, LocalDate from, LocalDate through) {
         var activities = PointsClassification.effectiveActivities(rows);
         var results = new ArrayList<Result>();
         for (var row : rows) {
@@ -313,6 +402,21 @@ public class PointsQueryService {
             } else if (row.from().isBefore(from) || row.through().isAfter(through)) {
                 results.add(new Result(row, rule, "NOT_COUNTED", "OUTSIDE_PERIOD", "事项未完整落在所选期间", null));
             } else {
+                var settings = policies.policy(row.revisionId()).path("settings");
+                if (!settings.isMissingNode()) {
+                    var eligibility = eligible(policies,new Result(row,rule,"COUNTED","COUNTED","",null));
+                    if (!"COUNTED".equals(eligibility.state())) {
+                        results.add(eligibility);
+                        continue;
+                    }
+                    var participant = clock.participant(row.sessionId(),row.personId());
+                    if (participant == null) throw new IllegalStateException("Missing service participation");
+                    if (!ServiceCreditChanges.evidence(rule.path("source").asText(row.project()), settings,
+                                    participant.source(),participant.registrationId(),row.activityId())) {
+                        results.add(new Result(row,rule,"NOT_COUNTED","RULE_NOT_APPLICABLE","人员资格或参与依据不满足制度要求",null));
+                        continue;
+                    }
+                }
                 var resolution = PointsClassification.resolution(policies::policy, row, PointsClassification.activityGroup(activities, row));
                 if ("PENDING".equals(resolution)) {
                     results.add(new Result(row, rule, "PENDING", "CLASSIFICATION_REQUIRED", "同一参与事实待核定项目", null));
@@ -333,6 +437,7 @@ public class PointsQueryService {
         boolean timeRule = "AGGREGATE_MINUTES".equals(result.rule().path("kind").asText());
         return wire("entryId", row.id(), "personId", row.personId(), "organizationId", row.organizationId(),
                 "plan", wire("planId", plan.id(), "revisionId", row.revisionId()), "project", row.project(),
+                "creditedOn", row.from().equals(row.through()) ? row.from() : null,
                 "scopePeriod", wire("from", row.from(), "through", row.through()), "source", result.source(),
                 "state", result.state(), "reasonCode", result.reason(), "title", row.title(), "statusText", result.text(),
                 "points", result.points() == null || timeRule ? null : result.points().wire(), "minutes", row.minutes(),
@@ -346,13 +451,14 @@ public class PointsQueryService {
         return Long.toString(fact.version()) + (fact.classificationId() == null ? "" : "." + fact.classificationId());
     }
 
-    record Score(String total, List<Map<String,Object>> projects, long excluded) {}
+    record Score(String total, List<Map<String,Object>> projects, long excluded, long unresolved, long identities, long learning, Set<String> revisions, List<String> sources, List<Map<String,Object>> evidence) {}
 
     private static Score score(Policies policies, List<Result> rows) {
         var totals = new LinkedHashMap<String,PointsValue>();
         for (String project : PROJECTS) {
             if (policies.projects.contains(project)) totals.put(project, PointsValue.ZERO);
         }
+        policies.projects.stream().filter(p -> p.startsWith("CUSTOM_")).sorted().forEach(p -> totals.put(p, PointsValue.ZERO));
         var counts = new HashMap<String,Long>();
         var minutes = new HashMap<String,Long>();
         long excluded = 0;
@@ -367,7 +473,17 @@ public class PointsQueryService {
         var projects = totals.entrySet().stream().map(e -> wire("project", e.getKey(), "points", e.getValue().wire(),
                 "count", java.math.BigInteger.valueOf(counts.getOrDefault(e.getKey(), 0L)),
                 "minutes", minutes.containsKey(e.getKey()) ? java.math.BigInteger.valueOf(minutes.get(e.getKey())) : null)).toList();
-        return new Score(totals.values().stream().reduce(PointsValue.ZERO, PointsValue::add).wire(), projects, excluded);
+        var total = totals.values().stream().map(value -> new java.math.BigDecimal(value.wire()))
+                .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+        return new Score(total.setScale(2).toPlainString(), projects, excluded,
+                rows.stream().filter(r -> "PENDING".equals(r.state()) && !"PENDING_REVIEW".equals(r.reason())).count(),
+                rows.stream().filter(r -> "AWAITING_CALCULATION".equals(r.reason())).count(),
+                rows.stream().filter(r -> "PENDING_REVIEW".equals(r.reason())).count(),
+                rows.stream().map(r -> r.fact().revisionId()).collect(Collectors.toSet()),
+                rows.stream().map(r -> hash(r.fact().toString() + "|" + r.state() + "|" + r.reason())).sorted().toList(),
+                rows.stream().map(r -> wire("entryId",r.fact().id(),"revisionId",r.fact().revisionId(),
+                        "source",r.source(),"version",wireVersion(r.fact()),"summary",r.fact().title(),
+                        "recognizedMinutes",r.fact().minutes(),"occurredOn",r.fact().from())).toList());
     }
 
     private final class Policies {

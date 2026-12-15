@@ -69,6 +69,34 @@ public class CurrentAuthorization {
         if (lease == null) check.accept(reader.read(user)); else lease.require(user, check);
     }
 
+    public void requireActivityUpload(long actor) {
+        java.util.function.Consumer<Decision> check = decision -> {
+            if (!allowsActivityUpload(decision)) throw ContractProblemException.forbidden("无权限访问");
+        };
+        if (lease==null) check.accept(current(actor)); else lease.require(actor,check);
+    }
+
+    public boolean allowsActivityUpload(Decision decision) {
+        if (decision.allowsAll("ACTIVITY","activity:edit","media:write")) return true;
+        return decision.accountEligible() && decision.source()==Source.ASSIGNMENT && decision.grants().stream().anyMatch(g ->
+                g.businessTarget()!=null && "ORGANIZATION".equals(g.businessTarget().type()) &&
+                ("ACTIVITY_ORGANIZATION_MANAGE".equals(g.dutyCode()) && g.allows("activity:organization-manage","ACTIVITY")
+                || "VOLUNTEER_COORDINATE".equals(g.dutyCode()) && g.allows("points:volunteer-coordinate","POINTS")
+                || "PRACTICE_COORDINATE".equals(g.dutyCode()) && g.allows("points:practice-coordinate","POINTS")));
+    }
+
+    public void requireOrganizationWork(long actor, String organization, String duty, String namespace, String permission) {
+        java.util.function.Consumer<Decision> check = decision -> {
+            if (decision.accountEligible() && decision.source() == cn.jualn.miniapp.module.authorization.model.RbacModels.Source.ASSIGNMENT
+                    && (decision.managementOwner(namespace,permission) != null || decision.grants().stream().anyMatch(grant ->
+                    duty.equals(grant.dutyCode()) && grant.allows(permission,namespace) && grant.businessTarget() != null
+                    && "ORGANIZATION".equals(grant.businessTarget().type())
+                    && organization.equals(grant.businessTarget().organizationId())))) return;
+            throw ContractProblemException.forbidden("无权限访问");
+        };
+        if (lease == null) check.accept(reader.read(actor)); else lease.require(actor,check);
+    }
+
     public Decision current(long user) {
         return reader.read(user);
     }

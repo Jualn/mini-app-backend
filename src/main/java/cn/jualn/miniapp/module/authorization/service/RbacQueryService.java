@@ -56,9 +56,7 @@ public class RbacQueryService {
 
     public CatalogBO catalog(long actor) {
         Decision d = root(actor, "authorization:read");
-        var ps = mapper.permissions();
-        var rs = mapper.roles();
-        catalog.verify(ps, rs, mapper.members());
+        // root() has already verified the persisted catalog in this transaction.
         List<PermissionBO> permissions = catalog.permissions().stream().map(p -> new PermissionBO(p.code(), p.description(), sorted(p.namespaces()), p.assignmentPolicy())).toList();
         List<RoleBO> roles = catalog.roles().stream().map(e -> new RoleBO(e.code(), e.name(), sorted(e.permissions()), sorted(e.namespaces()), e.assignmentPolicy())).toList();
         return new CatalogBO(d.catalogVersion(), permissions, roles);
@@ -69,8 +67,10 @@ public class RbacQueryService {
                 .orElseThrow(() -> RbacProblems.problem(HttpStatus.NOT_FOUND, "not-found"));
     }
 
-    public AssignmentPageBO assignments(long actor, long user, AssignmentQuery q, String cursor) {
+    public AssignmentPageBO assignments(long actor, String userId, java.util.function.Supplier<AssignmentQuery> query, String cursor) {
         Decision d = root(actor, "authorization:read");
+        long user = resolveUser(userId);
+        AssignmentQuery q = query.get();
         Subject target = target(user);
         validate(q);
         String binding = fingerprint(List.of(actor, d.authorizationVersion(), user, target.getVersion(), d.catalogVersion(), q));
@@ -93,8 +93,7 @@ public class RbacQueryService {
         return new AssignmentPageBO(user, target.getVersion(), d.catalogVersion(), evaluated, List.copyOf(rows), next);
     }
 
-    public long resolveUser(long actor, String user, String permission) {
-        root(actor, permission);
+    private long resolveUser(String user) {
         try {
             if (!user.matches("[1-9][0-9]*")) throw new IllegalArgumentException();
             return Long.parseLong(user);
@@ -103,8 +102,9 @@ public class RbacQueryService {
         }
     }
 
-    public AssignmentPageBO assignment(long actor, long user, String id) {
+    public AssignmentPageBO assignment(long actor, String userId, String id) {
         Decision d = root(actor, "authorization:read");
+        long user = resolveUser(userId);
         Subject target = target(user);
         Assignment item = mapper.assignments(user).stream().filter(a -> a.getId().equals(id)).findFirst()
                 .orElseThrow(() -> RbacProblems.problem(HttpStatus.NOT_FOUND, "not-found"));
@@ -124,8 +124,9 @@ public class RbacQueryService {
         return new CapabilitiesBO(d, refresh);
     }
 
-    public AuditPageBO changes(long actor, AuditQuery q, String cursor) {
+    public AuditPageBO changes(long actor, java.util.function.Supplier<AuditQuery> query, String cursor) {
         Decision d = root(actor, "audit-log:read");
+        AuditQuery q = query.get();
         if (q.pageSize() < 1 || q.pageSize() > 100 || q.action() != null && !Set.of("GRANT", "REVOKE").contains(q.action())
                 || q.occurredAfter() != null && q.occurredBefore() != null && q.occurredAfter().isAfter(q.occurredBefore()))
             throw RbacProblems.invalidQuery("query");

@@ -67,7 +67,7 @@ public class AdminContentServiceImpl implements AdminContentService {
         long actor=cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong();
         var decision=authorization.current(actor);
         boolean growth=query!=null && cn.jualn.miniapp.module.post.service.GrowthRecordAccess.growthFilter(query.getGrowthType(),query.getGrowthOrganizationId());
-        var growthOrganizations=growth?growthAccess.organizations(actor,"POST_MODERATE","content:read"):List.<String>of();
+        var growthOrganizations=growth?growthAccess.organizations(decision,"POST_MODERATE","content:read"):List.<String>of();
         if(growth && (growthOrganizations.isEmpty() || query.getGrowthOrganizationId()!=null && !growthOrganizations.contains(query.getGrowthOrganizationId())))throw cn.jualn.miniapp.module.post.GrowthProblems.missing();
         if(growth && query.getGrowthType()!=null && !java.util.Set.of("ALL","GROWTH","POLITICAL_BIRTHDAY").contains(query.getGrowthType()))throw cn.jualn.miniapp.module.post.PostProblems.invalid("growthType","INVALID_VALUE","Invalid growth type");
         java.util.List<String> namespaces=null;
@@ -77,7 +77,8 @@ public class AdminContentServiceImpl implements AdminContentService {
             namespaces=java.util.stream.Stream.concat(decision.grants().stream().map(g->g.namespace()),decision.ownerCapabilities().stream().map(c->c.namespace()))
                     .distinct().filter(n->!"ARTICLE".equals(n)&&decision.allows("content:read",n)).toList();
             if(namespaces.isEmpty()) throw ContractProblemException.forbidden("无权限访问");
-            if(query!=null && "post".equals(query.getType())) authorization.require(actor, "POST","content:read");
+            if (query != null && "post".equals(query.getType()) && !namespaces.contains("POST"))
+                throw ContractProblemException.forbidden("无权限访问");
         }
 
         AdminContentQueryBO actual = query == null ? AdminContentQueryBO.builder().build() : query;
@@ -113,16 +114,22 @@ public class AdminContentServiceImpl implements AdminContentService {
         if (hasMore) {
             rows = rows.subList(0, pageSize);
         }
-        if(!growth && authorization.current(actor).source()==cn.jualn.miniapp.module.authorization.model.RbacModels.Source.ASSIGNMENT) {
-            for(var row:rows) if("comment".equals(row.getType()))
-                authorization.require(actor, commentService.managementNamespace(row.getId()),"content:read");
-        }
         List<AdminContentListBO> items = rows.stream().map(this::toListBO).toList();
         var locations=growthTargets.locations(items.stream().map(i->new cn.jualn.miniapp.module.content.bo.ManagementTarget.Reference(i.getType(),i.getId())).toList());
-        for(var item:items)item.setManagementTarget(locations.get(item.getType()+":"+item.getId()));
+        // The batch resolves the actual target of every comment. Never trust the query filter
+        // as evidence of its namespace, or include an Article in generic moderation.
+        for (var item : items) {
+            var resolved = locations.get(item.getType() + ":" + item.getId());
+            if (resolved == null || !namespaces.contains(resolved.target().namespace()))
+                throw ContractProblemException.forbidden("无权限访问");
+            var link = resolved.growth();
+            if (growth != (link != null) || link != null && !growthOrganizations.contains(link.organizationId()))
+                throw cn.jualn.miniapp.module.post.GrowthProblems.missing();
+            item.setManagementTarget(resolved.target());
+            item.setGrowthRecord(link);
+        }
         if (!growth) items.forEach(item -> restrictPlatformActions(item, decision));
         if(growth)for(var item:items){
-            item.setGrowthRecord(growthTargets.link(item.getType(),item.getId()));
             var actions=new ArrayList<String>();
             for(var action:item.getAvailableActions()) {
                 String permission=java.util.Set.of("pin","unpin","feature","unfeature").contains(action)?"post:curate":"post".equals(item.getType())?"post:dispose":"comment:dispose";
@@ -156,7 +163,9 @@ public class AdminContentServiceImpl implements AdminContentService {
     @Override
     public AdminContentDetailBO getContentDetail(AdminContentType type, Long contentId) {
         if(growthTargets.require(type.getCode(),contentId,cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),"POST_MODERATE","content:read"))return detail(type,contentId);
-        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), type==AdminContentType.POST?"POST":commentService.managementNamespace(contentId),"content:read");
+        String namespace = type == AdminContentType.POST ? "POST" : commentService.managementNamespace(contentId);
+        if ("ARTICLE".equals(namespace)) throw ContractProblemException.forbidden("无权限访问");
+        authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), namespace, "content:read");
         return detail(type,contentId);
     }
     @Override public AdminContentDetailBO getContentDetailForReport(AdminContentType type,Long contentId) {
@@ -168,8 +177,7 @@ public class AdminContentServiceImpl implements AdminContentService {
         return detail(type,contentId,false);
     }
     private AdminContentDetailBO detail(AdminContentType type,Long contentId,boolean reportEvidence) {
-        if(type==AdminContentType.COMMENT && authorization.current(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong()).source()
-                ==cn.jualn.miniapp.module.authorization.model.RbacModels.Source.ASSIGNMENT && "ARTICLE".equals(commentService.managementNamespace(contentId)))
+        if (reportEvidence && type == AdminContentType.COMMENT && "ARTICLE".equals(commentService.managementNamespace(contentId)))
             throw ContractProblemException.forbidden("无权限访问");
         if (type == null) {
             throw ContractProblemException.badRequest("仅支持帖子和评论");
@@ -185,8 +193,10 @@ public class AdminContentServiceImpl implements AdminContentService {
         }
 
         AdminContentDetailBO detail = toDetailBO(row);
-        detail.setManagementTarget(growthTargets.location(type.getCode(),contentId));
-        var growthLink=growthTargets.link(type.getCode(),contentId);detail.setGrowthRecord(growthLink);
+        var resolved = growthTargets.resolve(type.getCode(), contentId);
+        detail.setManagementTarget(resolved.target());
+        var growthLink = resolved.growth();
+        detail.setGrowthRecord(growthLink);
         if(type==AdminContentType.POST) {
             var projection=organization.project(List.of(row.getId()),row.getCategoryId()==null?List.of():List.of(row.getCategoryId()));
             detail.setPostOrganization(new AdminPostProjection.Organization(row.getPostType(),projection.categories().get(row.getCategoryId()),projection.topics().getOrDefault(row.getId(),List.of())));
@@ -202,18 +212,21 @@ public class AdminContentServiceImpl implements AdminContentService {
         detail.setQaContext(reportEvidence?qa.reportEvidence(type.getCode(),contentId):qa.management(type.getCode(),contentId));
         // 当前表结构没有统一的管理操作审计记录；不伪造历史。
         detail.setHistory(List.of());
-        if(growthLink!=null){long operator=cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong();String duty=growthAccess.allowedAdmin(growthLink.postId(),operator,"POST_MODERATE","content:read")?"POST_MODERATE":"REPORT_HANDLE";
+        if (growthLink != null) {
+            long operator = cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong();
+            var decision = authorization.current(operator);
+            String duty = reportEvidence ? "REPORT_HANDLE" : "POST_MODERATE";
             var state=growthRecords.management(growthLink.postId(),operator,duty,duty.equals("POST_MODERATE")?"content:read":"report:read");
             detail.setAttachments(List.of());detail.setEditableEtag(state.editableEtag());if(type==AdminContentType.POST)detail.setManagementHistory(state.managementHistory());
             detail.setGrowthLifecycle(state.growthLifecycle());detail.setGrowthMedia(state.growthMedia().stream().map(f->new cn.jualn.miniapp.module.media.bo.GrowthMediaBO.File(f.mediaId(),f.kind(),f.originalName(),f.contentType(),f.sizeBytes(),f.safety(),deliveryUrls.getObject().adminVariant(f.contentUrl()),f.unboundExpiresAt())).toList());detail.setCommunityLifecycle(null);
             var actions=new ArrayList<String>();
             String dispose=type==AdminContentType.POST?"post:dispose":"comment:dispose";
-            if(!state.growthLifecycle().authorDeleted() && growthAccess.allowedAdmin(growthLink.postId(),operator,"POST_MODERATE","content:read",dispose)){
+            if(!state.growthLifecycle().authorDeleted() && !reportEvidence && growthAccess.allowed(decision,growthLink,"POST_MODERATE","content:read",dispose)){
                 if(type==AdminContentType.COMMENT){if(commentService.canRestore(contentId))actions.add("restore");else if("published".equals(row.getStatus()))actions.add("take-down");}
                 else if(!state.growthLifecycle().adminHidden())actions.add("take-down");
                 else if("PASSED".equals(state.growthLifecycle().safety()) && state.managementHistory().stream().anyMatch(h->"TAKE_DOWN".equals(h.action())))actions.add("restore");
             }
-            if(type==AdminContentType.POST && !state.growthLifecycle().authorDeleted() && !state.growthLifecycle().adminHidden() && growthAccess.allowedAdmin(growthLink.postId(),operator,"POST_MODERATE","content:read","post:curate"))actions.add("change-category");
+            if(type==AdminContentType.POST && !state.growthLifecycle().authorDeleted() && !state.growthLifecycle().adminHidden() && !reportEvidence && growthAccess.allowed(decision,growthLink,"POST_MODERATE","content:read","post:curate"))actions.add("change-category");
             detail.setAvailableActions(actions);
         } else if (!reportEvidence) {
             restrictPlatformActions(detail, authorization.current(

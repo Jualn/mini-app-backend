@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.activity.converter;
 
+import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.bo.ActivityRegistrationBO;
 import cn.jualn.miniapp.module.activity.bo.ActivityRegistrationContractPageBO;
@@ -65,6 +66,6 @@ public class AdminActivityRegistrationResourceConverter {
     }
 
     private OffsetDateTime time(LocalDateTime value) {
-        return value == null ? null : value.atZone(BUSINESS_ZONE).toOffsetDateTime();
+        return value == null ? null : value.atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime();
     }
 }

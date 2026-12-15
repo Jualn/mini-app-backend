@@ -19,7 +19,11 @@ public final class LearningTaskAdminVO {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Filter(List<String> organizationIds, List<String> identityIds, List<String> developmentStageIds) {
+    public record Filter(List<String> organizationIds, List<String> identityIds, List<String> developmentStageIds,
+                         List<String> cohortIds, List<Integer> admissionYears, List<Integer> excludedAdmissionYears) {
+        public Filter(List<String> organizationIds, List<String> identityIds, List<String> developmentStageIds) {
+            this(organizationIds, identityIds, developmentStageIds, List.of(), List.of(), List.of());
+        }
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)

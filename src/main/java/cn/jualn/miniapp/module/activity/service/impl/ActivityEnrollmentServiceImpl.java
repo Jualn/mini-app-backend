@@ -35,6 +35,7 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class ActivityEnrollmentServiceImpl implements ActivityEnrollmentService {
+    private final cn.jualn.miniapp.module.points.service.hours.ActivityParticipation participation;
 
     private static final Integer STATUS_ACTIVE = 1;
     private static final Integer STATUS_CANCELLED = 2;
@@ -57,6 +58,7 @@ public class ActivityEnrollmentServiceImpl implements ActivityEnrollmentService 
     @Override
     public ActivitySubscriptionBO getSubscriptionState(Long activityId) {
         Long userId = requireUserId();
+        participation.requireVisible(activityId,userId);
         ActivityEnrollment relation = activityEnrollmentMapper.selectOne(new LambdaQueryWrapper<ActivityEnrollment>()
                 .eq(ActivityEnrollment::getActivityId, activityId).eq(ActivityEnrollment::getUserId, userId));
         if (relation == null) {
@@ -81,6 +83,7 @@ public class ActivityEnrollmentServiceImpl implements ActivityEnrollmentService 
     @Transactional(rollbackFor = Exception.class)
     public void enrollActivity(Long activityId) {
         Long userId = requireUserId();
+        participation.requireVisible(activityId,userId);
         var event = activityMapper.selectForUpdate(activityId);
         var existing = activityEnrollmentMapper.selectOne(new LambdaQueryWrapper<ActivityEnrollment>()
                 .eq(ActivityEnrollment::getActivityId, activityId).eq(ActivityEnrollment::getUserId, userId));

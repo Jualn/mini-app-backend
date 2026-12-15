@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.points.controller;
 
+import cn.jualn.miniapp.module.admin.auth.service.AdminRequestAccess;
+
 import cn.jualn.miniapp.module.points.service.hours.ServiceHoursService;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -198,7 +200,10 @@ public class ServiceHoursController {
     }
 
     static long admin() {
-        return user();
+        Long actor = AdminRequestAccess.actor();
+        if (actor == null || !actor.equals(UserContext.getUserId()))
+            throw ContractProblemException.unauthorized("管理端登录状态未确认");
+        return actor;
     }
 
     static long user() {

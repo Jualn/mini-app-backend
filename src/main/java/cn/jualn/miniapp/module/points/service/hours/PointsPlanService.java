@@ -143,7 +143,7 @@ public class PointsPlanService {
     }
 
     public JsonNode publish(long actor, String id, String key, JsonNode body) {
-        fields(body, "expectedVersion", "effectiveFrom", "rules", "classificationRules", "historyVisibility");
+        fields(body, "expectedVersion", "effectiveFrom", "rules", "classificationRules", "historyVisibility", "settings");
         String expected = text(body, "expectedVersion", 128);
         var date = date(text(body, "effectiveFrom", 10), "effectiveFrom");
         PointsPlanRules.validate(body);
@@ -158,8 +158,20 @@ public class PointsPlanService {
                     if (plan.latestRevisionId() != null
                             && !date.isAfter(requireRevision(id, plan.latestRevisionId()).effectiveFrom()))
                         throw conflict("points-policy-mismatch", "新版本的生效日必须晚于上一版");
+                    var sources = new java.util.HashMap<String,String>();
+                    for (var rule : body.path("rules"))
+                        if (rule.has("source")) sources.put(rule.path("project").asText(),rule.path("source").asText());
+                    if (!sources.isEmpty()) {
+                        for (var previous : plans.effectiveThrough(id, date)) {
+                            for (var old : policy(previous).path("rules")) {
+                                var source = sources.get(old.path("project").asText());
+                                if (source != null && !source.equals(old.path("source").asText()))
+                                    throw conflict("points-policy-mismatch","自定义项目不能变更来源");
+                            }
+                        }
+                    }
                     var policy = json.createObjectNode();
-                    for (String field : new String[]{"rules", "classificationRules", "historyVisibility"})
+                    for (String field : new String[]{"rules", "classificationRules", "historyVisibility", "settings"})
                         policy.set(field, body.get(field));
                     var row = new Revision(id(), id, date, policy.toString(), receipts.now());
                     plans.publish(row);
@@ -198,7 +210,7 @@ public class PointsPlanService {
         return wire("planId", plan.id(), "revisionId", row.id(), "organizationId", plan.organization(),
                 "planName", plan.name(), "effectiveFrom", row.effectiveFrom().toString(),
                 "rules", policy.get("rules"), "classificationRules", policy.get("classificationRules"),
-                "historyVisibility", policy.get("historyVisibility"), "publishedAt", wireTime(row.publishedAt()));
+                "settings", policy.get("settings"), "historyVisibility", policy.get("historyVisibility"), "publishedAt", wireTime(row.publishedAt()));
     }
     JsonNode policy(Revision row) {
         try {

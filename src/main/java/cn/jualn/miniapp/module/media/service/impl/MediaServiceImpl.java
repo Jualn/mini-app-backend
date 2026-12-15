@@ -221,7 +221,10 @@ public class MediaServiceImpl implements MediaService {
         if (targetType != TargetType.ACTIVITY && targetType != TargetType.EXAM && targetType != TargetType.OFFICIAL_CONTENT) {
             throw ContractProblemException.badRequest("附件目标类型不支持");
         }
-        authorization.require(operatorId, targetType == TargetType.ACTIVITY ? "activity:edit" : targetType == TargetType.EXAM ? "public-event:edit" : "content:manage", cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.namespace(targetType), "media:write");
+        if (targetType == TargetType.ACTIVITY) authorization.requireActivityUpload(operatorId);
+        else authorization.require(operatorId,
+                cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.namespace(targetType),
+                cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions.MEDIA_WRITE);
         return generateCredential(targetType, fileNames, operatorId);
     }
 

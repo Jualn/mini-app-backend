@@ -111,6 +111,14 @@ public class PersonBusinessScopes {
         return profile == null ? null : profile.getRealName();
     }
 
+    public Integer admissionYear(String person) { return facts.admissionYear(person); }
+
+    public String currentCohort(String person) {
+        var stage = developmentStage(person,now());
+        return facts.experiences(person).stream().filter(row -> row.endedBefore()==null && row.stageId().equals(stage))
+                .map(PersonMapper.Experience::cohortId).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+    }
+
     public String registeredClass(String personId) {
         var registration = managed.registration(personId);
         return registration == null ? null : registration.getMajorClass();

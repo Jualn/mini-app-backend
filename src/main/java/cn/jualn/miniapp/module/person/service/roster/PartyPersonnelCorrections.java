@@ -26,6 +26,71 @@ import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.pro
 @RequiredArgsConstructor
 class PartyPersonnelCorrections {
     private final RosterAccess access;
+    private final cn.jualn.miniapp.module.person.mapper.PersonMapper facts;
+
+    private static boolean training(Map<String, String> values) {
+        return values.containsKey("stageId") || values.containsKey("stageEffectiveOn") || values.containsKey("cohortId");
+    }
+
+    static java.time.LocalDate today(PersonReadContext context) {
+        return context.evaluatedAt().atOffset(java.time.ZoneOffset.UTC)
+                .atZoneSameInstant(java.time.ZoneId.of("Asia/Shanghai")).toLocalDate();
+    }
+
+    private static java.time.LocalDate date(Map<String, String> values, PersonReadContext context) {
+        if (!values.containsKey("stageEffectiveOn")) return null;
+        try {
+            var date = java.time.LocalDate.parse(Objects.toString(values.get("stageEffectiveOn"), ""));
+            if (date.isAfter(today(context)) || date.getYear() < 1000) throw invalid("stageEffectiveOn");
+            return date;
+        } catch (java.time.format.DateTimeParseException e) {
+            throw invalid("stageEffectiveOn");
+        }
+    }
+
+    private static RuntimeException conflict() {
+        return problem(HttpStatus.CONFLICT, "party-personnel-conflict");
+    }
+
+    void validateStage(String stage) {
+        if (!catalog.confirmed(stage)) throw invalid("stageId");
+    }
+
+    void validate(String org, String stage, String cohortId, java.time.LocalDate start, PersonReadContext context) {
+        if (stage == null || !catalog.confirmed(stage)) throw invalid("stageId");
+        if (start != null && (start.isAfter(today(context)) || start.getYear() < 1000)) throw invalid("stageEffectiveOn");
+        if (cohortId != null) {
+            var cohort = facts.cohort(cohortId);
+            if (cohort == null || !org.equals(cohort.organizationId()) || !stage.equals(cohort.stageId())) throw conflict();
+        }
+    }
+
+    private String snapshot(String person) {
+        return cn.jualn.miniapp.module.person.service.support.PersonnelValues.encode(
+                java.util.Arrays.asList(facts.admissionYear(person), facts.experiences(person)));
+    }
+
+    void supplement(long actor, String org, String person, Integer year, boolean setYear, String cohort,
+                    boolean setCohort, java.time.LocalDate start, PersonReadContext context, String before) {
+        if (!setYear && !setCohort && start == null && before == null) return;
+        var original = before == null ? snapshot(person) : before;
+        if (setYear) facts.setAdmissionYear(person, year);
+        if (setCohort || start != null) {
+            var rows = facts.experiences(person);
+            if (rows.isEmpty() || rows.get(0).endedBefore() != null) throw conflict();
+            var row = rows.get(0);
+            validate(org, row.stageId(), cohort, start, context);
+            if (start != null && rows.size() > 1 && start.isBefore(rows.get(1).endedBefore())) throw conflict();
+            if (setCohort && row.cohortId() != null && !org.equals(facts.cohort(row.cohortId()).organizationId()))
+                throw problem(HttpStatus.FORBIDDEN, "forbidden");
+            facts.editExperience(new cn.jualn.miniapp.module.person.mapper.PersonMapper.Experience(
+                    row.id(), person, row.stageId(), setCohort ? cohort : row.cohortId(),
+                    start == null ? row.effectiveOn() : start, null));
+        }
+        var after = snapshot(person);
+        if (!original.equals(after)) facts.trainingChange(java.util.UUID.randomUUID().toString(), person, actor,
+                context.evaluatedAt(), original, after);
+    }
     private final ManagedPersonAccess personAccess;
     private final PersonFactReaders readers;
     private final ManagedPersonMapper persons;
@@ -37,11 +102,11 @@ class PartyPersonnelCorrections {
 
     List<String> editable(long actor, String organization, String person, PersonReadContext context) {
         if (!canCorrect(actor, organization, person, context, false)) return List.of();
-        var fields = new ArrayList<>(List.of("realName", "majorClass"));
+        var fields = new ArrayList<>(List.of("realName", "majorClass", "admissionYear"));
         if (canSupplement(person)) fields.add("studentNumber");
         var identity = readers.identity(person, context);
         if (identity.outcome() == PersonFactReaders.Outcome.KNOWN
-                && ("ACTIVE".equals(identity.status()) || "NONE".equals(identity.presence()))) fields.add("stageId");
+                && ("ACTIVE".equals(identity.status()) || "NONE".equals(identity.presence()))) fields.addAll(List.of("stageId", "stageEffectiveOn", "cohortId"));
         return fields;
     }
 
@@ -65,14 +130,23 @@ class PartyPersonnelCorrections {
                 identifiers.rosterNamespace().equals(identifier.getNamespace()) && "ACTIVE".equals(identifier.getStatus()));
     }
 
-    Map<String, String> prepare(long actor, String organization, String person, Map<String, String> input,
+    Map<String, String> prepare(long actor, String organization, String person, Map<String, Object> input,
                                 PersonReadContext context) {
         if (input == null || input.isEmpty()) throw invalid("fields");
+        if (input.containsKey("stageEffectiveOn") && !input.containsKey("stageId")) throw invalid("stageEffectiveOn");
         var allowed = editable(actor, organization, person, context);
         var values = new LinkedHashMap<String, String>();
         for (var field : input.keySet().stream().sorted().toList()) {
             if (!allowed.contains(field)) throw problem(HttpStatus.FORBIDDEN, "forbidden");
-            var raw = input.get(field);
+            var object = input.get(field);
+            if ("admissionYear".equals(field)) {
+                if (object != null && (!(object instanceof Integer year) || year < 1000 || year > 9999))
+                    throw invalid(field);
+                if (!Objects.equals(object, facts.admissionYear(person))) values.put(field, Objects.toString(object, null));
+                continue;
+            }
+            if (object != null && !(object instanceof String)) throw invalid(field);
+            var raw = (String) object;
             switch (field) {
                 case "realName" -> {
                     var value = ManagedPersonService.text(raw, 100, field);
@@ -83,6 +157,7 @@ class PartyPersonnelCorrections {
                     var registration = persons.registration(person);
                     if (!Objects.equals(value, registration == null ? null : registration.getMajorClass())) values.put(field, value);
                 }
+                case "cohortId", "stageEffectiveOn" -> values.put(field, raw);
                 case "stageId" -> {
                     var value = ManagedPersonService.text(raw, 64, field);
                     if (!catalog.confirmed(value)) throw problem(HttpStatus.CONFLICT, "person-stage-unconfirmed");
@@ -96,6 +171,20 @@ class PartyPersonnelCorrections {
                 default -> throw invalid("fields");
             }
         }
+        if (training(values)) {
+            var stage = (String) input.getOrDefault("stageId", readers.identity(person, context).stageId());
+            var date = date(values, context);
+            validate(organization, stage, values.get("cohortId"), date, context);
+            var history = facts.experiences(person);
+            if (!history.isEmpty()) {
+                var prior = history.get(0);
+                if (prior.endedBefore() == null && !prior.stageId().equals(stage)
+                        && prior.effectiveOn() != null && !(date == null ? today(context) : date).isAfter(prior.effectiveOn()))
+                    throw conflict();
+                if (date != null && prior.stageId().equals(stage) && history.size() > 1
+                        && date.isBefore(history.get(1).endedBefore())) throw conflict();
+            }
+        }
         if (values.isEmpty()) throw invalid("fields");
         return values;
     }
@@ -103,12 +192,15 @@ class PartyPersonnelCorrections {
     void apply(long actor, String organization, String person, Map<String, String> values, String reason,
                String reference, String key, PersonReadContext context) {
         if (!canCorrect(actor, organization, person, context, false)) throw problem(HttpStatus.FORBIDDEN, "forbidden");
+        var before = training(values) || values.containsKey("admissionYear") ? snapshot(person) : null;
+        var effective = date(values, context);
         for (var entry : values.entrySet()) {
             var childKey = secrets.digest("party-correction-field", key + ":" + entry.getKey());
             switch (entry.getKey()) {
                 case "realName" -> profiles.correctNameFromPartyPlan(actor, person, entry.getValue(), reason, reference, childKey, context);
                 case "majorClass" -> profiles.correctClassFromPartyPlan(actor, person, entry.getValue(), reason, reference, childKey, context);
-                case "stageId" -> foundation.correctStageFromPartyPlan(actor, person, entry.getValue(), reason, reference, childKey, context);
+                case "stageId" -> foundation.correctStageFromPartyPlan(actor, person, entry.getValue(), reason, reference, childKey, context, effective);
+                case "admissionYear", "cohortId", "stageEffectiveOn" -> { /* applied together below */ }
                 case "studentNumber" -> {
                     if (!canSupplement(person)) throw problem(HttpStatus.CONFLICT, "person-identifier-conflict");
                     identifiers.supplementFromPartyPlan(actor, person, entry.getValue(), reason, reference, childKey, context);
@@ -116,6 +208,8 @@ class PartyPersonnelCorrections {
                 default -> throw invalid("fields");
             }
         }
+        supplement(actor, organization, person, values.get("admissionYear") == null ? null : Integer.valueOf(values.get("admissionYear")),
+                values.containsKey("admissionYear"), values.get("cohortId"), values.containsKey("cohortId"), effective, context, before);
         ManagedPersonService.recheckBeforeCommit(() -> {
             readers.beginFinalCheck(context);
             if (!canCorrect(actor, organization, person, context, true)) throw problem(HttpStatus.FORBIDDEN, "forbidden");

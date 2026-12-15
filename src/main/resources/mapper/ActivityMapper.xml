@@ -25,12 +25,35 @@
           AND deleted_at IS NULL
     </select>
 
+    <sql id="visibleActivity">
+        AND NOT EXISTS (
+            SELECT 1 FROM activity_management am WHERE am.activity_id=activity.id
+            AND am.visibility!='PUBLIC'
+            <if test="visibility != null and visibility.person != null">
+                AND NOT (
+                    (am.organization_id IS NULL
+                    <if test="!visibility.organizations.isEmpty()">
+                        OR am.organization_id IN
+                        <foreach collection="visibility.organizations" item="org" open="(" close=")" separator=",">#{org}</foreach>
+                    </if>)
+                    AND (
+                        (am.visibility='PERSONS' AND JSON_CONTAINS(am.management,JSON_QUOTE(#{visibility.person}),'$.visiblePersonIds'))
+                        <if test="!visibility.organizations.isEmpty()">
+                          OR (am.visibility='ORGANIZATION' AND JSON_UNQUOTE(JSON_EXTRACT(am.management,'$.visibleOrganizationId')) IN
+                          <foreach collection="visibility.organizations" item="org" open="(" close=")" separator=",">#{org}</foreach>)
+                        </if>
+                    )
+                )
+            </if>
+        )
+    </sql>
     <sql id="publicActivity">publish_status = 1 AND deleted_at IS NULL</sql>
     <sql id="campusAudience">
         (audience_department_ids IS NULL OR JSON_LENGTH(audience_department_ids) = 0)
     </sql>
     <sql id="publicOptionFilter">
         WHERE <include refid="publicActivity"/>
+        AND NOT EXISTS (SELECT 1 FROM activity_management am WHERE am.activity_id=activity.id AND am.visibility!='PUBLIC')
         <if test="campusOnly">AND <include refid="campusAudience"/></if>
         <if test="id != null">AND id = #{id}</if>
         <if test="q != null">AND LOCATE(#{q}, title) &gt; 0</if>
@@ -48,6 +71,7 @@
         SELECT id, title, cover_attachment_id, lifecycle_status
         FROM activity
         WHERE <include refid="publicActivity"/>
+        <include refid="visibleActivity"/>
         <if test="campusOnly">AND <include refid="campusAudience"/></if>
           AND lifecycle_status = 0 AND id &gt; #{afterId}
         ORDER BY id LIMIT #{limit}
@@ -60,6 +84,7 @@
                organizer, published_at, location
         FROM activity
         WHERE <include refid="publicActivity"/>
+        <include refid="visibleActivity"/>
         <if test="category != null">
             AND category = #{category}
         </if>
@@ -92,6 +117,21 @@
         WHERE id = #{id}
     </select>
 
+    <sql id="adminOwnership">
+        AND (
+            (#{scope.platform} AND NOT EXISTS (SELECT 1 FROM activity_management m
+                WHERE m.activity_id=activity.id AND m.organization_id IS NOT NULL))
+            <foreach collection="scope.organizations" index="kind" item="units">
+                OR EXISTS (SELECT 1 FROM activity_management m
+                    WHERE m.activity_id=activity.id AND m.organization_id IS NOT NULL
+                    AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(m.participation_plan,'$.category')),'ORDINARY')=#{kind}
+                    <if test="!units.isEmpty()">
+                        AND m.organization_id IN
+                        <foreach collection="units" item="unit" open="(" separator="," close=")">#{unit}</foreach>
+                    </if>)
+            </foreach>
+        )
+    </sql>
     <select id="selectAdminActivityPage"
             resultType="cn.jualn.miniapp.module.activity.mapper.AdminActivityListRow">
           SELECT a.deleted_at, a.publish_status, a.lifecycle_status, a.id, a.title, a.summary, a.category,
@@ -106,6 +146,7 @@
                      view_count, updated_at
               FROM activity
             WHERE <choose><when test="deleted">deleted_at IS NOT NULL</when><otherwise>deleted_at IS NULL</otherwise></choose>
+            <include refid="adminOwnership"/>
             <if test="keyword != null and keyword != ''">
                 AND (
                     <if test="keywordId != null">
@@ -136,6 +177,7 @@
           SELECT COUNT(*)
           FROM activity
           WHERE <choose><when test="deleted">deleted_at IS NOT NULL</when><otherwise>deleted_at IS NULL</otherwise></choose>
+            <include refid="adminOwnership"/>
           <if test="publishStatus != null">
               AND publish_status = #{publishStatus}
           </if>

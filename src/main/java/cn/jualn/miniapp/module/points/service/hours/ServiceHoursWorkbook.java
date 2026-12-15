@@ -56,21 +56,30 @@ final class ServiceHoursWorkbook {
                 values(metadata.createRow(index++), entry.getKey(), entry.getValue());
             }
             var sheet = book.createSheet("Points");
-            values(sheet.createRow(0), "personId", "displayName", "totalPoints", "project", "points", "count", "minutes");
+            var names = Map.of("MAJOR_CLASS","majorClass","ADMISSION_YEAR","admissionYear","STAGE","stageId",
+                    "COHORT","cohort","TRAINING_RESULT","trainingResult","MINUTES","minutes","COUNT","count","PROJECT_POINTS","points");
+            var columns = new java.util.ArrayList<>(List.of("personId","displayName","totalPoints","project"));
+            if (snapshot.get("criteria") instanceof Map<?,?> criteria && criteria.get("columns") instanceof List<?> selection) {
+                for (Object key : selection) columns.add(names.get(key));
+            } else columns.addAll(List.of("points","count","minutes"));
+            values(sheet.createRow(0),columns.toArray());
             index = 1;
             for (var row : rows) {
                 var projects = (List<?>) row.get("projects");
-                if (projects.isEmpty()) {
-                    values(sheet.createRow(index++), row.get("personId"), row.get("displayName"), row.get("totalPoints"));
-                }
-                for (var value : projects) {
+                for (var value : projects.isEmpty() ? List.of(Map.of()) : projects) {
                     var project = (Map<?,?>) value;
                     if (index == 1048576) {
                         sheet = book.createSheet();
-                        index = 0;
+                        values(sheet.createRow(0),columns.toArray());
+                        index = 1;
                     }
-                    values(sheet.createRow(index++), row.get("personId"), row.get("displayName"), row.get("totalPoints"),
-                            project.get("project"), project.get("points"), project.get("count"), project.get("minutes"));
+                    var cells = new java.util.ArrayList<Object>();
+                    for (var column : columns) {
+                        var cell = row.containsKey(column) ? row.get(column) : project.get(column);
+                        if (cell instanceof Map<?,?> cohort) cell = cohort.get("number");
+                        cells.add(cell);
+                    }
+                    values(sheet.createRow(index++),cells.toArray());
                 }
             }
         });

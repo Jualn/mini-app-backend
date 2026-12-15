@@ -36,6 +36,7 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class ActivityDraftService {
+    private final cn.jualn.miniapp.module.points.service.hours.ActivityParticipation participation;
     private final CurrentAuthorization authorization;
     private final EventContentService eventContentService;
     private final ActivityMapper activityMapper;
@@ -50,7 +51,7 @@ public class ActivityDraftService {
 
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public Long createAdminActivity(AdminActivitySaveBO command) {
-        authorization.require(command.getOperatorId(), "ACTIVITY", "activity:edit");
+        var management = participation.prepare(command);
 
         validateAdminSave(command);
         Activity activity = toAdminEntity(command);
@@ -62,6 +63,7 @@ public class ActivityDraftService {
         if (activityMapper.insert(activity) != 1) {
             throw ContractProblemException.conflict("conflict", "活动草稿创建失败");
         }
+        participation.save(activity.getId(),management);
         saveAdminChildren(activity.getId(), command);
         log.info("[管理端活动] 管理员 {} 创建草稿 {}", command.getOperatorId(), activity.getId());
         managementAudit.operation(java.util.UUID.randomUUID().toString(), command.getOperatorId(), "createActivity", "ACTIVITY", String.valueOf(activity.getId()), java.time.LocalDateTime.now(java.time.ZoneOffset.UTC));
@@ -70,16 +72,17 @@ public class ActivityDraftService {
 
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void updateAdminActivity(AdminActivitySaveBO command) {
-        authorization.require(command.getOperatorId(), "ACTIVITY", "activity:edit");
+
 
         validateAdminSave(command);
         if (command.getId() == null) {
             throw ContractProblemException.badRequest("活动ID不能为空");
         }
         Activity current = activityMapper.selectForUpdate(command.getId());
+        var management = participation.prepare(command);
         assertAdminEditable(current);
         if (lifecycle.publication(current) == 1) {
-            authorization.require(command.getOperatorId(), "ACTIVITY", "activity:publish");
+            participation.require(command.getOperatorId(),command.getId(),"activity:publish");
             lifecycle.requireExplicitParticipantMode(command.isCanonicalFullReplacement() || command.getParticipantMode() != null
                     ? command.getParticipantMode() : current.getParticipantMode());
         }
@@ -131,6 +134,7 @@ public class ActivityDraftService {
         if (updated != 1) {
             throw ContractProblemException.conflict("conflict", "活动草稿更新失败");
         }
+        participation.save(command.getId(),management);
         saveAdminChildren(command.getId(), command);
         Activity saved = activityMapper.selectForUpdate(command.getId());
         if ("ENDED".equals(originalStage) && !"ENDED".equals(ActivityStagePolicy.state(0,

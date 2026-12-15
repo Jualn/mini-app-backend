@@ -31,6 +31,7 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class ActivityQueries {
+    private final cn.jualn.miniapp.module.points.service.hours.ActivityParticipation participation;
     private final EventContentService eventContentService;
     private final ActivityMapper activityMapper;
     private final ActivityConverter activityConverter;
@@ -93,6 +94,8 @@ public class ActivityQueries {
             redisService.set(cacheKey, detailBO, RedisKeyConstant.ACTIVITY_DETAIL_TTL);
         }
 
+        detailBO.setParticipation(participation.publicPlan(id));
+        detailBO.setUnits(participation.units(id));
         detailBO.setPublishStatus(visibleActivity.getPublishStatus());
         detailBO.setRegistrationMode(visibleActivity.getRegistrationMode());
         detailBO.setParticipantMode(visibleActivity.getParticipantMode());
@@ -190,6 +193,7 @@ public class ActivityQueries {
             throw ContractProblemException.notFound("活动不存在");
         }
         cn.jualn.miniapp.module.activity.service.ActivityPublicAccess.requirePublished(activity);
+        participation.requireVisible(activityId, UserContext.getUserId());
         return activity;
     }
 
@@ -226,7 +230,7 @@ public class ActivityQueries {
         List<Activity> rows;
         do {
             if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
-            rows = activityMapper.publicStageCandidates(afterId, batchSize, !display);
+            rows = activityMapper.publicStageCandidates(afterId, batchSize, !display, participation.audience(UserContext.getUserId()));
             var timelines = timelineService.listTimelinesByTargets(TargetType.ACTIVITY,
                     rows.stream().map(Activity::getId).toList());
             for (var row : rows) {
@@ -296,6 +300,7 @@ public class ActivityQueries {
                 command.getLastId(),
                 command.isCampusAudienceOnly(),
                 command.getDepartmentId(),
+                participation.audience(UserContext.getUserId()),
                 pageSize + 1
         );
         boolean hasMore = activities.size() > pageSize;
@@ -306,6 +311,7 @@ public class ActivityQueries {
         List<ActivityListBO> list = activityConverter.toListBOList(activities);
         for (int index = 0; index < list.size(); index++) {
             ActivityListBO item = list.get(index);
+            item.setUnits(participation.units(activities.get(index).getId()));
             item.setAllowRegistrationAfterStart(activities.get(index).getAllowRegistrationAfterStart());
             item.setRegistrationMode(activities.get(index).getRegistrationMode());
             item.setParticipantMode(activities.get(index).getParticipantMode());

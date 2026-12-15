@@ -16,6 +16,7 @@ public class DocumentImportAuthorizer {
     public void requireEdit(long actor,DocumentImportTarget target) {
         if(target==null) throw ContractProblemException.forbidden("无权限访问");
         boolean activity=target==DocumentImportTarget.ACTIVITY;
-        authorization.require(actor,activity?"activity:edit":"public-event:edit",activity?"ACTIVITY":"PUBLIC_EVENT",activity?"activity:edit":"public-event:edit");
+        authorization.require(actor, activity ? "ACTIVITY" : "PUBLIC_EVENT",
+                activity ? "activity:edit" : "public-event:edit");
     }
 }

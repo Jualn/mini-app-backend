@@ -283,7 +283,7 @@ public class PointMaterialService {
         }
     }
 
-    public record ProposalMaterial(File file, String proposalId, String bindingId, String competitionClaimId) {}
+    public record ProposalMaterial(File file, String proposalId, String bindingId, String competitionClaimId, String appealId) {}
 
     public ProposalMaterial proposalMaterial(String id) {
         requiredTransaction();
@@ -291,7 +291,7 @@ public class PointMaterialService {
         if (row == null || row.getProposalBindingId() == null
                 || !("BOUND".equals(row.getState()) || "REGISTERED".equals(row.getState())
                 && row.getUnboundExpiresAt() != null && row.getUnboundExpiresAt().isAfter(now()))) throw missing();
-        return new ProposalMaterial(metadata(row), row.getProposalId(), row.getProposalBindingId(), row.getCompetitionClaimId());
+        return new ProposalMaterial(metadata(row), row.getProposalId(), row.getProposalBindingId(), row.getCompetitionClaimId(), row.getAppealId());
     }
 
     public void bindProposal(long user, String binding, String proposal, List<String> ids) {
@@ -299,6 +299,21 @@ public class PointMaterialService {
         for (String id : ids.stream().sorted().toList()) {
             if (files.bindProposal(id, user, binding, proposal, now()) != 1) throw invalidReference("fileIds");
         }
+    }
+
+    public void bindAppeal(long user, String binding, String appeal, List<String> ids) {
+        requiredTransaction();
+        for (String id : ids.stream().sorted().toList()) {
+            if (files.bindAppeal(id, user, binding, appeal, now()) != 1) throw invalidReference("fileIds");
+        }
+    }
+
+    public Access appealAccess(long actor, String id, String appeal, long owner, boolean administrator) {
+        var material = proposalMaterial(id);
+        if (!appeal.equals(material.appealId()) || material.file().ownerUserId() != owner) throw missing();
+        var at = now();
+        if (administrator) files.auditAppeal(actor, id, appeal, at);
+        return provider.access(files.file(id).getRetainedKey(), at.plusMinutes(5));
     }
 
     public void bindCompetition(long user, String binding, String claim, List<String> ids) {
@@ -336,7 +351,7 @@ public class PointMaterialService {
 
     public Access proposalDraftAccess(long user, String id, String binding) {
         var material = proposalMaterial(id);
-        if (material.proposalId() != null || material.competitionClaimId() != null || material.file().ownerUserId() != user
+        if (material.appealId() != null || material.proposalId() != null || material.competitionClaimId() != null || material.file().ownerUserId() != user
                 || !Objects.equals(material.bindingId(), binding)) throw missing();
         return provider.access(files.file(id).getRetainedKey(), now().plusMinutes(5));
     }

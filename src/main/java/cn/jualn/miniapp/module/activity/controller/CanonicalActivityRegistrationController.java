@@ -40,7 +40,7 @@ public class CanonicalActivityRegistrationController {
             @PathVariable Long activityId,
             @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody WriteRegistrationRequest request) {
-        var result = service.submitContract(activityId, request.formVersion(), request.answers(), converter.versionCondition(ifMatch));
+        var result = service.submitContract(activityId, request.formVersion(), request.answers(), converter.versionCondition(ifMatch), request.sessionId());
         HttpStatus status = result.created() ? HttpStatus.CREATED : HttpStatus.OK;
         return response(result.registration(), status,
                 result.created() ? URI.create("/v1/activities/" + activityId + "/registrations/me") : null);
@@ -60,7 +60,7 @@ public class CanonicalActivityRegistrationController {
             @PathVariable Long activityId,
             @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody WriteRegistrationRequest request) {
-        return response(service.replaceMineContract(activityId, request.formVersion(), request.answers(), converter.versionCondition(ifMatch)),
+        return response(service.replaceMineContract(activityId, request.formVersion(), request.answers(), converter.versionCondition(ifMatch), request.sessionId()),
                 HttpStatus.OK, null);
     }
 

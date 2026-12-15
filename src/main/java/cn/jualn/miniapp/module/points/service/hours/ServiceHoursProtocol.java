@@ -153,11 +153,11 @@ public final class ServiceHoursProtocol {
     }
 
     static LocalDateTime start(LocalDate date) {
-        return date.atStartOfDay(SHANGHAI).toInstant().atOffset(ZoneOffset.UTC).toLocalDateTime();
+        return date.atStartOfDay(cn.jualn.miniapp.config.TimeConfig.BUSINESS_ZONE).toInstant().atOffset(ZoneOffset.UTC).toLocalDateTime();
     }
 
     static LocalDate shanghaiDate(LocalDateTime utc) {
-        return utc.toInstant(ZoneOffset.UTC).atZone(SHANGHAI).toLocalDate();
+        return utc.toInstant(ZoneOffset.UTC).atZone(cn.jualn.miniapp.config.TimeConfig.BUSINESS_ZONE).toLocalDate();
     }
 
     static String wireTime(LocalDateTime utc) {

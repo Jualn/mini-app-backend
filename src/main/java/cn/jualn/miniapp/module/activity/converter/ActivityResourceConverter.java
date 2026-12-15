@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.activity.converter;
 
+import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.activity.enums.ActivityCategory;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.bo.ActivityDetailBO;
@@ -89,6 +90,11 @@ public class ActivityResourceConverter {
 
     public ActivitySummaryVO summary(ActivityListBO value) {
         var result = new ActivitySummaryVO();
+        if (value.getUnits()!=null) {
+            result.setHostNames(value.getUnits().get("hostNames"));
+            result.setCoOrganizerNames(value.getUnits().get("coOrganizerNames"));
+            result.setOrganizationOnly(value.getUnits().path("organizationOnly").asBoolean());
+        }
         result.setAllowRegistrationAfterStart(Boolean.TRUE.equals(value.getAllowRegistrationAfterStart()));
         result.setStage(new ActivitySummaryVO.Availability(value.getStageState(), time(value.getEvaluatedAt())));
         result.setActivityId(value.getId().toString());
@@ -119,6 +125,12 @@ public class ActivityResourceConverter {
 
     public ActivityDetailResourceVO detail(ActivityDetailBO value) {
         var result = new ActivityDetailResourceVO();
+        if (value.getUnits()!=null) {
+            result.setHostNames(value.getUnits().get("hostNames"));
+            result.setCoOrganizerNames(value.getUnits().get("coOrganizerNames"));
+            result.setOrganizationOnly(value.getUnits().path("organizationOnly").asBoolean());
+        }
+        result.setParticipation(value.getParticipation());
         result.setAllowRegistrationAfterStart(Boolean.TRUE.equals(value.getAllowRegistrationAfterStart()));
         result.setStage(new ActivitySummaryVO.Availability(value.getStageState(), time(value.getEvaluatedAt())));
         result.setActivityId(value.getId().toString());
@@ -312,6 +324,6 @@ public class ActivityResourceConverter {
         };
     }
     private OffsetDateTime time(LocalDateTime value) {
-        return value == null ? null : value.atZone(BUSINESS_ZONE).toOffsetDateTime();
+        return value == null ? null : value.atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime();
     }
 }

@@ -33,7 +33,7 @@ import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursProtocol.
 @Transactional(isolation = Isolation.READ_COMMITTED)
 public class ServiceHoursService {
     static final Duty[] ITEM_READ = {SERVICE_ITEM_MANAGE, SERVICE_ROSTER_MANAGE, SERVICE_HOURS_RECOGNIZE,
-            SERVICE_RECORD_CORRECT, SERVICE_RECORD_IMPORT};
+            SERVICE_RECORD_CORRECT, SERVICE_RECORD_IMPORT, POINTS_POLICY_MANAGE};
     static final Duty[] RECORD_READ = {SERVICE_HOURS_RECOGNIZE, SERVICE_RECORD_CORRECT, SERVICE_RECORD_IMPORT,
             POINTS_HOURS_REPORT};
     private static final Duty[] ROSTER_READ = {SERVICE_ROSTER_MANAGE, SERVICE_HOURS_RECOGNIZE};
@@ -44,42 +44,71 @@ public class ServiceHoursService {
     private final ActivityServiceAttendanceAccess activities;
     private final ObjectMapper json;
 
+    private static Duty[] matching(Duty[] duties, String category) {
+        if (category == null) return duties;
+        var allowed = java.util.Arrays.copyOf(duties,duties.length+1);
+        allowed[duties.length] = ServiceHoursAuthorization.coordinator(category);
+        return allowed;
+    }
+
     public Map<String,Object> items(long actor, String organization, String category, int limit, String cursor) {
-        var scope = authorization.read(actor, ITEM_READ);
+        var decision = authorization.decision(actor);
         var page = page("service-items", actor, limit, cursor, organization, category);
-        return page.result(store.items(scope.filter(organization), category(category), page.offset(), page.fetch())
-                .stream().map(ServiceHoursService::view).toList());
+        var results = new java.util.ArrayList<Item>();
+        boolean allowed = false;
+        for (var type : category == null ? CATEGORIES : Set.of(category(category))) {
+            var scope = authorization.availableScope(decision,matching(ITEM_READ,type));
+            if (scope.isEmpty() || organization != null && !scope.includes(organization)) continue;
+            allowed = true;
+            results.addAll(store.items(scope.filter(organization),type,0,Math.addExact(page.offset(),page.fetch())));
+        }
+        if (!allowed) throw denied();
+        results.sort(java.util.Comparator.comparing(Item::createdAt).thenComparing(Item::id).reversed());
+        return page.result(results.stream().skip(page.offset()).limit(page.fetch()).map(this::itemView).toList());
     }
 
     public Map<String,Object> item(long actor, String itemId) {
-        var scope = authorization.read(actor, ITEM_READ);
         var item = item(itemId, false);
+        var scope = authorization.read(actor, matching(ITEM_READ,item.category()));
         scope.require(item.organization());
-        return view(item);
+        return itemView(item);
+    }
+
+    private Map<String,Object> itemView(Item item) {
+        var result = view(item);
+        result.put("credit", ServiceCreditChanges.current(store,json,item));
+        return result;
     }
 
     public JsonNode createItem(long actor, String key, JsonNode body) {
-        fields(body, "organizationId", "category", "title", "activityId");
+        fields(body, "organizationId", "category", "title", "activityId", "credit");
         String organization = id(body, "organizationId");
         Decision decision = authorization.begin(actor);
-        authorization.requireWrite(decision, organization, SERVICE_ITEM_MANAGE);
         String category = choice(body, "category", CATEGORIES);
+        authorization.requireWrite(decision, organization, SERVICE_ITEM_MANAGE, ServiceHoursAuthorization.coordinator(category));
         String title = text(body, "title", 200);
         Long activity = body.has("activityId") ? numericId(id(body, "activityId")) : null;
         if (activity != null && "DUTY_SERVICE".equals(category)) throw invalid("activityId");
         return command(actor, "ADMIN", "create-item", "", key, body, () -> {
             people.requireOrganization(organization);
-            if (activity != null) activities.requireNotCancelled(activity, true);
+            if (activity != null) {
+                activities.requireNotCancelled(activity, true);
+                if (store.ownedActivity(activity)) throw state("组织活动须使用发布时建立的参与事项");
+                authorization.requireWrite(decision,organization,SERVICE_ITEM_MANAGE);
+            }
             var item = new Item(id(), organization, category, title, activity, "ACTIVE", store.now());
+            var credit = body.has("credit") ? body.get("credit") : json.createObjectNode().put("enabled",false);
+            ServiceCreditChanges.selection(store,json,item,credit,true);
             store.insertItem(item, actor);
-            return view(item);
+            store.setCredit(item.id(),credit.toString());
+            return itemView(item);
         });
     }
 
     public JsonNode cancelItem(long actor, String itemId, String key) {
         Decision decision = authorization.begin(actor);
         var item = item(itemId, true);
-        authorization.requireWrite(decision, item.organization(), SERVICE_ITEM_MANAGE);
+        authorization.requireWrite(decision, item.organization(), SERVICE_ITEM_MANAGE, ServiceHoursAuthorization.coordinator(item.category()));
         return command(actor, "ADMIN", "cancel-item", itemId, key, null, () -> {
             store.cancelItem(itemId);
             return view(item(itemId, false));
@@ -88,22 +117,62 @@ public class ServiceHoursService {
 
     public Map<String,Object> sessions(long actor, String itemId, int limit, String cursor) {
         var item = item(itemId, false);
-        authorization.read(actor, ITEM_READ).require(item.organization());
+        authorization.read(actor, matching(ITEM_READ,item.category())).require(item.organization());
         var page = page("service-sessions", actor, limit, cursor, itemId);
-        return page.result(store.sessions(itemId, page.offset(), page.fetch()).stream().map(ServiceHoursService::view).toList());
+        return page.result(store.sessions(itemId, page.offset(), page.fetch()).stream().map(this::sessionView).toList());
     }
 
     public Map<String,Object> session(long actor, String sessionId) {
         var session = session(sessionId);
-        authorization.read(actor, ITEM_READ).require(item(session.itemId(), false).organization());
-        return view(session);
+        var parent = item(session.itemId(), false);
+        authorization.read(actor, matching(ITEM_READ,parent.category())).require(parent.organization());
+        return sessionView(session);
+    }
+
+    private Map<String,Object> sessionView(Session session) {
+        var result = view(session);
+        if (!"ACTIVE".equals(session.status())) return result;
+        var credit = store.credit(session.itemId());
+        int days = Integer.MAX_VALUE;
+        if (credit != null) {
+            for (var ref : ServiceCreditChanges.parse(json,credit).path("revisions")) {
+                var rule = store.creditRule(ref.path("revisionId").asText());
+                if (rule==null) throw new IllegalStateException("Missing credit revision");
+                days = Math.min(days,ServiceCreditChanges.parse(json,rule.policy()).at("/settings/recognitionWorkdays").asInt(3));
+            }
+        }
+        if (days == Integer.MAX_VALUE) days = 3;
+        var due = session.through();
+        while (days>0) {
+            due = due.plusDays(1);
+            if (due.getDayOfWeek().getValue()<=5) days--;
+        }
+        result.put("recognitionDueOn",due);
+        result.put("recognitionStatus",!store.pendingRecognition(session.id()) ? "COMPLETED" :
+                shanghaiDate(store.now()).isAfter(due) ? "OVERDUE" : "PENDING");
+        return result;
     }
 
     public JsonNode createSession(long actor, String itemId, String key, JsonNode body) {
         fields(body, "title", "date", "attendanceRule");
         Decision decision = authorization.begin(actor);
         var item = item(itemId, true);
-        authorization.requireWrite(decision, item.organization(), SERVICE_ITEM_MANAGE);
+        authorization.requireWrite(decision, item.organization(), SERVICE_ITEM_MANAGE, ServiceHoursAuthorization.coordinator(item.category()));
+        var session = arrangement(itemId,body);
+        return command(actor, "ADMIN", "create-session", itemId, key, body, () -> {
+            active(item, null);
+            var credit = store.credit(item.id());
+            if (credit!=null) {
+                for (var ref : ServiceCreditChanges.parse(json,credit).path("revisions"))
+                    if (store.creditRule(ref.path("revisionId").asText()).effectiveFrom().isAfter(session.from())) throw invalid("date");
+            }
+            store.insertSession(session, actor);
+            return sessionView(session);
+        });
+    }
+
+    static Session arrangement(String itemId, JsonNode body) {
+        fields(body,"title","date","attendanceRule");
         String title = text(body, "title", 200);
         LocalDate date = date(text(body, "date", 10), "date");
         var rule = body.path("attendanceRule");
@@ -124,18 +193,14 @@ public class ServiceHoursService {
             }
             default -> fields(rule, "mode");
         }
-        var session = new Session(id(), itemId, title, date, date, null, mode, fixed, starts, ends, "ACTIVE");
-        return command(actor, "ADMIN", "create-session", itemId, key, body, () -> {
-            active(item, null);
-            store.insertSession(session, actor);
-            return view(session);
-        });
+        return new Session(id(), itemId, title, date, date, null, mode, fixed, starts, ends, "ACTIVE");
     }
 
     public JsonNode cancelSession(long actor, String sessionId, String key) {
         Decision decision = authorization.begin(actor);
         var context = locked(sessionId);
-        authorization.requireWrite(decision, context.item().organization(), SERVICE_ITEM_MANAGE);
+        authorization.requireWrite(decision, context.item().organization(), SERVICE_ITEM_MANAGE,
+                ServiceHoursAuthorization.coordinator(context.item().category()));
         return command(actor, "ADMIN", "cancel-session", sessionId, key, null, () -> {
             store.cancelSession(sessionId);
             return view(session(sessionId));
@@ -144,7 +209,7 @@ public class ServiceHoursService {
 
     public Map<String,Object> participants(long actor, String sessionId, int limit, String cursor) {
         var context = context(sessionId);
-        authorization.read(actor, ROSTER_READ).require(context.item().organization());
+        authorization.read(actor, matching(ROSTER_READ,context.item().category())).require(context.item().organization());
         var page = page("service-participants", actor, limit, cursor, sessionId);
         var now = store.now();
         return page.result(store.participants(sessionId, page.offset(), page.fetch()).stream()
@@ -154,7 +219,7 @@ public class ServiceHoursService {
     public Map<String,Object> personOptions(long actor, String sessionId, String organization, String stage, String q,
                                             int limit, String cursor) {
         var context = context(sessionId);
-        authorization.read(actor, ROSTER_READ).require(context.item().organization());
+        authorization.read(actor, matching(ROSTER_READ,context.item().category())).require(context.item().organization());
         people.lock(false);
         var now = people.now();
         String owner = context.item().organization();
@@ -176,16 +241,20 @@ public class ServiceHoursService {
     public JsonNode addParticipants(long actor, String sessionId, String key, JsonNode body) {
         Decision decision = authorization.begin(actor);
         var context = locked(sessionId);
-        authorization.requireWrite(decision, context.item().organization(), SERVICE_ROSTER_MANAGE);
+        authorization.requireWrite(decision, context.item().organization(), SERVICE_ROSTER_MANAGE,
+                ServiceHoursAuthorization.coordinator(context.item().category()));
         String source = choice(body, "source", Set.of("PERSON_SELECTION", "ACTIVITY_REGISTRATIONS"));
         boolean registrations = "ACTIVITY_REGISTRATIONS".equals(source);
         String field = registrations ? "registrationIds" : "personIds";
         fields(body, "source", field);
         var ids = ids(body, field);
         if (registrations && context.item().activityId() == null) throw state("事项没有关联活动");
-        if (registrations) activities.requireRegistrationRead(actor);
+        if (registrations && !store.managedActivity(context.item().activityId(),context.item().organization(),context.item().id()))
+            activities.requireRegistrationRead(actor);
         return command(actor, "ADMIN", "add-participants", sessionId, key, body, () -> {
             active(context.item(), context.session());
+            var mode = store.allocation(context.item().id());
+            if (mode != null && (!registrations || !"ASSIGN".equals(mode))) throw state("该活动不允许手工安排");
             var result = new ArrayList<Map<String,Object>>();
             var now = store.now();
             for (String candidate : ids) {
@@ -199,6 +268,7 @@ public class ServiceHoursService {
                     person = candidate;
                     requireMember(person, context.item().organization(), people.now());
                 }
+                if (store.full(sessionId)) throw state("场次名额已满");
                 if (store.participant(sessionId, person) != null) throw duplicate();
                 var row = new Participant(sessionId, person, personName(person),
                         registrations ? "ACTIVITY_REGISTRATION" : source, registrationId, "ASSIGNED",
@@ -214,7 +284,8 @@ public class ServiceHoursService {
         fields(body, "expectedVersion");
         Decision decision = authorization.begin(actor);
         var context = locked(sessionId);
-        authorization.requireWrite(decision, context.item().organization(), SERVICE_ROSTER_MANAGE);
+        authorization.requireWrite(decision, context.item().organization(), SERVICE_ROSTER_MANAGE,
+                ServiceHoursAuthorization.coordinator(context.item().category()));
         return command(actor, "ADMIN", "remove-participant", sessionId + "/" + personId, key, body, () -> {
             var row = participant(sessionId, personId);
             version(body, row.version());
@@ -275,7 +346,8 @@ public class ServiceHoursService {
     private JsonNode writeBatch(long actor, String sessionId, String key, JsonNode body, boolean manual) {
         Decision decision = authorization.begin(actor);
         var context = locked(sessionId);
-        authorization.requireWrite(decision, context.item().organization(), SERVICE_HOURS_RECOGNIZE);
+        authorization.requireWrite(decision, context.item().organization(), SERVICE_HOURS_RECOGNIZE,
+                ServiceHoursAuthorization.coordinator(context.item().category()));
         var inputs = array(body, manual ? "records" : "decisions");
         return command(actor, "ADMIN", manual ? "register-records" : "recognize-participants", sessionId, key, body, () -> {
             var now = store.now();
@@ -289,7 +361,12 @@ public class ServiceHoursService {
                 authorization.independentActor(actor, person);
                 if (manual) {
                     fields(input, "personId", "minutes", "reason");
-                    var row = manualParticipant(actor, context, person, "MANUAL");
+                    var row = store.participant(sessionId,person);
+                    if (row == null) {
+                        if (store.allocation(context.item().id()) != null) throw state("活动参与人须先完成报名安排");
+                        row = manualParticipant(actor, context, person, "MANUAL");
+                    } else if (row.recordId()!=null || !"ASSIGNED".equals(row.state())) throw duplicate();
+                    verifyRegistration(context.item(),row);
                     result.add(view(recognize(actor, row, "MANUAL", recognizedMinutes(input, "minutes", context.item().category()),
                             text(input, "reason", 2000), now, null, null)));
                 } else {
@@ -297,12 +374,19 @@ public class ServiceHoursService {
                     version(input, row.version());
                     if (row.recordId() != null) throw duplicate();
                     if (!"ASSIGNED".equals(row.state())) throw state("当前参与状态不可认定");
+                    if (!"ABSENT".equals(input.path("outcome").asText())) verifyRegistration(context.item(),row);
                     decideAttendance(actor, context, row, input, now);
                     result.add(view(context.session(), participant(sessionId, person), now));
                 }
             }
             return wire(manual ? "records" : "items", result);
         });
+    }
+
+    private void verifyRegistration(Item item, Participant row) {
+        if (row.registrationId()==null) return;
+        long user = activities.submittedUser(item.activityId(),row.registrationId());
+        if (!row.personId().equals(people.trustedBoundPerson(user))) throw state("报名人员绑定有变，请重新核实");
     }
 
     private void decideAttendance(long actor, Context context, Participant row, JsonNode input, LocalDateTime now) {
@@ -370,7 +454,19 @@ public class ServiceHoursService {
         authorization.independentActor(actor, original.personId());
         locked(original.sessionId());
         return command(actor, "ADMIN", "change-record", recordId, key, body, () -> {
-            var fact = record(recordId);
+            return correctLocked(actor, record(recordId), body);
+        });
+    }
+
+    void correctAppeal(long actor, String recordId, String person, String org, JsonNode body) {
+        var original = record(recordId);
+        if (!org.equals(original.organization()) || !person.equals(original.personId())) throw missing();
+        authorization.independentActor(actor, person);
+        locked(original.sessionId());
+        correctLocked(actor, record(recordId), body);
+    }
+
+    private Map<String,Object> correctLocked(long actor, Recognition fact, JsonNode body) {
             String action = choice(body, "action", Set.of("CORRECT", "REVOKE"));
             boolean revoke = "REVOKE".equals(action);
             if (revoke) fields(body, "action", "expectedVersion", "reason");
@@ -378,7 +474,6 @@ public class ServiceHoursService {
             version(body, fact.version());
             return history(change(actor, fact, action, revoke ? null : recognizedMinutes(body, "minutes", fact.category()),
                     text(body, "reason", 2000), store.now(), null));
-        });
     }
 
     public Map<String,Object> records(long actor, boolean admin, String organization, String person, String session,
@@ -436,7 +531,7 @@ public class ServiceHoursService {
         if (row.recordId() != null) throw duplicate();
         String record = id();
         store.recognize(record, row, source, minutes, RULE, now);
-        store.bindPointsRevisions(record);
+        ServiceCreditChanges.bind(store,json,context(row.sessionId()).item(),record);
         store.revision(record, new Revision(1, "RECOGNIZE", actor, now, minutes, reason, proposal, batch));
         updateParticipation(row, "EFFECTIVE", row.checkIn(), row.checkOut());
         return record(record);
@@ -507,6 +602,8 @@ public class ServiceHoursService {
 
     Context locked(String sessionId) {
         var snapshot = session(sessionId);
+        var initial = item(snapshot.itemId(),false);
+        if (initial.activityId()!=null) activities.lock(initial.activityId());
         var parent = item(snapshot.itemId(), true);
         return new Context(parent, store.session(sessionId, true));
     }
@@ -528,7 +625,8 @@ public class ServiceHoursService {
                                       String category, LocalDate from, LocalDate through, String state) {
         checkRange(from, through);
         if (state != null && !Set.of("EFFECTIVE", "REVOKED").contains(state)) throw invalid("state");
-        var scopes = admin ? authorization.read(actor, RECORD_READ).filter(organization) : null;
+        if (admin && session!=null && category==null) category = context(session).item().category();
+        var scopes = admin ? authorization.read(actor, matching(RECORD_READ,category(category))).filter(organization) : null;
         return new RecordFilter(scopes, admin ? person : authorization.self(actor), session,
                 category(category), from, through, state);
     }

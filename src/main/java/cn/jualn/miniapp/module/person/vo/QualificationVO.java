@@ -12,7 +12,8 @@ public final class QualificationVO {
     public record Import(String importId,String organizationId,String sourceReference,String state,List<QualificationBO.Column> columns,String version,Instant expiresAt,Integer rowCount,Integer invalidRowCount,Integer importedCount,Mapping mapping,String namespace,String fileStatus,Instant fileRetainUntil,String planId,Instant planExpiresAt) {}
     public record Mapping(int sheetIndex, int headerRow, MappingColumns columns, List<QualificationBO.StageValue> stageValues) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record MappingColumns(int realName, int studentNumber, Integer majorClass, int stageId) {}
+    public record MappingColumns(int realName, int studentNumber, Integer majorClass, int stageId,
+                                 Integer admissionYear, Integer cohortNumber, Integer stageEffectiveOn) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Entry(String rosterEntryId,String organizationId,String realName,String studentNumberMasked,String majorClass,String expectedStageId,String baselineStatus,String sourceReference,String version,String personId,String accountBindingState,PersonVO.Identity personIdentity) {
         @com.fasterxml.jackson.annotation.JsonProperty public String sourceEffect() {return "TRACE_ONLY";}

@@ -115,16 +115,54 @@ public class RosterWorkbook {
                 if(rows.size()>=10000) throw invalidWorkbook();
                 var errors=new ArrayList<RowError>();
                 String name=value(row,c.realName(),"realName",100,errors),number=student(row,c.studentNumber(),errors),
-                    majorClass=value(row,c.majorClass(),"majorClass",200,errors),raw=value(row,c.stageId(),"stageId",100,errors);
+                    majorClass=c.majorClass()==0 ? null : value(row,c.majorClass(),"majorClass",200,errors),raw=value(row,c.stageId(),"stageId",100,errors);
                 String stage=stages.get(raw);if(stage==null && !raw.isBlank()) throw invalid("stageValues");
                 if(stage==null) errors.add(new RowError("stageId","UNKNOWN_STAGE"));
-                rows.add(new ParsedRow(n+1,new PrivateValues(name,number,majorClass),stage,errors));
+                rows.add(new ParsedRow(n+1,new PrivateValues(name,number,majorClass),stage,errors,
+                        optionalNumber(row, c.admissionYear(), "admissionYear", errors),
+                        optionalNumber(row, c.cohortNumber(), "cohortNumber", errors), null,
+                        optionalDate(row, c.stageEffectiveOn(), errors)));
             }
             var duplicates=new HashMap<String,Integer>();rows.stream().filter(r->r.errors().stream().noneMatch(e->"studentNumber".equals(e.field()))).forEach(r->duplicates.merge(r.values().studentNumber().strip(),1,Integer::sum));
             for(var r:rows) if(duplicates.getOrDefault(r.values().studentNumber().strip(),0)>1) r.errors().add(new RowError("studentNumber","DUPLICATE"));
             return rows;
         } catch(IOException e) {throw invalidWorkbook();}
     }
+    private static Integer optionalNumber(Row row, Integer index, String field, List<RowError> errors) {
+        if (index == null) return null;
+        var cell = row.getCell(index - 1);
+        if (cell == null || literal(cell).isBlank()) return null;
+        try {
+            String raw = switch (cell.getCellType()) {
+                case NUMERIC -> Integer.toString(java.math.BigDecimal.valueOf(cell.getNumericCellValue()).intValueExact());
+                case STRING -> cell.getStringCellValue().strip();
+                default -> throw new IllegalArgumentException();
+            };
+            if ("cohortNumber".equals(field)) raw = raw.replaceFirst("^(?:第)?([0-9]+)期$", "$1");
+            if (!raw.matches("admissionYear".equals(field) ? "[1-9][0-9]{3}" : "[1-9][0-9]*"))
+                throw new IllegalArgumentException();
+            return Integer.valueOf(raw);
+        } catch (ArithmeticException | IllegalArgumentException e) {
+            errors.add(new RowError(field, "INVALID_CELL"));
+            return null;
+        }
+    }
+
+    private static java.time.LocalDate optionalDate(Row row, Integer index, List<RowError> errors) {
+        if (index == null) return null;
+        var cell = row.getCell(index - 1);
+        if (cell == null || literal(cell).isBlank()) return null;
+        try {
+            if (cell.getCellType() == CellType.STRING) return java.time.LocalDate.parse(cell.getStringCellValue().strip());
+            if (cell.getCellType() == CellType.NUMERIC && org.apache.poi.ss.usermodel.DateUtil.isCellDateFormatted(cell))
+                return cell.getLocalDateTimeCellValue().toLocalDate();
+        } catch (java.time.DateTimeException | IllegalArgumentException e) {
+            // Report invalid cells together with the rest of this row.
+        }
+        errors.add(new RowError("stageEffectiveOn", "INVALID_CELL"));
+        return null;
+    }
+
     private static boolean blank(Row row) {for(var c:row) if(!literal(c).isBlank()) return false;return true;}
     private static String cellType(Cell cell) {
         if(cell==null) return "BLANK";
@@ -184,8 +222,10 @@ public class RosterWorkbook {
     }
     private static void validate(Mapping m,PersonCatalog catalog) {
         if(m==null || m.sheetIndex()<0 || m.headerRow()<1 || m.headerRow()>1048576 || m.columns()==null || m.stageValues()==null || m.stageValues().isEmpty() || m.stageValues().size()>4) throw invalid("mapping");
-        var c=m.columns();var columns=List.of(c.realName(),c.studentNumber(),c.majorClass(),c.stageId());
-        if(columns.stream().anyMatch(n->n<1 || n>16384) || columns.stream().distinct().count()!=4) throw invalid("columns");
+        var c=m.columns();var columns=java.util.stream.Stream.of(c.realName(),c.studentNumber(),
+                c.majorClass() == 0 ? null : c.majorClass(),c.stageId(),c.admissionYear(),c.cohortNumber(),c.stageEffectiveOn())
+                .filter(java.util.Objects::nonNull).toList();
+        if(columns.stream().anyMatch(n->n<1 || n>16384) || columns.stream().distinct().count()!=columns.size()) throw invalid("columns");
         var seen=new HashSet<String>();for(var s:m.stageValues()) if(s==null || !seen.add(text(s.cellValue(),100,"cellValue")) || !catalog.confirmed(s.stageId())) throw invalid("stageValues");
     }
 }

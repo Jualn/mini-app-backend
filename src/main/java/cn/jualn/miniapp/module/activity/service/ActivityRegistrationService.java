@@ -15,8 +15,14 @@ public interface ActivityRegistrationService {
     ActivityFormBO getForm(Long activityId);
     ActivityFormBO getAdminForm(Long activityId);
     ActivityRegistrationBO submit(Long activityId, JsonNode formData);
-    ActivityRegistrationWriteBO submitContract(Long activityId, String formVersion, JsonNode answers, RegistrationVersionBO expectedVersion);
-    ActivityRegistrationBO replaceMineContract(Long activityId, String formVersion, JsonNode answers, RegistrationVersionBO expectedVersion);
+    default ActivityRegistrationWriteBO submitContract(Long activityId, String formVersion, JsonNode answers, RegistrationVersionBO expectedVersion) {
+        return submitContract(activityId,formVersion,answers,expectedVersion,null);
+    }
+    ActivityRegistrationWriteBO submitContract(Long activityId, String formVersion, JsonNode answers, RegistrationVersionBO expectedVersion, String sessionId);
+    default ActivityRegistrationBO replaceMineContract(Long activityId, String formVersion, JsonNode answers, RegistrationVersionBO expectedVersion) {
+        return replaceMineContract(activityId,formVersion,answers,expectedVersion,null);
+    }
+    ActivityRegistrationBO replaceMineContract(Long activityId, String formVersion, JsonNode answers, RegistrationVersionBO expectedVersion, String sessionId);
     ActivityRegistrationBO cancelMineContract(Long activityId, RegistrationVersionBO expectedVersion);
     cn.jualn.miniapp.module.activity.bo.MyActivityRegistrationPageBO pageMine(String cursor, Integer status, int pageSize);
     ActivityRegistrationBO getMine(Long activityId);

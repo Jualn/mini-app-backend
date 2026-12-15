@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.publicevent.converter;
 
+import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.publicevent.bo.PublicEventDetailBO;
 import cn.jualn.miniapp.module.publicevent.bo.PublicEventPageBO;
@@ -146,6 +147,6 @@ public class PublicEventResourceConverter {
         };
     }
     private OffsetDateTime time(LocalDateTime value) {
-        return value == null ? null : value.atZone(BUSINESS_ZONE).toOffsetDateTime();
+        return value == null ? null : value.atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime();
     }
 }

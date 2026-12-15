@@ -37,6 +37,7 @@ public class LearningMaterialService {
     private final Clock clock;
     private final ObjectMapper objectMapper = new ObjectMapper()
             .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
+    private final ConcurrentHashMap<String, Credentials> credentials = new ConcurrentHashMap<>();
     private final Set<String> signing = ConcurrentHashMap.newKeySet();
 
     @Scheduled(fixedDelay = 1000)
@@ -321,7 +322,7 @@ public class LearningMaterialService {
 
     private File decode(String json) {
         try {
-            return objectMapper.readValue(value, File.class);
+            return objectMapper.readValue(json, File.class);
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }

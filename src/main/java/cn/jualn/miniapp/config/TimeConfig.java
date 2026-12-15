@@ -18,7 +18,9 @@ import java.time.ZoneId;
 @Configuration
 public class TimeConfig {
 
-    /** Platform business timezone. The single authoritative definition. */
+    /**
+     * Platform business timezone. The single authoritative definition.
+     */
     public static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
 
     @Bean

@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.person.service.access;
 
+import cn.jualn.miniapp.module.admin.auth.service.AdminRequestAccess;
+
 
 import org.springframework.http.HttpStatus;
 import java.time.LocalDateTime;
@@ -26,7 +28,9 @@ public class CurrentPersonAuthentication implements PersonAuthentication {
 
     private long session(boolean locked) {
         try {
-            return locked ? tokens.requireAuthenticatedSessionIdentity() : tokens.requireAuthenticatedSession();
+            if (locked) return tokens.requireAuthenticatedSessionIdentity();
+            Long actor = AdminRequestAccess.actor();
+            return actor != null ? actor : tokens.requireAuthenticatedSession();
         } catch (NotLoginException failure) {
             throw failure;
         } catch (ContractProblemException failure) {

@@ -87,6 +87,11 @@ public interface LearningTaskProviders {
     }
 
     default void creditFact(LearningTaskBO.Credit credit, String person, long task, long assignment, long submission,
+                            String review, boolean eligible, boolean extended) {
+        creditFact(credit, person, task, assignment, submission, review, eligible);
+    }
+
+    default void creditFact(LearningTaskBO.Credit credit, String person, long task, long assignment, long submission,
                             String review, boolean eligible) {
         throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
     }

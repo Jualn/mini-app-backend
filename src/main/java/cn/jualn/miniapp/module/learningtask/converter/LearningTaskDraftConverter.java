@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.learningtask.converter;
 
+import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO;
 import cn.jualn.miniapp.module.learningtask.dto.admin.LearningTaskDraftRequest;
 import cn.jualn.miniapp.module.learningtask.vo.admin.LearningTaskAdminVO;
@@ -86,14 +87,16 @@ public class LearningTaskDraftConverter {
         if (value == null) return null;
         var persons = value.persons();
         return new LearningTaskBO.Audience(persons == null ? List.of() : persons.personIds(), value.accounts() == null ? List.of() : value.accounts().userIds(),
-                persons == null ? List.of() : persons.filters().stream().map(f -> new LearningTaskBO.Filter(f.organizationIds(), f.identityIds(), f.developmentStageIds())).toList(), persons == null ? null : persons.authorizedScopeId(),
+                persons == null ? List.of() : persons.filters().stream().map(f -> new LearningTaskBO.Filter(f.organizationIds(), f.identityIds(), f.developmentStageIds(),
+                        f.cohortIds(), f.admissionYears(), f.excludedAdmissionYears())).toList(), persons == null ? null : persons.authorizedScopeId(),
                 persons == null || persons.organizationSelections() == null ? List.of() : persons.organizationSelections().stream()
                         .map(g -> new LearningTaskBO.OrganizationSelection(g.organizationId(), g.personIds())).toList());
     }
 
     private LearningTaskAdminVO.Audience audienceVO(LearningTaskBO.Audience value) {
         if (value == null) return null;
-        var filters = value.filters().stream().map(f -> new LearningTaskAdminVO.Filter(optional(f.organizationIds()), optional(f.identityIds()), optional(f.developmentStageIds()))).toList();
+        var filters = value.filters().stream().map(f -> new LearningTaskAdminVO.Filter(optional(f.organizationIds()), optional(f.identityIds()), optional(f.developmentStageIds()),
+                optional(f.cohortIds()),optional(f.admissionYears()),optional(f.excludedAdmissionYears()))).toList();
         boolean persons = !value.personIds().isEmpty() || !value.filters().isEmpty() || value.authorizedScopeId() != null;
         return new LearningTaskAdminVO.Audience(persons ? new LearningTaskAdminVO.Persons(optional(value.personIds()), optional(filters), value.authorizedScopeId(),
                 optional(value.organizationSelections().stream().map(g -> new LearningTaskAdminVO.OrganizationSelection(g.organizationId(), g.personIds())).toList())) : null,
@@ -105,10 +108,10 @@ public class LearningTaskDraftConverter {
     }
 
     public LocalDateTime local(OffsetDateTime value) {
-        return value == null ? null : LocalDateTime.ofInstant(value.toInstant(), ZONE);
+        return value == null ? null : LocalDateTime.ofInstant(value.toInstant(), TimeConfig.BUSINESS_ZONE);
     }
 
     private String wire(LocalDateTime value) {
-        return value == null ? null : value.atZone(ZONE).toOffsetDateTime().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
+        return value == null ? null : value.atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
     }
 }

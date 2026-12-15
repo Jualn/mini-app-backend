@@ -1,6 +1,9 @@
 package cn.jualn.miniapp.module.points.mapper;
 
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Update;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDate;
@@ -10,6 +13,62 @@ import java.util.Set;
 
 @Mapper
 public interface ServiceHoursMapper {
+    @Select("SELECT person_id FROM points_appeal WHERE id=#{id}")
+    String appealOwner(String id);
+    record Template(String id, String organization, String plan, long version, String definition) {}
+    @Select("SELECT id FROM points_plan_revision WHERE plan_id=#{plan} AND effective_from<=#{through} ORDER BY effective_from DESC")
+    List<String> reportRevisions(@Param("plan") String plan, @Param("through") java.time.LocalDate through);
+    @Select("SELECT id AS cohort_id,organization_id,stage_id,cohort_number AS number,starts_on FROM party_cohort WHERE id=#{id}")
+    cn.jualn.miniapp.module.person.mapper.PersonMapper.Cohort reportCohort(String id);
+    @Select("""
+        SELECT EXISTS(SELECT 1 FROM person_membership WHERE person_id=#{person} AND organization_id=#{org}
+            AND valid_from < #{firstEnd} AND (valid_until IS NULL OR valid_until > #{lastStart}))
+        """)
+    boolean memberDuring(@Param("person") String person,@Param("org") String org,
+            @Param("firstEnd") LocalDateTime firstEnd,@Param("lastStart") LocalDateTime lastStart);
+
+    record Profile(Integer admissionYear, String majorClass, String stageId, String cohortId) {}
+
+    @Select("""
+        SELECT p.admission_year, r.major_class, x.stage_id, c.id cohort_id FROM person_profile p
+        LEFT JOIN person_major_class_registration r ON r.person_id=p.id
+        LEFT JOIN person_stage_experience x ON x.person_id=p.id AND x.effective_on<=#{day}
+          AND (x.ended_before IS NULL OR x.ended_before>#{day})
+        LEFT JOIN party_cohort c ON c.id=x.cohort_id AND c.organization_id=#{org}
+        WHERE p.id=#{person}
+        """)
+    Profile profile(@Param("person") String person, @Param("org") String org, @Param("day") java.time.LocalDate day);
+
+    String TEMPLATE = "SELECT id,organization_id organization,plan_id plan,version,definition FROM points_report_template ";
+    @Select(TEMPLATE + "WHERE organization_id=#{org} ORDER BY id")
+    List<Template> templates(String org);
+    @Select("<script>" + TEMPLATE + "WHERE id=#{id} <if test='lock'>FOR UPDATE</if></script>")
+    Template template(@Param("id") String id, @Param("lock") boolean lock);
+    @Insert("INSERT INTO points_report_template(id,organization_id,plan_id,version,definition) VALUES(#{id},#{organization},#{plan},#{version},#{definition})")
+    void insertTemplate(Template row);
+    @Update("UPDATE points_report_template SET version=#{version},definition=#{definition} WHERE id=#{id} AND version=#{version}-1")
+    int updateTemplate(Template row);
+
+
+    @Select("""
+        SELECT EXISTS(SELECT 1 FROM activity_session_binding b WHERE b.session_id=#{session}
+         AND b.capacity IS NOT NULL AND b.capacity<=(SELECT COUNT(*) FROM service_participant p
+           WHERE p.session_id=b.session_id AND p.state IN ('ASSIGNED','EFFECTIVE')))
+        """)
+    boolean full(String session);
+
+    @Select("SELECT EXISTS(SELECT 1 FROM service_participant WHERE session_id=#{session} AND state='ASSIGNED')")
+    boolean pendingRecognition(String session);
+
+
+    @Select("SELECT EXISTS(SELECT 1 FROM activity_management WHERE activity_id=#{activity} AND organization_id=#{org} AND item_id=#{item})")
+    boolean managedActivity(@Param("activity") long activity,@Param("org") String org,@Param("item") String item);
+    @Select("SELECT JSON_UNQUOTE(JSON_EXTRACT(participation_plan,'$.allocation')) FROM activity_management WHERE item_id=#{item}")
+    String allocation(String item);
+
+    @Select("SELECT EXISTS(SELECT 1 FROM activity_management WHERE activity_id=#{id} AND organization_id IS NOT NULL)")
+    boolean ownedActivity(long id);
+
     record Item(String id, String organization, String category, String title, Long activityId,
                 String status, LocalDateTime createdAt) {}
     record Session(String id, String itemId, String title, LocalDate from, LocalDate through,
@@ -33,7 +92,7 @@ public interface ServiceHoursMapper {
                        LocalDateTime expires, int count) {}
     record ImportRow(String id, String representation, byte[] student, boolean manuallyMatched,
                      String verificationReference, Long verifiedBy, LocalDateTime verifiedAt) {}
-    record ReportRow(int position, String representation) {}
+    record ReportRow(int position, String representation, String sources) {}
     record PositionedImportRow(int position, ImportRow row) {}
 
     LocalDateTime now();
@@ -65,7 +124,79 @@ public interface ServiceHoursMapper {
                            @Param("excludedSession") String excludedSession);
     void recognize(@Param("id") String id, @Param("row") Participant row, @Param("source") String source,
                    @Param("minutes") Integer minutes, @Param("rule") String rule, @Param("now") LocalDateTime now);
-    void bindPointsRevisions(String recordId);
+    record CreditPreview(String id, String itemId, long actor, String proposal, String impact, String evidenceDigest,
+                         LocalDateTime expiresAt, LocalDateTime appliedAt) {}
+    record CreditRule(String planId, String revisionId, String organization, String name, LocalDate effectiveFrom,
+                      String policy, String status) {}
+    record CreditFact(String id, String person, LocalDate day, LocalDate through, String state, long version,
+                      String source, Long registrationId, long participantVersion, Integer minutes) {}
+    record CreditBinding(String planId, String revisionId, String project, String recordId) {}
+
+    @Select("SELECT credit FROM service_item WHERE id=#{id}")
+    String credit(String id);
+    @Select("SELECT credit_version FROM service_item WHERE id=#{id}")
+    long creditVersion(String id);
+    @Update("UPDATE service_item SET credit=#{credit},credit_version=credit_version+1 WHERE id=#{id}")
+    void setCredit(@Param("id") String id,@Param("credit") String credit);
+    @Select("""
+        SELECT v.plan_id,v.id revision_id,p.organization_id organization,p.name,v.effective_from,v.policy,p.status
+        FROM points_plan_revision v JOIN points_plan p ON p.id=v.plan_id WHERE v.id=#{revision}
+        """)
+    CreditRule creditRule(String revision);
+    @Select("""
+        SELECT v.plan_id,v.id revision_id,p.organization_id organization,p.name,v.effective_from,v.policy,p.status
+        FROM points_plan_revision v JOIN points_plan p ON p.id=v.plan_id
+        WHERE p.organization_id=#{org} AND p.status='ACTIVE' AND v.effective_from<=#{day}
+        ORDER BY p.name,p.id,v.effective_from DESC
+        """)
+    List<CreditRule> creditOptions(@Param("org") String org,@Param("day") LocalDate day);
+    @Select("""
+        SELECT r.id,r.person_id person,s.occurred_from AS `day`,s.occurred_through through,r.state,r.version,
+               p.source,p.registration_id,p.version participant_version,r.minutes
+        FROM service_session s JOIN service_record r ON r.session_id=s.id
+        JOIN service_participant p ON p.session_id=s.id AND p.person_id=r.person_id
+        WHERE s.item_id=#{item} ORDER BY r.id FOR UPDATE
+        """)
+    List<CreditFact> creditFacts(String item);
+    @Select("""
+        SELECT e.plan_id,e.revision_id,e.project,e.record_id FROM points_service_entry e
+        JOIN service_record r ON r.id=e.record_id JOIN service_session s ON s.id=r.session_id
+        WHERE s.item_id=#{item} AND e.active=1 ORDER BY e.plan_id,e.revision_id,e.record_id
+        """)
+    List<CreditBinding> bindings(String item);
+    @Select("""
+        SELECT id FROM points_report WHERE organization_id=#{org}
+          AND JSON_UNQUOTE(JSON_EXTRACT(specification,'$.criteria.planId'))=#{plan}
+          AND JSON_UNQUOTE(JSON_EXTRACT(specification,'$.criteria.period.from'))<=#{through}
+          AND JSON_UNQUOTE(JSON_EXTRACT(specification,'$.criteria.period.through'))>=#{day} ORDER BY id
+        """)
+    List<String> affectedReports(@Param("org") String org,@Param("plan") String plan,
+                                 @Param("day") LocalDate day,@Param("through") LocalDate through);
+    @Update("""
+        UPDATE points_service_entry e JOIN service_record r ON r.id=e.record_id
+        JOIN service_session s ON s.id=r.session_id SET e.active=0,e.binding_version=e.binding_version+1
+        WHERE s.item_id=#{item} AND e.active=1
+        """)
+    void deactivateCredit(String item);
+    @Insert("""
+        INSERT INTO points_service_entry(id,plan_id,revision_id,record_id,project)
+        VALUES(UUID(),#{planId},#{revisionId},#{recordId},#{project}) AS incoming
+        ON DUPLICATE KEY UPDATE revision_id=incoming.revision_id,project=incoming.project,
+          active=1,binding_version=binding_version+1
+        """)
+    void bindCredit(CreditBinding row);
+    @Insert("""
+        INSERT INTO service_credit_preview(id,item_id,actor,proposal,impact,evidence_digest,expires_at)
+        VALUES(#{id},#{itemId},#{actor},#{proposal},#{impact},#{evidenceDigest},#{expiresAt})
+        """)
+    void previewCredit(CreditPreview row);
+    @Select("""
+        SELECT id,item_id,actor,proposal,impact,evidence_digest,expires_at,applied_at
+        FROM service_credit_preview WHERE id=#{id} FOR UPDATE
+        """)
+    CreditPreview creditPreview(String id);
+    @Update("UPDATE service_credit_preview SET applied_at=#{now} WHERE id=#{id} AND applied_at IS NULL AND expires_at>#{now}")
+    int applyCredit(@Param("id") String id,@Param("now") LocalDateTime now);
     int changeRecord(@Param("row") Recognition row, @Param("state") String state, @Param("minutes") Integer minutes);
     void revision(@Param("recordId") String recordId, @Param("row") Revision row);
     List<Revision> revisions(String id);

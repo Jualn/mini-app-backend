@@ -42,10 +42,6 @@ public final class AuthorizationPermissions {
  public static final String OFFICIAL_CONTENT_READ = "official-content:read";
  public static final String OFFICIAL_CONTENT_UNPUBLISH = "official-content:unpublish";
  public static final String ORGANIZATION_MAP_MANAGE = "organization:map-manage";
- public static final String POINTS_ADJUST = "points:adjust";
- public static final String POINTS_ADJUST_APPROVE = "points:adjust-approve";
- public static final String POINTS_READ = "points:read";
- public static final String POINTS_REVIEW = "points:review";
  public static final String POST_DICTIONARY_MANAGE = "post-dictionary:manage";
  public static final String POST_DICTIONARY_READ = "post-dictionary:read";
  public static final String POST_CURATE = "post:curate";

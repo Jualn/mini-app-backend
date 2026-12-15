@@ -14,6 +14,10 @@ public class ActivityServiceAttendanceAccess {
     private final ActivityRegistrationMapper registrations;
     private final CurrentAuthorization authorization;
 
+    public void lock(long activityId) {
+        if (activities.selectForUpdate(activityId)==null) throw ContractProblemException.notFound("资源不存在");
+    }
+
     public void requireNotCancelled(long activityId, boolean lock) {
         var activity = lock ? activities.selectForUpdate(activityId) : activities.selectByIdNotDeleted(activityId);
         if (activity == null) throw ContractProblemException.notFound("资源不存在");

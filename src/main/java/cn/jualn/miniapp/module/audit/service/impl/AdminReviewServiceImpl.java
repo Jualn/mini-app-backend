@@ -116,7 +116,14 @@ public class AdminReviewServiceImpl implements AdminReviewService {
         }
         List<AdminReviewItemBO> items = rows.stream().map(this::toItemBO).toList();
         var locations=growth.locations(items.stream().map(i->new cn.jualn.miniapp.module.content.bo.ManagementTarget.Reference(i.getTargetType(),i.getTargetId())).toList());
-        for(var item:items)item.setManagementTarget(locations.get(item.getTargetType()+":"+item.getTargetId()));
+        for (var item : items) {
+            var resolved = locations.get(item.getTargetType() + ":" + item.getTargetId());
+            var link = resolved.growth();
+            if (growthQuery != (link != null) || link != null && !growthOrgs.contains(link.organizationId()))
+                throw cn.jualn.miniapp.module.post.GrowthProblems.missing();
+            item.setManagementTarget(resolved.target());
+            item.setGrowthRecord(link);
+        }
         AdminReviewSummaryRow summary = growthQuery ? contentAuditLogMapper.selectGrowthReviewSummary(namespaces,actual.getGrowthType(),actual.getGrowthOrganizationId(),growthOrgs) : namespaces == null ? contentAuditLogMapper.selectAdminReviewSummary()
                 : contentAuditLogMapper.selectScopedReviewSummary(namespaces);
         long pending = summary == null ? 0L : valueOrZero(summary.getPending());
@@ -153,7 +160,9 @@ public class AdminReviewServiceImpl implements AdminReviewService {
         authorizeReview(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),row.getTargetType(),row.getTargetId(),"review:read");
         AdminReviewDetailBO detail = new AdminReviewDetailBO();
         copyItem(row, detail);
-        detail.setManagementTarget(growth.location(targetTypeKey(row.getTargetType()),row.getTargetId()));
+        var resolved = growth.resolve(targetTypeKey(row.getTargetType()), row.getTargetId());
+        detail.setManagementTarget(resolved.target());
+        detail.setGrowthRecord(resolved.growth());
         var round=reviews.find(taskId);
         if(round!=null) {
             authorizeRound(round,cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),false);
@@ -300,7 +309,6 @@ public class AdminReviewServiceImpl implements AdminReviewService {
         MachineFacts facts = parseMachineFacts(row.getWxDetail());
         var round=reviews.find(row.getTaskId());
         if(round!=null) item.setReview(reviews.projection(round));
-        item.setGrowthRecord(growth.link(row.getTargetType()==1?"post":"comment",row.getTargetId()));
         item.setTaskId(row.getTaskId());
         item.setTargetId(row.getTargetId());
         item.setTargetType(targetTypeKey(row.getTargetType()));

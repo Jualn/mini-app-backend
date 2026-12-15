@@ -182,10 +182,10 @@ class ActivityRegistrationDatabaseTest {
         assertNull(service.getMine(activityId));
         assertThrows(ContractProblemException.class, () -> service.cancelMine(activityId));
         allowAdmin = false;
-        assertThrows(cn.dev33.satoken.exception.NotPermissionException.class, () -> service.pageAdmin(activityId, null, null, 20));
-        assertThrows(cn.dev33.satoken.exception.NotPermissionException.class, () -> service.getAdminRegistration(activityId, id));
-        assertThrows(cn.dev33.satoken.exception.NotPermissionException.class, () -> service.exportXlsx(activityId, null));
-        assertThrows(cn.dev33.satoken.exception.NotPermissionException.class, () -> service.invalidate(activityId, id, "test"));
+        assertEquals(403, assertThrows(ContractProblemException.class, () -> service.pageAdmin(activityId, null, null, 20)).getStatus().value());
+        assertEquals(403, assertThrows(ContractProblemException.class, () -> service.getAdminRegistration(activityId, id)).getStatus().value());
+        assertEquals(403, assertThrows(ContractProblemException.class, () -> service.exportXlsx(activityId, null)).getStatus().value());
+        assertEquals(403, assertThrows(ContractProblemException.class, () -> service.invalidateContract(activityId, id, "test", null)).getStatus().value());
     }
     @Test void listExportStatusAndActivityOwnershipMatch() throws Exception {
         long id = service.submit(activityId, parse(data)).getId();
@@ -458,7 +458,12 @@ class ActivityRegistrationDatabaseTest {
                     .nodeType("REGISTRATION_END").startPrecision(2).startTime(registrationEnd).build());
             return nodes;
         });
-        return new ActivityRegistrationServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), activityMapper, registrationMapper,
+        var authorization = mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class, call -> {
+            if (!allowAdmin && call.getMethod().getName().startsWith("require"))
+                throw ContractProblemException.forbidden("无权限访问");
+            return org.mockito.Answers.RETURNS_DEFAULTS.answer(call);
+        });
+        return new ActivityRegistrationServiceImpl(authorization, activityMapper, registrationMapper,
                 new ActivityParticipationPolicy(), timelineService, mock(ActivityPublicHistory.class), mock(ActivityReminderCatchUp.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.ActivityRegistrationPolicyService.class));
     }
 }

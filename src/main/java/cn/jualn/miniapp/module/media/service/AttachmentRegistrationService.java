@@ -78,7 +78,8 @@ public class AttachmentRegistrationService {
   if(source==null) {throw ContractProblemException.forbidden("无权限访问");}
   var upload=uploads.selectOne(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<MediaUploadRecord>().eq(MediaUploadRecord::getObjectKey,source));
   if(upload==null || !source.equals(upload.getObjectKey()) || !Long.valueOf(actor).equals(upload.getUserId())) throw ContractProblemException.forbidden("Use an upload owned by this administrator");
-  authorization.require(actor, CurrentAuthorization.namespace(TargetType.fromCode(upload.getTargetType())),"media:write");
+  if (java.util.Objects.equals(TargetType.ACTIVITY.getCode(),upload.getTargetType())) authorization.requireActivityUpload(actor);
+  else authorization.require(actor, CurrentAuthorization.namespace(TargetType.fromCode(upload.getTargetType())),"media:write");
  }
  private Supplier<MediaAttachmentBO> prepare(long actor,String kind,String name,String url) {
   if(!Set.of("IMAGE","POSTER","QR_CODE","PDF","WORD","LINK").contains(kind) || name==null || name.isBlank() || name.trim().length()>200 || url==null || !url.matches("^https?://.+")) throw ContractProblemException.validation(new ContractProblemException.Violation("body","#","INVALID_VALUE","Invalid attachment"));

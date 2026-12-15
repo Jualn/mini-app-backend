@@ -90,11 +90,11 @@ public final class TimelineSchedulePolicy {
     }
 
     private static LocalDateTime local(java.time.OffsetDateTime value) {
-        return value == null ? null : value.atZoneSameInstant(BUSINESS_ZONE).toLocalDateTime();
+        return value == null ? null : value.atZoneSameInstant(TimeConfig.BUSINESS_ZONE).toLocalDateTime();
     }
 
     private static java.time.OffsetDateTime offset(LocalDateTime value) {
-        return value == null ? null : value.atZone(BUSINESS_ZONE).toOffsetDateTime();
+        return value == null ? null : value.atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime();
     }
 
     private static boolean blank(String value) {

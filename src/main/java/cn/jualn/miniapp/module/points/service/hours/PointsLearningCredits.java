@@ -38,7 +38,7 @@ public class PointsLearningCredits {
                 var revisions = plans.effectiveThrough(plan.id(), today);
                 if (revisions.isEmpty()) continue;
                 var view = planService.view(plan, revisions.get(0));
-                if (learningRule(view) != null) options.add(view);
+                if (learningRule(view, "*") != null) options.add(view);
             }
             if (page.size() < 100) break;
         }
@@ -46,18 +46,26 @@ public class PointsLearningCredits {
     }
 
     public String validateSelection(String planId, String revisionId) {
+        return validateSelection(planId,revisionId,null);
+    }
+
+    public String validateSelection(String planId, String revisionId, String project) {
         var plan = planService.requirePlan(planId, true);
         var today = shanghaiDate(clock.now());
         var revisions = plans.effectiveThrough(plan.id(), today);
         if (!"ACTIVE".equals(plan.status()) || revisions.isEmpty() || !revisionId.equals(revisions.get(0).id())
-                || learningRule(planService.view(plan, revisions.get(0))) == null)
+                || learningRule(planService.view(plan, revisions.get(0)),project) == null)
             throw conflict("points-policy-mismatch", "所选规则不是当前可用的学习任务规则");
         return plan.organization();
     }
 
     public String historicalOrganization(String planId, String revisionId) {
+        return historicalOrganization(planId,revisionId,null);
+    }
+
+    public String historicalOrganization(String planId, String revisionId, String project) {
         var plan = planService.requirePlan(planId, false);
-        if (learningRule(planService.view(plan, planService.requireRevision(planId, revisionId))) == null)
+        if (learningRule(planService.view(plan, planService.requireRevision(planId, revisionId)), project) == null)
             throw conflict("points-policy-mismatch", "所选规则未启用学习任务积分");
         return plan.organization();
     }
@@ -71,8 +79,13 @@ public class PointsLearningCredits {
     }
 
     public void update(String planId, String revisionId, String person, long task, long assignment,
-                       long submission, LocalDate from, LocalDate through, String review, boolean eligible) {
+                       long submission, LocalDate from, LocalDate through, String review, boolean eligible,
+                       String project, LocalDate creditedOn, boolean extended) {
         var plan = planService.requirePlan(planId, false);
+        var revision = planService.requireRevision(planId,revisionId);
+        var settings = planService.policy(revision).path("settings");
+        var day = creditedOn == null ? from : creditedOn;
+        if (extended && "ON_TIME_ONLY".equals(settings.path("learningDeadline").asText())) eligible = false;
         String state = switch (review) {
             case "APPROVED" -> eligible ? "COUNTED" : "NOT_COUNTED";
             case "REJECTED" -> "NOT_COUNTED";
@@ -90,27 +103,29 @@ public class PointsLearningCredits {
             case "LATE_NOT_ELIGIBLE" -> "该提交窗口不计分";
             default -> "学习成果待审核";
         };
+        if ("COUNTED".equals(state) && day.isBefore(revision.effectiveFrom())) {
+            state = "NOT_COUNTED";
+            reason = "RULE_NOT_APPLICABLE";
+            text = "业务日期或人员资格不符合制度";
+        }
         var now = clock.now();
         store.update(new Entry(id(), planId, revisionId, plan.organization(), person, task, assignment, submission, from,
-                through, state, reason, text, "COUNTED".equals(state) ? now : null, now, 1, null, null));
+                through, state, reason, text, "COUNTED".equals(state) ? now : null, now, 1, null, null, project == null ? "LEARNING_TASK" : project, creditedOn));
     }
 
     public Map<String,Object> projection(String plan, long assignment) {
         var found = store.facts(plan, null, null, null, assignment, null, null);
         if (found.isEmpty()) return wire("state", "NOT_COUNTED", "statusText", "尚未提交学习成果");
-        var entry = found.get(0);
-        String points = null;
-        if ("COUNTED".equals(entry.state())) {
-            var selected = planService.requirePlan(plan, false);
-            var rule = learningRule(planService.view(selected, planService.requireRevision(plan, entry.revisionId())));
-            points = java.util.Objects.requireNonNull(rule).path("points").asText();
-        }
-        return wire("state", entry.state(), "statusText", entry.statusText(), "entryId", entry.id(), "points", points);
+        var view = queries.learningEntry(plan,assignment);
+        return wire("state",view.get("state"),"statusText",view.get("statusText"),
+                "entryId",view.get("entryId"),"points",view.get("points"));
     }
 
-    private static JsonNode learningRule(Map<String,Object> view) {
+    private static JsonNode learningRule(Map<String,Object> view, String project) {
         for (var rule : (JsonNode) view.get("rules")) {
-            if ("LEARNING_TASK".equals(rule.path("project").asText())) return rule;
+            var code = rule.path("project").asText();
+            if ("LEARNING_TASK".equals(rule.path("source").asText(code))
+                    && ("*".equals(project) || code.equals(project == null ? "LEARNING_TASK" : project))) return rule;
         }
         return null;
     }

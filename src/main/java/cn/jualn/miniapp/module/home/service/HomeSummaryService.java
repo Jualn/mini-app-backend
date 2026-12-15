@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.home.service;
 
+import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.common.async.ContextCopyDecorator;
 import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.module.home.model.HomeContent.Module;
@@ -34,7 +35,7 @@ public class HomeSummaryService {
     }
 
     public Summary get(long requestStarted) {
-        var at = OffsetDateTime.now(BUSINESS_ZONE);
+        var at = OffsetDateTime.now(TimeConfig.BUSINESS_ZONE);
         long deadline = Math.min(deadline(requestStarted), System.nanoTime() + MODULE_BUDGET);
         if (System.nanoTime() >= deadline) throw AdminQuery.unavailable();
 

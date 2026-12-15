@@ -22,6 +22,7 @@ import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursProtocol.
 @RequiredArgsConstructor
 class ServiceHoursAuthorization {
     enum Duty {
+        ACTIVITY_ORGANIZATION_MANAGE("activity:organization-manage"),
         SERVICE_ITEM_MANAGE("points:service-item-manage"),
         SERVICE_ROSTER_MANAGE("points:service-roster-manage"),
         SERVICE_HOURS_RECOGNIZE("points:service-hours-recognize"),
@@ -32,8 +33,16 @@ class ServiceHoursAuthorization {
         POINTS_PERSON_HISTORY_REPORT("points:person-history-report"),
         POINTS_POLICY_MANAGE("points:policy-manage"),
         POINTS_CLASSIFICATION_REVIEW("points:classify"),
-        POINTS_COMPETITION_REVIEW("points:competition-review");
+        POINTS_COMPETITION_REVIEW("points:competition-review"),
+        VOLUNTEER_COORDINATE("points:volunteer-coordinate"),
+        PRACTICE_COORDINATE("points:practice-coordinate"),
+        DUTY_COORDINATE("points:duty-coordinate"),
+        POINTS_ASSESSMENT_MANAGE("points:assessment-manage"),
+        POINTS_NOTICE_PUBLISH("points:notice-publish"),
+        POINTS_APPEAL_REVIEW("points:appeal-review"),
+        POINTS_APPEAL_CONFIRM("points:appeal-confirm");
 
+        String namespace() { return this == ACTIVITY_ORGANIZATION_MANAGE ? "ACTIVITY" : "POINTS"; }
         final String permission;
         Duty(String permission) { this.permission = permission; }
     }
@@ -104,7 +113,7 @@ class ServiceHoursAuthorization {
 
     Scope availableScope(Decision decision, Duty... duties) {
         if (!decision.accountEligible() || decision.source() != Source.ASSIGNMENT) throw denied();
-        if (Arrays.stream(duties).anyMatch(duty -> decision.allowsWork(duty.name(), "POINTS", duty.permission))) {
+        if (Arrays.stream(duties).anyMatch(duty -> decision.allowsWork(duty.name(), duty.namespace(), duty.permission))) {
             return new Scope(true, Set.of());
         }
         var organizations = new HashSet<String>();
@@ -113,10 +122,19 @@ class ServiceHoursAuthorization {
             if (target == null || !"ORGANIZATION".equals(target.type())) continue;
             for (var duty : duties) {
                 if (duty != Duty.POINTS_PERSON_HISTORY_REPORT && duty.name().equals(grant.dutyCode())
-                        && grant.allows(duty.permission, "POINTS")) organizations.add(target.organizationId());
+                        && grant.allows(duty.permission, duty.namespace())) organizations.add(target.organizationId());
             }
         }
         return new Scope(false, organizations);
+    }
+
+    static Duty coordinator(String category) {
+        return switch (category) {
+            case "VOLUNTEERING" -> Duty.VOLUNTEER_COORDINATE;
+            case "SOCIAL_PRACTICE" -> Duty.PRACTICE_COORDINATE;
+            case "DUTY_SERVICE" -> Duty.DUTY_COORDINATE;
+            default -> throw ServiceHoursProtocol.invalid("category");
+        };
     }
 
     String self(long user) {

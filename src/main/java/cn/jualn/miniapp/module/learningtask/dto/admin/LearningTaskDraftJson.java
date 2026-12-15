@@ -70,19 +70,37 @@ public final class LearningTaskDraftJson {
     }
 
     public static cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Credit credit(JsonNode node) {
-        object(node, "credit", Set.of("planId", "revisionId", "period"));
+        object(node, "credit", Set.of("planId", "revisionId", "period", "project", "creditedOn"));
         var period = node.path("period");
         object(period, "credit/period", Set.of("from", "through"));
         try {
             var from = java.time.LocalDate.parse(text(period.get("from"), "credit/period/from", 10, 10, true));
             var through = java.time.LocalDate.parse(text(period.get("through"), "credit/period/through", 10, 10, true));
             if (from.getYear() < 1000 || through.getYear() > 9999 || through.isBefore(from)) throw invalid("credit/period");
+            var day = node.has("creditedOn") ? java.time.LocalDate.parse(text(node.get("creditedOn"),"credit/creditedOn",10,10,true)) : null;
+            if (day != null ? day.isBefore(from) || day.isAfter(through)
+                    : from.getYear()!=through.getYear() || (from.getMonthValue()-1)/3!=(through.getMonthValue()-1)/3)
+                throw invalid("credit/creditedOn");
+            var project = node.has("project") ? id(node.get("project"),"credit/project") : null;
+            if (project != null && !"LEARNING_TASK".equals(project) && !project.matches("CUSTOM_[A-Z0-9_]{1,48}"))
+                throw invalid("credit/project");
             return new cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Credit(
                     id(node.get("planId"), "credit/planId"), id(node.get("revisionId"), "credit/revisionId"),
-                    new cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.CreditPeriod(from, through));
+                    new cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.CreditPeriod(from, through), project, day);
         } catch (DateTimeParseException failure) {
             throw invalid("credit/period");
         }
+    }
+
+    private static List<Integer> years(JsonNode filter, String key) {
+        if (!filter.has(key)) return List.of();
+        var values = filter.path(key);
+        var years = new java.util.LinkedHashSet<Integer>();
+        if (!values.isArray() || values.isEmpty()) throw invalid(key);
+        for (var year : values)
+            if (!year.isIntegralNumber() || !year.canConvertToInt() || year.intValue()<1000 || year.intValue()>9999
+                    || !years.add(year.intValue())) throw invalid(key);
+        return List.copyOf(years);
     }
 
     private static Boolean optionalSupplement(JsonNode root) {
@@ -129,9 +147,11 @@ public final class LearningTaskDraftJson {
                 if (!values.isArray() || values.isEmpty() || values.size() > 20)
                     throw invalid("audience/persons/filters");
                 for (var filter : values) {
-                    object(filter, "audience/persons/filters", Set.of("organizationIds", "identityIds", "developmentStageIds"));
-                    if (filter.isEmpty()) throw invalid("audience/persons/filters");
-                    filters.add(new Filter(dimension(filter, "organizationIds"), dimension(filter, "identityIds"), dimension(filter, "developmentStageIds")));
+                    object(filter, "audience/persons/filters", Set.of("organizationIds", "identityIds", "developmentStageIds",
+                            "cohortIds", "admissionYears", "excludedAdmissionYears"));
+                    if (filter.isEmpty() || filter.size()==1 && filter.has("excludedAdmissionYears")) throw invalid("audience/persons/filters");
+                    filters.add(new Filter(dimension(filter, "organizationIds"), dimension(filter, "identityIds"), dimension(filter, "developmentStageIds"),
+                            dimension(filter,"cohortIds"), years(filter,"admissionYears"), years(filter,"excludedAdmissionYears")));
                 }
             }
             String scope = p.has("authorizedScopeId") ? id(p.get("authorizedScopeId"), "audience/persons/authorizedScopeId") : null;

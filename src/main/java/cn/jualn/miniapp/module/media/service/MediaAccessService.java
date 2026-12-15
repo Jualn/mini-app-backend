@@ -49,7 +49,10 @@ public class MediaAccessService implements MediaAccess {
                     boolean articleResource=articleIds.contains(id);
                     if(articleResource && articleFailure!=null) throw articleFailure;
                     if (value == null || ("CANDIDATE".equals(value.getRetention()) && !value.getExpiresAt().isAfter(LocalDateTime.now(TimeConfig.BUSINESS_ZONE)))
-                            || (types.isEmpty() && !Objects.equals(value.getRegisteredBy(),actor)) || (articleResource?!articleReadable.contains(id):!reusableAllowed(decision, types))) {
+                            || (types.isEmpty() && !Objects.equals(value.getRegisteredBy(),actor)) || (articleResource?!articleReadable.contains(id):!reusableAllowed(decision, types)
+                            && !(Objects.equals(value.getRegisteredBy(),actor) && types.contains(TargetType.ACTIVITY)
+                            && authorization.allowsActivityUpload(decision)
+                            && uploadRecordService.registeredPurpose(id,actor)==TargetType.ACTIVITY))) {
                         result.add(new AdminAttachmentReadBO(id, "UNAVAILABLE", null, null));
                         continue;
                     }
@@ -111,7 +114,12 @@ public class MediaAccessService implements MediaAccess {
             types.add(TargetType.fromCode(target.targetType()));
         }
         if (Objects.equals(readable.getRegisteredBy(),actor) && decision.accountEligible()) {
-            types.add(uploadRecordService.registeredPurpose(attachmentId, actor));
+            var purpose = uploadRecordService.registeredPurpose(attachmentId, actor);
+            if (purpose==TargetType.ACTIVITY && authorization.allowsActivityUpload(decision)) {
+                if (recheckBeforeCommit) authorization.requireActivityUpload(actor);
+                return;
+            }
+            types.add(purpose);
         }
         if (!reusableAllowed(decision, types)) {
             throw ContractProblemException.forbidden("无权限访问");

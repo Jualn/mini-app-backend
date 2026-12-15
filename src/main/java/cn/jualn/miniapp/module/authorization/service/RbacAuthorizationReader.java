@@ -61,13 +61,32 @@ public class RbacAuthorizationReader {
     /** Account-directory projection, evaluated once in the caller's current snapshot. Candidate SQL never grants access. */
     @Transactional(propagation = Propagation.MANDATORY)
     public Map<Long,Decision> managementDirectory() {
-        var at=mapper.now();var result=new LinkedHashMap<Long,Decision>();
-        for(long id:mapper.managementCandidates(at)) result.put(id,readCurrent(id,at));
+        var at = mapper.now();
+        var candidates = mapper.managementCandidates(at);
+        if (candidates.isEmpty()) return Map.of();
+        var definitions = definitions();
+        var result = new LinkedHashMap<Long, Decision>();
+        for (long id : candidates) result.put(id, readCurrent(id, at, definitions));
         return Map.copyOf(result);
+    }
+
+    private record Definitions(Map<String, Definition> permissions, Map<String, Definition> roles, String version) {}
+
+    // Reuse only within one directory evaluation. Subject, assignment and scope checks stay per user.
+    private Definitions definitions() {
+        var permissions = mapper.permissions();
+        var roles = mapper.roles();
+        catalog.verify(permissions, roles, mapper.members());
+        String version = catalog.runtimeVersion(permissions, roles);
+        return new Definitions(index(permissions), index(roles), unified == null ? version : unified.runtimeVersion(version));
     }
 
     // Governance invokes within its own READ_COMMITTED transaction after taking its mutex.
     Decision readCurrent(long userId, LocalDateTime now) {
+        return readCurrent(userId, now, null);
+    }
+
+    private Decision readCurrent(long userId, LocalDateTime now, Definitions directory) {
         Subject subject = mapper.subject(userId);
         if (subject == null || subject.getSource() == null || subject.getVersion() == null || subject.getVersion().isBlank())
             throw RbacProblems.unavailable();
@@ -83,10 +102,9 @@ public class RbacAuthorizationReader {
         // RBAC timestamps are UTC; compare restriction expiry in the User owner's existing time domain.
         boolean eligible = accountEligible(subject, now);
         if (source != Source.ASSIGNMENT) throw RbacProblems.unavailable();
-        var permissionRows = mapper.permissions();
-        var roleRows = mapper.roles();
-        catalog.verify(permissionRows, roleRows, mapper.members());
-        Map<String, Definition> permissions = index(permissionRows), roles = index(roleRows);
+        var definitions = directory == null ? definitions() : directory;
+        var permissions = definitions.permissions();
+        var roles = definitions.roles();
         List<Grant> grants = new ArrayList<>();
         var assignments = mapper.currentAssignments(userId, now).stream()
                 .filter(a -> a.isDutyAssignment() || "ROOT".equals(a.getRoleCode()))
@@ -113,7 +131,7 @@ public class RbacAuthorizationReader {
             if (!codes.isEmpty())
                 grants.add(new Grant(assignment.getId(), role.code(), assignment.getNamespace(), "GLOBAL", codes, assignment.getExpiresAt(), selection == null ? null : selection.dutyCode(), selection == null ? null : selection.target()));
         }
-        return new Decision(userId, source, subject.getVersion(), (unified == null ? catalog.runtimeVersion(permissionRows, roleRows) : unified.runtimeVersion(catalog.runtimeVersion(permissionRows, roleRows))), now, eligible, grants, catalog.ownerCapabilities(grants, permissions),
+        return new Decision(userId, source, subject.getVersion(), definitions.version(), now, eligible, grants, catalog.ownerCapabilities(grants, permissions),
                 eligible && unified != null && unified.hasAuthority(userId, now));
     }
 

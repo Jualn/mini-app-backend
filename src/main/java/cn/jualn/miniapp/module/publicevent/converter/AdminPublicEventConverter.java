@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.publicevent.converter;
 
+import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.eventcontent.bo.EventActionBO;
 import cn.jualn.miniapp.module.eventcontent.bo.EventContactBO;
@@ -161,8 +162,8 @@ public class AdminPublicEventConverter {
     private int actionType(String value) { return switch (value) { case "OFFICIAL_SITE" -> 1; case "JOIN_GROUP" -> 2; case "EMAIL_SUBMISSION" -> 3; case "OFFICIAL_NOTICE" -> 4; case "VIEW_ATTACHMENT" -> 5; case "DOWNLOAD" -> 6; case "EXTERNAL_REGISTRATION" -> 7; default -> 8; }; }
     private String actionType(Integer value) { return switch (value == null ? 8 : value) { case 1 -> "OFFICIAL_SITE"; case 2 -> "JOIN_GROUP"; case 3 -> "EMAIL_SUBMISSION"; case 4 -> "OFFICIAL_NOTICE"; case 5 -> "VIEW_ATTACHMENT"; case 6 -> "DOWNLOAD"; case 7 -> "EXTERNAL_REGISTRATION"; default -> "OTHER"; }; }
     private String timelineType(String value) { return TimelineSemantic.normalizeForRead(value); }
-    private LocalDateTime local(OffsetDateTime value) { return value == null ? null : value.atZoneSameInstant(BUSINESS_ZONE).toLocalDateTime(); }
-    private OffsetDateTime time(LocalDateTime value) { return value == null ? null : value.atZone(BUSINESS_ZONE).toOffsetDateTime(); }
+    private LocalDateTime local(OffsetDateTime value) { return value == null ? null : value.atZoneSameInstant(TimeConfig.BUSINESS_ZONE).toLocalDateTime(); }
+    private OffsetDateTime time(LocalDateTime value) { return value == null ? null : value.atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime(); }
     private String trim(String value) { return value == null ? null : value.trim(); }
     private String string(Long value) { return value == null ? null : value.toString(); }
     private int displayOrder(Integer value) { return value == null ? 0 : value; }

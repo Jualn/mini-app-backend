@@ -104,7 +104,7 @@ public class UnavailableLearningTaskProviders implements LearningTaskProviders {
 
     public void validateCredit(long actor, Long taskId, cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target taskTarget,
                                cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Credit credit) {
-        String organization = credits.validateSelection(credit.planId(), credit.revisionId());
+        String organization = credits.validateSelection(credit.planId(), credit.revisionId(), credit.project());
         scopes.creditUse(actor, taskTarget, organization, false);
     }
 
@@ -115,8 +115,8 @@ public class UnavailableLearningTaskProviders implements LearningTaskProviders {
 
     public void validateCreditManagement(long actor, cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target taskTarget,
                                          cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Credit credit, boolean newSelection) {
-        String organization = newSelection ? credits.validateSelection(credit.planId(), credit.revisionId())
-                : credits.historicalOrganization(credit.planId(), credit.revisionId());
+        String organization = newSelection ? credits.validateSelection(credit.planId(), credit.revisionId(), credit.project())
+                : credits.historicalOrganization(credit.planId(), credit.revisionId(), credit.project());
         scopes.creditUse(actor, taskTarget, organization, true);
     }
 
@@ -129,9 +129,9 @@ public class UnavailableLearningTaskProviders implements LearningTaskProviders {
     }
 
     public void creditFact(cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Credit credit, String person, long task,
-                           long assignment, long submission, String review, boolean eligible) {
+                           long assignment, long submission, String review, boolean eligible, boolean extended) {
         credits.update(credit.planId(), credit.revisionId(), person, task, assignment, submission,
-                credit.period().from(), credit.period().through(), review, eligible);
+                credit.period().from(), credit.period().through(), review, eligible, credit.project(), credit.creditedOn(), extended);
     }
 
     public java.util.Map<String,Object> creditResult(cn.jualn.miniapp.module.learningtask.bo.LearningTaskBO.Credit credit, long assignment) {

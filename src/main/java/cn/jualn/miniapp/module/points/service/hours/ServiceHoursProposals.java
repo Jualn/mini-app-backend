@@ -243,6 +243,8 @@ public class ServiceHoursProposals {
         String person = authorization.self(actor);
         var material = materials.proposalMaterial(file);
         authorizeMaterial(actor, person, material);
+        if (material.appealId() != null)
+            return materials.appealAccess(actor, file, material.appealId(), material.file().ownerUserId(), false);
         if (material.competitionClaimId() != null)
             return materials.competitionAccess(actor, file, material.competitionClaimId(), material.file().ownerUserId(), false);
         return material.proposalId() == null ? materials.proposalDraftAccess(actor, file, material.bindingId())
@@ -261,6 +263,8 @@ public class ServiceHoursProposals {
         if (material.proposalId() != null) {
             var row = proposal(material.proposalId(), false);
             if (!person.equals(row.person()) || !fileIds(parse(row.submission())).contains(material.file().fileId())) throw missing();
+        } else if (material.appealId() != null) {
+            if (!person.equals(store.appealOwner(material.appealId()))) throw missing();
         } else if (material.competitionClaimId() != null) {
             var row = competition.claim(material.competitionClaimId(), false);
             if (row == null || !person.equals(row.person())

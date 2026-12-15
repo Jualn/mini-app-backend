@@ -57,13 +57,14 @@ public class PartyPersonnelPlans {
 
     private final PartyPersonnelCorrections corrections;
     public record MatchRequest(String realName, String studentNumber, String majorClass, String stageId,
-                               String personId, Boolean confirmNew, Boolean keepCurrentValues) {}
+                               String personId, Boolean confirmNew, Boolean keepCurrentValues,
+                               Integer admissionYear, String cohortId, java.time.LocalDate stageEffectiveOn) {}
     public record Candidate(String personId, String realName) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Match(String outcome, String matchToken, String issue, String membershipAction, List<Candidate> candidates, java.util.Map<String, Object> current) {}
     public record Item(String action, String matchToken, String personId, String membershipId,
-                       String targetOrganizationId, Map<String, String> fields) {}
-    public record RowCorrection(int rowNumber, String personId, Map<String, String> fields) {}
+                       String targetOrganizationId, Map<String, Object> fields) {}
+    public record RowCorrection(int rowNumber, String personId, Map<String, Object> fields) {}
     public record Workbook(String importId, String parsedPlanId, String version, List<Integer> skipRows,
                            QualificationBO.ReviewDecision review, List<Integer> keepCurrentRows, List<RowCorrection> corrections) {}
     public record Request(String kind, List<Item> items, Workbook workbook) {}
@@ -71,6 +72,13 @@ public class PartyPersonnelPlans {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Effect(int sequence, String organizationId, String targetOrganizationId, String displayName,
                          List<String> actions, List<String> correctedFields, Map<String, String> changes) {
+        @com.fasterxml.jackson.annotation.JsonGetter("changes")
+        public Map<String,Object> responseChanges() {
+            if (changes == null) return null;
+            Map<String,Object> values = new java.util.LinkedHashMap<>(changes);
+            if (changes.get("admissionYear") != null) values.put("admissionYear",Integer.valueOf(changes.get("admissionYear")));
+            return values;
+        }
         public Effect(int sequence, String organizationId, String targetOrganizationId, String displayName, List<String> actions) {
             this(sequence, organizationId, targetOrganizationId, displayName, actions, null, null);
         }
@@ -99,6 +107,8 @@ public class PartyPersonnelPlans {
     private Match match(long actor, String organization, MatchRequest input, PersonReadContext c, boolean issueToken) {
         var at = c.evaluatedAt();
         if (input.personId() != null && !visible(actor, organization, input.personId(), at)) throw notFound();
+        if (input.cohortId() != null || input.stageEffectiveOn() != null)
+            corrections.validate(organization, input.stageId(), input.cohortId(), input.stageEffectiveOn(), c);
         var resolution = roster.matchRegistration(actor, organization, row(input), input.personId(), at);
         if ("BLOCKED".equals(resolution.outcome())) return new Match("UNRESOLVED", null, "UNRESOLVED", null, null, null);
         boolean created = roster.registrationPerson(input.studentNumber(), input.personId()) == null;
@@ -110,7 +120,7 @@ public class PartyPersonnelPlans {
                     || candidates.stream().anyMatch(candidate -> !roster.hasTrustedNumber(candidate.personId()))))
                 return new Match("UNRESOLVED", null, "UNRESOLVED", null, candidates, null);
         }
-        var result = roster.personnelMatch(row(input), resolution, input.personId(), c);
+        var result = roster.personnelMatch(row(input), resolution, input.personId(), c, organization);
         var token = issueToken && (!"DIFFERS".equals(result.outcome()) || Boolean.TRUE.equals(input.keepCurrentValues())) ? seal("party-match", new Matched(actor, organization, input, at.plusMinutes(10), version(actor, c))) : null;
         return new Match(result.outcome(), token, null, resolution.membershipAction(), null, result.current());
     }
@@ -313,8 +323,11 @@ public class PartyPersonnelPlans {
         if (body == null) throw invalid("body");
         var stage = optional(body.stageId(), 64, "stageId");
         if (stage != null && !catalog.confirmed(stage)) throw invalid("stageId");
+        if (body.admissionYear() != null && (body.admissionYear() < 1000 || body.admissionYear() > 9999))
+            throw invalid("admissionYear");
         return new MatchRequest(text(body.realName(), 100, "realName"), optional(body.studentNumber(), 100, "studentNumber"),
-                optional(body.majorClass(), 200, "majorClass"), stage, optional(body.personId(), 128, "personId"), body.confirmNew(), body.keepCurrentValues());
+                optional(body.majorClass(), 200, "majorClass"), stage, optional(body.personId(), 128, "personId"), body.confirmNew(), body.keepCurrentValues(),
+                body.admissionYear(), body.cohortId(), body.stageEffectiveOn());
     }
 
     private String optional(String value, int max, String field) {
@@ -322,7 +335,8 @@ public class PartyPersonnelPlans {
     }
 
     private ParsedRow row(MatchRequest input) {
-        return new ParsedRow(1, new PrivateValues(input.realName(), input.studentNumber(), input.majorClass()), input.stageId(), List.of());
+        return new ParsedRow(1, new PrivateValues(input.realName(), input.studentNumber(), input.majorClass()), input.stageId(), List.of(),
+                input.admissionYear(), null, input.cohortId(), input.stageEffectiveOn());
     }
 
     private String version(long actor, PersonReadContext c) {

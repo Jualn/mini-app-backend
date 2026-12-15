@@ -10,16 +10,18 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class ActivityPublicAccess {
+    private final cn.jualn.miniapp.module.points.service.hours.ActivityParticipation participation;
     private final ActivityMapper activities;
 
     public boolean isPubliclyVisible(Long id) {
-        return id != null && activities.existsPublicById(id);
+        return id != null && activities.existsPublicById(id) && participation.visible(id,cn.jualn.miniapp.common.constant.UserContext.getUserId());
     }
 
     public void require(Long id, boolean mutation) {
         Activity activity = id == null ? null : mutation
                 ? activities.selectForUpdate(id) : activities.selectByIdNotDeleted(id);
         requirePublished(activity);
+        participation.requireVisible(id,cn.jualn.miniapp.common.constant.UserContext.getUserId());
     }
 
     public static void requirePublished(Activity activity) {

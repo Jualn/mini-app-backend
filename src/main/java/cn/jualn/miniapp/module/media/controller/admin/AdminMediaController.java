@@ -27,7 +27,7 @@ public class AdminMediaController {
     @PostMapping("/official-content-upload-credentials")
     public UploadCredentials getOfficialContentUploadCredential(
             @Valid @RequestBody AdminMediaUploadCredentialRequest request) {
-        AdminStpUtil.STP_LOGIC.checkPermission("media:write");
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.MEDIA_WRITE);
         return new UploadCredentials(200, mediaService.generateAdminUploadCredential(TargetType.OFFICIAL_CONTENT, request.getFileNames(),
                 AdminStpUtil.STP_LOGIC.getLoginIdAsLong()));
     }
@@ -37,7 +37,7 @@ public class AdminMediaController {
     @PostMapping("/activity-upload-credentials")
     public ResponseEntity<CosUploadCredentialDTO> getActivityUploadCredential(
             @Valid @RequestBody AdminMediaUploadCredentialRequest request) {
-        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_EDIT);
+        AdminStpUtil.STP_LOGIC.checkLogin();
         return HttpResponses.noStore(mediaService.generateAdminUploadCredential(TargetType.ACTIVITY, request.getFileNames(),
                 AdminStpUtil.STP_LOGIC.getLoginIdAsLong()));
     }

@@ -23,6 +23,8 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ActivityDetailBO {
+    private com.fasterxml.jackson.databind.JsonNode units;
+    private com.fasterxml.jackson.databind.JsonNode participation;
     private Boolean allowRegistrationAfterStart;
     private String stageState;
 

@@ -28,7 +28,7 @@ public interface PointsEntryMapper {
 
     @Select("""
             <script>
-            SELECT e.id, e.revision_id, r.person_id, i.organization_id, i.category AS project,
+            SELECT e.id, e.revision_id, r.person_id, i.organization_id, COALESCE(e.project,i.category) AS project,
                 r.id AS record_id, r.session_id, i.activity_id, i.title, s.occurred_from AS `from`,
                 s.occurred_through AS through, r.state, r.minutes, r.version, r.recognized_at,
                 latest.acted_at AS changed_at, IF(r.version > 1, latest.reason, NULL) AS change_reason,
@@ -42,7 +42,7 @@ public interface PointsEntryMapper {
             LEFT JOIN service_record_revision previous ON previous.record_id = r.id AND previous.version = r.version - 1
             LEFT JOIN points_classification_decision c ON c.plan_id = e.plan_id AND c.person_id = r.person_id
               AND c.activity_id = i.activity_id AND c.occurred_from = s.occurred_from AND c.occurred_through = s.occurred_through
-            WHERE e.plan_id = #{plan}
+            WHERE e.active=1 AND e.plan_id = #{plan}
               <if test="classification">AND i.activity_id IS NOT NULL</if>
               <if test="people != null">
                 AND r.person_id IN
@@ -59,7 +59,7 @@ public interface PointsEntryMapper {
                             @Param("origin") String origin, @Param("id") String id, @Param("from") LocalDate from,
                             @Param("through") LocalDate through, @Param("classification") boolean classification);
 
-    @Select("SELECT plan_id FROM points_service_entry WHERE id = #{entry}")
+    @Select("SELECT plan_id FROM points_service_entry WHERE active=1 AND id = #{entry}")
     String planForEntry(String entry);
 
     @Select("SELECT id FROM service_record WHERE id = #{record} FOR UPDATE")
@@ -77,7 +77,7 @@ public interface PointsEntryMapper {
 
     @Select("""
             SELECT DISTINCT e.plan_id FROM points_service_entry e JOIN service_record r ON r.id = e.record_id
-            WHERE r.person_id = #{person}
+            WHERE e.active=1 AND r.person_id = #{person}
             """)
     Set<String> historicalPlans(String person);
 }

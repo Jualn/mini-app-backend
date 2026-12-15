@@ -63,6 +63,7 @@
                 sd.published_at AS publishedAt
                 FROM search_doc sd
                 JOIN activity a ON a.id = sd.target_id AND a.deleted_at IS NULL
+                <include refid="visibleActivity"/>
                 WHERE sd.target_type = 2
                 AND sd.status = 1
                 AND MATCH(sd.search_text) AGAINST(#{keyword} IN BOOLEAN MODE)
@@ -107,6 +108,7 @@
                 sd.published_at AS publishedAt
                 FROM search_doc sd
                 JOIN activity a ON a.id = sd.target_id AND a.deleted_at IS NULL
+                <include refid="visibleActivity"/>
                 WHERE sd.target_type = 2
                 AND sd.status = 1
                 AND MATCH(sd.search_text) AGAINST(#{keyword} IN BOOLEAN MODE)
@@ -135,5 +137,27 @@
         ORDER BY sd.target_type
     </select>
 
+    <sql id="visibleActivity">
+        AND NOT EXISTS (
+            SELECT 1 FROM activity_management am WHERE am.activity_id=a.id
+            AND am.visibility!='PUBLIC'
+            <if test="visibility != null and visibility.person != null">
+                AND NOT (
+                    (am.organization_id IS NULL
+                    <if test="!visibility.organizations.isEmpty()">
+                        OR am.organization_id IN
+                        <foreach collection="visibility.organizations" item="org" open="(" close=")" separator=",">#{org}</foreach>
+                    </if>)
+                    AND (
+                        (am.visibility='PERSONS' AND JSON_CONTAINS(am.management,JSON_QUOTE(#{visibility.person}),'$.visiblePersonIds'))
+                        <if test="!visibility.organizations.isEmpty()">
+                          OR (am.visibility='ORGANIZATION' AND JSON_UNQUOTE(JSON_EXTRACT(am.management,'$.visibleOrganizationId')) IN
+                          <foreach collection="visibility.organizations" item="org" open="(" close=")" separator=",">#{org}</foreach>)
+                        </if>
+                    )
+                )
+            </if>
+        )
+    </sql>
 </mapper>
 

@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.web;
 
+import cn.jualn.miniapp.module.admin.auth.service.AdminRequestAccess;
+
 import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.module.home.controller.HomeController;
 import cn.jualn.miniapp.common.web.AdminQueryNoStoreFilter;
@@ -54,7 +56,10 @@ public class ContextInterceptor implements AsyncHandlerInterceptor {
         if (AdminQrLoginRoutes.resource(
                 request.getRequestURI().substring(request.getContextPath().length()))) return true;
 
-        if (request.getAttribute(HomeController.AUTHENTICATED_ACTOR) instanceof Long actor) {
+        Long authenticated = AdminRequestAccess.actor(request);
+        if (authenticated != null) {
+            setUserId(authenticated);
+        } else if (request.getAttribute(HomeController.AUTHENTICATED_ACTOR) instanceof Long actor) {
             setUserId(actor);
         } else if (AdminAuditHttpAccess.resource(
                 request.getRequestURI().substring(

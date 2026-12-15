@@ -6,6 +6,7 @@ import cn.jualn.miniapp.module.person.service.roster.PartyPersonnelDirectory.Org
 import cn.jualn.miniapp.module.person.service.roster.PartyRosterService;
 import cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans;
 import cn.jualn.miniapp.module.person.converter.QualificationConverter;
+import cn.jualn.miniapp.module.person.service.roster.PartyCohorts;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +24,22 @@ public class PartyPersonnelController {
     private final PersonAuthentication authentication;
     private final PartyPersonnelDirectory directory;
     private final PartyRosterService roster;
+    private final PartyCohorts cohorts;
+
+    @GetMapping("/v1/admin/party-personnel/organizations/{organizationId}/cohorts")
+    public ResponseEntity<PartyCohorts.Page> cohorts(@PathVariable String organizationId,
+            @RequestParam(required = false) String stageId, @RequestParam(defaultValue = "1") String page,
+            @RequestParam(defaultValue = "20") String pageSize) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(cohorts.list(authentication.actor(),
+                organizationId, stageId, PersonController.page(page), PersonController.size(pageSize)));
+    }
+
+    @PostMapping("/v1/admin/party-personnel/organizations/{organizationId}/cohorts")
+    public ResponseEntity<?> createCohort(@PathVariable String organizationId, @RequestBody byte[] body,
+            @RequestHeader(value = "Idempotency-Key", required = false) String key) {
+        return ResponseEntity.status(201).cacheControl(CacheControl.noStore()).body(cohorts.create(authentication.actor(),
+                organizationId, QualificationController.body(body, PartyCohorts.Create.class), key));
+    }
 
     private static final int MAX_WORKFLOW_BODY_BYTES = 16_000_000;
     private final PartyPersonnelPlans plans;
@@ -81,10 +98,14 @@ public class PartyPersonnelController {
             @PathVariable String organizationId,
             @RequestParam(defaultValue = "1") String page,
             @RequestParam(defaultValue = "20") String pageSize,
-            @RequestParam(required = false) String q) {
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String stageId,
+            @RequestParam(required = false) String cohortId,
+            @RequestParam(required = false) Integer admissionYear) {
         long actor = authentication.actor();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(directory.members(actor, organizationId, PersonController.page(page), PersonController.size(pageSize), q));
+                .body(directory.members(actor, organizationId, PersonController.page(page), PersonController.size(pageSize),
+                        q, stageId, cohortId, admissionYear));
     }
 
     @GetMapping("/v1/admin/party-personnel/organizations/{organizationId}/members/{personId}")

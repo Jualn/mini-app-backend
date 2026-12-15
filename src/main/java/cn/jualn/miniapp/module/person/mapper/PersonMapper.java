@@ -18,6 +18,30 @@ import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface PersonMapper {
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    record Cohort(String cohortId, String organizationId, String stageId, int number, java.time.LocalDate startsOn) {}
+    record CohortFilter(String organization, String stage, int limit, long offset) {}
+
+    List<Cohort> cohorts(CohortFilter filter);
+    long cohortCount(CohortFilter filter);
+    Cohort cohortReceipt(@Param("organization") String organization, @Param("actor") long actor,
+                         @Param("digest") String digest);
+    int insertCohort(@Param("row") Cohort row, @Param("actor") long actor, @Param("digest") String digest,
+                     @Param("at") LocalDateTime at);
+
+    record Experience(String id, String personId, String stageId, String cohortId,
+                      java.time.LocalDate effectiveOn, java.time.LocalDate endedBefore) {}
+    List<Experience> experiences(String person);
+    Cohort cohort(String id);
+    Cohort cohortByNumber(@Param("org") String org, @Param("stage") String stage, @Param("number") int number);
+    int openExperience(Experience row);
+    int closeExperience(@Param("id") String id, @Param("end") java.time.LocalDate end);
+    int editExperience(Experience row);
+    Integer admissionYear(String person);
+    int setAdmissionYear(@Param("person") String person, @Param("year") Integer year);
+    int trainingChange(@Param("id") String id, @Param("person") String person, @Param("actor") long actor,
+                       @Param("at") LocalDateTime at, @Param("before") String before, @Param("after") String after);
+
     long gateShared();
 
     long currentEpoch();
@@ -84,7 +108,11 @@ public interface PersonMapper {
     List<cn.jualn.miniapp.module.person.bo.PersonBO.LocalMembership> organizationMembers(OrganizationMembers query);
 
     record PartyMembers(String organization, LocalDateTime now, String q, String matchedPerson,
-                        String personId, int limit, long offset) {
+                        String personId, int limit, long offset, String stage, String cohort, Integer year) {
+        public PartyMembers(String organization, LocalDateTime now, String q, String matchedPerson,
+                            String personId, int limit, long offset) {
+            this(organization, now, q, matchedPerson, personId, limit, offset, null, null, null);
+        }
     }
 
     record PartyNamedCandidates(boolean platform, List<String> organizations, LocalDateTime now, String name) {

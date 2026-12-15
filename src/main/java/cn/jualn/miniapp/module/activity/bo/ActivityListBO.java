@@ -14,6 +14,7 @@ import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ActivityListBO {
+    private com.fasterxml.jackson.databind.JsonNode units;
     private Boolean allowRegistrationAfterStart;
     private String stageState;
 

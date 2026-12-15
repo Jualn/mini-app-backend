@@ -26,8 +26,8 @@ public interface SearchDocMapper extends BaseMapper<SearchDoc> {
                                              @Param("targetType") Integer targetType,
                                              @Param("lastPublishedAt") LocalDateTime lastPublishedAt,
                                              @Param("lastId") Long lastId,
-                                             @Param("limit") Integer limit);
+                                             @Param("limit") Integer limit, @Param("visibility") cn.jualn.miniapp.module.points.service.hours.ActivityParticipation.Audience visibility);
 
-    List<SearchTabCountBO> selectTabCounts(@Param("keyword") String keyword);
+    List<SearchTabCountBO> selectTabCounts(@Param("keyword") String keyword, @Param("visibility") cn.jualn.miniapp.module.points.service.hours.ActivityParticipation.Audience visibility);
 }
 

@@ -1,20 +1,16 @@
 package cn.jualn.miniapp.module.article.service;
 
-import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
-import cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader;
+import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 /** Article capabilities use the canonical ARTICLE namespace and fresh primary-database decisions. */
 @Component
 @RequiredArgsConstructor
 public class ArticleAuthorization {
-    private final RbacAuthorizationReader reader;
-    private cn.jualn.miniapp.module.authorization.service.CurrentAuthorization current;
-    @org.springframework.beans.factory.annotation.Autowired
-    void current(org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.authorization.service.CurrentAuthorization> provider) {current=provider.getIfAvailable();}
+    private final CurrentAuthorization current;
+
     public enum Capability { READ, CREATE, EDIT, PUBLISH, UNPUBLISH, CATEGORY_READ, CATEGORY_MANAGE,
         MEDIA_READ, MEDIA }
 
@@ -31,10 +27,7 @@ public class ArticleAuthorization {
             case MEDIA_READ -> "media:read";
             case MEDIA -> "media:write";
         };
-        if(current!=null) {current.requireArticle(operator,permission);return operator;}
-        if (!reader.read(operator).allows(permission, "ARTICLE")) {
-            throw ContractProblemException.forbidden("Current Article capability is required");
-        }
+        current.requireArticle(operator, permission);
         return operator;
     }
 }

@@ -7,7 +7,12 @@ import java.util.List;
 /** Fixed Contract values. Private workbook values enter only the creator-authorized preview; ordinary reads and receipts remain masked. */
 public final class QualificationBO {
     private QualificationBO() {}
-    public record Columns(int realName,int studentNumber,int majorClass,int stageId) {}
+    public record Columns(int realName,int studentNumber,int majorClass,int stageId,
+                          Integer admissionYear, Integer cohortNumber, Integer stageEffectiveOn) {
+        public Columns(int realName, int studentNumber, int majorClass, int stageId) {
+            this(realName, studentNumber, majorClass, stageId, null, null, null);
+        }
+    }
     public record StageValue(String cellValue,String stageId) {}
     public record Mapping(int sheetIndex,int headerRow,Columns columns,List<StageValue> stageValues) {}
     public record Column(int sheetIndex,int columnIndex,String header) {}
@@ -42,7 +47,8 @@ public final class QualificationBO {
     }
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record PreviewRow(int rowNumber,String realName,String studentNumber,String majorClass,String stageId,
-                             List<RowError> errors,Resolution resolution,PersonnelMatch personnelMatch) {}
+                             List<RowError> errors,Resolution resolution,PersonnelMatch personnelMatch,
+                             Integer admissionYear, Integer cohortNumber, String cohortId, java.time.LocalDate stageEffectiveOn) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record PersonnelMatch(String outcome, java.util.Map<String, Object> current, String issue,
                                  String personId, List<String> editableFields, List<PersonnelCandidate> candidates, String membershipId) {
@@ -52,7 +58,8 @@ public final class QualificationBO {
     }
     public record PersonnelCandidate(String personId, String realName, String membershipId) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record ImportSource(String realName, String studentNumberMasked, String majorClass, String stageId) {}
+    public record ImportSource(String realName, String studentNumberMasked, String majorClass, String stageId,
+                               Integer admissionYear, String cohortId, java.time.LocalDate stageEffectiveOn) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record ImportEffect(int sequence, String organizationId, List<String> actions, String matchOutcome,
                                String decision, String issue, ImportSource source, String membershipId, String basis,
@@ -76,7 +83,12 @@ public final class QualificationBO {
     /** Encrypted persistence payload only. */
     @JsonInclude(JsonInclude.Include.NON_NULL) public record Resolution(String visibility,String outcome,String membershipAction,String personAction,String personId,String sourceAction) {}
     public record PrivateValues(String realName,String studentNumber,String majorClass) {}
-    public record ParsedRow(int rowNumber,PrivateValues values,String stageId,List<RowError> errors) {}
+    public record ParsedRow(int rowNumber,PrivateValues values,String stageId,List<RowError> errors,
+                            Integer admissionYear, Integer cohortNumber, String cohortId, java.time.LocalDate stageEffectiveOn) {
+        public ParsedRow(int rowNumber, PrivateValues values, String stageId, List<RowError> errors) {
+            this(rowNumber, values, stageId, errors, null, null, null, null);
+        }
+    }
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Entry(String rosterEntryId,String organizationId,String realName,String studentNumberMasked,String majorClass,
                         String expectedStageId,String baselineStatus,String sourceReference,String version,String personId,String accountBindingState,

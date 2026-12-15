@@ -33,6 +33,7 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class ActivityLifecycleService {
+    private final cn.jualn.miniapp.module.points.service.hours.ActivityParticipation participation;
     private final cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization;
     private final EventContentService eventContentService;
     private static final ActivityReminderPolicy REMINDER_POLICY = new ActivityReminderPolicy();
@@ -50,7 +51,7 @@ public class ActivityLifecycleService {
 
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void publishAdminActivity(Long activityId, Long operatorId) {
-        authorization.require(operatorId, "ACTIVITY","activity:publish");
+        participation.require(operatorId, activityId,"activity:publish");
 
         validateAdminAction(activityId, operatorId, null, false);
         Activity current = activityMapper.selectForUpdate(activityId);
@@ -60,6 +61,7 @@ public class ActivityLifecycleService {
         validateAdminSubmission(current);
         if (activityMapper.publishDirectly(activityId, initialFormVersionFor(current)) != 1)
             throw ContractProblemException.conflict("conflict", "活动发布失败");
+        participation.publish(current, operatorId);
         publicHistory.remember(activityMapper.selectForUpdate(activityId));
         refreshActivityReminder(activityMapper.selectForUpdate(activityId));
         afterCommit(() -> redisService.delete(RedisKeyConstant.activityDetail(activityId)));
@@ -67,7 +69,7 @@ public class ActivityLifecycleService {
 
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void takeDownAdminActivity(Long activityId, Long operatorId, String reason) {
-        authorization.require(operatorId, "ACTIVITY","activity:unpublish");
+        participation.require(operatorId, activityId,"activity:unpublish");
 
         validateAdminAction(activityId, operatorId, reason, true);
         Activity current = activityMapper.selectForUpdate(activityId);
@@ -85,7 +87,7 @@ public class ActivityLifecycleService {
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public AdminActivityDetailBO transitionAdminActivity(Long activityId, Long operatorId, String ifMatch, String action) {
         String permission=switch(action){case "publish"->"activity:publish";case "unpublish"->"activity:unpublish";case "cancel","end"->"activity:lifecycle";default->throw ContractProblemException.forbidden("无权限访问");};
-        authorization.require(operatorId, "ACTIVITY",permission);
+        participation.require(operatorId, activityId,permission);
 
         validateAdminAction(activityId, operatorId, null, false);
         Activity current = activityMapper.selectForUpdate(activityId);
@@ -139,6 +141,7 @@ public class ActivityLifecycleService {
         notifyService.cancelActivityPlans(activityId);
         if("unpublish".equals(action)) safetyReviews.getObject().invalidateSubject(2,activityId);
         Activity changed = activityMapper.selectForUpdate(activityId);
+        if (publishing) participation.publish(changed, operatorId);
         if (publishing) publicHistory.remember(changed);
         if (publishing && nextLifecycle == 0) refreshActivityReminder(changed);
         if ("cancel".equals(action)) {
@@ -161,7 +164,7 @@ public class ActivityLifecycleService {
 
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void cancelAdminActivity(Long activityId, Long operatorId, String reason) {
-        authorization.require(operatorId, "ACTIVITY","activity:lifecycle");
+        participation.require(operatorId, activityId,"activity:lifecycle");
 
         validateAdminAction(activityId, operatorId, reason, true);
         Activity current = activityMapper.selectForUpdate(activityId);
@@ -184,7 +187,7 @@ public class ActivityLifecycleService {
 
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void endAdminActivityEarly(Long activityId, Long operatorId, String reason) {
-        authorization.require(operatorId, "ACTIVITY","activity:lifecycle");
+        participation.require(operatorId, activityId,"activity:lifecycle");
 
         validateAdminAction(activityId, operatorId, reason, true);
         Activity current = activityMapper.selectForUpdate(activityId);
@@ -206,7 +209,7 @@ public class ActivityLifecycleService {
 
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public AdminActivityDetailBO recycle(Long id, Long operator, String ifMatch, boolean restore) {
-        authorization.require(operator, "ACTIVITY", restore ? "activity:edit" : "activity:unpublish");
+        participation.require(operator, id, restore ? "activity:edit" : "activity:unpublish");
         Activity current = activityMapper.lockRegistrationActivity(id);
         if (current == null) throw ContractProblemException.notFound("活动不存在");
         managementAudit.confirmed(operator, restore ? "restoreActivity" : "deleteActivity", "ACTIVITY", id.toString());
@@ -241,6 +244,7 @@ public class ActivityLifecycleService {
         if (!missing.isEmpty()) throw ContractProblemException.conflict("publish-validation-failed","发布内容不完整",missing);
         List<TimelineFactBO> timeline =
                 timelineService.listTimelinesByTarget(TargetType.ACTIVITY, activity.getId());
+        participation.verifyTimeline(activity.getId(),timeline);
         if (activity.getRegistrationMode() == null || !Set.of(1, 2, 3, 4).contains(activity.getRegistrationMode()))
             throw publicationInvalid("/registrationMode", "发布前请确认报名方式");
         if ((activity.getCapacity() == null) != (activity.getCapacityUnit() == null)

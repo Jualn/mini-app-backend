@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.points.service.hours;
 
+import cn.jualn.miniapp.config.TimeConfig;
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -95,7 +96,7 @@ class ServiceProposalNotifications {
                 .contentData(new cn.jualn.miniapp.module.notify.payload.data.AuditResultNoticeData(
                         title, approved ? "已通过" : "未通过", "",
                         result.decidedAt().atOffset(ZoneOffset.UTC)
-                                .atZoneSameInstant(ServiceHoursProtocol.SHANGHAI).toLocalDateTime())).build());
+                                .atZoneSameInstant(TimeConfig.BUSINESS_ZONE).toLocalDateTime())).build());
         mark(result, "INBOX_ACCEPTED");
     }
 

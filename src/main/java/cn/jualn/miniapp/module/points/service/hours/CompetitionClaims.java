@@ -36,7 +36,7 @@ import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursService.p
 @RequiredArgsConstructor
 @Transactional(isolation = Isolation.READ_COMMITTED)
 public class CompetitionClaims {
-    private static final List<String> AWARDS = List.of("PARTICIPATION", "SCHOOL", "PROVINCIAL", "NATIONAL_OR_ABOVE");
+    private static final List<String> AWARDS = List.of("PARTICIPATION", "COLLEGE", "SCHOOL", "PROVINCIAL", "NATIONAL_OR_ABOVE");
 
     private final CompetitionMapper store;
     private final PointsPlanMapper plans;
@@ -94,7 +94,7 @@ public class CompetitionClaims {
 
     public JsonNode create(long user, String key, JsonNode body) {
         fields(body, "organizationId", "plan", "registeredEditionId", "eventName", "organizer", "edition", "discipline",
-                "occurredOn", "claimedAward", "description", "fileIds", "eventType");
+                "occurredOn", "awardedOn", "claimedAward", "description", "fileIds", "eventType");
         String organization = id(body, "organizationId");
         String person = eligible(user, organization);
         var now = clock.now();
@@ -112,6 +112,8 @@ public class CompetitionClaims {
         var fingerprint = json.createObjectNode().put("bindingId", binding.bindingId()).set("submission", body);
         return command(user, false, "competition-create", organization, key, fingerprint, () -> {
             JsonNode policy = selectedRule(organization, planId, revisionId, true);
+            awardDate(body, body.path("claimedAward").asText(), date(optional(body, "occurredOn", 10), "occurredOn"),
+                    delta(planId, revisionId), now);
             String eventType = optional(body, "eventType", 120);
             if (body.has("registeredEditionId")) {
                 if (body.has("eventName") || body.has("organizer") || body.has("edition") || body.has("discipline"))
@@ -162,7 +164,7 @@ public class CompetitionClaims {
             var now = clock.now();
             Record recognized = null;
             if ("APPROVE".equals(action)) {
-                fields(body, "decision", "expectedVersion", "editionId", "edition", "award", "reason", "occurredOn");
+                fields(body, "decision", "expectedVersion", "editionId", "edition", "award", "reason", "occurredOn", "awardedOn");
                 recognized = approve(actor, claim, original, body, reason, now);
             } else {
                 fields(body, "decision", "expectedVersion", "reason");
@@ -193,22 +195,27 @@ public class CompetitionClaims {
         String award = choice(body, "award", Set.copyOf(AWARDS));
         var occurredOn = date(text(body, "occurredOn", 10), "occurredOn");
         if (occurredOn.isAfter(shanghaiDate(now))) throw invalid("occurredOn");
+        var awarded = awardDate(body, award, occurredOn,
+                delta(reference.path("planId").asText(), reference.path("revisionId").asText()), now);
         var row = store.personEdition(editionId, claim.person());
         if (row == null) {
             var newId = id();
             var value = wire("recordId", newId, "edition", edition, "personId", claim.person(), "organizationId",
-                    claim.organization(), "occurredOn", occurredOn.toString(), "award", award, "status", "EFFECTIVE", "version", "1");
+                    claim.organization(), "occurredOn", occurredOn.toString(), "awardedOn", awarded, "award", award, "status", "EFFECTIVE", "version", "1");
             row = new Record(newId, editionId, claim.organization(), claim.person(), occurredOn, 1, json.valueToTree(value).toString());
             store.insertRecord(row);
-            append(row, actor, now, "RECOGNIZE", award, claim.id(), reason);
+            append(row, actor, now, "RECOGNIZE", award, claim.id(), reason, awarded);
         } else {
             var previous = root(row.representation());
             if (!"EFFECTIVE".equals(previous.path("status").asText()) || !row.occurredOn().equals(occurredOn))
                 throw conflict("competition-record-conflict", "赛事认定已撤销或参赛日期不一致");
             String priorAward = previous.path("award").asText();
             String recognizedAward = AWARDS.indexOf(award) > AWARDS.indexOf(priorAward) ? award : priorAward;
-            row = change(row, "EFFECTIVE", recognizedAward);
-            append(row, actor, now, "CORRECT", recognizedAward, claim.id(), reason);
+            var priorDate = previous.path("awardedOn").asText(null);
+            boolean replace = !priorAward.equals(recognizedAward) || award.equals(priorAward) && awarded != null
+                    && (priorDate == null || awarded.compareTo(priorDate) < 0);
+            row = change(row, "EFFECTIVE", recognizedAward, replace ? awarded : priorDate);
+            append(row, actor, now, "CORRECT", award, claim.id(), reason, awarded);
         }
         store.link(id(), reference.path("planId").asText(), reference.path("revisionId").asText(), row.id(), claim.id());
         return row;
@@ -246,7 +253,17 @@ public class CompetitionClaims {
         var row = requireRecord(id, true);
         authorization.requireWrite(decision, row.organization(), POINTS_COMPETITION_REVIEW);
         authorization.independentActor(actor, row.person());
-        return command(actor, true, "competition-correct", id, key, body, () -> {
+        return command(actor, true, "competition-correct", id, key, body, () -> correctLocked(actor, row, body));
+    }
+
+    void correctAppeal(long actor, String id, String person, String org, JsonNode body) {
+        var row = requireRecord(id, true);
+        if (!row.person().equals(person) || !row.organization().equals(org)) throw missing();
+        authorization.independentActor(actor, person);
+        correctLocked(actor, row, body);
+    }
+
+    private Map<String,Object> correctLocked(long actor, Record row, JsonNode body) {
             verifyVersion(body, row.version());
             if (!"EFFECTIVE".equals(root(row.representation()).path("status").asText()))
                 throw conflict("competition-record-conflict", "赛事认定已撤销");
@@ -254,12 +271,14 @@ public class CompetitionClaims {
             String action = choice(body, "action", Set.of("CORRECT", "REVOKE"));
             boolean revoke = "REVOKE".equals(action);
             if (revoke) fields(body, "action", "expectedVersion", "reason");
-            else fields(body, "action", "expectedVersion", "award", "reason");
+            else fields(body, "action", "expectedVersion", "award", "awardedOn", "reason");
             String award = revoke ? root(row.representation()).path("award").asText() : choice(body, "award", Set.copyOf(AWARDS));
-            var changed = change(row, revoke ? "REVOKED" : "EFFECTIVE", award);
-            append(changed, actor, clock.now(), action, revoke ? null : award, null, reason);
+            var now = clock.now();
+            var awarded = revoke ? root(row.representation()).path("awardedOn").asText(null)
+                    : awardDate(body, award, row.occurredOn(), store.deltaPolicy(row.id()), now);
+            var changed = change(row, revoke ? "REVOKED" : "EFFECTIVE", award, awarded);
+            append(changed, actor, now, action, revoke ? null : award, null, reason, awarded);
             return history(changed);
-        });
     }
 
     private String eligible(long user, String organization) {
@@ -362,17 +381,35 @@ public class CompetitionClaims {
         return map(value.toString());
     }
 
-    private Record change(Record row, String state, String award) {
+    private boolean delta(String plan, String revision) {
+        return "UPGRADE_DELTA".equals(planService.policy(planService.requireRevision(plan, revision))
+                .path("settings").path("awardPeriod").asText());
+    }
+
+    private static String awardDate(JsonNode body, String award, LocalDate participation, boolean delta, LocalDateTime now) {
+        if (!body.has("awardedOn")) {
+            if (delta && !"PARTICIPATION".equals(award)) throw invalid("awardedOn");
+            return null;
+        }
+        var day = date(text(body, "awardedOn", 10), "awardedOn");
+        if ("PARTICIPATION".equals(award) || day.isAfter(shanghaiDate(now))
+                || participation != null && day.isBefore(participation)) throw invalid("awardedOn");
+        return day.toString();
+    }
+
+    private Record change(Record row, String state, String award, String awarded) {
         var value = (ObjectNode) root(row.representation());
+        if (awarded == null) value.remove("awardedOn");
+        else value.put("awardedOn", awarded);
         value.put("status", state).put("award", award).put("version", Long.toString(row.version() + 1));
         var changed = new Record(row.id(), row.edition(), row.organization(), row.person(), row.occurredOn(), row.version() + 1, value.toString());
         store.updateRecord(changed);
         return changed;
     }
 
-    private void append(Record row, long actor, LocalDateTime now, String action, String award, String claim, String reason) {
+    private void append(Record row, long actor, LocalDateTime now, String action, String award, String claim, String reason, String awarded) {
         var event = wire("version", Long.toString(row.version()), "actorUserId", Long.toString(actor), "recordedAt", wireTime(now),
-                "action", action, "award", award, "claimId", claim, "reason", reason);
+                "action", action, "award", award, "awardedOn", awarded, "claimId", claim, "reason", reason);
         store.decision(row.id(), row.version(), json.valueToTree(event).toString());
     }
 

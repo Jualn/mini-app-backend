@@ -46,7 +46,8 @@ public class AttachmentManagementService {
         var decision = authorization.current(actor);
         var types = java.util.stream.Stream.of(TargetType.ACTIVITY,
                         TargetType.EXAM, TargetType.OFFICIAL_CONTENT,
-                        TargetType.ARTICLE).filter(type -> decision.allows("media:read", CurrentAuthorization.namespace(type)))
+                        TargetType.ARTICLE).filter(type -> decision.allows("media:read", CurrentAuthorization.namespace(type))
+                        || type == TargetType.ACTIVITY && authorization.allowsActivityUpload(decision))
                 .map(TargetType::getCode).toList();
         var paging = new com.baomidou.mybatisplus.extension.plugins.pagination.Page<MediaAttachment>(page, size);
         // MySQL byte-exact COS identity is not parsed by JSqlParser; count the complete authorized query.

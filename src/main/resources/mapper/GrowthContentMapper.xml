@@ -4,7 +4,7 @@
  <select id="locations" resultType="cn.jualn.miniapp.module.content.mapper.GrowthContentMapper$Location">
  SELECT r.type,r.id,CASE r.type WHEN 'post' THEN 'POST' WHEN 'activity' THEN 'ACTIVITY'
  ELSE CASE c.target_type WHEN 1 THEN 'POST' WHEN 2 THEN 'ACTIVITY' WHEN 3 THEN 'PUBLIC_EVENT' WHEN 8 THEN 'ARTICLE' END END namespace,
- g.organization_id
+ g.organization_id, g.post_id, g.person_id, g.record_type
  FROM (<foreach collection="references" item="r" separator=" UNION ALL ">SELECT #{r.type} type,#{r.id} id</foreach>) r
  LEFT JOIN comment c ON r.type='comment' AND c.id=r.id
  LEFT JOIN post p ON p.id=CASE WHEN r.type='post' THEN r.id WHEN c.target_type=1 THEN c.target_id END

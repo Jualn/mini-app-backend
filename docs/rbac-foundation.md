@@ -2,6 +2,12 @@
 
 正式语义由固定 Contracts 版本的 `api/catalogs/rbac-v1.json`、`duty-templates-v1.json` 及 `docs/coordination/authorization-v1-release.md` 管理。Backend 的 `tools/contracts.lock.json` 固定修订与输入摘要，`node tools/validate-authorization-v1.mjs` 校验资源投影。当前目录为 87 Permission、77 Role、86 Duty。旧整数积分与已退役的服务时长报表任命保留历史证据，统一积分和学习任务增量职责按正式目录独立授予。
 
+## 单次请求中的授权读取
+
+- WebMvcConfig 在入口核实身份。AdminRequestAccess 只在本次管理端请求中向上下文和同一身份的候选检查传递结果。不得跨请求、异步分发、登录域或操作者复用，不把候选结果当作业务许可。
+- Service 按当前操作者、业务域、动作和目标做最终判断。列表先批量定位目标，用同一读事务的权限和范围逐条核对。用户本人回避、记录状态、组织归属等条件仍逐条计算。业务层不重复调用 Controller 的 Sa 候选检查。
+- 写入在取得锁后重新核实身份和授权，提交前重新检查到期与撤销。请求入口的身份和列表投影都不能替代这些检查。新增接口同时核对拒绝、过期、只读和跨组织场景。
+
 ## 当前管理员的界面授权
 
 `getMyAdminCapabilities` 在请求头 `X-Admin-Context: duties` 下由 UnifiedAuthorizationService 在同一读事务计算当前能力、完整有效职责码和本人受委派历史标志，使用所有来源中最早的刷新边界。省略偏好保持旧响应。UI 可复用到截止时间，业务读写必须使用当前服务端授权，不能要求调用方先查职责。新业务的对象动作随业务结果批量提供，人员或组织选项按用途分页，避免逐行查询或客户端自行拼装授权。跨端规则见 Contracts API Guidelines。

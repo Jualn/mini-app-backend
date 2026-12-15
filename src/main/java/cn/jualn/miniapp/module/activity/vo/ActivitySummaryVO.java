@@ -8,6 +8,9 @@ import lombok.Data;
 @Data
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class ActivitySummaryVO {
+    private com.fasterxml.jackson.databind.JsonNode hostNames;
+    private com.fasterxml.jackson.databind.JsonNode coOrganizerNames;
+    private Boolean organizationOnly;
     private Boolean allowRegistrationAfterStart;
     private Availability stage;
     private String activityId;

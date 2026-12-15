@@ -553,7 +553,7 @@ public class PersonFoundationService {
         var prior = receipt(actor, op, target, key, command, Identity.class);
         if (prior != null) return prior;
         etag(match, PersonProjection.identity(person, head(person)));
-        var result = writeIdentity(actor, person, command, key, now);
+        var result = writeIdentity(actor, person, command, key, now, null);
         one(mapper.advanceEpoch(Long.parseLong(c.authorityVersion())));
         capability(actor, Domain.IDENTITY, true, mapper.now());
         now = mapper.now();
@@ -570,18 +570,18 @@ public class PersonFoundationService {
     }
 
     public void correctStageFromPartyPlan(long actor, String person, String stage, String reason, String reference,
-                                          String key, PersonReadContext context) {
+                                          String key, PersonReadContext context, java.time.LocalDate effective) {
         context.requireUser(actor);
         var h = head(person);
         if (h == null || !"VERIFIED".equals(h.getIdentityVerification())) throw conflict();
         boolean absent = "NONE".equals(h.getIdentityPresence());
         var command = new IdentityChange(absent ? ChangeKind.RECORD : ChangeKind.CORRECT, stage,
                 h.getIdentityValidUntil(), absent ? null : h.getLastChangeId(), reason, reference);
-        writeIdentity(actor, person, command, key, context.evaluatedAt());
+        writeIdentity(actor, person, command, key, context.evaluatedAt(), effective);
         ManagedPersonService.recheckBeforeCommit(() -> future(command.validUntil(), mapper.now()));
     }
 
-    private Result<Identity> writeIdentity(long actor, String person, IdentityChange command, String key, LocalDateTime now) {
+    private Result<Identity> writeIdentity(long actor, String person, IdentityChange command, String key, LocalDateTime now, java.time.LocalDate effective) {
         String op = "changePersonIdentity", target = person;
         var h = head(person);
         var before = PersonProjection.identity(person, h);
@@ -633,6 +633,22 @@ public class PersonFoundationService {
         var result = result(after, 200, null);
         persist(actor, op, target, key, command, event, "PERSON", h.getRevision(), command.kind().name(), before, after, command.reason(), command.verificationReference(), "LOCAL_MANUAL", command.correctsChangeId(), result, now);
         saveHead(h);
+        var today = now.atOffset(java.time.ZoneOffset.UTC).atZoneSameInstant(java.time.ZoneId.of("Asia/Shanghai")).toLocalDate();
+        var history = mapper.experiences(person);
+        var previous = history.isEmpty() ? null : history.get(0);
+        boolean open = previous != null && previous.endedBefore() == null;
+        boolean recording = "ACTIVE".equals(h.getIdentityStatus());
+        if (open && recording && active && previous.stageId().equals(h.getStageId())) return result;
+        var boundary = effective == null ? today : effective;
+        if (boundary.isAfter(today)) throw conflict();
+        if (open) {
+            if (previous.effectiveOn() != null && !boundary.isAfter(previous.effectiveOn())) throw conflict();
+            one(mapper.closeExperience(previous.id(), boundary));
+        } else if (previous != null && boundary.isBefore(previous.endedBefore())) throw conflict();
+        if (recording) {
+            one(mapper.openExperience(new PersonMapper.Experience(event, person, h.getStageId(), null,
+                    effective != null || open || command.kind() == ChangeKind.TRANSITION ? boundary : null, null)));
+        }
         return result;
     }
 
@@ -667,6 +683,7 @@ public class PersonFoundationService {
             qualificationJournal.append(operator, "ROSTER_IDENTITY", person, key, source, event, "PERSON", h.getRevision(), identity,
                     PersonProjection.identity(person, h), "Verified roster import", source, "ROSTER_IMPORT", source, sourceVersion, approver, now, 200, null);
             saveHead(h);
+            one(mapper.openExperience(new PersonMapper.Experience(event, person, stage, null, null, null)));
         }
         h = mutable(person, h);
         var rows = new ArrayList<>(mapper.memberships(person));

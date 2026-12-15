@@ -126,6 +126,12 @@ public interface CompetitionMapper {
     @Insert("INSERT INTO points_competition_decision (record_id, version, representation) VALUES (#{id}, #{version}, #{body})")
     void decision(@Param("id") String id, @Param("version") long version, @Param("body") String body);
 
+    @Select("""
+            SELECT EXISTS(SELECT 1 FROM points_competition_entry e JOIN points_plan_revision v ON v.id=e.revision_id
+             WHERE e.record_id=#{id} AND JSON_UNQUOTE(JSON_EXTRACT(v.policy,'$.settings.awardPeriod'))='UPGRADE_DELTA')
+            """)
+    boolean deltaPolicy(String id);
+
     @Select("SELECT representation FROM points_competition_decision WHERE record_id = #{id} ORDER BY version")
     List<String> history(String id);
 
@@ -152,7 +158,9 @@ public interface CompetitionMapper {
               </if>
               <if test="origin != null">AND r.organization_id = #{origin}</if>
               <if test="id != null">AND e.id = #{id}</if>
-              <if test="from != null">AND r.occurred_on &gt;= #{from}</if>
+              <if test="from != null">AND (r.occurred_on &gt;= #{from} OR EXISTS (
+                  SELECT 1 FROM points_competition_decision a WHERE a.record_id=r.id
+                   AND JSON_UNQUOTE(JSON_EXTRACT(a.representation,'$.awardedOn')) &gt;= #{from}))</if>
               <if test="through != null">AND r.occurred_on &lt;= #{through}</if>
             </script>
             """)

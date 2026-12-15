@@ -14,6 +14,10 @@ import java.util.List;
 @Data
 @Builder
 public class AdminActivityDetailBO {
+    private com.fasterxml.jackson.databind.JsonNode management;
+    private com.fasterxml.jackson.databind.JsonNode participationPlan;
+    private String serviceItemId;
+    private java.util.List<java.util.Map<String,String>> sessionBindings;
     private Boolean allowRegistrationAfterStart;
     private java.time.LocalDateTime deletedAt;
     private Long deletedBy;

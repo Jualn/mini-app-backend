@@ -103,6 +103,15 @@ class AuthorizationV1MigrationTest {
         assertFalse(owner.allows("comment:dispose","ARTICLE"));assertFalse(owner.allows("learning-task:revoke-participated","LEARNING_TASK"));
         assertTrue(owner.allowsWork("POINTS_POLICY_MANAGE", "POINTS", "points:policy-manage"));
         assertTrue(owner.allowsWork("LEARNING_CREDIT_MANAGE", "LEARNING_TASK", "learning-task:manage-credit"));
+        assertTrue(owner.allowsWork("ACTIVITY_ORGANIZATION_MANAGE", "ACTIVITY", "activity:organization-manage"));
+        assertTrue(owner.allowsWork("VOLUNTEER_COORDINATE", "POINTS", "points:volunteer-coordinate"));
+        assertTrue(owner.allowsWork("PRACTICE_COORDINATE", "POINTS", "points:practice-coordinate"));
+        assertTrue(owner.allowsWork("DUTY_COORDINATE", "POINTS", "points:duty-coordinate"));
+        assertTrue(owner.allowsWork("POINTS_ASSESSMENT_MANAGE", "POINTS", "points:assessment-manage"));
+        assertTrue(owner.allowsWork("POINTS_NOTICE_PUBLISH", "POINTS", "points:notice-publish"));
+        assertTrue(owner.allowsWork("POINTS_APPEAL_REVIEW", "POINTS", "points:appeal-review"));
+        assertTrue(owner.allowsWork("POINTS_APPEAL_CONFIRM", "POINTS", "points:appeal-confirm"));
+        assertFalse(owner.allows("points:appeal-confirm", "ACTIVITY"));
         assertFalse(owner.allows("points:policy-manage", "LEARNING_TASK"));
         assertFalse(owner.allows("points:service-hours-report", "POINTS"));
         assertTrue(owner.ownerCapabilities().stream().allMatch(c->root.getId().equals(c.rootAssignmentId())));

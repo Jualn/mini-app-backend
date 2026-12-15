@@ -57,6 +57,7 @@ public class AdminTokenService {
         if(!decision.canUseAdmin()) {
             throw ContractProblemException.forbidden("无权限访问");
         }
+        AdminRequestAccess.admitted(decision);
         return userId;
     }
 

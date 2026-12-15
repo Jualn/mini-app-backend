@@ -21,7 +21,21 @@
 | `src/main/resources/db/` | 迁移与数据库验证材料 |
 
 业务规则、枚举及专用存储归所属模块；common 只保留共同目标标识 TargetType 等无独立业务归属的语义和技术类型。Java 包名调整不改变既有 wire code、JSON 枚举名称和持久化值。common、infrastructure、third 不依赖业务模块；专用认证 Store 归 admin/auth/store，普通 Redis 客户端仍归 infrastructure/cache。
-不为目录完整提前创建空层级。Repository、Facade、Command/Query 分拆等只在现有边界无法清楚表达实际需求时引入。
+保持单应用构建和部署。模块边界由业务职责、数据所有权和公开操作确定，不要求拆分 Maven 工程。Repository、Facade、Command/Query 分拆等只在现有边界无法清楚表达实际需求时引入。
+
+### 模块内分包
+
+各模块新增和修改代码时，按本节分包、按第 3 节命名，调整范围限于受影响的用例。先确定所属业务模块，再按下表选择技术边界。小模块可直接在相应包内放类，职责增多时按用例或聚合分组。只建有实际职责的包。
+
+| 相对 `module/<业务>/` | 归属 |
+|---|---|
+| `web/<用例>/` | 本模块的 Controller、请求、响应、HTTP 转换和序列化。与应用根包下的跨业务 `web/` 区分 |
+| `service/<职责>/` | 用例编排、业务规则及专属输入输出。紧密协作的实现就近放置，优先包内可见 |
+| `model/` | 模块内多个用例共同使用、有独立语义的业务概念，按需再分组。单一用例的参数和结果留在用例旁 |
+| `api/` | 有跨模块调用时，提供方可在此集中定义窄接口及调用双方需要的业务类型。实现归所属业务职责，已有明确公开能力可直接复用 |
+| `entity/`、`mapper/` | 本模块持久化实体、数据访问及专用行投影 |
+
+例如学习任务发布的 HTTP 请求与响应归 `learningtask/web/publication/`，发布规则与专属命令归 `learningtask/service/publication/`，草稿和发布预览共享的受众定义可归 `learningtask/model/`。HTTP 入口可以组合多个业务能力，两侧子包无需一一对应。
 
 ### 1.1 时间语义与存储边界
 
@@ -77,10 +91,12 @@
 
 公开能力可以是 Service、Reader、Policy 或扩展接口，不为命名一致增加转发层。外部调用只使用已明确公开的操作，不将内部 Controller、持久化模型或整个实现包视作可复用 API。
 
+新增跨模块依赖时，先查提供方已有能力。只需要一项事实或操作时，依赖能表达该需求的最小公开能力；缺失时由提供方补充。不得直接注入或调用其他模块的 Mapper、引用其 Entity 或依赖内部实现。上表的受控投影使用调用模块自己的 Mapper 和 Row，不授权绕过提供方的权限与写入规则。Java 的 `public` 修饰符本身不代表跨模块授权。评审时核对调用方、公开签名和依赖方向，不能仅凭包名判断。
+
 `ArchitectureBoundaryTest` 对当前源码对应的全部业务模块建立编译类型模型，补充以下静态守卫：
 
 - 从跨模块调用及 HTTP 入口对 Service / Reader / Policy 的调用发现实际公开操作；接口检查全部公共方法，具体类检查被这些边界调用的操作，并保留已收口能力的整类签名检查。检查包含继承方法、嵌套泛型、通配符、数组、类型变量上界及异常类型；构造器注入不作为业务公开操作。既有 `dto.inner` 业务传输值不按 HTTP DTO 判断。
-- 全模块约束跨模块实现、内部协作、启动、Controller/Web 及持久化类型的依赖；业务 Service（含实现）不新增对 HTTP 请求/VO 的依赖。身份与微信入口适配、共享纯转换及存量债务仅按[精确例外](../src/test/resources/architecture/boundary-exceptions.tsv)区分 `APPROVED` / `DEBT`，不按整个模块或包放行。新违规和已失效例外都会使检查失败；债务不是已完成整改的证明。
+- 全模块约束跨模块实现、内部协作、启动、Controller/Web 及持久化类型的依赖；业务 Service（含实现）不依赖 HTTP 请求或响应类型。身份与微信入口适配、共享纯转换及存量债务仅按[精确例外](../src/test/resources/architecture/boundary-exceptions.tsv)区分 `APPROVED` / `DEBT`，不按整个模块或包放行。新违规和已失效例外都会使检查失败；债务不是已完成整改的证明。
 - 按当前生产类型的继承、字段、签名、注解和方法体引用建立图，合并同一顶层类的内部类型后检测跨模块强连通分量，拒绝直接或间接类型环。不同模块通过独立能力、扩展和回调协作可以使按模块名聚合的图双向连接；该检查不声称整个模块聚合图是 DAG，也不以新增接口隐藏实际编排的循环。
 
 编译类型检查不将注释或 SQL/字符串字面量当成 Java 依赖；原有源码解析仍守卫公共技术层反向依赖业务、跨业务 Mapper/Entity 引用及已明确的模块规则。反射、Spring 动态装配、跨表 SQL、权限裁决、事务组织与接口职责的合理性仍需代码审查和相应运行验证；静态守卫不替代这些证据。覆盖清单与精确例外输出在 `target/boundary-guards/inventory.json`。
@@ -164,11 +180,12 @@ LearningTask 私有成果由 Media 的 LearningMaterialService 拥有专用 allo
 | 位置或对象 | 项目约定 |
 |---|---|
 | Controller | HTTP 解析、结构校验、认证主体提取、Service 调用及契约响应适配；不访问 Mapper、Redis 或第三方 Client |
-| Request / Query | HTTP 入参；放在模块 dto 下，管理入参使用独立 dto/admin |
-| BO | Service 的业务命令、条件和结果；提供方定义跨模块 BO |
+| Request / Response | HTTP 入参与响应，如 `CreateDraftRequest`、`TaskDetailResponse`。管理与个人入口的权限或表示不同时分别定义 |
+| Command / Query | 需要具名业务输入时，写入意图用 `Command`，查询条件用 `Query`。HTTP 查询参数在入口转换，不向 Service 传 HTTP 请求类型 |
+| Result / Detail / Summary | 操作结果、详情、摘要按实际用途命名。不同用例避免共用包含大量互斥字段的通用结果 |
+| 业务模型 | 使用明确的业务名词，如 `TaskRequirements`、`ReviewDecision`。跨模块使用的业务类型由提供方定义 |
 | Entity | 所属模块持久化对象，不向 HTTP 或其他模块传递 |
-| VO | 模块 vo 下的 HTTP 响应模型，管理响应独立；公开跨业务操作不依赖 VO。历史 HTTP 专用查询适配在所属模块内收口，不作为其他模块的业务接口 |
-| Converter | Request/Query 与 BO、BO 与 VO 的显式转换；不查询数据库、不决定业务流程 |
+| Converter | HTTP 表示与业务输入、结果之间的显式转换；不查询数据库、不决定业务流程 |
 | Payload | 异步边界中的 ID、类型和必要快照；不携带 Entity、请求对象或事务资源 |
 | `infrastructure.async` | Outbox、Durable Job、Stream transport、claim/reclaim、retry/dead、metrics 与 cleanup；业务模块只提供 typed payload/handler 并在本地事务创建 intent |
 
@@ -177,17 +194,17 @@ Service 实现身份相关权限、归属、状态和唯一性等业务判断。
 普通互动的公开资格分别由 PostPublicAccess、ActivityPublicAccess、PublicEventPublicAccess 读取本模块当前数据库事实；它们只依赖各自 Mapper，不反向依赖互动编排。CommentTargetAccess 仅分派已支持主体及核对评论/根线程，Article 继续使用既有 ArticleService 的资格。写用例在其事务中锁定主体后检查，读取/历史点赞列表及计数也先检查当前可见性；SubjectExistenceService 的存在性缓存不是访问授权。普通认证入口在 Sa 校验后调用 UserAccountService.assertLoginAllowed，以当前数据库事实检查有效封禁；getUserAuthInfo 不读取正向账号资格缓存。
 
 旧 like-count 路由保留匿名兼容，但 Article/Article Comment 的条件登录在 InteractionAccess 内同样复核当前账号资格；不能因路由白名单跳过封禁。ContextInterceptor 只在管理路由采用 admin 登录主体，不将 admin Token 填为普通路由的用户身份；匿名公开数据与需要普通登录的计数继续分开。
-固定结构的契约请求和响应使用具名 DTO / VO；只有契约本身允许动态键或动态值的局部内容才使用 Map / JsonNode，不把整个详情、表单定义或分页响应退化为字符串键拼装。
+固定结构的契约请求和响应使用具名类型；只有契约本身允许动态键或动态值的局部内容才使用 Map / JsonNode，不把整个详情、表单定义或分页响应退化为字符串键拼装。
 字段很少且仅用一次时可以在 Controller 显式构造具名对象，避免仅为转发增加 Converter。嵌套详情、重复枚举映射和跨操作复用的转换放在所属模块 Converter；不能借此例外在 Controller 内解析持久化 JSON、计算参与资格或补做资源权限判断。
 Service 先准备业务结果，包括可操作状态、所需计数和判断时刻；Converter 只转换表示，不查询其他 Service，也不以缺失字段推导权限、版本或业务成功。纯响应映射不需要额外 Service，确有业务编排时也不把它藏进 Converter。
 MapStruct 映射遗漏应逐项确认并映射或明确 ignore；不能忽略未确认的新字段。
-保留 BO 命名体系，不因 Java 标准允许 record 或强类型就批量替换现有模型。
+按用例需要选择上表中的类型，优先复用语义匹配的对象。类名应表达业务含义和职责，脱离包名仍能辨认用途。独立使用的概念单独命名，专属于一个对象的组成部分可用嵌套 record。
 
 ### 3.1 既有模型与新契约适配
 
 复用旧 Service 或模型前，核对其能否表达本次契约的集合、稳定局部键、枚举、时间精度与时区、缺省语义、版本和引用关系。字段同名或能够拼出 JSON 不证明语义一致；创建、替换、读取及受影响的列表应保持这些事实，不能在返回时重新编号、截断集合或用默认值掩盖未实现的数据来源。
 需要兼容旧数据时，由所属模块明确转换规则及适用条件；不存在明确等价关系时，按契约和数据演进流程处理，不静默把异常变为空集合、把未知状态变为正常状态。跨组件语义变化仍由 contracts 定义，本文不指定业务枚举或迁移结果。
-旧入口与新入口可以共存，但共享不变量由状态所有者 Service 统一保护；不同响应形状在 HTTP 边界分别适配，不让新入口继续传递旧 VO / Entity。只调整本次受影响调用链，不借适配重构整个历史模块。
+多个入口共享的业务不变量由状态所有者 Service 统一保护，各入口的响应表示在所属模块的 HTTP 边界适配。调整包名或类型时同步消费者与架构检查，按影响范围验证序列化兼容性、历史幂等结果回放和事务边界。
 
 ## 4. Service 与管理用例
 

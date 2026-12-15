@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.documentimport;
 
+import cn.jualn.miniapp.config.TimeConfig;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -42,12 +43,12 @@ final class DocumentImportTimelineEvidence {
     private final int businessYear;
 
     DocumentImportTimelineEvidence(String source) {
-        this(source, java.time.Clock.system(BUSINESS_ZONE));
+        this(source, java.time.Clock.system(TimeConfig.BUSINESS_ZONE));
     }
 
     DocumentImportTimelineEvidence(String source, java.time.Clock clock) {
         this.source = source;
-        businessYear = LocalDate.now(clock.withZone(BUSINESS_ZONE)).getYear();
+        businessYear = LocalDate.now(clock.withZone(TimeConfig.BUSINESS_ZONE)).getYear();
         var context = CONTEXT_YEAR.matcher(source);
         while (context.find()) {
             if (Pattern.compile("出生|毕业|往届|获奖").matcher(source.substring(context.start(),
@@ -225,9 +226,9 @@ final class DocumentImportTimelineEvidence {
         if (!explicit.isEmpty()) return explicit.size() == 1 && explicit.contains(expected.getOffset().toString())
                 ? "SOURCE_EXPLICIT:" + explicit.iterator().next() : null;
         if (fragment.contains("UTC") || fragment.contains("GMT")) return null;
-        var configured = BUSINESS_ZONE.getRules().getValidOffsets(expected.toLocalDateTime());
+        var configured = TimeConfig.BUSINESS_ZONE.getRules().getValidOffsets(expected.toLocalDateTime());
         return configured.size() == 1 && configured.get(0).equals(expected.getOffset())
-                ? "SYSTEM_BUSINESS_ZONE:" + BUSINESS_ZONE.getId() : null;
+                ? "SYSTEM_BUSINESS_ZONE:" + TimeConfig.BUSINESS_ZONE.getId() : null;
     }
 
     private List<Clock> clocks(String text) {

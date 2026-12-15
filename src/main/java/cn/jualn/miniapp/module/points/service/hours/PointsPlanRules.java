@@ -17,12 +17,23 @@ final class PointsPlanRules {
 
     static void validate(JsonNode policy) {
         choice(policy, "historyVisibility", HISTORY);
+        var settings = policy.path("settings");
+        fields(settings, "population", "volunteerEvidence", "dutyEvidence", "practiceHosts",
+                "recognitionWorkdays", "awardPeriod", "learningDeadline");
+        choice(settings, "volunteerEvidence", Set.of("HOST_NOTICE_SELF_REGISTRATION_ATTENDANCE", "VERIFIED_ATTENDANCE"));
+        choice(settings, "dutyEvidence", Set.of("SCHEDULE_AND_ATTENDANCE"));
+        choice(settings, "awardPeriod", Set.of("PARTICIPATION_DATE", "UPGRADE_DELTA"));
+        choice(settings, "learningDeadline", Set.of("ON_TIME_ONLY", "AUTHORIZED_EXTENSION"));
+        if (minutes(settings, "recognitionWorkdays") > 365) throw invalid("recognitionWorkdays");
+        if (settings.has("practiceHosts") && !Set.of("BRANCH", "COLLEGE", "SCHOOL")
+                .containsAll(ids(settings, "practiceHosts", 3))) throw invalid("practiceHosts");
+        if (settings.has("population")) population(settings.path("population"));
         var rules = array(policy, "rules");
-        if (rules.isEmpty() || rules.size() > 5) throw invalid("rules");
+        if (rules.isEmpty() || rules.size() > 50) throw invalid("rules");
 
         var projects = new HashSet<String>();
         for (JsonNode rule : rules) {
-            String project = text(rule, "project", 24);
+            String project = text(rule, "project", 55);
             if (!projects.add(project)) throw invalid("rules");
             switch (project) {
                 case "VOLUNTEERING", "DUTY_SERVICE" -> {
@@ -44,12 +55,19 @@ final class PointsPlanRules {
                     minutes(rule, "minutesPerPoint");
                 }
                 case "COMPETITION" -> validateCompetition(rule);
-                default -> throw invalid("project");
+                default -> {
+                    if (!project.matches("CUSTOM_[A-Z0-9_]{1,48}")) throw invalid("project");
+                    fields(rule, "project", "name", "source", "kind", "points");
+                    text(rule, "name", 100);
+                    choice(rule, "source", Set.of("VOLUNTEERING", "DUTY_SERVICE", "SOCIAL_PRACTICE", "LEARNING_TASK"));
+                    choice(rule, "kind", Set.of("FIXED_PER_COMPLETION"));
+                    decimal(rule, "points");
+                }
             }
         }
 
         var classifications = policy.path("classificationRules");
-        if (!classifications.isArray() || classifications.size() > 10) throw invalid("classificationRules");
+        if (!classifications.isArray() || classifications.size() > 1225) throw invalid("classificationRules");
         var pairs = new HashSet<Set<String>>();
         var priorities = new HashMap<String, Set<String>>();
         for (JsonNode classification : classifications) {
@@ -64,6 +82,29 @@ final class PointsPlanRules {
         for (String project : projects) checkPriority(project, priorities, new HashSet<>(), complete);
     }
 
+    static void population(JsonNode filter) {
+        fields(filter, "stageIds", "cohortIds", "admissionYears", "excludedAdmissionYears", "majorClasses", "excludedPersonIds");
+        if (filter.isEmpty()) throw invalid("population");
+        if (filter.has("stageIds") && !Set.of("PARTY_ACTIVIST", "PARTY_DEVELOPMENT_CANDIDATE",
+                "PROBATIONARY_PARTY_MEMBER", "FULL_PARTY_MEMBER").containsAll(ids(filter, "stageIds", 4)))
+            throw invalid("stageIds");
+        if (filter.has("cohortIds")) ids(filter, "cohortIds");
+        if (filter.has("excludedPersonIds")) ids(filter, "excludedPersonIds", Integer.MAX_VALUE);
+        for (String field : Set.of("admissionYears", "excludedAdmissionYears", "majorClasses")) {
+            if (!filter.has(field)) continue;
+            var values = filter.path(field);
+            if (!values.isArray() || values.isEmpty()) throw invalid(field);
+            var seen = new HashSet<String>();
+            for (var value : values) {
+                if (!seen.add(value.asText())) throw invalid(field);
+                if ("majorClasses".equals(field)) {
+                    if (!value.isTextual() || value.asText().isEmpty() || value.asText().length() > 200) throw invalid(field);
+                } else if (!value.isIntegralNumber() || !value.canConvertToInt()
+                        || value.intValue() < 1000 || value.intValue() > 9999) throw invalid(field);
+            }
+        }
+    }
+
     private static void checkPriority(String project, Map<String, Set<String>> priorities, Set<String> visiting,
                                       Set<String> complete) {
         if (complete.contains(project)) return;
@@ -76,10 +117,11 @@ final class PointsPlanRules {
 
     private static void validateCompetition(JsonNode rule) {
         fields(rule, "project", "kind", "participationPoints", "schoolAwardPoints", "provincialAwardPoints",
-                "nationalAwardPoints", "acceptedEventTypes", "evidenceRequirements");
+                "nationalAwardPoints", "collegeAwardPoints", "acceptedEventTypes", "evidenceRequirements");
         choice(rule, "kind", Set.of("BEST_AWARD"));
         for (String field : Set.of("participationPoints", "schoolAwardPoints", "provincialAwardPoints", "nationalAwardPoints"))
             decimal(rule, field);
+        if (rule.has("collegeAwardPoints")) decimal(rule, "collegeAwardPoints");
         if (rule.has("evidenceRequirements")) text(rule, "evidenceRequirements", 2000);
         if (rule.has("acceptedEventTypes")) {
             var values = rule.path("acceptedEventTypes");

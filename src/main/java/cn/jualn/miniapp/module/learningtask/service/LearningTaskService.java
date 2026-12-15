@@ -48,6 +48,8 @@ public interface LearningTaskService {
         throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
     }
 
+    void correctAppeal(long actor, String person, long taskId, long assignmentId, LearningTaskBO.ReviewCorrection command);
+
     default Result correct(long taskId, long assignmentId, LearningTaskBO.ReviewCorrection command, String tag, String key) {
         throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
     }

@@ -33,6 +33,7 @@ import static cn.jualn.miniapp.module.activity.service.ActivityFormPolicy.*;
 @Service
 @RequiredArgsConstructor
 public class ActivityRegistrationServiceImpl implements ActivityRegistrationService {
+    private final cn.jualn.miniapp.module.points.service.hours.ActivityParticipation participation;
     private final CurrentAuthorization authorization;
     private final ActivityMapper activityMapper;
     private final ActivityRegistrationMapper registrationMapper;
@@ -48,12 +49,13 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         require(a != null && a.getDeletedAt() == null
                         && Integer.valueOf(1).equals(a.getPublishStatus()),
                 "活动不可访问");
+        participation.requireVisible(activityId,cn.jualn.miniapp.common.constant.UserContext.getUserId());
         return form(a);
     }
 
     @Override
     public ActivityFormBO getAdminForm(Long activityId) {
-        admin(false);
+        authorization.requireActivityRegistrationRead(AdminStpUtil.STP_LOGIC.getLoginIdAsLong());
         Activity a = activityMapper.selectRegistrationActivity(activityId);
         require(a != null, "活动不存在");
         return form(a);
@@ -107,13 +109,14 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
             require(registrationMapper.restore(existing.getId(), normalized.toString(), now) == 1, "报名状态已变化");
             existing = mine(activityId, userId);
         }
+        participation.assign(activityId,existing.getId(),userId,null);
         reminderCatchUp.joined(a, userId, true);
         return detail(existing, schema);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
-    public ActivityRegistrationWriteBO submitContract(Long activityId, String formVersion, JsonNode answers, RegistrationVersionBO expectedVersion) {
+    public ActivityRegistrationWriteBO submitContract(Long activityId, String formVersion, JsonNode answers, RegistrationVersionBO expectedVersion, String sessionId) {
         Long userId = user();
         Activity activity = lock(activityId);
         registrationConflict(activity.getFormVersion() != null && activity.getFormVersion().equals(formVersion),
@@ -148,13 +151,18 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
             if (registrationMapper.restoreVersioned(existing.getId(), version(existing), normalized.toString(),
                     activity.getFormVersion(), now) != 1) throw ContractProblemException.preconditionFailed();
         }
+        participation.assign(activityId,existing.getId(),userId,sessionId);
+        cn.jualn.miniapp.module.person.service.profile.ManagedPersonService.recheckBeforeCommit(() -> {
+            participation.requireVisible(activityId,userId);
+            registrationPolicy.requireEligible(userId,activity);
+        });
         reminderCatchUp.joined(activity, userId, true);
         return new ActivityRegistrationWriteBO(detail(mine(activityId, userId), schema, activity), created);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public ActivityRegistrationBO replaceMineContract(Long activityId, String formVersion, JsonNode answers, RegistrationVersionBO expectedVersion) {
+    public ActivityRegistrationBO replaceMineContract(Long activityId, String formVersion, JsonNode answers, RegistrationVersionBO expectedVersion, String sessionId) {
         Long userId = user();
         Activity activity = lock(activityId);
         registrationConflict(activity.getFormVersion() != null && activity.getFormVersion().equals(formVersion),
@@ -164,6 +172,8 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         registrationConflict(existing.getStatus() == 1,
                 "registration-state-conflict", "已取消报名不能通过修改接口恢复");
         requireVersion(expectedVersion, existing);
+        if (sessionId != null && !sessionId.equals(participation.assigned(existing.getId())))
+            throw ContractProblemException.conflict("registration-state-conflict","修改不能变更场次");
         JsonNode schema = parse(activity.getFormSchema());
         registrationConflict(schema.path("allowModification").asBoolean(true),
                 "registration-modification-disabled", "当前表单不允许修改");
@@ -188,6 +198,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         registrationConflict(existing.getStatus() == 1,
                 "registration-state-conflict", "报名状态不可取消");
         registrationConflict(canCancel(activity), "registration-cancellation-closed", "当前活动已关闭取消报名");
+        participation.release(activityId,existing.getId());
         if (registrationMapper.cancelVersioned(existing.getId(), version(existing), LocalDateTime.now(TimeConfig.BUSINESS_ZONE)) != 1)
             throw ContractProblemException.preconditionFailed();
         return detail(mine(activityId, userId), parse(activity.getFormSchema()), activity);
@@ -277,6 +288,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         if (row.getStatus() == 2) return;
         require(row.getStatus() == 1, "已作废的报名不能取消");
         registrationConflict(canCancel(activity), "registration-cancellation-closed", "当前活动已关闭取消报名");
+        participation.release(activityId,row.getId());
         require(registrationMapper.cancel(row.getId(), LocalDateTime.now(TimeConfig.BUSINESS_ZONE)) == 1, "报名状态已变化");
     }
 
@@ -284,7 +296,6 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
     public ActivityRegistrationPageBO pageAdmin(Long activityId, Integer status, String cursor, int pageSize) {
         authorization.requireActivityRegistrationRead(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong());
 
-        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_REGISTRATION_READ);
         filter(status);
         require(pageSize >= 1 && pageSize <= 100, "分页大小须为1至100");
         require(activityMapper.selectRegistrationActivity(activityId) != null, "活动不存在");
@@ -316,7 +327,6 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
     public ActivityRegistrationContractPageBO pageAdminContract(Long activityId, Integer status, int page, int pageSize) {
         authorization.requireActivityRegistrationRead(AdminStpUtil.STP_LOGIC.getLoginIdAsLong());
 
-        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_REGISTRATION_READ);
         filterContract(status);
         require(page >= 1 && pageSize >= 1 && pageSize <= 100, "分页参数不合法");
         Activity activity = activityMapper.selectRegistrationActivity(activityId);
@@ -333,7 +343,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
 
     @Override
     public ActivityRegistrationBO getAdminRegistration(Long activityId, Long registrationId) {
-        admin(false);
+        authorization.requireActivityRegistrationRead(AdminStpUtil.STP_LOGIC.getLoginIdAsLong());
         Activity a = activityMapper.selectRegistrationActivity(activityId);
         require(a != null, "活动不存在");
         return detail(record(activityId, registrationId), parse(a.getFormSchema()));
@@ -364,6 +374,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         if (row.getStatus() == 2 || row.getStatus() == 3) return detail(row, parse(activity.getFormSchema()));
         registrationConflict(row.getStatus() == 1 && invalidationOpen(activity),
                 "registration-cancellation-closed", "The registration can no longer be cancelled");
+        participation.release(activityId,row.getId());
         if (registrationMapper.invalidate(row.getId(), actor, reason.trim(),
                 LocalDateTime.now(TimeConfig.BUSINESS_ZONE)) != 1) throw ContractProblemException.preconditionFailed();
         return detail(record(activityId, registrationId), parse(activity.getFormSchema()));
@@ -384,9 +395,8 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
     @Override
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public byte[] exportXlsx(Long activityId, Integer status) {
-        authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "ACTIVITY", "activity:registration:export");
+        authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "ACTIVITY", AuthorizationPermissions.ACTIVITY_REGISTRATION_EXPORT);
 
-        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_REGISTRATION_EXPORT);
         filterContract(status);
         // Registration writes and form edits take the same activity lock, so schema and rows form one snapshot.
         Activity activity = lock(activityId);
@@ -407,9 +417,8 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
     @Override
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public byte[] exportCsv(Long activityId, Integer status) {
-        authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "ACTIVITY", "activity:registration:export");
+        authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "ACTIVITY", AuthorizationPermissions.ACTIVITY_REGISTRATION_EXPORT);
 
-        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_REGISTRATION_EXPORT);
         filterContract(status);
         Activity activity = lock(activityId);
         if (!platform(activity.getRegistrationMode()) || activity.getFormSchema() == null) {
@@ -454,6 +463,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
 
     private Activity lock(Long id) {
         Activity a = activityMapper.lockRegistrationActivity(id);
+        participation.requireVisible(id,user());
         require(a != null, "活动不存在");
         return a;
     }
@@ -492,6 +502,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         if (schema == null) schema = com.fasterxml.jackson.databind.node.MissingNode.getInstance();
         ActivityRegistrationBO b = new ActivityRegistrationBO();
         b.setId(r.getId());
+        if (Integer.valueOf(1).equals(r.getStatus())) b.setSessionId(participation.assigned(r.getId()));
         b.setActivityId(r.getActivityId());
         b.setUserId(r.getUserId());
         b.setStatus(r.getStatus() == 3 ? 2 : r.getStatus());
@@ -534,13 +545,6 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         Long id = UserContext.getUserId();
         if (id == null) throw ContractProblemException.unauthorized("未登录或Token已过期");
         return id;
-    }
-
-    private void admin(boolean edit) {
-        authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),
-                edit ? AuthorizationPermissions.ACTIVITY_EDIT : AuthorizationPermissions.ACTIVITY_READ,
-                "ACTIVITY", edit ? "activity:registration:dispose" : "activity:registration:read");
-        AdminStpUtil.STP_LOGIC.checkPermission(edit ? AuthorizationPermissions.ACTIVITY_EDIT : AuthorizationPermissions.ACTIVITY_READ);
     }
 
     private static void filter(Integer status) {

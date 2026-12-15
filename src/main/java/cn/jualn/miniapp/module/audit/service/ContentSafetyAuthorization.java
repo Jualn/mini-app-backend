@@ -16,7 +16,6 @@ public class ContentSafetyAuthorization {
             default -> throw ContractProblemException.forbidden("无权限访问");
         };
     }
-    public void checkCurrent(long actor,String space,boolean decide) {var d=authorization.current(actor);if(!d.allowsWork(duty(space),space,decide?new String[]{"review:read","review:decide"}:new String[]{"review:read"}))throw ContractProblemException.forbidden("无权限访问");}
     public void require(long actor,String space,boolean decide) {
 
         authorization.requireWork(actor,duty(space),space,decide?new String[]{"review:read","review:decide"}:new String[]{"review:read"});

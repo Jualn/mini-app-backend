@@ -433,3 +433,9 @@ V33 是 expand：Timeline label 120、description 2000、time_description 500，
 - 首版来源未分类项不能按期限推定可安全清理：NULL/纯空白 sourceKey 在候选 LIMIT 前排除，既不物理删除也不自动脱敏正文或 UNKNOWN 模板。直接清理 SQL 同样要求有效来源，以及摘要、notificationId、原 createdAt 一致且未处置的 receipt；来源证据与删除在同一事务提交。不能从账号、文案、时间或行摘要合成 sourceKey。该保护是待 source owner 给出可信归属/停止重放边界的临时例外，不是允许无限保留完整历史内容的正常策略；可见性仍满 90 天即关闭。UNKNOWN 的人工结论不能替代来源分类，未分类积压必须单独观测和处置。
 
 真实独占 MySQL/Redis/HTTP 与旧调用回归的证据边界由本次测试报告给出；微信 provider、真人认证、设备 UI 和已发布消费者兼容须独立验收。
+
+## 积分异议结果通知
+
+异议 CONFIRM 与每个收件人的通知计划、`points.appeal-notification` Job 同事务提交。申请人使用 `POINTS_APPEAL_DECIDED`，办理人使用 `POINTS_ASSESSMENT_APPEAL_DECIDED`。二者使用 SYSTEM 收件箱、POINTS 偏好，仅允许站内渠道，不含分数、材料、审核意见或跳转目标。
+
+Worker 在拥有任务的事务内复核账号、原绑定或办理权限，按异议、终审版本及收件人去重，调用 NotificationCreator 并保存受理结果。换绑、无绑定、账号不可用和权限失效留存跳过原因。依赖故障沿用 Job 重试和恢复，受理记录不代表已读或站外送达。

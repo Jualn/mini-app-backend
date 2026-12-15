@@ -407,6 +407,17 @@ public class LearningTaskScopePolicy {
             else for (var org : filter.organizationIds()) pool.addAll(personFact(() -> persons.rosterMembers(org, at)));
             if (!filter.developmentStageIds().isEmpty())
                 pool.removeIf(person -> !filter.developmentStageIds().contains(personFact(() -> persons.developmentStage(person, at))));
+            if (!filter.cohortIds().isEmpty())
+                pool.removeIf(person -> {
+                    var cohort = personFact(() -> persons.currentCohort(person));
+                    return cohort == null || !filter.cohortIds().contains(cohort);
+                });
+            if (!filter.admissionYears().isEmpty() || !filter.excludedAdmissionYears().isEmpty())
+                pool.removeIf(person -> {
+                    var year = personFact(() -> persons.admissionYear(person));
+                    return year == null || filter.excludedAdmissionYears().contains(year)
+                            || !filter.admissionYears().isEmpty() && !filter.admissionYears().contains(year);
+                });
             people.addAll(pool);
         }
         if (audience.authorizedScopeId() != null) {

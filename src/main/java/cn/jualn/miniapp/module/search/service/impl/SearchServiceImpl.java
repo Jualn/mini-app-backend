@@ -44,6 +44,7 @@ public class SearchServiceImpl implements SearchService {
     private static final int MAX_PAGE_SIZE = 50;
 
     private final SearchDocMapper searchDocMapper;
+    private final cn.jualn.miniapp.module.points.service.hours.ActivityParticipation participation;
     private final RedisService redisService;
     private final PostQueries postService;
 
@@ -72,7 +73,7 @@ public class SearchServiceImpl implements SearchService {
                 actualQuery.getTargetType().getCode(),
                 actualQuery.getLastPublishedAt(),
                 actualQuery.getLastId(),
-                pageSize + 1
+                pageSize + 1, participation.audience(UserContext.getUserId())
         );
         boolean hasMore = results.size() > pageSize;
         if (hasMore) {
@@ -91,7 +92,7 @@ public class SearchServiceImpl implements SearchService {
             throw ContractProblemException.badRequest("keyword 不能为空");
         }
 
-        return normalizeTabs(searchDocMapper.selectTabCounts(normalizedKeyword));
+        return normalizeTabs(searchDocMapper.selectTabCounts(normalizedKeyword,participation.audience(UserContext.getUserId())));
     }
 
     @Override

@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.config;
 
+import cn.jualn.miniapp.module.admin.auth.service.AdminRequestAccess;
+
 import cn.dev33.satoken.stp.StpInterface;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
@@ -36,7 +38,9 @@ public class SaPermissionProvider implements StpInterface {
             return null;
         }
         try {
-            return authorization.current(Long.parseLong(loginId.toString()));
+            long actor = Long.parseLong(loginId.toString());
+            var candidate = AdminRequestAccess.candidate(actor);
+            return candidate != null ? candidate : authorization.current(actor);
         } catch (NumberFormatException e) {
             return null;
         }

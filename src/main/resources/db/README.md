@@ -438,3 +438,9 @@ V85 新建 learning_task_notice，固定业务 occurrence、责任/可确定投�
 V93 与 [首页 Contracts](../../../../../contracts/docs/coordination/home-summary.md) 的 RBAC r8 / Duty r9 目录配套。[V94](migration/V94__publish_home_banner_management.sql) 发布仍处于 V93 初始状态的首页权限和角色。部署匹配的 Backend 后，当前有效 ROOT 即可管理首页精选。普通管理员可经现有流程获得显式 `PLATFORM` 的 `HOME_BANNER_MANAGE` 职责。迁移不创建人员任命。
 
 `HomeV1DatabaseTest` 使用一次性专用 MySQL 8.4 实例的空库 `home_v1_fresh` 和 `home_v1_upgrade`，校验服务器 UUID 后分别重放全历史及 V93→V94。通过 `home.test.port` 和 `home.test.serverUuid` 指定该实例。MockMvc、MyBatis 和 MySQL 验证 HTTP 到持久化、候选筛选和竞争写入，并验证正式附件引用保护。身份、源媒体授权和活动时间线输入使用测试替身。
+
+## 组织参与与考核 V126–V133
+
+V126 增量投影正式职责。V127–V128 保存培养批次、入学年份及阶段有效期，存量未知起点保留为空。V129 保存模板、冻结来源、考核、公示、异议与材料归属。V130–V132 保存参与计分选择、补算预览、活动场次关联和学习归属日期。V133 保存异议终审逐收件人通知受理及跳过原因，依赖 V129 决策记录。旧报表不回填，存量活动无管理配置时沿用平台归属。
+
+启用新增写入前需完成空库与存量升级验证，核对正式目录和实际任命。回退时保留原始认定、快照及审计，不由旧端覆盖新增配置。

@@ -79,9 +79,22 @@ public class AdminReportCaseServiceImpl implements AdminReportCaseService {
         if (hasMore) {
             rows = rows.subList(0, pageSize);
         }
+        // The ordinary query already excludes growth records. Only the scoped list needs links.
+        var items = rows.stream().map(this::toItem).toList();
+        if (growthQuery && !rows.isEmpty()) {
+            var locations = growth.locations(rows.stream().map(row ->
+                    new cn.jualn.miniapp.module.content.bo.ManagementTarget.Reference(
+                            row.getTargetType(), row.getTargetId())).toList());
+            for (var item : items) {
+                var link = locations.get(item.getTargetType() + ":" + item.getTargetId()).growth();
+                if (link == null || !growthOrgs.contains(link.organizationId()))
+                    throw cn.jualn.miniapp.module.post.GrowthProblems.missing();
+                item.setGrowthRecord(link);
+            }
+        }
         AdminReportCaseSummaryRow summary = reportMapper.selectAdminCaseSummary();
         return AdminReportCasePageBO.builder()
-                .items(rows.stream().map(this::toItem).toList())
+                .items(items)
                 .summary(AdminReportCasePageBO.Summary.builder()
                         .pendingCases(value(summary == null ? null : summary.getPendingCases()))
                         .urgentCases(value(summary == null ? null : summary.getUrgentCases()))
@@ -109,6 +122,7 @@ public class AdminReportCaseServiceImpl implements AdminReportCaseService {
         AdminContentDetailBO content = adminContentService.getContentDetailForReport(contentType, targetId);
         AdminReportCaseDetailBO detail = new AdminReportCaseDetailBO();
         BeanUtils.copyProperties(toItem(row), detail);
+        detail.setGrowthRecord(content.getGrowthRecord());
         detail.setContent(content.getContent());detail.setGrowthMedia(content.getGrowthMedia());
 
         AdminReportCaseDetailBO.Author author = new AdminReportCaseDetailBO.Author();
@@ -226,7 +240,6 @@ public class AdminReportCaseServiceImpl implements AdminReportCaseService {
 
     private AdminReportCaseItemBO toItem(AdminReportCaseRow row) {
         AdminReportCaseItemBO item = new AdminReportCaseItemBO();
-        item.setGrowthRecord(growth.link(row.getTargetType(),row.getTargetId()));
         item.setLatestReportId(row.getLatestReportId());
         item.setCaseId(row.getTargetType() + ":" + row.getTargetId());
         item.setTargetId(row.getTargetId().toString());

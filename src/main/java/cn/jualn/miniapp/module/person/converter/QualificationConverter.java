@@ -11,7 +11,8 @@ public final class QualificationConverter {
         if (mapping == null) return null;
         var columns = mapping.columns();
         var wire = new QualificationVO.MappingColumns(columns.realName(), columns.studentNumber(),
-                columns.majorClass() == 0 ? null : columns.majorClass(), columns.stageId());
+                columns.majorClass() == 0 ? null : columns.majorClass(), columns.stageId(),
+                columns.admissionYear(), columns.cohortNumber(), columns.stageEffectiveOn());
         return new QualificationVO.Mapping(mapping.sheetIndex(), mapping.headerRow(), wire, mapping.stageValues());
     }
     public static QualificationVO.Entry entry(QualificationBO.Entry b) {return new QualificationVO.Entry(b.rosterEntryId(),b.organizationId(),b.realName(),b.studentNumberMasked(),b.majorClass(),b.expectedStageId(),b.baselineStatus(),b.sourceReference(),b.version(),b.personId(),b.accountBindingState(),b.personIdentity()==null?null:PersonConverter.identity(b.personIdentity()));}

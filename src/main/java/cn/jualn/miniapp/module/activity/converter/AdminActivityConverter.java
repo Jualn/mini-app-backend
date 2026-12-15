@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.activity.converter;
 
+import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.activity.enums.ActivityCategory;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.bo.AdminActivityDetailBO;
@@ -53,7 +54,7 @@ public class AdminActivityConverter {
 
     public AdminActivitySaveBO toSaveBO(AdminActivitySaveRequest request, Long id, Long operatorId) {
         validateDraft(request);
-        return AdminActivitySaveBO.builder().canonicalFullReplacement(true).id(id).operatorId(operatorId)
+        return AdminActivitySaveBO.builder().canonicalFullReplacement(true).management(request.getManagement()).participationPlan(request.getParticipationPlan()).id(id).operatorId(operatorId)
                 .allowRegistrationAfterStart(Boolean.TRUE.equals(request.getAllowRegistrationAfterStart()))
                 .title(request.getTitle().trim()).summary(trim(request.getSummary()))
                 .category(category(request.getCategory())).organizer(trim(request.getOrganizer()))
@@ -80,6 +81,8 @@ public class AdminActivityConverter {
 
     public AdminActivityDetailResourceVO toDetailVO(AdminActivityDetailBO value) {
         var draft = new AdminActivityDraftResourceVO();
+        draft.setManagement(value.getManagement());
+        draft.setParticipationPlan(value.getParticipationPlan());
         draft.setAllowRegistrationAfterStart(Boolean.TRUE.equals(value.getAllowRegistrationAfterStart()));
         draft.setTitle(value.getTitle());
         draft.setSummary(value.getSummary());
@@ -113,11 +116,11 @@ public class AdminActivityConverter {
                 new AdminActivityDraftResourceVO.AttachmentLink(item.getId().toString(), displayOrder(item.getSortOrder()))).toList());
         return new AdminActivityDetailResourceVO(value.getId().toString(), draft,
                 publication(value.getPublishStatus()), lifecycle(value.getLifecycleStatus()),
-                time(value.getCreatedAt()), time(value.getUpdatedAt()), time(value.getPublishedAt()), value.getFormVersion()).withDeletion(time(value.getDeletedAt()), string(value.getDeletedBy()));
+                time(value.getCreatedAt()), time(value.getUpdatedAt()), time(value.getPublishedAt()), value.getFormVersion()).withParticipation(value.getServiceItemId(), value.getSessionBindings()).withDeletion(time(value.getDeletedAt()), string(value.getDeletedBy()));
     }
 
     private AdminActivityListVO summary(AdminActivityListBO value) {
-        return AdminActivityListVO.builder().deletedAt(time(value.getDeletedAt()))
+        return AdminActivityListVO.builder().owner(value.getOwner()).deletedAt(time(value.getDeletedAt()))
                 .stage(new ActivitySummaryVO.Availability(value.getStageState(), time(value.getEvaluatedAt()))).activityId(value.getId().toString()).title(value.getTitle())
                 .publishStatus(publication(value.getPublishStatus())).lifecycleStatus(lifecycle(value.getLifecycleStatus()))
                 .updatedAt(time(value.getUpdatedAt())).build();
@@ -262,8 +265,8 @@ public class AdminActivityConverter {
     private String timelineType(String value) { return TimelineSemantic.normalizeForRead(value); }
     private int actionType(String value) { return switch (value) { case "OFFICIAL_SITE" -> 1; case "JOIN_GROUP" -> 2; case "EMAIL_SUBMISSION" -> 3; case "OFFICIAL_NOTICE" -> 4; case "VIEW_ATTACHMENT" -> 5; case "DOWNLOAD" -> 6; case "EXTERNAL_REGISTRATION" -> 7; default -> 8; }; }
     private String actionType(Integer value) { return switch (value == null ? 8 : value) { case 1 -> "OFFICIAL_SITE"; case 2 -> "JOIN_GROUP"; case 3 -> "EMAIL_SUBMISSION"; case 4 -> "OFFICIAL_NOTICE"; case 5 -> "VIEW_ATTACHMENT"; case 6 -> "DOWNLOAD"; case 7 -> "EXTERNAL_REGISTRATION"; default -> "OTHER"; }; }
-    private LocalDateTime local(OffsetDateTime value) { return value == null ? null : value.atZoneSameInstant(BUSINESS_ZONE).toLocalDateTime(); }
-    private OffsetDateTime time(LocalDateTime value) { return value == null ? null : value.atZone(BUSINESS_ZONE).toOffsetDateTime(); }
+    private LocalDateTime local(OffsetDateTime value) { return value == null ? null : value.atZoneSameInstant(TimeConfig.BUSINESS_ZONE).toLocalDateTime(); }
+    private OffsetDateTime time(LocalDateTime value) { return value == null ? null : value.atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime(); }
     private String trim(String value) { return value == null ? null : value.trim(); }
     private String string(Long value) { return value == null ? null : value.toString(); }
     private int displayOrder(Integer value) { return value == null ? 0 : value; }

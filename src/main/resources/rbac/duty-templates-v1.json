@@ -1,6 +1,6 @@
 {
-  "catalogVersion": "authorization-duty-v1-r4",
-  "rbacCatalogVersion": "authorization-v1-r4",
+  "catalogVersion": "authorization-duty-v1-r5",
+  "rbacCatalogVersion": "authorization-v1-r5",
   "businessConfirmation": "docs/coordination/person-identity-org-auth-unified-v1.md",
   "description": "正式日常职责，按业务目标与来源独立授权；无环境发布或开发进度状态。",
   "templates": [
@@ -1302,6 +1302,139 @@
         "report:target-dispose"
       ],
       "operationOf": "REPORT_HANDLE",
+      "delegationPolicy": "BOUNDED_AUTHORITY"
+    },
+    {
+      "dutyCode": "ACTIVITY_ORGANIZATION_MANAGE",
+      "roleCode": "ACTIVITY_ORGANIZATION_MANAGE_V1",
+      "namespace": "ACTIVITY",
+      "targetTypes": [
+        "ORGANIZATION"
+      ],
+      "scopeActions": [
+        "READ_ACTIVITY",
+        "EDIT_ACTIVITY",
+        "PUBLISH_ACTIVITY",
+        "MANAGE_LIFECYCLE",
+        "READ_MEDIA",
+        "WRITE_MEDIA"
+      ],
+      "permissionCodes": [
+        "activity:organization-manage"
+      ],
+      "delegationPolicy": "BOUNDED_AUTHORITY"
+    },
+    {
+      "dutyCode": "VOLUNTEER_COORDINATE",
+      "roleCode": "VOLUNTEER_COORDINATE_V1",
+      "namespace": "POINTS",
+      "targetTypes": [
+        "ORGANIZATION"
+      ],
+      "scopeActions": [
+        "MANAGE_VOLUNTEER_ACTIVITY",
+        "ARRANGE_VOLUNTEERS",
+        "RECOGNIZE_VOLUNTEERS"
+      ],
+      "permissionCodes": [
+        "points:volunteer-coordinate"
+      ],
+      "delegationPolicy": "BOUNDED_AUTHORITY"
+    },
+    {
+      "dutyCode": "PRACTICE_COORDINATE",
+      "roleCode": "PRACTICE_COORDINATE_V1",
+      "namespace": "POINTS",
+      "targetTypes": [
+        "ORGANIZATION"
+      ],
+      "scopeActions": [
+        "MANAGE_PRACTICE_ACTIVITY",
+        "ARRANGE_PRACTICE",
+        "RECOGNIZE_PRACTICE"
+      ],
+      "permissionCodes": [
+        "points:practice-coordinate"
+      ],
+      "delegationPolicy": "BOUNDED_AUTHORITY"
+    },
+    {
+      "dutyCode": "DUTY_COORDINATE",
+      "roleCode": "DUTY_COORDINATE_V1",
+      "namespace": "POINTS",
+      "targetTypes": [
+        "ORGANIZATION"
+      ],
+      "scopeActions": [
+        "MANAGE_DUTY_SESSIONS",
+        "ARRANGE_DUTY",
+        "RECOGNIZE_DUTY"
+      ],
+      "permissionCodes": [
+        "points:duty-coordinate"
+      ],
+      "delegationPolicy": "BOUNDED_AUTHORITY"
+    },
+    {
+      "dutyCode": "POINTS_ASSESSMENT_MANAGE",
+      "roleCode": "POINTS_ASSESSMENT_MANAGE_V1",
+      "namespace": "POINTS",
+      "targetTypes": [
+        "ORGANIZATION"
+      ],
+      "scopeActions": [
+        "MANAGE_ASSESSMENTS",
+        "CONFIRM_RESULTS"
+      ],
+      "permissionCodes": [
+        "points:assessment-manage"
+      ],
+      "delegationPolicy": "BOUNDED_AUTHORITY"
+    },
+    {
+      "dutyCode": "POINTS_NOTICE_PUBLISH",
+      "roleCode": "POINTS_NOTICE_PUBLISH_V1",
+      "namespace": "POINTS",
+      "targetTypes": [
+        "ORGANIZATION"
+      ],
+      "scopeActions": [
+        "PUBLISH_NOTICE",
+        "WITHDRAW_NOTICE"
+      ],
+      "permissionCodes": [
+        "points:notice-publish"
+      ],
+      "delegationPolicy": "BOUNDED_AUTHORITY"
+    },
+    {
+      "dutyCode": "POINTS_APPEAL_REVIEW",
+      "roleCode": "POINTS_APPEAL_REVIEW_V1",
+      "namespace": "POINTS",
+      "targetTypes": [
+        "ORGANIZATION"
+      ],
+      "scopeActions": [
+        "REVIEW_APPEALS"
+      ],
+      "permissionCodes": [
+        "points:appeal-review"
+      ],
+      "delegationPolicy": "BOUNDED_AUTHORITY"
+    },
+    {
+      "dutyCode": "POINTS_APPEAL_CONFIRM",
+      "roleCode": "POINTS_APPEAL_CONFIRM_V1",
+      "namespace": "POINTS",
+      "targetTypes": [
+        "ORGANIZATION"
+      ],
+      "scopeActions": [
+        "CONFIRM_APPEALS"
+      ],
+      "permissionCodes": [
+        "points:appeal-confirm"
+      ],
       "delegationPolicy": "BOUNDED_AUTHORITY"
     },
     {

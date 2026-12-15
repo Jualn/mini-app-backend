@@ -43,11 +43,18 @@ public final class LearningTaskBO {
         }
     }
 
-    public record Filter(List<String> organizationIds, List<String> identityIds, List<String> developmentStageIds) {
+    public record Filter(List<String> organizationIds, List<String> identityIds, List<String> developmentStageIds,
+                         List<String> cohortIds, List<Integer> admissionYears, List<Integer> excludedAdmissionYears) {
+        public Filter(List<String> organizationIds, List<String> identityIds, List<String> developmentStageIds) {
+            this(organizationIds, identityIds, developmentStageIds, List.of(), List.of(), List.of());
+        }
         public Filter {
             organizationIds = copy(organizationIds);
             identityIds = copy(identityIds);
             developmentStageIds = copy(developmentStageIds);
+            cohortIds = copy(cohortIds);
+            admissionYears = copy(admissionYears);
+            excludedAdmissionYears = copy(excludedAdmissionYears);
         }
     }
 
@@ -70,7 +77,12 @@ public final class LearningTaskBO {
     }
 
     public record CreditPeriod(java.time.LocalDate from, java.time.LocalDate through) {}
-    public record Credit(String planId, String revisionId, CreditPeriod period) {}
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record Credit(String planId, String revisionId, CreditPeriod period, String project, java.time.LocalDate creditedOn) {
+        public Credit(String planId, String revisionId, CreditPeriod period) {
+            this(planId,revisionId,period,null,null);
+        }
+    }
 
     public record Save(String title, String description, Long articleId, Requirements requirements,
                        boolean reviewRequired, LocalDateTime firstDeadline, Audience audience,

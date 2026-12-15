@@ -310,7 +310,7 @@ class ArticleOrganizationDatabaseTest {
   @Bean cn.jualn.miniapp.module.media.service.AttachmentManagementService attachmentManagement(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization auth,cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper attachments,cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper uploads,cn.jualn.miniapp.module.media.converter.MediaConverter converter) {return new cn.jualn.miniapp.module.media.service.AttachmentManagementService(auth,attachments,uploads,converter,mock(cn.jualn.miniapp.module.content.service.AttachmentReferenceReader.class),mock(cn.jualn.miniapp.module.audit.service.AttachmentHistoryReader.class));}
   @Bean RbacCatalog catalog()throws Exception {var constructor=RbacCatalog.class.getDeclaredConstructor(Set.class);constructor.setAccessible(true);var codes=new HashSet<String>();try(var in=new ClassPathResource("rbac/rbac-v1.json").getInputStream()){for(var n:new ObjectMapper().readTree(in).get("permissions"))codes.add(n.get("code").asText());}return constructor.newInstance(codes);}
   @Bean RbacAuthorizationReader reader(RbacMapper mapper,RbacCatalog catalog){return new RbacAuthorizationReader(mapper,catalog);}
-  @Bean @Primary ArticleAuthorization actualAuthorization(RbacAuthorizationReader reader){return new ArticleAuthorization(reader);}
+  @Bean @Primary ArticleAuthorization actualAuthorization(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization current){return new ArticleAuthorization(current);}
   @Bean @Primary ArticleOrganizationPolicy realPolicy(PersonBusinessScopes p,TransactionalAuthorization a,UnifiedDutyReader d,ArticleMapper m){return new ArticleOrganizationPolicy(p,a,d,m);}
  }
 }

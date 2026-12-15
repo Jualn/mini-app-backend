@@ -7,6 +7,7 @@ import java.util.List;
 
 @Data
 public class ActivityRegistrationBO {
+    private String sessionId;
     private Long contractVersion;
     private String formVersion;
     private LocalDateTime updatedAt;
