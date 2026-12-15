@@ -13,6 +13,15 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RbacHttpAdapterTest {
+
+    @Test void historicalEvidenceAcceptsBothSecondsAndIsoMicroseconds() throws Exception {
+        var mapper = RbacEvidenceCodec.mapper();
+        var seconds = java.time.LocalDateTime.of(2026, 10, 17, 8, 0);
+        assertEquals(seconds, mapper.readValue("\"2026-10-17 08:00:00\"", java.time.LocalDateTime.class));
+        assertEquals(seconds.withNano(123_456_000),
+                mapper.readValue("\"2026-10-17T08:00:00.123456\"", java.time.LocalDateTime.class));
+    }
+
     @Test void optInContextKeepsLegacyWireAndClampsDeadlineToEarliestGrant() throws Exception {
         var now = LocalDateTime.of(2026, 12, 14, 9, 0);
         var grant = new RbacModels.Grant("a", "READER", "USER", "GLOBAL",

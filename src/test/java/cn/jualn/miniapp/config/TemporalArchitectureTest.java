@@ -1,18 +1,28 @@
 package cn.jualn.miniapp.config;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.core.type.AnnotationMetadata;
+import org.springframework.core.type.classreading.SimpleMetadataReaderFactory;
+import org.springframework.util.ClassUtils;
 
 import java.nio.file.Files;
+import java.time.Clock;
+import java.util.Set;
+import java.util.TreeSet;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Guards temporal infrastructure invariants.
  * <p>
- * These checks scan source files at test time to verify that no code bypasses
+ * These checks scan source files and bean method metadata to verify that no code bypasses
  * the unified time infrastructure established by the Temporal Foundation.
  */
 class TemporalArchitectureTest {
@@ -98,21 +108,50 @@ class TemporalArchitectureTest {
      */
     @Test
     void singleClockBeanSource() throws Exception {
-        List<String> violations = new ArrayList<>();
-        try (var files = Files.walk(MAIN_SRC)) {
-            files.filter(f -> f.getFileName().toString().endsWith(".java"))
-                    .filter(f -> !f.toString().replace('\\', '/').endsWith("config/TimeConfig.java"))
-                    .forEach(f -> {
-                        try {
-                            String content = Files.readString(f);
-                            if (content.contains("@Bean") && content.contains("Clock ")) {
-                                violations.add(f.toString());
-                            }
-                        } catch (Exception ignored) {}
-                    });
+        Path productionClasses = Path.of(TimeConfig.class.getProtectionDomain()
+                .getCodeSource().getLocation().toURI());
+        var reader = new SimpleMetadataReaderFactory();
+        var producers = new TreeSet<String>();
+        try (var files = Files.walk(productionClasses.resolve("cn/jualn/miniapp"))) {
+            for (Path type : files.filter(f -> f.toString().endsWith(".class")).toList()) {
+                var metadata = reader.getMetadataReader(
+                        new org.springframework.core.io.FileSystemResource(type)).getAnnotationMetadata();
+                collectClockProducers(metadata, producers);
+            }
         }
-        assertTrue(violations.isEmpty(),
-                () -> "@Bean Clock defined outside TimeConfig: " + violations);
+        assertEquals(Set.of(TimeConfig.class.getName() + "#applicationClock"), producers);
+        try (var context = new AnnotationConfigApplicationContext(TimeConfig.class, MybatisPlusConfig.class)) {
+            assertEquals(Set.of("applicationClock"), context.getBeansOfType(Clock.class).keySet());
+            assertTrue(context.containsBean("metaObjectHandler"));
+        }
+    }
+
+    @Test
+    void guardDetectsClockProducersButDoesNotTreatInjectedClockAsASecondBean() {
+        var actual = new TreeSet<String>();
+        collectClockProducers(AnnotationMetadata.introspect(ClockMethodExamples.class), actual);
+        assertEquals(Set.of(ClockMethodExamples.class.getName() + "#otherClock"), actual);
+        assertFalse(actual.contains(ClockMethodExamples.class.getName() + "#clockConsumer"));
+    }
+
+    private static void collectClockProducers(AnnotationMetadata metadata, Set<String> producers) {
+        for (var method : metadata.getAnnotatedMethods(Bean.class.getName())) {
+            var type = ClassUtils.resolveClassName(method.getReturnTypeName(),
+                    TemporalArchitectureTest.class.getClassLoader());
+            if (Clock.class.isAssignableFrom(type)) {
+                producers.add(metadata.getClassName() + "#" + method.getMethodName());
+            }
+        }
+    }
+
+    static class ClockMethodExamples {
+        @Bean Clock otherClock() {
+            return Clock.systemUTC();
+        }
+
+        @Bean String clockConsumer(Clock clock) {
+            return clock.getZone().getId();
+        }
     }
 
     /**

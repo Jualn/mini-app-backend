@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.person.service.roster;
 
+import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts;
 
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
@@ -34,8 +35,7 @@ class PartyPersonnelCorrections {
     }
 
     static java.time.LocalDate today(PersonReadContext context) {
-        return context.evaluatedAt().atOffset(java.time.ZoneOffset.UTC)
-                .atZoneSameInstant(java.time.ZoneId.of("Asia/Shanghai")).toLocalDate();
+        return PlatformTime.fromUtc(context.evaluatedAt()).toLocalDate();
     }
 
     private static java.time.LocalDate date(Map<String, String> values, PersonReadContext context) {

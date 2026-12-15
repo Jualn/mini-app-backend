@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.learningtask.service.receipt;
 
+import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.module.learningtask.entity.LearningPreview;
 import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.model.CreditSelection;
@@ -43,7 +44,7 @@ public final class LearningTaskStorageJson {
                     try {
                         return LocalDateTime.parse(value, DateTimeFormatter.ISO_LOCAL_DATE_TIME);
                     } catch (DateTimeParseException previousFormat) {
-                        return LocalDateTime.parse(value, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+                        return LocalDateTime.parse(value, PlatformTime.FORMAT_LEGACY);
                     }
                 }
                 return super.deserialize(parser, context);

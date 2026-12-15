@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.person.service.facts;
 
+import cn.jualn.miniapp.common.time.PlatformTime;
 import static cn.jualn.miniapp.module.person.service.facts.FactCommandEvidence.future;
 import static cn.jualn.miniapp.module.person.service.facts.FactCommandEvidence.reason;
 import static cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.key;
@@ -160,7 +161,7 @@ public class PersonIdentityFacts {
         var result = journal.result(after, 200, null);
         journal.persist(actor, op, target, key, command, event, "PERSON", h.getRevision(), command.kind().name(), before, after, command.reason(), command.verificationReference(), "LOCAL_MANUAL", command.correctsChangeId(), result, now);
         heads.saveHead(h);
-        var today = now.atOffset(java.time.ZoneOffset.UTC).atZoneSameInstant(java.time.ZoneId.of("Asia/Shanghai")).toLocalDate();
+        var today = PlatformTime.fromUtc(now).toLocalDate();
         var history = mapper.experiences(person);
         var previous = history.isEmpty() ? null : history.get(0);
         boolean open = previous != null && previous.endedBefore() == null;
