@@ -1,6 +1,8 @@
 package cn.jualn.miniapp.module.points.service.hours;
 
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.Session;
+import cn.jualn.miniapp.module.points.api.ActivityServiceParticipation.AttendanceMode;
+import cn.jualn.miniapp.module.points.api.ActivityServiceParticipation.SessionArrangement;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -8,7 +10,7 @@ import java.util.Set;
 
 import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.*;
 
-/** Strict decoding for the persisted service arrangement used by both scheduling entrypoints. */
+/** Strict standalone arrangement decoding and shared conversion to the Points persistence row. */
 public final class ServiceSessionArrangement {
     private ServiceSessionArrangement() {}
 
@@ -24,17 +26,23 @@ public final class ServiceSessionArrangement {
         switch (mode) {
             case "FIXED" -> {
                 fields(rule, "mode", "minutes");
-                fixed = minutes(rule, "minutes");
+                var minutes = rule.path("minutes");
+                if (!minutes.isIntegralNumber() || !minutes.canConvertToInt()) throw invalid("minutes");
+                fixed = minutes.intValue();
             }
             case "CHECK_IN_OUT" -> {
                 fields(rule, "mode", "startsAt", "endsAt");
                 starts = instant(rule, "startsAt");
                 ends = instant(rule, "endsAt");
-                if (!ends.isAfter(starts) || !shanghaiDate(starts).equals(date)) throw invalid("attendanceRule");
             }
             default -> fields(rule, "mode");
         }
-        return new Session(id(), itemId, title, date, date, null, mode, fixed, starts, ends, "ACTIVE");
+        return create(itemId, new SessionArrangement(title, date, AttendanceMode.valueOf(mode), fixed, starts, ends));
+    }
+
+    public static Session create(String itemId, SessionArrangement arrangement) {
+        return new Session(id(), itemId, arrangement.title(), arrangement.date(), arrangement.date(), null,
+                arrangement.mode().name(), arrangement.fixedMinutes(), arrangement.starts(), arrangement.ends(), "ACTIVE");
     }
 
 }

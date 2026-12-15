@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.module.points.service.participation;
 
-import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.Session;
 
 import cn.jualn.miniapp.module.points.service.hours.ServiceCreditChanges;
+import cn.jualn.miniapp.module.points.service.hours.ServiceSessionArrangement;
 
 import cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization;
 
@@ -15,7 +15,6 @@ import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.Item;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.Participant;
 import com.fasterxml.jackson.databind.node.MissingNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.util.List;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -32,17 +31,14 @@ public class ActivityServiceParticipationService implements ActivityServiceParti
     private final ObjectMapper json;
 
     @Override
-    public List<String> validateCredit(String org, String title, String category, String creditJson) {
-        var item = new Item(id(), org, category, title, null, "ACTIVE", store.now());
-        var credit = creditJson.isEmpty() ? MissingNode.getInstance() : ServiceCreditChanges.parse(json, creditJson);
-        return ServiceCreditChanges.selection(store, json, item, credit, true).stream()
-                .map(ServiceHoursMapper.CreditBinding::revisionId).toList();
+    public void validateCreditRevision(String org, String category, CreditRevisionReference reference) {
+        ServiceCreditChanges.validateRevision(store, json, org, category, reference, true);
     }
 
     @Override
-    public void validateCreditDate(List<String> revisionIds, LocalDate date) {
-        for (var revisionId : revisionIds)
-            if (store.creditRule(revisionId).effectiveFrom().isAfter(date)) throw invalid("credit");
+    public void validateCreditDate(CreditSelection credit, LocalDate date) {
+        for (var reference : credit.revisions())
+            if (store.creditRule(reference.revisionId()).effectiveFrom().isAfter(date)) throw invalid("credit");
     }
 
     @Override
@@ -55,17 +51,16 @@ public class ActivityServiceParticipationService implements ActivityServiceParti
     }
 
     @Override
-    public String createItem(String org, String title, long activityId, long actor, String category, String creditJson) {
+    public String createItem(String org, String title, long activityId, long actor, String category, CreditSelection credit) {
         var item = new Item(id(), org, category, title, activityId, "ACTIVE", store.now());
         store.insertItem(item, actor);
-        store.setCredit(item.id(), creditJson);
+        store.setCredit(item.id(), ServiceCreditChanges.activityCreditJson(json, credit));
         return item.id();
     }
 
     @Override
     public String createSession(String itemId, long actor, SessionArrangement arrangement) {
-        var session = new Session(id(), itemId, arrangement.title(), arrangement.date(), arrangement.date(), null,
-                arrangement.mode(), arrangement.fixedMinutes(), arrangement.starts(), arrangement.ends(), "ACTIVE");
+        var session = ServiceSessionArrangement.create(itemId, arrangement);
         store.insertSession(session, actor);
         return session.id();
     }

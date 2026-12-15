@@ -4,6 +4,10 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
+import cn.jualn.miniapp.module.points.api.ActivityServiceParticipation.CreditRevisionReference;
+import cn.jualn.miniapp.module.points.api.ActivityServiceParticipation.CreditSelection;
+import cn.jualn.miniapp.module.points.service.hours.ServiceCreditChanges;
+import java.util.List;
 import cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -26,5 +30,21 @@ class ActivityServiceParticipationConfigurationTest {
         for (var item : java.util.List.of("missing", "malformed"))
             assertEquals(503, assertThrows(ContractProblemException.class, () -> service.creditEnabled(item))
                     .getStatus().value());
+    }
+
+    @Test
+    void preservesPersistedFieldPresenceAndRevisionOrder() throws Exception {
+        var json = new ObjectMapper();
+        var expected = json.readTree("""
+                {"enabled":true,"revisions":[
+                  {"planId":"p2","revisionId":"r2"},
+                  {"planId":"p1","revisionId":"r1","project":"VOLUNTEERING"}]}
+                """);
+        var selection = new CreditSelection(true, List.of(
+                new CreditRevisionReference("p2", "r2", null),
+                new CreditRevisionReference("p1", "r1", "VOLUNTEERING")));
+        assertEquals(expected, json.readTree(ServiceCreditChanges.activityCreditJson(json, selection)));
+        assertEquals(json.readTree("{\"enabled\":false}"), json.readTree(
+                ServiceCreditChanges.activityCreditJson(json, new CreditSelection(false, List.of()))));
     }
 }

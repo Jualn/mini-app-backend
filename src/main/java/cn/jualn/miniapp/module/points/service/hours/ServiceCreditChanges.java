@@ -5,6 +5,8 @@ import cn.jualn.miniapp.module.points.service.receipt.PointsCommandReceipts;
 import cn.jualn.miniapp.module.points.service.report.PointsReports;
 
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
+import cn.jualn.miniapp.module.points.api.ActivityServiceParticipation.CreditRevisionReference;
+import cn.jualn.miniapp.module.points.api.ActivityServiceParticipation.CreditSelection;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.*;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -50,20 +52,40 @@ public class ServiceCreditChanges {
             var plan = id(ref,"planId");
             var revision = id(ref,"revisionId");
             if (!plans.add(plan)) throw invalid("planId");
-            var project = ref.has("project") ? text(ref,"project",55) : item.category();
-            var rule = store.creditRule(revision);
-            if (rule == null || !rule.planId().equals(plan) || !item.organization().equals(rule.organization())) throw missing();
-            if (requireActive && !"ACTIVE".equals(rule.status())) throw conflict("points-policy-mismatch","制度已停用");
-            var policy = parse(json,rule.policy());
-            boolean supported = false;
-            for (var candidate : policy.path("rules")) {
-                if (project.equals(candidate.path("project").asText())
-                        && item.category().equals(candidate.path("source").asText(project))) supported = true;
-            }
-            if (!supported) throw conflict("points-policy-mismatch","规则来源与事项类别不符");
-            result.add(new CreditBinding(plan,revision,project,null));
+            result.add(validateRevision(store, json, item.organization(), item.category(),
+                    new CreditRevisionReference(plan, revision, ref.has("project") ? text(ref, "project", 55) : null),
+                    requireActive));
         }
         return result;
+    }
+
+    public static CreditBinding validateRevision(ServiceHoursMapper store, ObjectMapper json, String organization,
+                                                 String category, CreditRevisionReference ref, boolean requireActive) {
+        var project = ref.project() == null ? category : ref.project();
+        var rule = store.creditRule(ref.revisionId());
+        if (rule == null || !rule.planId().equals(ref.planId()) || !organization.equals(rule.organization())) throw missing();
+        if (requireActive && !"ACTIVE".equals(rule.status())) throw conflict("points-policy-mismatch","制度已停用");
+        var policy = parse(json, rule.policy());
+        boolean supported = false;
+        for (var candidate : policy.path("rules")) {
+            if (project.equals(candidate.path("project").asText())
+                    && category.equals(candidate.path("source").asText(project))) supported = true;
+        }
+        if (!supported) throw conflict("points-policy-mismatch","规则来源与事项类别不符");
+        return new CreditBinding(ref.planId(), ref.revisionId(), project, null);
+    }
+
+    /** Explicit service_item.credit persistence shape; optional project and revision order are retained. */
+    public static String activityCreditJson(ObjectMapper json, CreditSelection credit) {
+        var document = json.createObjectNode().put("enabled", credit.enabled());
+        if (credit.enabled()) {
+            var revisions = document.putArray("revisions");
+            for (var ref : credit.revisions()) {
+                var revision = revisions.addObject().put("planId", ref.planId()).put("revisionId", ref.revisionId());
+                if (ref.project() != null) revision.put("project", ref.project());
+            }
+        }
+        return document.toString();
     }
 
     public static JsonNode current(ServiceHoursMapper store, ObjectMapper json, Item item) {

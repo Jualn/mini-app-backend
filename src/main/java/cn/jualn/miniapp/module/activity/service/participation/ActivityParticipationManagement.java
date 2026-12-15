@@ -121,7 +121,7 @@ public class ActivityParticipationManagement {
         }
         var names = wire("hostNames",names(management.path("hosts")),
                 "coOrganizerNames",management.has("organizers") ? names(management.path("organizers")) : null);
-        if (plan != null) ActivityParticipationPlan.validated(plan, org, command.getTitle(), serviceHours);
+        if (plan != null) ActivityParticipationPlan.validated(plan, org, serviceHours);
         return new PreparedManagement(org,visibility,management.toString(),plan == null ? null : plan.toString(),
                 json.valueToTree(names).toString());
     }
@@ -182,9 +182,9 @@ public class ActivityParticipationManagement {
         var row = db.management(activity.getId());
         if (row == null || row.participationPlan() == null || row.itemId() != null) return;
         var plan = ActivityParticipationPlan.validated(parse(json, row.participationPlan()), row.organizationId(),
-                activity.getTitle(), serviceHours);
+                serviceHours);
         var itemId = serviceHours.createItem(row.organizationId(), activity.getTitle(), activity.getId(), actor,
-                plan.category(), plan.creditJson());
+                plan.category(), plan.credit());
         if (db.bind(activity.getId(), itemId) != 1) throw ContractProblemException.preconditionFailed();
         for (var definition : plan.sessions()) {
             var sessionId = serviceHours.createSession(itemId, actor, definition.arrangement());
