@@ -1,15 +1,12 @@
 package cn.jualn.miniapp.module.publicevent.bo;
 
 import cn.jualn.miniapp.module.media.bo.AttachmentItemBO;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentSaveBO;
 import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
-import cn.jualn.miniapp.module.timeline.bo.TimelineSaveBO;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import cn.jualn.miniapp.module.timeline.bo.TimelineCreateBO;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
