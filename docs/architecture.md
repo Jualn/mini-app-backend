@@ -232,7 +232,7 @@ Authorization 的界面职责快照由 `DutyCapabilityQueries` 读取，治理�
 
 PersonBusinessScopes 提供事务内的 gate、数据库时间、绑定和生命周期事实，以及既有事务内的组织批次和批次归属读取；消费者不依赖 Person Mapper。Points 报表保留交给本模块自己的只读批次投影，不接管人员批次写入。调用方仍拥有业务事务与既有锁顺序，不在重构时改为独立事务或异步授权。审核日志的旧自动检查汇总、私有材料预占与结果归 AuditLogService；材料和审核预占仍参与同一事务，远程检查仍在事务外。
 
-UserService 保留资料查询/修改与管理资料查询；UserAccountService 拥有当前账号资格、限制及历史角色写入口，UserWechatIdentityService 拥有微信身份查询、首次注册和服务号绑定，UserAgreementService 拥有协议同意记录。调用方直接依赖所需能力；协议查询返回 UserAgreementBO，由 HTTP Converter 转为原有响应。UserCurrentLoginAccess 仍用于调用方事务内的锁定资格复核，不替代普通登录入口的限制到期归一化。
+UserService 提供公开资料、批量简档及广播接收者读取；UserProfiles 负责本人资料和当前生效资料，AdminUserQueries 负责管理列表、详情与姓名，UserSessionProfiles 提供管理会话所需的昵称和当前账号状态，不决定授权。UserAccountService 拥有当前账号资格、限制及历史角色写入口，UserWechatIdentityService 拥有微信身份查询、首次注册和服务号绑定，UserAgreementService 拥有协议同意记录。调用方直接依赖所需能力；协议查询返回 UserAgreementBO，由 HTTP Converter 转为原有响应。UserCurrentLoginAccess 仍用于调用方事务内的锁定资格复核，不替代普通登录入口的限制到期归一化。
 
 ActivityQueries / PublicEventQueries 负责公开详情和列表，ActivityAdminQueries / PublicEventAdminQueries 负责管理查询，ActivityDraftService / PublicEventDraftService 拥有管理草稿及替换保存，ActivityLifecycleService / PublicEventLifecycleService 拥有发布、下架和生命周期迁移。已发布编辑使用同模块生命周期规则和提醒逻辑，仍在草稿用例持有主体行锁的原事务中执行；详情组装的模块内协作不作为跨模块 Entity 接口。ActivityReviewService 保留停用审核操作的拒绝语义，历史审核回调继续忽略，不恢复审核发布链。ActivityService / PublicEventService 仅保留已停用的普通用户写入口；公开访问与评论派生计数分别使用既有 PublicAccess 与 InteractionSubject，不依赖这些兼容接口。
 
