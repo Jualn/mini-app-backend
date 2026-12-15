@@ -460,7 +460,7 @@ Environment: 使用仓库 Wrapper / 已配置 Java 17 环境；未额外探测
 
 ### Official content M01 focused validation
 
-复用 `tools/validate-event-information.ps1`，显式选择 `OfficialContentDatabaseTest,AttachmentReadServiceTest,MediaAttachmentIdentityTest,MediaServiceImplTest`。数据库测试只接受 `jdbc:mysql://127.0.0.1:<port>/official_content_test`，root/空密码；须先在一次性本地 schema 重放 V1–V34，执行 [synthetic fixture](../src/test/resources/official-content-v34-fixture.sql) 插入迁移验收旧 Post 和 Activity 附件引用，再执行 V35。测试清理只作用于该专用 schema；未提供地址时数据库测试跳过，不得报告 PASS。真实 MySQL/Mapper/Spring 事务/MVC 验证发布、引用、回滚和并发；管理身份与 COS 为替身，不证明真实账号/COS/微信运行。
+复用 `tools/validate-event-information.ps1`，显式选择 `OfficialContentDatabaseTest,AttachmentReadServiceTest,MediaAttachmentIdentityTest,MediaServiceImplTest`。数据库测试只接受 `jdbc:mysql://127.0.0.1:<port>/official_content_test`，root/空密码；须先在一次性本地 schema 重放 V1–V34，执行 [synthetic fixture](../src/test/resources/official-content-v34-fixture.sql) 插入迁移验收旧 Post 和 Activity 附件引用，再升级至最新版本并校验 V35 的历史保留语义。测试清理只作用于该专用 schema；未提供地址时数据库测试跳过，不得报告 PASS。真实 MySQL/Mapper/Spring 事务/MVC 验证附件候选登记、首次正式绑定、发布、引用、回滚和并发；管理会话、权限来源和 COS 为替身，不证明真实账号/COS/微信运行。
 
 ### Article focused validation
 
