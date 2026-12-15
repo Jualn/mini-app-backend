@@ -1,28 +1,43 @@
 package cn.jualn.miniapp.module.person.web;
 
 import java.util.Set;
-import jakarta.servlet.http.HttpServletRequest;
 
+import com.fasterxml.jackson.databind.MapperFeature;
+import com.fasterxml.jackson.databind.cfg.CoercionAction;
+import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.type.LogicalType;
+import jakarta.servlet.http.HttpServletRequest;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-/** Strict personnel request decoding, shared by roster, claim and mentor HTTP endpoints. */
+/**
+ * Strict personnel request decoding, shared by roster, claim and mentor HTTP endpoints.
+ */
 public final class PersonnelRequestBody {
-    private PersonnelRequestBody() {}
-
-    private static final ObjectMapper REQUESTS = new ObjectMapper(JsonFactory.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build())
-            .findAndRegisterModules().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
-
-    static {
-        REQUESTS.disable(com.fasterxml.jackson.databind.MapperFeature.ALLOW_COERCION_OF_SCALARS);
-        REQUESTS.disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT);
-        REQUESTS.enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES);
-        var textual=REQUESTS.coercionConfigFor(com.fasterxml.jackson.databind.type.LogicalType.Textual);
-        for(var shape:java.util.List.of(com.fasterxml.jackson.databind.cfg.CoercionInputShape.Integer,com.fasterxml.jackson.databind.cfg.CoercionInputShape.Float,com.fasterxml.jackson.databind.cfg.CoercionInputShape.Boolean)) textual.setCoercion(shape,com.fasterxml.jackson.databind.cfg.CoercionAction.Fail);
+    private PersonnelRequestBody() {
     }
+
+    private static final ObjectMapper REQUESTS = JsonMapper.builder(
+                    JsonFactory.builder()
+                            .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+                            .build())
+            .findAndAddModules()
+            .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+            .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
+            .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
+            .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+            .withCoercionConfig(LogicalType.Textual, config -> {
+                config.setCoercion(CoercionInputShape.Integer, CoercionAction.Fail);
+                config.setCoercion(CoercionInputShape.Float, CoercionAction.Fail);
+                config.setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail);
+            })
+            .build();
+
     public static <T> T body(byte[] bytes, Class<T> type) {
         return body(bytes, type, 65536);
     }

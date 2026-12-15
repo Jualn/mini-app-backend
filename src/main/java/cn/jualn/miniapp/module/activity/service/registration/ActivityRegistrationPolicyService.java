@@ -1,12 +1,12 @@
 package cn.jualn.miniapp.module.activity.service.registration;
 
+import cn.jualn.miniapp.module.activity.api.ActivityVisibility;
+import cn.jualn.miniapp.module.activity.service.participation.ActivityParticipationManagement;
 import cn.jualn.miniapp.module.activity.service.query.PublishedActivity;
-
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
-import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -25,16 +25,16 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class ActivityRegistrationPolicyService {
-    private final cn.jualn.miniapp.module.activity.api.ActivityVisibility visibility;
-    private final cn.jualn.miniapp.module.activity.service.participation.ActivityParticipationManagement participation;
+    private final ActivityVisibility visibility;
+    private final ActivityParticipationManagement participation;
+    private final ActivityMapper activities;
+    private final PersonBusinessScopes people;
+    private final ObjectMapper json;
+
     private static final String RESOURCE = "activity-registration-policy";
     private static final Set<String> AUDIENCE_FIELDS = Set.of("organizationIds", "developmentStageIds", "personIds",
             "cohortIds", "admissionYears", "excludedAdmissionYears");
 
-    private final CurrentAuthorization authorization;
-    private final ActivityMapper activities;
-    private final PersonBusinessScopes people;
-    private final ObjectMapper json;
 
     @Transactional(readOnly = true)
     public PolicyResource get(long operator, long activityId) {
@@ -52,7 +52,7 @@ public class ActivityRegistrationPolicyService {
             throw ContractProblemException.conflict("service-state-conflict", "首次发布后不可设置报名资格");
         }
         JsonNode audience = requestAudience(request);
-        participation.validateAudience(activityId,audience);
+        participation.validateAudience(activityId, audience);
         if (audience != null && !Integer.valueOf(2).equals(activity.getRegistrationMode())) {
             throw ContractProblemException.conflict("service-state-conflict", "受限报名资格仅适用于纯平台报名");
         }
@@ -66,7 +66,7 @@ public class ActivityRegistrationPolicyService {
     public Eligibility eligibility(long user, long activityId) {
         Activity activity = activities.selectByIdNotDeleted(activityId);
         PublishedActivity.require(activity);
-        visibility.requireVisible(activityId,user);
+        visibility.requireVisible(activityId, user);
         if (!Integer.valueOf(2).equals(activity.getRegistrationMode())
                 && !Integer.valueOf(4).equals(activity.getRegistrationMode())) {
             throw ContractProblemException.notFound("活动不存在");
@@ -99,17 +99,18 @@ public class ActivityRegistrationPolicyService {
         String personId = people.trustedBoundPerson(user);
         if (personId == null) return new Eligibility("DENIED", "PERSON_BINDING_REQUIRED");
         var year = people.admissionYear(personId);
-        if (audience.has("excludedAdmissionYears") && (year == null || contains(audience.path("excludedAdmissionYears"),year.toString())))
-            return new Eligibility("DENIED","NOT_IN_AUDIENCE");
+        if (audience.has("excludedAdmissionYears") && (year == null || contains(audience.path("excludedAdmissionYears"), year.toString())))
+            return new Eligibility("DENIED", "NOT_IN_AUDIENCE");
         if (contains(audience.path("personIds"), personId)) return new Eligibility("ALLOWED", null);
 
         var organizations = audience.path("organizationIds");
         var stages = audience.path("developmentStageIds");
-        if (audience.has("admissionYears") && (year == null || !contains(audience.path("admissionYears"),year.toString())))
-            return new Eligibility("DENIED","NOT_IN_AUDIENCE");
-        if (audience.has("cohortIds") && !contains(audience.path("cohortIds"),people.currentCohort(personId)))
-            return new Eligibility("DENIED","NOT_IN_AUDIENCE");
-        if (organizations.isMissingNode() && stages.isMissingNode() && !audience.has("admissionYears") && !audience.has("cohortIds")) return new Eligibility("DENIED", "NOT_IN_AUDIENCE");
+        if (audience.has("admissionYears") && (year == null || !contains(audience.path("admissionYears"), year.toString())))
+            return new Eligibility("DENIED", "NOT_IN_AUDIENCE");
+        if (audience.has("cohortIds") && !contains(audience.path("cohortIds"), people.currentCohort(personId)))
+            return new Eligibility("DENIED", "NOT_IN_AUDIENCE");
+        if (organizations.isMissingNode() && stages.isMissingNode() && !audience.has("admissionYears") && !audience.has("cohortIds"))
+            return new Eligibility("DENIED", "NOT_IN_AUDIENCE");
         var now = people.now();
         if (!organizations.isMissingNode() && !matchesOrganizations(personId, organizations, now)) {
             return new Eligibility("DENIED", "NOT_IN_AUDIENCE");
@@ -177,26 +178,44 @@ public class ActivityRegistrationPolicyService {
     }
 
     private static boolean validAudience(JsonNode audience) {
-        if (audience == null || !audience.isObject() || audience.isEmpty() || audience.size()==1 && audience.has("excludedAdmissionYears")) return false;
-        var fields = audience.fields();
-        while (fields.hasNext()) {
-            var field = fields.next();
+        if (audience == null || !audience.isObject() || audience.isEmpty()
+                || audience.size() == 1 && audience.has("excludedAdmissionYears")) {
+            return false;
+        }
+
+        for (var field : audience.properties()) {
             JsonNode values = field.getValue();
             boolean years = field.getKey().endsWith("Years");
-            if (!AUDIENCE_FIELDS.contains(field.getKey()) || !values.isArray() || values.isEmpty() || !years && values.size() > 100) {
+
+            if (!AUDIENCE_FIELDS.contains(field.getKey())
+                    || !values.isArray()
+                    || values.isEmpty()
+                    || !years && values.size() > 100) {
                 return false;
             }
+
             Set<String> seen = new HashSet<>();
             for (var value : values) {
                 if (years) {
-                    if (!value.isIntegralNumber() || !value.canConvertToInt() || value.intValue()<1000
-                            || value.intValue()>9999 || !seen.add(value.asText())) return false;
+                    if (!value.isIntegralNumber()
+                            || !value.canConvertToInt()
+                            || value.intValue() < 1000
+                            || value.intValue() > 9999
+                            || !seen.add(value.asText())) {
+                        return false;
+                    }
                     continue;
                 }
-                if (!value.isTextual() || value.asText().isEmpty() || value.asText().length() > 128
-                        || !seen.add(value.asText())) return false;
+
+                if (!value.isTextual()
+                        || value.asText().isEmpty()
+                        || value.asText().length() > 128
+                        || !seen.add(value.asText())) {
+                    return false;
+                }
             }
         }
+
         return true;
     }
 
@@ -206,10 +225,13 @@ public class ActivityRegistrationPolicyService {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Policy(String mode, JsonNode audience) {}
+    public record Policy(String mode, JsonNode audience) {
+    }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Eligibility(String status, String reason) {}
+    public record Eligibility(String status, String reason) {
+    }
 
-    public record PolicyResource(Policy policy, String etag) {}
+    public record PolicyResource(Policy policy, String etag) {
+    }
 }

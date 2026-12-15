@@ -174,7 +174,7 @@ public class MediaServiceImpl implements MediaService {
         }
         Map<Long, MediaAttachmentBO> attachments = new HashMap<>();
         if (!ids.isEmpty())
-            mediaConverter.toBOList(mediaAttachmentMapper.selectBatchIds(ids)).forEach(a -> attachments.put(a.getId(), a));
+            mediaConverter.toBOList(mediaAttachmentMapper.selectByIds(ids)).forEach(a -> attachments.put(a.getId(), a));
         if (attachments.size() != ids.size()) throw ContractProblemException.notFound("附件不存在");
         if (targetType != TargetType.ARTICLE && attachments.values().stream().anyMatch(a -> "VIDEO".equals(a.getKind()))) {
             throw ContractProblemException.badRequest("附件目标类型不支持");

@@ -8,15 +8,9 @@ import cn.jualn.miniapp.module.activity.model.management.AdminActivityListBO;
 import cn.jualn.miniapp.module.activity.model.management.AdminActivityPageBO;
 import cn.jualn.miniapp.module.activity.model.management.AdminActivityQueryBO;
 import cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand;
-import cn.jualn.miniapp.module.activity.web.management.AdminActivityPageQuery;
-import cn.jualn.miniapp.module.activity.web.management.AdminActivitySaveRequest;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityFormPolicy;
 import cn.jualn.miniapp.module.activity.web.query.ActivityDetailResponse;
 import cn.jualn.miniapp.module.activity.web.query.ActivitySummaryVO;
-import cn.jualn.miniapp.module.activity.web.management.AdminActivityDetailResourceVO;
-import cn.jualn.miniapp.module.activity.web.management.AdminActivityDraftResponse;
-import cn.jualn.miniapp.module.activity.web.management.AdminActivityListVO;
-import cn.jualn.miniapp.module.activity.web.management.AdminActivityPageVO;
 import cn.jualn.miniapp.module.eventcontent.bo.EventActionBO;
 import cn.jualn.miniapp.module.eventcontent.bo.EventContactBO;
 import cn.jualn.miniapp.module.eventcontent.bo.EventSectionBO;
@@ -28,22 +22,24 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
+
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.springframework.stereotype.Component;
 
-/** Maps the canonical admin protocol; persistence and lifecycle rules stay in services. */
+/**
+ * Maps the canonical admin protocol; persistence and lifecycle rules stay in services.
+ */
 @Component
 public class AdminActivityConverter {
     private static final ObjectMapper JSON = new ObjectMapper()
-            .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule())
-            .setSerializationInclusion(JsonInclude.Include.NON_NULL);
+            .registerModule(new JavaTimeModule()).setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
 
     public AdminActivityQueryBO toQueryBO(AdminActivityPageQuery query) {
         return AdminActivityQueryBO.builder().deleted(query.isDeleted()).keyword(trim(query.getQ()))
@@ -157,16 +153,19 @@ public class AdminActivityConverter {
         unique(value.getActions().stream().map(AdminActivitySaveRequest.Action::getActionKey).toList(), "actionKey");
         unique(value.getContacts().stream().map(AdminActivitySaveRequest.Contact::getContactKey).toList(), "contactKey");
         unique(value.getAttachments().stream().map(AdminActivitySaveRequest.AttachmentLink::getAttachmentId).toList(), "attachmentId");
-        if ((value.getCapacity() == null) != (value.getCapacityUnit() == null)) throw invalid("capacity与capacityUnit必须同时提供");
+        if ((value.getCapacity() == null) != (value.getCapacityUnit() == null))
+            throw invalid("capacity与capacityUnit必须同时提供");
         if (value.getAudienceScope() != null) {
             boolean departments = "DEPARTMENTS".equals(value.getAudienceScope().getType());
             if (departments != (value.getAudienceScope().getDepartmentIds() != null
-                    && !value.getAudienceScope().getDepartmentIds().isEmpty())) throw invalid("audienceScope结构不合法");
+                    && !value.getAudienceScope().getDepartmentIds().isEmpty()))
+                throw invalid("audienceScope结构不合法");
             if (departments) unique(value.getAudienceScope().getDepartmentIds(), "departmentId");
         }
         String mode = value.getRegistrationMode();
         if ("NONE".equals(mode) && value.getRegistrationForm() != null) throw invalid("NONE报名方式不能配置平台表单");
-        if ("EXTERNAL".equals(mode) && value.getRegistrationForm() != null) throw invalid("EXTERNAL报名方式不能配置平台表单");
+        if ("EXTERNAL".equals(mode) && value.getRegistrationForm() != null)
+            throw invalid("EXTERNAL报名方式不能配置平台表单");
         if (("MINI_PROGRAM".equals(mode) || "MINI_PROGRAM_AND_EXTERNAL".equals(mode))
                 && "TEAM".equals(value.getParticipantMode())) throw invalid("本期平台报名只支持个人");
         if ("TEAM".equals(value.getParticipantMode()) && value.getCapacityUnit() != null
@@ -175,15 +174,21 @@ public class AdminActivityConverter {
                 && !"PERSON".equals(value.getCapacityUnit())) throw invalid("个人参与的容量单位必须为PERSON");
         Set<String> attachments = new HashSet<>(value.getAttachments().stream()
                 .map(AdminActivitySaveRequest.AttachmentLink::getAttachmentId).toList());
-        if (value.getCoverAttachmentId() != null && !attachments.contains(value.getCoverAttachmentId())) throw invalid("封面必须引用attachments");
+        if (value.getCoverAttachmentId() != null && !attachments.contains(value.getCoverAttachmentId()))
+            throw invalid("封面必须引用attachments");
         for (var action : value.getActions()) {
-            if (action.getDescription() == null && action.getUrl() == null && action.getAttachmentId() == null) throw invalid("Action至少需要一种目标信息");
-            if (action.getAttachmentId() != null && !attachments.contains(action.getAttachmentId())) throw invalid("Action附件必须引用attachments");
+            if (action.getDescription() == null && action.getUrl() == null && action.getAttachmentId() == null)
+                throw invalid("Action至少需要一种目标信息");
+            if (action.getAttachmentId() != null && !attachments.contains(action.getAttachmentId()))
+                throw invalid("Action附件必须引用attachments");
             if (Set.of("OFFICIAL_SITE", "EXTERNAL_REGISTRATION", "OFFICIAL_NOTICE").contains(action.getType())
-                    && (action.getUrl() == null || !action.getUrl().matches("^https?://.+"))) throw invalid("该Action需要HTTP(S)地址");
-            if ("EMAIL_SUBMISSION".equals(action.getType()) && (action.getUrl() == null || !action.getUrl().startsWith("mailto:"))) throw invalid("邮件提交需要mailto地址");
+                    && (action.getUrl() == null || !action.getUrl().matches("^https?://.+")))
+                throw invalid("该Action需要HTTP(S)地址");
+            if ("EMAIL_SUBMISSION".equals(action.getType()) && (action.getUrl() == null || !action.getUrl().startsWith("mailto:")))
+                throw invalid("邮件提交需要mailto地址");
         }
-        if (value.getRegistrationForm() != null) ActivityFormPolicy.schema(JSON.valueToTree(value.getRegistrationForm()));
+        if (value.getRegistrationForm() != null)
+            ActivityFormPolicy.schema(JSON.valueToTree(value.getRegistrationForm()));
     }
 
     private ActivityDetailResponse.RegistrationForm form(JsonNode schema) {
@@ -198,8 +203,9 @@ public class AdminActivityConverter {
             List<ActivityDetailResponse.FormOption> options = null;
             if (!"TEXT".equals(type)) {
                 options = new ArrayList<>();
-                for (JsonNode option : field.path("options")) options.add(new ActivityDetailResponse.FormOption(
-                        option.path("optionKey").asText(), option.path("label").asText()));
+                for (JsonNode option : field.path("options"))
+                    options.add(new ActivityDetailResponse.FormOption(
+                            option.path("optionKey").asText(), option.path("label").asText()));
             }
             fields.add(new ActivityDetailResponse.FormField(field.path("fieldKey").asText(), field.path("label").asText(),
                     field.path("purpose").asText(), type, field.path("required").asBoolean(),
@@ -214,9 +220,10 @@ public class AdminActivityConverter {
                 : List.of(new EventContactBO("primary", legacyName == null ? "联系人" : legacyName, legacyContact, null));
         try {
             List<EventContactBO> result = new ArrayList<>();
-            for (JsonNode item : JSON.readTree(value)) result.add(new EventContactBO(item.path("contactKey").asText(),
-                    item.path("name").asText(), item.path("contact").asText(),
-                    item.hasNonNull("remark") ? item.get("remark").asText() : null));
+            for (JsonNode item : JSON.readTree(value))
+                result.add(new EventContactBO(item.path("contactKey").asText(),
+                        item.path("name").asText(), item.path("contact").asText(),
+                        item.hasNonNull("remark") ? item.get("remark").asText() : null));
             return result;
         } catch (JsonProcessingException exception) {
             throw new IllegalStateException("Invalid stored contacts", exception);
@@ -229,7 +236,9 @@ public class AdminActivityConverter {
                 List<String> ids = new ArrayList<>();
                 for (JsonNode item : JSON.readTree(json)) ids.add(item.asText());
                 if (!ids.isEmpty()) return new ActivitySummaryVO.AudienceScope("DEPARTMENTS", ids);
-            } catch (JsonProcessingException exception) { throw new IllegalStateException("Invalid stored audience", exception); }
+            } catch (JsonProcessingException exception) {
+                throw new IllegalStateException("Invalid stored audience", exception);
+            }
         }
         return json == null ? null : new ActivitySummaryVO.AudienceScope("CAMPUS", null);
     }
@@ -237,47 +246,179 @@ public class AdminActivityConverter {
     private String departmentJson(AdminActivitySaveRequest.AudienceScope value) {
         return value == null ? null : "CAMPUS".equals(value.getType()) ? "[]" : JSON.valueToTree(value.getDepartmentIds()).toString();
     }
-    private ActivityCategory category(String value) { return value == null ? null : switch (value) {
-        case "LECTURE" -> ActivityCategory.ACADEMIC_SEMINAR; case "COMPETITION" -> ActivityCategory.TALENT_SHOW;
-        case "SPORTS" -> ActivityCategory.SPORTS_EVENT; case "VOLUNTEERING" -> ActivityCategory.VOLUNTEER_SERVICE;
-        case "THEMED" -> ActivityCategory.POLITICAL_THEME; case "OTHER" -> ActivityCategory.OTHER; default -> throw invalid("category不合法"); }; }
-    private String category(ActivityCategory value) { return value == null ? null : switch (value) {
-        case ACADEMIC_SEMINAR -> "LECTURE"; case TALENT_SHOW -> "COMPETITION"; case SPORTS_EVENT -> "SPORTS";
-        case VOLUNTEER_SERVICE -> "VOLUNTEERING"; case POLITICAL_THEME -> "THEMED"; case OTHER -> "OTHER"; }; }
-    private Integer publication(String value) { return value == null ? null : switch (value) { case "DRAFT" -> 0; case "PUBLISHED" -> 1; case "UNPUBLISHED" -> 2; default -> throw invalid("publishStatus不合法"); }; }
-    public static String publication(Integer value) { return Integer.valueOf(1).equals(value) ? "PUBLISHED" : Integer.valueOf(2).equals(value) ? "UNPUBLISHED" : "DRAFT"; }
-    private Integer lifecycle(String value) { return value == null ? null : switch (value) { case "ACTIVE" -> 0; case "ENDED" -> 1; case "CANCELLED" -> 2; default -> throw invalid("lifecycleStatus不合法"); }; }
-    public static String lifecycle(Integer value) { return Integer.valueOf(1).equals(value) ? "ENDED" : Integer.valueOf(2).equals(value) ? "CANCELLED" : "ACTIVE"; }
-    private Integer registrationMode(String value) { return value == null ? null : switch (value) { case "NONE" -> 1; case "MINI_PROGRAM" -> 2; case "EXTERNAL" -> 3; case "MINI_PROGRAM_AND_EXTERNAL" -> 4; default -> throw invalid("registrationMode不合法"); }; }
-    private String registrationMode(Integer value) { return value == null ? null : switch (value) { case 2 -> "MINI_PROGRAM"; case 3 -> "EXTERNAL"; case 4 -> "MINI_PROGRAM_AND_EXTERNAL"; default -> "NONE"; }; }
+
+    private ActivityCategory category(String value) {
+        return value == null ? null : switch (value) {
+            case "LECTURE" -> ActivityCategory.ACADEMIC_SEMINAR;
+            case "COMPETITION" -> ActivityCategory.TALENT_SHOW;
+            case "SPORTS" -> ActivityCategory.SPORTS_EVENT;
+            case "VOLUNTEERING" -> ActivityCategory.VOLUNTEER_SERVICE;
+            case "THEMED" -> ActivityCategory.POLITICAL_THEME;
+            case "OTHER" -> ActivityCategory.OTHER;
+            default -> throw invalid("category不合法");
+        };
+    }
+
+    private String category(ActivityCategory value) {
+        return value == null ? null : switch (value) {
+            case ACADEMIC_SEMINAR -> "LECTURE";
+            case TALENT_SHOW -> "COMPETITION";
+            case SPORTS_EVENT -> "SPORTS";
+            case VOLUNTEER_SERVICE -> "VOLUNTEERING";
+            case POLITICAL_THEME -> "THEMED";
+            case OTHER -> "OTHER";
+        };
+    }
+
+    private Integer publication(String value) {
+        return value == null ? null : switch (value) {
+            case "DRAFT" -> 0;
+            case "PUBLISHED" -> 1;
+            case "UNPUBLISHED" -> 2;
+            default -> throw invalid("publishStatus不合法");
+        };
+    }
+
+    public static String publication(Integer value) {
+        return Integer.valueOf(1).equals(value) ? "PUBLISHED" : Integer.valueOf(2).equals(value) ? "UNPUBLISHED" : "DRAFT";
+    }
+
+    private Integer lifecycle(String value) {
+        return value == null ? null : switch (value) {
+            case "ACTIVE" -> 0;
+            case "ENDED" -> 1;
+            case "CANCELLED" -> 2;
+            default -> throw invalid("lifecycleStatus不合法");
+        };
+    }
+
+    public static String lifecycle(Integer value) {
+        return Integer.valueOf(1).equals(value) ? "ENDED" : Integer.valueOf(2).equals(value) ? "CANCELLED" : "ACTIVE";
+    }
+
+    private Integer registrationMode(String value) {
+        return value == null ? null : switch (value) {
+            case "NONE" -> 1;
+            case "MINI_PROGRAM" -> 2;
+            case "EXTERNAL" -> 3;
+            case "MINI_PROGRAM_AND_EXTERNAL" -> 4;
+            default -> throw invalid("registrationMode不合法");
+        };
+    }
+
+    private String registrationMode(Integer value) {
+        return value == null ? null : switch (value) {
+            case 2 -> "MINI_PROGRAM";
+            case 3 -> "EXTERNAL";
+            case 4 -> "MINI_PROGRAM_AND_EXTERNAL";
+            default -> "NONE";
+        };
+    }
+
     private Integer participantMode(String value) {
         if (value == null) return null;
-        return switch (value) { case "INDIVIDUAL" -> 1; case "TEAM" -> 2; default -> throw invalid("participantMode不合法"); };
+        return switch (value) {
+            case "INDIVIDUAL" -> 1;
+            case "TEAM" -> 2;
+            default -> throw invalid("participantMode不合法");
+        };
     }
+
     private String participantMode(Integer value) {
         // V5/V10 explicitly retained unknown draft values as 0. Never infer INDIVIDUAL.
         if (value == null || value == 0) return null;
-        return switch (value) { case 1 -> "INDIVIDUAL"; case 2 -> "TEAM";
-            default -> throw new IllegalStateException("Unsupported activity participant mode " + value); };
+        return switch (value) {
+            case 1 -> "INDIVIDUAL";
+            case 2 -> "TEAM";
+            default -> throw new IllegalStateException("Unsupported activity participant mode " + value);
+        };
     }
-    private Integer capacityUnit(String value) { return value == null ? null : "TEAM".equals(value) ? 2 : 1; }
-    private String capacityUnit(Integer value) { return Integer.valueOf(2).equals(value) ? "TEAM" : value == null ? null : "PERSON"; }
-    private String timelineType(String value) { return TimelineSemantic.normalizeForRead(value); }
-    private int actionType(String value) { return switch (value) { case "OFFICIAL_SITE" -> 1; case "JOIN_GROUP" -> 2; case "EMAIL_SUBMISSION" -> 3; case "OFFICIAL_NOTICE" -> 4; case "VIEW_ATTACHMENT" -> 5; case "DOWNLOAD" -> 6; case "EXTERNAL_REGISTRATION" -> 7; default -> 8; }; }
-    private String actionType(Integer value) { return switch (value == null ? 8 : value) { case 1 -> "OFFICIAL_SITE"; case 2 -> "JOIN_GROUP"; case 3 -> "EMAIL_SUBMISSION"; case 4 -> "OFFICIAL_NOTICE"; case 5 -> "VIEW_ATTACHMENT"; case 6 -> "DOWNLOAD"; case 7 -> "EXTERNAL_REGISTRATION"; default -> "OTHER"; }; }
-    private LocalDateTime local(OffsetDateTime value) { return value == null ? null : value.atZoneSameInstant(TimeConfig.BUSINESS_ZONE).toLocalDateTime(); }
-    private OffsetDateTime time(LocalDateTime value) { return value == null ? null : value.atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime(); }
-    private String trim(String value) { return value == null ? null : value.trim(); }
-    private String string(Long value) { return value == null ? null : value.toString(); }
-    private int displayOrder(Integer value) { return value == null ? 0 : value; }
-    private Long id(String value, String field) { if (value == null) return null; try { long id = Long.parseLong(value); if (id <= 0) throw new NumberFormatException(); return id; } catch (NumberFormatException e) { throw invalid(field + "不是有效标识"); } }
-    private void unique(List<String> values, String field) { if (new HashSet<>(values).size() != values.size()) throw invalid(field + "必须唯一"); }
-    private <T> List<T> safe(List<T> values) { return values == null ? List.of() : values; }
-    private ContractProblemException invalid(String message) { return ContractProblemException.badRequest(message); }
-    private cn.jualn.miniapp.common.exception.ContractProblemException contractInvalid(
+
+    private Integer capacityUnit(String value) {
+        return value == null ? null : "TEAM".equals(value) ? 2 : 1;
+    }
+
+    private String capacityUnit(Integer value) {
+        return Integer.valueOf(2).equals(value) ? "TEAM" : value == null ? null : "PERSON";
+    }
+
+    private String timelineType(String value) {
+        return TimelineSemantic.normalizeForRead(value);
+    }
+
+    private int actionType(String value) {
+        return switch (value) {
+            case "OFFICIAL_SITE" -> 1;
+            case "JOIN_GROUP" -> 2;
+            case "EMAIL_SUBMISSION" -> 3;
+            case "OFFICIAL_NOTICE" -> 4;
+            case "VIEW_ATTACHMENT" -> 5;
+            case "DOWNLOAD" -> 6;
+            case "EXTERNAL_REGISTRATION" -> 7;
+            default -> 8;
+        };
+    }
+
+    private String actionType(Integer value) {
+        return switch (value == null ? 8 : value) {
+            case 1 -> "OFFICIAL_SITE";
+            case 2 -> "JOIN_GROUP";
+            case 3 -> "EMAIL_SUBMISSION";
+            case 4 -> "OFFICIAL_NOTICE";
+            case 5 -> "VIEW_ATTACHMENT";
+            case 6 -> "DOWNLOAD";
+            case 7 -> "EXTERNAL_REGISTRATION";
+            default -> "OTHER";
+        };
+    }
+
+    private LocalDateTime local(OffsetDateTime value) {
+        return value == null ? null : value.atZoneSameInstant(TimeConfig.BUSINESS_ZONE).toLocalDateTime();
+    }
+
+    private OffsetDateTime time(LocalDateTime value) {
+        return value == null ? null : value.atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime();
+    }
+
+    private String trim(String value) {
+        return value == null ? null : value.trim();
+    }
+
+    private String string(Long value) {
+        return value == null ? null : value.toString();
+    }
+
+    private int displayOrder(Integer value) {
+        return value == null ? 0 : value;
+    }
+
+    private Long id(String value, String field) {
+        if (value == null) return null;
+        try {
+            long id = Long.parseLong(value);
+            if (id <= 0) throw new NumberFormatException();
+            return id;
+        } catch (NumberFormatException e) {
+            throw invalid(field + "不是有效标识");
+        }
+    }
+
+    private void unique(List<String> values, String field) {
+        if (new HashSet<>(values).size() != values.size()) throw invalid(field + "必须唯一");
+    }
+
+    private <T> List<T> safe(List<T> values) {
+        return values == null ? List.of() : values;
+    }
+
+    private ContractProblemException invalid(String message) {
+        return ContractProblemException.badRequest(message);
+    }
+
+    private ContractProblemException contractInvalid(
             String pointer, String code, String message) {
-        return cn.jualn.miniapp.common.exception.ContractProblemException.validation(
-                new cn.jualn.miniapp.common.exception.ContractProblemException.Violation(
+        return ContractProblemException.validation(
+                new ContractProblemException.Violation(
                         "body", pointer, code, message));
     }
 }

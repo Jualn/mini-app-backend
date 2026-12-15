@@ -4,17 +4,17 @@ import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
 import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionCondition;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.activity.web.registration.PersonalRegistrationVO;
+
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.Objects;
+import java.util.regex.Pattern;
+
 import org.springframework.stereotype.Component;
 
 @Component
 public class PersonalRegistrationConverter {
-    private static final java.util.regex.Pattern ETAG = java.util.regex.Pattern.compile(
+    private static final Pattern ETAG = Pattern.compile(
             "\"activity-registration-([1-9][0-9]*)-v([1-9][0-9]*)\"");
 
     public RegistrationVersionCondition versionCondition(String ifMatch) {
@@ -42,16 +42,17 @@ public class PersonalRegistrationConverter {
         if (!data.isObject()) {
             throw new IllegalStateException("Stored registration answers must be an object");
         }
-        var answers = new ArrayList<PersonalRegistrationVO.Answer>();
-        data.fields().forEachRemaining(entry ->
-                answers.add(new PersonalRegistrationVO.Answer(entry.getKey(), entry.getValue())));
+        var answers = data.properties().stream()
+                .map(entry -> new PersonalRegistrationVO.Answer(
+                        entry.getKey(), entry.getValue()))
+                .toList();
         return new PersonalRegistrationVO(value.getId().toString(), value.getActivityId().toString(),
                 status, Objects.requireNonNull(value.getFormVersion(), "registration form version"),
                 answers, time(Objects.requireNonNull(value.getSubmittedAt(), "submitted time")),
                 time(Objects.requireNonNull(value.getUpdatedAt(), "updated time")), time(value.getCancelledAt()),
                 Objects.requireNonNull(value.getCanModify(), "modification capability"),
                 Objects.requireNonNull(value.getCanCancel(), "cancellation capability"),
-                value.getStatus() == 2 ? value.getInvalidatedAt() != null ? value.getInvalidatedBy()!=null && value.getInvalidReason()!=null ? "ADMIN" : "UNKNOWN" : "SELF" : null,
+                value.getStatus() == 2 ? value.getInvalidatedAt() != null ? value.getInvalidatedBy() != null && value.getInvalidReason() != null ? "ADMIN" : "UNKNOWN" : "SELF" : null,
                 value.getStatus() == 2 ? value.getInvalidReason() : null, value.getSessionId());
     }
 
