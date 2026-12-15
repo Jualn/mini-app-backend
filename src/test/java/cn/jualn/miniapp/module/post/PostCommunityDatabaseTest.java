@@ -159,18 +159,18 @@ class PostCommunityDatabaseTest {
 
     @Test void reportNoneTakeDownAndNotificationFailureCommitAsOneResolution() {
         long id=create("reported");passed(id);
-        var reports=context.getBean(cn.jualn.miniapp.module.report.service.ReportService.class);
-        var input=new cn.jualn.miniapp.module.report.bo.ReportCreateBO();input.setTargetType(TargetType.POST);input.setTargetId(id);input.setReason(cn.jualn.miniapp.module.report.enums.ReportReason.OTHER);
+        var reports=context.getBean(cn.jualn.miniapp.module.report.service.personal.PersonalReports.class);
+        var input=new cn.jualn.miniapp.module.report.service.personal.CreateReportCommand();input.setTargetType(TargetType.POST);input.setTargetId(id);input.setReason(cn.jualn.miniapp.module.report.enums.ReportReason.OTHER);
         long report=reports.createReport(input).getId();assertEquals("/problems/report-duplicate",assertThrows(ContractProblemException.class,()->reports.createReport(input)).getType());
-        var resolver=context.getBean(cn.jualn.miniapp.module.report.service.AdminReportCaseService.class);
-        var decision=cn.jualn.miniapp.module.report.bo.AdminReportCaseDecisionBO.builder().operatorId(99102L).targetType("post").targetId(id).decision(cn.jualn.miniapp.module.report.enums.ReportStatus.VIOLATION_HANDLED).contentAction("NONE").remark("verified retained").build();
+        var resolver=context.getBean(cn.jualn.miniapp.module.report.service.casework.ReportCaseDecisions.class);
+        var decision=cn.jualn.miniapp.module.report.service.casework.ResolveReportCommand.builder().operatorId(99102L).targetType("post").targetId(id).decision(cn.jualn.miniapp.module.report.enums.ReportStatus.VIOLATION_HANDLED).contentAction("NONE").remark("verified retained").build();
         resolver.resolveCase(decision);assertEquals("UPHELD_RETAINED",reports.getMyReport(report).getOutcome());assertFalse(context.getBean(PostMapper.class).selectById(id).getAdminHidden());
         UserContext.setUserId(99102L);long later=reports.createReport(input).getId();assertEquals(cn.jualn.miniapp.module.report.enums.ReportStatus.PENDING,reports.getMyReport(later).getStatus());UserContext.setUserId(99101L);
         decision.setContentAction("TAKE_DOWN");
         var notifications=context.getBean(cn.jualn.miniapp.module.notify.service.NotifyService.class);
         doAnswer(i->{cn.jualn.miniapp.module.notify.payload.NotifyPayload payload=i.getArgument(0);if(payload.getType()==cn.jualn.miniapp.module.notify.enums.NotifyType.POST_REPORT_RESOLVED)throw new IllegalStateException("inbox acceptance failed");return null;}).when(notifications).processNotificationPayload(any());
         try {assertThrows(IllegalStateException.class,()->resolver.resolveCase(decision));assertFalse(context.getBean(PostMapper.class).selectById(id).getAdminHidden());assertEquals(0,db.queryForObject("SELECT status FROM report WHERE id=?",Integer.class,later));}finally{reset(notifications);}
-        resolver.resolveCase(decision);assertTrue(context.getBean(PostMapper.class).selectById(id).getAdminHidden());assertEquals("UPHELD_HIDDEN",db.queryForObject("SELECT outcome FROM report WHERE id=?",String.class,later));assertEquals(2,context.getBean(cn.jualn.miniapp.module.report.service.ReportResolutionFacts.class).history("post",id).size());
+        resolver.resolveCase(decision);assertTrue(context.getBean(PostMapper.class).selectById(id).getAdminHidden());assertEquals("UPHELD_HIDDEN",db.queryForObject("SELECT outcome FROM report WHERE id=?",String.class,later));assertEquals(2,context.getBean(cn.jualn.miniapp.module.report.service.casework.ReportResolutionFacts.class).history("post",id).size());
     }
     @Test void likesAndObservableSharesDeduplicateWithoutProducingOrdinaryLikeNotifications() {
         long id=create("interactions");passed(id);UserContext.setUserId(99102L);
@@ -447,7 +447,7 @@ class PostCommunityDatabaseTest {
     @Configuration @EnableTransactionManagement
     @Import({cn.jualn.miniapp.module.media.service.MediaContentService.class,PostMediaContentPolicy.class,CommentMediaContentPolicy.class,PostQueries.class,PostCursorCodec.class,MentorQuestions.class,MentorAnswers.class,CommentGovernanceService.class,PostCommunityService.class,PostServiceImpl.class,PostPublicAccess.class,PostEditingService.class,PostRepresentationTags.class,
         CommunityCommentService.class,CommentServiceImpl.class,CommentTargetAccess.class,PostQaCommentPolicy.class,PostCommentPermissions.class,
-        CommentCounters.class,CommentAuditCallback.class,PostInteractionSubject.class,CommunitySafetyStates.class,AuditLogService.class,InteractionViews.class,InteractionAccess.class,InteractionCounts.class,InteractionLikeQueries.class,InteractionLikes.class,InteractionShares.class,cn.jualn.miniapp.module.interact.service.impl.LikeCache.class,cn.jualn.miniapp.module.interact.service.impl.LikeNotifications.class,cn.jualn.miniapp.module.post.service.impl.PostNotificationFactsServiceImpl.class,cn.jualn.miniapp.module.comment.service.impl.CommentNotificationFactsServiceImpl.class,PostGovernanceService.class,PostCommunityNotifications.class,PostCategoryMaintenance.class,cn.jualn.miniapp.module.report.service.impl.AdminReportCaseServiceImpl.class,cn.jualn.miniapp.module.report.service.impl.ReportServiceImpl.class,cn.jualn.miniapp.module.report.service.ReportResolutionFacts.class})
+        CommentCounters.class,CommentAuditCallback.class,PostInteractionSubject.class,CommunitySafetyStates.class,AuditLogService.class,InteractionViews.class,InteractionAccess.class,InteractionCounts.class,InteractionLikeQueries.class,InteractionLikes.class,InteractionShares.class,cn.jualn.miniapp.module.interact.service.impl.LikeCache.class,cn.jualn.miniapp.module.interact.service.impl.LikeNotifications.class,cn.jualn.miniapp.module.post.service.impl.PostNotificationFactsServiceImpl.class,cn.jualn.miniapp.module.comment.service.impl.CommentNotificationFactsServiceImpl.class,PostGovernanceService.class,PostCommunityNotifications.class,PostCategoryMaintenance.class,cn.jualn.miniapp.module.report.service.casework.ReportCaseDecisions.class,cn.jualn.miniapp.module.report.service.personal.PersonalReports.class,cn.jualn.miniapp.module.report.service.casework.ReportResolutionFacts.class})
     @cn.jualn.miniapp.module.post.OrdinaryGrowthTestConfiguration.Fixture
     static class Config {
         @Bean DataSource source(){var ds=new DriverManagerDataSource(System.getProperty("community.test.jdbcUrl")+"?allowPublicKeyRetrieval=true&sslMode=DISABLED&serverTimezone=Asia/Shanghai","root","");var properties=new java.util.Properties();properties.setProperty("sessionVariables","time_zone='+08:00'");ds.setConnectionProperties(properties);return ds;}
@@ -487,8 +487,11 @@ class PostCommunityDatabaseTest {
         @Bean MapperFactoryBean<cn.jualn.miniapp.module.report.mapper.ReportMapper> reports(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.report.mapper.ReportMapper.class,s);}
         @Bean MapperFactoryBean<cn.jualn.miniapp.module.report.mapper.ReportResolutionMapper> resolutions(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.report.mapper.ReportResolutionMapper.class,s);}
         @Bean cn.jualn.miniapp.common.mapper.EnumConverter enums(){return new cn.jualn.miniapp.common.mapper.EnumConverter();}
-        @Bean cn.jualn.miniapp.module.report.converter.ReportConverter reportConverter(){return org.mapstruct.factory.Mappers.getMapper(cn.jualn.miniapp.module.report.converter.ReportConverter.class);}
         @Bean cn.jualn.miniapp.module.subject.service.SubjectExistenceService existence(){return mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class);}
+        // This fixture exercises the legacy content-authorized disposal path, not REPORT_RESOLVE.
+        @Bean cn.jualn.miniapp.module.content.service.ReportTargetAuthorization reportTargets() {
+            return mock(cn.jualn.miniapp.module.content.service.ReportTargetAuthorization.class);
+        }
         @Bean cn.jualn.miniapp.module.content.service.AdminContentService managedContent(PostGovernanceService governance){
             var service=mock(cn.jualn.miniapp.module.content.service.AdminContentService.class);
             when(service.getContentDetailForReport(any(),anyLong())).thenAnswer(i->{long id=i.getArgument(1);var p=db.queryForMap("SELECT admin_hidden FROM post WHERE id=?",id);var d=new cn.jualn.miniapp.module.content.bo.AdminContentDetailBO();boolean hidden=p.get("admin_hidden") instanceof Boolean flag?flag:((Number)p.get("admin_hidden")).intValue()==1;d.setStatus(hidden?"removed":"published");d.setAvailableActions(hidden?List.of():List.of("take-down"));return d;});

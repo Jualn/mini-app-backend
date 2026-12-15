@@ -40,10 +40,9 @@ import cn.jualn.miniapp.module.post.service.PostEditingService;
 import cn.jualn.miniapp.module.post.service.PostPublicAccess;
 import cn.jualn.miniapp.module.post.service.PostQueries;
 import cn.jualn.miniapp.module.post.service.PostService;
-import cn.jualn.miniapp.module.report.bo.ReportBO;
-import cn.jualn.miniapp.module.report.controller.ReportController;
-import cn.jualn.miniapp.module.report.converter.ReportConverter;
-import cn.jualn.miniapp.module.report.service.ReportService;
+import cn.jualn.miniapp.module.report.service.personal.PersonalReport;
+import cn.jualn.miniapp.module.report.web.personal.ReportController;
+import cn.jualn.miniapp.module.report.service.personal.PersonalReports;
 import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
 import cn.jualn.miniapp.web.SessionNoStoreFilter;
 import java.nio.file.Files;
@@ -81,13 +80,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ProviderContractWireTest {
     @Test
     void writesReturnDeclaredStatusHeadersAndBody() throws Exception {
-        var reports = mock(ReportService.class);
+        var reports = mock(PersonalReports.class);
         var auth = mock(AuthService.class);
         var attempts = mock(LoginAttemptLimiter.class);
         doThrow(new RateLimitedException("Too many login attempts", 30)).when(attempts).require(anyString());
         doNothing().doThrow(new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE,
                 "/problems/authentication-unavailable", "Session termination cannot be confirmed")).when(auth).logout();
-        when(reports.createReport(any())).thenReturn(ReportBO.builder().id(42L).build());
+        when(reports.createReport(any())).thenReturn(PersonalReport.builder().id(42L).build());
         var posts = mock(PostService.class);
         var community = mock(PostCommunityService.class);
         var editing = mock(PostEditingService.class);
@@ -123,7 +122,7 @@ class ProviderContractWireTest {
         var mapper = new JacksonConfig().objectMapper(new Jackson2ObjectMapperBuilder());
         var mvc = MockMvcBuilders.standaloneSetup(
                 new AuthController(auth, attempts),
-                new ReportController(reports, Mappers.getMapper(ReportConverter.class)),
+                new ReportController(reports),
                 new PostController(posts, community, mock(PostQueries.class),
                         mock(MediaService.class), Mappers.getMapper(PostConverter.class), editing,
                         mock(GrowthRecordAccess.class), mock(GrowthRecordService.class)),

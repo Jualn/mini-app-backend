@@ -1,0 +1,115 @@
+package cn.jualn.miniapp.module.report.service.casework;
+
+import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
+import cn.jualn.miniapp.module.content.bo.AdminContentDetailBO;
+import cn.jualn.miniapp.module.content.enums.AdminContentType;
+import cn.jualn.miniapp.module.content.service.AdminContentService;
+import cn.jualn.miniapp.module.content.service.GrowthManagementTargets;
+import cn.jualn.miniapp.module.content.service.ReportTargetAuthorization;
+import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.report.entity.Report;
+import cn.jualn.miniapp.module.report.entity.ReportResolution;
+import cn.jualn.miniapp.module.report.enums.ReportStatus;
+import cn.jualn.miniapp.module.report.mapper.ReportMapper;
+import cn.jualn.miniapp.module.report.mapper.ReportResolutionMapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+/** Real Spring interception and transaction manager; connection and collaborators are test doubles. */
+class ReportCaseDecisionsSpringTest {
+    @Configuration(proxyBeanMethods = false)
+    @EnableTransactionManagement
+    @Import({ReportCaseDecisions.class, ReportResolutionFacts.class})
+    static class Config {
+        @Bean DataSource source() throws Exception {
+            var source = mock(DataSource.class);
+            var connection = mock(Connection.class);
+            when(connection.getAutoCommit()).thenReturn(true);
+            when(source.getConnection()).thenReturn(connection);
+            return source;
+        }
+        @Bean DataSourceTransactionManager transactions(DataSource source) {
+            return new DataSourceTransactionManager(source);
+        }
+        @Bean CurrentAuthorization permissions() { return mock(CurrentAuthorization.class); }
+        @Bean ReportTargetAuthorization target() { return mock(ReportTargetAuthorization.class); }
+        @Bean GrowthManagementTargets growth() { return mock(GrowthManagementTargets.class); }
+        @Bean AdminContentService content() { return mock(AdminContentService.class); }
+        @Bean AdminAuditJournal journal() { return mock(AdminAuditJournal.class); }
+        @Bean ReportMapper reports() { return mock(ReportMapper.class); }
+        @Bean ReportResolutionMapper resolutions() { return mock(ReportResolutionMapper.class); }
+        @Bean NotifyService notifications() { return mock(NotifyService.class); }
+        @Bean ObjectMapper json() { return new ObjectMapper(); }
+    }
+
+    @Test void fixedCoverageAndNotificationShareTheResolutionTransaction() throws Exception {
+        try (var context = new AnnotationConfigApplicationContext(Config.class)) {
+            var reports = context.getBean(ReportMapper.class);
+            var facts = context.getBean(ReportResolutionFacts.class);
+            var resolutions = context.getBean(ReportResolutionMapper.class);
+            var content = context.getBean(AdminContentService.class);
+            var journal = context.getBean(AdminAuditJournal.class);
+            var notifications = context.getBean(NotifyService.class);
+            var connection = context.getBean(DataSource.class).getConnection();
+            var decision = ResolveReportCommand.builder().operatorId(7L).targetType("post").targetId(41L)
+                    .decision(ReportStatus.VIOLATION_HANDLED).contentAction("TAKE_DOWN").remark("verified").build();
+
+            assertThrows(IllegalTransactionStateException.class, () -> facts.accept("post", 41, List.of(2L),
+                    "violation", "TAKE_DOWN", "UPHELD_HIDDEN", 7L, "verified", null));
+            verifyNoInteractions(resolutions);
+            var detail = new AdminContentDetailBO();
+            detail.setStatus("published");
+            when(content.getContentDetailForReport(AdminContentType.POST, 41L)).thenReturn(detail);
+            when(context.getBean(ReportTargetAuthorization.class).mayDispose("post", 41L, 7L)).thenReturn(true);
+            when(reports.selectPendingReportIdsForUpdate(1, 41L)).thenReturn(List.of(2L, 5L));
+            when(reports.resolvePendingCase(eq(1), eq(41L), eq(1), eq(7L), eq("verified"), any())).thenReturn(2);
+            when(reports.selectById(2L)).thenReturn(Report.builder().reporterId(13L).build());
+            doAnswer(i -> {
+                assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+                assertEquals(Connection.TRANSACTION_READ_COMMITTED,
+                        TransactionSynchronizationManager.getCurrentTransactionIsolationLevel());
+                ReportResolution resolution = i.getArgument(0);
+                assertEquals("[\"2\",\"5\"]", resolution.getReportIds());
+                assertEquals("UPHELD_HIDDEN", resolution.getOutcome());
+                resolution.setId(92L);
+                return null;
+            }).when(resolutions).insert(any());
+            var failed = new IllegalStateException("notification failure");
+            doThrow(failed).when(notifications).processNotificationPayload(any());
+
+            assertSame(failed, assertThrows(IllegalStateException.class,
+                    () -> context.getBean(ReportCaseDecisions.class).resolveCase(decision)));
+
+            var order = inOrder(content, reports, journal, resolutions, notifications, connection);
+            order.verify(content).lockReportTarget(AdminContentType.POST, 41L);
+            order.verify(reports).selectPendingReportIdsForUpdate(1, 41L);
+            order.verify(journal).confirmed(7L, "resolveAdminReportCase", "REPORT_CASE", "post:41");
+            order.verify(content).executeReportTakeDown(any());
+            order.verify(reports).resolvePendingCase(eq(1), eq(41L), eq(1), eq(7L), eq("verified"), any());
+            order.verify(resolutions).outcome(List.of(2L, 5L), "UPHELD_HIDDEN");
+            order.verify(resolutions).insert(any());
+            order.verify(notifications).processNotificationPayload(argThat(
+                    p -> "report:2:resolution:92".equals(p.getSourceKey()) && p.getReceiverId() == 13L));
+            order.verify(connection).rollback();
+            verify(connection, never()).commit();
+            verify(content, never()).executeAction(any());
+            verify(journal, never()).operation(anyString(), anyLong(), anyString(), anyString(), anyString(), any());
+        }
+    }
+}
