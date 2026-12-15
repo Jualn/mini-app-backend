@@ -4,8 +4,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public record AudiencePreview(long previewId, long taskId, PublicationPurpose purpose, List<PreviewMember> members,
-                      int newAssignmentCount, int alreadyAssignedCount, LocalDateTime createdAt,
-                      LocalDateTime expiresAt, int blockedCount, boolean applicable) {
+                              int newAssignmentCount, int alreadyAssignedCount, LocalDateTime createdAt,
+                              LocalDateTime expiresAt, int blockedCount, boolean applicable) {
     public AudiencePreview {
         members = members == null ? List.of() : List.copyOf(members);
     }

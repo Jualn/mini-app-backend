@@ -15,9 +15,13 @@ import cn.jualn.miniapp.module.learningtask.service.access.TaskReadScope;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities;
 import cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskNotifications;
 import cn.jualn.miniapp.module.learningtask.service.notification.TaskNotice;
+
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
+
+import cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
 
@@ -30,7 +34,7 @@ import static cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.un
  */
 @Component
 public class LearningTaskIntegrations implements LearningTaskProviders {
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     private LearningTaskScopePolicy scopes;
     @org.springframework.beans.factory.annotation.Autowired
     private cn.jualn.miniapp.module.points.service.hours.PointsLearningCredits credits;
@@ -43,8 +47,8 @@ public class LearningTaskIntegrations implements LearningTaskProviders {
     private cn.jualn.miniapp.module.media.service.LearningMaterialService materials;
 
     public LearningTaskIntegrations(ArticleReferenceReadService articles, LearningTaskAuthorizationPolicy authorization,
-                                            LearningTaskTextSafety safety, cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService recipients,
-                                            LearningTaskNotifications notifications) {
+                                    LearningTaskTextSafety safety, UserLearningTaskRecipientService recipients,
+                                    LearningTaskNotifications notifications) {
         this.articles = articles;
         this.authorization = authorization;
         this.safety = safety;
@@ -129,7 +133,7 @@ public class LearningTaskIntegrations implements LearningTaskProviders {
         credits.revoke(credit.planId(), assignment, reason);
     }
 
-    public java.util.Map<String,Object> creditEntry(CreditSelection credit, long assignment) {
+    public java.util.Map<String, Object> creditEntry(CreditSelection credit, long assignment) {
         return credits.entry(credit.planId(), assignment);
     }
 
@@ -139,7 +143,7 @@ public class LearningTaskIntegrations implements LearningTaskProviders {
                 credit.period().from(), credit.period().through(), review, eligible, credit.project(), credit.creditedOn(), extended);
     }
 
-    public java.util.Map<String,Object> creditResult(CreditSelection credit, long assignment) {
+    public java.util.Map<String, Object> creditResult(CreditSelection credit, long assignment) {
         return credits.projection(credit.planId(), assignment);
     }
 

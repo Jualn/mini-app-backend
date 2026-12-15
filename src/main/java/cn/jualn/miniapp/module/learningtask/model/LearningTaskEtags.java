@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.module.learningtask.model;
 
 import cn.jualn.miniapp.common.web.StrongEtag;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;

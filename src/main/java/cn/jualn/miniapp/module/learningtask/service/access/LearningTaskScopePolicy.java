@@ -7,6 +7,7 @@ import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Selection;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
 import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
 import cn.jualn.miniapp.module.authorization.service.UnifiedDutyReader;
+import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentSubject;
 import cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems;
@@ -17,11 +18,12 @@ import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskRespo
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
-import cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService;
+
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.util.*;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -43,7 +45,6 @@ public class LearningTaskScopePolicy {
     private final TransactionalAuthorization authorization;
     private final UnifiedDutyReader duties;
     private final LearningTaskMapper tasks;
-    private final UserLearningTaskRecipientService recipients;
     private final UserCurrentLoginAccess accounts;
     private final LearningTaskResponsibilities responsibilities;
     private final Object contextKey = new Object();
@@ -148,7 +149,10 @@ public class LearningTaskScopePolicy {
     public void task(long actor, TaskAction action, Long task) {
         begin(actor);
         if (task != null) requireTask(actor, action, task);
-        ((Context) TransactionSynchronizationManager.getResource(contextKey)).checks.add(new Check(action, task));
+        Object resource = TransactionSynchronizationManager.getResource(contextKey);
+        if (resource != null) {
+            ((Context) resource).checks.add(new Check(action, task));
+        }
     }
 
     private void requireTask(long actor, TaskAction action, long task) {
@@ -190,7 +194,10 @@ public class LearningTaskScopePolicy {
         };
         verify.run();
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override public void beforeCommit(boolean readOnly) { verify.run(); }
+            @Override
+            public void beforeCommit(boolean readOnly) {
+                verify.run();
+            }
         });
     }
 
@@ -204,7 +211,8 @@ public class LearningTaskScopePolicy {
         var planTarget = new Target("ORGANIZATION", null, organization);
         requireCreditUse(actor, target, planTarget, manage);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override public void beforeCommit(boolean readOnly) {
+            @Override
+            public void beforeCommit(boolean readOnly) {
                 requireCreditUse(actor, target, planTarget, manage);
             }
         });
@@ -222,7 +230,10 @@ public class LearningTaskScopePolicy {
     public void creation(long actor, Target target) {
         begin(actor);
         requireCreation(actor, target);
-        ((Context) TransactionSynchronizationManager.getResource(contextKey)).creations.add(target);
+        Object resource = TransactionSynchronizationManager.getResource(contextKey);
+        if (resource != null) {
+            ((Context) resource).creations.add(target);
+        }
     }
 
     private void requireCreation(long actor, Target target) {
@@ -245,7 +256,7 @@ public class LearningTaskScopePolicy {
         var ids = tasks.selectList(null).stream().filter(t -> t.getManagementTarget() != null).filter(t -> {
             var target = storedTarget(t.getManagementTarget());
             return owner || sources.stream().anyMatch(s -> covers(selection(s).target(), target));
-        }).map(t -> t.getId()).toList();
+        }).map(LearningTask::getId).toList();
         return new TaskReadScope(ids);
     }
 
@@ -294,9 +305,12 @@ public class LearningTaskScopePolicy {
             return taskTarget(task);
         }
         var target = new Target(type, null, org);
-        if (target.personId() != null || !("PLATFORM".equals(target.type()) && target.organizationId() == null
-                || "ORGANIZATION".equals(target.type()) && target.organizationId() != null)) throw invalid("managementTarget");
-        if ("ORGANIZATION".equals(target.type())) personFact(() -> { persons.requireOrganization(target.organizationId()); return null; });
+        if (!("PLATFORM".equals(target.type()) && target.organizationId() == null || "ORGANIZATION".equals(target.type()) && target.organizationId() != null))
+            throw invalid("managementTarget");
+        if ("ORGANIZATION".equals(target.type())) personFact(() -> {
+            persons.requireOrganization(target.organizationId());
+            return null;
+        });
         if (optionCeilings(actor, target, true).isEmpty()) throw missing();
         return target;
     }
@@ -328,9 +342,8 @@ public class LearningTaskScopePolicy {
         begin(actor);
         if (authorization.currentNow(actor).managementOwner("LEARNING_TASK", permission) != null)
             return List.of(new Target("PLATFORM", null, null));
-        var result = sources(actor, "LEARNING_MANAGE", permission).stream().filter(s -> covers(selection(s).target(), target))
+        return sources(actor, "LEARNING_MANAGE", permission).stream().filter(s -> covers(selection(s).target(), target))
                 .flatMap(s -> audience(selection(s)).stream()).distinct().toList();
-        return result;
     }
 
     public boolean selectedRecipientCovered(
@@ -384,7 +397,7 @@ public class LearningTaskScopePolicy {
         var at = now();
         var target = taskTarget(task);
         var candidates = sources(actor, "LEARNING_MANAGE", "learning-task:assign").stream().filter(s -> covers(selection(s).target(), target)).toList();
-        var people = new TreeSet<String>(audience.personIds());
+        var people = new TreeSet<>(audience.personIds());
         var accounts = new TreeSet<Long>();
         for (var id : audience.accountUserIds())
             try {
@@ -441,7 +454,7 @@ public class LearningTaskScopePolicy {
         var resolved = result.stream().sorted(Comparator.comparing(r -> r.subject().key())).toList();
         var context = (Context) TransactionSynchronizationManager.getResource(contextKey);
         var resolution = new Resolution(task, audience, resolved);
-        if (!context.resolutions.contains(resolution)) context.resolutions.add(resolution);
+        if (context != null && !context.resolutions.contains(resolution)) context.resolutions.add(resolution);
         return resolved;
     }
 
@@ -450,14 +463,20 @@ public class LearningTaskScopePolicy {
         accounts.require(actor);
         if (user) return;
         var c = (Context) TransactionSynchronizationManager.getResource(contextKey);
-        for (var check : c.checks) {
-            var d = authorization.currentNow(actor);
-            if (!LearningTaskAuthorizationPolicy.permissions(check.action()).stream().allMatch(p -> d.allows(p, "LEARNING_TASK")))
-                throw missing();
-            if (check.task() != null) requireTask(actor, check.action(), check.task());
+        if (c != null) {
+            for (var check : c.checks) {
+                var d = authorization.currentNow(actor);
+                if (!LearningTaskAuthorizationPolicy.permissions(check.action()).stream().allMatch(p -> d.allows(p, "LEARNING_TASK")))
+                    throw missing();
+                if (check.task() != null) requireTask(actor, check.action(), check.task());
+            }
         }
-        for (var target : c.creations) requireCreation(actor, target);
-        for (var r : List.copyOf(c.resolutions))
-            if (!r.users().equals(resolve(actor, r.task(), r.audience()))) throw conflict("preview-stale");
+        if (c != null) {
+            for (var target : c.creations) requireCreation(actor, target);
+        }
+        if (c != null) {
+            for (var r : List.copyOf(c.resolutions))
+                if (!r.users().equals(resolve(actor, r.task(), r.audience()))) throw conflict("preview-stale");
+        }
     }
 }

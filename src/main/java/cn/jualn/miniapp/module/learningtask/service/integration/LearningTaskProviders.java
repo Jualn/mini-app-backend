@@ -11,6 +11,7 @@ import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskReadScope;
 import cn.jualn.miniapp.module.learningtask.service.notification.TaskNotice;
+
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
@@ -77,7 +78,7 @@ public interface LearningTaskProviders {
         throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
     }
 
-    default java.util.Map<String,Object> creditEntry(CreditSelection credit, long assignment) {
+    default java.util.Map<String, Object> creditEntry(CreditSelection credit, long assignment) {
         throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
     }
 
@@ -95,7 +96,7 @@ public interface LearningTaskProviders {
         throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
     }
 
-    default java.util.Map<String,Object> creditResult(CreditSelection credit, long assignment) {
+    default java.util.Map<String, Object> creditResult(CreditSelection credit, long assignment) {
         throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
     }
 
