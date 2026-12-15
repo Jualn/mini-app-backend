@@ -9,8 +9,8 @@ import cn.jualn.miniapp.module.admin.auth.config.AdminQrLoginProperties;
 import cn.jualn.miniapp.module.admin.auth.enums.AdminQrLoginV2Status;
 import cn.jualn.miniapp.module.admin.auth.service.*;
 import cn.jualn.miniapp.module.admin.auth.support.*;
-import cn.jualn.miniapp.module.user.bo.UserProfileBO;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.user.service.UserSessionProfiles.Profile;
+import cn.jualn.miniapp.module.user.service.UserSessionProfiles;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
@@ -28,7 +28,7 @@ import static cn.jualn.miniapp.module.admin.auth.enums.AdminQrLoginV2Status.*;
 public class AdminQrLoginServiceImpl implements AdminQrLoginService {
     private final AdminQrLoginStore store;
     private final AdminTokenService tokens;
-    private final UserService users;
+    private final UserSessionProfiles users;
 
     private final AdminQrLoginProperties properties;
     private final WxClient wx;
@@ -36,7 +36,7 @@ public class AdminQrLoginServiceImpl implements AdminQrLoginService {
     private final Semaphore generation;
     private final cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
 
-    public AdminQrLoginServiceImpl(AdminQrLoginStore store, AdminTokenService tokens, UserService users,
+    public AdminQrLoginServiceImpl(AdminQrLoginStore store, AdminTokenService tokens, UserSessionProfiles users,
             AdminQrLoginProperties properties, WxClient wx, MeterRegistry meters,
             cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization) {
         this.store = store; this.tokens = tokens; this.users = users;
@@ -123,7 +123,7 @@ public class AdminQrLoginServiceImpl implements AdminQrLoginService {
             MDC.put(ObservabilityContext.OPERATION_ID, id);
             assertUsable(state);
             if (state.session().status() != CONFIRMED && state.session().status() != CONSUMED) throw problem(HttpStatus.CONFLICT, "invalid-state");
-            UserProfileBO current = requireAdmission(state, hash(secret));
+            Profile current = requireAdmission(state, hash(secret));
             if (state.session().status() == CONSUMED) return replay(state, hash(secret));
             boolean recovering = state.candidate() != null;
             AdminQrCandidateBO candidate = recovering ? state.candidate()
@@ -164,9 +164,9 @@ public class AdminQrLoginServiceImpl implements AdminQrLoginService {
         return tokens.qrResult(state.candidate());
     }
 
-    private UserProfileBO requireAdmission(Snapshot state, String secretHash) {
+    private Profile requireAdmission(Snapshot state, String secretHash) {
         if (state.userId() == null) throw ContractProblemException.serviceUnavailable("QR login subject missing");
-        UserProfileBO profile = profile(state.userId());
+        Profile profile = profile(state.userId());
         if (profile!=null && authorization.current(state.userId()).canUseAdmin()) return profile;
         log.info("result=denied errorCategory=authorization operation=qrAdmission sessionId={}", state.session().sessionId());
         if (state.session().status() == CONFIRMED) discardUncommitted(
@@ -184,7 +184,7 @@ public class AdminQrLoginServiceImpl implements AdminQrLoginService {
         }
     }
 
-    private UserProfileBO profile(long subject) {
+    private Profile profile(long subject) {
         try { return users.getUserProfile(subject); }
         catch (ContractProblemException e) { if (e.getStatus() == HttpStatus.NOT_FOUND) return null; throw e; }
     }

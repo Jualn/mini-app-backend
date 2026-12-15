@@ -224,7 +224,7 @@ class AdminQrLoginMvcTest {
     }
 
     @Test void onlyTrustedRestrictedAdminSessionsCarryExitReason() throws Exception {
-        var users = mock(cn.jualn.miniapp.module.user.service.UserService.class);
+        var users = mock(cn.jualn.miniapp.module.user.service.UserSessionProfiles.class);
         var accounts = context.getBean(cn.jualn.miniapp.module.user.service.UserAccountService.class);
         var revoked = mock(cn.jualn.miniapp.module.admin.auth.store.AdminAuthStore.class);
         var qr = mock(AdminQrLoginStore.class);
@@ -262,8 +262,8 @@ class AdminQrLoginMvcTest {
                 .andExpect(jsonPath("$.code").value("ADMIN_ACCOUNT_RESTRICTED"));
 
         doNothing().when(accounts).requireSessionVersion(eq(9L), any());
-        var profile = new cn.jualn.miniapp.module.user.bo.UserProfileBO();
-        profile.setStatus(cn.jualn.miniapp.module.user.enums.UserStatus.NORMAL);
+        var profile = new cn.jualn.miniapp.module.user.service.UserSessionProfiles.Profile(
+                null, cn.jualn.miniapp.module.user.enums.UserStatus.NORMAL);
         when(users.getUserProfile(9L)).thenReturn(profile);
         when(authorization.current(9L)).thenReturn(new cn.jualn.miniapp.module.authorization.model.RbacModels.Decision(
                 9, cn.jualn.miniapp.module.authorization.model.RbacModels.Source.ASSIGNMENT,

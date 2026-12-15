@@ -11,8 +11,8 @@ import cn.jualn.miniapp.module.admin.auth.store.AdminAuthStore;
 import cn.jualn.miniapp.module.admin.auth.config.AdminAuthProperties;
 import cn.jualn.miniapp.module.admin.auth.support.AdminAuthCrypto;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
-import cn.jualn.miniapp.module.user.bo.UserProfileBO;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.user.service.UserSessionProfiles.Profile;
+import cn.jualn.miniapp.module.user.service.UserSessionProfiles;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -34,7 +34,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 @lombok.extern.slf4j.Slf4j
 public class AdminTokenService {
 
-    private final UserService userService;
+    private final UserSessionProfiles userService;
     private final cn.jualn.miniapp.module.user.service.UserAccountService userAccounts;
 
     private final AdminAuthStore adminAuthStore;
@@ -91,8 +91,8 @@ public class AdminTokenService {
         return userId;
     }
 
-    private UserProfileBO requireSessionProfile(long userId) {
-        UserProfileBO profile;
+    private Profile requireSessionProfile(long userId) {
+        Profile profile;
         try {
             profile = userService.getUserProfile(userId);
         } catch (ContractProblemException e) {
@@ -100,12 +100,12 @@ public class AdminTokenService {
             revokeCurrentToken();
             throw ContractProblemException.unauthorized("管理端登录状态已经失效");
         }
-        if (profile.getStatus() == cn.jualn.miniapp.module.user.enums.UserStatus.BANNED
-                || profile.getStatus() == cn.jualn.miniapp.module.user.enums.UserStatus.MUTED) {
+        if (profile.status() == cn.jualn.miniapp.module.user.enums.UserStatus.BANNED
+                || profile.status() == cn.jualn.miniapp.module.user.enums.UserStatus.MUTED) {
             revokeCurrentToken();
             throw ContractProblemException.restrictedAdminAuthentication();
         }
-        if (profile.getStatus() != cn.jualn.miniapp.module.user.enums.UserStatus.NORMAL) {
+        if (profile.status() != cn.jualn.miniapp.module.user.enums.UserStatus.NORMAL) {
             throw ContractProblemException.unauthorized("管理端登录状态已经失效");
         }
         return profile;
@@ -165,7 +165,7 @@ public class AdminTokenService {
         }
     }
 
-    public AdminQrCandidateBO prepareQrCandidate(long userId, String sessionId, UserProfileBO profile, long now) {
+    public AdminQrCandidateBO prepareQrCandidate(long userId, String sessionId, Profile profile, long now) {
         var current=authorization.current(userId);
         if(!current.canUseAdmin()) throw ContractProblemException.unauthorized("未登录或Token已过期");
         qrStore.requireSameTokenStorage();
@@ -181,8 +181,8 @@ public class AdminTokenService {
         } catch (JsonProcessingException e) { throw ContractProblemException.serviceUnavailable("Cannot freeze QR login profile"); }
     }
 
-    private static AdminQrIdentityBO identity(long userId, UserProfileBO profile) {
-        String nickname = profile.getNickname();
+    private static AdminQrIdentityBO identity(long userId, Profile profile) {
+        String nickname = profile.nickname();
         return new AdminQrIdentityBO(Long.toString(userId), nickname == null ? "管理用户" : nickname,
                 nickname == null || nickname.isEmpty() ? "管" : nickname.substring(0, 1),
                 null, null, null, "ASSIGNMENT");

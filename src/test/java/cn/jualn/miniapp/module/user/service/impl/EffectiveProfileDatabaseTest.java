@@ -10,11 +10,11 @@ import cn.jualn.miniapp.module.admin.operation.service.AdminOperationLogService;
 import cn.jualn.miniapp.module.audit.service.ProfileSafetyCheckService;
 import cn.jualn.miniapp.module.media.bo.ProfileMediaSnapshotBO;
 import cn.jualn.miniapp.module.media.TestMediaService;
-import cn.jualn.miniapp.module.user.bo.UserProfileUpdateBO;
-import cn.jualn.miniapp.module.user.converter.UserConverter;
+import cn.jualn.miniapp.module.user.service.profile.ProfileUpdateCommand;
+import cn.jualn.miniapp.module.user.service.profile.ProfileMapping;
 import cn.jualn.miniapp.module.user.mapper.UserAgreementMapper;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.user.service.profile.UserProfiles;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.config.GlobalConfig;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
@@ -43,7 +43,7 @@ import static org.mockito.Mockito.*;
 class EffectiveProfileDatabaseTest {
     private AnnotationConfigApplicationContext context;
     private JdbcTemplate jdbc;
-    private UserService service;
+    private UserProfiles service;
     private ProfileSafetyCheckService safety;
     private TestMediaService media;
     private final long id = 910_000_001L;
@@ -51,7 +51,7 @@ class EffectiveProfileDatabaseTest {
     @BeforeEach void setup() {
         context = new AnnotationConfigApplicationContext(Config.class);
         jdbc = new JdbcTemplate(context.getBean(DataSource.class));
-        service = context.getBean(UserService.class);
+        service = context.getBean(UserProfiles.class);
         safety = context.getBean(ProfileSafetyCheckService.class);
         media = context.getBean(TestMediaService.class);
         jdbc.update("DELETE FROM user_profile WHERE id BETWEEN ? AND ?", id, id + 2);
@@ -72,12 +72,12 @@ class EffectiveProfileDatabaseTest {
     @Test void snapshotDependencyKeepsProfileFailureRepresentationAndOldEffectiveFields() {
         when(media.prepareProfileSnapshot("user/upload/"+id+"/new.png")).thenThrow(new ContractProblemException(
             org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"/problems/service-unavailable","snapshot unavailable"));
-        var error=assertThrows(ContractProblemException.class,()->service.updateCurrentProfile(UserProfileUpdateBO.builder().avatarObjectKey("user/upload/"+id+"/new.png").build()));
+        var error=assertThrows(ContractProblemException.class,()->service.updateCurrentProfile(ProfileUpdateCommand.builder().avatarObjectKey("user/upload/"+id+"/new.png").build()));
         assertEquals("/problems/profile-safety-check-unavailable",error.getType());unchanged();
     }
     @Test void incompleteOrInvalidSnapshotIsAnInvalidProfileReference() {
         when(media.prepareProfileSnapshot("user/upload/"+id+"/new.png")).thenThrow(ContractProblemException.conflict("attachment-not-ready","not ready"));
-        var error=assertThrows(ContractProblemException.class,()->service.updateCurrentProfile(UserProfileUpdateBO.builder().avatarObjectKey("user/upload/"+id+"/new.png").build()));
+        var error=assertThrows(ContractProblemException.class,()->service.updateCurrentProfile(ProfileUpdateCommand.builder().avatarObjectKey("user/upload/"+id+"/new.png").build()));
         assertEquals(400,error.getStatus().value());unchanged();
     }
 
@@ -88,49 +88,49 @@ class EffectiveProfileDatabaseTest {
         UserContext.setUserId(id);
         jdbc.update("UPDATE user_profile SET status=3 WHERE id=?", id);
         assertThrows(ContractProblemException.class, () -> service.getEffectiveProfile(id + 1));
-        assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(UserProfileUpdateBO.builder().bio("x").build()));
+        assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(ProfileUpdateCommand.builder().bio("x").build()));
         unchanged();
     }
     @Test void nicknameDuplicatesAndUnicodeCodePointsAreAllowed() {
         String nickname = "😀".repeat(10);
-        var command = UserProfileUpdateBO.builder().nickname(nickname).build();
+        var command = ProfileUpdateCommand.builder().nickname(nickname).build();
         assertEquals(nickname, service.updateEffectiveProfile(command).getNickname());
         UserContext.setUserId(id + 1);
-        assertEquals(nickname, service.updateEffectiveProfile(UserProfileUpdateBO.builder().nickname(nickname).build()).getNickname());
+        assertEquals(nickname, service.updateEffectiveProfile(ProfileUpdateCommand.builder().nickname(nickname).build()).getNickname());
         assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM user_profile WHERE nickname=?", Integer.class, nickname));
     }
     @Test void checkedNicknameCommitsWithOmittedFieldsPreserved() {
         doAnswer(call -> { assertFalse(TransactionSynchronizationManager.isActualTransactionActive()); unchanged(); return null; })
                 .when(safety).checkText(anyString(), eq("新昵称"));
-        var result = service.updateEffectiveProfile(UserProfileUpdateBO.builder().nickname("新昵称").build());
+        var result = service.updateEffectiveProfile(ProfileUpdateCommand.builder().nickname("新昵称").build());
         assertEquals("新昵称", field("nickname")); assertEquals("原简介", result.getBio()); assertEquals("1", field("profile_revision"));
     }
     @Test void rejectionAcrossMultipleFieldsHasZeroDatabaseChanges() {
         doThrow(ProfileSafetyCheckService.rejected()).when(safety).checkText(anyString(), eq("违规简介"));
         var failure = assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(
-                UserProfileUpdateBO.builder().nickname("新昵称").bio("违规简介").build()));
+                ProfileUpdateCommand.builder().nickname("新昵称").bio("违规简介").build()));
         assertEquals(422, failure.getStatus().value()); unchanged();
     }
     @Test void unavailableChecksHaveZeroDatabaseChanges() {
         doThrow(ProfileSafetyCheckService.unavailable()).when(safety).checkText(anyString(), eq("新简介"));
         assertEquals(503, assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(
-                UserProfileUpdateBO.builder().bio("新简介").build())).getStatus().value()); unchanged();
+                ProfileUpdateCommand.builder().bio("新简介").build())).getStatus().value()); unchanged();
     }
     @Test void emptyBioIsClearedAndNullHistoricalBioReadsAsEmpty() {
-        assertEquals("", service.updateEffectiveProfile(UserProfileUpdateBO.builder().bio("").build()).getBio());
+        assertEquals("", service.updateEffectiveProfile(ProfileUpdateCommand.builder().bio("").build()).getBio());
         jdbc.update("UPDATE user_profile SET bio=NULL WHERE id=?", id);
         assertEquals("", service.getEffectiveProfile(null).getBio());
     }
     @Test void emptyBlankAndOverlongCommandsCannotCommit() {
-        assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(new UserProfileUpdateBO()));
+        assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(new ProfileUpdateCommand()));
         for (String value : List.of("", " \t\n", "😀".repeat(11))) {
-            assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(UserProfileUpdateBO.builder().nickname(value).build()));
+            assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(ProfileUpdateCommand.builder().nickname(value).build()));
         }
         unchanged(); verifyNoInteractions(safety);
     }
     @Test void legacyPutDelegatesToTheSameCheckBeforeCommit() {
         doThrow(ProfileSafetyCheckService.rejected()).when(safety).checkText(anyString(), eq("违规昵称"));
-        assertThrows(ContractProblemException.class, () -> service.updateCurrentProfile(UserProfileUpdateBO.builder().nickname("违规昵称").gender(1).build()));
+        assertThrows(ContractProblemException.class, () -> service.updateCurrentProfile(ProfileUpdateCommand.builder().nickname("违规昵称").gender(1).build()));
         unchanged(); assertEquals("0", field("gender"));
     }
     @Test void oldSlowRequestCannotOverwriteNewCommittedRequest() throws Exception {
@@ -141,13 +141,13 @@ class EffectiveProfileDatabaseTest {
         try {
             var old = executor.submit(() -> {
                 UserContext.setUserId(id);
-                try { return service.updateEffectiveProfile(UserProfileUpdateBO.builder().nickname("旧请求").build()); }
+                try { return service.updateEffectiveProfile(ProfileUpdateCommand.builder().nickname("旧请求").build()); }
                 finally { UserContext.clear(); }
             });
             assertTrue(entered.await(5, TimeUnit.SECONDS));
             unchanged();
             assertEquals("原昵称", service.getEffectiveProfile(null).getNickname());
-            service.updateEffectiveProfile(UserProfileUpdateBO.builder().nickname("新请求").build());
+            service.updateEffectiveProfile(ProfileUpdateCommand.builder().nickname("新请求").build());
             release.countDown();
             var failure = assertThrows(ExecutionException.class, () -> old.get(5, TimeUnit.SECONDS));
             assertInstanceOf(ContractProblemException.class, failure.getCause());
@@ -166,7 +166,7 @@ class EffectiveProfileDatabaseTest {
         backgroundSnapshot();
         doAnswer(call -> { unchanged(); assertNull(field("background_url")); return null; })
                 .when(safety).checkMedia(id, AuditScene.USER_BACKGROUND, "https://media.example/background");
-        var result = service.updateEffectiveProfile(UserProfileUpdateBO.builder().backgroundObjectKey("user/upload/test/background").build());
+        var result = service.updateEffectiveProfile(ProfileUpdateCommand.builder().backgroundObjectKey("user/upload/test/background").build());
         assertEquals("https://media.example/background", result.getBackgroundUrl());
         assertEquals("原昵称", result.getNickname()); assertEquals("原简介", result.getBio());
         assertEquals(result.getBackgroundUrl(), service.getEffectiveProfile(null).getBackgroundUrl());
@@ -178,7 +178,7 @@ class EffectiveProfileDatabaseTest {
     }
     @Test void mixedBackgroundAndAvatarPassCommitTogether() {
         snapshot(); backgroundSnapshot();
-        var result = service.updateEffectiveProfile(UserProfileUpdateBO.builder().nickname("新昵称").bio("新简介")
+        var result = service.updateEffectiveProfile(ProfileUpdateCommand.builder().nickname("新昵称").bio("新简介")
                 .avatarObjectKey("user/upload/test/avatar").backgroundObjectKey("user/upload/test/background").build());
         assertEquals("新昵称", result.getNickname()); assertEquals("新简介", result.getBio());
         assertEquals("https://media.example/frozen", result.getAvatarUrl());
@@ -191,7 +191,7 @@ class EffectiveProfileDatabaseTest {
         snapshot(); backgroundSnapshot();
         for (var failure : List.of(ProfileSafetyCheckService.rejected(), ProfileSafetyCheckService.unavailable())) {
             doThrow(failure).when(safety).checkMedia(id, AuditScene.USER_BACKGROUND, "https://media.example/background");
-            assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(UserProfileUpdateBO.builder()
+            assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(ProfileUpdateCommand.builder()
                     .nickname("新昵称").bio("新简介").avatarObjectKey("user/upload/test/avatar").backgroundObjectKey("user/upload/test/background").build()));
             unchanged(); assertNull(field("avatar_url")); assertNull(field("background_url"));
         }
@@ -200,19 +200,19 @@ class EffectiveProfileDatabaseTest {
     @Test void retainedBackgroundDoesNotUploadOrCheckAgain() {
         jdbc.update("UPDATE user_profile SET background_object_key='user/upload/test/background',background_url='https://media.example/old-background' WHERE id=?", id);
         backgroundSnapshot();
-        assertEquals("https://media.example/old-background", service.updateEffectiveProfile(UserProfileUpdateBO.builder()
+        assertEquals("https://media.example/old-background", service.updateEffectiveProfile(ProfileUpdateCommand.builder()
                 .backgroundObjectKey("user/upload/test/background").build()).getBackgroundUrl());
         verify(media, never()).prepareProfileSnapshot(anyString()); verify(safety, never()).checkMedia(any(), any(), any());
     }
     @Test void backgroundReferenceValidationKeepsPreviousProfile() {
         for (String key : List.of("", " ", "x".repeat(513))) {
-            assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(UserProfileUpdateBO.builder().backgroundObjectKey(key).build()));
+            assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(ProfileUpdateCommand.builder().backgroundObjectKey(key).build()));
             unchanged();
         }
         doThrow(ContractProblemException.conflict("conflict", "Upload reference unavailable"))
                 .when(media).resolveOwnedUploadUrl(any(), anyString());
         var failure = assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(
-                UserProfileUpdateBO.builder().backgroundObjectKey("https://untrusted.example/image").nickname("新昵称").build()));
+                ProfileUpdateCommand.builder().backgroundObjectKey("https://untrusted.example/image").nickname("新昵称").build()));
         assertEquals(400, failure.getStatus().value()); assertEquals("/backgroundObjectKey", failure.getErrors().get(0).pointer());
         assertEquals("INVALID_REFERENCE", failure.getErrors().get(0).code()); unchanged();
     }
@@ -220,13 +220,13 @@ class EffectiveProfileDatabaseTest {
         snapshot();
         doAnswer(call -> { assertNull(field("avatar_url")); assertFalse(TransactionSynchronizationManager.isActualTransactionActive()); return null; })
                 .when(safety).checkMedia(id, AuditScene.USER_AVATAR, "https://media.example/frozen");
-        assertEquals("https://media.example/frozen", service.updateEffectiveProfile(UserProfileUpdateBO.builder().avatarObjectKey("user/upload/test/avatar").build()).getAvatarUrl());
+        assertEquals("https://media.example/frozen", service.updateEffectiveProfile(ProfileUpdateCommand.builder().avatarObjectKey("user/upload/test/avatar").build()).getAvatarUrl());
         assertEquals("user/retained/test/copy", field("avatar_snapshot_key"));
         verify(media).bindPendingUploads(TargetType.USER, id, List.of("user/retained/test/copy"));
     }
     @Test void lateBackgroundAuditDoesNotClearTheCurrentEffectiveBackground() {
         backgroundSnapshot();
-        service.updateEffectiveProfile(UserProfileUpdateBO.builder().backgroundObjectKey("user/upload/test/background").build());
+        service.updateEffectiveProfile(ProfileUpdateCommand.builder().backgroundObjectKey("user/upload/test/background").build());
         var callback = new cn.jualn.miniapp.module.user.audit.UserBackgroundAuditCallback(
                 context.getBean(UserProfileMapper.class), context.getBean(RedisService.class),
                 mock(cn.jualn.miniapp.module.notify.service.NotifyService.class));
@@ -239,7 +239,7 @@ class EffectiveProfileDatabaseTest {
         snapshot();
         for (ContractProblemException failure : List.of(ProfileSafetyCheckService.rejected(), ProfileSafetyCheckService.unavailable())) {
             doThrow(failure).when(safety).checkMedia(anyLong(), any(), anyString());
-            assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(UserProfileUpdateBO.builder()
+            assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(ProfileUpdateCommand.builder()
                     .avatarObjectKey("user/upload/test/avatar").nickname("新昵称").bio("新简介").build()));
             unchanged(); assertNull(field("avatar_url"));
         }
@@ -248,7 +248,7 @@ class EffectiveProfileDatabaseTest {
     @Test void retainedCurrentReferenceNeedsNoUploadOrRepeatedMediaCheck() {
         jdbc.update("UPDATE user_profile SET avatar_object_key='user/upload/test/avatar',avatar_url='https://media.example/current' WHERE id=?", id);
         when(media.resolveOwnedUploadUrl(TargetType.USER, "user/upload/test/avatar")).thenReturn("https://media.example/source");
-        assertEquals("https://media.example/current", service.updateEffectiveProfile(UserProfileUpdateBO.builder().avatarObjectKey("user/upload/test/avatar").build()).getAvatarUrl());
+        assertEquals("https://media.example/current", service.updateEffectiveProfile(ProfileUpdateCommand.builder().avatarObjectKey("user/upload/test/avatar").build()).getAvatarUrl());
         verify(media, never()).prepareProfileSnapshot(anyString()); verify(safety, never()).checkMedia(any(), any(), any());
     }
     @Test void failedMediaBindingRollsBackWithoutPartialProfile() {
@@ -257,7 +257,7 @@ class EffectiveProfileDatabaseTest {
             jdbc.update("UPDATE user_profile SET gender=2 WHERE id=?", id);
             throw ContractProblemException.conflict("conflict", "Upload reference unavailable");
         }).when(media).bindPendingUploads(any(), any(), any());
-        assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(UserProfileUpdateBO.builder()
+        assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(ProfileUpdateCommand.builder()
                 .avatarObjectKey("user/upload/test/avatar").nickname("新昵称").build()));
         unchanged(); assertEquals("0", field("gender"));
     }
@@ -265,12 +265,12 @@ class EffectiveProfileDatabaseTest {
         doThrow(ContractProblemException.conflict("conflict", "Upload reference unavailable"))
                 .when(media).resolveOwnedUploadUrl(any(), anyString());
         var failure = assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(
-                UserProfileUpdateBO.builder().avatarObjectKey("user/other/image").nickname("新昵称").build()));
+                ProfileUpdateCommand.builder().avatarObjectKey("user/other/image").nickname("新昵称").build()));
         assertEquals(400, failure.getStatus().value()); assertEquals("/avatarObjectKey", failure.getErrors().get(0).pointer());
         assertEquals("INVALID_REFERENCE", failure.getErrors().get(0).code()); unchanged();
     }
     @Test void lateLegacyCallbacksCannotChangeANewerCommittedProfile() {
-        service.updateEffectiveProfile(UserProfileUpdateBO.builder().nickname("新昵称").bio("新简介").build());
+        service.updateEffectiveProfile(ProfileUpdateCommand.builder().nickname("新昵称").bio("新简介").build());
         var mapper = context.getBean(UserProfileMapper.class); var cache = context.getBean(RedisService.class);
         var notify = mock(cn.jualn.miniapp.module.notify.service.NotifyService.class);
         var callbacks = List.of(new cn.jualn.miniapp.module.user.audit.UserNicknameAuditCallback(mapper, cache, notify),
@@ -280,13 +280,13 @@ class EffectiveProfileDatabaseTest {
         assertEquals("新昵称", field("nickname")); assertEquals("新简介", field("bio")); assertEquals("1", field("profile_revision"));
     }
     @Test void canonicalCannotUseLegacyOnlyFields() {
-        assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(UserProfileUpdateBO.builder().nickname("新昵称").gender(1).build()));
+        assertThrows(ContractProblemException.class, () -> service.updateEffectiveProfile(ProfileUpdateCommand.builder().nickname("新昵称").gender(1).build()));
         unchanged();
     }
     @Test void committedWriteSurvivesCacheFailureAndCanonicalReadsBypassStaleCache() {
         var cache = context.getBean(RedisService.class);
         doThrow(new IllegalStateException("synthetic cache outage")).when(cache).delete(anyString());
-        assertEquals("新昵称", service.updateEffectiveProfile(UserProfileUpdateBO.builder().nickname("新昵称").build()).getNickname());
+        assertEquals("新昵称", service.updateEffectiveProfile(ProfileUpdateCommand.builder().nickname("新昵称").build()).getNickname());
         assertEquals("新昵称", service.getEffectiveProfile(null).getNickname());
         assertEquals("1", field("profile_revision"));
     }
@@ -295,12 +295,12 @@ class EffectiveProfileDatabaseTest {
         doAnswer(call -> { assertEquals("新简介", field("bio")); assertEquals("1", field("profile_revision")); return null; })
                 .when(cache).delete(anyString());
         doAnswer(call -> { verifyNoInteractions(cache); unchanged(); return null; }).when(safety).checkText(anyString(), eq("新简介"));
-        service.updateEffectiveProfile(UserProfileUpdateBO.builder().bio("新简介").build());
+        service.updateEffectiveProfile(ProfileUpdateCommand.builder().bio("新简介").build());
         verify(cache, times(3)).delete(anyString());
     }
     @Test void canonicalAndLegacyWritesUseSafetyChecksWithoutAnEnableSetting() {
-        service.updateEffectiveProfile(UserProfileUpdateBO.builder().nickname("新昵称").build());
-        service.updateCurrentProfile(UserProfileUpdateBO.builder().bio("新简介").build());
+        service.updateEffectiveProfile(ProfileUpdateCommand.builder().nickname("新昵称").build());
+        service.updateCurrentProfile(ProfileUpdateCommand.builder().bio("新简介").build());
         assertEquals("新昵称", field("nickname"));
         assertEquals("新简介", field("bio"));
         assertEquals("2", field("profile_revision"));
@@ -327,18 +327,12 @@ class EffectiveProfileDatabaseTest {
         @Bean ProfileSafetyCheckService safety() { return mock(ProfileSafetyCheckService.class); }
         @Bean TestMediaService media() { return mock(TestMediaService.class); }
         @Bean RedisService cache() { return mock(RedisService.class); }
-        @Bean UserService users(UserProfileMapper mapper, DataSourceTransactionManager transactions,
+        @Bean UserProfiles users(UserProfileMapper mapper, DataSourceTransactionManager transactions,
                                ProfileSafetyCheckService safety, TestMediaService media, RedisService cache) {
-            var service = new UserServiceImpl(mapper,
-                new cn.jualn.miniapp.module.user.service.UserAccountService(mapper,cache,org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.RbacGovernanceService.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class)),
-                new cn.jualn.miniapp.module.user.service.UserWechatIdentityService(mapper,Mappers.getMapper(UserConverter.class),mock(ApplicationEventPublisher.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.AuthorizationAuthorityService.class)),
-                cache,
-                Mappers.getMapper(UserConverter.class),
-                media,
-                safety,
-                transactions,
-                org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader.class));
-            return service;
+            return new UserProfiles(mapper,
+                    new cn.jualn.miniapp.module.user.service.UserWechatIdentityService(mapper, mock(ApplicationEventPublisher.class),
+                            mock(cn.jualn.miniapp.module.authorization.service.AuthorizationAuthorityService.class)),
+                    cache, Mappers.getMapper(ProfileMapping.class), media, safety, transactions);
         }
     }
 }

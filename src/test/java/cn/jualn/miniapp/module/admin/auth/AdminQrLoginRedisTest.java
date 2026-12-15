@@ -20,8 +20,8 @@ import cn.jualn.miniapp.module.admin.auth.config.*;
 import cn.jualn.miniapp.module.admin.auth.service.*;
 import cn.jualn.miniapp.module.admin.auth.service.impl.AdminQrLoginServiceImpl;
 import cn.jualn.miniapp.module.admin.auth.support.*;
-import cn.jualn.miniapp.module.user.bo.UserProfileBO;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.user.service.UserSessionProfiles.Profile;
+import cn.jualn.miniapp.module.user.service.UserSessionProfiles;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -45,7 +45,7 @@ class AdminQrLoginRedisTest {
     private StringRedisTemplate redis;
     private AdminQrLoginStore store;
     private AdminTokenService tokens;
-    private UserService users;
+    private UserSessionProfiles users;
     private AdminQrLoginService service;
     private cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
     private final AtomicLong subjects = new AtomicLong(8000000000L);
@@ -70,7 +70,7 @@ class AdminQrLoginRedisTest {
                 .setJwtSecretKey("synthetic-isolated-admin-qr-test-secret-1234567890")
                 .setIsConcurrent(true).setIsShare(false));
         store = new AdminQrLoginStore(redis, registry);
-        users = mock(UserService.class);
+        users = mock(UserSessionProfiles.class);
         when(users.getUserProfile(anyLong())).thenAnswer(inv -> profile(inv.getArgument(0)));
         authorization = assignmentAuthorization(users);
         tokens = new AdminTokenService(users, mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), new AdminAuthStore(redis),
@@ -88,16 +88,16 @@ class AdminQrLoginRedisTest {
         registry.close();
     }
     @AfterEach void context() { SaTokenContextMockUtil.clearContext(); }
-    private UserProfileBO profile(long id) {
-        return UserProfileBO.builder().id(id).nickname("Synthetic operator").status(UserStatus.NORMAL).build();
+    private Profile profile(long id) {
+        return new Profile("Synthetic operator", UserStatus.NORMAL);
     }
     /** Synthetic Assignment fixture: Redis state-machine tests do not assert database authorization. */
-    private static cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization assignmentAuthorization(UserService users) {
+    private static cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization assignmentAuthorization(UserSessionProfiles users) {
         var auth=mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class);
         when(auth.current(anyLong())).thenAnswer(inv -> {
             long id=inv.getArgument(0);
             var user=users==null?null:users.getUserProfile(id);
-            boolean eligible=users==null || user!=null && user.getStatus()==UserStatus.NORMAL;
+            boolean eligible=users==null || user!=null && user.status()==UserStatus.NORMAL;
             var grants=List.of(new cn.jualn.miniapp.module.authorization.model.RbacModels.Grant("synthetic-grant","NOTICE_MONITOR","SYSTEM","GLOBAL",List.of("system:read"),null));
             return new cn.jualn.miniapp.module.authorization.model.RbacModels.Decision(id,
                     cn.jualn.miniapp.module.authorization.model.RbacModels.Source.ASSIGNMENT,"fixture","fixture",
@@ -276,7 +276,7 @@ class AdminQrLoginRedisTest {
         when(users.getUserProfile(subject)).thenThrow(ContractProblemException.serviceUnavailable("Synthetic database failure"));
         assertThrows(ContractProblemException.class, () -> service.consumeSession(f.id(), f.secret(), "synthetic-db"));
         assertEquals(CONFIRMED, web(f, "read").session().status());
-        UserProfileBO denied = profile(subject); denied.setStatus(UserStatus.BANNED);
+        Profile denied = new Profile(profile(subject).nickname(), UserStatus.BANNED);
         doReturn(denied).when(users).getUserProfile(subject);
         assertEquals("/problems/admin-access-denied", assertThrows(ContractProblemException.class,
                 () -> service.consumeSession(f.id(), f.secret(), "synthetic-db")).getType());
@@ -472,9 +472,9 @@ class AdminQrLoginRedisTest {
             SaManager.setConfig(new SaTokenConfig().setTokenName("Authorization").setTokenPrefix("Bearer")
                     .setJwtSecretKey("synthetic-isolated-admin-qr-test-secret-1234567890").setIsConcurrent(true).setIsShare(false));
             AdminQrLoginStore store = new AdminQrLoginStore(redis, new SimpleMeterRegistry());
-            AdminTokenService tokens = new AdminTokenService(mock(UserService.class), mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), new AdminAuthStore(redis), new AdminAuthProperties(), store, new ObjectMapper(), assignmentAuthorization(null));
+            AdminTokenService tokens = new AdminTokenService(mock(UserSessionProfiles.class), mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), new AdminAuthStore(redis), new AdminAuthProperties(), store, new ObjectMapper(), assignmentAuthorization(null));
             long subject = Long.parseLong(args[3]);
-            UserProfileBO user = UserProfileBO.builder().id(subject).nickname("Synthetic operator").status(UserStatus.NORMAL).build();
+            Profile user = new Profile("Synthetic operator", UserStatus.NORMAL);
             var current = store.web("read", args[1], args[2], null, null);
             var prepared = tokens.prepareQrCandidate(subject, args[1], user, current.now());
             var reserved = store.web("reserve", args[1], args[2], prepared, null);

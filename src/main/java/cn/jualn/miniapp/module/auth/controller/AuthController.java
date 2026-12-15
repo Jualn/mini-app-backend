@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.module.auth.controller;
 
-import cn.jualn.miniapp.module.auth.dto.LoginRequest;
+import cn.jualn.miniapp.module.auth.web.login.LoginRequest;
 import cn.jualn.miniapp.module.auth.service.LoginAttemptLimiter;
-import cn.jualn.miniapp.module.auth.vo.LoginVO;
+import cn.jualn.miniapp.module.auth.web.login.LoginResponse;
 import cn.jualn.miniapp.module.auth.service.AuthService;
 import cn.jualn.miniapp.web.RequestPeer;
 import jakarta.servlet.http.HttpServletRequest;
@@ -41,11 +41,11 @@ public class AuthController {
      * Token仅从响应体交给客户端；后续仅接受Authorization: Bearer头。
      *
      * @param req 前端 wx.login 返回的一次性 code
-     * @return loginRespVO token对象
+     * @return Token 与登录人资料
      */
     @PostMapping({"", "/login"})
-    public LoginVO login(@Valid @RequestBody LoginRequest req, HttpServletRequest request) {
+    public LoginResponse login(@Valid @RequestBody LoginRequest req, HttpServletRequest request) {
         attempts.require(RequestPeer.address(request));
-        return authService.login(req.getCode());
+        return LoginResponse.from(authService.login(req.getCode()));
     }
 }

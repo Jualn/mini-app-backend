@@ -5,8 +5,8 @@ import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.user.bo.UserAgreementBO;
-import cn.jualn.miniapp.module.user.controller.UserController;
-import cn.jualn.miniapp.module.user.converter.UserConverter;
+import cn.jualn.miniapp.module.user.web.profile.UserController;
+import cn.jualn.miniapp.module.user.web.profile.UserConverter;
 import cn.jualn.miniapp.module.user.entity.UserAgreement;
 import cn.jualn.miniapp.module.user.mapper.UserAgreementMapper;
 import java.time.LocalDateTime;
@@ -22,7 +22,8 @@ class UserAgreementServiceTest {
     private final UserAgreementMapper mapper = mock(UserAgreementMapper.class);
     private final RedisService cache = mock(RedisService.class);
     private final UserAgreementService service = new UserAgreementService(mapper, cache);
-    private final UserController controller = new UserController(mock(UserService.class), service,
+    private final UserController controller = new UserController(
+            mock(cn.jualn.miniapp.module.user.service.profile.UserProfiles.class), mock(UserService.class), service,
             Mappers.getMapper(UserConverter.class));
 
     @AfterEach void clearIdentity() { UserContext.clear(); }

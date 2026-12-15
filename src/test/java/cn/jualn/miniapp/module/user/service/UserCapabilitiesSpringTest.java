@@ -10,6 +10,13 @@ import cn.jualn.miniapp.module.user.entity.UserAgreement;
 import cn.jualn.miniapp.module.user.mapper.UserAgreementMapper;
 import cn.jualn.miniapp.module.user.mapper.UserAuthRow;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
+import cn.jualn.miniapp.module.audit.service.ProfileSafetyCheckService;
+import cn.jualn.miniapp.module.media.service.MediaService;
+import cn.jualn.miniapp.module.user.service.profile.ProfileMapping;
+import cn.jualn.miniapp.module.user.service.profile.ProfileUpdateCommand;
+import cn.jualn.miniapp.module.user.service.profile.UserProfiles;
+import org.mapstruct.factory.Mappers;
+import org.springframework.transaction.IllegalTransactionStateException;
 import java.sql.Connection;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
@@ -27,7 +34,7 @@ import static org.mockito.Mockito.*;
 class UserCapabilitiesSpringTest {
     @Configuration(proxyBeanMethods = false)
     @EnableTransactionManagement(proxyTargetClass = true)
-    @Import({UserAccountService.class, UserAgreementService.class, UserWechatIdentityService.class})
+    @Import({UserAccountService.class, UserAgreementService.class, UserWechatIdentityService.class, UserProfiles.class})
     static class Config {
         @Bean DataSource dataSource() throws Exception {
             var source = mock(DataSource.class);
@@ -43,15 +50,29 @@ class UserCapabilitiesSpringTest {
         }
         @Bean UserProfileMapper profiles() { return mock(UserProfileMapper.class); }
         @Bean UserAgreementMapper agreements() { return mock(UserAgreementMapper.class); }
+        @Bean ProfileSafetyCheckService safety() { return mock(ProfileSafetyCheckService.class); }
+        @Bean MediaService media() { return mock(MediaService.class); }
+        @Bean ProfileMapping mapping() { return Mappers.getMapper(ProfileMapping.class); }
         @Bean RedisService cache() { return mock(RedisService.class); }
         @Bean RbacGovernanceService governance() { return mock(RbacGovernanceService.class); }
         @Bean CurrentAuthorization authorization() { return mock(CurrentAuthorization.class); }
         @Bean AdminAuditJournal audit() { return mock(AdminAuditJournal.class); }
-        @Bean cn.jualn.miniapp.module.user.converter.UserConverter converter() {
-            return org.mapstruct.factory.Mappers.getMapper(cn.jualn.miniapp.module.user.converter.UserConverter.class);
-        }
         @Bean cn.jualn.miniapp.module.authorization.service.AuthorizationAuthorityService authorities() {
             return mock(cn.jualn.miniapp.module.authorization.service.AuthorizationAuthorityService.class);
+        }
+    }
+
+    @Test void bothProfileUpdatesRejectAnOuterTransactionBeforeAnyStorageOrProviderCall() {
+        try (var context = new AnnotationConfigApplicationContext(Config.class)) {
+            var profiles = context.getBean(UserProfiles.class);
+            var transactions = new TransactionTemplate(context.getBean(DataSourceTransactionManager.class));
+            var command = ProfileUpdateCommand.builder().nickname("new").build();
+            transactions.executeWithoutResult(status -> {
+                assertThrows(IllegalTransactionStateException.class, () -> profiles.updateCurrentProfile(command));
+                assertThrows(IllegalTransactionStateException.class, () -> profiles.updateEffectiveProfile(command));
+            });
+            verifyNoInteractions(context.getBean(UserProfileMapper.class), context.getBean(MediaService.class),
+                    context.getBean(ProfileSafetyCheckService.class));
         }
     }
 

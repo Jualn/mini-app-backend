@@ -1,13 +1,12 @@
 package cn.jualn.miniapp.module.auth.service.impl;
 
-import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
 import cn.jualn.miniapp.module.user.service.UserAccountService;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.auth.vo.LoginVO;
+import cn.jualn.miniapp.module.auth.service.LoginResult;
 import cn.jualn.miniapp.module.auth.service.AuthService;
-import cn.jualn.miniapp.module.user.dto.inner.UserInfoDTO;
+import cn.jualn.miniapp.module.user.api.LoginAccount;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,10 +23,6 @@ import org.springframework.stereotype.Service;
 @Slf4j
 public class AuthServiceImpl implements AuthService {
 
-    public static final String CHANNEL = "session_channel";
-    public static final String MOBILE_WEB = "mobile_web";
-    public static final String MOBILE_INVITATION = "mobile_invitation";
-
     private final WxClient wxClient;
     private final UserWechatIdentityService userIdentities;
     private final UserAccountService userAccounts;
@@ -40,11 +35,11 @@ public class AuthServiceImpl implements AuthService {
      * 流程：code -> openid -> 查用户（不存在则自动创建）-> Sa-Token 登录 -> 返回 token。
      *
      * @param code 前端通过 wx.login 获取的一次性 code
-     * @return 登录响应体
+     * @return 已签发的会话及账号信息
      * @throws ContractProblemException 当用户创建后仍无法获取 userId 时抛出服务异常
      */
     @Override
-    public LoginVO login(String code) {
+    public LoginResult login(String code) {
         long start = System.currentTimeMillis();
         log.debug("[AuthService.login][开始] codeLength={}", code.length());
 
@@ -52,15 +47,15 @@ public class AuthServiceImpl implements AuthService {
         String openid = wxClient.getMiniSession(code).getOpenid();
         log.debug("[AuthService.login] openid={}", maskOpenid(openid));
 
-        UserInfoDTO userInfo = requireBinding ? userIdentities.findByMiniOpenid(openid) : userIdentities.getUserInfo(openid);
+        LoginAccount userInfo = requireBinding ? userIdentities.findByMiniOpenid(openid) : userIdentities.getUserInfo(openid);
         if (userInfo == null)
             throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict("wechat-binding-required",
                     "Link your existing account before continuing");
-        Long userId = userInfo.getId();
+        Long userId = userInfo.id();
         if (userId == null) throw ContractProblemException.serviceUnavailable("登录后用户ID为空");
         String token = startSession(userId, null);
-        log.info("result=success operation=login userId={} costMs={}", userInfo.getId(), System.currentTimeMillis() - start);
-        return LoginVO.builder().token(token).userInfo(userInfo).build();
+        log.info("result=success operation=login userId={} costMs={}", userInfo.id(), System.currentTimeMillis() - start);
+        return new LoginResult(token, userInfo);
     }
 
     @Override

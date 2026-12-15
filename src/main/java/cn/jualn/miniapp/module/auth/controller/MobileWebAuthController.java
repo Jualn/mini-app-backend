@@ -1,11 +1,10 @@
 package cn.jualn.miniapp.module.auth.controller;
 
 import cn.jualn.miniapp.common.web.LegacySuccess;
-import cn.jualn.miniapp.module.auth.service.AuthService;
-import cn.jualn.miniapp.module.auth.service.LoginAttemptLimiter;
+import cn.jualn.miniapp.module.auth.service.LoginResult;
+import cn.jualn.miniapp.module.auth.service.MobileWebLogin;
 import cn.jualn.miniapp.module.auth.service.MobileWebInvitations;
-import cn.jualn.miniapp.module.auth.vo.LoginVO;
-import cn.jualn.miniapp.third.wx.client.WxClient;
+import cn.jualn.miniapp.module.auth.web.login.LoginResponse;
 import cn.jualn.miniapp.web.RequestPeer;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -22,10 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 public class MobileWebAuthController {
-    private final AuthService auth;
-    private final MobileWebInvitations invitations;
-    private final LoginAttemptLimiter limiter;
-    private final WxClient wechat;
+    private final MobileWebLogin login;
 
     public record Enroll(@NotBlank @Size(max = 100) String realName,
                          @Size(max = 100) String studentNumber,
@@ -34,24 +30,17 @@ public class MobileWebAuthController {
                        @NotBlank @Pattern(regexp = "[A-Za-z0-9_-]{24,64}") String invitationCode) {}
 
     @PostMapping(MobileWebInvitations.ENROLL)
-    public ResponseEntity<LegacySuccess<LoginVO>> enroll(@Valid @RequestBody Enroll input, HttpServletRequest request) {
-        invitations.requireEnrollmentEnabled();
-        limiter.require(RequestPeer.address(request));
-        var user = invitations.enroll(input.invitationCode(), input.realName(), input.studentNumber());
-        return response(LoginVO.builder().token(auth.startSession(user.getId(), MobileWebInvitations.hash(input.invitationCode())))
-                .userInfo(user).build());
+    public ResponseEntity<LegacySuccess<LoginResponse>> enroll(@Valid @RequestBody Enroll input, HttpServletRequest request) {
+        return response(login.enroll(RequestPeer.address(request), input.invitationCode(),
+                input.realName(), input.studentNumber()));
     }
 
     @PostMapping(MobileWebInvitations.BIND)
-    public ResponseEntity<LegacySuccess<LoginVO>> bind(@Valid @RequestBody Bind input, HttpServletRequest request) {
-        invitations.requireBindingEnabled();
-        limiter.require(RequestPeer.address(request));
-        var openid = wechat.getMiniSession(input.code()).getOpenid();
-        var user = invitations.bind(input.invitationCode(), openid);
-        return response(LoginVO.builder().token(auth.startSession(user.getId(), null)).userInfo(user).build());
+    public ResponseEntity<LegacySuccess<LoginResponse>> bind(@Valid @RequestBody Bind input, HttpServletRequest request) {
+        return response(login.bind(RequestPeer.address(request), input.invitationCode(), input.code()));
     }
 
-    private static ResponseEntity<LegacySuccess<LoginVO>> response(LoginVO token) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(LegacySuccess.of(token));
+    private static ResponseEntity<LegacySuccess<LoginResponse>> response(LoginResult result) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(LegacySuccess.of(LoginResponse.from(result)));
     }
 }

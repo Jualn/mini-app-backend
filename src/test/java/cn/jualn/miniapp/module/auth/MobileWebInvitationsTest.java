@@ -4,7 +4,7 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.auth.service.MobileWebInvitations;
 import cn.jualn.miniapp.module.person.service.binding.PartyIdentityClaims;
 import cn.jualn.miniapp.module.person.service.qualification.MentorManagementService;
-import cn.jualn.miniapp.module.user.dto.inner.UserInfoDTO;
+import cn.jualn.miniapp.module.user.api.LoginAccount;
 import cn.jualn.miniapp.module.user.service.UserAccountService;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,7 +51,7 @@ class MobileWebInvitationsTest {
                     claimedId.set(invocation.getArgument(1));
                     return 1;
                 });
-        var user = UserInfoDTO.builder().id(42L).nickname("体验用户").build();
+        var user = new LoginAccount(42L, "体验用户", null);
         when(jdbc.queryForObject(contains("FROM user_profile WHERE id=?"), eq(Long.class), eq(42L))).thenReturn(42L);
         when(identities.createMobileAccount()).thenReturn(user);
         when(identities.mobileAccount(42)).thenReturn(user);
@@ -60,9 +60,9 @@ class MobileWebInvitationsTest {
     @Test
     void usesOneUserFromFirstClaimThroughWechatBinding() {
         when(roster.invitedAccount(eq(PERSON), any())).thenReturn(null, 42L);
-        assertEquals(42L, service.enroll(CODE, "姓名", "001").getId());
-        assertEquals(42L, service.enroll(CODE, "姓名", "001").getId());
-        assertEquals(42L, service.bind(CODE, "wechat-openid").getId());
+        assertEquals(42L, service.enroll(CODE, "姓名", "001").id());
+        assertEquals(42L, service.enroll(CODE, "姓名", "001").id());
+        assertEquals(42L, service.bind(CODE, "wechat-openid").id());
         verify(identities).createMobileAccount();
         verify(roster).apply(eq(42L), any(), anyString());
         verify(identities).replaceMiniOpenid(42L, "wechat-openid");
@@ -84,7 +84,7 @@ class MobileWebInvitationsTest {
         ReflectionTestUtils.setField(service, "enabled", false);
         claimedId.set(42L);
         assertThrows(ContractProblemException.class, () -> service.enroll(CODE, "姓名", "001"));
-        assertEquals(42L, service.bind(CODE, "wechat-openid").getId());
+        assertEquals(42L, service.bind(CODE, "wechat-openid").id());
         verify(identities, never()).createMobileAccount();
     }
 
@@ -94,7 +94,7 @@ class MobileWebInvitationsTest {
         claimedId.set(42L);
         assertThrows(ContractProblemException.class, () -> service.enroll(CODE, "姓名", "001"));
         verify(roster, never()).invitedAccount(anyString(), any());
-        assertEquals(42L, service.bind(CODE, "wechat-openid").getId());
+        assertEquals(42L, service.bind(CODE, "wechat-openid").id());
         verify(roster).requireInvitedAccount(PERSON, 42L);
         verify(identities, never()).createMobileAccount();
     }
@@ -105,7 +105,7 @@ class MobileWebInvitationsTest {
         claimedId.set(42L);
         when(mentors.matchesInvitedAccount(PERSON, 42L, "导师姓名")).thenReturn(true);
         assertThrows(ContractProblemException.class, () -> service.enroll(CODE, "另一个姓名", null));
-        assertEquals(42L, service.enroll(CODE, "导师姓名", null).getId());
+        assertEquals(42L, service.enroll(CODE, "导师姓名", null).id());
         verify(roster).requireInvitedAccount(PERSON, 42L);
         verify(identities, never()).createMobileAccount();
     }

@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.module.audit.bo.AuditReserveBO;
 import cn.jualn.miniapp.module.audit.bo.AuditReserveResultBO;
 import cn.jualn.miniapp.module.audit.service.AuditReservationService;
-import cn.jualn.miniapp.module.user.bo.UserProfileUpdateBO;
+import cn.jualn.miniapp.module.user.service.profile.ProfileUpdateCommand;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -28,7 +28,7 @@ public class UserProfileAuditSubmitter {
 
     private final AuditReservationService auditReservationService;
 
-    public void submit(Long userId, UserProfileUpdateBO bo) {
+    public void submit(Long userId, ProfileUpdateCommand bo) {
         if (userId == null || bo == null) {
             return;
         }

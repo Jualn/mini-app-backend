@@ -4,7 +4,7 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.person.service.binding.PartyIdentityClaims;
 import cn.jualn.miniapp.module.person.service.qualification.MentorManagementService;
 import cn.jualn.miniapp.module.person.api.PartyIdentityClaim;
-import cn.jualn.miniapp.module.user.dto.inner.UserInfoDTO;
+import cn.jualn.miniapp.module.user.api.LoginAccount;
 import cn.jualn.miniapp.module.user.service.UserAccountService;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
 import lombok.RequiredArgsConstructor;
@@ -59,7 +59,7 @@ public class MobileWebInvitations {
     }
 
     @Transactional(isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
-    public UserInfoDTO enroll(String invitationCode, String realName, String studentNumber) {
+    public LoginAccount enroll(String invitationCode, String realName, String studentNumber) {
         requireEnrollmentEnabled();
         String hash = hash(invitationCode);
         var invitation = lock(hash);
@@ -76,7 +76,7 @@ public class MobileWebInvitations {
         Long userId = roster.invitedAccount(invitation.person(), input);
         if (invitation.user() != null && !invitation.user().equals(userId)) throw invalid();
         if (userId == null) {
-            userId = identities.createMobileAccount().getId();
+            userId = identities.createMobileAccount().id();
             roster.apply(userId, input, hash);
         }
         roster.requireInvitedAccount(invitation.person(), userId);
@@ -88,7 +88,7 @@ public class MobileWebInvitations {
     }
 
     @Transactional(isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
-    public UserInfoDTO bind(String invitationCode, String wechatOpenid) {
+    public LoginAccount bind(String invitationCode, String wechatOpenid) {
         requireBindingEnabled();
         String hash = hash(invitationCode);
         var invitation = lock(hash);

@@ -1,8 +1,7 @@
 package cn.jualn.miniapp.module.user.service;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.user.converter.UserConverter;
-import cn.jualn.miniapp.module.user.dto.inner.UserInfoDTO;
+import cn.jualn.miniapp.module.user.api.LoginAccount;
 import cn.jualn.miniapp.module.user.entity.UserProfile;
 import cn.jualn.miniapp.module.user.event.UserCreatedEvent;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
@@ -21,7 +20,6 @@ import java.util.*;
 @RequiredArgsConstructor
 public class UserWechatIdentityService {
     private final UserProfileMapper userProfileMapper;
-    private final UserConverter userConverter;
     private final ApplicationEventPublisher eventPublisher;
     private final cn.jualn.miniapp.module.authorization.service.AuthorizationAuthorityService authorities;
 
@@ -32,7 +30,7 @@ public class UserWechatIdentityService {
      * @return 用户基本信息，用于拼接给登录返回
      */
     @Transactional(rollbackFor = Exception.class)
-    public UserInfoDTO getUserInfo(String openid) {
+    public LoginAccount getUserInfo(String openid) {
         if (!StringUtils.hasText(openid)) {
             throw ContractProblemException.conflict("conflict", "openid 不能为空");
         }
@@ -48,23 +46,23 @@ public class UserWechatIdentityService {
             userProfile = create(openid);
         }
 
-        return userConverter.toUserInfoDTO(userProfile);
+        return loginAccount(userProfile);
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public UserInfoDTO createMobileAccount() {
-        return userConverter.toUserInfoDTO(create(null));
+    public LoginAccount createMobileAccount() {
+        return loginAccount(create(null));
     }
 
-    public UserInfoDTO findByMiniOpenid(String openid) {
+    public LoginAccount findByMiniOpenid(String openid) {
         var user = userProfileMapper.selectOne(new LambdaQueryWrapper<UserProfile>().eq(UserProfile::getOpenid, openid));
-        return user == null ? null : userConverter.toUserInfoDTO(user);
+        return user == null ? null : loginAccount(user);
     }
 
-    public UserInfoDTO mobileAccount(long userId) {
+    public LoginAccount mobileAccount(long userId) {
         var user = userProfileMapper.selectById(userId);
         if (user == null || user.getDeletedAt() != null) throw ContractProblemException.unauthorized("未登录或Token已过期");
-        return userConverter.toUserInfoDTO(user);
+        return loginAccount(user);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -78,6 +76,10 @@ public class UserWechatIdentityService {
             throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict("openid-already-linked",
                     "This WeChat identity belongs to another account");
         }
+    }
+
+    private static LoginAccount loginAccount(UserProfile profile) {
+        return new LoginAccount(profile.getId(), profile.getNickname(), profile.getAvatarUrl());
     }
 
     private UserProfile create(String openid) {

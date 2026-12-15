@@ -64,7 +64,7 @@ public class AdminMobileWebInvitations {
             if (!person.mentor()) throw unavailable();
             if (person.userId() == null && confirmation != null) {
                 var user = identities.createMobileAccount();
-                bindings.associateInvitedMentor(actor, personId, new BindingChange("ASSOCIATE", user.getId().toString(),
+                bindings.associateInvitedMentor(actor, personId, new BindingChange("ASSOCIATE", user.id().toString(),
                         confirmation.reason(), confirmation.verificationReference()), event);
                 person = people.current(personId);
             }
