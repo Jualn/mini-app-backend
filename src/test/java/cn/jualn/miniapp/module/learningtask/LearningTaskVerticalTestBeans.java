@@ -9,6 +9,8 @@ import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization
 import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
 import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
+import cn.jualn.miniapp.module.content.service.GrowthManagementTargets;
+import cn.jualn.miniapp.module.content.service.GrowthNotificationAccess;
 import cn.jualn.miniapp.module.learningtask.service.access.CurrentTaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
@@ -33,6 +35,7 @@ import cn.jualn.miniapp.module.person.mapper.LearningRecipientMapper;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.service.access.LearningRecipientReader;
 import cn.jualn.miniapp.module.points.api.LearningCreditAccounting;
+import cn.jualn.miniapp.module.post.service.GrowthRecordAccess;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
 import cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
@@ -76,6 +79,14 @@ class LearningTaskVerticalTestBeans {
     @Bean cn.jualn.miniapp.module.notify.converter.NotificationPersonalConverter personalConverter() { return new cn.jualn.miniapp.module.notify.converter.NotificationPersonalConverter(); }
 
     @Bean cn.jualn.miniapp.module.notify.converter.NotificationCenterConverter centerConverter() { return org.mapstruct.factory.Mappers.getMapper(cn.jualn.miniapp.module.notify.converter.NotificationCenterConverter.class); }
+    // A LearningTask notice must never need post/comment ownership resolution.
+    @Bean GrowthNotificationAccess notificationContentAccess() {
+        return new GrowthNotificationAccess(mock(GrowthManagementTargets.class, call -> {
+            throw new AssertionError("Unexpected growth target in learning notice: " + call.getMethod());
+        }), mock(GrowthRecordAccess.class, call -> {
+            throw new AssertionError("Unexpected growth permission lookup: " + call.getMethod());
+        }));
+    }
     @Bean NotificationCatalogConverter notificationCatalogConverter() {
         return org.mapstruct.factory.Mappers.getMapper(NotificationCatalogConverter.class);
     }

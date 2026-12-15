@@ -735,7 +735,8 @@ class LearningTaskDraftHttpTest {
         public void accept(List<TaskNotice> notices) { if(integrated!=null) { integrated.accept(notices); return; } unavailableNotices.accept(notices); }
         public void reconcile(long task,LocalDateTime now) { if(integrated!=null) { integrated.reconcile(task,now); return; } unavailableNotices.reconcile(task,now); }
     }
-    @TestConfiguration @EnableWebMvc @EnableTransactionManagement
+    // This bare servlet fixture needs Boot-style class proxies for concrete transactional readers.
+    @TestConfiguration @EnableWebMvc @EnableTransactionManagement(proxyTargetClass = true)
     @MapperScan("cn.jualn.miniapp.module.learningtask.mapper")
     @Import({cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,LearningTaskUseCases.class,LearningTaskDraftController.class,LearningTaskFileController.class,
             LearningAssignmentController.class, LearningTaskPublicationController.class,
