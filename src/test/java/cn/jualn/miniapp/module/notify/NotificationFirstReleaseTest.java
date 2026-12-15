@@ -34,6 +34,9 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -51,6 +54,38 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class NotificationFirstReleaseTest {
+    // NotificationChannelCapabilities covers the original release and permits type additions.
+    // The Points appeal producer adds two POINTS types (docs/reminder-notification.md).
+    private static final Map<String, Set<String>> CATALOG = Map.of(
+            "ACTIVITY", Set.of("ACTIVITY_START_REMINDER", "ACTIVITY_REGISTRATION_START_REMINDER",
+                    "ACTIVITY_REGISTRATION_DEADLINE_REMINDER", "ACTIVITY_CANCELLED", "ACTIVITY_TIME_CHANGED",
+                    "ACTIVITY_LOCATION_CHANGED", "ACTIVITY_ENDED_EARLY"),
+            "PUBLIC_EVENT", Set.of("PUBLIC_EVENT_START_REMINDER", "PUBLIC_EVENT_REGISTRATION_DEADLINE_REMINDER",
+                    "PUBLIC_EVENT_CANCELLED", "PUBLIC_EVENT_TIME_CHANGED", "PUBLIC_EVENT_LOCATION_CHANGED"),
+            "COMMENT", Set.of("POST_COMMENTED"),
+            "REPLY", Set.of("COMMENT_REPLIED"),
+            "LIKE", Set.of("POST_LIKED", "COMMENT_LIKED"),
+            "AUDIT_RESULT", Set.of("AUDIT_RESULT", "POST_CONTENT_HANDLED", "POST_REPORT_RESOLVED"),
+            "SYSTEM", Set.of("SYSTEM"),
+            "LEARNING_TASK", Set.of("LEARNING_TASK_ASSIGNED", "LEARNING_TASK_ASSIGNMENT_ADDED",
+                    "LEARNING_TASK_ASSIGNMENT_REVOKED", "LEARNING_TASK_FIRST_DEADLINE_REMINDER",
+                    "LEARNING_TASK_SUPPLEMENT_DEADLINE_REMINDER", "LEARNING_TASK_REVIEW_APPROVED",
+                    "LEARNING_TASK_REVIEW_REJECTED", "LEARNING_TASK_CANCELLED", "LEARNING_TASK_DEADLINE_CHANGED"),
+            "POINTS", Set.of("SERVICE_PROPOSAL_APPROVED", "SERVICE_PROPOSAL_REJECTED",
+                    "COMPETITION_CLAIM_APPROVED", "COMPETITION_CLAIM_REJECTED",
+                    "POINTS_APPEAL_DECIDED", "POINTS_ASSESSMENT_APPEAL_DECIDED"));
+    private static final Set<String> CHANNELS = Set.of("IN_APP", "WECHAT_MINI_PROGRAM", "WECHAT_OFFICIAL_ACCOUNT");
+
+    private record CatalogEntry(String category, String type, String channel) {}
+
+    private static void assertCompleteCatalog(List<CatalogEntry> actual) {
+        var expected = new HashSet<CatalogEntry>();
+        CATALOG.forEach((category, types) -> types.forEach(type ->
+                CHANNELS.forEach(channel -> expected.add(new CatalogEntry(category, type, channel)))));
+        assertEquals(expected, Set.copyOf(actual));
+        assertEquals(expected.size(), actual.size(), "duplicate catalog entries");
+    }
+
     final ObjectMapper json=new ObjectMapper().findAndRegisterModules();
     final WxProperties accounts=new WxProperties(new WxProperties.Mp("fixture-mp","synthetic-secret",null,null,null),new WxProperties.Ma("fixture-ma","synthetic-secret",null,null));
     final WxClient provider=mock(WxClient.class);
@@ -82,11 +117,12 @@ class NotificationFirstReleaseTest {
         p.getDefinitions().put(type.name(),d);p.getBindings().put(type.name(),b);
     }
     @Test void capabilitiesExcludeRetiredPointsAndKeepUnconfiguredTypesHonest()throws Exception{
-        assertEquals(33,NotificationCategory.types().size());
         var identities=mock(UserNotificationIdentityService.class);when(identities.identity(2L)).thenReturn(new UserNotificationIdentityService.Identity(true,true));
         var values=new NotificationCapabilityQueries(identities,channels(configuration())).getCapabilities().items();
-        assertEquals(99,values.size());assertEquals(99,values.stream().map(i->i.notificationType()+":"+i.channel()).distinct().count());
-        assertEquals(33,values.stream().filter(i->i.channel().equals("IN_APP")&&i.available()).count());
+        assertCompleteCatalog(values.stream()
+                .map(i -> new CatalogEntry(i.category(), i.notificationType(), i.channel())).toList());
+        assertTrue(values.stream().filter(i -> i.channel().equals("IN_APP")).allMatch(
+                i -> i.available() && i.permission().equals("NOT_REQUIRED") && i.unavailableReasons().isEmpty()));
         assertTrue(values.stream().filter(i->i.channel().equals("WECHAT_OFFICIAL_ACCOUNT")).allMatch(i->!i.available()&&i.permission().equals("UNKNOWN")&&i.unavailableReasons().contains("CHANNEL_DISABLED")));
         var comment=values.stream().filter(i->i.notificationType().equals("POST_COMMENTED")&&i.channel().equals("WECHAT_MINI_PROGRAM")).findFirst().orElseThrow();
         assertTrue(comment.available());assertEquals("PROVIDER_VERIFIED_AT_SEND",comment.permission());
@@ -96,14 +132,24 @@ class NotificationFirstReleaseTest {
     }
     @Test void addingEveryLegalTypeNeedsOnlyTemplateMappingAndSafeRecovery()throws Exception{
         var p=new WxNotificationTemplateProperties();
-        for(var type:NotificationCategory.types())add(p,type,"synthetic-"+type,"提醒 "+type.getDesc());
+        var types = CATALOG.values().stream().flatMap(Set::stream).map(NotifyType::valueOf).toList();
+        for(var type:types)add(p,type,"synthetic-"+type,"提醒 "+type.getDesc());
         var r=registry(p);
-        for(var type:NotificationCategory.types()){
+        for(var type:types){
             var template=r.resolve(type.name(),"WECHAT_MINI_PROGRAM");assertNotNull(template,type.name());
             var snapshot=new WxNotificationTemplateRenderer().renderTemplate(r.environment(),template,Map.of("notificationId","71","noticeSummary","安全摘要"));
             assertEquals("安全摘要",snapshot.data().get("thing1"));assertEquals("/pages/message/message?notificationId=71",snapshot.pagePath());
         }
-        assertEquals(33,new NotificationCatalogQueries(channels(p)).options(null).items().size());
+        // Synthetic configuration only verifies the catalog; an individual producer may still restrict delivery.
+        var options = new NotificationCatalogQueries(channels(p)).options(null).items();
+        var expected = types.stream().map(Enum::name).collect(Collectors.toSet());
+        assertEquals(expected, options.stream().map(option -> {
+            assertEquals(1, option.notificationTypes().size());
+            var type = option.notificationTypes().get(0);
+            assertEquals("synthetic-" + type, option.templateId());
+            return type;
+        }).collect(Collectors.toSet()));
+        assertEquals(expected.size(), options.size(), "duplicate template options");
     }
     @Test void directoryUsesRealNativeTitleAndDeduplicatesWithinCategoryFilter()throws Exception{
         var p=configuration();add(p,NotifyType.SYSTEM,"synthetic-shared","状态更新");add(p,NotifyType.AUDIT_RESULT,"synthetic-shared","状态更新");
@@ -132,7 +178,9 @@ class NotificationFirstReleaseTest {
         var p=configuration();var first=registry(p).revision();
         var other=new WxProperties(null,new WxProperties.Ma("different-app","other-secret",null,null));
         assertNotEquals(first,new WxNotificationTemplateRegistry(p,other).revision());
-        var status=new NotificationCatalogQueries(channels(p)).status();assertEquals(99,status.items().size());
+        var status=new NotificationCatalogQueries(channels(p)).status();
+        assertCompleteCatalog(status.items().stream()
+                .map(i -> new CatalogEntry(i.category(), i.notificationType(), i.channel())).toList());
         var text=json.writeValueAsString(status);assertFalse(text.contains("synthetic-secret"));assertFalse(text.contains("fixture-ma"));assertFalse(text.contains("fields"));
     }
     @Test void pointsAndAuditCannotMapPrivateNotesOrMaterial(){
