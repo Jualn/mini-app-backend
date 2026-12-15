@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.config;
 
+import cn.jualn.miniapp.module.media.service.ManagedAttachmentInspector;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper;
 import cn.jualn.miniapp.module.media.service.MediaUploadRecordService;
@@ -141,7 +143,7 @@ class BusinessTimeDatabaseTest {
                     now.minusMinutes(1), now.plusMinutes(1));
             var cos = mock(CosService.class);
             when(cos.managedPublicUrls(anyString())).thenReturn(List.of());
-            assertEquals(1, new MediaUploadRecordService(uploads, cos).cleanupExpiredBatch());
+            assertEquals(1, new MediaUploadRecordService(uploads, cos, new ManagedAttachmentInspector(cos, new ObjectMapper())).cleanupExpiredBatch());
             verify(cos).deleteObject("time/expired");
             verify(cos, never()).deleteObject("time/future");
             assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM media_upload_record", Integer.class));

@@ -226,11 +226,13 @@ class CanonicalResourceMvcTest {
     @Test
     void submissionAndRestorationHaveDistinctStatusAndConditionalHeaders() throws Exception {
         ActivityRegistrationBO receipt = receipt();
-        when(registrations.submitContract(eq(9L), eq("form-v1"), any(), isNull()))
-                .thenReturn(new ActivityRegistrationWriteResult(receipt, true));
-        when(registrations.submitContract(eq(9L), eq("form-v1"), any(), eq(new RegistrationVersionCondition(3L, 2L))))
-                .thenReturn(new ActivityRegistrationWriteResult(receipt, false));
         String request = "{\"formVersion\":\"form-v1\",\"answers\":[{\"fieldKey\":\"name\",\"value\":\"Alice\"}]}";
+        var answers = new ObjectMapper().readTree(request).get("answers");
+        var expectedVersion = new RegistrationVersionCondition(3L, 2L);
+        when(registrations.submitContract(eq(9L), eq("form-v1"), eq(answers), isNull(), isNull()))
+                .thenReturn(new ActivityRegistrationWriteResult(receipt, true));
+        when(registrations.submitContract(eq(9L), eq("form-v1"), eq(answers), eq(expectedVersion), isNull()))
+                .thenReturn(new ActivityRegistrationWriteResult(receipt, false));
         mvc.perform(post("/v1/activities/9/registrations").contentType("application/json").content(request))
                 .andExpect(status().isCreated()).andExpect(header().string("Location", "/v1/activities/9/registrations/me"))
                 .andExpect(header().exists("ETag")).andExpect(header().string("Cache-Control", "no-store"))
@@ -240,6 +242,10 @@ class CanonicalResourceMvcTest {
                         .contentType("application/json").content(request))
                 .andExpect(status().isOk()).andExpect(header().doesNotExist("Location"))
                 .andExpect(jsonPath("$.registrationId").value("3"));
+        org.mockito.Mockito.verify(registrations)
+                .submitContract(eq(9L), eq("form-v1"), eq(answers), isNull(), isNull());
+        org.mockito.Mockito.verify(registrations)
+                .submitContract(eq(9L), eq("form-v1"), eq(answers), eq(expectedVersion), isNull());
         when(registrations.cancelMineContract(9L, new RegistrationVersionCondition(3L, 1L)))
                 .thenThrow(ContractProblemException.preconditionFailed());
         mvc.perform(post("/v1/activities/9/registrations/me:cancel").header("If-Match", "\"activity-registration-3-v1\""))

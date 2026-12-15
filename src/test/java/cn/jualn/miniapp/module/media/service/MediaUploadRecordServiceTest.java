@@ -34,6 +34,9 @@ class MediaUploadRecordServiceTest {
     @Mock
     private CosService cosService;
 
+    @Mock
+    private ManagedAttachmentInspector inspector;
+
     @BeforeEach
     void setUp() {
         TableInfoHelper.initTableInfo(
@@ -43,7 +46,7 @@ class MediaUploadRecordServiceTest {
 
     @Test
     void bindPending_shouldRejectPartialConditionalUpdate() {
-        MediaUploadRecordService service = new MediaUploadRecordService(recordMapper, cosService);
+        MediaUploadRecordService service = new MediaUploadRecordService(recordMapper, cosService, inspector);
         when(recordMapper.bindPending(any(), anyLong(), anyInt(), anyLong(), any())).thenReturn(1);
 
         assertThrows(ContractProblemException.class, () -> service.bindPending(
@@ -52,7 +55,7 @@ class MediaUploadRecordServiceTest {
 
     @Test
     void cleanupExpiredBatch_shouldDeleteOnlyClaimedObject() {
-        MediaUploadRecordService service = new MediaUploadRecordService(recordMapper, cosService);
+        MediaUploadRecordService service = new MediaUploadRecordService(recordMapper, cosService, inspector);
         MediaUploadRecord candidate = MediaUploadRecord.builder()
                 .id(1L)
                 .objectKey("post/upload/7/orphan.jpg")
@@ -70,7 +73,7 @@ class MediaUploadRecordServiceTest {
 
     @Test
     void cleanupExpiredBatch_shouldSkipObjectWhenClaimIsLost() {
-        MediaUploadRecordService service = new MediaUploadRecordService(recordMapper, cosService);
+        MediaUploadRecordService service = new MediaUploadRecordService(recordMapper, cosService, inspector);
         when(recordMapper.selectExpiredCandidates(any(), anyLong(), anyInt())).thenReturn(List.of(MediaUploadRecord.builder()
                 .id(1L)
                 .objectKey("post/upload/7/bound.jpg")

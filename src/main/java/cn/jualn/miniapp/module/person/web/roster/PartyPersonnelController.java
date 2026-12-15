@@ -30,18 +30,21 @@ public class PartyPersonnelController {
     private final PartyCohorts cohorts;
 
     @GetMapping("/v1/admin/party-personnel/organizations/{organizationId}/cohorts")
-    public ResponseEntity<PartyCohorts.Page> cohorts(@PathVariable String organizationId,
+    public ResponseEntity<PartyCohortResponse.Page> cohorts(@PathVariable String organizationId,
             @RequestParam(required = false) String stageId, @RequestParam(defaultValue = "1") String page,
             @RequestParam(defaultValue = "20") String pageSize) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(cohorts.list(authentication.actor(),
-                organizationId, stageId, cn.jualn.miniapp.module.person.web.PersonHttp.page(page), cn.jualn.miniapp.module.person.web.PersonHttp.size(pageSize)));
+        var result = cohorts.list(authentication.actor(), organizationId, stageId,
+                cn.jualn.miniapp.module.person.web.PersonHttp.page(page),
+                cn.jualn.miniapp.module.person.web.PersonHttp.size(pageSize));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(PartyCohortResponse.Page.from(result));
     }
 
     @PostMapping("/v1/admin/party-personnel/organizations/{organizationId}/cohorts")
-    public ResponseEntity<?> createCohort(@PathVariable String organizationId, @RequestBody byte[] body,
+    public ResponseEntity<PartyCohortResponse> createCohort(@PathVariable String organizationId, @RequestBody byte[] body,
             @RequestHeader(value = "Idempotency-Key", required = false) String key) {
-        return ResponseEntity.status(201).cacheControl(CacheControl.noStore()).body(cohorts.create(authentication.actor(),
-                organizationId, cn.jualn.miniapp.module.person.web.PersonnelRequestBody.body(body, PartyCohorts.Create.class), key));
+        var cohort = cohorts.create(authentication.actor(), organizationId,
+                cn.jualn.miniapp.module.person.web.PersonnelRequestBody.body(body, PartyCohorts.Create.class), key);
+        return ResponseEntity.status(201).cacheControl(CacheControl.noStore()).body(PartyCohortResponse.from(cohort));
     }
 
     private static final int MAX_WORKFLOW_BODY_BYTES = 16_000_000;

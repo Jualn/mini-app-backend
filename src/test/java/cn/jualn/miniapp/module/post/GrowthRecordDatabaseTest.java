@@ -54,7 +54,7 @@ class GrowthRecordDatabaseTest {
         org.flywaydb.core.Flyway.configure().dataSource(source).load().migrate();
         var factory=new MybatisSqlSessionFactoryBean();factory.setDataSource(source);
         var config=new MybatisConfiguration();config.setMapUnderscoreToCamelCase(true);
-        var global=com.baomidou.mybatisplus.core.toolkit.GlobalConfigUtils.defaults();global.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler());global.getDbConfig().setLogicNotDeleteValue("NULL");global.getDbConfig().setLogicDeleteValue("NOW()");
+        var global=com.baomidou.mybatisplus.core.toolkit.GlobalConfigUtils.defaults();global.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC()));global.getDbConfig().setLogicNotDeleteValue("NULL");global.getDbConfig().setLogicDeleteValue("NOW()");
         com.baomidou.mybatisplus.core.toolkit.GlobalConfigUtils.setGlobalConfig(config,global);factory.setGlobalConfig(global);
         config.addMapper(GrowthRecordMapper.class);config.addMapper(PostCommunityMapper.class);config.addMapper(GrowthContentMapper.class);config.addMapper(cn.jualn.miniapp.module.media.mapper.GrowthMediaMapper.class);
         factory.setConfiguration(config);factory.setMapperLocations(new PathMatchingResourcePatternResolver().getResources("classpath*:mapper/*.xml"));sql=new SqlSessionTemplate(factory.getObject());manager=new DataSourceTransactionManager(source);
@@ -126,7 +126,8 @@ class GrowthRecordDatabaseTest {
         var bytes=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2,2,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",bytes);byte[] content=bytes.toByteArray();
         doAnswer(i->{java.nio.file.Files.write(i.getArgument(1),content);return null;}).when(storage).downloadObject(anyString(),any(),anyLong());
         when(storage.generateExactUploadCredential(any())).thenAnswer(i->cn.jualn.miniapp.third.cos.dto.CosUploadCredentialDTO.builder().bucket("private-test").region("local").objectKeys(i.getArgument(0)).tmpSecretId("test").tmpSecretKey("test").sessionToken("test").expiredTime(Instant.now().plusSeconds(600).getEpochSecond()).build());
-        var lifecycle=new MediaUploadRecordService(records,storage);var files=new GrowthMediaService(contexts,records,attachments,lifecycle,urls,storage,manager);
+        var inspector=new ManagedAttachmentInspector(storage,new ObjectMapper());
+        var lifecycle=new MediaUploadRecordService(records,storage,inspector);var files=new GrowthMediaService(contexts,records,attachments,lifecycle,urls,storage,manager,inspector);
         var scope=new cn.jualn.miniapp.module.media.bo.GrowthMediaBO.Scope(99801,"person-A","org-A","GROWTH",null);
         var declaration=new cn.jualn.miniapp.module.media.bo.GrowthMediaBO.Declaration("IMAGE","image.png","image/png",content.length);String key="growth-media-"+UUID.randomUUID();
         var allocation=files.upload(scope,List.of(declaration),()->{});assertNotNull(allocation.uploadId());

@@ -8,6 +8,7 @@ import cn.jualn.miniapp.module.auth.service.LoginAttemptLimiter;
 import cn.jualn.miniapp.module.user.service.*;
 import cn.jualn.miniapp.module.user.bo.UserProfileBO;
 import cn.jualn.miniapp.module.user.enums.*;
+import cn.jualn.miniapp.module.authorization.service.AuthorizationAuthorityService;
 import cn.jualn.miniapp.module.authorization.service.access.BusinessAuthorizationLease;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;

@@ -256,7 +256,7 @@ class FileFoundationDatabaseTest {
   @Bean SqlSessionFactory sessions(DataSource data) throws Exception {
    var factory=new MybatisSqlSessionFactoryBean();factory.setDataSource(data);
    var config=new MybatisConfiguration();config.setMapUnderscoreToCamelCase(true);factory.setConfiguration(config);
-   var global=new GlobalConfig();global.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler());factory.setGlobalConfig(global);
+   var global=new GlobalConfig();global.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC()));factory.setGlobalConfig(global);
    var plugin=new com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor();plugin.addInnerInterceptor(new com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor(com.baomidou.mybatisplus.annotation.DbType.MYSQL));factory.setPlugins(plugin);
    factory.setMapperLocations(new ClassPathResource("mapper/MediaUploadRecordMapper.xml"),new ClassPathResource("mapper/MediaAttachmentMapper.xml"));return factory.getObject();
   }
@@ -268,7 +268,7 @@ class FileFoundationDatabaseTest {
   @Bean CosClient cos() {var cos=mock(CosClient.class);when(cos.buildPublicUrl(anyString())).thenAnswer(i->"https://cdn.example/"+i.getArgument(0));return cos;}
   @Bean CosService cosService(CosClient cos,ObjectMapper json) {return new CosService(cos,new CosProperties("unused","unused","campus-123","ap-test","https://cdn.example",600,"cdn.example"),json);}
   @Bean CurrentAuthorization authorization() {var auth=mock(CurrentAuthorization.class);when(auth.current(anyLong())).thenAnswer(i->new RbacModels.Decision(i.getArgument(0),RbacModels.Source.ASSIGNMENT,"v","c",now(),true,List.of()));return auth;}
-  @Bean MediaUploadRecordService lifecycle(MediaUploadRecordMapper uploads,CosService cos) {return new MediaUploadRecordService(uploads,cos);}
+  @Bean MediaUploadRecordService lifecycle(MediaUploadRecordMapper uploads,CosService cos,ManagedAttachmentInspector inspector) {return new MediaUploadRecordService(uploads,cos,inspector);}
   @Bean cn.jualn.miniapp.module.article.service.ArticleAuthorization articleAuthorization() {
    var auth=mock(cn.jualn.miniapp.module.article.service.ArticleAuthorization.class);
    when(auth.require(any())).thenReturn(9L);return auth;

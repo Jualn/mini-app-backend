@@ -42,7 +42,7 @@ public class AdminUserController {
         var at = java.time.Instant.now();
         var names = AdminQuery.read(() -> userService.adminUserNames(ids));
         return org.springframework.http.ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
-                .body(new AdminNamesVO.Users(at, names.stream().map(AdminNamesVO::user).toList()));
+                .body(new AdminNamesVO.Users(at, names.stream().map(adminUserConverter::toNameItem).toList()));
     }
 
     @GetMapping

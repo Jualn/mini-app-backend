@@ -4,7 +4,6 @@ import cn.jualn.miniapp.config.TimeConfig;
 
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.web.AdminQuery;
-import cn.jualn.miniapp.common.web.NameReadBO;
 import cn.jualn.miniapp.common.web.NameRow;
 
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
@@ -30,6 +29,7 @@ import cn.jualn.miniapp.module.user.mapper.AdminUserDetailRow;
 import cn.jualn.miniapp.module.user.mapper.AdminUserListRow;
 import cn.jualn.miniapp.module.user.mapper.AdminUserSummaryRow;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
+import cn.jualn.miniapp.module.user.service.AdminUserName;
 import cn.jualn.miniapp.module.user.service.UserService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
@@ -210,7 +210,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public List<NameReadBO> adminUserNames(List<String> ids) {
+    public List<AdminUserName> adminUserNames(List<String> ids) {
         authorization.require(cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "USER", "user:read");
         try {
             var storedIds = ids.stream().map(AdminQuery::storedId).filter(java.util.Objects::nonNull).toList();
@@ -220,11 +220,13 @@ public class UserServiceImpl implements UserService {
             return ids.stream().map(id -> {
                 var row = names.get(id.toString());
                 String name = row == null || row.name() == null || row.name().isBlank() ? null : row.name();
-                return new NameReadBO(id.toString(), row == null ? "UNAVAILABLE" : "READY", name, null);
+                return new AdminUserName(id, row == null ? AdminUserName.Outcome.UNAVAILABLE : AdminUserName.Outcome.READABLE, name);
             }).toList();
         } catch (RuntimeException failure) {
             var problem = AdminQuery.problem(failure);
-            return ids.stream().map(id -> new NameReadBO(id.toString(), "ERROR", null, problem)).toList();
+            var outcome = problem.status() == HttpStatus.SERVICE_UNAVAILABLE.value()
+                    ? AdminUserName.Outcome.DEPENDENCY_FAILURE : AdminUserName.Outcome.INTERNAL_FAILURE;
+            return ids.stream().map(id -> new AdminUserName(id, outcome, null)).toList();
         }
     }
 

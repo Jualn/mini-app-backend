@@ -205,7 +205,8 @@ class MediaAttachmentLifecycleDatabaseTest {
         assertEquals(0, status()); verify(cos, never()).deleteObject(anyString());
         // No afterCommit callback is needed: a fresh worker can recover the committed intent.
         expire(); // Simulate the next scheduled run, after DATETIME rounding at the persistence boundary.
-        assertEquals(1, new MediaUploadRecordService(records, context.getBean(CosService.class)).cleanupExpiredBatch());
+        assertEquals(1, new MediaUploadRecordService(records, context.getBean(CosService.class),
+                context.getBean(ManagedAttachmentInspector.class)).cleanupExpiredBatch());
         verify(cos).deleteObject(key);
     }
 
@@ -284,7 +285,7 @@ class MediaAttachmentLifecycleDatabaseTest {
         @Bean SqlSessionFactory sqlSessions(DataSource data) throws Exception {
             var factory = new MybatisSqlSessionFactoryBean(); factory.setDataSource(data);
             var configuration = new MybatisConfiguration(); configuration.setMapUnderscoreToCamelCase(true); factory.setConfiguration(configuration);
-            var global = new GlobalConfig(); global.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler());
+            var global = new GlobalConfig(); global.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC()));
             factory.setGlobalConfig(global);
             factory.setMapperLocations(new ClassPathResource("mapper/MediaUploadRecordMapper.xml"), new ClassPathResource("mapper/MediaAttachmentMapper.xml"));
             return factory.getObject();
@@ -297,7 +298,10 @@ class MediaAttachmentLifecycleDatabaseTest {
         }
         @Bean CosClient cos() { var client = mock(CosClient.class); when(client.buildPublicUrl(anyString())).thenAnswer(c -> "https://cdn.example/" + c.getArgument(0)); return client; }
         @Bean CosService cosService(CosClient cos) { return new CosService(cos, new CosProperties("unused", "unused", "campus-123", "ap-test", "https://cdn.example", 600, "cdn.example"), new ObjectMapper()); }
-        @Bean MediaUploadRecordService uploads(MediaUploadRecordMapper records, CosService cos) { return new MediaUploadRecordService(records, cos); }
+        @Bean ManagedAttachmentInspector inspector(CosService cos) { return new ManagedAttachmentInspector(cos, new ObjectMapper()); }
+        @Bean MediaUploadRecordService uploads(MediaUploadRecordMapper records, CosService cos, ManagedAttachmentInspector inspector) {
+            return new MediaUploadRecordService(records, cos, inspector);
+        }
         @Bean MediaService media(MediaAttachmentMapper attachments, CosService cos, MediaUploadRecordService uploads, MediaConverter converter) {
             return new MediaServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), converter, attachments, mock(SubjectExistenceService.class), cos,null,null, uploads, org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.ArticleMediaService.class));
         }

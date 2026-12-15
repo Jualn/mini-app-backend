@@ -1,7 +1,5 @@
 package cn.jualn.miniapp.module.user.service;
 
-import cn.jualn.miniapp.common.web.NameReadBO;
-
 import cn.jualn.miniapp.module.user.bo.*;
 
 import java.util.Collection;
@@ -12,7 +10,7 @@ import java.util.Map;
  * 用户基础信息服务。
  */
 public interface UserService {
-    List<NameReadBO> adminUserNames(List<String> ids);
+    List<AdminUserName> adminUserNames(List<String> ids);
 
     AdminUserSummaryBO adminSummary();
 

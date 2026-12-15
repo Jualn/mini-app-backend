@@ -1,13 +1,11 @@
-package cn.jualn.miniapp.module.authorization.service;
+package cn.jualn.miniapp.module.authorization.service.access;
 
 import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
 import cn.jualn.miniapp.module.authorization.service.catalog.UnifiedDutyCatalog;
 
 import cn.jualn.miniapp.module.authorization.service.duty.PlatformDutyPolicy;
-import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
 import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
-import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 import cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader;
 
 

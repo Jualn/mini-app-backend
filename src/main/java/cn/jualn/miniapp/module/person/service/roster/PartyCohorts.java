@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.person.service.roster;
 
+import cn.jualn.miniapp.module.person.api.PersonCohort;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper.Cohort;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
@@ -31,7 +32,7 @@ public class PartyCohorts {
     private final PersonPrivateData secrets;
 
     public record Create(String stageId, int number, LocalDate startsOn) {}
-    public record Page(List<Cohort> items, int page, int pageSize, long totalItems) {}
+    public record Page(List<PersonCohort> items, int page, int pageSize, long totalItems) {}
 
     public Page list(long actor, String org, String stage, int page, int size) {
         PersonnelValues.page(page, size);
@@ -41,10 +42,11 @@ public class PartyCohorts {
                 && !access.allows(actor, org, "MAINTAIN_PROFILE", at)) throw denied();
         if (stage != null && !catalog.confirmed(stage)) throw invalid("stageId");
         var filter = new PersonMapper.CohortFilter(org, stage, size, (page - 1L) * size);
-        return new Page(mapper.cohorts(filter), page, size, mapper.cohortCount(filter));
+        return new Page(mapper.cohorts(filter).stream().map(PartyCohorts::cohort).toList(),
+                page, size, mapper.cohortCount(filter));
     }
 
-    public Cohort create(long actor, String org, Create request, String key) {
+    public PersonCohort create(long actor, String org, Create request, String key) {
         PersonnelValues.key(key);
         if (request == null || request.number() < 1 || !catalog.confirmed(request.stageId())) throw invalid("body");
         var context = readers.open(PersonAuthorityGate.Access.EXCLUSIVE, actor);
@@ -57,7 +59,7 @@ public class PartyCohorts {
             if (prior.number() != request.number() || !prior.stageId().equals(request.stageId())
                     || !Objects.equals(prior.startsOn(), request.startsOn()))
                 throw problem(HttpStatus.CONFLICT, "person-idempotency-conflict");
-            return prior;
+            return cohort(prior);
         }
         var row = new Cohort(PersonnelValues.id(), org, request.stageId(), request.number(), request.startsOn());
         try {
@@ -65,6 +67,10 @@ public class PartyCohorts {
         } catch (DuplicateKeyException duplicate) {
             throw problem(HttpStatus.CONFLICT, "party-personnel-conflict");
         }
-        return row;
+        return cohort(row);
+    }
+
+    private static PersonCohort cohort(Cohort row) {
+        return new PersonCohort(row.cohortId(), row.organizationId(), row.stageId(), row.number(), row.startsOn());
     }
 }

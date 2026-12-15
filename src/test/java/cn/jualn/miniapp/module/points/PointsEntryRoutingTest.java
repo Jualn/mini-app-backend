@@ -37,13 +37,18 @@ class PointsEntryRoutingTest {
             context.setServletContext(new MockServletContext());context.register(Config.class);context.refresh();
             var tokens=context.getBean(AdminTokenService.class);
             when(tokens.requireAuthenticatedSession()).thenReturn(9L);
-            when(context.getBean(ServiceRecordQueries.class).records(eq(9L),eq(true),isNull(),isNull(),isNull(),
+            var records = context.getBean(ServiceRecordQueries.class);
+            when(records.records(eq(9L),eq(true),isNull(),isNull(),isNull(),
                     isNull(),isNull(),isNull(),isNull(),eq(50),isNull()))
                     .thenThrow(ContractProblemException.forbidden("无权限访问"));
             var mvc=MockMvcBuilders.webAppContextSetup(context).addFilters(new PointsNoStoreFilter()).build();
             mvc.perform(get("/v1/admin/points/service-records")).andExpect(status().isForbidden())
                     .andExpect(header().string("Cache-Control","no-store")).andExpect(jsonPath("$.type").value("/problems/forbidden"));
-            verify(tokens,times(2)).requireAuthenticatedSession();verify(tokens,never()).requireAdminAccess();
+            var calls = inOrder(tokens, records);
+            calls.verify(tokens).requireAuthenticatedSession();
+            calls.verify(records).records(9L, true, null, null, null, null, null, null, null, 50, null);
+            verify(tokens).requireAuthenticatedSession();
+            verify(tokens,never()).requireAdminAccess();
             verifyNoInteractions(context.getBean(UserAccountService.class));
         }
     }
@@ -52,13 +57,20 @@ class PointsEntryRoutingTest {
             context.setServletContext(new MockServletContext());context.register(Config.class);context.refresh();
             var tokens=context.getBean(AdminTokenService.class);
             when(tokens.requireAuthenticatedSession()).thenReturn(9L);
-            when(context.getBean(PersonAuthentication.class).actor()).thenReturn(9L);
-            when(context.getBean(PointAcceptanceSettingsService.class).list(9L,1,20))
+            var authentication = context.getBean(PersonAuthentication.class);
+            var settings = context.getBean(PointAcceptanceSettingsService.class);
+            when(authentication.actor()).thenReturn(9L);
+            when(settings.list(9L,1,20))
                     .thenThrow(ContractProblemException.forbidden("无权限访问"));
             var mvc=MockMvcBuilders.webAppContextSetup(context).addFilters(new PointsNoStoreFilter()).build();
             mvc.perform(get("/v1/admin/points/accepting-organizations")).andExpect(status().isForbidden())
                     .andExpect(header().string("Cache-Control","no-store"));
-            verify(tokens,times(2)).requireAuthenticatedSession();verify(tokens,never()).requireAdminAccess();
+            var calls = inOrder(tokens, authentication, settings);
+            calls.verify(tokens).requireAuthenticatedSession();
+            calls.verify(authentication).actor();
+            calls.verify(settings).list(9L,1,20);
+            verify(tokens).requireAuthenticatedSession();
+            verify(tokens,never()).requireAdminAccess();
             verifyNoInteractions(context.getBean(PointsDependencies.class),context.getBean(UserAccountService.class));
         }
     }

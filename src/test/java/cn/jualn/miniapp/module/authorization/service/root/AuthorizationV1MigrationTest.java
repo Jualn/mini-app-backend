@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.module.authorization.service.root;
 
 import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
+import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReaderFixture;
 import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
 import cn.jualn.miniapp.module.authorization.service.catalog.UnifiedDutyCatalog;
 import cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader;
@@ -103,7 +104,7 @@ class AuthorizationV1MigrationTest {
         var scopes=new cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes(session.getMapper(cn.jualn.miniapp.module.person.mapper.PersonBusinessMapper.class),null,null,null);
         var unified=new UnifiedDutyReader(session.getMapper(cn.jualn.miniapp.module.authorization.mapper.UnifiedMapper.class),store.mapper,new RbacCatalog(),new UnifiedDutyCatalog(new RbacCatalog()),scopes);
         var reader=new RbacAuthorizationReader(store.mapper,new RbacCatalog());org.springframework.test.util.ReflectionTestUtils.setField(reader,"unified",unified);
-        var owner=store.reads.execute(tx->reader.readCurrent(201,store.mapper.now()));
+        var owner=store.reads.execute(tx->RbacAuthorizationReaderFixture.readCurrent(reader,201,store.mapper.now()));
         assertTrue(owner.canUseAdmin());assertEquals(1,owner.grants().size());
         assertTrue(owner.allows("article:edit","ARTICLE"));assertTrue(owner.allows("home-banner:manage","HOME"));
         assertFalse(owner.allows("comment:dispose","ARTICLE"));assertFalse(owner.allows("learning-task:revoke-participated","LEARNING_TASK"));
@@ -121,7 +122,7 @@ class AuthorizationV1MigrationTest {
         assertFalse(owner.allows("points:policy-manage", "LEARNING_TASK"));
         assertFalse(owner.allows("points:service-hours-report", "POINTS"));
         assertTrue(owner.ownerCapabilities().stream().allMatch(c->root.getId().equals(c.rootAssignmentId())));
-        assertFalse(store.reads.execute(tx->reader.readCurrent(202,store.mapper.now())).canUseAdmin());
+        assertFalse(store.reads.execute(tx->RbacAuthorizationReaderFixture.readCurrent(reader,202,store.mapper.now())).canUseAdmin());
         var at=store.mapper.now();var until=at.plusDays(1);String assignment=UUID.randomUUID().toString(),scopeId=UUID.randomUUID().toString(),change=UUID.randomUUID().toString();
         var selection=new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Selection("USER_ACCOUNT_READ",new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target("PLATFORM",null,null),cn.jualn.miniapp.module.authorization.support.RbacTime.wire(until),null);
         var json=RbacEvidenceCodec.mapper();
@@ -129,14 +130,14 @@ class AuthorizationV1MigrationTest {
         db.update("INSERT INTO rbac_user_role_assignment(id,user_id,role_code,namespace,granted_at,expires_at,version,grant_change_id) VALUES(?,202,'USER_ACCOUNT_READ_V1','USER',?,?,UUID(),?)",assignment,at,until,change);
         session.getMapper(cn.jualn.miniapp.module.person.mapper.PersonBusinessMapper.class).insertScope(scope);
         db.update("INSERT INTO rbac_unified_command(id,actor,operation,target,command_key,fingerprint,request_json,result_json,audit_json,occurred_at) VALUES(?,201,'commitDutyChange','202',?,?,'{}','{}',?,?)",change,change,"a".repeat(64),json.writeValueAsString(List.of(scope)),at);
-        var ordinary=store.reads.execute(tx->reader.readCurrent(202,store.mapper.now()));
+        var ordinary=store.reads.execute(tx->RbacAuthorizationReaderFixture.readCurrent(reader,202,store.mapper.now()));
         assertTrue(ordinary.allowsWork("USER_ACCOUNT_READ","USER","user:read"));assertFalse(ordinary.allows("user:manage","USER"));assertTrue(ordinary.ownerCapabilities().isEmpty());
         assertEquals(List.of("USER_ACCOUNT_READ"),cn.jualn.miniapp.module.user.bo.AccountManagement.from(ordinary).dutyCodes());
         db.update("UPDATE rbac_user_role_assignment SET revoked_at=UTC_TIMESTAMP(6),revoke_change_id=UUID(),version=UUID() WHERE id=?",assignment);
-        assertFalse(store.reads.execute(tx->reader.readCurrent(202,store.mapper.now())).canUseAdmin());
+        assertFalse(store.reads.execute(tx->RbacAuthorizationReaderFixture.readCurrent(reader,202,store.mapper.now())).canUseAdmin());
         var transfer=tool.inspect(RbacRootOperations.Action.TRANSFER,"isolated-acceptance",201L,203,"fixture-operator","fixture-approval","b".repeat(64));tool.execute(transfer);
-        assertFalse(store.reads.execute(tx->reader.readCurrent(201,store.mapper.now())).canUseAdmin());
-        assertTrue(store.reads.execute(tx->reader.readCurrent(203,store.mapper.now())).allows("article:edit","ARTICLE"));
+        assertFalse(store.reads.execute(tx->RbacAuthorizationReaderFixture.readCurrent(reader,201,store.mapper.now())).canUseAdmin());
+        assertTrue(store.reads.execute(tx->RbacAuthorizationReaderFixture.readCurrent(reader,203,store.mapper.now())).allows("article:edit","ARTICLE"));
         assertThrows(IllegalStateException.class,()->tool.inspect(RbacRootOperations.Action.BOOTSTRAP,"isolated-acceptance",null,201,"fixture-operator","fixture-approval","a".repeat(64)));
     }
 

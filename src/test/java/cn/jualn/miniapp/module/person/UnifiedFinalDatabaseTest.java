@@ -169,12 +169,12 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         db.update("INSERT INTO post(user_id,title,content,status,post_type) VALUES(1,'growth','test',2,'NORMAL')");long post=db.queryForObject("SELECT MAX(id) FROM post",Long.class);
         db.update("INSERT INTO post_growth_record(post_id,person_id,organization_id,record_type) VALUES(?,'retained-person','fixed-growth-org','GROWTH')",post);
         db.update("INSERT INTO comment(user_id,content,target_type,target_id,status) VALUES(1,'comment',1,?,1)",post);long comment=db.queryForObject("SELECT MAX(id) FROM comment",Long.class);
-        var target=resolver.location("comment",comment);assertEquals("POST",target.namespace());assertEquals("ORGANIZATION",target.businessTarget().type());assertEquals("fixed-growth-org",target.businessTarget().organizationId());
+        var target=resolver.resolve("comment",comment).target();assertEquals("POST",target.namespace());assertEquals("ORGANIZATION",target.businessTarget().type());assertEquals("fixed-growth-org",target.businessTarget().organizationId());
         assertTrue(access.allowedAdmin(post,1,"POST_MODERATE","content:read","post:dispose"));assertFalse(access.allowedAdmin(post,staff,"POST_MODERATE","content:read","post:dispose"));
         assertTrue(access.organizations(1,"POST_MODERATE","content:read").contains("fixed-growth-org"));assertTrue(access.organizations(staff,"POST_MODERATE","content:read").isEmpty());
         db.update("INSERT INTO activity(user_id,title,summary) VALUES(1,'parent','test')");long activity=db.queryForObject("SELECT MAX(id) FROM activity",Long.class);
         db.update("INSERT INTO comment(user_id,content,target_type,target_id,status) VALUES(1,'activity comment',2,?,1)",activity);long activityComment=db.queryForObject("SELECT MAX(id) FROM comment",Long.class);
-        var ordinary=resolver.location("comment",activityComment);assertEquals("ACTIVITY",ordinary.namespace());assertEquals("PLATFORM",ordinary.businessTarget().type());
+        var ordinary=resolver.resolve("comment",activityComment).target();assertEquals("ACTIVITY",ordinary.namespace());assertEquals("PLATFORM",ordinary.businessTarget().type());
         var summaries=session.getMapper(cn.jualn.miniapp.module.content.mapper.AdminContentMapper.class);
         assertEquals(2,summaries.selectGrowthSummary(null,"ALL",null,List.of("fixed-growth-org")).getPublished());
         assertEquals(0,summaries.selectGrowthSummary(null,"ALL",null,List.of("another-org")).getPublished());
@@ -309,7 +309,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
     }
     String partyRegister(long actor,String org,String name) {
         var plans=context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.class);
-        var matched=plans.match(actor,org,new cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.MatchRequest(name,null,null,null,null,true,null));
+        var matched=plans.match(actor,org,new cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.MatchRequest(name,null,null,null,null,true,null,null,null,null));
         var req=new cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.Request("MANUAL",List.of(new cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.Item("REGISTER",matched.matchToken(),null,null,null,null)),null);
         var plan=plans.preview(actor,org,req);
         plans.commit(actor,org,plan.planId(),new cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.Confirm("verified","source",plan.planToken()),key());
@@ -326,7 +326,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         assertEquals(List.of(org),directory.organizations(viewer,1,100,null,null).items().stream().map(x->x.organizationId()).toList());
         assertTrue(directory.member(viewer,org,person).editableFields().isEmpty());assertFalse(directory.member(viewer,org,person).canRemove());
         assertThrows(ContractProblemException.class,()->directory.members(viewer,other,1,20,null));
-        assertThrows(ContractProblemException.class,()->plans.match(viewer,org,new cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.MatchRequest("Forbidden",null,null,null,null,true,null)));
+        assertThrows(ContractProblemException.class,()->plans.match(viewer,org,new cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.MatchRequest("Forbidden",null,null,null,null,true,null,null,null,null)));
         assertThrows(ContractProblemException.class,()->bindings.getPartyBinding(editor,org,person));
         var current=directory.member(editor,org,person);assertTrue(current.editableFields().contains("realName"));
         var correct=new cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.Request("MANUAL",List.of(new cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.Item("CORRECT",null,person,current.membershipId(),null,Map.of("realName","UpdatedPartyMember"))),null);

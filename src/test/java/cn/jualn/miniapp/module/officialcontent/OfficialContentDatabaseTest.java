@@ -196,7 +196,7 @@ class OfficialContentDatabaseTest {
             var factory=new MybatisSqlSessionFactoryBean(); factory.setDataSource(data);
             var configuration=new MybatisConfiguration(); configuration.setMapUnderscoreToCamelCase(true); factory.setConfiguration(configuration);
             var global = new com.baomidou.mybatisplus.core.config.GlobalConfig();
-            global.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler());
+            global.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC()));
             factory.setGlobalConfig(global);
             factory.setMapperLocations(new ClassPathResource("mapper/OfficialContentMapper.xml"),new ClassPathResource("mapper/MediaAttachmentMapper.xml"),new ClassPathResource("mapper/MediaUploadRecordMapper.xml"));
             return factory.getObject();
@@ -206,7 +206,7 @@ class OfficialContentDatabaseTest {
         @Bean MapperFactoryBean<MediaUploadRecordMapper> records(SqlSessionFactory sessions) { var bean=new MapperFactoryBean<>(MediaUploadRecordMapper.class);bean.setSqlSessionFactory(sessions);return bean; }
         @Bean CosClient cos() { var cos=mock(CosClient.class); when(cos.buildPublicUrl(anyString())).thenAnswer(i -> "https://cdn.example/"+i.getArgument(0));return cos; }
         @Bean CosService cosService(CosClient cos) { return new CosService(cos,new CosProperties("unused","unused","campus-123","ap-test","https://cdn.example",600,"cdn.example"),new ObjectMapper()); }
-        @Bean MediaUploadRecordService uploads(MediaUploadRecordMapper records,CosService cos) { return new MediaUploadRecordService(records,cos); }
+        @Bean MediaUploadRecordService uploads(MediaUploadRecordMapper records,CosService cos) { return new MediaUploadRecordService(records, cos, new cn.jualn.miniapp.module.media.service.ManagedAttachmentInspector(cos, new ObjectMapper())); }
         @Bean MediaService media(MediaAttachmentMapper attachments,CosService cos,MediaUploadRecordService uploads,MediaConverter converter) { return new MediaServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), converter,attachments,mock(SubjectExistenceService.class),cos,null,null,uploads,org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.ArticleMediaService.class)); }
         @Bean OfficialContentService officialContent(OfficialContentMapper mapper,MediaService media,cn.jualn.miniapp.module.media.service.MediaQueries queries) { return new OfficialContentServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), mapper,media,queries,org.mockito.Mockito.mock(cn.jualn.miniapp.module.officialcontent.service.OfficialPublicationWriter.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.officialcontent.service.OfficialContentSafetyChecks.class)); }
   @Bean cn.jualn.miniapp.module.media.service.MediaQueries mediaQueries(MediaConverter c,MediaAttachmentMapper a,

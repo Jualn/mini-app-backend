@@ -1,6 +1,5 @@
-package cn.jualn.miniapp.module.authorization.service;
+package cn.jualn.miniapp.module.authorization.service.access;
 
-import cn.jualn.miniapp.module.authorization.service.access.RbacQueryService;
 import cn.jualn.miniapp.module.authorization.service.cursor.RbacCursorCodec;
 import cn.jualn.miniapp.module.authorization.service.evidence.RbacEvidenceCodec;
 

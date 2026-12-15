@@ -206,7 +206,7 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
                 assertEquals(400, problem.getStatus(), problem.getContentAsString());
                 var problemBody = json.readTree(problem.getContentAsString());
                 assertEquals("/problems/validation-error", problemBody.path("type").asText());
-                var violation = problemBody.path("violations").get(0);
+                var violation = problemBody.path("errors").get(0);
                 assertEquals("body", violation.path("in").asText());
                 assertEquals(malformed.getValue(), violation.path("pointer").asText());
                 assertEquals("INVALID_VALUE", violation.path("code").asText());

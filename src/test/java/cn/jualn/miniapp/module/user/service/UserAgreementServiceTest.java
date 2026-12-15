@@ -41,7 +41,7 @@ class UserAgreementServiceTest {
         verify(cache).set(eq(RedisKeyConstant.userAgreement(7L)), isA(UserAgreementBO.class),
                 eq(RedisKeyConstant.USER_AGREEMENT_TTL));
 
-        var response = controller.getCurrentAgreementStatus().getBody().data();
+        var response = controller.getCurrentAgreementStatus().getBody();
         assertTrue(response.getAgreed());
         assertEquals("v1", response.getVersion());
         assertEquals(time, response.getAgreedAt());
@@ -57,7 +57,7 @@ class UserAgreementServiceTest {
 
     @Test void missingRecordKeepsNotAgreedResponse() {
         UserContext.setUserId(7L);
-        var response = controller.getCurrentAgreementStatus().getBody().data();
+        var response = controller.getCurrentAgreementStatus().getBody();
         assertFalse(response.getAgreed());
         assertNull(response.getVersion());
         assertNull(response.getAgreedAt());

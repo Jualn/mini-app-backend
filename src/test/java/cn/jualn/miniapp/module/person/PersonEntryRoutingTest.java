@@ -1,6 +1,9 @@
 package cn.jualn.miniapp.module.person;
 
+import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
+import cn.jualn.miniapp.module.person.service.access.CurrentPersonAuthentication;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
+import cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts;
 
 import cn.jualn.miniapp.common.exception.*;
 import cn.jualn.miniapp.web.ContextInterceptor;
@@ -25,11 +28,17 @@ class PersonEntryRoutingTest {
         try(var context=new AnnotationConfigWebApplicationContext()) {
             context.setServletContext(new MockServletContext());context.register(Config.class);context.refresh();
             var tokens=context.getBean(AdminTokenService.class);when(tokens.requireAuthenticatedSession()).thenReturn(9L);
-            when(context.getBean(PersonAuthentication.class).actor()).thenReturn(9L);
-            when(context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class).stages(9)).thenThrow(PersonProblems.denied());
+            var authentication = context.getBean(PersonAuthentication.class);
+            var identityFacts = context.getBean(PersonIdentityFacts.class);
+            when(identityFacts.stages(9)).thenThrow(PersonProblems.denied());
             var mvc=MockMvcBuilders.webAppContextSetup(context).addFilters(new PersonNoStoreFilter()).build();
             mvc.perform(get("/v1/admin/identity-stages")).andExpect(status().isForbidden()).andExpect(header().string("Cache-Control","no-store")).andExpect(jsonPath("$.type").value("/problems/forbidden"));
-            verify(tokens,times(2)).requireAuthenticatedSession();verify(tokens,never()).requireAdminAccess();verifyNoInteractions(context.getBean(UserAccountService.class));
+            // The MVC entry authenticates once; controller hooks reuse the actor of this request.
+            verify(tokens).requireAuthenticatedSession();
+            verify(authentication, times(2)).actor();
+            verify(identityFacts).stages(9);
+            verify(tokens, never()).requireAdminAccess();
+            verifyNoInteractions(context.getBean(UserAccountService.class));
         }
     }
     @Configuration @EnableWebMvc
@@ -41,11 +50,13 @@ class PersonEntryRoutingTest {
         @Bean AdminTokenService tokens() { return mock(AdminTokenService.class); }
         @Bean UserAccountService users() { return mock(UserAccountService.class); }
         @Bean cn.jualn.miniapp.module.person.service.facts.PersonOrganizations organizations() { return mock(cn.jualn.miniapp.module.person.service.facts.PersonOrganizations.class); }
-        @Bean cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts personIdentityFacts() { return mock(cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class); }
+        @Bean PersonIdentityFacts personIdentityFacts() { return mock(PersonIdentityFacts.class); }
         @Bean cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts personMembershipFacts() { return mock(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class); }
         @Bean cn.jualn.miniapp.module.person.service.facts.PersonScopeGovernance personScopeGovernance() { return mock(cn.jualn.miniapp.module.person.service.facts.PersonScopeGovernance.class); }
         @Bean cn.jualn.miniapp.module.person.service.facts.PersonFactDirectory personFactDirectory() { return mock(cn.jualn.miniapp.module.person.service.facts.PersonFactDirectory.class); }
         @Bean cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance rosterCompletenessGovernance() { return mock(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class); }
-        @Bean PersonAuthentication authentication() { return mock(PersonAuthentication.class); }
+        @Bean PersonAuthentication authentication(AdminTokenService tokens) {
+            return spy(new CurrentPersonAuthentication(tokens, mock(TransactionalAuthorization.class)));
+        }
     }
 }
