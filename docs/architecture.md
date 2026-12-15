@@ -118,10 +118,16 @@ Notify 定义 `NotificationChannelAdapter`、`NotificationChannels` 和 `Notific
 Notify 的个人入口按职责归组：`service/inbox` 包含 `PersonalNotificationInbox`、结构化 `NotificationCenterService` 及其实现、收件箱受理和游标/快照协作；`service/preference` 包含个人偏好用例和已有 owner/旧设置桥接接口及实现；`service/capability` 的 `NotificationCapabilityQueries` 组合渠道配置与当前身份事实。接口及单一实现同职责放置，不再由一个个人入口 Service 同时承担这些能力。Controller 通过 `NotificationPersonalConverter` / `NotificationCenterConverter` 转换请求和响应；公开用例接收或返回业务值，兼容类型别名、字符串 ID 与时间格式留在 HTTP 边界。偏好保留显式 null 重置与 owner 门禁；兼容游标继续绑定原身份/过滤条件，已读、删除、版本与提交后缓存失效保持原事务责任。
 
 微信接入的目标分工见 [WeChat §10](wechat-integration.md#10-整个微信接入的目标结构)：`third/wx` 承担 provider 协议、凭据、纯值格式化与结果分类，`module/wx` 承担入口、应用编排和通知映射；`module/wx/notice` 持有不可变有效模板目录、业务字段白名单、应用跳转与渠道 Adapter 边界，现有用户微信标识的持久化仍归 user；third 层不反向依赖业务模块编排或持久模型。发现实现偏离时在受影响链路修正，不从旧实施批次推导当前状态。
+Search 的页面条件与 HTTP 请求分离。搜索列表和标签统计使用同一个当前可见性投影；索引状态不是访问资格。帖子专用搜索继续使用 PostQueries。
+
+Report 的个人受理、管理案件查询、处分与结案证据分责；处分通过 Content 调用目标 owner，结案与证据在原事务中提交。Subject 的存在性读取不授予查看、互动或处分资格。
+
 content/audit/subject 的跨表 Mapper 仅承担各自受控读取或锁定投影；任何目标写入仍委托数据所有者 Service，不因聚合查询例外扩大跨模块写权限。Content 的 `AdminContentQueries` 处理授权查询及举报证据投影，`AdminContentService` 收口目标锁、处分授权及操作分派。OfficialContent 的 `OfficialContentQueries` 管理公开与管理读取，`OfficialContentManagement` 组织编辑和发布准备，`OfficialPublicationWriter` 在原短事务内复核并提交。
 authorization 的 RbacMapper仅投影当前User ID、账号状态、旧角色与限制期限以判断资格，不写user_profile；限制时间使用User owner的北京时间语义，RBAC事实独立UTC。User限制/恢复/旧role修改在显式READ_COMMITTED事务、业务User锁之前调用统一ROOT guard；新User与无 Grant 的ASSIGNMENT Authority同事务建立。历史Authority显式初始化、整批切为ASSIGNMENT并建立唯一ROOT后才可启动强制Reader的新二进制，启动门禁拒绝缺失/损坏/LEGACY来源。当前没有通用账号删除或公共source切换入口；首次迁移owner见下文，其余未来写路径须遵守同一锁顺序。Sa粗权限候选不等于资源授权；Service检查真实namespace/动作及既有业务规则。
 
 ROOT 的首次初始化、计划交接及应急恢复由非应用 Bean 的 `RbacRootOperations` 执行，使用固定运维计划及审计回执。历史 LEGACY 首次来源迁移保留 `RbacInitialMigration`。当前普通业务授权统一由 Duty 提交生成关联任命。详见[运维手册](operations/runbook.md#root-运维与旧任命退出)。
+DocumentImport 只生成草稿建议，不写入活动或公共事项；Multipart 和 SSE 帧、超时及取消由入口适配处理，实际保存仍走主体 owner 用例。
+
 共享子资源由其所属 Service 处理；活动/公共事项主体负责业务资格及组合用例，不能因为一张表被共享使用就形成多个写入所有者。
 
 Activity 与 PublicEvent 分别拥有自己的 Reminder Policy、Rule Catalog 和业务 Notification Factory；notify 只拥有通用 reconcile、计划、Notification、Category × Channel Preference、Recipient/Delivery 编排。Timeline 提供业务时间事实，Async Job 提供执行状态，WeChat Integration 只消费渠道无关快照。正式渠道为 `IN_APP/WECHAT_MINI_PROGRAM/WECHAT_OFFICIAL_ACCOUNT`，两个微信渠道拥有独立 Capability。完整依赖和状态边界见 [Reminder、Notification 与 Delivery 设计](reminder-notification.md) 与 [WeChat Integration](wechat-integration.md)。
@@ -131,6 +137,8 @@ Activity 与 PublicEvent 分别拥有自己的 Reminder Policy、Rule Catalog �
 管理端附件批量读取由 `MediaAccess.readAdminAttachments` 复用单项可复用附件资格，元数据和绑定/上传用途分别批量读取；Article 媒体附加资格每批最多检查一次，不访问 COS。Activity/PublicEvent 的管理详情、创建和替换响应在主体 Service 返回后展开本次 draft 引用，保留原 ETag；展开故障按项返回 ERROR，不改变已提交主体结果。公开 URL、附件读权与 LearningTask/Points 私有材料仍各自独立。表示定义见 canonical [Admin query schemas](../../contracts/api/schemas/admin-query.yaml)。
 
 `module/media` 拥有本站媒体的持久化生命周期；`third/cos` 负责 COS 协议、配置地址解析、STS 与对象操作，不决定附件是否仍有效或是否应删除。业务模块决定内容保存、媒体替换与保留资格，通过 media 的公开 Service 在本地业务事务中绑定媒体或登记删除意图，不直接操作上传记录或调用 COS 删除。
+
+Media 的上传凭证以自身的 `UploadGrant` 返回，由 HTTP 适配映射为原响应；COS 客户端协议不进入模块公开签名。
 
 生命周期入口为 `MediaService`（凭证、预检、业务事务内的绑定/引用与持久化删除意图）、`AttachmentRegistrationService`（独立附件幂等登记）及 `MediaUploadRecordService`（上传状态与清理接管）。`MediaQueries` 提供已授权调用方所需的元数据事实，`MediaAccess` 决定管理复用资格与批量读取状态，`AttachmentReadService` 组合附件事实及主体 owner 的公开可见性。三个能力分别由 MediaServiceImpl、MediaQueriesService、MediaAccessService 实现；元数据读取本身不授予下载或业务访问权限。`MediaUploadCleanupTask` 调用状态 owner 执行有界清理；`CosService` / `CosClient` 承接外部存储调用。文件由客户端持 STS 直传 COS，数据库事务不包含远程上传或删除。
 
