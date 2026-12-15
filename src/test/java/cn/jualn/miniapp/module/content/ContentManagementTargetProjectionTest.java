@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.content;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import cn.jualn.miniapp.module.content.vo.admin.AdminContentListVO;
+import cn.jualn.miniapp.module.content.web.AdminContentListVO;
 import cn.jualn.miniapp.module.audit.vo.admin.AdminReviewItemVO;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;

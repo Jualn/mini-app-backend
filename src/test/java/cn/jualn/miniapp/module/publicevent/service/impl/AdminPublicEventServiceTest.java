@@ -8,7 +8,7 @@ import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
 import cn.jualn.miniapp.module.eventcontent.service.EventContactCodec;
 import cn.jualn.miniapp.module.publicevent.bo.PublicEventDetailBO;
-import cn.jualn.miniapp.module.publicevent.converter.PublicEventConverter;
+import cn.jualn.miniapp.module.publicevent.service.PublicEventProjection;
 import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventSubscriptionMapper;
@@ -40,7 +40,7 @@ class AdminPublicEventServiceTest {
     @Test
     void cancelKeepsPublishedAndChangesOnlyLifecycle() {
         var mapper = mock(PublicEventMapper.class);
-        var converter = mock(PublicEventConverter.class);
+        var converter = mock(PublicEventProjection.class);
         var media = mock(TestMediaService.class);
         var timeline = mock(TimelineService.class);
         var content = mock(EventContentService.class);
@@ -80,7 +80,7 @@ class AdminPublicEventServiceTest {
                 .publishStatus(0).lifecycleStatus(0).build();
         when(mapper.selectForUpdate(12L)).thenReturn(current);
         var service = new PublicEventTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), mock(EventContentService.class), mapper,
-                mock(PublicEventSubscriptionMapper.class), mock(PublicEventConverter.class), mock(TestMediaService.class), mock(TestMediaService.class),
+                mock(PublicEventSubscriptionMapper.class), mock(PublicEventProjection.class), mock(TestMediaService.class), mock(TestMediaService.class),
                 mock(TimelineService.class), mock(UserService.class), mock(RedisService.class),
                 mock(InteractionLikeQueries.class), mock(PublicEventSubscriptionService.class), mock(NotifyService.class),
                 new EventContactCodec(new ObjectMapper()));

@@ -6,7 +6,6 @@ import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
 import cn.jualn.miniapp.module.publicevent.bo.AdminPublicEventSaveBO;
 import cn.jualn.miniapp.module.publicevent.bo.PublicEventDetailBO;
-import cn.jualn.miniapp.module.publicevent.converter.PublicEventConverter;
 import cn.jualn.miniapp.module.media.service.MediaService;
 import cn.jualn.miniapp.module.timeline.bo.TimelineSaveBO;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
@@ -25,7 +24,7 @@ public class PublicEventDraftService {
     private final cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
     private final cn.jualn.miniapp.module.eventcontent.service.EventContentService eventContentService;
     private final PublicEventMapper examInfoMapper;
-    private final PublicEventConverter examConverter;
+    private final PublicEventProjection examConverter;
     private final MediaService mediaService;
     private final TimelineService timelineService;
     private final PublicEventLifecycleService lifecycle;

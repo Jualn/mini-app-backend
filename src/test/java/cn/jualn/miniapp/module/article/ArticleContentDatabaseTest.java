@@ -9,7 +9,7 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.module.article.bo.*;
-import cn.jualn.miniapp.module.article.controller.ArticleFavoriteController;
+import cn.jualn.miniapp.module.article.web.ArticleFavoriteController;
 import cn.jualn.miniapp.module.article.converter.ArticleConverter;
 import cn.jualn.miniapp.module.article.mapper.*;
 import cn.jualn.miniapp.module.article.service.*;
@@ -58,25 +58,25 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
  @Test void publishedTaskProtectsNormalUnpublishAndSafetyRetainsReasonAndTaskHistory() throws Exception {
   var live=published();long task=syntheticReference(live.id(),"PUBLISHED");
   try {
-   var usage=articles.learningTaskUsage(live.id());assertTrue(usage.hasReferences());assertTrue(usage.hasActiveReferences());assertFalse(usage.canUnpublish());
+   var usage=articleAdmin.learningTaskUsage(live.id());assertTrue(usage.hasReferences());assertTrue(usage.hasActiveReferences());assertFalse(usage.canUnpublish());
    record(wireEvidence,"ArticleLearningTaskUsage",mvc.perform(get("/v1/admin/articles/"+live.id()+"/learning-task-usage")).andExpect(status().isOk()).andExpect(jsonPath("$.hasActiveReferences").value(true)).andReturn().getResponse());
-   assertEquals("/problems/article-in-use",assertThrows(ContractProblemException.class,()->articles.unpublish(live.id(),etag(live))).getType());
-   assertThrows(ContractProblemException.class,()->articles.unpublish(live.id(),etag(live),"SAFETY",null));
+   assertEquals("/problems/article-in-use",assertThrows(ContractProblemException.class,()->articleAdmin.unpublish(live.id(),etag(live))).getType());
+   assertThrows(ContractProblemException.class,()->articleAdmin.unpublish(live.id(),etag(live),"SAFETY",null));
    mvc.perform(post("/v1/admin/articles/"+live.id()+":unpublish").header("If-Match",etag(live)).contentType("application/json").content("{\"mode\":\"SAFETY\"}")).andExpect(status().isBadRequest());
    mvc.perform(post("/v1/admin/articles/"+live.id()+":unpublish").header("If-Match",etag(live)).contentType("application/json").content("null")).andExpect(status().isBadRequest());
    var response=mvc.perform(post("/v1/admin/articles/"+live.id()+":unpublish").header("If-Match",etag(live)).contentType("application/json").content("{\"mode\":\"SAFETY\",\"reason\":\"发现风险内容，立即停展\"}")).andExpect(status().isOk()).andReturn().getResponse();
-   record(wireEvidence,"ArticleAdminDetail",response);var hidden=articles.getAdmin(live.id());assertEquals("UNPUBLISHED",hidden.publishStatus());
+   record(wireEvidence,"ArticleAdminDetail",response);var hidden=articleAdmin.getAdmin(live.id());assertEquals("UNPUBLISHED",hidden.publishStatus());
    assertEquals("PUBLISHED",jdbc.queryForObject("SELECT status FROM learning_task WHERE id=?",String.class,task));
    assertEquals("发现风险内容，立即停展",jdbc.queryForObject("SELECT reason FROM article_safety_unpublish WHERE article_id=?",String.class,live.id()));
    jdbc.update("UPDATE learning_task SET status='CLOSED',closed_at=NOW(6) WHERE id=?",task);
-   assertEquals("/problems/article-in-use",assertThrows(ContractProblemException.class,()->articles.delete(hidden.id(),etag(hidden))).getType());
+   assertEquals("/problems/article-in-use",assertThrows(ContractProblemException.class,()->articleAdmin.delete(hidden.id(),etag(hidden))).getType());
   } finally {jdbc.update("DELETE FROM learning_task WHERE id=?",task);}
  }
  @Test void failedSafetyAuditRollsBackUnpublishAndDoesNotRequireTaskInspection() {
   var live=published();long task=syntheticReference(live.id(),"PUBLISHED");
   try {
    jdbc.execute("CREATE TRIGGER learning_safety_audit_failure BEFORE INSERT ON article_safety_unpublish FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic audit unavailable'");
-   assertThrows(RuntimeException.class,()->articles.unpublish(live.id(),etag(live),"SAFETY","风险停展"));
+   assertThrows(RuntimeException.class,()->articleAdmin.unpublish(live.id(),etag(live),"SAFETY","风险停展"));
    assertEquals("PUBLISHED",jdbc.queryForObject("SELECT publish_status FROM article WHERE id=?",String.class,live.id()));
    assertEquals(live.revision(),jdbc.queryForObject("SELECT revision FROM article WHERE id=?",Long.class,live.id()));
   } finally {jdbc.execute("DROP TRIGGER IF EXISTS learning_safety_audit_failure");jdbc.update("DELETE FROM learning_task WHERE id=?",task);}
@@ -87,7 +87,7 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   var holder=pool.submit(()->tx.execute(status->{jdbc.queryForObject("SELECT id FROM learning_task WHERE id=? FOR UPDATE",Long.class,task);locked.countDown();try {assertTrue(release.await(10,TimeUnit.SECONDS));}catch(InterruptedException e){Thread.currentThread().interrupt();throw new IllegalStateException(e);}return null;}));
   try {
    assertTrue(locked.await(10,TimeUnit.SECONDS));
-   var safety=pool.submit(()->{initializeIdentity();try{return articles.unpublish(live.id(),etag(live),"SAFETY","风险内容立即停展");}finally{SaManager.getSaTokenContext().clearContext();}});
+   var safety=pool.submit(()->{initializeIdentity();try{return articleAdmin.unpublish(live.id(),etag(live),"SAFETY","风险内容立即停展");}finally{SaManager.getSaTokenContext().clearContext();}});
    assertEquals("UNPUBLISHED",safety.get(5,TimeUnit.SECONDS).publishStatus());
    release.countDown();holder.get(10,TimeUnit.SECONDS);assertEquals("PUBLISHED",jdbc.queryForObject("SELECT status FROM learning_task WHERE id=?",String.class,task));
   } finally {release.countDown();holder.get(10,TimeUnit.SECONDS);pool.shutdownNow();jdbc.update("DELETE FROM learning_task WHERE id=?",task);}
@@ -103,7 +103,7 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
     context.getBean(ArticleReferenceReadService.class).requirePublicReference(live.id());
     jdbc.update("UPDATE learning_task SET status='PUBLISHED',published_at=NOW(6) WHERE id=?",task);
    });return true;}catch(ContractProblemException | org.springframework.dao.PessimisticLockingFailureException expected){return false;}});
-   var unpublish=pool.submit(()->{initializeIdentity();start.await();try {articles.unpublish(live.id(),etag(live));return true;}
+   var unpublish=pool.submit(()->{initializeIdentity();start.await();try {articleAdmin.unpublish(live.id(),etag(live));return true;}
     catch(ContractProblemException | org.springframework.dao.PessimisticLockingFailureException expected){return false;}finally{SaManager.getSaTokenContext().clearContext();}});
    start.countDown();boolean p=publication.get(15,TimeUnit.SECONDS),u=unpublish.get(15,TimeUnit.SECONDS);
    assertTrue(p || u);assertFalse(p && u);
@@ -129,18 +129,18 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
  }
  @AfterEach void clearIdentity() {SaManager.getSaTokenContext().clearContext();}
  @Test void scenesSearchAndEffectiveMappingBindPaginationWithoutFallback() {
-  var root=articles.categories(true).stream()
+  var root=taxonomy.categories(true).stream()
       .filter(category -> category.sceneCodes().equals(List.of("PARTY_NEWS"))).findFirst().orElseThrow();
-  var child=articles.createCategory(new ArticleCategorySaveBO("Child",0,true,root.id()));
-  var outside=articles.createCategory(new ArticleCategorySaveBO("Outside",0,true));
-  for(long c:new long[]{root.id(),child.id(),outside.id()}) {var d=articles.create(command(c,null,"needle",null));articles.publish(d.id(),etag(d));}
+  var child=taxonomy.createCategory(new ArticleCategorySaveBO("Child",0,true,root.id()));
+  var outside=taxonomy.createCategory(new ArticleCategorySaveBO("Outside",0,true));
+  for(long c:new long[]{root.id(),child.id(),outside.id()}) {var d=articleAdmin.create(command(c,null,"needle",null));articleAdmin.publish(d.id(),etag(d));}
   for(String scene:ArticleContentFields.SCENES) {
    assertEquals("PARTY_NEWS".equals(scene) ? 2 : 0,
        articles.listPublic(null,null,null,20,"-publishedAt","needle",scene).items().size());
   }
-  assertThrows(ContractProblemException.class,()->articles.createCategory(
+  assertThrows(ContractProblemException.class,()->taxonomy.createCategory(
       new ArticleCategorySaveBO("Duplicate scene",0,true,null,List.of("PARTY_NEWS"))));
-  assertThrows(ContractProblemException.class,()->articles.replaceCategory(root.id(),
+  assertThrows(ContractProblemException.class,()->taxonomy.replaceCategory(root.id(),
       new ArticleCategorySaveBO(root.name(),root.displayOrder(),true,null,List.of()),
       StrongEtag.of("article-category",root.id(),root.revision())));
   assertEquals(1,articles.listPublic(child.id(),false,null,20,"-publishedAt","needle","PARTY_NEWS").items().size());
@@ -148,22 +148,22 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   assertTrue(articles.listPublic(null,null,null,20,"-publishedAt","absent","PARTY_NEWS").items().isEmpty());
   var page=articles.listPublic(null,null,null,1,"-publishedAt","needle","PARTY_NEWS");
   assertEquals("/problems/invalid-cursor",assertThrows(ContractProblemException.class,()->articles.listPublic(null,null,page.nextCursor(),1,"-publishedAt","other","PARTY_NEWS")).getType());
-  articles.replaceCategory(root.id(),new ArticleCategorySaveBO(root.name(),root.displayOrder(),false),StrongEtag.of("article-category",root.id(),root.revision()));
+  taxonomy.replaceCategory(root.id(),new ArticleCategorySaveBO(root.name(),root.displayOrder(),false),StrongEtag.of("article-category",root.id(),root.revision()));
   assertTrue(articles.listPublic(null,null,null,20,"-publishedAt",null,"PARTY_NEWS").items().isEmpty());
   assertThrows(ContractProblemException.class,()->articles.listPublic(null,null,page.nextCursor(),1,"-publishedAt","needle","PARTY_NEWS"));
   assertEquals(3,articles.listPublic(null,null,20,"-publishedAt").items().size());
-  assertThrows(ContractProblemException.class,()->articles.replaceCategory(child.id(),new ArticleCategorySaveBO("Child",0,true,null,List.of("E_SAFETY")),StrongEtag.of("article-category",child.id(),child.revision())));
+  assertThrows(ContractProblemException.class,()->taxonomy.replaceCategory(child.id(),new ArticleCategorySaveBO("Child",0,true,null,List.of("E_SAFETY")),StrongEtag.of("article-category",child.id(),child.revision())));
  }
  @Test void independentFilesAndSourceSurviveOldReplacementAndClearAtomically() throws Exception {
   long c=category(true);long file=document("a.pdf");var base=command(c,null,"body",null);var json=context.getBean(ObjectMapper.class);
   var source=json.createObjectNode().put("name","Source").put("url","https://example.org/source");
-  var saved=articles.create(new ArticleSaveBO(base.title(),base.summary(),c,1L,null,base.body(),true,null,List.of(file),source,true));
-  assertEquals(List.of(file),articles.getAdmin(saved.id()).attachmentIds());assertEquals(source,articles.getAdmin(saved.id()).source());
-  var retained=articles.replace(saved.id(),base,etag(saved));assertEquals(List.of(file),retained.attachmentIds());assertEquals(source,retained.source());
-  var live=articles.publish(saved.id(),etag(retained));
+  var saved=articleAdmin.create(new ArticleSaveBO(base.title(),base.summary(),c,1L,null,base.body(),true,null,List.of(file),source,true));
+  assertEquals(List.of(file),articleAdmin.getAdmin(saved.id()).attachmentIds());assertEquals(source,articleAdmin.getAdmin(saved.id()).source());
+  var retained=articleAdmin.replace(saved.id(),base,etag(saved));assertEquals(List.of(file),retained.attachmentIds());assertEquals(source,retained.source());
+  var live=articleAdmin.publish(saved.id(),etag(retained));
   mvc.perform(get("/v1/articles/"+live.id())).andExpect(status().isOk()).andExpect(jsonPath("$.attachments[0].kind").value("PDF")).andExpect(jsonPath("$.media.length()").value(0)).andExpect(jsonPath("$.source.name").value("Source"));
   verify(safety).text(eq(9L),contains("a.pdf"));
-  var cleared=articles.replace(live.id(),new ArticleSaveBO(base.title(),base.summary(),c,1L,null,base.body(),true,null,List.of(),null,true),etag(live));
+  var cleared=articleAdmin.replace(live.id(),new ArticleSaveBO(base.title(),base.summary(),c,1L,null,base.body(),true,null,List.of(),null,true),etag(live));
   assertTrue(cleared.attachmentIds().isEmpty());assertNull(cleared.source());assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM event_attachment_link WHERE target_type=8 AND target_id=?",Integer.class,live.id()));
   assertEquals("FORMAL",jdbc.queryForObject("SELECT retention FROM media_attachment WHERE id=?",String.class,file));
  }
@@ -176,36 +176,36 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   var live=published();var favorites=context.getBean(ArticleFavorites.class);
   favorites.set(live.id());var at=jdbc.queryForObject("SELECT favorited_at FROM article_favorite WHERE user_id=42 AND article_id=?",java.time.LocalDateTime.class,live.id());favorites.set(live.id());
   assertEquals(at,jdbc.queryForObject("SELECT favorited_at FROM article_favorite WHERE user_id=42 AND article_id=?",java.time.LocalDateTime.class,live.id()));
-  var hidden=articles.unpublish(live.id(),etag(live));assertTrue(favorites.get(live.id()).favorited());assertNull(favorites.list(null,20).items().get(0).article());
+  var hidden=articleAdmin.unpublish(live.id(),etag(live));assertTrue(favorites.get(live.id()).favorited());assertNull(favorites.list(null,20).items().get(0).article());
   StpUtil.switchTo(43L);assertTrue(favorites.list(null,20).items().isEmpty());assertThrows(ContractProblemException.class,()->favorites.get(live.id()));
   StpUtil.switchTo(42L);assertThrows(ContractProblemException.class,()->favorites.set(live.id()));
   var local=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new ArticleFavoriteController(favorites,new ArticleConverter())).setMessageConverters(new org.springframework.http.converter.json.MappingJackson2HttpMessageConverter(new ObjectMapper())).build();
   local.perform(get("/v1/users/me/article-favorites")).andExpect(status().isOk()).andExpect(jsonPath("$.items[0].availability").value("UNAVAILABLE")).andExpect(jsonPath("$.items[0].article").doesNotExist());
-  articles.delete(hidden.id(),etag(hidden));favorites.remove(live.id());favorites.remove(live.id());assertTrue(favorites.list(null,20).items().isEmpty());
+  articleAdmin.delete(hidden.id(),etag(hidden));favorites.remove(live.id());favorites.remove(live.id());assertTrue(favorites.list(null,20).items().isEmpty());
  }
  @Test void deleteRestoreRetainsStateReferencesAndVersion() throws Exception {
-  var live=published();assertThrows(ContractProblemException.class,()->articles.delete(live.id(),etag(live)));
-  var hidden=articles.unpublish(live.id(),etag(live));long file=document("retained.pdf");
+  var live=published();assertThrows(ContractProblemException.class,()->articleAdmin.delete(live.id(),etag(live)));
+  var hidden=articleAdmin.unpublish(live.id(),etag(live));long file=document("retained.pdf");
   var base=command(hidden.categoryId(),null,"retained",null);
-  var saved=articles.replace(hidden.id(),new ArticleSaveBO(base.title(),base.summary(),base.categoryId(),1L,null,base.body(),true,null,List.of(file),null,true),etag(hidden));
-  articles.delete(saved.id(),etag(saved));var deleted=articles.getAdmin(saved.id());assertNotNull(deleted.deletedAt());assertEquals("UNPUBLISHED",deleted.publishStatus());assertEquals(List.of(file),deleted.attachmentIds());
-  articles.delete(saved.id(),etag(deleted));assertEquals(deleted.revision(),articles.getAdmin(saved.id()).revision());
-  assertThrows(ContractProblemException.class,()->articles.replace(saved.id(),base,etag(deleted)));
+  var saved=articleAdmin.replace(hidden.id(),new ArticleSaveBO(base.title(),base.summary(),base.categoryId(),1L,null,base.body(),true,null,List.of(file),null,true),etag(hidden));
+  articleAdmin.delete(saved.id(),etag(saved));var deleted=articleAdmin.getAdmin(saved.id());assertNotNull(deleted.deletedAt());assertEquals("UNPUBLISHED",deleted.publishStatus());assertEquals(List.of(file),deleted.attachmentIds());
+  articleAdmin.delete(saved.id(),etag(deleted));assertEquals(deleted.revision(),articleAdmin.getAdmin(saved.id()).revision());
+  assertThrows(ContractProblemException.class,()->articleAdmin.replace(saved.id(),base,etag(deleted)));
   mvc.perform(get("/v1/admin/articles").param("deleted","true")).andExpect(status().isOk()).andExpect(jsonPath("$.items[0].deletedBy.operatorId").value("9"));
-  var restored=articles.restore(saved.id(),etag(deleted));assertNull(restored.deletedAt());assertEquals("UNPUBLISHED",restored.publishStatus());assertFalse(articles.isPubliclyVisible(saved.id()));assertEquals(live.publishedAt(),restored.publishedAt());
-  assertThrows(ContractProblemException.class,()->articles.restore(saved.id(),etag(restored)));
+  var restored=articleAdmin.restore(saved.id(),etag(deleted));assertNull(restored.deletedAt());assertEquals("UNPUBLISHED",restored.publishStatus());assertFalse(articles.isPubliclyVisible(saved.id()));assertEquals(live.publishedAt(),restored.publishedAt());
+  assertThrows(ContractProblemException.class,()->articleAdmin.restore(saved.id(),etag(restored)));
  }
  @Test void allRetainedTaskStatesBlockDeletionAndUsageLeaksNoTaskData() {
-  var live=published();var hidden=articles.unpublish(live.id(),etag(live));
+  var live=published();var hidden=articleAdmin.unpublish(live.id(),etag(live));
   try {
    for(String state:List.of("DRAFT","PUBLISHED","CLOSED","CANCELLED")) {
     jdbc.update("INSERT INTO learning_task(title,description,article_id,requirements,review_required,first_deadline,status,created_by,created_at,updated_at,published_at,closed_at,cancelled_at,cancelled_by,cancellation_reason) VALUES('private task','',?,'{}',0,NOW(6)+INTERVAL 1 DAY,?,9,NOW(6),NOW(6),IF(?='DRAFT',NULL,NOW(6)),IF(?='CLOSED',NOW(6),NULL),IF(?='CANCELLED',NOW(6),NULL),IF(?='CANCELLED',9,NULL),IF(?='CANCELLED','reason',NULL))",hidden.id(),state,state,state,state,state,state);
-    assertTrue(articles.learningTaskUsage(hidden.id()).hasReferences());assertFalse(articles.learningTaskUsage(hidden.id()).canDelete());
-    assertEquals("/problems/article-in-use",assertThrows(ContractProblemException.class,()->articles.delete(hidden.id(),etag(hidden))).getType());
+    assertTrue(articleAdmin.learningTaskUsage(hidden.id()).hasReferences());assertFalse(articleAdmin.learningTaskUsage(hidden.id()).canDelete());
+    assertEquals("/problems/article-in-use",assertThrows(ContractProblemException.class,()->articleAdmin.delete(hidden.id(),etag(hidden))).getType());
     jdbc.update("DELETE FROM learning_task WHERE article_id=?",hidden.id());
    }
   } finally {jdbc.update("DELETE FROM learning_task WHERE article_id=?",hidden.id());}
-  articles.delete(hidden.id(),etag(hidden));
+  articleAdmin.delete(hidden.id(),etag(hidden));
  }
  @Test void referenceAdmissionAndWithdrawalUseTheSameTransactionGuard() throws Exception {
   var live=published();var references=context.getBean(ArticleReferenceReadService.class);
@@ -213,7 +213,7 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   var held=new CountDownLatch(1);var release=new CountDownLatch(1);var pool=Executors.newFixedThreadPool(2);
   try {
    var first=pool.submit(()->tx.execute(s->{references.requirePublicReference(live.id());held.countDown();try {assertTrue(release.await(5,TimeUnit.SECONDS));}catch(InterruptedException e) {throw new RuntimeException(e);}return null;}));
-   assertTrue(held.await(5,TimeUnit.SECONDS));var second=pool.submit(()->articles.unpublish(live.id(),etag(live)));
+   assertTrue(held.await(5,TimeUnit.SECONDS));var second=pool.submit(()->articleAdmin.unpublish(live.id(),etag(live)));
    Thread.sleep(100);assertFalse(second.isDone());release.countDown();first.get(5,TimeUnit.SECONDS);var hidden=second.get(5,TimeUnit.SECONDS);
    assertThrows(ContractProblemException.class,()->tx.execute(s->{references.requirePublicReference(hidden.id());return null;}));
    assertTrue(references.publiclyVisibleIds(Set.of(hidden.id())).isEmpty());
@@ -240,9 +240,9 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   doAnswer(i->{references.requirePublicReference(i.getArgument(1));if(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()) {held.countDown();assertTrue(release.await(10,TimeUnit.SECONDS));}return null;}).when(providers).article(anyLong(),anyLong());
   try {
    var creation=pool.submit(()->service.create(save,key));assertTrue(held.await(10,TimeUnit.SECONDS));
-   var withdrawal=pool.submit(()->articles.unpublish(live.id(),etag(live)));Thread.sleep(100);assertFalse(withdrawal.isDone());
+   var withdrawal=pool.submit(()->articleAdmin.unpublish(live.id(),etag(live)));Thread.sleep(100);assertFalse(withdrawal.isDone());
    release.countDown();var task=creation.get(10,TimeUnit.SECONDS);var hidden=withdrawal.get(10,TimeUnit.SECONDS);
-   assertEquals(live.id(),task.articleId());assertEquals("/problems/article-in-use",assertThrows(ContractProblemException.class,()->articles.delete(hidden.id(),etag(hidden))).getType());
+   assertEquals(live.id(),task.articleId());assertEquals("/problems/article-in-use",assertThrows(ContractProblemException.class,()->articleAdmin.delete(hidden.id(),etag(hidden))).getType());
   } finally {release.countDown();pool.shutdownNow();pool.awaitTermination(10,TimeUnit.SECONDS);jdbc.update("DELETE FROM learning_task_request WHERE request_key=?",key);jdbc.update("DELETE FROM learning_task WHERE article_id=?",live.id());}
  }
  @Test void canonicalWirePreservesNewFieldsAndReturnsMinimalFavoritesAndLifecycle() throws Exception {
@@ -272,11 +272,11 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   try {
    var created=service.create(save,requestKey);task=created.taskId();assertEquals(live.id(),created.articleId());
    assertEquals(live.id(),jdbc.queryForObject("SELECT article_id FROM learning_task WHERE id=?",Long.class,task));
-   var hidden=articles.unpublish(live.id(),etag(live));var current=context.getBean(LearningTaskQueries.class).get(task);
+   var hidden=articleAdmin.unpublish(live.id(),etag(live));var current=context.getBean(LearningTaskQueries.class).get(task);
    assertEquals("UNAVAILABLE",current.articleAvailability());
    var edited=service.edit(task,new EditTaskCommand("Corrected",null,false,null,null,null,null,null),LearningTaskEtags.task(current));
    assertEquals("Corrected",edited.title());assertEquals(live.id(),edited.articleId());
-   assertEquals("/problems/article-in-use",assertThrows(ContractProblemException.class,()->articles.delete(hidden.id(),etag(hidden))).getType());
+   assertEquals("/problems/article-in-use",assertThrows(ContractProblemException.class,()->articleAdmin.delete(hidden.id(),etag(hidden))).getType());
    assertThrows(ContractProblemException.class,()->service.create(save,UUID.randomUUID().toString()));
   } finally {if(task!=null) {jdbc.update("DELETE FROM learning_task_request WHERE operation='createLearningTask' AND target_id=0 AND request_key=?",requestKey);jdbc.update("DELETE FROM learning_task WHERE id=?",task);}}
  }
@@ -289,12 +289,12 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   var base=command(category(true),null,"Body",null);
   var command=new ArticleSaveBO(base.title(),base.summary(),base.categoryId(),1L,null,base.body(),true,null,List.of(file.getId()),null,false);
   jdbc.execute("CREATE TRIGGER article_test_fail_link BEFORE INSERT ON event_attachment_link FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic link failure'");
-  try {assertThrows(RuntimeException.class,()->articles.create(command));} finally {jdbc.execute("DROP TRIGGER article_test_fail_link");}
+  try {assertThrows(RuntimeException.class,()->articleAdmin.create(command));} finally {jdbc.execute("DROP TRIGGER article_test_fail_link");}
   assertEquals("CANDIDATE",context.getBean(MediaQueries.class).getAttachment(file.getId()).getRetention());
   assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM article",Integer.class));
-  var saved=articles.create(command);assertEquals("FORMAL",context.getBean(MediaQueries.class).getAttachment(file.getId()).getRetention());assertEquals(List.of(file.getId()),articles.getAdmin(saved.id()).attachmentIds());
+  var saved=articleAdmin.create(command);assertEquals("FORMAL",context.getBean(MediaQueries.class).getAttachment(file.getId()).getRetention());assertEquals(List.of(file.getId()),articleAdmin.getAdmin(saved.id()).attachmentIds());
   jdbc.update("UPDATE media_attachment SET verified=0 WHERE id=?", file.getId());
-  assertThrows(ContractProblemException.class,()->articles.publish(saved.id(),etag(saved)));assertEquals(saved.revision(),articles.getAdmin(saved.id()).revision());assertEquals("DRAFT",articles.getAdmin(saved.id()).publishStatus());
+  assertThrows(ContractProblemException.class,()->articleAdmin.publish(saved.id(),etag(saved)));assertEquals(saved.revision(),articleAdmin.getAdmin(saved.id()).revision());assertEquals("DRAFT",articleAdmin.getAdmin(saved.id()).publishStatus());
  }
  @Test
  @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="article.document.regression.dir", matches=".+")
@@ -334,7 +334,7 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
       assertTrue(java.nio.file.Files.isRegularFile(fixture));
       String name = fixture.getFileName().toString();
       String key = media.upload(List.of(new ArticleUploadFileBO(name, "PDF", "application/pdf",
-              java.nio.file.Files.size(fixture))), 9).getObjectKeys().get(0);
+              java.nio.file.Files.size(fixture))), 9).objectKeys().get(0);
       String url = "https://cdn.example/" + key;
       snapshots.put(key, fixture);
       when(cos.resolveManagedObjectKey(url)).thenReturn(key);
@@ -359,13 +359,13 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
           Long.class, truncatedKey));
 
   var base = command(category(true), null, "Body", null);
-  var draft = articles.create(new ArticleSaveBO(base.title(), base.summary(), base.categoryId(), 1L, null, base.body(),
+  var draft = articleAdmin.create(new ArticleSaveBO(base.title(), base.summary(), base.categoryId(), 1L, null, base.body(),
           true, null, attachmentIds, null, false));
-  assertEquals(attachmentIds, articles.getAdmin(draft.id()).attachmentIds());
+  assertEquals(attachmentIds, articleAdmin.getAdmin(draft.id()).attachmentIds());
   clearInvocations(safety);
-  var published = articles.publish(draft.id(), etag(draft));
+  var published = articleAdmin.publish(draft.id(), etag(draft));
   assertEquals("PUBLISHED", published.publishStatus());
-  assertEquals(attachmentIds, articles.getAdmin(draft.id()).attachmentIds());
+  assertEquals(attachmentIds, articleAdmin.getAdmin(draft.id()).attachmentIds());
 
   verify(cos, times(fixtures.size() + 1)).downloadObject(anyString(), any(java.nio.file.Path.class), anyLong());
   var reviewed = org.mockito.ArgumentCaptor.forClass(String.class);

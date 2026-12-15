@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.eventcontent.service;
 
 import cn.jualn.miniapp.config.JacksonConfig;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
-import cn.jualn.miniapp.module.publicevent.dto.admin.AdminPublicEventSaveRequest;
+import cn.jualn.miniapp.module.publicevent.web.management.AdminPublicEventSaveRequest;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;

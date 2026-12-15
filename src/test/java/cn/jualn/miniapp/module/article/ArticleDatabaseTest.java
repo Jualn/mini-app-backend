@@ -10,9 +10,8 @@ import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.article.bo.*;
 import cn.jualn.miniapp.module.article.service.*;
-import cn.jualn.miniapp.module.article.service.impl.ArticleServiceImpl;
-import cn.jualn.miniapp.module.article.controller.*;
-import cn.jualn.miniapp.module.article.controller.admin.*;
+import cn.jualn.miniapp.module.article.web.*;
+import cn.jualn.miniapp.module.article.web.management.*;
 import cn.jualn.miniapp.module.article.converter.ArticleConverter;
 import cn.jualn.miniapp.module.article.mapper.*;
 import cn.jualn.miniapp.module.comment.bo.*;
@@ -62,7 +61,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Real MySQL + Mapper + Spring transactions + MVC. Auth, safety providers, COS, notifications and Redis are doubles. */
 @EnabledIfSystemProperty(named="event.test.jdbcUrl",matches="jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/article_contract_test")
 class ArticleDatabaseTest {
- AnnotationConfigApplicationContext context; ArticleService articles; CanonicalCommentService comments; InteractionLikes interactionLikes; InteractionLikeQueries interactionLikeQueries; InteractionCounts interactionCounts; InteractionShares interactionShares; InteractionViews interactionViews;
+ AnnotationConfigApplicationContext context; ArticleService articles; ArticleManagement articleAdmin; ArticleTaxonomy taxonomy; CanonicalCommentService comments; InteractionLikes interactionLikes; InteractionLikeQueries interactionLikeQueries; InteractionCounts interactionCounts; InteractionShares interactionShares; InteractionViews interactionViews;
  JdbcTemplate jdbc; MockMvc mvc; ArticleSafetyChecks safety; NotifyService notifications;
  Class<?> configuration() {return Config.class;}
  static void initializeIdentity() {
@@ -73,7 +72,7 @@ class ArticleDatabaseTest {
  }
  @BeforeEach void setup() {
   initializeIdentity();
-  context=new AnnotationConfigApplicationContext(configuration()); articles=context.getBean(ArticleService.class); comments=context.getBean(CanonicalCommentService.class);
+  context=new AnnotationConfigApplicationContext(configuration()); articles=context.getBean(ArticleService.class); articleAdmin=context.getBean(ArticleManagement.class); taxonomy=context.getBean(ArticleTaxonomy.class); comments=context.getBean(CanonicalCommentService.class);
   interactionLikes=context.getBean(InteractionLikes.class); interactionLikeQueries=context.getBean(InteractionLikeQueries.class); interactionCounts=context.getBean(InteractionCounts.class); interactionShares=context.getBean(InteractionShares.class); interactionViews=context.getBean(InteractionViews.class); safety=context.getBean(ArticleSafetyChecks.class); notifications=context.getBean(NotifyService.class);
   jdbc=new JdbcTemplate(context.getBean(DataSource.class));
   jdbc.execute("DROP TRIGGER IF EXISTS article_test_fail_link");
@@ -92,8 +91,8 @@ class ArticleDatabaseTest {
   UserContext.setUserId(42L);
   var json=new ObjectMapper().addMixIn(org.springframework.http.ProblemDetail.class,org.springframework.http.converter.json.ProblemDetailJacksonMixin.class);
   var converter=new ArticleConverter();
-  mvc=MockMvcBuilders.standaloneSetup(new ArticleController(articles,converter),new AdminArticleController(articles,converter),
-   new AdminArticleTaxonomyController(articles,converter),new AdminArticleMediaController(context.getBean(ArticleAuthorization.class),context.getBean(MediaService.class)),
+  mvc=MockMvcBuilders.standaloneSetup(new ArticleController(articles,taxonomy,converter),new AdminArticleController(articleAdmin,converter),
+   new AdminArticleTaxonomyController(taxonomy,converter),new AdminArticleMediaController(context.getBean(ArticleAuthorization.class),context.getBean(MediaService.class)),
    new CanonicalInteractionController(interactionCounts, interactionLikeQueries, interactionLikes, interactionShares, interactionViews, articles, converter, comments, context.getBean(CommentTargetAccess.class)))
    .setControllerAdvice(new GlobalExceptionHandler()).setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();
  }
@@ -103,62 +102,62 @@ class ArticleDatabaseTest {
   var nodes=body.putArray("nodes"); if(!text.isEmpty()) nodes.addObject().put("type","PARAGRAPH").putArray("runs").addObject().put("text",text);
   return new ArticleSaveBO("党建资讯","摘要",category,1L,cover,body,enabled);
  }
- long category(boolean enabled) { return articles.createCategory(new ArticleCategorySaveBO("学习",0,enabled)).id(); }
+ long category(boolean enabled) { return taxonomy.createCategory(new ArticleCategorySaveBO("学习",0,enabled)).id(); }
  String etag(ArticleBO a) { return StrongEtag.of("article",a.id(),a.revision()); }
- ArticleBO published() { var draft=articles.create(command(category(true),null,"正文",null)); return articles.publish(draft.id(),etag(draft)); }
+ ArticleBO published() { var draft=articleAdmin.create(command(category(true),null,"正文",null)); return articleAdmin.publish(draft.id(),etag(draft)); }
 
  @Test void twoLevelsAreImmutableAndOldRequestsKeepTheirMeaning() throws Exception {
-  var root=articles.createCategory(new ArticleCategorySaveBO("Root",7,true));
-  var child=articles.createCategory(new ArticleCategorySaveBO("Child",2,true,root.id()));
+  var root=taxonomy.createCategory(new ArticleCategorySaveBO("Root",7,true));
+  var child=taxonomy.createCategory(new ArticleCategorySaveBO("Child",2,true,root.id()));
   assertNull(root.parentId()); assertEquals(root.id(),child.parentId());
   mvc.perform(get("/v1/admin/article-categories/"+child.id())).andExpect(status().isOk()).andExpect(jsonPath("$.parentId").value(root.id().toString()));
   mvc.perform(get("/v1/admin/article-categories/"+root.id())).andExpect(status().isOk()).andExpect(jsonPath("$.parentId").doesNotExist());
   for(long parent:new long[]{child.id(),999999L}) {
-   var error=assertThrows(ContractProblemException.class,()->articles.createCategory(new ArticleCategorySaveBO("Invalid",0,true,parent)));
+   var error=assertThrows(ContractProblemException.class,()->taxonomy.createCategory(new ArticleCategorySaveBO("Invalid",0,true,parent)));
    assertEquals(400,error.getStatus().value()); assertEquals("#/parentId",error.getErrors().get(0).pointer());
   }
   for(long parent:new long[]{child.id(),root.id()}) {
-   assertEquals(400,assertThrows(ContractProblemException.class,()->articles.replaceCategory(root.id(),new ArticleCategorySaveBO("Changed",0,true,parent),StrongEtag.of("article-category",root.id(),root.revision()))).getStatus().value());
+   assertEquals(400,assertThrows(ContractProblemException.class,()->taxonomy.replaceCategory(root.id(),new ArticleCategorySaveBO("Changed",0,true,parent),StrongEtag.of("article-category",root.id(),root.revision()))).getStatus().value());
   }
-  assertEquals("Root",articles.category(root.id()).name());
-  var changed=articles.replaceCategory(child.id(),new ArticleCategorySaveBO("Renamed",33,false),StrongEtag.of("article-category",child.id(),child.revision()));
+  assertEquals("Root",taxonomy.category(root.id()).name());
+  var changed=taxonomy.replaceCategory(child.id(),new ArticleCategorySaveBO("Renamed",33,false),StrongEtag.of("article-category",child.id(),child.revision()));
   assertEquals(root.id(),changed.parentId()); assertEquals(33,changed.displayOrder()); assertFalse(changed.enabled());
-  var same=articles.replaceCategory(child.id(),new ArticleCategorySaveBO("Renamed",1,true,root.id()),StrongEtag.of("article-category",child.id(),changed.revision()));
+  var same=taxonomy.replaceCategory(child.id(),new ArticleCategorySaveBO("Renamed",1,true,root.id()),StrongEtag.of("article-category",child.id(),changed.revision()));
   assertTrue(same.enabled());
   mvc.perform(put("/v1/admin/article-categories/"+child.id()).header("If-Match",StrongEtag.of("article-category",child.id(),same.revision()))
    .contentType("application/json").content("{\"name\":\"Changed\",\"displayOrder\":0,\"enabled\":true,\"parentId\":null}"))
    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].pointer").value("#/parentId"));
-  assertEquals("Renamed",articles.category(child.id()).name());
-  assertEquals("/problems/category-name-conflict",assertThrows(ContractProblemException.class,()->articles.createCategory(new ArticleCategorySaveBO(" Root ",0,true,root.id()))).getType());
+  assertEquals("Renamed",taxonomy.category(child.id()).name());
+  assertEquals("/problems/category-name-conflict",assertThrows(ContractProblemException.class,()->taxonomy.createCategory(new ArticleCategorySaveBO(" Root ",0,true,root.id()))).getType());
  }
  @Test void parentDisableHidesNavigationButPreservesHistoryAndDraftEditing() throws Exception {
-  var root=articles.createCategory(new ArticleCategorySaveBO("Root",0,true));
-  var child=articles.createCategory(new ArticleCategorySaveBO("Child",0,true,root.id()));
-  var draft=articles.create(command(child.id(),null,"Historical child",null)); var live=articles.publish(draft.id(),etag(draft));
-  var rootDraft=articles.create(command(root.id(),null,"Historical root",null)); var rootLive=articles.publish(rootDraft.id(),etag(rootDraft));
-  var disabled=articles.replaceCategory(root.id(),new ArticleCategorySaveBO("Root disabled",1,false),StrongEtag.of("article-category",root.id(),root.revision()));
-  assertTrue(articles.categories(false).stream().noneMatch(category -> category.sceneCodes().isEmpty())); assertEquals(2,articles.categories(true).stream().filter(c -> c.sceneCodes().isEmpty()).count()); assertTrue(articles.category(child.id()).enabled());
-  assertEquals(root.id(),articles.getPublic(live.id()).category().parentId()); assertEquals(live.revision(),articles.getAdmin(live.id()).revision());
+  var root=taxonomy.createCategory(new ArticleCategorySaveBO("Root",0,true));
+  var child=taxonomy.createCategory(new ArticleCategorySaveBO("Child",0,true,root.id()));
+  var draft=articleAdmin.create(command(child.id(),null,"Historical child",null)); var live=articleAdmin.publish(draft.id(),etag(draft));
+  var rootDraft=articleAdmin.create(command(root.id(),null,"Historical root",null)); var rootLive=articleAdmin.publish(rootDraft.id(),etag(rootDraft));
+  var disabled=taxonomy.replaceCategory(root.id(),new ArticleCategorySaveBO("Root disabled",1,false),StrongEtag.of("article-category",root.id(),root.revision()));
+  assertTrue(taxonomy.categories(false).stream().noneMatch(category -> category.sceneCodes().isEmpty())); assertEquals(2,taxonomy.categories(true).stream().filter(c -> c.sceneCodes().isEmpty()).count()); assertTrue(taxonomy.category(child.id()).enabled());
+  assertEquals(root.id(),articles.getPublic(live.id()).category().parentId()); assertEquals(live.revision(),articleAdmin.getAdmin(live.id()).revision());
   assertEquals(2,articles.listPublic(root.id(),true,null,20,"-publishedAt").items().size());
-  assertEquals(409,assertThrows(ContractProblemException.class,()->articles.replace(live.id(),command(child.id(),null,"Changed",null),etag(live))).getStatus().value());
-  var hidden=articles.unpublish(live.id(),etag(live)); var edited=articles.replace(hidden.id(),command(child.id(),null,"Draft allowed",null),etag(hidden));
-  assertEquals(409,assertThrows(ContractProblemException.class,()->articles.publish(edited.id(),etag(edited))).getStatus().value());
+  assertEquals(409,assertThrows(ContractProblemException.class,()->articleAdmin.replace(live.id(),command(child.id(),null,"Changed",null),etag(live))).getStatus().value());
+  var hidden=articleAdmin.unpublish(live.id(),etag(live)); var edited=articleAdmin.replace(hidden.id(),command(child.id(),null,"Draft allowed",null),etag(hidden));
+  assertEquals(409,assertThrows(ContractProblemException.class,()->articleAdmin.publish(edited.id(),etag(edited))).getStatus().value());
   assertEquals("Historical root",articles.getPublic(rootLive.id()).plainText());
   // Disabled parents are legal directory parents, but never publication eligibility.
-  assertNotNull(articles.createCategory(new ArticleCategorySaveBO("New disabled-parent child",0,true,root.id())).id());
-  articles.replaceCategory(child.id(),new ArticleCategorySaveBO("Child",0,false),StrongEtag.of("article-category",child.id(),child.revision()));
-  articles.replaceCategory(root.id(),new ArticleCategorySaveBO("Root restored",0,true),StrongEtag.of("article-category",root.id(),disabled.revision()));
-  assertFalse(articles.categories(false).stream().anyMatch(c->c.id().equals(child.id())));
-  assertEquals("Draft allowed",articles.getAdmin(edited.id()).plainText());
+  assertNotNull(taxonomy.createCategory(new ArticleCategorySaveBO("New disabled-parent child",0,true,root.id())).id());
+  taxonomy.replaceCategory(child.id(),new ArticleCategorySaveBO("Child",0,false),StrongEtag.of("article-category",child.id(),child.revision()));
+  taxonomy.replaceCategory(root.id(),new ArticleCategorySaveBO("Root restored",0,true),StrongEtag.of("article-category",root.id(),disabled.revision()));
+  assertFalse(taxonomy.categories(false).stream().anyMatch(c->c.id().equals(child.id())));
+  assertEquals("Draft allowed",articleAdmin.getAdmin(edited.id()).plainText());
  }
  @Test void explicitChildrenFilterBindsCursorAndCountsBeforePagination() throws Exception {
-  var root=articles.createCategory(new ArticleCategorySaveBO("Root",0,true));
-  var child=articles.createCategory(new ArticleCategorySaveBO("Child",0,true,root.id()));
-  var other=articles.createCategory(new ArticleCategorySaveBO("Other",0,true));
+  var root=taxonomy.createCategory(new ArticleCategorySaveBO("Root",0,true));
+  var child=taxonomy.createCategory(new ArticleCategorySaveBO("Child",0,true,root.id()));
+  var other=taxonomy.createCategory(new ArticleCategorySaveBO("Other",0,true));
   for(long category:new long[]{root.id(),root.id(),child.id(),child.id(),other.id()}) {
-   var draft=articles.create(command(category,null,"Visible",null)); articles.publish(draft.id(),etag(draft));
+   var draft=articleAdmin.create(command(category,null,"Visible",null)); articleAdmin.publish(draft.id(),etag(draft));
   }
-  articles.create(command(child.id(),null,"Hidden draft",null));
+  articleAdmin.create(command(child.id(),null,"Hidden draft",null));
   assertEquals(2,articles.listPublic(root.id(),null,20,"-publishedAt").items().size());
   assertEquals(4,articles.listPublic(root.id(),true,null,20,"-publishedAt").items().size());
   assertEquals(2,articles.listPublic(child.id(),true,null,20,"-publishedAt").items().size());
@@ -167,7 +166,7 @@ class ArticleDatabaseTest {
   assertNull(second.nextCursor()); var ids=new HashSet<Long>(); first.items().forEach(a->ids.add(a.id())); second.items().forEach(a->ids.add(a.id())); assertEquals(4,ids.size());
   assertEquals("/problems/invalid-cursor",assertThrows(ContractProblemException.class,()->articles.listPublic(root.id(),false,first.nextCursor(),2,"-publishedAt")).getType());
   var exact=articles.listPublic(root.id(),null,1,"-publishedAt"); assertEquals(1,articles.listPublic(root.id(),false,exact.nextCursor(),1,"-publishedAt").items().size());
-  var admin=articles.listAdmin(2,2,null,root.id(),true,null,null,"-updatedAt"); assertEquals(5,admin.totalItems()); assertEquals(2,admin.items().size());
+  var admin=articleAdmin.listAdmin(2,2,null,root.id(),true,null,null,"-updatedAt"); assertEquals(5,admin.totalItems()); assertEquals(2,admin.items().size());
   mvc.perform(get("/v1/articles").param("categoryId",root.id().toString()).param("includeChildren","true")).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(4));
   mvc.perform(get("/v1/admin/articles").param("categoryId",root.id().toString()).param("includeChildren","true").param("publishStatus","PUBLISHED")).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(4));
   for(String path:List.of("/v1/articles","/v1/admin/articles")) {
@@ -177,37 +176,37 @@ class ArticleDatabaseTest {
   }
  }
  @Test void publicationRechecksParentAfterSafetyAndRollsBackOnlineEdit() {
-  var root=articles.createCategory(new ArticleCategorySaveBO("Root",0,true));
-  var child=articles.createCategory(new ArticleCategorySaveBO("Child",0,true,root.id()));
-  var draft=articles.create(command(child.id(),null,"Original",null));
-  doAnswer(call->{ articles.replaceCategory(root.id(),new ArticleCategorySaveBO("Root",0,false),StrongEtag.of("article-category",root.id(),root.revision())); return null; }).when(safety).text(eq(9L),contains("Original"));
-  assertEquals("/problems/publish-validation-failed",assertThrows(ContractProblemException.class,()->articles.publish(draft.id(),etag(draft))).getType());
-  assertEquals("DRAFT",articles.getAdmin(draft.id()).publishStatus()); assertEquals(draft.revision(),articles.getAdmin(draft.id()).revision());
+  var root=taxonomy.createCategory(new ArticleCategorySaveBO("Root",0,true));
+  var child=taxonomy.createCategory(new ArticleCategorySaveBO("Child",0,true,root.id()));
+  var draft=articleAdmin.create(command(child.id(),null,"Original",null));
+  doAnswer(call->{ taxonomy.replaceCategory(root.id(),new ArticleCategorySaveBO("Root",0,false),StrongEtag.of("article-category",root.id(),root.revision())); return null; }).when(safety).text(eq(9L),contains("Original"));
+  assertEquals("/problems/publish-validation-failed",assertThrows(ContractProblemException.class,()->articleAdmin.publish(draft.id(),etag(draft))).getType());
+  assertEquals("DRAFT",articleAdmin.getAdmin(draft.id()).publishStatus()); assertEquals(draft.revision(),articleAdmin.getAdmin(draft.id()).revision());
  }
  @Test void categoryEtagAndConcurrentCreatorsRemainSerialized() throws Exception {
-  var root=articles.createCategory(new ArticleCategorySaveBO("Root",0,true));
+  var root=taxonomy.createCategory(new ArticleCategorySaveBO("Root",0,true));
   var pool=Executors.newFixedThreadPool(2); var start=new CountDownLatch(1);
   try {
    List<Future<Integer>> writes=new ArrayList<>();
-   for(int n=0;n<2;n++) writes.add(pool.submit(()->{ start.await(); try { articles.replaceCategory(root.id(),new ArticleCategorySaveBO("Edited",9,false),StrongEtag.of("article-category",root.id(),root.revision())); return 200; } catch(ContractProblemException e) { return e.getStatus().value(); } }));
+   for(int n=0;n<2;n++) writes.add(pool.submit(()->{ start.await(); try { taxonomy.replaceCategory(root.id(),new ArticleCategorySaveBO("Edited",9,false),StrongEtag.of("article-category",root.id(),root.revision())); return 200; } catch(ContractProblemException e) { return e.getStatus().value(); } }));
    start.countDown(); var statuses=new ArrayList<Integer>(); for(var f:writes) statuses.add(f.get(10,TimeUnit.SECONDS)); Collections.sort(statuses); assertEquals(List.of(200,412),statuses);
    var createStart=new CountDownLatch(1); writes.clear();
-   for(int n=0;n<2;n++) writes.add(pool.submit(()->{ createStart.await(); try { articles.createCategory(new ArticleCategorySaveBO("Concurrent child",0,true,root.id())); return 201; } catch(ContractProblemException e) { return e.getStatus().value(); } }));
+   for(int n=0;n<2;n++) writes.add(pool.submit(()->{ createStart.await(); try { taxonomy.createCategory(new ArticleCategorySaveBO("Concurrent child",0,true,root.id())); return 201; } catch(ContractProblemException e) { return e.getStatus().value(); } }));
    createStart.countDown(); statuses.clear(); for(var f:writes) statuses.add(f.get(10,TimeUnit.SECONDS)); Collections.sort(statuses); assertEquals(List.of(201,409),statuses);
    assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM article_category WHERE parent_id=?",Integer.class,root.id()));
   } finally { pool.shutdownNow(); }
  }
 
  @Test void concurrentChildCreationAndParentDisableKeepIndependentStates() throws Exception {
-  var root=articles.createCategory(new ArticleCategorySaveBO("Root",0,true));
+  var root=taxonomy.createCategory(new ArticleCategorySaveBO("Root",0,true));
   var pool=Executors.newFixedThreadPool(2); var start=new CountDownLatch(1);
   try {
-   var create=pool.submit(()->{start.await(); return articles.createCategory(new ArticleCategorySaveBO("Child",0,true,root.id()));});
-   var disable=pool.submit(()->{start.await(); return articles.replaceCategory(root.id(),new ArticleCategorySaveBO("Root",0,false),StrongEtag.of("article-category",root.id(),root.revision()));});
+   var create=pool.submit(()->{start.await(); return taxonomy.createCategory(new ArticleCategorySaveBO("Child",0,true,root.id()));});
+   var disable=pool.submit(()->{start.await(); return taxonomy.replaceCategory(root.id(),new ArticleCategorySaveBO("Root",0,false),StrongEtag.of("article-category",root.id(),root.revision()));});
    start.countDown(); var child=create.get(10,TimeUnit.SECONDS); assertFalse(disable.get(10,TimeUnit.SECONDS).enabled());
-   assertTrue(articles.category(child.id()).enabled()); assertTrue(articles.categories(false).stream().noneMatch(category -> category.sceneCodes().isEmpty()));
-   var draft=articles.create(command(child.id(),null,"Blocked",null));
-   assertEquals("/problems/publish-validation-failed",assertThrows(ContractProblemException.class,()->articles.publish(draft.id(),etag(draft))).getType());
+   assertTrue(taxonomy.category(child.id()).enabled()); assertTrue(taxonomy.categories(false).stream().noneMatch(category -> category.sceneCodes().isEmpty()));
+   var draft=articleAdmin.create(command(child.id(),null,"Blocked",null));
+   assertEquals("/problems/publish-validation-failed",assertThrows(ContractProblemException.class,()->articleAdmin.publish(draft.id(),etag(draft))).getType());
   } finally {pool.shutdownNow();}
  }
  @Test void concurrentCreationAtDirectoryLimitCannotExceedOneHundred() throws Exception {
@@ -216,18 +215,18 @@ class ArticleDatabaseTest {
   var pool=Executors.newFixedThreadPool(2); var start=new CountDownLatch(1);
   try {
    List<Future<Integer>> attempts=new ArrayList<>();
-   for(String name:List.of("Last A","Last B")) attempts.add(pool.submit(()->{start.await(); try {articles.createCategory(new ArticleCategorySaveBO(name,0,true,root)); return 201;} catch(ContractProblemException e) {assertEquals("/problems/category-limit-reached",e.getType()); return e.getStatus().value();}}));
+   for(String name:List.of("Last A","Last B")) attempts.add(pool.submit(()->{start.await(); try {taxonomy.createCategory(new ArticleCategorySaveBO(name,0,true,root)); return 201;} catch(ContractProblemException e) {assertEquals("/problems/category-limit-reached",e.getType()); return e.getStatus().value();}}));
    start.countDown(); var statuses=new ArrayList<Integer>(); for(var f:attempts) statuses.add(f.get(10,TimeUnit.SECONDS)); Collections.sort(statuses); assertEquals(List.of(201,409),statuses);
    assertEquals(100,jdbc.queryForObject("SELECT COUNT(*) FROM article_category",Integer.class));
   } finally {pool.shutdownNow();}
  }
  @Test void onlineEditRechecksDisabledParentAfterCandidateSafety() {
-  var root=articles.createCategory(new ArticleCategorySaveBO("Root",0,true));
-  var child=articles.createCategory(new ArticleCategorySaveBO("Child",0,true,root.id()));
-  var draft=articles.create(command(child.id(),null,"Original",null)); var live=articles.publish(draft.id(),etag(draft));
-  doAnswer(call->{articles.replaceCategory(root.id(),new ArticleCategorySaveBO("Root",0,false),StrongEtag.of("article-category",root.id(),root.revision())); return null;}).when(safety).text(eq(9L),contains("Candidate edit"));
-  assertEquals("/problems/publish-validation-failed",assertThrows(ContractProblemException.class,()->articles.replace(live.id(),command(child.id(),null,"Candidate edit",null),etag(live))).getType());
-  assertEquals("Original",articles.getPublic(live.id()).plainText()); assertEquals(live.revision(),articles.getAdmin(live.id()).revision());
+  var root=taxonomy.createCategory(new ArticleCategorySaveBO("Root",0,true));
+  var child=taxonomy.createCategory(new ArticleCategorySaveBO("Child",0,true,root.id()));
+  var draft=articleAdmin.create(command(child.id(),null,"Original",null)); var live=articleAdmin.publish(draft.id(),etag(draft));
+  doAnswer(call->{taxonomy.replaceCategory(root.id(),new ArticleCategorySaveBO("Root",0,false),StrongEtag.of("article-category",root.id(),root.revision())); return null;}).when(safety).text(eq(9L),contains("Candidate edit"));
+  assertEquals("/problems/publish-validation-failed",assertThrows(ContractProblemException.class,()->articleAdmin.replace(live.id(),command(child.id(),null,"Candidate edit",null),etag(live))).getType());
+  assertEquals("Original",articles.getPublic(live.id()).plainText()); assertEquals(live.revision(),articleAdmin.getAdmin(live.id()).revision());
  }
  @Test void hierarchyDoesNotBypassDirectoryAndArticlePermissions() throws Exception {
   var auth=context.getBean(ArticleAuthorization.class);
@@ -242,63 +241,63 @@ class ArticleDatabaseTest {
  @Test void completeLifecyclePreservesFirstPublicationAndPostIsolation() throws Exception {
   long posts=jdbc.queryForObject("SELECT COUNT(*) FROM post",Long.class);
   String oldContent=jdbc.queryForObject("SELECT content FROM post WHERE user_id=(SELECT id FROM user_profile WHERE openid='m01-migration-legacy')",String.class);
-  var draft=articles.create(command(null,null,"",null)); assertTrue(draft.commentsEnabled()); assertEquals("DRAFT",draft.publishStatus());
+  var draft=articleAdmin.create(command(null,null,"",null)); assertTrue(draft.commentsEnabled()); assertEquals("DRAFT",draft.publishStatus());
   assertEquals(404,assertThrows(ContractProblemException.class,()->articles.getPublic(draft.id())).getStatus().value());
-  assertEquals(409,assertThrows(ContractProblemException.class,()->articles.publish(draft.id(),etag(draft))).getStatus().value());
-  var edited=articles.replace(draft.id(),command(category(true),null,"初版",false),etag(draft));
-  var published=articles.publish(edited.id(),etag(edited)); assertEquals("初版",articles.getPublic(draft.id()).plainText());
-  var online=articles.replace(published.id(),command(published.categoryId(),null,"在线编辑",null),etag(published)); assertFalse(online.commentsEnabled());
+  assertEquals(409,assertThrows(ContractProblemException.class,()->articleAdmin.publish(draft.id(),etag(draft))).getStatus().value());
+  var edited=articleAdmin.replace(draft.id(),command(category(true),null,"初版",false),etag(draft));
+  var published=articleAdmin.publish(edited.id(),etag(edited)); assertEquals("初版",articles.getPublic(draft.id()).plainText());
+  var online=articleAdmin.replace(published.id(),command(published.categoryId(),null,"在线编辑",null),etag(published)); assertFalse(online.commentsEnabled());
   assertEquals("在线编辑",articles.getPublic(draft.id()).plainText());
-  var hidden=articles.unpublish(online.id(),etag(online));
+  var hidden=articleAdmin.unpublish(online.id(),etag(online));
   assertEquals(404,assertThrows(ContractProblemException.class,()->articles.getPublic(hidden.id())).getStatus().value());
-  var again=articles.publish(hidden.id(),etag(hidden)); assertEquals(published.publishedAt(),again.publishedAt()); assertFalse(again.lastPublishedAt().isBefore(published.lastPublishedAt()));
-  assertEquals(409,assertThrows(ContractProblemException.class,()->articles.publish(again.id(),etag(again))).getStatus().value());
+  var again=articleAdmin.publish(hidden.id(),etag(hidden)); assertEquals(published.publishedAt(),again.publishedAt()); assertFalse(again.lastPublishedAt().isBefore(published.lastPublishedAt()));
+  assertEquals(409,assertThrows(ContractProblemException.class,()->articleAdmin.publish(again.id(),etag(again))).getStatus().value());
   assertEquals(posts,jdbc.queryForObject("SELECT COUNT(*) FROM post",Long.class));
   assertEquals(oldContent,jdbc.queryForObject("SELECT content FROM post WHERE user_id=(SELECT id FROM user_profile WHERE openid='m01-migration-legacy')",String.class));
   mvc.perform(get("/v1/articles/"+again.id())).andExpect(status().isOk()).andExpect(jsonPath("$.body.version").value(1)).andExpect(jsonPath("$.publisherOrgId").value("synthetic-article-org"));
   mvc.perform(get("/v1/admin/articles/"+again.id())).andExpect(status().isOk()).andExpect(header().string("ETag",etag(again))).andExpect(jsonPath("$.createdBy.identityType").value("ADMIN")).andExpect(jsonPath("$.statistics").doesNotExist());
  }
  @Test void strongPreconditionsAndConcurrentEditorsHaveOneWinner() throws Exception {
-  var draft=articles.create(command(null,null,"",null));
-  assertEquals(428,assertThrows(ContractProblemException.class,()->articles.replace(draft.id(),command(null,null,"新",null),null)).getStatus().value());
-  assertEquals(400,assertThrows(ContractProblemException.class,()->articles.replace(draft.id(),command(null,null,"新",null),"W/"+etag(draft))).getStatus().value());
+  var draft=articleAdmin.create(command(null,null,"",null));
+  assertEquals(428,assertThrows(ContractProblemException.class,()->articleAdmin.replace(draft.id(),command(null,null,"新",null),null)).getStatus().value());
+  assertEquals(400,assertThrows(ContractProblemException.class,()->articleAdmin.replace(draft.id(),command(null,null,"新",null),"W/"+etag(draft))).getStatus().value());
   ExecutorService pool=Executors.newFixedThreadPool(2); CountDownLatch start=new CountDownLatch(1);
-  Callable<Integer> edit=()-> { initializeIdentity();start.await(); try { articles.replace(draft.id(),command(null,null,"并发",null),etag(draft)); return 200; } catch(ContractProblemException e) { return e.getStatus().value(); } finally {cn.dev33.satoken.SaManager.getSaTokenContext().clearContext();} };
+  Callable<Integer> edit=()-> { initializeIdentity();start.await(); try { articleAdmin.replace(draft.id(),command(null,null,"并发",null),etag(draft)); return 200; } catch(ContractProblemException e) { return e.getStatus().value(); } finally {cn.dev33.satoken.SaManager.getSaTokenContext().clearContext();} };
   try { var a=pool.submit(edit); var b=pool.submit(edit); start.countDown(); assertEquals(Set.of(200,412),Set.of(a.get(10,TimeUnit.SECONDS),b.get(10,TimeUnit.SECONDS))); }
   finally { pool.shutdownNow(); }
  }
  @Test void disablingCategoryRetainsHistoryButBlocksRepublishAndOnlineEdits() {
-  var article=published(); var c=articles.category(article.categoryId());
-  var disabled=articles.replaceCategory(c.id(),new ArticleCategorySaveBO("学习更名",10,false),StrongEtag.of("article-category",c.id(),c.revision()));
-  assertFalse(disabled.enabled()); assertTrue(articles.categories(false).stream().noneMatch(category -> category.sceneCodes().isEmpty())); assertEquals("学习更名",articles.getPublic(article.id()).category().name());
+  var article=published(); var c=taxonomy.category(article.categoryId());
+  var disabled=taxonomy.replaceCategory(c.id(),new ArticleCategorySaveBO("学习更名",10,false),StrongEtag.of("article-category",c.id(),c.revision()));
+  assertFalse(disabled.enabled()); assertTrue(taxonomy.categories(false).stream().noneMatch(category -> category.sceneCodes().isEmpty())); assertEquals("学习更名",articles.getPublic(article.id()).category().name());
   assertEquals(1,articles.listPublic(c.id(),null,20,"-publishedAt").items().size());
-  assertEquals(409,assertThrows(ContractProblemException.class,()->articles.replace(article.id(),command(c.id(),null,"更新",null),etag(article))).getStatus().value());
-  var hidden=articles.unpublish(article.id(),etag(article)); assertEquals(409,assertThrows(ContractProblemException.class,()->articles.publish(hidden.id(),etag(hidden))).getStatus().value());
-  assertEquals(409,assertThrows(ContractProblemException.class,()->articles.createCategory(new ArticleCategorySaveBO(" 学习更名 ",0,true))).getStatus().value());
-  articles.createCategory(new ArticleCategorySaveBO("A",0,true)); articles.createCategory(new ArticleCategorySaveBO("a",0,true));
+  assertEquals(409,assertThrows(ContractProblemException.class,()->articleAdmin.replace(article.id(),command(c.id(),null,"更新",null),etag(article))).getStatus().value());
+  var hidden=articleAdmin.unpublish(article.id(),etag(article)); assertEquals(409,assertThrows(ContractProblemException.class,()->articleAdmin.publish(hidden.id(),etag(hidden))).getStatus().value());
+  assertEquals(409,assertThrows(ContractProblemException.class,()->taxonomy.createCategory(new ArticleCategorySaveBO(" 学习更名 ",0,true))).getStatus().value());
+  taxonomy.createCategory(new ArticleCategorySaveBO("A",0,true)); taxonomy.createCategory(new ArticleCategorySaveBO("a",0,true));
  }
  @Test void safetyFailureAndDatabaseFailureLeaveTheOldRepresentationAndReferences() {
-  long image=verifiedImage(); var article=articles.create(command(category(true),image,"正文",null));
+  long image=verifiedImage(); var article=articleAdmin.create(command(category(true),image,"正文",null));
   doThrow(ArticleSafetyChecks.unavailable()).when(safety).text(anyLong(),anyString());
-  assertEquals(503,assertThrows(ContractProblemException.class,()->articles.publish(article.id(),etag(article))).getStatus().value());
-  assertEquals("DRAFT",articles.getAdmin(article.id()).publishStatus()); reset(safety);
+  assertEquals(503,assertThrows(ContractProblemException.class,()->articleAdmin.publish(article.id(),etag(article))).getStatus().value());
+  assertEquals("DRAFT",articleAdmin.getAdmin(article.id()).publishStatus()); reset(safety);
   jdbc.execute("CREATE TRIGGER article_test_fail_link BEFORE INSERT ON event_attachment_link FOR EACH ROW BEGIN IF NEW.target_type=8 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic Article link failure'; END IF; END");
-  assertThrows(RuntimeException.class,()->articles.replace(article.id(),command(article.categoryId(),image,"不能生效",null),etag(article)));
-  assertEquals("正文",articles.getAdmin(article.id()).plainText()); assertEquals(article.revision(),articles.getAdmin(article.id()).revision());
+  assertThrows(RuntimeException.class,()->articleAdmin.replace(article.id(),command(article.categoryId(),image,"不能生效",null),etag(article)));
+  assertEquals("正文",articleAdmin.getAdmin(article.id()).plainText()); assertEquals(article.revision(),articleAdmin.getAdmin(article.id()).revision());
   assertEquals(image,jdbc.queryForObject("SELECT attachment_id FROM event_attachment_link WHERE target_type=8 AND target_id=?",Long.class,article.id()));
   assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM media_attachment WHERE id=?",Integer.class,image));
  }
  @Test void mediaReferencesAreRetainedAcrossDraftUnpublishAndSharedReplacement() {
   long image=verifiedImage(); long c=category(true);
-  var first=articles.create(command(c,image,"第一篇",null)); var second=articles.create(command(c,image,"第二篇",null));
+  var first=articleAdmin.create(command(c,image,"第一篇",null)); var second=articleAdmin.create(command(c,image,"第二篇",null));
   var read=context.getBean(AttachmentReadService.class);
   assertThrows(ContractProblemException.class,()->read.getPublicAttachment(image));
-  first=articles.publish(first.id(),etag(first)); assertEquals(image,read.getPublicAttachment(image).getId());
-  articles.replace(second.id(),command(c,null,"移除",null),etag(second)); assertEquals(image,read.getPublicAttachment(image).getId());
-  articles.unpublish(first.id(),etag(first)); assertThrows(ContractProblemException.class,()->read.getPublicAttachment(image));
+  first=articleAdmin.publish(first.id(),etag(first)); assertEquals(image,read.getPublicAttachment(image).getId());
+  articleAdmin.replace(second.id(),command(c,null,"移除",null),etag(second)); assertEquals(image,read.getPublicAttachment(image).getId());
+  articleAdmin.unpublish(first.id(),etag(first)); assertThrows(ContractProblemException.class,()->read.getPublicAttachment(image));
   assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM media_attachment WHERE id=?",Integer.class,image));
   jdbc.update("UPDATE media_attachment SET verified=0 WHERE id=?",image);
-  assertThrows(ContractProblemException.class,()->articles.create(command(c,image,"错误资源",null)));
+  assertThrows(ContractProblemException.class,()->articleAdmin.create(command(c,image,"错误资源",null)));
  }
  @Test void commentsToggleThreadsLikesAndDailyViewsUseIndependentFacts() {
   var article=published(); var root=comments.create(article.id(),new ArticleCommentCreateBO("顶层",null,null));
@@ -312,28 +311,28 @@ class ArticleDatabaseTest {
   interactionViews.view(TargetType.ARTICLE,article.id()); interactionViews.view(TargetType.ARTICLE,article.id()); assertEquals(1,articles.statistics(article.id()).viewCount());
   interactionShares.share(TargetType.ARTICLE,article.id(),1); assertEquals(1,articles.statistics(article.id()).shareCount());
   assertEquals(2,articles.statistics(article.id()).commentCount());
-  var disabled=articles.replace(article.id(),command(article.categoryId(),null,"正文",false),etag(article));
+  var disabled=articleAdmin.replace(article.id(),command(article.categoryId(),null,"正文",false),etag(article));
   assertEquals(1,comments.list(article.id(),null,null,20).items().size());
   assertEquals(409,assertThrows(ContractProblemException.class,()->comments.create(article.id(),new ArticleCommentCreateBO("不能新增",root.id(),null))).getStatus().value());
   interactionLikes.like(TargetType.COMMENT,root.id());
   UserContext.setUserId(42L); comments.delete(article.id(),root.id()); comments.delete(article.id(),root.id());
   assertEquals(0,comments.list(article.id(),null,null,20).items().size()); assertEquals(0,articles.statistics(article.id()).commentCount());
   assertEquals(404,assertThrows(ContractProblemException.class,()->interactionLikes.like(TargetType.COMMENT,reply.id())).getStatus().value());
-  var hidden=articles.unpublish(article.id(),etag(disabled));
+  var hidden=articleAdmin.unpublish(article.id(),etag(disabled));
   assertEquals(404,assertThrows(ContractProblemException.class,()->interactionViews.view(TargetType.ARTICLE,hidden.id())).getStatus().value());
   assertEquals(404,assertThrows(ContractProblemException.class,()->comments.list(hidden.id(),null,null,20)).getStatus().value());
   UserContext.setUserId(43L); comments.delete(hidden.id(),reply.id());
  }
  @Test void rejectCrossArticleRepliesAndRejectedCommentsWithoutFacts() {
   var a=published(); var root=comments.create(a.id(),new ArticleCommentCreateBO("顶层",null,null));
-  var draft=articles.create(command(a.categoryId(),null,"另一篇",null)); var b=articles.publish(draft.id(),etag(draft));
+  var draft=articleAdmin.create(command(a.categoryId(),null,"另一篇",null)); var b=articleAdmin.publish(draft.id(),etag(draft));
   assertEquals(400,assertThrows(ContractProblemException.class,()->comments.create(b.id(),new ArticleCommentCreateBO("跨文章",root.id(),null))).getStatus().value());
   doThrow(ContractProblemException.conflict("content-rejected","synthetic rejected")).when(safety).text(anyLong(),anyString());
   assertEquals(400,assertThrows(ContractProblemException.class,()->comments.create(a.id(),new ArticleCommentCreateBO("拒绝",null,null))).getStatus().value());
   assertEquals(1,articles.statistics(a.id()).commentCount());
  }
  @Test void unauthorizedManagementIsDeniedAndMvcDraftRepresentationHasExplicitNullCategory() throws Exception {
-  var draft=articles.create(command(null,null,"",null));
+  var draft=articleAdmin.create(command(null,null,"",null));
   mvc.perform(get("/v1/admin/articles/"+draft.id())).andExpect(status().isOk()).andExpect(jsonPath("$.categoryId").value(org.hamcrest.Matchers.nullValue()));
   doThrow(new ContractProblemException(org.springframework.http.HttpStatus.FORBIDDEN,"/problems/forbidden","synthetic denied"))
    .when(context.getBean(ArticleAuthorization.class)).require(any());
@@ -403,7 +402,7 @@ class ArticleDatabaseTest {
   when(cos.generateExactUploadCredential(anyList())).thenAnswer(i->cn.jualn.miniapp.third.cos.dto.CosUploadCredentialDTO.builder().objectKeys(i.getArgument(0))
    .tmpSecretId("synthetic").tmpSecretKey("synthetic").sessionToken("synthetic").expiredTime(java.time.Instant.now().getEpochSecond()+600).build());
   var credential=media.upload(List.of(new ArticleUploadFileBO("图片.png","IMAGE","image/png",100)),9);
-  String source=credential.getObjectKeys().get(0); String url="https://cdn.example/"+source;
+  String source=credential.objectKeys().get(0); String url="https://cdn.example/"+source;
   when(cos.resolveManagedObjectKey(url)).thenReturn(source);
   doAnswer(i->{ assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM media_upload_record WHERE object_key=? AND status=0",Integer.class,(String)i.getArgument(1))); return null; }).when(cos).copyObject(anyString(),anyString());
   when(context.getBean(ManagedArticleMediaInspector.class).inspect(anyString(),eq("IMAGE"),eq("image/png"),eq(100L)))
@@ -413,7 +412,7 @@ class ArticleDatabaseTest {
   assertTrue(attachment.getVerified()); assertEquals("IMAGE",attachment.getKind()); assertTrue(attachment.getObjectKey().startsWith("article/retained/9/"));
   assertEquals(attachment.getId(),jdbc.queryForObject("SELECT bound_attachment_id FROM media_upload_record WHERE object_key=? AND status=0",Long.class,attachment.getObjectKey()));
   assertEquals("CANDIDATE",attachment.getRetention());
-  var draft=articles.create(command(null,attachment.getId(),"",null));
+  var draft=articleAdmin.create(command(null,attachment.getId(),"",null));
   assertEquals("FORMAL",context.getBean(MediaQueries.class).getAttachment(attachment.getId()).getRetention());
   assertEquals(0,jdbc.queryForObject("SELECT status FROM media_upload_record WHERE object_key=?",Integer.class,source));
   jdbc.update("UPDATE media_upload_record SET cleanup_after=NOW()-INTERVAL 1 DAY WHERE target_type=8");
@@ -463,9 +462,9 @@ class ArticleDatabaseTest {
   long c=category(true);
   int existingCategories=jdbc.queryForObject("SELECT COUNT(*) FROM article_category",Integer.class);
   for(int n=existingCategories;n<100;n++) jdbc.update("INSERT INTO article_category(name,display_order,enabled,created_at,updated_at,created_by,updated_by) VALUES(?,0,1,NOW(6),NOW(6),9,9)","synthetic-"+n);
-  assertEquals("/problems/category-limit-reached",assertThrows(ContractProblemException.class,()->articles.createCategory(new ArticleCategorySaveBO("第101项",0,true))).getType());
-  var a=articles.create(command(c,null,"第一篇",null)); a=articles.publish(a.id(),etag(a));
-  var b=articles.create(command(c,null,"第二篇",null)); b=articles.publish(b.id(),etag(b));
+  assertEquals("/problems/category-limit-reached",assertThrows(ContractProblemException.class,()->taxonomy.createCategory(new ArticleCategorySaveBO("第101项",0,true))).getType());
+  var a=articleAdmin.create(command(c,null,"第一篇",null)); a=articleAdmin.publish(a.id(),etag(a));
+  var b=articleAdmin.create(command(c,null,"第二篇",null)); b=articleAdmin.publish(b.id(),etag(b));
   var page=articles.listPublic(c,null,1,"-publishedAt"); assertNotNull(page.nextCursor());
   assertEquals(1,articles.listPublic(c,page.nextCursor(),1,"-publishedAt").items().size());
   UserContext.setUserId(43L); assertEquals("/problems/invalid-cursor",assertThrows(ContractProblemException.class,()->articles.listPublic(c,page.nextCursor(),1,"-publishedAt")).getType());
@@ -487,7 +486,7 @@ class ArticleDatabaseTest {
   return jdbc.queryForObject("SELECT id FROM media_attachment WHERE object_key='article/retained/test/image'",Long.class);
  }
  @Configuration @EnableTransactionManagement
- @Import({cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,ArticleServiceImpl.class,ArticleWriter.class,ArticleBodyCodec.class,ArticleMediaService.class,ArticleMediaWriter.class,
+ @Import({cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,ArticleServiceImpl.class,ArticleProjection.class,ArticleManagement.class,ArticleTaxonomy.class,ArticleWriter.class,ArticleBodyCodec.class,ArticleMediaService.class,ArticleMediaWriter.class,
   MediaUploadRecordService.class,CommentTargetAccess.class,CanonicalCommentService.class,ArticleCommentWriter.class,ArticleCommentNotifications.class,
   cn.jualn.miniapp.module.interact.service.impl.InteractionStatisticsServiceImpl.class,cn.jualn.miniapp.module.comment.service.impl.CommentStatisticsServiceImpl.class})
  static class Config {

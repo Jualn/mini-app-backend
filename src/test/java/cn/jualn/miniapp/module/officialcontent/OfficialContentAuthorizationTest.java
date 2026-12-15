@@ -8,7 +8,7 @@ import cn.jualn.miniapp.module.officialcontent.bo.OfficialContentSaveBO;
 import cn.jualn.miniapp.module.officialcontent.entity.OfficialContent;
 import cn.jualn.miniapp.module.officialcontent.enums.*;
 import cn.jualn.miniapp.module.officialcontent.mapper.OfficialContentMapper;
-import cn.jualn.miniapp.module.officialcontent.service.impl.OfficialContentServiceImpl;
+import cn.jualn.miniapp.module.officialcontent.service.OfficialContentManagement;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.security.AdminContextFixture;
@@ -20,11 +20,11 @@ import static org.mockito.Mockito.*;
 
 /** Real dispatcher and owner; in-memory decision/Mapper fixtures, no database or login claim. */
 class OfficialContentAuthorizationTest {
-    RbacAuthorizationReader reader;OfficialContentMapper mapper;OfficialContentServiceImpl service;
+    RbacAuthorizationReader reader;OfficialContentMapper mapper;OfficialContentManagement service;
     @BeforeEach void setup() {
         AdminContextFixture.open(9);
         reader=mock(RbacAuthorizationReader.class);mapper=mock(OfficialContentMapper.class);
-        service=new OfficialContentServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class),new CurrentAuthorization(reader),mapper,mock(TestMediaService.class),mock(TestMediaService.class),mock(cn.jualn.miniapp.module.officialcontent.service.OfficialPublicationWriter.class),mock(cn.jualn.miniapp.module.officialcontent.service.OfficialContentSafetyChecks.class));
+        service=new OfficialContentManagement(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class),new CurrentAuthorization(reader),mapper,mock(TestMediaService.class),mock(TestMediaService.class),mock(cn.jualn.miniapp.module.officialcontent.service.OfficialPublicationWriter.class),mock(cn.jualn.miniapp.module.officialcontent.service.OfficialContentSafetyChecks.class));
         var entity=new OfficialContent();entity.setId(1L);entity.setRevision(1L);entity.setPublishStatus("PUBLISHED");
         entity.setPublishedAt(LocalDateTime.now());entity.setCategory("NEWS");
         when(mapper.lock(1)).thenReturn(entity);when(mapper.replace(any())).thenReturn(1);

@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.publicevent.service;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventSubscriptionMapper;
-import cn.jualn.miniapp.module.publicevent.converter.PublicEventConverter;
+import cn.jualn.miniapp.module.publicevent.service.PublicEventProjection;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService;
 import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
 import cn.jualn.miniapp.module.media.service.MediaService;
@@ -25,7 +25,7 @@ public class PublicEventTestServices {
             cn.jualn.miniapp.module.eventcontent.service.EventContentService eventContentService,
             PublicEventMapper examInfoMapper,
             PublicEventSubscriptionMapper examSubscriptionMapper,
-            PublicEventConverter examConverter,
+            PublicEventProjection examConverter,
             MediaService mediaService,
             cn.jualn.miniapp.module.media.service.MediaQueries mediaQueries,
             TimelineService timelineService,

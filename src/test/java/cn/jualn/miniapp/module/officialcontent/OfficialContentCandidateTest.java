@@ -6,7 +6,7 @@ import cn.jualn.miniapp.module.officialcontent.bo.OfficialContentSaveBO;
 import cn.jualn.miniapp.module.officialcontent.enums.*;
 import cn.jualn.miniapp.module.officialcontent.mapper.OfficialContentMapper;
 import cn.jualn.miniapp.module.officialcontent.service.*;
-import cn.jualn.miniapp.module.officialcontent.service.impl.OfficialContentServiceImpl;
+import cn.jualn.miniapp.module.officialcontent.service.OfficialContentManagement;
 import org.junit.jupiter.api.Test;
 import java.util.*;
 import java.time.*;
@@ -15,7 +15,7 @@ import static org.mockito.Mockito.*;
 class OfficialContentCandidateTest {
  @Test void expiredImageAndLinkVideoUseCandidateConflictBeforeWritingBusinessData() {
   var media=mock(TestMediaService.class);var mapper=mock(OfficialContentMapper.class);
-  var service=new OfficialContentServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class),mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class),mapper,media,media,mock(OfficialPublicationWriter.class),mock(OfficialContentSafetyChecks.class));
+  var service=new OfficialContentManagement(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class),mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class),mapper,media,media,mock(OfficialPublicationWriter.class),mock(OfficialContentSafetyChecks.class));
   cn.jualn.miniapp.security.AdminContextFixture.open(9);
   try {
    for(String kind:List.of("IMAGE","LINK")) {

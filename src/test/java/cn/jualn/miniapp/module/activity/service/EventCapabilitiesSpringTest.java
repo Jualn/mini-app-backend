@@ -31,7 +31,7 @@ import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
 import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import cn.jualn.miniapp.module.notify.service.NotifyService;
-import cn.jualn.miniapp.module.publicevent.converter.PublicEventConverter;
+import cn.jualn.miniapp.module.publicevent.service.PublicEventProjection;
 import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
 import cn.jualn.miniapp.module.publicevent.service.*;
@@ -87,7 +87,7 @@ class EventCapabilitiesSpringTest {
         @Bean ActivityMapper activities() { return mock(ActivityMapper.class); }
         @Bean PublicEventMapper events() { return mock(PublicEventMapper.class); }
         @Bean ActivityReadModelMapper activityConverter() { return Mappers.getMapper(ActivityReadModelMapper.class); }
-        @Bean PublicEventConverter eventConverter() { return Mappers.getMapper(PublicEventConverter.class); }
+        @Bean PublicEventProjection eventConverter() { return Mappers.getMapper(PublicEventProjection.class); }
         @Bean ActivityEnrollmentService enrollment() { return mock(ActivityEnrollmentService.class); }
         @Bean ActivityRegistrationService registration() { return mock(ActivityRegistrationService.class); }
         @Bean PublicEventSubscriptionService subscriptions() { return mock(PublicEventSubscriptionService.class); }

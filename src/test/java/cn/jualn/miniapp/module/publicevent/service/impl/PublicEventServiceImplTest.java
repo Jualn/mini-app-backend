@@ -9,11 +9,10 @@ import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.publicevent.bo.PublicEventDetailBO;
 import cn.jualn.miniapp.module.publicevent.bo.PublicEventPageBO;
-import cn.jualn.miniapp.module.publicevent.converter.PublicEventConverter;
+import cn.jualn.miniapp.module.publicevent.service.PublicEventProjection;
 import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventSubscriptionMapper;
-import cn.jualn.miniapp.module.publicevent.vo.PublicEventLegacyDetailVO;
 import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
@@ -42,7 +41,7 @@ class PublicEventServiceImplTest {
     @Mock
     private PublicEventSubscriptionMapper examSubscriptionMapper;
     @Mock
-    private PublicEventConverter examConverter;
+    private PublicEventProjection examConverter;
     @Mock
     private TestMediaService mediaService;
     @Mock

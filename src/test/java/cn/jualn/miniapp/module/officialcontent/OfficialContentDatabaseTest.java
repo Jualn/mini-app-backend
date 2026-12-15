@@ -7,11 +7,9 @@ import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.module.officialcontent.bo.*;
 import cn.jualn.miniapp.module.officialcontent.enums.*;
-import cn.jualn.miniapp.module.officialcontent.controller.*;
-import cn.jualn.miniapp.module.officialcontent.controller.admin.*;
-import cn.jualn.miniapp.module.officialcontent.converter.*;
+import cn.jualn.miniapp.module.officialcontent.web.*;
+import cn.jualn.miniapp.module.officialcontent.web.management.*;
 import cn.jualn.miniapp.module.officialcontent.service.*;
-import cn.jualn.miniapp.module.officialcontent.service.impl.*;
 import cn.jualn.miniapp.module.officialcontent.mapper.*;
 import cn.jualn.miniapp.module.media.bo.*;
 import cn.jualn.miniapp.module.media.service.*;
@@ -52,7 +50,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @EnabledIfSystemProperty(named="event.test.jdbcUrl", matches="jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/official_content_test")
 class OfficialContentDatabaseTest {
     AnnotationConfigApplicationContext context;
-    OfficialContentService service;
+    OfficialContentManagement service;
+    OfficialContentQueries queries;
     MediaService media;
     JdbcTemplate jdbc;
     MockMvc mvc;
@@ -65,7 +64,7 @@ class OfficialContentDatabaseTest {
 
     @BeforeEach void setup() {
         context = new AnnotationConfigApplicationContext(Config.class);
-        service = context.getBean(OfficialContentService.class); media = context.getBean(MediaService.class);
+        service = context.getBean(OfficialContentManagement.class); queries = context.getBean(OfficialContentQueries.class); media = context.getBean(MediaService.class);
         jdbc = new JdbcTemplate(context.getBean(DataSource.class));
         jdbc.update("DELETE FROM event_attachment_link WHERE target_type=7");
         jdbc.update("DELETE FROM official_content");
@@ -78,7 +77,7 @@ class OfficialContentDatabaseTest {
         image = media.registerAttachment("IMAGE", "党建图片", "https://outside.example/image.jpg", 9L).getId();
         video = media.registerAttachment("LINK", "宣传视频", "https://outside.example/video.mp4", 9L).getId();
         var converter = new OfficialContentConverter();
-        mvc = MockMvcBuilders.standaloneSetup(new OfficialContentController(service, converter), new AdminOfficialContentController(service, converter))
+        mvc = MockMvcBuilders.standaloneSetup(new OfficialContentController(queries, converter), new AdminOfficialContentController(service, queries, converter))
                 .setControllerAdvice(new GlobalExceptionHandler()).setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();
     }
     void identity() {
@@ -111,14 +110,14 @@ class OfficialContentDatabaseTest {
         var published = mvc.perform(put("/v1/admin/official-contents/"+id).header("If-Match",create.getResponse().getHeader("ETag")).contentType("application/json").content(body(OfficialContentStatus.PUBLISHED)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.video.kind").value("VIDEO")).andReturn();
         mvc.perform(get("/v1/official-contents/"+id)).andExpect(status().isOk()).andExpect(jsonPath("$.images[0].attachmentId").value(Long.toString(image))).andExpect(jsonPath("$.body").value("正文\n第二段"));
-        var entity = service.get(id,true); var first = entity.publishedAt();
+        var entity = queries.get(id,true); var first = entity.publishedAt();
         var noVideo = new OfficialContentSaveBO("已编辑","摘要","新正文","信息学科部党支部",OfficialContentCategory.E_SAFETY,OfficialContentStatus.PUBLISHED,List.of(image),null);
         entity = service.replace(id,noVideo,etag(entity));
         assertNull(jdbc.queryForObject("SELECT video_attachment_id FROM official_content WHERE id=?",Long.class,id));
-        assertNull(service.get(id,false).video()); assertEquals(first,entity.publishedAt());
+        assertNull(queries.get(id,false).video()); assertEquals(first,entity.publishedAt());
         entity = service.replace(id,command(OfficialContentStatus.UNPUBLISHED),etag(entity));
         mvc.perform(get("/v1/official-contents/"+id)).andExpect(status().isNotFound());
-        assertThrows(ContractProblemException.class,() -> service.replace(id,command(OfficialContentStatus.DRAFT),etag(service.get(id,true))));
+        assertThrows(ContractProblemException.class,() -> service.replace(id,command(OfficialContentStatus.DRAFT),etag(queries.get(id,true))));
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM media_attachment WHERE id=?",Integer.class,image));
         var republished = service.replace(id,command(OfficialContentStatus.PUBLISHED),etag(entity));
         assertEquals(first,republished.publishedAt());
@@ -129,8 +128,8 @@ class OfficialContentDatabaseTest {
         mvc.perform(put("/v1/admin/official-contents/"+entity.id()).header("If-Match",etag(entity)).contentType("application/json").content(body(OfficialContentStatus.UNPUBLISHED)))
                 .andExpect(status().isPreconditionFailed()).andExpect(jsonPath("$.type").value("/problems/revision-mismatch"));
         mvc.perform(put("/v1/admin/official-contents/"+entity.id()).contentType("application/json").content(body(OfficialContentStatus.UNPUBLISHED))).andExpect(status().isPreconditionRequired());
-        assertEquals(newer.revision(),service.get(entity.id(),true).revision());
-        assertEquals("PUBLISHED",service.get(entity.id(),true).publishStatus());
+        assertEquals(newer.revision(),queries.get(entity.id(),true).revision());
+        assertEquals("PUBLISHED",queries.get(entity.id(),true).publishStatus());
     }
     @Test void unregisteredReferenceRollsBackSubjectAndLinks() {
         var entity = service.create(command(OfficialContentStatus.DRAFT));
@@ -138,7 +137,7 @@ class OfficialContentDatabaseTest {
         Long legacy = jdbc.queryForObject("SELECT MAX(id) FROM media_attachment",Long.class);
         var invalid = new OfficialContentSaveBO("不应保存","","不应保存","党支部",OfficialContentCategory.NEWS,OfficialContentStatus.PUBLISHED,List.of(legacy),null);
         assertThrows(ContractProblemException.class,() -> service.replace(entity.id(),invalid,etag(entity)));
-        var saved = service.get(entity.id(),true);
+        var saved = queries.get(entity.id(),true);
         assertEquals("DRAFT",saved.publishStatus()); assertEquals(entity.revision(),saved.revision()); assertEquals("党建资讯",saved.title());
         assertEquals(image,saved.images().get(0).getId()); assertNotNull(saved.video());
     }
@@ -146,17 +145,17 @@ class OfficialContentDatabaseTest {
         mvc.perform(post("/v1/admin/official-contents").contentType("application/json").content(body(OfficialContentStatus.PUBLISHED))).andExpect(status().isBadRequest());
         allowed=false;
         mvc.perform(post("/v1/admin/official-contents").contentType("application/json").content(body(OfficialContentStatus.DRAFT))).andExpect(status().isForbidden());
-        assertThrows(cn.dev33.satoken.exception.NotPermissionException.class,() -> service.list(null,null,null,20,true));
+        assertThrows(cn.dev33.satoken.exception.NotPermissionException.class,() -> queries.list(null,null,null,20,true));
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM official_content",Integer.class));
     }
     @Test void categoriesAreFilteredBeforePagingAndCursorsBindFilters() {
         for (int i=0;i<3;i++) { var v=service.create(command(OfficialContentStatus.DRAFT)); service.replace(v.id(),command(OfficialContentStatus.PUBLISHED),etag(v)); }
-        var page = service.list(OfficialContentCategory.NEWS,null,null,1,false);
+        var page = queries.list(OfficialContentCategory.NEWS,null,null,1,false);
         assertEquals(1,page.items().size()); assertTrue(page.hasMore());
-        assertEquals(1,service.list(OfficialContentCategory.NEWS,null,page.nextCursor(),1,false).items().size());
-        assertTrue(service.list(OfficialContentCategory.INFO_RED,null,null,1,false).items().isEmpty());
-        assertThrows(ContractProblemException.class,() -> service.list(OfficialContentCategory.INFO_RED,null,page.nextCursor(),1,false));
-        assertThrows(ContractProblemException.class,() -> service.list(OfficialContentCategory.NEWS,null,page.nextCursor(),1,true));
+        assertEquals(1,queries.list(OfficialContentCategory.NEWS,null,page.nextCursor(),1,false).items().size());
+        assertTrue(queries.list(OfficialContentCategory.INFO_RED,null,null,1,false).items().isEmpty());
+        assertThrows(ContractProblemException.class,() -> queries.list(OfficialContentCategory.INFO_RED,null,page.nextCursor(),1,false));
+        assertThrows(ContractProblemException.class,() -> queries.list(OfficialContentCategory.NEWS,null,page.nextCursor(),1,true));
     }
     @Test void managedOfficialUploadBindsOnRegistrationAndRejectsOtherOperator() {
         assertThrows(ContractProblemException.class, () -> media.generateUploadCredential(TargetType.OFFICIAL_CONTENT, List.of("video.mp4")));
@@ -179,7 +178,7 @@ class OfficialContentDatabaseTest {
         };
         try { var a=pool.submit(attempt); var b=pool.submit(attempt); start.countDown(); assertEquals(Set.of(200,412),Set.of(a.get(10,TimeUnit.SECONDS),b.get(10,TimeUnit.SECONDS))); }
         finally { pool.shutdownNow(); }
-        assertEquals(2,service.get(entity.id(),true).revision());
+        assertEquals(2,queries.get(entity.id(),true).revision());
     }
     @Test void newReferenceTypeDoesNotChangeOldData() {
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM post WHERE title='旧帖子'",Integer.class));
@@ -208,7 +207,10 @@ class OfficialContentDatabaseTest {
         @Bean CosService cosService(CosClient cos) { return new CosService(cos,new CosProperties("unused","unused","campus-123","ap-test","https://cdn.example",600,"cdn.example"),new ObjectMapper()); }
         @Bean MediaUploadRecordService uploads(MediaUploadRecordMapper records,CosService cos) { return new MediaUploadRecordService(records, cos, new cn.jualn.miniapp.module.media.service.ManagedAttachmentInspector(cos, new ObjectMapper())); }
         @Bean MediaService media(MediaAttachmentMapper attachments,CosService cos,MediaUploadRecordService uploads,MediaConverter converter) { return new MediaServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), converter,attachments,mock(SubjectExistenceService.class),cos,null,null,uploads,org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.ArticleMediaService.class)); }
-        @Bean OfficialContentService officialContent(OfficialContentMapper mapper,MediaService media,cn.jualn.miniapp.module.media.service.MediaQueries queries) { return new OfficialContentServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), mapper,media,queries,org.mockito.Mockito.mock(cn.jualn.miniapp.module.officialcontent.service.OfficialPublicationWriter.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.officialcontent.service.OfficialContentSafetyChecks.class)); }
+        @Bean OfficialContentQueries officialQueries(OfficialContentMapper mapper, MediaQueries queries, cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization auth) {
+            return new OfficialContentQueries(auth, mapper, queries);
+        }
+        @Bean OfficialContentManagement officialContent(OfficialContentMapper mapper,MediaService media,cn.jualn.miniapp.module.media.service.MediaQueries queries) { return new OfficialContentManagement(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), mapper,media,queries,org.mockito.Mockito.mock(cn.jualn.miniapp.module.officialcontent.service.OfficialPublicationWriter.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.officialcontent.service.OfficialContentSafetyChecks.class)); }
   @Bean cn.jualn.miniapp.module.media.service.MediaQueries mediaQueries(MediaConverter c,MediaAttachmentMapper a,
       org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.media.service.ArticleMediaService> article) {
     return new cn.jualn.miniapp.module.media.service.MediaQueriesService(c,a,

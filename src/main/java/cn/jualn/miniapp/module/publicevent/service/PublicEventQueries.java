@@ -11,7 +11,6 @@ import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
 import cn.jualn.miniapp.module.publicevent.bo.PublicEventDetailBO;
 import cn.jualn.miniapp.module.publicevent.bo.PublicEventPageBO;
-import cn.jualn.miniapp.module.publicevent.converter.PublicEventConverter;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventCursorCodec;
 import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
@@ -31,7 +30,7 @@ import java.util.Objects;
 public class PublicEventQueries {
     private final cn.jualn.miniapp.module.eventcontent.service.EventContentService eventContentService;
     private final PublicEventMapper examInfoMapper;
-    private final PublicEventConverter examConverter;
+    private final PublicEventProjection examConverter;
     private final cn.jualn.miniapp.module.media.service.MediaQueries mediaQueries;
     private final TimelineService timelineService;
     private final InteractionLikeQueries interactService;

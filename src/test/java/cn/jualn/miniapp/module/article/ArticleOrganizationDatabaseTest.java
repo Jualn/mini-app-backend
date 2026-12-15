@@ -24,8 +24,8 @@ import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.article.bo.*;
-import cn.jualn.miniapp.module.article.controller.ArticleController;
-import cn.jualn.miniapp.module.article.controller.admin.*;
+import cn.jualn.miniapp.module.article.web.ArticleController;
+import cn.jualn.miniapp.module.article.web.management.*;
 import cn.jualn.miniapp.module.article.converter.ArticleConverter;
 import cn.jualn.miniapp.module.article.mapper.ArticleMapper;
 import cn.jualn.miniapp.module.article.service.*;
@@ -56,10 +56,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ArticleOrganizationDatabaseTest {
  static final List<Map<String,Object>> evidence=new ArrayList<>();
  static final AtomicLong ids=new AtomicLong(System.currentTimeMillis());
- AnnotationConfigApplicationContext context;JdbcTemplate db;ArticleService articles;UnifiedAuthorizationService unified;UnifiedAuthorizationQueries unifiedQueries;DutyCapabilityQueries dutyQueries;
+ AnnotationConfigApplicationContext context;JdbcTemplate db;ArticleService articles; ArticleManagement articleAdmin; ArticleTaxonomy taxonomy;UnifiedAuthorizationService unified;UnifiedAuthorizationQueries unifiedQueries;DutyCapabilityQueries dutyQueries;
  ArticleOrganizationPolicy policy;ArticleSafetyChecks safety;MockMvc mvc;long root,editor;String a,b,rootAssignment;long category;
  @BeforeEach void start() throws Exception {
-  context=new AnnotationConfigApplicationContext(Config.class);db=new JdbcTemplate(context.getBean(DataSource.class));articles=context.getBean(ArticleService.class);
+  context=new AnnotationConfigApplicationContext(Config.class);db=new JdbcTemplate(context.getBean(DataSource.class));articles=context.getBean(ArticleService.class); articleAdmin=context.getBean(ArticleManagement.class); taxonomy=context.getBean(ArticleTaxonomy.class);
   unified=context.getBean(UnifiedAuthorizationService.class);unifiedQueries=context.getBean(UnifiedAuthorizationQueries.class);dutyQueries=context.getBean(DutyCapabilityQueries.class);policy=context.getBean("realPolicy",ArticleOrganizationPolicy.class);safety=context.getBean(ArticleSafetyChecks.class);
 
 
@@ -71,7 +71,7 @@ class ArticleOrganizationDatabaseTest {
   when(storage.get(anyString())).thenAnswer(i->values.get(i.getArgument(0)));when(storage.set(anyString(),any())).thenAnswer(i->{values.put(i.getArgument(0),i.getArgument(1));return storage;});when(storage.delete(anyString())).thenAnswer(i->{values.remove(i.getArgument(0));return storage;});
   SaManager.getSaTokenContext().setContext(mock(cn.dev33.satoken.context.model.SaRequest.class),mock(cn.dev33.satoken.context.model.SaResponse.class),storage);use(editor);
   var json=new ObjectMapper().addMixIn(org.springframework.http.ProblemDetail.class,org.springframework.http.converter.json.ProblemDetailJacksonMixin.class);
-  mvc=MockMvcBuilders.standaloneSetup(new AdminArticleController(articles,new ArticleConverter()),new ArticleController(articles,new ArticleConverter()),new ArticleOrganizationController(policy))
+  mvc=MockMvcBuilders.standaloneSetup(new AdminArticleController(articleAdmin,new ArticleConverter()),new ArticleController(articles,taxonomy,new ArticleConverter()),new ArticleOrganizationController(policy))
    .setControllerAdvice(new GlobalExceptionHandler()).setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();
  }
  @AfterEach void close() throws Exception {UserContext.clear();SaManager.getSaTokenContext().clearContext();context.close();java.nio.file.Files.createDirectories(java.nio.file.Path.of("target"));new ObjectMapper().writerWithDefaultPrettyPrinter().writeValue(java.nio.file.Path.of("target/article-org-http-responses.json").toFile(),evidence);}
@@ -87,28 +87,28 @@ class ArticleOrganizationDatabaseTest {
  void use(long actor){AdminStpUtil.STP_LOGIC.switchTo(actor);UserContext.setUserId(actor);}
  ArticleSaveBO command(String org){var body=new ObjectMapper().createObjectNode().put("format","ARTICLE_RICH_TEXT").put("version",1);body.putArray("nodes").addObject().put("type","PARAGRAPH").putArray("runs").addObject().put("text","Article body");return new ArticleSaveBO("Article","",category,null,null,body,true,org);}
  String tag(ArticleBO row){return StrongEtag.of("article",row.id(),row.revision());}
- ArticleBO live(String org){var row=articles.create(command(org));return articles.publish(row.id(),tag(row));}
+ ArticleBO live(String org){var row=articleAdmin.create(command(org));return articleAdmin.publish(row.id(),tag(row));}
  void problem(String type,org.junit.jupiter.api.function.Executable action){assertEquals("/problems/"+type,assertThrows(ContractProblemException.class,action).getType());}
 
  @Test void firstCreateWithoutPublisherAndExactOrganizationFiltering() throws Exception {
   assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM article_publisher",Integer.class));
-  use(root);assertNotNull(articles.createCategory(new ArticleCategorySaveBO("No Publisher needed "+key(),0,true)).id());use(editor);
+  use(root);assertNotNull(taxonomy.createCategory(new ArticleCategorySaveBO("No Publisher needed "+key(),0,true)).id());use(editor);
   grant(editor,"ARTICLE_EDIT",a);grant(editor,"ARTICLE_PUBLISH",a);
-  var draft=articles.create(command(a));
+  var draft=articleAdmin.create(command(a));
   assertEquals(editor,db.queryForObject("SELECT actor FROM article_organization_audit WHERE article_id=?",Long.class,draft.id()));
   assertEquals("ARTICLE_EDIT",db.queryForObject("SELECT JSON_UNQUOTE(JSON_EXTRACT(authorization_sources,'$[0].dutyCode')) FROM article_organization_audit WHERE article_id=?",String.class,draft.id()));
   assertEquals(a,draft.publisherOrgId());assertNull(draft.publisherId());assertNull(draft.publisherNameSnapshot());
   record("ArticleAdminDetail",mvc.perform(get("/v1/admin/articles/"+draft.id())).andExpect(status().isOk()).andExpect(jsonPath("$.publisherOrgId").value(a)).andExpect(jsonPath("$.publisherId").doesNotExist()).andReturn().getResponse());
   record("ArticlePublisherOrganizationPage",mvc.perform(get("/v1/admin/article-publisher-organizations")).andExpect(status().isOk()).andExpect(jsonPath("$.items[0].organizationId").value(a)).andReturn().getResponse());
-  problem("not-found",()->articles.create(command(b)));
+  problem("not-found",()->articleAdmin.create(command(b)));
   mvc.perform(get("/v1/admin/articles").param("publisherOrgId",b)).andExpect(status().isNotFound());
   mvc.perform(get("/v1/admin/articles").param("publisherOrgId",a).param("publisherId","1")).andExpect(status().isBadRequest());
-  grant(editor,"ARTICLE_EDIT",b);grant(editor,"ARTICLE_PUBLISH",b);var second=articles.create(command(b));
-  var published=articles.publish(draft.id(),tag(draft));
+  grant(editor,"ARTICLE_EDIT",b);grant(editor,"ARTICLE_PUBLISH",b);var second=articleAdmin.create(command(b));
+  var published=articleAdmin.publish(draft.id(),tag(draft));
   record("ArticleDetail",mvc.perform(get("/v1/articles/"+published.id())).andExpect(status().isOk()).andExpect(jsonPath("$.publisherNameSnapshot").value("Same name")).andExpect(jsonPath("$.publisher").doesNotExist()).andReturn().getResponse());
   record("ArticlePage",mvc.perform(get("/v1/articles")).andExpect(status().isOk()).andReturn().getResponse());
   record("ArticleAdminPage",mvc.perform(get("/v1/admin/articles")).andExpect(status().isOk()).andReturn().getResponse());
-  assertEquals(2,policy.candidates(50,null).items().size());assertEquals(1,articles.listAdmin(1,20,null,null,null,null,a,null,"-updatedAt").totalItems());
+  assertEquals(2,policy.candidates(50,null).items().size());assertEquals(1,articleAdmin.listAdmin(1,20,null,null,null,null,a,null,"-updatedAt").totalItems());
   assertTrue(db.queryForObject("SELECT COUNT(*) FROM article_organization_audit WHERE article_id IN (?,?)",Integer.class,draft.id(),second.id())>=2);
  }
  @Test void rootManagesAllOrganizationsWithoutSelfGrantButStillChecksStateAndRevocation() throws Exception {
@@ -119,12 +119,12 @@ class ArticleOrganizationDatabaseTest {
   assertTrue(available.contains(a));assertTrue(available.contains(b));
   assertTrue(dutyQueries.dutySummary(root,List.of("ARTICLE_EDIT","ARTICLE_PUBLISH")).items().stream().allMatch(i->i.effective()));
   assertTrue(unifiedQueries.effective(root,root,50,null).items().isEmpty());
-  var first=articles.create(command(a));var second=articles.create(command(b));
-  assertEquals(2,articles.listAdmin(1,20,null,null,null,null,null,null,"-updatedAt").totalItems());
-  var live=articles.publish(first.id(),tag(first));assertEquals("Same name",live.publisherNameSnapshot());
+  var first=articleAdmin.create(command(a));var second=articleAdmin.create(command(b));
+  assertEquals(2,articleAdmin.listAdmin(1,20,null,null,null,null,null,null,"-updatedAt").totalItems());
+  var live=articleAdmin.publish(first.id(),tag(first));assertEquals("Same name",live.publisherNameSnapshot());
   assertEquals(rootAssignment,db.queryForObject("SELECT JSON_UNQUOTE(JSON_EXTRACT(authorization_sources,'$[0].rootAssignmentId')) FROM article_organization_audit WHERE article_id=? AND operation='PUBLISH'",String.class,first.id()));
   db.update("UPDATE person_organization SET status='INACTIVE' WHERE id=?",b);
-  problem("article-publisher-organization-inactive",()->articles.publish(second.id(),tag(second)));
+  problem("article-publisher-organization-inactive",()->articleAdmin.publish(second.id(),tag(second)));
   db.update("UPDATE rbac_user_role_assignment SET revoked_at=UTC_TIMESTAMP(6),revoke_change_id=?,version=? WHERE id=?",key(),key(),rootAssignment);
   mvc.perform(get("/v1/admin/articles/"+first.id())).andExpect(status().isForbidden());
   assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM person_business_scope WHERE grantee_user_id=?",Integer.class,root));
@@ -142,24 +142,24 @@ class ArticleOrganizationDatabaseTest {
   for(String org:List.of(a,b)){grant(editor,"ARTICLE_EDIT",org);grant(editor,"ARTICLE_PUBLISH",org);}
   var row=live(a);assertEquals("Same name",row.publisherNameSnapshot());var firstPublished=row.publishedAt();
   db.update("UPDATE person_organization SET name='Renamed' WHERE id=?",a);
-  var edited=articles.replace(row.id(),command(a),tag(row));assertEquals("Same name",edited.publisherNameSnapshot());
-  var hidden=articles.unpublish(row.id(),tag(edited));assertEquals("Same name",hidden.publisherNameSnapshot());
-  var again=articles.publish(row.id(),tag(hidden));assertEquals("Renamed",again.publisherNameSnapshot());assertEquals(firstPublished,again.publishedAt());
+  var edited=articleAdmin.replace(row.id(),command(a),tag(row));assertEquals("Same name",edited.publisherNameSnapshot());
+  var hidden=articleAdmin.unpublish(row.id(),tag(edited));assertEquals("Same name",hidden.publisherNameSnapshot());
+  var again=articleAdmin.publish(row.id(),tag(hidden));assertEquals("Renamed",again.publisherNameSnapshot());assertEquals(firstPublished,again.publishedAt());
   db.update("UPDATE person_organization SET name='Organization B' WHERE id=?",b);
-  var moved=articles.replace(row.id(),command(b),tag(again));assertEquals(b,moved.publisherOrgId());assertEquals("Organization B",moved.publisherNameSnapshot());assertEquals(firstPublished,moved.publishedAt());
+  var moved=articleAdmin.replace(row.id(),command(b),tag(again));assertEquals(b,moved.publisherOrgId());assertEquals("Organization B",moved.publisherNameSnapshot());assertEquals(firstPublished,moved.publishedAt());
   assertEquals("Organization B",articles.getPublic(row.id()).publisherNameSnapshot());
  }
  @Test void sourceAndDestinationBothNeedEditAndPublishSources() {
   grant(editor,"ARTICLE_EDIT",a);grant(editor,"ARTICLE_PUBLISH",a);var row=live(a);
-  problem("not-found",()->articles.replace(row.id(),command(b),tag(row)));
-  grant(editor,"ARTICLE_EDIT",b);problem("not-found",()->articles.replace(row.id(),command(b),tag(row)));
-  assertEquals(a,articles.getAdmin(row.id()).publisherOrgId());assertEquals(row.revision(),articles.getAdmin(row.id()).revision());
-  grant(editor,"ARTICLE_PUBLISH",b);assertEquals(b,articles.replace(row.id(),command(b),tag(row)).publisherOrgId());
+  problem("not-found",()->articleAdmin.replace(row.id(),command(b),tag(row)));
+  grant(editor,"ARTICLE_EDIT",b);problem("not-found",()->articleAdmin.replace(row.id(),command(b),tag(row)));
+  assertEquals(a,articleAdmin.getAdmin(row.id()).publisherOrgId());assertEquals(row.revision(),articleAdmin.getAdmin(row.id()).revision());
+  grant(editor,"ARTICLE_PUBLISH",b);assertEquals(b,articleAdmin.replace(row.id(),command(b),tag(row)).publisherOrgId());
  }
  @Test void globalRoleStaysScopedWhileRootNeedsNoSelfGrant() {
   assignment(editor,"CONTENT_EDITOR","ARTICLE");assertTrue(policy.candidates(20,null).items().isEmpty());
-  problem("no-authorized-publisher-organization",()->articles.create(command(a)));
-  use(root);assertFalse(policy.candidates(20,null).items().isEmpty());assertEquals(a,articles.create(command(a)).publisherOrgId());
+  problem("no-authorized-publisher-organization",()->articleAdmin.create(command(a)));
+  use(root);assertFalse(policy.candidates(20,null).items().isEmpty());assertEquals(a,articleAdmin.create(command(a)).publisherOrgId());
   assertThrows(ContractProblemException.class,()->grantBy(root,root,selection("ARTICLE_EDIT",a),rootAssignment));
  }
  @Test void revokedDelegationDoesNotKillIndependentSourceAndCursorChanges() {
@@ -167,44 +167,44 @@ class ArticleOrganizationDatabaseTest {
   var authority=unified.grantAuthority(root,new UnifiedModels.AuthorityRequest(Long.toString(manager),List.of(selected),"INDEPENDENT_APPROVAL",selected.expiresAt(),"Synthetic limited delegation"),key());
   grantBy(manager,editor,selected,authority.authorityId());var independent=grant(editor,"ARTICLE_EDIT",a);grant(editor,"ARTICLE_EDIT",b);
   var page=policy.candidates(1,null);assertNotNull(page.nextCursor());
-  revoke("DELEGATION_AUTHORITY",authority.authorityId());assertNotNull(articles.create(command(a)));
+  revoke("DELEGATION_AUTHORITY",authority.authorityId());assertNotNull(articleAdmin.create(command(a)));
   problem("invalid-cursor",()->policy.candidates(1,page.nextCursor()));
-  revoke("SCOPE",independent.scopeGrantIds().get(0));problem("not-found",()->articles.create(command(a)));
+  revoke("SCOPE",independent.scopeGrantIds().get(0));problem("not-found",()->articleAdmin.create(command(a)));
  }
  @Test void inactiveOrganizationDoesNotUnpublishHistoryAndCanBeWithdrawn() {
   grant(editor,"ARTICLE_EDIT",a);grant(editor,"ARTICLE_PUBLISH",a);var row=live(a);
   db.update("UPDATE person_organization SET status='INACTIVE' WHERE id=?",a);
   assertEquals("Same name",articles.getPublic(row.id()).publisherNameSnapshot());assertTrue(policy.candidates(20,null).items().isEmpty());
-  problem("article-publisher-organization-inactive",()->articles.create(command(a)));
-  problem("article-publisher-organization-inactive",()->articles.replace(row.id(),command(a),tag(row)));
-  var hidden=articles.unpublish(row.id(),tag(row));assertEquals("Same name",hidden.publisherNameSnapshot());
-  problem("article-publisher-organization-inactive",()->articles.publish(row.id(),tag(hidden)));
+  problem("article-publisher-organization-inactive",()->articleAdmin.create(command(a)));
+  problem("article-publisher-organization-inactive",()->articleAdmin.replace(row.id(),command(a),tag(row)));
+  var hidden=articleAdmin.unpublish(row.id(),tag(row));assertEquals("Same name",hidden.publisherNameSnapshot());
+  problem("article-publisher-organization-inactive",()->articleAdmin.publish(row.id(),tag(hidden)));
  }
  @Test void revokedAfterSafetyAndAuditFailureBothRollbackContent() {
-  var edit=grant(editor,"ARTICLE_EDIT",a);grant(editor,"ARTICLE_PUBLISH",a);var draft=articles.create(command(a));
+  var edit=grant(editor,"ARTICLE_EDIT",a);grant(editor,"ARTICLE_PUBLISH",a);var draft=articleAdmin.create(command(a));
   doAnswer(call->{revoke("SCOPE",edit.scopeGrantIds().get(0));return null;}).when(safety).text(eq(editor),anyString());
   // Publishing needs the independent publish source, not an edit source.
-  var row=articles.publish(draft.id(),tag(draft));assertEquals("PUBLISHED",row.publishStatus());
+  var row=articleAdmin.publish(draft.id(),tag(draft));assertEquals("PUBLISHED",row.publishStatus());
   reset(safety);grant(editor,"ARTICLE_EDIT",a);
   db.execute("CREATE TRIGGER article_org_audit_failure BEFORE INSERT ON article_organization_audit FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic audit unavailable'");
-  try {assertThrows(RuntimeException.class,()->articles.replace(row.id(),command(a),tag(row)));}
+  try {assertThrows(RuntimeException.class,()->articleAdmin.replace(row.id(),command(a),tag(row)));}
   finally {db.execute("DROP TRIGGER article_org_audit_failure");}
-  assertEquals(row.revision(),articles.getAdmin(row.id()).revision());
+  assertEquals(row.revision(),articleAdmin.getAdmin(row.id()).revision());
  }
  @Test void unknownSourceCannotBecomeAnEmptyCandidateOrSuccessfulWrite() throws Exception {
   grant(editor,"ARTICLE_EDIT",a);
   db.update("DELETE FROM rbac_authorization_authority WHERE user_id=?",editor);
   problem("article-organization-authorization-unavailable",()->policy.candidates(20,null));
-  problem("article-organization-authorization-unavailable",()->articles.create(command(a)));
+  problem("article-organization-authorization-unavailable",()->articleAdmin.create(command(a)));
   assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM article",Integer.class));
  }
  @Test void publicationRejectsRevocationAndRenameBetweenSafetyAndCommit() {
-  grant(editor,"ARTICLE_EDIT",a);var publish=grant(editor,"ARTICLE_PUBLISH",a);var draft=articles.create(command(a));
+  grant(editor,"ARTICLE_EDIT",a);var publish=grant(editor,"ARTICLE_PUBLISH",a);var draft=articleAdmin.create(command(a));
   doAnswer(call->{revoke("SCOPE",publish.scopeGrantIds().get(0));return null;}).when(safety).text(eq(editor),anyString());
-  assertThrows(ContractProblemException.class,()->articles.publish(draft.id(),tag(draft)));assertEquals("DRAFT",articles.getAdmin(draft.id()).publishStatus());
+  assertThrows(ContractProblemException.class,()->articleAdmin.publish(draft.id(),tag(draft)));assertEquals("DRAFT",articleAdmin.getAdmin(draft.id()).publishStatus());
   reset(safety);grant(editor,"ARTICLE_PUBLISH",a);
   doAnswer(call->{db.update("UPDATE person_organization SET name='Race rename' WHERE id=?",a);return null;}).when(safety).text(eq(editor),anyString());
-  problem("article-organization-authorization-unavailable",()->articles.publish(draft.id(),tag(draft)));assertEquals(draft.revision(),articles.getAdmin(draft.id()).revision());
+  problem("article-organization-authorization-unavailable",()->articleAdmin.publish(draft.id(),tag(draft)));assertEquals(draft.revision(),articleAdmin.getAdmin(draft.id()).revision());
  }
  @Test void legacyUnmappedReadAndWriteAndRequestNamespacesRemainDistinct() throws Exception {
   grant(editor,"ARTICLE_EDIT",a);grant(editor,"ARTICLE_PUBLISH",a);
@@ -213,28 +213,28 @@ class ArticleOrganizationDatabaseTest {
   long id=db.queryForObject("SELECT MAX(id) FROM article",Long.class);assertEquals("Legacy label",articles.getPublic(id).publisher().displayName());
   record("ArticleDetail",mvc.perform(get("/v1/articles/"+id)).andExpect(status().isOk()).andExpect(jsonPath("$.publisher.displayName").value("Legacy label")).andReturn().getResponse());
   record("ArticleAdminDetail",mvc.perform(get("/v1/admin/articles/"+id)).andExpect(status().isOk()).andReturn().getResponse());
-  problem("article-publisher-migration-required",()->articles.replace(id,command(a),StrongEtag.of("article",id,1L)));
-  assertNull(articles.getAdmin(id).publisherOrgId());assertEquals(editor,articles.getAdmin(id).publisherId());
+  problem("article-publisher-migration-required",()->articleAdmin.replace(id,command(a),StrongEtag.of("article",id,1L)));
+  assertNull(articleAdmin.getAdmin(id).publisherOrgId());assertEquals(editor,articleAdmin.getAdmin(id).publisherId());
   var json=new ObjectMapper();var body=json.valueToTree(command(a));
   ((com.fasterxml.jackson.databind.node.ObjectNode)body).remove("publisherId");((com.fasterxml.jackson.databind.node.ObjectNode)body).put("publisherId",Long.toString(editor));
   mvc.perform(post("/v1/admin/articles").contentType("application/json").content(body.toString())).andExpect(status().isBadRequest());
   var legacy=new ArticleSaveBO("Legacy request","",category,editor,null,command(a).body(),true);
-  problem("article-publisher-migration-required",()->articles.create(legacy));
+  problem("article-publisher-migration-required",()->articleAdmin.create(legacy));
   db.update("INSERT INTO article_publisher_organization_mapping VALUES(?,?,?,UTC_TIMESTAMP(6),'synthetic approved mapping')",editor,a,root);
-  assertEquals(a,articles.create(legacy).publisherOrgId());assertNull(articles.getPublic(id).publisherOrgId());
+  assertEquals(a,articleAdmin.create(legacy).publisherOrgId());assertNull(articles.getPublic(id).publisherOrgId());
   db.update("UPDATE article SET publisher_org_id=?,publisher_name_snapshot='Guessed current label' WHERE id=?",a,id);
-  assertNull(articles.getPublic(id).publisherOrgId());problem("article-publisher-migration-required",()->articles.unpublish(id,StrongEtag.of("article",id,1L)));
+  assertNull(articles.getPublic(id).publisherOrgId());problem("article-publisher-migration-required",()->articleAdmin.unpublish(id,StrongEtag.of("article",id,1L)));
   db.update("INSERT INTO article_publisher_migration_evidence VALUES(?,?,'Verified original signature',?,UTC_TIMESTAMP(6),'Synthetic historical signature proof')",id,a,root);
   db.update("UPDATE article SET publisher_name_snapshot='Verified original signature' WHERE id=?",id);
   assertEquals("Verified original signature",articles.getPublic(id).publisherNameSnapshot());
-  var edited=articles.replace(id,command(a),StrongEtag.of("article",id,1L));assertEquals("Verified original signature",edited.publisherNameSnapshot());
+  var edited=articleAdmin.replace(id,command(a),StrongEtag.of("article",id,1L));assertEquals("Verified original signature",edited.publisherNameSnapshot());
  }
 
  @Test void learningOptionsUseOnlyTaskScopeAndAllowCrossOrganizationPublicMaterial() throws Exception {
   grant(editor,"ARTICLE_EDIT",a);grant(editor,"ARTICLE_PUBLISH",a);grant(editor,"ARTICLE_EDIT",b);grant(editor,"ARTICLE_PUBLISH",b);
   var first=live(a);var second=live(b);long learner=user();grant(learner,"LEARNING_MANAGE",a);use(learner);
   var options=context.getBean(cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskArticleOptions.class);
-  assertThrows(RuntimeException.class,()->articles.getAdmin(first.id()));
+  assertThrows(RuntimeException.class,()->articleAdmin.getAdmin(first.id()));
   var page=options.list(null,"ORGANIZATION",a,null,null,1);assertEquals(1,page.items().size());assertNotNull(page.nextCursor());
   var next=options.list(null,"ORGANIZATION",a,null,page.nextCursor(),1);assertEquals(1,next.items().size());assertNotEquals(page.items().get(0).articleId(),next.items().get(0).articleId());
   assertEquals(2,options.list(null,"ORGANIZATION",a,null,null,20).items().size());
@@ -244,14 +244,14 @@ class ArticleOrganizationDatabaseTest {
   assertThrows(ContractProblemException.class,()->options.list(null,"PLATFORM",a,null,null,20));
   grant(learner,"LEARNING_MANAGE",b);
   assertEquals("/problems/invalid-cursor",assertThrows(ContractProblemException.class,()->options.list(null,"ORGANIZATION",a,null,page.nextCursor(),1)).getType());
-  use(editor);articles.unpublish(second.id(),tag(second));use(learner);
+  use(editor);articleAdmin.unpublish(second.id(),tag(second));use(learner);
   assertEquals(1,options.list(null,"ORGANIZATION",a,null,null,20).items().size());
  }
  @Test void mediaSingleBatchAndOwnListEnforceExactArticleOrganization() {
   grant(editor,"ARTICLE_EDIT",a);grant(editor,"ARTICLE_PUBLISH",a);var editB=grant(editor,"ARTICLE_EDIT",b);var publishB=grant(editor,"ARTICLE_PUBLISH",b);
   assertTrue(dutyQueries.dutySummary(root,List.of("ARTICLE_EDIT","ARTICLE_PUBLISH")).items().stream().allMatch(i->i.effective()));
   assertTrue(unifiedQueries.effective(root,root,50,null).items().isEmpty());
-  var first=articles.create(command(a));var second=articles.create(command(b));
+  var first=articleAdmin.create(command(a));var second=articleAdmin.create(command(b));
   String object="article/retained/"+editor+"/"+key();
   db.update("INSERT INTO media_attachment(type,kind,registered,registered_by,object_key,url,original_name,sort_order,content_type,size_bytes,width,height,verified,retention) VALUES(1,'IMAGE',1,?,?,?,'Image',0,'image/png',100,2,2,1,'FORMAL')",editor,object,"https://cdn.example/"+object);
   long file=db.queryForObject("SELECT id FROM media_attachment WHERE object_key=?",Long.class,object);
@@ -269,10 +269,10 @@ class ArticleOrganizationDatabaseTest {
   assertEquals(List.of(file),management.list(editor,1,20).items().stream().map(i->i.getId()).toList());assertEquals(1,management.list(editor,1,20).totalItems());
  }
  @Test void deletionAndRestorationRetainCurrentOrganizationAuthorizationAndAudit() {
-  grant(editor,"ARTICLE_EDIT",a);grant(editor,"ARTICLE_PUBLISH",a);var live=live(a);var hidden=articles.unpublish(live.id(),tag(live));
+  grant(editor,"ARTICLE_EDIT",a);grant(editor,"ARTICLE_PUBLISH",a);var live=live(a);var hidden=articleAdmin.unpublish(live.id(),tag(live));
   db.update("UPDATE person_organization SET status='INACTIVE' WHERE id=?",a);
-  articles.delete(hidden.id(),tag(hidden));var deleted=articles.getAdmin(hidden.id());assertEquals("UNPUBLISHED",deleted.publishStatus());assertNotNull(deleted.deletedAt());
-  var restored=articles.restore(hidden.id(),tag(deleted));assertEquals("UNPUBLISHED",restored.publishStatus());assertNull(restored.deletedAt());
+  articleAdmin.delete(hidden.id(),tag(hidden));var deleted=articleAdmin.getAdmin(hidden.id());assertEquals("UNPUBLISHED",deleted.publishStatus());assertNotNull(deleted.deletedAt());
+  var restored=articleAdmin.restore(hidden.id(),tag(deleted));assertEquals("UNPUBLISHED",restored.publishStatus());assertNull(restored.deletedAt());
   assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM article_organization_audit WHERE article_id=? AND operation='DELETE'",Integer.class,live.id()));
   assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM article_organization_audit WHERE article_id=? AND operation='RESTORE'",Integer.class,live.id()));
   assertFalse(articles.isPubliclyVisible(live.id()));
@@ -285,7 +285,7 @@ class ArticleOrganizationDatabaseTest {
   long count=db.queryForObject("SELECT COUNT(*) FROM article",Long.class);
   db.execute("CREATE TRIGGER foundation_article_audit_delay BEFORE INSERT ON article_organization_audit FOR EACH ROW DO SLEEP(5)");
   long start=System.nanoTime();
-  try { assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->articles.create(command(a))); }
+  try { assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->articleAdmin.create(command(a))); }
   finally {db.execute("DROP TRIGGER foundation_article_audit_delay");}
   assertTrue(java.time.Duration.ofNanos(System.nanoTime()-start).toMillis()>=4500,"The write must reach the real audit delay before expiry");
   assertEquals(count,db.queryForObject("SELECT COUNT(*) FROM article",Long.class));
@@ -311,7 +311,7 @@ class ArticleOrganizationDatabaseTest {
   @Bean MapperFactoryBean<cn.jualn.miniapp.module.person.mapper.DutyCandidateMapper> dutyCandidateMapper(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.person.mapper.DutyCandidateMapper.class,s);}
   @Bean MapperFactoryBean<PersonBusinessMapper> businessMapper(SqlSessionFactory s){return mapper(PersonBusinessMapper.class,s);}
   @Bean cn.jualn.miniapp.module.media.service.AttachmentManagementService attachmentManagement(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization auth,cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper attachments,cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper uploads,cn.jualn.miniapp.module.media.converter.MediaConverter converter) {return new cn.jualn.miniapp.module.media.service.AttachmentManagementService(auth,attachments,uploads,converter,mock(cn.jualn.miniapp.module.content.service.AttachmentReferenceReader.class),mock(cn.jualn.miniapp.module.audit.service.AttachmentHistoryReader.class));}
-  @Bean RbacCatalog catalog()throws Exception {var constructor=RbacCatalog.class.getDeclaredConstructor(Set.class);constructor.setAccessible(true);var codes=new HashSet<String>();try(var in=new ClassPathResource("rbac/rbac-v1.json").getInputStream()){for(var n:new ObjectMapper().readTree(in).get("permissions"))codes.add(n.get("code").asText());}return constructor.newInstance(codes);}
+  @Bean RbacCatalog catalog() { return new RbacCatalog(); }
   @Bean RbacAuthorizationReader reader(RbacMapper mapper,RbacCatalog catalog){return new RbacAuthorizationReader(mapper,catalog);}
   @Bean @Primary ArticleAuthorization actualAuthorization(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization current){return new ArticleAuthorization(current);}
   @Bean @Primary ArticleOrganizationPolicy realPolicy(PersonBusinessScopes p,TransactionalAuthorization a,UnifiedDutyReader d,ArticleMapper m){return new ArticleOrganizationPolicy(p,a,d,m);}
