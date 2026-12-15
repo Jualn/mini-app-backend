@@ -1,6 +1,8 @@
 package cn.jualn.miniapp.module.learningtask;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.module.article.mapper.ArticleCategoryMapper;
+import cn.jualn.miniapp.module.article.mapper.ArticlePublisherMapper;
 import cn.jualn.miniapp.module.audit.service.LearningTaskTextSafetyCheckService;
 import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
@@ -11,16 +13,28 @@ import cn.jualn.miniapp.module.learningtask.service.access.CurrentTaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities;
+import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientDisplays;
 import cn.jualn.miniapp.module.learningtask.service.credit.PlanTaskCredits;
 import cn.jualn.miniapp.module.learningtask.service.draft.PublicTaskArticles;
 import cn.jualn.miniapp.module.learningtask.service.notification.DurableTaskNoticeAcceptance;
 import cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskNotifications;
 import cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskReminderHandler;
+import cn.jualn.miniapp.module.learningtask.service.review.LearningTaskSubmitterSummaryReader;
+import cn.jualn.miniapp.module.learningtask.service.submission.LearningTaskFiles;
 import cn.jualn.miniapp.module.learningtask.service.submission.PrivateTaskMaterials;
 import cn.jualn.miniapp.module.learningtask.service.submission.TrustedTaskTextScreening;
+import cn.jualn.miniapp.module.media.service.LearningMaterialService;
+import cn.jualn.miniapp.module.notify.channel.NotificationChannels;
+import cn.jualn.miniapp.module.notify.converter.NotificationCatalogConverter;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
 import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.notify.service.capability.NotificationCatalogQueries;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationInboxService;
+import cn.jualn.miniapp.module.person.mapper.LearningRecipientMapper;
+import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
+import cn.jualn.miniapp.module.person.service.access.LearningRecipientReader;
+import cn.jualn.miniapp.module.person.service.profile.SubmissionNameReader;
+import cn.jualn.miniapp.module.points.api.LearningCreditAccounting;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
 import cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
@@ -36,16 +50,19 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.mockito.Mockito.mock;
 
-/** Isolated wiring: actual LT/User/RBAC/Notification/Job persistence, only Wx and cache are external doubles. */
+/** Isolated wiring: actual LT/User/RBAC/Notification/Job persistence, file transfers and point ledger writes are outside this fixture. */
 @TestConfiguration
 @Import({cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,LearningTaskScopePolicy.class,
         cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.class,cn.jualn.miniapp.module.person.service.facts.PersonCatalog.class,
+        LearningTaskSubmitterSummaryReader.class, SubmissionNameReader.class,
+        LearningTaskRecipientDisplays.class, LearningRecipientReader.class,
+        NotificationChannels.class, NotificationCatalogQueries.class,
         cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess.class,
         cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization.class,
         cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader.class,cn.jualn.miniapp.module.authorization.service.catalog.UnifiedDutyCatalog.class,
         cn.jualn.miniapp.module.authorization.service.governance.UnifiedAuthorizationService.class,
         CurrentAuthorization.class,RbacAuthorizationReader.class,AuthorizationPermissions.class,LearningTaskAuthorizationPolicy.class,
-        CurrentTaskAuthority.class, LearningTaskResponsibilities.class, PublicTaskArticles.class, PrivateTaskMaterials.class, TrustedTaskTextScreening.class, PlanTaskCredits.class, DurableTaskNoticeAcceptance.class,LearningTaskTextSafetyCheckService.class,UserLearningTaskRecipientService.class,
+        CurrentTaskAuthority.class, LearningTaskResponsibilities.class, PublicTaskArticles.class, LearningTaskFiles.class, PrivateTaskMaterials.class, TrustedTaskTextScreening.class, PlanTaskCredits.class, DurableTaskNoticeAcceptance.class,LearningTaskTextSafetyCheckService.class,UserLearningTaskRecipientService.class,
         LearningTaskNotifications.class,NotificationInboxService.class,cn.jualn.miniapp.infrastructure.async.job.JobService.class,
         LearningTaskReminderHandler.class,
         cn.jualn.miniapp.infrastructure.async.job.JobClaimService.class,
@@ -62,6 +79,33 @@ class LearningTaskVerticalTestBeans {
     @Bean cn.jualn.miniapp.module.notify.converter.NotificationPersonalConverter personalConverter() { return new cn.jualn.miniapp.module.notify.converter.NotificationPersonalConverter(); }
 
     @Bean cn.jualn.miniapp.module.notify.converter.NotificationCenterConverter centerConverter() { return org.mapstruct.factory.Mappers.getMapper(cn.jualn.miniapp.module.notify.converter.NotificationCenterConverter.class); }
+    @Bean NotificationCatalogConverter notificationCatalogConverter() {
+        return org.mapstruct.factory.Mappers.getMapper(NotificationCatalogConverter.class);
+    }
+    @Bean MapperFactoryBean<ArticlePublisherMapper> articlePublisherMapper(SqlSessionFactory sessions) {
+        return mapper(ArticlePublisherMapper.class, sessions);
+    }
+    @Bean MapperFactoryBean<ArticleCategoryMapper> articleCategoryMapper(SqlSessionFactory sessions) {
+        return mapper(ArticleCategoryMapper.class, sessions);
+    }
+    @Bean MapperFactoryBean<LearningRecipientMapper> learningRecipientMapper(SqlSessionFactory sessions) {
+        return mapper(LearningRecipientMapper.class, sessions);
+    }
+    @Bean MapperFactoryBean<ManagedPersonMapper> managedPersonMapper(SqlSessionFactory sessions) {
+        return mapper(ManagedPersonMapper.class, sessions);
+    }
+    // The vertical HTTP scenarios are text-only, with no ledger selection. Never fake a successful
+    // file transfer or credit posting if a scenario starts to exercise either provider.
+    @Bean LearningMaterialService privateFiles() {
+        return mock(LearningMaterialService.class, call -> {
+            throw new AssertionError("Unexpected file operation in draft fixture: " + call.getMethod());
+        });
+    }
+    @Bean LearningCreditAccounting creditLedger() {
+        return mock(LearningCreditAccounting.class, call -> {
+            throw new AssertionError("Unexpected ledger operation in draft fixture: " + call.getMethod());
+        });
+    }
     @Bean RbacCatalog testCatalog() { return new RbacCatalog(); }
     @Bean MapperFactoryBean<cn.jualn.miniapp.module.person.mapper.PersonMapper> personMapper(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.person.mapper.PersonMapper.class,s);}
     @Bean MapperFactoryBean<cn.jualn.miniapp.module.person.mapper.PersonBusinessMapper> businessMapper(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.person.mapper.PersonBusinessMapper.class,s);}

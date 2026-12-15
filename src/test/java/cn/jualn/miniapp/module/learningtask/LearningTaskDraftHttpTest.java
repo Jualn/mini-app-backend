@@ -794,8 +794,8 @@ class LearningTaskDraftHttpTest {
             var config=new MybatisConfiguration(); config.setMapUnderscoreToCamelCase(true); factory.setConfiguration(config);
             var resolver=new PathMatchingResourcePatternResolver();
             var locations=new ArrayList<org.springframework.core.io.Resource>(List.of(resolver.getResources("classpath*:mapper/Learning*.xml")));
-            locations.add(new org.springframework.core.io.ClassPathResource("mapper/ArticleMapper.xml"));
-            for(String name:List.of("RbacMapper","UserProfileMapper","NotificationMapper","AsyncJobMapper","PersonMapper","PersonBusinessMapper","UnifiedMapper")) {
+            locations.addAll(List.of(resolver.getResources("classpath*:mapper/Article*.xml")));
+            for(String name:List.of("RbacMapper","UserProfileMapper","NotificationMapper","AsyncJobMapper","PersonMapper","ManagedPersonMapper","PersonBusinessMapper","UnifiedMapper")) {
                 locations.add(new org.springframework.core.io.ClassPathResource("mapper/"+name+".xml"));
             }
             factory.setMapperLocations(locations.toArray(org.springframework.core.io.Resource[]::new)); return factory.getObject();
