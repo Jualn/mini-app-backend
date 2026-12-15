@@ -15,6 +15,7 @@ import cn.jualn.miniapp.module.audit.service.*;
 import cn.jualn.miniapp.module.audit.mapper.*;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import cn.jualn.miniapp.module.user.service.*;
+import cn.jualn.miniapp.module.search.mapper.SearchDocMapper;
 import cn.jualn.miniapp.module.interact.service.*;
 import cn.jualn.miniapp.module.interact.service.impl.InteractionAccess;
 import cn.jualn.miniapp.module.interact.mapper.*;
@@ -224,10 +225,18 @@ class PostCommunityDatabaseTest {
         var r=new cn.jualn.miniapp.module.audit.entity.ContentSafetyReview();r.setTaskId(log.getId());r.setTargetType(4);r.setTargetId(comment);r.setSubmissionVersion(java.util.UUID.randomUUID().toString());r.setScene("post-comment");r.setResourceNamespace("POST");r.setBusinessRevision(0L);r.setSnapshotTitle("comment");r.setSnapshotContent("pending");r.setSnapshotAttachments("[]");r.setExpectedChecks(1);r.setState("checking");r.setCreatedAt(PostCommunityService.now());context.getBean(ContentSafetyReviewMapper.class).insert(r);return log.getId();
     }
     @Test void staleLegacySearchDocumentsCannotExposeHiddenOrExpiredPosts() {
-        long id=create("sentinelcommunity");passed(id);var search=context.getBean(cn.jualn.miniapp.module.search.mapper.SearchDocMapper.class);search.upsert(1,id,"sentinelcommunity",1,PostCommunityService.now());
-        assertEquals(1,search.selectSearchResults("sentinelcommunity",1,null,null,20).size());
-        db.update("UPDATE post SET admin_hidden=TRUE WHERE id=?",id);assertTrue(search.selectSearchResults("sentinelcommunity",1,null,null,20).isEmpty());assertTrue(search.selectTabCounts("sentinelcommunity").isEmpty());
-        db.update("UPDATE post SET admin_hidden=FALSE,audit_status=0,temporary_visible_until=DATE_SUB(NOW(),INTERVAL 1 SECOND) WHERE id=?",id);assertTrue(search.selectSearchResults("sentinelcommunity",1,null,null,20).isEmpty());
+        long id = create("sentinelcommunity");
+        passed(id);
+        var search = context.getBean(SearchDocMapper.class);
+        var visibility = new SearchDocMapper.Visibility(null, List.of());
+        search.upsert(1, id, "sentinelcommunity", 1, PostCommunityService.now());
+
+        assertEquals(1, search.selectSearchResults("sentinelcommunity", 1, null, null, 20, visibility).size());
+        db.update("UPDATE post SET admin_hidden=TRUE WHERE id=?", id);
+        assertTrue(search.selectSearchResults("sentinelcommunity", 1, null, null, 20, visibility).isEmpty());
+        assertTrue(search.selectTabCounts("sentinelcommunity", visibility).isEmpty());
+        db.update("UPDATE post SET admin_hidden=FALSE,audit_status=0,temporary_visible_until=DATE_SUB(NOW(),INTERVAL 1 SECOND) WHERE id=?", id);
+        assertTrue(search.selectSearchResults("sentinelcommunity", 1, null, null, 20, visibility).isEmpty());
     }
     @Test void reportNotificationNavigationSurvivesTheHttpConverter() {
         var target=new cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Target("MY_REPORT_DETAIL",null,null,null,null,null,null,null,"report-9");
@@ -443,7 +452,7 @@ class PostCommunityDatabaseTest {
     static class Config {
         @Bean DataSource source(){var ds=new DriverManagerDataSource(System.getProperty("community.test.jdbcUrl")+"?allowPublicKeyRetrieval=true&sslMode=DISABLED&serverTimezone=Asia/Shanghai","root","");var properties=new java.util.Properties();properties.setProperty("sessionVariables","time_zone='+08:00'");ds.setConnectionProperties(properties);return ds;}
         @Bean DataSourceTransactionManager transactions(DataSource ds){return new DataSourceTransactionManager(ds);}
-        @Bean SqlSessionFactory sessions(DataSource ds)throws Exception{var f=new MybatisSqlSessionFactoryBean();f.setDataSource(ds);var c=new MybatisConfiguration();c.setMapUnderscoreToCamelCase(true);f.setConfiguration(c);var g=new com.baomidou.mybatisplus.core.config.GlobalConfig();g.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler());g.setDbConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig.DbConfig());g.getDbConfig().setLogicNotDeleteValue("NULL");g.getDbConfig().setLogicDeleteValue("NOW()");f.setGlobalConfig(g);f.setMapperLocations(new ClassPathResource("mapper/PostOrganizationMapper.xml"),new ClassPathResource("mapper/MentorAnswerEvidence.xml"), new ClassPathResource("mapper/MentorQuestionMapper.xml"), new ClassPathResource("mapper/PostMapper.xml"),new ClassPathResource("mapper/CommentMapper.xml"),new ClassPathResource("mapper/ReportMapper.xml"),new ClassPathResource("mapper/LikeRecordMapper.xml"),new ClassPathResource("mapper/SearchDocMapper.xml"));return f.getObject();}
+        @Bean SqlSessionFactory sessions(DataSource ds)throws Exception{var f=new MybatisSqlSessionFactoryBean();f.setDataSource(ds);var c=new MybatisConfiguration();c.setMapUnderscoreToCamelCase(true);f.setConfiguration(c);var g=new com.baomidou.mybatisplus.core.config.GlobalConfig();g.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC()));g.setDbConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig.DbConfig());g.getDbConfig().setLogicNotDeleteValue("NULL");g.getDbConfig().setLogicDeleteValue("NOW()");f.setGlobalConfig(g);f.setMapperLocations(new ClassPathResource("mapper/PostOrganizationMapper.xml"),new ClassPathResource("mapper/MentorAnswerEvidence.xml"), new ClassPathResource("mapper/MentorQuestionMapper.xml"), new ClassPathResource("mapper/PostMapper.xml"),new ClassPathResource("mapper/CommentMapper.xml"),new ClassPathResource("mapper/ReportMapper.xml"),new ClassPathResource("mapper/LikeRecordMapper.xml"),new ClassPathResource("mapper/SearchDocMapper.xml"));return f.getObject();}
         <T> MapperFactoryBean<T> mapper(Class<T> t,SqlSessionFactory s){var f=new MapperFactoryBean<>(t);f.setSqlSessionFactory(s);return f;}
         @Bean MapperFactoryBean<PostMapper> posts(SqlSessionFactory s){return mapper(PostMapper.class,s);}
         @Bean MapperFactoryBean<PostCommunityMapper> community(SqlSessionFactory s){return mapper(PostCommunityMapper.class,s);}
@@ -468,9 +477,9 @@ class PostCommunityDatabaseTest {
         @Bean ContentSafetyInvalidation invalidation(){return mock(ContentSafetyInvalidation.class);}
         @Bean CanonicalCommentService canonical(){return mock(CanonicalCommentService.class);}
         @Bean cn.jualn.miniapp.module.article.service.ArticleService articles(){return mock(cn.jualn.miniapp.module.article.service.ArticleService.class);}
-        @Bean cn.jualn.miniapp.module.activity.service.ActivityPublicAccess activityAccess(){return mock(cn.jualn.miniapp.module.activity.service.ActivityPublicAccess.class);}
+        @Bean cn.jualn.miniapp.module.activity.api.ActivityPublicAccess activityAccess(){return mock(cn.jualn.miniapp.module.activity.api.ActivityPublicAccess.class);}
         @Bean cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess eventAccess(){return mock(cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess.class);}
-        @Bean cn.jualn.miniapp.module.activity.service.ActivityInteractionSubject activities(){return mock(cn.jualn.miniapp.module.activity.service.ActivityInteractionSubject.class);}
+        @Bean cn.jualn.miniapp.module.activity.api.ActivityInteractionSubject activities(){return mock(cn.jualn.miniapp.module.activity.api.ActivityInteractionSubject.class);}
         @Bean cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject events(){return mock(cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject.class);}
         @Bean InteractionSubjects subjects(PostInteractionSubject s){return new InteractionSubjects(List.of(s));}
         @Bean cn.jualn.miniapp.module.notify.service.NotifyService notifications(){return mock(cn.jualn.miniapp.module.notify.service.NotifyService.class);}

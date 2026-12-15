@@ -150,7 +150,7 @@ class PointMaterialDatabaseTest {
         ControlledProvider() { try(var output=new ByteArrayOutputStream()) { ImageIO.write(new BufferedImage(2,3,BufferedImage.TYPE_INT_RGB),"png",output);png=output.toByteArray(); } catch(Exception e) { throw new IllegalStateException(e); } }
         public Credentials credentials(String id,List<String> keys,LocalDateTime expires) { return new Credentials("isolated-private","region",keys,"test-id","test-secret","test-token",expires.toEpochSecond(ZoneOffset.UTC),null,id,expires); }
         public void retainAndInspect(String source,String target,long owner,Declaration d) {
-            if(reject.get()) throw cn.jualn.miniapp.module.points.PointsProblems.unavailable(cn.jualn.miniapp.module.points.PointsProblems.Dependency.CONTENT_SAFETY);
+            if(reject.get()) throw cn.jualn.miniapp.module.points.model.PointsProblems.unavailable(cn.jualn.miniapp.module.points.model.PointsProblems.Dependency.CONTENT_SAFETY);
             byte[] bytes=uploaded.get(source);if(bytes==null || bytes.length!=d.sizeBytes()) throw PointMaterialService.invalidReference("uploadId");retained.putIfAbsent(target,bytes);
             Path path=null;try { path=Files.createTempFile("points-media-test-",".png");Files.write(path,retained.get(target));CosPointMaterialProvider.inspect(path,d); }
             catch(java.io.IOException e) { throw new IllegalStateException(e); }finally { if(path!=null) try { Files.deleteIfExists(path); } catch(Exception e) { throw new IllegalStateException(e); } }

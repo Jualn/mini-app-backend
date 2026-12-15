@@ -1,17 +1,17 @@
 package cn.jualn.miniapp.module.learningtask.service.submission;
 
 import cn.jualn.miniapp.module.learningtask.model.AllocationStatus;
-import cn.jualn.miniapp.module.learningtask.model.TaskSnapshot;
 import cn.jualn.miniapp.module.learningtask.model.TaskStatus;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
+import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentQueries;
+import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentReads.AssignmentView;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentReads;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
 import cn.jualn.miniapp.module.media.bo.PointMaterialBO.*;
-import cn.jualn.miniapp.module.media.service.LearningMaterialService;
 import cn.jualn.miniapp.module.media.service.LearningMaterialService.Resource;
+import cn.jualn.miniapp.module.media.service.LearningMaterialService;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -25,24 +25,24 @@ import static cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.*;
 @Service
 public class LearningTaskFiles {
     public void entry(boolean admin, boolean capabilities, boolean write) {
-        providers.authorize(admin ? (capabilities ? TaskAction.EDIT : TaskAction.REVIEW_READ) : (write ? TaskAction.SUBMIT : TaskAction.MY_READ), null, null);
+        this.authority.authorize(admin ? (capabilities ? TaskAction.EDIT : TaskAction.REVIEW_READ) : (write ? TaskAction.SUBMIT : TaskAction.MY_READ), null, null);
     }
 
     private final LearningSubmissionReads tasks;
     private final LearningAssignmentReads assignments;
     private final LearningAssignmentQueries queries;
-    private final LearningTaskProviders providers;
+    private final TaskAuthority authority;
     private final LearningMaterialService materials;
     private final LearningTaskAuthorizationPolicy authorization;
     private final LearningTaskScopePolicy scopes;
     private final TransactionTemplate tx;
 
-    public LearningTaskFiles(LearningSubmissionReads tasks, LearningAssignmentReads assignments, LearningAssignmentQueries queries, LearningTaskProviders providers, LearningMaterialService materials,
+    public LearningTaskFiles(LearningSubmissionReads tasks, LearningAssignmentReads assignments, LearningAssignmentQueries queries, TaskAuthority authority, LearningMaterialService materials,
                              LearningTaskAuthorizationPolicy authorization, LearningTaskScopePolicy scopes, PlatformTransactionManager manager) {
         this.tasks = tasks;
         this.assignments = assignments;
         this.queries = queries;
-        this.providers = providers;
+        this.authority = authority;
         this.materials = materials;
         this.authorization = authorization;
         this.scopes = scopes;
@@ -66,7 +66,7 @@ public class LearningTaskFiles {
     }
 
     public Credentials upload(long assignment, List<Declaration> declarations, String key) {
-        long actor = providers.authorize(TaskAction.SUBMIT, null, null);
+        long actor = this.authority.authorize(TaskAction.SUBMIT, null, null);
         tx.executeWithoutResult(s -> own(actor, assignment));
         Runnable writable = () -> {
             var current = writable(actor, assignment);
@@ -77,7 +77,7 @@ public class LearningTaskFiles {
     }
 
     public LearningMaterialService.File register(long assignment, String upload, int index, String key) {
-        long actor = providers.authorize(TaskAction.SUBMIT, null, null);
+        long actor = this.authority.authorize(TaskAction.SUBMIT, null, null);
         return materials.register(actor, assignment, upload, index, key, () -> own(actor, assignment), () -> writable(actor, assignment));
     }
 
@@ -103,7 +103,7 @@ public class LearningTaskFiles {
     }
 
     private Resource readable(Long assignment, long file, boolean admin) {
-        providers.authorize(admin ? TaskAction.REVIEW_READ : TaskAction.MY_READ, null, null);
+        this.authority.authorize(admin ? TaskAction.REVIEW_READ : TaskAction.MY_READ, null, null);
         if (admin) {
             var reference = materials.reference(file);
             if (reference.submissionId() == null) throw missing();
@@ -114,7 +114,7 @@ public class LearningTaskFiles {
             materials.metadata(row, false);
             return row;
         } else {
-            long actor = providers.authorize(TaskAction.MY_READ, null, null);
+            long actor = this.authority.authorize(TaskAction.MY_READ, null, null);
             own(actor, assignment);
             var row = materials.row(file);
             if (assignment.longValue() != row.assignmentId()) throw missing();
@@ -129,19 +129,19 @@ public class LearningTaskFiles {
 
     private boolean candidateAllowed(long assignment, Resource row) {
         if (row.submissionId() != null) return false;
-        long actor = providers.authorize(TaskAction.MY_READ, null, null);
+        long actor = this.authority.authorize(TaskAction.MY_READ, null, null);
         var current = own(actor, assignment);
         return row.ownerUserId() == actor && current.task().status() == TaskStatus.PUBLISHED && current.assignment().allocationStatus() == AllocationStatus.ACTIVE;
     }
 
-    private TaskSnapshot own(long actor, long assignment) {
+    private AssignmentView own(long actor, long assignment) {
         long task = queries.ownTask(assignment);
         var result = assignments.mine(task, assignment);
-        providers.finish(actor, true);
+        this.authority.finish(actor, true);
         return result;
     }
 
-    private TaskSnapshot writable(long actor, long assignment) {
+    private AssignmentView writable(long actor, long assignment) {
         var result = own(actor, assignment);
         if (result.task().status() != TaskStatus.PUBLISHED || result.assignment().allocationStatus() != AllocationStatus.ACTIVE ||
                 !Set.of("NOT_STARTED", "RESUBMISSION_REQUIRED").contains(result.assignment().displayStatus()) || result.task().requirements().maximumFiles() == 0)

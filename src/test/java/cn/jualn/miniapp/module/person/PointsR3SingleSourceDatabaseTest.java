@@ -7,10 +7,9 @@ import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
 
 import cn.jualn.miniapp.module.person.bo.PersonBO.*;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
-import cn.jualn.miniapp.module.points.bo.PointsBO;
 import cn.jualn.miniapp.module.points.entity.PointApplication;
 import cn.jualn.miniapp.module.points.mapper.*;
-import cn.jualn.miniapp.module.points.service.PointsAcceptancePolicy;
+import cn.jualn.miniapp.module.points.service.acceptance.PointsAcceptancePolicy;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.mybatis.spring.SqlSessionTemplate;
@@ -58,8 +57,8 @@ class PointsR3SingleSourceDatabaseTest {
             f.tx.execute(status->{
                 var context=f.readers.open(actor,multi,single);var plan=policy.people(actor,null,null,context);
                 assertEquals(List.of("approval-A","approval-B"),plan.sources().stream().map(PointsAcceptancePolicy.SourceTarget::scopeGrantId).toList());
-                assertEquals(1,queries.participantCount(plan));assertEquals(f.subject(single),queries.personStatistics(plan,new PointsBO.Query(1,1,null,null)).get(0).personId());
-                assertTrue(queries.personStatistics(plan,new PointsBO.Query(2,1,null,null)).isEmpty());
+                assertEquals(1,queries.participantCount(plan));assertEquals(f.subject(single),queries.personStatistics(plan,new cn.jualn.miniapp.module.points.model.application.PointsApplicationQuery(1,1,null,null)).get(0).personId());
+                assertTrue(queries.personStatistics(plan,new cn.jualn.miniapp.module.points.model.application.PointsApplicationQuery(2,1,null,null)).isEmpty());
                 assertEquals(404,assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->policy.ledger(actor,f.subject(multi),context.evaluatedAt())).getStatus().value());
                 policy.ledger(actor,f.subject(single),context.evaluatedAt());return null;
             });
@@ -71,7 +70,7 @@ class PointsR3SingleSourceDatabaseTest {
             when(duties.effective(eq(actor),eq("POINTS_STATS_CURRENT"),any())).thenReturn(List.of(stats));
             sources.set(List.of(sa));
             f.tx.execute(status->{var context=f.readers.open(actor,multi,single);var plan=policy.statistics(actor,a,false,context);
-                var aggregate=queries.currentStatistics(plan,new PointsBO.Query(1,20,null,null));assertEquals(1,aggregate.size());assertEquals(2,aggregate.get(0).participantCount());
+                var aggregate=queries.currentStatistics(plan,new cn.jualn.miniapp.module.points.model.application.PointsApplicationQuery(1,20,null,null));assertEquals(1,aggregate.size());assertEquals(2,aggregate.get(0).participantCount());
                 assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->policy.ledger(actor,f.subject(multi),context.evaluatedAt()));return null;});
             var person=source.apply("approval-PERSON",new UnifiedModels.Target("PERSON",f.subject(multi),null));sources.set(List.of(sa,sb,person));
             f.tx.execute(status->{var context=f.readers.open(actor,multi);assertEquals(2,queries.participantCount(policy.people(actor,null,null,context)));policy.ledger(actor,f.subject(multi),context.evaluatedAt());return null;});

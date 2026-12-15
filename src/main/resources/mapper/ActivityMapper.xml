@@ -307,7 +307,7 @@
             <if test="q != null">LOCATE(#{q}, title) &gt; 0</if>
         </where>
     </sql>
-    <select id="registrationCandidates" resultType="cn.jualn.miniapp.module.activity.bo.ActivityRegistrationCandidatePageBO$Item">
+    <select id="registrationCandidates" resultType="cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationCandidatePageBO$Item">
         SELECT id AS activity_id, title, publish_status, lifecycle_status
         FROM activity
         <include refid="registrationCandidateFilter"/>
@@ -317,7 +317,7 @@
         SELECT COUNT(*) FROM activity
         <include refid="registrationCandidateFilter"/>
     </select>
-    <select id="statistics" resultType="cn.jualn.miniapp.module.activity.bo.ActivityStatisticsBO">
+    <select id="statistics" resultType="cn.jualn.miniapp.module.activity.model.query.ActivityStatisticsBO">
         SELECT (SELECT COUNT(*) FROM activity_registration WHERE activity_id = a.id AND status = 1) AS submitted_count,
             (SELECT COUNT(*) FROM activity_registration WHERE activity_id = a.id AND status IN (2,3)) AS cancelled_count,
             (SELECT COUNT(*) FROM activity_registration WHERE activity_id = a.id) AS registration_total,

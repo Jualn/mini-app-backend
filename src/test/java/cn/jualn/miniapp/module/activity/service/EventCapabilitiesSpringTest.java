@@ -1,5 +1,15 @@
 package cn.jualn.miniapp.module.activity.service;
 
+import cn.jualn.miniapp.module.activity.service.management.ActivityAdminQueries;
+import cn.jualn.miniapp.module.activity.service.management.ActivityDraftService;
+import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
+import cn.jualn.miniapp.module.activity.api.ActivityInteractionSubject;
+import cn.jualn.miniapp.module.activity.service.management.ActivityLifecycleService;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy;
+import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
+import cn.jualn.miniapp.module.activity.service.management.ActivityReviewService;
+
 import cn.dev33.satoken.context.mock.SaTokenContextMockUtil;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.enums.TargetType;
@@ -7,8 +17,8 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.activity.bo.AdminActivitySaveBO;
-import cn.jualn.miniapp.module.activity.converter.ActivityConverter;
+import cn.jualn.miniapp.module.activity.model.management.AdminActivitySaveBO;
+import cn.jualn.miniapp.module.activity.service.query.ActivityReadModelMapper;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
@@ -54,8 +64,13 @@ class EventCapabilitiesSpringTest {
             PublicEventAdminQueries.class, PublicEventDraftService.class, PublicEventLifecycleService.class,
             ActivityInteractionSubject.class, PublicEventInteractionSubject.class, CommentCounters.class})
     static class Config {
-        @Bean cn.jualn.miniapp.module.activity.service.ActivityPublicHistory history(){return mock(cn.jualn.miniapp.module.activity.service.ActivityPublicHistory.class);}
-        @Bean cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal managementAudit(){return mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class);}
+        @Bean cn.jualn.miniapp.module.activity.service.query.ActivityPublicHistory history(){return mock(cn.jualn.miniapp.module.activity.service.query.ActivityPublicHistory.class);}
+        @Bean cn.jualn.miniapp.module.activity.api.ActivityVisibility visibility() {
+            return ActivityTestServices.publicVisibility();
+        }
+        @Bean cn.jualn.miniapp.module.activity.service.participation.ActivityParticipationManagement activityManagement() {
+            return ActivityTestServices.publicParticipation();
+        }
 
         @Bean DataSource dataSource() throws Exception {
             var source = mock(DataSource.class);
@@ -71,7 +86,7 @@ class EventCapabilitiesSpringTest {
         @Bean EventContentService content() { return mock(EventContentService.class); }
         @Bean ActivityMapper activities() { return mock(ActivityMapper.class); }
         @Bean PublicEventMapper events() { return mock(PublicEventMapper.class); }
-        @Bean ActivityConverter activityConverter() { return Mappers.getMapper(ActivityConverter.class); }
+        @Bean ActivityReadModelMapper activityConverter() { return Mappers.getMapper(ActivityReadModelMapper.class); }
         @Bean PublicEventConverter eventConverter() { return Mappers.getMapper(PublicEventConverter.class); }
         @Bean ActivityEnrollmentService enrollment() { return mock(ActivityEnrollmentService.class); }
         @Bean ActivityRegistrationService registration() { return mock(ActivityRegistrationService.class); }

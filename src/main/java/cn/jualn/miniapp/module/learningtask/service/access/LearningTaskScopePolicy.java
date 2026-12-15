@@ -10,20 +10,18 @@ import cn.jualn.miniapp.module.authorization.service.UnifiedDutyReader;
 import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentSubject;
-import cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems;
 import cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.Dependency;
+import cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems;
 import cn.jualn.miniapp.module.learningtask.model.TaskAudience;
 import cn.jualn.miniapp.module.learningtask.model.TaskRecipient;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
-
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.util.*;
-
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -40,7 +38,7 @@ import static cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.un
  */
 @Service
 @RequiredArgsConstructor
-public class LearningTaskScopePolicy {
+public class LearningTaskScopePolicy implements cn.jualn.miniapp.module.learningtask.service.audience.TaskAudienceResolution {
     private final PersonBusinessScopes persons;
     private final TransactionalAuthorization authorization;
     private final UnifiedDutyReader duties;
@@ -391,6 +389,7 @@ public class LearningTaskScopePolicy {
         }
     }
 
+    @Override
     public List<TaskRecipient> resolve(long actor, long task, TaskAudience audience) {
         begin(actor);
         if (audience == null) throw invalid("audience");

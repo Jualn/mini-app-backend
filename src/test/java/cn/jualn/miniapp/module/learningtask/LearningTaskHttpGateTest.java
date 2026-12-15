@@ -4,7 +4,7 @@ import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.module.learningtask.model.MaterialFileKind;
 import cn.jualn.miniapp.module.learningtask.model.TaskAudience;
 import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
-import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy;
+import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentQueries;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentReads;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskAssignments;
@@ -15,9 +15,6 @@ import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskArticleOpt
 import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskConfigurationQueries;
 import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskDrafts;
 import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskQueries;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskIntegrations;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
-import cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskNotifications;
 import cn.jualn.miniapp.module.learningtask.service.publication.LearningTaskLifecycle;
 import cn.jualn.miniapp.module.learningtask.service.publication.LearningTaskPublication;
 import cn.jualn.miniapp.module.learningtask.service.review.LearningTaskReviews;
@@ -25,6 +22,8 @@ import cn.jualn.miniapp.module.learningtask.service.submission.LearningSubmissio
 import cn.jualn.miniapp.module.learningtask.service.submission.LearningTaskFiles;
 import cn.jualn.miniapp.module.learningtask.service.submission.LearningTaskSubmissionQueries;
 import cn.jualn.miniapp.module.learningtask.service.submission.LearningTaskSubmissions;
+import cn.jualn.miniapp.module.learningtask.service.submission.PrivateTaskMaterials;
+import cn.jualn.miniapp.module.learningtask.service.submission.TrustedTaskTextScreening;
 import cn.jualn.miniapp.module.learningtask.web.LearningTaskProblemAdvice;
 import cn.jualn.miniapp.module.learningtask.web.assignment.LearningAssignmentController;
 import cn.jualn.miniapp.module.learningtask.web.assignment.LearningAssignmentConverter;
@@ -70,23 +69,22 @@ class LearningTaskHttpGateTest {
         var fileService=mock(LearningTaskFiles.class, invocation -> {throw unavailable(Dependency.AUTHORIZATION);});
         var options=mock(LearningTaskRecipientOptions.class, invocation -> {throw unavailable(Dependency.AUTHORIZATION);});
         var errors = new GlobalExceptionHandler();
-        var providers = mock(LearningTaskProviders.class);
+        var providers = mock(TestTaskPorts.class);
         org.mockito.Mockito.when(providers.authorize(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any())).thenThrow(unavailable(Dependency.AUTHORIZATION));
         var converter = new LearningTaskDraftConverter();
         var articleOptions = mock(LearningTaskArticleOptions.class, invocation->{throw unavailable(Dependency.AUTHORIZATION);});
         var selected = mock(LearningTaskSelectedRecipients.class, invocation->{throw unavailable(Dependency.AUTHORIZATION);});
         var configuration = mock(LearningTaskConfigurationQueries.class, invocation->{throw unavailable(Dependency.AUTHORIZATION);});
-        var mvc = MockMvcBuilders.standaloneSetup(new LearningTaskConfigurationController(configuration,converter),new LearningTaskSelectedRecipientsController(selected,converter),new LearningTaskFileController(fileService,new LearningTaskDraftConverter()),new LearningTaskOptionsController(options),new LearningTaskArticleOptionsController(articleOptions),
+        var mvc = MockMvcBuilders.standaloneSetup(new LearningTaskConfigurationController(configuration),new LearningTaskSelectedRecipientsController(selected),new LearningTaskFileController(fileService),new LearningTaskOptionsController(options),new LearningTaskArticleOptionsController(articleOptions),
                 new LearningTaskDraftController(mock(LearningTaskDrafts.class), mock(LearningTaskQueries.class), providers, converter),
                 new LearningTaskPublicationController(mock(LearningTaskPublication.class), mock(LearningTaskLifecycle.class),
                         providers, converter, new LearningPublicationConverter(), mock(LearningTaskRecipientDisplays.class)),
                 new LearningAssignmentController(mock(LearningAssignmentReads.class), mock(LearningTaskAssignments.class),
-                        mock(LearningAssignmentQueries.class), providers, converter, new LearningAssignmentConverter(converter),
+                        mock(LearningAssignmentQueries.class), providers, new LearningAssignmentConverter(converter),
                         mock(LearningTaskRecipientDisplays.class)),
                 new LearningTaskSubmissionController(mock(LearningSubmissionReads.class), mock(LearningTaskSubmissions.class),
                         mock(LearningTaskReviews.class), providers, mock(LearningAssignmentQueries.class),
-                        mock(LearningTaskSubmissionQueries.class), converter,
-                        new LearningSubmissionConverter(new LearningAssignmentConverter(converter))))
+                        mock(LearningTaskSubmissionQueries.class), new LearningSubmissionConverter(new LearningAssignmentConverter(converter))))
                 .setControllerAdvice(new LearningTaskProblemAdvice(),errors)
                 .setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();
         var paths=json.readTree(Files.readString(source)); int covered=0;
@@ -108,14 +106,14 @@ class LearningTaskHttpGateTest {
         assertTrue(covered>=30);
     }
     @Test void unavailableProductionPortsNeverReturnEmptyPeopleSafeFilesOrAcceptedNotifications() {
-        var provider=new LearningTaskIntegrations(mock(cn.jualn.miniapp.module.article.service.ArticleReferenceReadService.class),mock(LearningTaskAuthorizationPolicy.class),
-                (actor,text)->{throw unavailable(Dependency.CONTENT_SAFETY);},mock(cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService.class),mock(LearningTaskNotifications.class));
+        var scopes=new LearningTaskScopePolicy(null,null,null,null,null,null);
+        var audience=new TaskAudience(List.of(),List.of("42"),null,"unavailable-scope");
         assertEquals("AUTHORIZATION",assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,
-                ()->provider.resolve(9,new TaskAudience(List.of(),List.of("42"),null,"unavailable-scope"))).getMessage());
+                ()->scopes.resolve(9,1,audience)).getMessage());
         assertEquals("PRIVATE_MEDIA",assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,
-                ()->provider.bindPrivateFiles(42,1,1,List.of(1L),new TaskRequirements(false,1,0,1,List.of(MaterialFileKind.PDF)))).getMessage());
+                ()->new PrivateTaskMaterials(null).bindPrivateFiles(42,1,1,List.of(1L),new TaskRequirements(false,1,0,1,List.of(MaterialFileKind.PDF)))).getMessage());
         assertEquals("CONTENT_SAFETY",assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,
-                ()->provider.textSafety(9,"材料")).getMessage());
+                ()->new TrustedTaskTextScreening((actor,text)->{throw unavailable(Dependency.CONTENT_SAFETY);}).textSafety(9,"材料")).getMessage());
         // Notification acceptance is now a production integration; missing private media still has no fallback.
     }
 }

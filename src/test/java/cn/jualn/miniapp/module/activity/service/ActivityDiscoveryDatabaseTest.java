@@ -1,12 +1,16 @@
 package cn.jualn.miniapp.module.activity.service;
 
+import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
+
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.common.mapper.EnumConverter;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.activity.controller.CanonicalActivityController;
-import cn.jualn.miniapp.module.activity.converter.ActivityConverter;
-import cn.jualn.miniapp.module.activity.converter.ActivityResourceConverter;
+import cn.jualn.miniapp.module.activity.web.query.CanonicalActivityController;
+import cn.jualn.miniapp.module.activity.service.query.ActivityReadModelMapper;
+import cn.jualn.miniapp.module.activity.web.query.ActivityResourceConverter;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.activity.service.ActivityTestServices;
 import cn.jualn.miniapp.module.eventcontent.service.EventContactCodec;
@@ -82,7 +86,7 @@ class ActivityDiscoveryDatabaseTest {
         factory.setConfiguration(configuration);
         factory.setMapperLocations(new ClassPathResource("mapper/ActivityMapper.xml"));
         var mapper = new SqlSessionTemplate(factory.getObject()).getMapper(ActivityMapper.class);
-        var converter = Mappers.getMapper(ActivityConverter.class);
+        var converter = Mappers.getMapper(ActivityReadModelMapper.class);
         var media = mock(TestMediaService.class);
         when(media.batchGetAttachments(any())).thenReturn(Map.of());
         var timelines = mock(TimelineService.class);

@@ -5,13 +5,13 @@ import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskSliceMapper;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentDetail;
-import cn.jualn.miniapp.module.learningtask.model.TaskSnapshot;
 import cn.jualn.miniapp.module.learningtask.model.TaskStatus;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
+import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
+import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentReads.AssignmentView;
 import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientDisplays;
 import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientOptions;
 import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskQueries;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -26,24 +26,24 @@ import static cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.mi
 @Transactional(isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
 public class LearningAssignmentQueries {
     private final LearningAssignmentReads tasks;
-    private final LearningTaskProviders providers;
+    private final TaskAuthority authority;
     private final LearningTaskSliceMapper mapper;
     private final LearningTaskLedgerMapper ledger;
     private final LearningTaskQueries catalog;
     private final LearningTaskRecipientDisplays recipientDisplays;
     private final Clock clock;
-    public LearningAssignmentQueries(LearningAssignmentReads tasks,LearningTaskProviders providers,LearningTaskSliceMapper mapper,
+    public LearningAssignmentQueries(LearningAssignmentReads tasks,TaskAuthority authority,LearningTaskSliceMapper mapper,
             LearningTaskLedgerMapper ledger,LearningTaskQueries catalog,LearningTaskRecipientDisplays recipientDisplays,
             Clock clock) {
-        this.tasks=tasks; this.providers=providers; this.mapper=mapper; this.ledger=ledger; this.catalog=catalog;
+        this.tasks=tasks; this.authority=authority; this.mapper=mapper; this.ledger=ledger; this.catalog=catalog;
         this.recipientDisplays=recipientDisplays; this.clock=clock;
     }
     public long ownTask(long assignment) {
-        providers.authorize(TaskAction.MY_READ,null,null);
+        this.authority.authorize(TaskAction.MY_READ,null,null);
         Long task=mapper.assignmentTask(assignment);if(task==null) throw missing();tasks.mine(task,assignment);return task;
     }
     public MyAssignments mine(String cursor,int size,String progress) {
-        long user=providers.authorize(TaskAction.MY_READ,null,null);
+        long user=this.authority.authorize(TaskAction.MY_READ,null,null);
         LocalDateTime before=null; Long beforeId=null;
         if(cursor!=null) {
             try {
@@ -68,7 +68,7 @@ public class LearningAssignmentQueries {
     }
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public AssignmentPage assignments(long task,int page,int size,String allocation,String progress,Long user) {
-        long actor=providers.authorize(TaskAction.READ,task,null);
+        long actor=this.authority.authorize(TaskAction.READ,task,null);
         catalog.get(task);
         var assignments=mapper.page(task,allocation,progress,user,((long)page-1)*size,size).stream()
                 .map(id -> tasks.adminAssignment(task,id).assignment()).toList();
@@ -78,8 +78,8 @@ public class LearningAssignmentQueries {
     }
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public TaskStatistics statistics(long task) {
-        providers.authorize(TaskAction.STATISTICS,task,null);
-        var t=catalog.get(task).task();
+        this.authority.authorize(TaskAction.STATISTICS,task,null);
+        var t=catalog.get(task);
         LocalDateTime now=LocalDateTime.ofInstant(clock.instant(),TimeConfig.BUSINESS_ZONE);
         int active=0,completed=0,notStarted=0,pending=0,rejected=0,overdue=0,onTime=0,historicalCompleted=0,revoked=0;
         var all=ledger.assignments(task);
@@ -105,7 +105,7 @@ public class LearningAssignmentQueries {
         return new ContractProblemException(org.springframework.http.HttpStatus.BAD_REQUEST,"/problems/invalid-cursor","Cursor does not match current user and query");
     }
 
-    public record MyAssignments(List<TaskSnapshot> items, String nextCursor) {}
+    public record MyAssignments(List<AssignmentView> items, String nextCursor) {}
     public record AssignmentRow(AssignmentDetail assignment, LearningTaskRecipientOptions.Display recipientDisplay) {}
     public record AssignmentPage(List<AssignmentRow> items, int page, int pageSize, int totalItems) {}
 

@@ -24,17 +24,19 @@ import cn.jualn.miniapp.module.learningtask.model.AssignmentSubject;
 import cn.jualn.miniapp.module.learningtask.model.TaskAudience;
 import cn.jualn.miniapp.module.learningtask.model.TaskRecipient;
 import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
+import cn.jualn.miniapp.module.learningtask.service.access.CurrentTaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskReadScope;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentQueries;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskIntegrations;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
+import cn.jualn.miniapp.module.learningtask.service.draft.PublicTaskArticles;
+import cn.jualn.miniapp.module.learningtask.service.notification.DurableTaskNoticeAcceptance;
 import cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskNotifications;
 import cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskReminderHandler;
 import cn.jualn.miniapp.module.learningtask.service.notification.TaskNotice;
 import cn.jualn.miniapp.module.learningtask.service.submission.LearningTaskSubmissionQueries;
+import cn.jualn.miniapp.module.learningtask.service.submission.PrivateTaskMaterials;
 import cn.jualn.miniapp.module.learningtask.web.LearningTaskProblemAdvice;
 import cn.jualn.miniapp.module.learningtask.web.assignment.LearningAssignmentController;
 import cn.jualn.miniapp.module.learningtask.web.assignment.LearningAssignmentConverter;
@@ -265,7 +267,7 @@ class LearningTaskDraftHttpTest {
 
         db.update("DELETE FROM rbac_user_role_assignment WHERE user_id=9 AND role_code='LEARNING_MANAGER'");
         String grant=boundLearningDuty(9,"LEARNING_MANAGE");
-        provider.integrated=context.getBean(LearningTaskIntegrations.class);
+        provider.integrated=TestTaskPorts.integrated(context);
         var wx=context.getBean(cn.jualn.miniapp.third.wx.client.WxClient.class);
         org.mockito.Mockito.when(wx.msgSecCheck(org.mockito.ArgumentMatchers.any())).thenAnswer(invocation -> {
             assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
@@ -574,7 +576,7 @@ class LearningTaskDraftHttpTest {
         }
         db.update("DELETE FROM rbac_user_role_assignment WHERE user_id IN (9,10)");
         boundLearningDuty(9,"LEARNING_MANAGE");boundLearningDuty(10,"LEARNING_REVIEW");
-        provider.integrated=context.getBean(LearningTaskIntegrations.class);
+        provider.integrated=TestTaskPorts.integrated(context);
         var response=new cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse();response.setErrcode(0);response.setVerifiedPassStructure(true);
         var result=new cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse.ResultInfo();result.setSuggest("pass");response.setResult(result);
         org.mockito.Mockito.when(context.getBean(cn.jualn.miniapp.third.wx.client.WxClient.class).msgSecCheck(org.mockito.ArgumentMatchers.any())).thenAnswer(invocation->{
@@ -661,14 +663,17 @@ class LearningTaskDraftHttpTest {
     }
 
     /** TEST ONLY: trusted fixtures define these grants. No property, profile or bean can install them in main. */
-    static class ControlledDraftProviders implements LearningTaskProviders {
+    static class ControlledDraftProviders implements TestTaskPorts {
         final JdbcTemplate db;
-        final LearningTaskIntegrations unavailable;
+        final CurrentTaskAuthority unavailableAuthority;
+        final PublicTaskArticles publicArticles;
+        final PrivateTaskMaterials unavailableMaterials;
+        final DurableTaskNoticeAcceptance unavailableNotices;
         volatile boolean productionDenial;
         volatile boolean safetyUnavailable;
         volatile boolean revoked;
         volatile LearningTaskAuthorizationPolicy formal;
-        volatile LearningTaskProviders integrated;
+        volatile TestTaskPorts integrated;
         ControlledDraftProviders(JdbcTemplate db,ArticleReferenceReadService articles) {
             this.db=db;
             var policy=org.mockito.Mockito.mock(LearningTaskAuthorizationPolicy.class);
@@ -677,8 +682,10 @@ class LearningTaskDraftHttpTest {
             var notices=org.mockito.Mockito.mock(LearningTaskNotifications.class);
             org.mockito.Mockito.doThrow(unavailable(Dependency.NOTIFICATION_ACCEPTANCE)).when(notices).accept(org.mockito.ArgumentMatchers.any());
             org.mockito.Mockito.doThrow(unavailable(Dependency.NOTIFICATION_ACCEPTANCE)).when(notices).reconcile(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.any());
-            unavailable=new LearningTaskIntegrations(articles,policy,(actor,text)->{throw unavailable(Dependency.CONTENT_SAFETY);},
-                    org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService.class),notices);
+            unavailableAuthority=new CurrentTaskAuthority(policy,null,null);
+            publicArticles=new PublicTaskArticles(articles);
+            unavailableMaterials=new PrivateTaskMaterials(null);
+            unavailableNotices=new DurableTaskNoticeAcceptance(notices);
         }
         public long authorize(TaskAction action,Long task,Long owner) {
             if(integrated!=null) { return integrated.authorize(action,task,owner); }
@@ -688,7 +695,7 @@ class LearningTaskDraftHttpTest {
                 return StpUtil.getLoginIdAsLong();
             }
             AdminStpUtil.STP_LOGIC.checkLogin();
-            if(productionDenial) { return unavailable.authorize(action,task,owner); }
+            if(productionDenial) { return unavailableAuthority.authorize(action,task,owner); }
             if(formal!=null) { return formal.authorize(action,owner); }
             long actor=AdminStpUtil.STP_LOGIC.getLoginIdAsLong();
             int valid=db.queryForObject("SELECT COUNT(*) FROM user_profile WHERE id=? AND status=1 AND deleted_at IS NULL",Integer.class,actor);
@@ -711,21 +718,22 @@ class LearningTaskDraftHttpTest {
             if(formal!=null) { return TaskReadScope.globalNamespace(); }
             return new TaskReadScope(db.queryForList("SELECT id FROM learning_task WHERE created_by=?",Long.class,actor));
         }
-        public Set<Long> publiclyVisibleArticles(Set<Long> ids) { return unavailable.publiclyVisibleArticles(ids); }
-        public String audienceVersion(long actor,long task) {return integrated==null?unavailable.audienceVersion(actor,task):integrated.audienceVersion(actor,task);}
-        public String own(long actor,AssignmentSubject subject) {return integrated==null?unavailable.own(actor,subject):integrated.own(actor,subject);}
-        public TaskRecipient recipient(AssignmentSubject subject) {return integrated==null?unavailable.recipient(subject):integrated.recipient(subject);}
-        public List<TaskRecipient> resolve(long actor,TaskAudience audience) { return integrated==null?unavailable.resolve(actor,audience):integrated.resolve(actor,audience); }
+        public Set<Long> publiclyVisibleArticles(Set<Long> ids) { return publicArticles.publiclyVisibleArticles(ids); }
+        public String audienceVersion(long actor,long task) {return integrated==null?missingDependency(Dependency.AUTHORIZATION):integrated.audienceVersion(actor,task);}
+        public String own(long actor,AssignmentSubject subject) {return integrated==null?missingDependency(Dependency.PERSON_RESOLVER):integrated.own(actor,subject);}
+        public TaskRecipient recipient(AssignmentSubject subject) {return integrated==null?missingDependency(Dependency.PERSON_RESOLVER):integrated.recipient(subject);}
+
         public TaskReadScope reviewableTasks(){return integrated==null?readableTasks():integrated.reviewableTasks();}
         public void creationTarget(long actor,cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target target){if(integrated!=null)integrated.creationTarget(actor,target);}
-        public List<TaskRecipient> resolve(long actor,long task,TaskAudience audience){return integrated==null?resolve(actor,audience):integrated.resolve(actor,task,audience);}
+        public List<TaskRecipient> resolve(long actor,long task,TaskAudience audience){return integrated==null?missingDependency(Dependency.AUTHORIZATION):integrated.resolve(actor,task,audience);}
+        private static <T> T missingDependency(Dependency dependency) { throw unavailable(dependency); }
         public void finish(long actor,boolean user){if(integrated!=null)integrated.finish(actor,user);}
-        public void article(long actor,long id) { unavailable.article(actor,id); }
+        public void article(long actor,long id) { publicArticles.article(actor,id); }
         public void textSafety(long actor,String text) { if(integrated!=null) { integrated.textSafety(actor,text); return; } if(safetyUnavailable) { throw unavailable(Dependency.CONTENT_SAFETY); } }
-        public void publicationCapabilities(TaskRequirements rules) { if(integrated!=null) { integrated.publicationCapabilities(rules); return; } unavailable.publicationCapabilities(rules); }
-        public void bindPrivateFiles(long user,long assignment,long submission,List<Long> ids,TaskRequirements rules) { unavailable.bindPrivateFiles(user,assignment,submission,ids,rules); }
-        public void accept(List<TaskNotice> notices) { if(integrated!=null) { integrated.accept(notices); return; } unavailable.accept(notices); }
-        public void reconcile(long task,LocalDateTime now) { if(integrated!=null) { integrated.reconcile(task,now); return; } unavailable.reconcile(task,now); }
+        public void publicationCapabilities(TaskRequirements rules) { if(integrated!=null) { integrated.publicationCapabilities(rules); return; } unavailableMaterials.publicationCapabilities(rules); }
+        public void bindPrivateFiles(long user,long assignment,long submission,List<Long> ids,TaskRequirements rules) { unavailableMaterials.bindPrivateFiles(user,assignment,submission,ids,rules); }
+        public void accept(List<TaskNotice> notices) { if(integrated!=null) { integrated.accept(notices); return; } unavailableNotices.accept(notices); }
+        public void reconcile(long task,LocalDateTime now) { if(integrated!=null) { integrated.reconcile(task,now); return; } unavailableNotices.reconcile(task,now); }
     }
     @TestConfiguration @EnableWebMvc @EnableTransactionManagement
     @MapperScan("cn.jualn.miniapp.module.learningtask.mapper")

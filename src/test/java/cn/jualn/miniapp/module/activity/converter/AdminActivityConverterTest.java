@@ -1,10 +1,14 @@
 package cn.jualn.miniapp.module.activity.converter;
 
+import cn.jualn.miniapp.module.activity.web.query.ActivityResourceConverter;
+
+import cn.jualn.miniapp.module.activity.web.management.AdminActivityConverter;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.activity.enums.ActivityCategory;
-import cn.jualn.miniapp.module.activity.bo.ActivityDetailBO;
-import cn.jualn.miniapp.module.activity.bo.AdminActivityDetailBO;
-import cn.jualn.miniapp.module.activity.dto.admin.AdminActivitySaveRequest;
+import cn.jualn.miniapp.module.activity.model.ActivityCategory;
+import cn.jualn.miniapp.module.activity.model.query.ActivityDetailBO;
+import cn.jualn.miniapp.module.activity.model.management.AdminActivityDetailBO;
+import cn.jualn.miniapp.module.activity.web.management.AdminActivitySaveRequest;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.OffsetDateTime;

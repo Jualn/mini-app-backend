@@ -7,16 +7,19 @@ import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper;
 import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
-import cn.jualn.miniapp.module.learningtask.model.TaskSnapshot;
 import cn.jualn.miniapp.module.learningtask.model.TaskStatus;
+import cn.jualn.miniapp.module.learningtask.model.TaskWriteResult;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
+import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
+import cn.jualn.miniapp.module.learningtask.service.credit.TaskCreditAccess;
 import cn.jualn.miniapp.module.learningtask.service.receipt.LearningTaskReceipts;
 import cn.jualn.miniapp.module.learningtask.service.receipt.LearningTaskStorageJson;
 import cn.jualn.miniapp.module.learningtask.service.state.LockedTaskState;
 import cn.jualn.miniapp.module.learningtask.service.state.TaskRules;
 import cn.jualn.miniapp.module.learningtask.service.state.TaskSnapshots;
 import cn.jualn.miniapp.module.learningtask.service.state.TaskVersions;
+import cn.jualn.miniapp.module.learningtask.service.submission.TaskMaterialAccess;
+import cn.jualn.miniapp.module.learningtask.service.submission.TaskTextScreening;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Objects;
@@ -39,7 +42,11 @@ public class LearningTaskDrafts {
     private final AdminAuditJournal managementAudit;
     private final LearningTaskMapper tasks;
     private final LearningTaskLedgerMapper ledger;
-    private final LearningTaskProviders providers;
+    private final TaskAuthority authority;
+    private final TaskMaterialAccess materials;
+    private final TaskArticles articles;
+    private final TaskTextScreening screening;
+    private final TaskCreditAccess credits;
     private final TransactionTemplate writes;
     private final LearningTaskReceipts receipts;
     private final LockedTaskState state;
@@ -52,7 +59,7 @@ public class LearningTaskDrafts {
             AdminAuditJournal managementAudit,
             LearningTaskMapper tasks,
             LearningTaskLedgerMapper ledger,
-            LearningTaskProviders providers,
+            TaskAuthority authority, TaskMaterialAccess materials, TaskArticles articles, TaskTextScreening screening, TaskCreditAccess credits,
             PlatformTransactionManager transactionManager,
             LearningTaskReceipts receipts,
             LockedTaskState state,
@@ -63,7 +70,11 @@ public class LearningTaskDrafts {
         this.managementAudit = managementAudit;
         this.tasks = tasks;
         this.ledger = ledger;
-        this.providers = providers;
+        this.authority = authority;
+        this.materials = materials;
+        this.articles = articles;
+        this.screening = screening;
+        this.credits = credits;
         this.writes = new TransactionTemplate(transactionManager);
         this.writes.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
         this.receipts = receipts;
@@ -75,12 +86,12 @@ public class LearningTaskDrafts {
     }
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public TaskSnapshot create(SaveDraftCommand c, String key) {
-        long actor = providers.authorize(TaskAction.CREATE, null, null);
+    public TaskWriteResult create(SaveDraftCommand c, String key) {
+        long actor = this.authority.authorize(TaskAction.CREATE, null, null);
         var request = receipts.request(actor, false, "createLearningTask", 0, key, c);
-        TaskSnapshot replay = writes.execute(status -> {
-            providers.authorize(TaskAction.CREATE, null, null);
-            providers.creationTarget(actor, c.managementTarget());
+        TaskWriteResult replay = writes.execute(status -> {
+            this.authority.authorize(TaskAction.CREATE, null, null);
+            this.authority.creationTarget(actor, c.managementTarget());
             var stored = ledger.findRequest(request);
             if (stored == null) {
                 return null;
@@ -91,31 +102,31 @@ public class LearningTaskDrafts {
             if (stored.getResult() == null) {
                 return null;
             }
-            TaskSnapshot previous = storage.read(stored.getResult(), TaskSnapshot.class);
+            TaskWriteResult previous = storage.readReceipt(stored.getResult());
             LearningTask current = state.task(previous.task().taskId());
-            providers.authorize(TaskAction.CREATE, current.getId(), current.getCreatedBy());
+            this.authority.authorize(TaskAction.CREATE, current.getId(), current.getCreatedBy());
             return previous;
         });
         if (replay != null) {
             return replay;
         }
         TaskDefinition.validate(c, TaskRules.precision(PlatformTime.businessNow(clock)), true);
-        providers.preparePublicationCapabilities(c.requirements());
+        this.materials.preparePublicationCapabilities(c.requirements());
         if (c.articleId() != null) {
-            providers.article(actor, c.articleId());
+            this.articles.article(actor, c.articleId());
         }
-        providers.textSafety(actor, c.title() + "\n" + c.description());
+        this.screening.textSafety(actor, c.title() + "\n" + c.description());
         return writes.execute(status -> {
-            providers.authorize(TaskAction.CREATE, null, null);
+            this.authority.authorize(TaskAction.CREATE, null, null);
             return receipts.once(actor, false, "createLearningTask", 0, key, c, () -> {
-                providers.authorize(TaskAction.CREATE, null, null);
-                providers.creationTarget(actor, c.managementTarget());
+                this.authority.authorize(TaskAction.CREATE, null, null);
+                this.authority.creationTarget(actor, c.managementTarget());
                 LocalDateTime now = TaskRules.precision(PlatformTime.businessNow(clock));
                 TaskDefinition.validate(c, now, true);
-                providers.publicationCapabilities(c.requirements());
-                if (c.credit() != null) providers.validateCredit(actor, null, c.managementTarget(), c.credit());
+                this.materials.publicationCapabilities(c.requirements());
+                if (c.credit() != null) this.credits.validateCredit(actor, null, c.managementTarget(), c.credit());
                 if (c.articleId() != null) {
-                    providers.article(actor, c.articleId());
+                    this.articles.article(actor, c.articleId());
                 }
                 LearningTask t = new LearningTask();
                 t.setTitle(c.title());
@@ -127,7 +138,7 @@ public class LearningTaskDrafts {
                 t.setReplacesTaskId(c.replacesTaskId());
                 t.setCarriedAssignmentIds(c.carriedAssignmentIds() == null ? null : storage.write(c.carriedAssignmentIds()));
                 if (c.replacesTaskId() != null)
-                    providers.validateReplacement(actor, c.managementTarget(), c.replacesTaskId(), false);
+                    this.authority.validateReplacement(actor, c.managementTarget(), c.replacesTaskId(), false);
                 t.setAudience(c.audience() == null ? null : storage.write(c.audience()));
                 t.setReviewRequired(c.reviewRequired());
                 t.setFirstDeadline(TaskRules.precision(c.firstDeadline()));
@@ -146,15 +157,15 @@ public class LearningTaskDrafts {
     }
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public TaskSnapshot edit(long taskId, EditTaskCommand c, String tag) {
-        providers.authorize(TaskAction.EDIT, taskId, null);
+    public TaskWriteResult edit(long taskId, EditTaskCommand c, String tag) {
+        this.authority.authorize(TaskAction.EDIT, taskId, null);
         LearningTask candidate = writes.execute(status -> edited(taskId, c, tag));
-        if (c.requirements() != null) providers.preparePublicationCapabilities(c.requirements());
-        long actor = providers.authorize(TaskAction.EDIT, taskId, null);
+        if (c.requirements() != null) this.materials.preparePublicationCapabilities(c.requirements());
+        long actor = this.authority.authorize(TaskAction.EDIT, taskId, null);
         if (c.articlePresent() && c.articleId() != null && !Objects.equals(c.articleId(), writes.execute(s -> state.task(taskId).getArticleId()))) {
-            providers.article(actor, candidate.getArticleId());
+            this.articles.article(actor, candidate.getArticleId());
         }
-        providers.textSafety(actor, candidate.getTitle() + "\n" + candidate.getDescription());
+        this.screening.textSafety(actor, candidate.getTitle() + "\n" + candidate.getDescription());
         return writes.execute(status -> {
             Long previousArticle = state.task(taskId).getArticleId();
             LearningTask current = edited(taskId, c, tag);
@@ -162,17 +173,17 @@ public class LearningTaskDrafts {
                 throw cn.jualn.miniapp.common.exception.ContractProblemException.preconditionFailed();
             }
             if (c.articlePresent() && current.getArticleId() != null && !Objects.equals(previousArticle, current.getArticleId())) {
-                providers.article(providers.authorize(TaskAction.EDIT, taskId, null), current.getArticleId());
+                this.articles.article(this.authority.authorize(TaskAction.EDIT, taskId, null), current.getArticleId());
             }
             if (c.creditPresent() && c.credit() != null) {
                 if (ledger.assignments(taskId).stream().anyMatch(a -> a.getPersonId() == null))
                     throw invalid("credit");
-                providers.validateCredit(actor, taskId, storage.read(current.getManagementTarget(), UnifiedModels.Target.class), c.credit());
+                this.credits.validateCredit(actor, taskId, storage.read(current.getManagementTarget(), UnifiedModels.Target.class), c.credit());
             }
             if (c.carriedAssignmentIds() != null && current.getReplacesTaskId() != null)
-                providers.validateReplacement(actor, storage.read(current.getManagementTarget(), UnifiedModels.Target.class),
+                this.authority.validateReplacement(actor, storage.read(current.getManagementTarget(), UnifiedModels.Target.class),
                         current.getReplacesTaskId(), false);
-            providers.finish(actor, false);
+            this.authority.finish(actor, false);
             LocalDateTime now = TaskRules.precision(PlatformTime.businessNow(clock));
             state.saveTask(current, now);
             managementAudit.operation(java.util.UUID.randomUUID().toString(), actor, "updateLearningTask", "LEARNING_TASK", Long.toString(taskId), cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.utcBusiness(now));
@@ -181,9 +192,9 @@ public class LearningTaskDrafts {
     }
 
     private LearningTask edited(long taskId, EditTaskCommand c, String tag) {
-        providers.authorize(TaskAction.EDIT, taskId, null);
+        this.authority.authorize(TaskAction.EDIT, taskId, null);
         LearningTask t = state.task(taskId);
-        providers.authorize(TaskAction.EDIT, taskId, null);
+        this.authority.authorize(TaskAction.EDIT, taskId, null);
         versions.checkTask(tag, t);
         boolean requirementsChanged = c.requirements() != null && !c.requirements().equals(storage.read(t.getRequirements(), TaskRequirements.class))
                 || c.reviewRequired() != null && !c.reviewRequired().equals(t.getReviewRequired())
@@ -228,7 +239,7 @@ public class LearningTaskDrafts {
         }
         LocalDateTime now = TaskRules.precision(PlatformTime.businessNow(clock));
         TaskDefinition.validate(snapshots.definition(t), now, c.firstDeadline() != null);
-        if (c.requirements() != null) providers.publicationCapabilities(c.requirements());
+        if (c.requirements() != null) this.materials.publicationCapabilities(c.requirements());
         return t;
     }
 }

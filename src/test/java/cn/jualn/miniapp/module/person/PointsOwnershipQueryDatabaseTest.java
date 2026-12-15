@@ -3,7 +3,6 @@ package cn.jualn.miniapp.module.person;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.person.bo.PersonBO.*;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
-import cn.jualn.miniapp.module.points.bo.PointsBO;
 import cn.jualn.miniapp.module.points.entity.PointApplication;
 import cn.jualn.miniapp.module.points.mapper.PointsMapper;
 import java.time.LocalDateTime;
@@ -51,11 +50,11 @@ class PointsOwnershipQueryDatabaseTest {
             var context=f.readers.open(manager,first,second,outsider);
             var plan=f.readers.pointsQuery(manager,null,null,context);
             assertEquals(2,points.participantCount(plan));
-            assertEquals(f.subject(first),points.personStatistics(plan,new PointsBO.Query(1,1,null,null)).get(0).personId());
-            assertEquals(f.subject(second),points.personStatistics(plan,new PointsBO.Query(2,1,null,null)).get(0).personId());
-            assertTrue(points.personStatistics(plan,new PointsBO.Query(3,1,null,null)).isEmpty());
-            assertEquals(2,points.adminApplicationCount(plan,new PointsBO.Query(1,1,null,null)));
-            assertEquals(1,points.adminApplications(plan,new PointsBO.Query(1,1,null,null)).size());
+            assertEquals(f.subject(first),points.personStatistics(plan,new cn.jualn.miniapp.module.points.model.application.PointsApplicationQuery(1,1,null,null)).get(0).personId());
+            assertEquals(f.subject(second),points.personStatistics(plan,new cn.jualn.miniapp.module.points.model.application.PointsApplicationQuery(2,1,null,null)).get(0).personId());
+            assertTrue(points.personStatistics(plan,new cn.jualn.miniapp.module.points.model.application.PointsApplicationQuery(3,1,null,null)).isEmpty());
+            assertEquals(2,points.adminApplicationCount(plan,new cn.jualn.miniapp.module.points.model.application.PointsApplicationQuery(1,1,null,null)));
+            assertEquals(1,points.adminApplications(plan,new cn.jualn.miniapp.module.points.model.application.PointsApplicationQuery(1,1,null,null)).size());
             assertEquals(PersonFactReaders.Decision.ALLOW,f.readers.authorizePerson(manager,first,Domain.POINTS,Action.READ,context).decision());
             assertEquals(PersonFactReaders.Decision.DENY,f.readers.authorizePerson(manager,outsider,Domain.POINTS,Action.READ,context).decision());
             var generic=f.readers.plan(manager,Domain.POINTS,Action.READ,null,context);
@@ -77,16 +76,16 @@ class PointsOwnershipQueryDatabaseTest {
         f.orgGrant(manager,a,Domain.POINTS,Action.READ);
         f.tx.execute(status->{
             var context=f.readers.open(manager,multi,single);var plan=f.readers.pointsQuery(manager,null,null,context);
-            assertEquals(1,points.participantCount(plan));assertEquals(f.subject(single),points.personStatistics(plan,new PointsBO.Query(1,20,null,null)).get(0).personId());
+            assertEquals(1,points.participantCount(plan));assertEquals(f.subject(single),points.personStatistics(plan,new cn.jualn.miniapp.module.points.model.application.PointsApplicationQuery(1,20,null,null)).get(0).personId());
             assertEquals(PersonFactReaders.Decision.DENY,f.readers.authorizePerson(manager,multi,Domain.POINTS,Action.READ,context).decision());
-            var groups=points.organizationStatistics(plan,new PointsBO.Query(1,20,null,null));assertEquals(1,groups.size());assertEquals(a,groups.get(0).organizationId());
+            var groups=points.organizationStatistics(plan,new cn.jualn.miniapp.module.points.model.application.PointsApplicationQuery(1,20,null,null));assertEquals(1,groups.size());assertEquals(a,groups.get(0).organizationId());
             assertEquals(404,assertThrows(ContractProblemException.class,()->f.readers.pointsQuery(manager,null,b,context)).getStatus().value());status.setRollbackOnly();return null;
         });
         f.orgGrant(manager,b,Domain.POINTS,Action.READ);
         f.tx.execute(status->{
             var context=f.readers.open(manager);var plan=f.readers.pointsQuery(manager,null,null,context);
             assertEquals(1,points.participantCount(plan));assertEquals(1,points.organizationCount(plan));
-            var groups=points.organizationStatistics(plan,new PointsBO.Query(1,20,null,null));
+            var groups=points.organizationStatistics(plan,new cn.jualn.miniapp.module.points.model.application.PointsApplicationQuery(1,20,null,null));
             assertEquals(1,groups.stream().filter(g->g.organizationId().equals(a)).findFirst().orElseThrow().participantCount());
             assertTrue(groups.stream().noneMatch(g->g.organizationId().equals(b)));
             var filtered=f.readers.pointsQuery(manager,null,b,context);assertEquals(0,points.participantCount(filtered));assertEquals(0,points.organizationCount(filtered));return null;

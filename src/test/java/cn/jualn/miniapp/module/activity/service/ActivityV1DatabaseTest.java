@@ -1,5 +1,25 @@
 package cn.jualn.miniapp.module.activity.service;
 
+import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
+import cn.jualn.miniapp.module.activity.service.query.ActivityStagePolicy;
+import cn.jualn.miniapp.module.activity.service.query.ActivityStatisticsQueries;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityFormPolicy;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationCursor;
+
+import cn.jualn.miniapp.module.activity.service.management.ActivityAdminQueries;
+import cn.jualn.miniapp.module.activity.service.management.ActivityDraftService;
+import cn.jualn.miniapp.module.activity.service.management.ActivityLifecycleService;
+import cn.jualn.miniapp.module.activity.service.query.ActivityPublicHistory;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationPolicyService;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
+import cn.jualn.miniapp.module.activity.service.notification.ActivityReminderCatchUp;
+
+import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
+import cn.jualn.miniapp.module.activity.mapper.ActivityRegistrationMapper;
+import cn.jualn.miniapp.module.activity.model.management.AdminActivitySaveBO;
+import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionBO;
+
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
@@ -7,10 +27,8 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.infrastructure.async.job.*;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.activity.bo.*;
 import cn.jualn.miniapp.module.activity.entity.Activity;
-import cn.jualn.miniapp.module.activity.mapper.*;
-import cn.jualn.miniapp.module.activity.service.impl.ActivityRegistrationServiceImpl;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationServiceImpl;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
@@ -107,7 +125,7 @@ class ActivityV1DatabaseTest {
         var factory = new MybatisSqlSessionFactoryBean(); factory.setDataSource(data); factory.setConfiguration(config);
         factory.setGlobalConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig()
                 .setDbConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig.DbConfig().setLogicNotDeleteValue("NULL").setLogicDeleteValue("NOW()"))
-                .setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler()));
+                .setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC())));
         factory.setMapperLocations(new PathMatchingResourcePatternResolver().getResources("classpath*:mapper/*.xml"));
         var session = new SqlSessionTemplate(factory.getObject());
         if (!config.hasMapper(TimelineMapper.class)) config.addMapper(TimelineMapper.class);
@@ -119,15 +137,15 @@ class ActivityV1DatabaseTest {
         catchUp = proxy(new ActivityReminderCatchUp(jobs,timeline));
         authorization = mock(CurrentAuthorization.class);
         people = mock(PersonBusinessScopes.class);
-        policies = proxy(new ActivityRegistrationPolicyService(authorization, activities, people, JSON));
-        registrations = proxy(new ActivityRegistrationServiceImpl(authorization,activities,records,new ActivityParticipationPolicy(),timeline,history,catchUp,policies));
+        policies = proxy(new ActivityRegistrationPolicyService(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicVisibility(), cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), authorization, activities, people, JSON));
+        registrations = proxy(new ActivityRegistrationServiceImpl(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicVisibility(), cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), authorization,activities,records,new ActivityParticipationPolicy(),timeline,history,catchUp,policies));
         content = mock(EventContentService.class);
         when(content.actions(eq(TargetType.ACTIVITY),anyLong())).thenReturn(List.of(cn.jualn.miniapp.module.eventcontent.bo.EventActionBO.builder().actionType(7).actionKey("external").label("external").targetValue("https://example.test/join").sortOrder(0).build()));
-        adminQueries = new ActivityAdminQueries(authorization,content,activities,mock(ActivityEnrollmentService.class),mock(MediaQueries.class),timeline);
-        var owner = new ActivityLifecycleService(authorization,content,activities,history,timeline,mock(RedisService.class),mock(NotifyService.class),new ActivityParticipationPolicy(),adminQueries);
+        adminQueries = new ActivityAdminQueries(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), authorization,content,activities,mock(ActivityEnrollmentService.class),mock(MediaQueries.class),timeline);
+        var owner = new ActivityLifecycleService(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), authorization,content,activities,history,timeline,mock(RedisService.class),mock(NotifyService.class),new ActivityParticipationPolicy(),adminQueries);
         org.springframework.test.util.ReflectionTestUtils.setField(owner,"managementAudit",mock(AdminAuditJournal.class));
         lifecycle = proxy(owner);
-        drafts = proxy(new ActivityDraftService(authorization,content,activities,history,mock(cn.jualn.miniapp.module.media.service.MediaService.class),timeline,mock(RedisService.class),registrations,lifecycle,adminQueries,mock(AdminAuditJournal.class)));
+        drafts = proxy(new ActivityDraftService(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), authorization,content,activities,history,mock(cn.jualn.miniapp.module.media.service.MediaService.class),timeline,mock(RedisService.class),registrations,lifecycle,adminQueries,mock(AdminAuditJournal.class)));
         jdbc.update("INSERT IGNORE INTO user_profile(id,openid) VALUES(42,'activity-v1-user'),(43,'activity-v1-other')");
         jdbc.update("INSERT INTO activity(user_id,title,summary,category,organizer,location,audience_summary,audience_department_ids,registration_mode,participant_mode,publish_status,lifecycle_status,form_schema,form_version,frozen_form_fields) VALUES(42,'public title','summary',4,'organizer','public room','campus',JSON_ARRAY(),2,1,1,0,?,'f1',JSON_EXTRACT(?,'$.fields'))",FORM,FORM);
         id = jdbc.queryForObject("SELECT MAX(id) FROM activity",Long.class);
@@ -161,9 +179,10 @@ class ActivityV1DatabaseTest {
         cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.switchTo(9L);
         try {
             var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(
-                    new cn.jualn.miniapp.module.activity.controller.admin.AdminActivityRegistrationController(
-                            registrations, new cn.jualn.miniapp.module.activity.converter.AdminActivityRegistrationResourceConverter()),
-                    new cn.jualn.miniapp.module.activity.controller.admin.ActivityStatisticsController(new ActivityStatisticsQueries(authorization, activities)))
+                    new cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationController(
+                            registrations, new cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationResourceConverter(),
+                            new cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationReports(authorization, activities, records, ActivityTestServices.publicVisibility())),
+                    new cn.jualn.miniapp.module.activity.web.management.ActivityStatisticsController(new ActivityStatisticsQueries(authorization, activities)))
                     .setControllerAdvice(new cn.jualn.miniapp.common.exception.GlobalExceptionHandler()).build();
             String base = "/v1/admin/activities";
             var candidates = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(base + "/registration-candidates")
@@ -337,7 +356,7 @@ class ActivityV1DatabaseTest {
 
     AdminActivitySaveBO command() {
         return AdminActivitySaveBO.builder().id(id).operatorId(9L).canonicalFullReplacement(true)
-                .title("public title").summary("summary").category(cn.jualn.miniapp.module.activity.enums.ActivityCategory.ACADEMIC_SEMINAR)
+                .title("public title").summary("summary").category(cn.jualn.miniapp.module.activity.model.ActivityCategory.ACADEMIC_SEMINAR)
                 .organizer("organizer").location("public room").audienceSummary("campus").audienceDepartmentIds("[]").contactsJson("[]")
                 .registrationMode(2).participantMode(1).formSchema(ActivityFormPolicy.parse(FORM))
                 .sections(List.of()).actions(List.of()).attachmentLinks(List.of())
@@ -405,7 +424,7 @@ class ActivityV1DatabaseTest {
         registrations.submitContract(id,"f1",answers(),null);
         jdbc.update("UPDATE activity SET publish_status=2,title='private edit',location='secret room' WHERE id=?",id);
         var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(
-                new cn.jualn.miniapp.module.activity.controller.MyActivityRegistrationsController(registrations,new cn.jualn.miniapp.module.activity.converter.PersonalRegistrationConverter()))
+                new cn.jualn.miniapp.module.activity.web.registration.MyActivityRegistrationsController(registrations,new cn.jualn.miniapp.module.activity.web.registration.PersonalRegistrationConverter()))
                 .setControllerAdvice(new cn.jualn.miniapp.common.exception.GlobalExceptionHandler()).build();
         var response=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/v1/users/me/activity-registrations").accept(org.springframework.http.MediaType.APPLICATION_JSON))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
@@ -427,8 +446,8 @@ class ActivityV1DatabaseTest {
         cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.switchTo(9L);
         try {
             var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(
-                    new cn.jualn.miniapp.module.activity.controller.admin.ActivityStatisticsController(new ActivityStatisticsQueries(authorization,activities)),
-                    new cn.jualn.miniapp.module.activity.controller.admin.CanonicalAdminActivityLifecycleController(lifecycle,new cn.jualn.miniapp.module.activity.converter.AdminActivityConverter()))
+                    new cn.jualn.miniapp.module.activity.web.management.ActivityStatisticsController(new ActivityStatisticsQueries(authorization,activities)),
+                    new cn.jualn.miniapp.module.activity.web.management.CanonicalAdminActivityLifecycleController(lifecycle,new cn.jualn.miniapp.module.activity.web.management.AdminActivityConverter()))
                     .setControllerAdvice(new cn.jualn.miniapp.common.exception.GlobalExceptionHandler()).build();
             mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/v1/admin/activities/{id}/statistics",id).accept(org.springframework.http.MediaType.APPLICATION_JSON))
                     .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())

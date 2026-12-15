@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.activity.service;
 
+import cn.jualn.miniapp.module.activity.service.notification.ActivityReminderPolicy;
+
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.notify.reminder.ReminderSpec;

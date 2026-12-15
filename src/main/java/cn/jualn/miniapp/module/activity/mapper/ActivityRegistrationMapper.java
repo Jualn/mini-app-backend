@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.activity.mapper;
 
 import cn.jualn.miniapp.module.activity.entity.ActivityRegistration;
-import cn.jualn.miniapp.module.activity.bo.ActivityRegistrationBO;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -19,7 +19,7 @@ public interface ActivityRegistrationMapper extends BaseMapper<ActivityRegistrat
     List<ActivityRegistration> pageContract(@Param("activityId") Long activityId, @Param("status") Integer status,
             @Param("offset") long offset, @Param("limit") int limit);
     long countContract(@Param("activityId") Long activityId, @Param("status") Integer status);
-    List<cn.jualn.miniapp.module.activity.bo.ActivityRegistrationCountBO> countSubmittedByActivityIds(
+    List<cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationCountBO> countSubmittedByActivityIds(
             @Param("activityIds") Collection<Long> activityIds);
     List<ActivityRegistration> exportContract(@Param("activityId") Long activityId,
             @Param("status") Integer status);

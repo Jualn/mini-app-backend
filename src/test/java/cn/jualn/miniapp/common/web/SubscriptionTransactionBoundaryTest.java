@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.common.web;
 
+import cn.jualn.miniapp.module.activity.service.ActivityTestServices;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
@@ -7,8 +8,8 @@ import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.entity.ActivityEnrollment;
 import cn.jualn.miniapp.module.activity.mapper.ActivityEnrollmentMapper;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
-import cn.jualn.miniapp.module.activity.service.ActivityEnrollmentService;
-import cn.jualn.miniapp.module.activity.service.impl.ActivityEnrollmentServiceImpl;
+import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
+import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentServiceImpl;
 import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
 import cn.jualn.miniapp.module.publicevent.entity.PublicEventSubscription;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
@@ -61,7 +62,7 @@ class SubscriptionTransactionBoundaryTest {
         UserContext.setUserId(7L);
         try (var context = context(connection)) {
             context.registerBean(ActivityEnrollmentServiceImpl.class, () -> new ActivityEnrollmentServiceImpl(
-                    relations, activities, mock(cn.jualn.miniapp.module.activity.service.ActivityReminderCatchUp.class), mock(RedisService.class), mock(SubjectExistenceService.class)));
+                    ActivityTestServices.publicVisibility(), relations, activities, mock(cn.jualn.miniapp.module.activity.service.notification.ActivityReminderCatchUp.class), mock(RedisService.class), mock(SubjectExistenceService.class)));
             context.refresh();
             assertTrue(context.getBean(ActivityEnrollmentService.class).subscribeWithState(10L).subscribed());
             verify(connection).commit();

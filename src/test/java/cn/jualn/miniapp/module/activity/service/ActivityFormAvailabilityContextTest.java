@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.activity.service;
 
+import cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import java.time.LocalDateTime;

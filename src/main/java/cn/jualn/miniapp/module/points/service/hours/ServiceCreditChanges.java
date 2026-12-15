@@ -1,5 +1,9 @@
 package cn.jualn.miniapp.module.points.service.hours;
 
+import cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization;
+import cn.jualn.miniapp.module.points.service.receipt.PointsCommandReceipts;
+import cn.jualn.miniapp.module.points.service.report.PointsReports;
+
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.*;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -13,8 +17,8 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import static cn.jualn.miniapp.common.exception.ContractProblemException.conflict;
-import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursAuthorization.Duty.POINTS_POLICY_MANAGE;
-import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursProtocol.*;
+import static cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization.Duty.POINTS_POLICY_MANAGE;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.*;
 
 @Service
 @RequiredArgsConstructor
@@ -24,12 +28,12 @@ public class ServiceCreditChanges {
     private final ServiceHoursAuthorization authorization;
     private final ObjectMapper json;
 
-    static JsonNode parse(ObjectMapper json, String raw) {
+    public static JsonNode parse(ObjectMapper json, String raw) {
         try { return json.readTree(raw); }
         catch (JsonProcessingException error) { throw new IllegalStateException("Unreadable credit evidence",error); }
     }
 
-    static List<CreditBinding> selection(ServiceHoursMapper store, ObjectMapper json, Item item, JsonNode credit,
+    public static List<CreditBinding> selection(ServiceHoursMapper store, ObjectMapper json, Item item, JsonNode credit,
                                          boolean requireActive) {
         if (!credit.path("enabled").isBoolean()) throw invalid("credit");
         if (!credit.path("enabled").asBoolean()) {
@@ -62,7 +66,7 @@ public class ServiceCreditChanges {
         return result;
     }
 
-    static JsonNode current(ServiceHoursMapper store, ObjectMapper json, Item item) {
+    public static JsonNode current(ServiceHoursMapper store, ObjectMapper json, Item item) {
         var raw = store.credit(item.id());
         if (raw != null) return parse(json,raw);
         var refs = store.bindings(item.id()).stream().map(b -> wire("planId",b.planId(),"revisionId",b.revisionId(),
@@ -147,7 +151,7 @@ public class ServiceCreditChanges {
         return impact;
     }
 
-    static boolean evidence(String category, JsonNode settings, String source, Long registration, Long activity) {
+    public static boolean evidence(String category, JsonNode settings, String source, Long registration, Long activity) {
         if (settings.isMissingNode()) return true;
         if ("DUTY_SERVICE".equals(category)) return "PERSON_SELECTION".equals(source);
         if ("VOLUNTEERING".equals(category) && "HOST_NOTICE_SELF_REGISTRATION_ATTENDANCE"

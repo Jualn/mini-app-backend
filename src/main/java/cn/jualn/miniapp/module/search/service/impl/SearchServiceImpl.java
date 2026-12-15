@@ -4,12 +4,12 @@ import cn.jualn.miniapp.config.TimeConfig;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
-import cn.jualn.miniapp.module.activity.enums.ActivityStatus;
+import cn.jualn.miniapp.module.activity.api.ActivityVisibility;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.result.PageResult;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.activity.bo.ActivitySearchBO;
+import cn.jualn.miniapp.module.activity.model.query.ActivitySearchBO;
 import cn.jualn.miniapp.module.post.bo.PostListBO;
 import cn.jualn.miniapp.module.post.bo.PostSearchBO;
 import cn.jualn.miniapp.module.post.enums.PostStatus;
@@ -44,7 +44,7 @@ public class SearchServiceImpl implements SearchService {
     private static final int MAX_PAGE_SIZE = 50;
 
     private final SearchDocMapper searchDocMapper;
-    private final cn.jualn.miniapp.module.points.service.hours.ActivityParticipation participation;
+    private final ActivityVisibility activityVisibility;
     private final RedisService redisService;
     private final PostQueries postService;
 
@@ -73,7 +73,7 @@ public class SearchServiceImpl implements SearchService {
                 actualQuery.getTargetType().getCode(),
                 actualQuery.getLastPublishedAt(),
                 actualQuery.getLastId(),
-                pageSize + 1, participation.audience(UserContext.getUserId())
+                pageSize + 1, currentVisibility()
         );
         boolean hasMore = results.size() > pageSize;
         if (hasMore) {
@@ -92,7 +92,7 @@ public class SearchServiceImpl implements SearchService {
             throw ContractProblemException.badRequest("keyword 不能为空");
         }
 
-        return normalizeTabs(searchDocMapper.selectTabCounts(normalizedKeyword,participation.audience(UserContext.getUserId())));
+        return normalizeTabs(searchDocMapper.selectTabCounts(normalizedKeyword, currentVisibility()));
     }
 
     @Override
@@ -135,6 +135,11 @@ public class SearchServiceImpl implements SearchService {
             return;
         }
         searchDocMapper.deleteByTarget(targetType.getCode(), targetId);
+    }
+
+    private SearchDocMapper.Visibility currentVisibility() {
+        var audience = activityVisibility.audience(UserContext.getUserId());
+        return new SearchDocMapper.Visibility(audience.person(), audience.organizations());
     }
 
     private void assertTargetType(TargetType targetType) {

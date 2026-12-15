@@ -10,12 +10,12 @@
 
 ## 所有权与执行入口
 
-`web/` 按草稿、受众、发布、分配、提交与计分组织 HTTP 入口和表示，Converter 不查询数据库。`service/` 按状态变化与权限划分事务入口：
+`web/` 按草稿、受众、发布、分配、提交与计分组织 HTTP 入口和表示，Converter 不查询数据库；ID、时间、严格请求字段解析位于共享 HTTP 层，受众与计分字段由各自的请求解析器解释。`service/` 按状态变化与权限划分事务入口：
 
 - `LearningTaskDrafts` 保存草稿与编辑，`LearningTaskQueries` 读取管理详情与列表；`LearningTaskPublication` 冻结预览、发布和追加分配，`LearningTaskLifecycle` 负责期限、关闭及取消。
 - `LearningTaskAssignments` 负责确认、撤销及个别窗口；`LearningTaskSubmissions` 负责材料提交，`LearningTaskReviews` 负责审核与纠正。Points 仅通过 `api/LearningReviewCorrections` 在原申诉事务内复核指定人员的成果，不获得一般审核或查询能力。`LearningCreditFacts` 维护成果计分协作；`LearningTaskCreditChanges` 负责计分变更预览、应用及补算。
-- `LockedTaskState` 按父任务、分配的顺序提供持锁读取与版本更新；`LearningTaskReceipts` 在调用方事务内完成请求指纹核对、原结果回放、提交前复核及审计。`model/TaskSnapshot` 是历史收据结构，不是 HTTP 响应；兼容证据见 `LearningTaskTransactionReplayTest`（真实 Jackson 和 Spring 代理，JDBC/行数据为替身，不代替 MySQL 测试）。
-- `LearningAssignmentQueries` 与 `LearningTaskSubmissionQueries` 读取分配、统计、成果及审核上下文；`LearningTaskScopePolicy` 拥有任务管理归属与受众上限。User/Person、Article、私有媒体、安全检查、通知和异步调度保留各自 owner，不建立平行身份或审批模型。
+- `LockedTaskState` 按父任务、分配的顺序提供持锁读取与版本更新；`LearningTaskReceipts` 在调用方事务内完成请求指纹核对、原结果回放、提交前复核及审计。历史 `PERSON_V66` JSON 结构由收据内的 `TaskReceiptPayload` 承载，不作为 HTTP 响应或查询结果；计分预览/补算仅在收据兼容边界转换历史 `details`。保留既有请求指纹、时间字符串和回放顺序；回归入口为 `LearningTaskTransactionReplayTest`。
+- `LearningAssignmentQueries` 与 `LearningTaskSubmissionQueries` 读取分配、统计、成果及审核上下文；`LearningTaskScopePolicy` 拥有任务管理归属与受众上限。用例分别依赖授权与复核、人员责任、文章、内容安全、附件、计分及耐久通知能力，不再依赖综合 Provider。User/Person、Article、私有媒体、安全检查、通知和异步调度保留各自 owner，不建立平行身份或审批模型。计分接入 Points 的 `LearningCreditAccounting`。
 
 `LearningTaskConfigurationQueries` 在原任务READ授权和REPEATABLE_READ事务内提供配置显示摘要；负责方组织名称和保存的组织分组名称必须由同源读取来源覆盖。Article owner 的 `publicTitle` 只查公开可读文章标题；不扩展通用组织／文章管理权限。摘要独立no-store且不参与编辑ETag。`LearningTaskClosure` 由摘要查询与原持锁close操作共同使用，按全部有效分配判断截止、待审和补交窗口；该查询不授予生命周期操作权。依赖不可用保留真实错误，缺失可选名称不伪造ID名称；无数据库迁移。
 

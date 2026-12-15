@@ -1,14 +1,18 @@
 package cn.jualn.miniapp.module.activity.converter;
 
+import cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationResourceConverter;
+
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
+import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionBO;
+
 import org.springframework.http.HttpStatus;
 import cn.dev33.satoken.SaManager;
 import cn.dev33.satoken.stp.StpInterface;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.exception.*;
 import cn.jualn.miniapp.common.web.AdminQueryNoStoreFilter;
-import cn.jualn.miniapp.module.activity.controller.admin.AdminActivityRegistrationController;
-import cn.jualn.miniapp.module.activity.service.ActivityRegistrationService;
-import cn.jualn.miniapp.module.activity.bo.*;
+import cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationController;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.*;
 import java.time.LocalDateTime;
@@ -37,7 +41,7 @@ class AdminActivityInvalidationMvcTest {
         var storage=mock(cn.dev33.satoken.context.model.SaStorage.class);Map<String,Object> state=new HashMap<>();
         when(storage.get(anyString())).thenAnswer(i->state.get(i.getArgument(0)));when(storage.set(anyString(),any())).thenAnswer(i->{state.put(i.getArgument(0),i.getArgument(1));return storage;});when(storage.delete(anyString())).thenAnswer(i->{state.remove(i.getArgument(0));return storage;});
         SaManager.getSaTokenContext().setContext(mock(cn.dev33.satoken.context.model.SaRequest.class),mock(cn.dev33.satoken.context.model.SaResponse.class),storage);AdminStpUtil.STP_LOGIC.switchTo(9L);
-        mvc=MockMvcBuilders.standaloneSetup(new AdminActivityRegistrationController(service,new AdminActivityRegistrationResourceConverter()))
+        mvc=MockMvcBuilders.standaloneSetup(new AdminActivityRegistrationController(service,new AdminActivityRegistrationResourceConverter(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationReports.class)))
             .setControllerAdvice(new GlobalExceptionHandler()).setMessageConverters(new MappingJackson2HttpMessageConverter(json)).addFilters(new AdminQueryNoStoreFilter()).build();
     }
     @AfterEach void stop(){SaManager.setStpInterface(previous);SaManager.getSaTokenContext().clearContext();}

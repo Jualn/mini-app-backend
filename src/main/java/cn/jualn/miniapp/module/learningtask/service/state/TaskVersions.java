@@ -5,7 +5,7 @@ import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.module.learningtask.entity.LearningAssignment;
 import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.model.LearningTaskEtags;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
+import cn.jualn.miniapp.module.learningtask.service.draft.TaskArticles;
 import java.time.Clock;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -14,22 +14,22 @@ import org.springframework.stereotype.Service;
 /** Strong conditional writes include dynamic article and responsibility state. */
 @Service
 public class TaskVersions {
-    private final LearningTaskProviders providers;
+    private final TaskArticles articles;
     private final TaskSnapshots snapshots;
     private final Clock clock;
 
     public TaskVersions(
-            LearningTaskProviders providers,
+            TaskArticles articles,
             TaskSnapshots snapshots,
             @Qualifier("applicationClock") Clock clock) {
-        this.providers = providers;
+        this.articles = articles;
         this.snapshots = snapshots;
         this.clock = clock;
     }
 
     private String taskResource(LearningTask task) {
         String availability = task.getArticleId() == null ? null :
-                (providers.publiclyVisibleArticles(Set.of(task.getArticleId())).contains(task.getArticleId()) ? "AVAILABLE" : "UNAVAILABLE");
+                (this.articles.publiclyVisibleArticles(Set.of(task.getArticleId())).contains(task.getArticleId()) ? "AVAILABLE" : "UNAVAILABLE");
         return LearningTaskEtags.resource(task.getArticleId(), availability);
     }
 

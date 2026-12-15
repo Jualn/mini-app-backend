@@ -16,7 +16,7 @@ import static cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.mi
 @Service
 @RequiredArgsConstructor
 @Transactional(propagation=Propagation.MANDATORY)
-public class LearningTaskResponsibilities {
+public class LearningTaskResponsibilities implements TaskRecipients {
     private final PersonBusinessScopes persons;
     private final UserLearningTaskRecipientService accounts;
 

@@ -2,6 +2,7 @@ package cn.jualn.miniapp.module.person.service.access;
 import cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.*;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.module.person.api.PersonCohort;
 import cn.jualn.miniapp.module.person.entity.ManagedPersonRows;
 import cn.jualn.miniapp.module.person.entity.PersonRows;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
@@ -117,6 +118,23 @@ public class PersonBusinessScopes {
         var stage = developmentStage(person,now());
         return facts.experiences(person).stream().filter(row -> row.endedBefore()==null && row.stageId().equals(stage))
                 .map(PersonMapper.Experience::cohortId).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+    }
+
+    /** Cohorts in existing stage/number order, within the caller's Person snapshot. */
+    public List<PersonCohort> organizationCohorts(String organizationId) {
+        return facts.cohorts(new PersonMapper.CohortFilter(organizationId, null, Integer.MAX_VALUE, 0))
+                .stream().map(PersonBusinessScopes::cohortFact).toList();
+    }
+
+    /** A cohort fact, or null when it does not exist; authorization stays with the caller. */
+    public PersonCohort cohort(String cohortId) {
+        var cohort = facts.cohort(cohortId);
+        return cohort == null ? null : cohortFact(cohort);
+    }
+
+    private static PersonCohort cohortFact(PersonMapper.Cohort cohort) {
+        return new PersonCohort(cohort.cohortId(), cohort.organizationId(), cohort.stageId(),
+                cohort.number(), cohort.startsOn());
     }
 
     public String registeredClass(String personId) {

@@ -11,7 +11,6 @@ import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePoli
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
-import cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService;
 import java.sql.Connection;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -38,7 +37,7 @@ class LearningTaskConfigurationScopeTest {
         var at = LocalDateTime.of(2026, 11, 22, 18, 0);
         when(auth.currentNow(9)).thenReturn(new Decision(9, Source.ASSIGNMENT, "v", "c", at, true, List.of()));
         when(persons.organizationFact("owner")).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.OrganizationFact("owner", "负责组织", "ACTIVE"));
-        var policy = new LearningTaskScopePolicy(persons, auth, duties, tasks, mock(UserLearningTaskRecipientService.class),
+        var policy = new LearningTaskScopePolicy(persons, auth, duties, tasks,
                 mock(UserCurrentLoginAccess.class), mock(LearningTaskResponsibilities.class));
         TransactionSynchronizationManager.setActualTransactionActive(true);
         TransactionSynchronizationManager.setCurrentTransactionIsolationLevel(Connection.TRANSACTION_REPEATABLE_READ);

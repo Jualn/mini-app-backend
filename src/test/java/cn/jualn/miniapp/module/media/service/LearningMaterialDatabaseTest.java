@@ -1,5 +1,8 @@
 package cn.jualn.miniapp.module.media.service;
 
+import cn.jualn.miniapp.module.learningtask.service.access.CurrentTaskAuthority;
+import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.media.bo.PointMaterialBO.*;
 import cn.jualn.miniapp.module.media.mapper.LearningMaterialMapper;
@@ -139,8 +142,8 @@ class LearningMaterialDatabaseTest {
         db.update("INSERT INTO person_account_binding(id,user_id,person_id,status,revision,started_at,verification_method,source_reference,started_by) VALUES(?,9,?,'ACTIVE',1,UTC_TIMESTAMP(6),'ADMIN_MANUAL','synthetic trusted rebind',9)",binding,person);
         var users=mock(cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService.class);when(users.available(List.of(9L))).thenReturn(List.of(9L));
         var responsibilities=new cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities(persons,users);
-        var provider=new cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskIntegrations(mock(cn.jualn.miniapp.module.article.service.ArticleReferenceReadService.class),mock(cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy.class),mock(cn.jualn.miniapp.module.learningtask.api.LearningTaskTextSafety.class),users,mock(cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskNotifications.class));
-        org.springframework.test.util.ReflectionTestUtils.setField(provider,"responsibilities",responsibilities);
+        var provider = new CurrentTaskAuthority(mock(cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy.class),
+                mock(cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy.class), responsibilities);
         tx.executeWithoutResult(s->{persons.lock(false);var error=assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->provider.requireOtherReviewer(9,42,person));assertEquals(403,error.getStatus().value());provider.requireOtherReviewer(9,42,"another-person");});
         db.update("UPDATE person_profile SET status='ARCHIVED' WHERE id=?",person);
         tx.executeWithoutResult(s->{persons.lock(false);var recipient=responsibilities.recipient(cn.jualn.miniapp.module.learningtask.model.AssignmentSubject.person(person));assertEquals("PERSON_UNAVAILABLE",recipient.availability());assertEquals(9L,recipient.deliveryUserId());assertEquals(binding,recipient.bindingId());});

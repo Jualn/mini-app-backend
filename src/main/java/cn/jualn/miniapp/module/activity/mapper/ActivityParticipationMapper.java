@@ -34,21 +34,4 @@ public interface ActivityParticipationMapper {
     List<Binding> bindings(long id);
     @Select("SELECT id,user_id FROM activity_registration WHERE activity_id=#{id} AND status=1 ORDER BY id")
     List<Registration> registrations(long id);
-    @Select("""
-        SELECT p.session_id FROM service_participant p JOIN activity_session_binding b ON b.session_id=p.session_id
-        WHERE p.registration_id=#{registration} AND p.state IN ('ASSIGNED','EFFECTIVE') ORDER BY p.session_id LIMIT 1
-        """)
-    String assigned(long registration);
-    @Update("""
-        UPDATE service_participant p JOIN activity_session_binding b ON b.session_id=p.session_id
-        SET p.state='REMOVED',p.version=p.version+1
-        WHERE p.registration_id=#{registration} AND p.state='ASSIGNED' AND p.check_in_at IS NULL AND p.check_out_at IS NULL
-        """)
-    void release(long registration);
-    @Update("""
-        UPDATE service_participant SET state='ASSIGNED',version=version+1,registration_id=#{registration}
-        WHERE session_id=#{session} AND person_id=#{person} AND state='REMOVED'
-          AND check_in_at IS NULL AND check_out_at IS NULL
-        """)
-    int restore(@Param("session") String session,@Param("person") String person,@Param("registration") long registration);
 }

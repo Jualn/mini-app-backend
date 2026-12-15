@@ -5,20 +5,19 @@ import cn.jualn.miniapp.module.learningtask.entity.LearningSubmission;
 import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.model.CreditSelection;
 import cn.jualn.miniapp.module.learningtask.model.SubmissionWindow;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
 import cn.jualn.miniapp.module.learningtask.service.receipt.LearningTaskStorageJson;
 import org.springframework.stereotype.Service;
 
 /** Record the effective outcome with original first-submission eligibility. */
 @Service
 public class LearningCreditFacts {
-    private final LearningTaskProviders providers;
+    private final TaskCreditAccess credits;
     private final LearningTaskStorageJson storage;
 
     public LearningCreditFacts(
-            LearningTaskProviders providers,
+            TaskCreditAccess credits,
             LearningTaskStorageJson storage) {
-        this.providers = providers;
+        this.credits = credits;
         this.storage = storage;
     }
 
@@ -32,7 +31,7 @@ public class LearningCreditFacts {
     }
 
     public void writeCredit(CreditSelection credit, LearningTask task, LearningAssignment assignment, LearningSubmission submission, String outcome) {
-        providers.creditFact(credit, assignment.getPersonId(), task.getId(), assignment.getId(), submission.getId(), outcome,
+        this.credits.creditFact(credit, assignment.getPersonId(), task.getId(), assignment.getId(), submission.getId(), outcome,
                 eligibleForCredit(assignment), assignment.getFirstSubmissionWindow() != null);
     }
 

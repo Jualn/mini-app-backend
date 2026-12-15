@@ -7,11 +7,17 @@ import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader;
 import cn.jualn.miniapp.module.authorization.service.RbacCatalog;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
+import cn.jualn.miniapp.module.learningtask.service.access.CurrentTaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskIntegrations;
+import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities;
+import cn.jualn.miniapp.module.learningtask.service.credit.PlanTaskCredits;
+import cn.jualn.miniapp.module.learningtask.service.draft.PublicTaskArticles;
+import cn.jualn.miniapp.module.learningtask.service.notification.DurableTaskNoticeAcceptance;
 import cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskNotifications;
 import cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskReminderHandler;
+import cn.jualn.miniapp.module.learningtask.service.submission.PrivateTaskMaterials;
+import cn.jualn.miniapp.module.learningtask.service.submission.TrustedTaskTextScreening;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
 import cn.jualn.miniapp.module.notify.service.NotifyService;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationInboxService;
@@ -39,7 +45,7 @@ import static org.mockito.Mockito.mock;
         cn.jualn.miniapp.module.authorization.service.UnifiedDutyReader.class,cn.jualn.miniapp.module.authorization.service.UnifiedDutyCatalog.class,
         cn.jualn.miniapp.module.authorization.service.UnifiedAuthorizationService.class,
         CurrentAuthorization.class,RbacAuthorizationReader.class,AuthorizationPermissions.class,LearningTaskAuthorizationPolicy.class,
-        LearningTaskIntegrations.class,LearningTaskTextSafetyCheckService.class,UserLearningTaskRecipientService.class,
+        CurrentTaskAuthority.class, LearningTaskResponsibilities.class, PublicTaskArticles.class, PrivateTaskMaterials.class, TrustedTaskTextScreening.class, PlanTaskCredits.class, DurableTaskNoticeAcceptance.class,LearningTaskTextSafetyCheckService.class,UserLearningTaskRecipientService.class,
         LearningTaskNotifications.class,NotificationInboxService.class,cn.jualn.miniapp.infrastructure.async.job.JobService.class,
         LearningTaskReminderHandler.class,
         cn.jualn.miniapp.infrastructure.async.job.JobClaimService.class,
@@ -101,7 +107,7 @@ class LearningTaskVerticalTestBeans {
                     new io.micrometer.core.instrument.simple.SimpleMeterRegistry(),
                     mock(cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper.class),
                     users,
-                    java.util.List.of(new cn.jualn.miniapp.module.activity.service.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class))),
+                    java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class))),
                     mock(cn.jualn.miniapp.infrastructure.cache.RedisService.class),
                     mock(cn.jualn.miniapp.module.notify.converter.NotifyConverter.class),
                     jobs,
@@ -115,7 +121,7 @@ class LearningTaskVerticalTestBeans {
                 json,
                 mock(cn.jualn.miniapp.module.notify.mapper.NotificationPreferenceMapper.class),
                 new cn.jualn.miniapp.module.user.service.UserNotificationIdentityService(profiles),
-                java.util.List.of(new cn.jualn.miniapp.module.activity.service.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class)))),
+                java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class)))),
                     java.util.List.of(),
                     mock(cn.jualn.miniapp.module.notify.reminder.ReminderReconcileService.class));
     }

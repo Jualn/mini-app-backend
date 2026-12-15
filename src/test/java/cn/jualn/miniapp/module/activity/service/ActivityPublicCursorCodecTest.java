@@ -1,10 +1,12 @@
 package cn.jualn.miniapp.module.activity.service;
 
+import cn.jualn.miniapp.module.activity.service.query.ActivityPublicCursorCodec;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.activity.bo.ActivityPageBO;
+import cn.jualn.miniapp.module.activity.model.query.ActivityPageBO;
 import org.junit.jupiter.api.Test;
 
 class ActivityPublicCursorCodecTest {

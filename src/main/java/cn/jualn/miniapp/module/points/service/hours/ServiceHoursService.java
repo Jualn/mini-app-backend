@@ -1,11 +1,15 @@
 package cn.jualn.miniapp.module.points.service.hours;
 
+import static cn.jualn.miniapp.module.points.model.PointsPage.page;
+
+import cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization;
+import cn.jualn.miniapp.module.points.service.receipt.PointsCommandReceipts;
+
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
-import cn.jualn.miniapp.common.pagination.AdminIdCursorCodec;
-import cn.jualn.miniapp.module.activity.service.ActivityServiceAttendanceAccess;
+import cn.jualn.miniapp.module.activity.api.ActivityServiceAttendanceAccess;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Decision;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
-import cn.jualn.miniapp.module.points.service.hours.ServiceHoursAuthorization.Duty;
+import cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization.Duty;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.*;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -25,17 +29,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 
-import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursAuthorization.Duty.*;
-import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursProtocol.*;
+import static cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization.Duty.*;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.*;
 
 @Service
 @RequiredArgsConstructor
 @Transactional(isolation = Isolation.READ_COMMITTED)
 public class ServiceHoursService {
-    static final Duty[] ITEM_READ = {SERVICE_ITEM_MANAGE, SERVICE_ROSTER_MANAGE, SERVICE_HOURS_RECOGNIZE,
-            SERVICE_RECORD_CORRECT, SERVICE_RECORD_IMPORT, POINTS_POLICY_MANAGE};
-    static final Duty[] RECORD_READ = {SERVICE_HOURS_RECOGNIZE, SERVICE_RECORD_CORRECT, SERVICE_RECORD_IMPORT,
-            POINTS_HOURS_REPORT};
     private static final Duty[] ROSTER_READ = {SERVICE_ROSTER_MANAGE, SERVICE_HOURS_RECOGNIZE};
     private static final Set<String> ASSIGNMENT_SOURCES = Set.of("PERSON_SELECTION", "ACTIVITY_REGISTRATION");
     private final ServiceHoursMapper store;
@@ -44,167 +44,11 @@ public class ServiceHoursService {
     private final ActivityServiceAttendanceAccess activities;
     private final ObjectMapper json;
 
-    private static Duty[] matching(Duty[] duties, String category) {
+    static Duty[] matching(Duty[] duties, String category) {
         if (category == null) return duties;
         var allowed = java.util.Arrays.copyOf(duties,duties.length+1);
         allowed[duties.length] = ServiceHoursAuthorization.coordinator(category);
         return allowed;
-    }
-
-    public Map<String,Object> items(long actor, String organization, String category, int limit, String cursor) {
-        var decision = authorization.decision(actor);
-        var page = page("service-items", actor, limit, cursor, organization, category);
-        var results = new java.util.ArrayList<Item>();
-        boolean allowed = false;
-        for (var type : category == null ? CATEGORIES : Set.of(category(category))) {
-            var scope = authorization.availableScope(decision,matching(ITEM_READ,type));
-            if (scope.isEmpty() || organization != null && !scope.includes(organization)) continue;
-            allowed = true;
-            results.addAll(store.items(scope.filter(organization),type,0,Math.addExact(page.offset(),page.fetch())));
-        }
-        if (!allowed) throw denied();
-        results.sort(java.util.Comparator.comparing(Item::createdAt).thenComparing(Item::id).reversed());
-        return page.result(results.stream().skip(page.offset()).limit(page.fetch()).map(this::itemView).toList());
-    }
-
-    public Map<String,Object> item(long actor, String itemId) {
-        var item = item(itemId, false);
-        var scope = authorization.read(actor, matching(ITEM_READ,item.category()));
-        scope.require(item.organization());
-        return itemView(item);
-    }
-
-    private Map<String,Object> itemView(Item item) {
-        var result = view(item);
-        result.put("credit", ServiceCreditChanges.current(store,json,item));
-        return result;
-    }
-
-    public JsonNode createItem(long actor, String key, JsonNode body) {
-        fields(body, "organizationId", "category", "title", "activityId", "credit");
-        String organization = id(body, "organizationId");
-        Decision decision = authorization.begin(actor);
-        String category = choice(body, "category", CATEGORIES);
-        authorization.requireWrite(decision, organization, SERVICE_ITEM_MANAGE, ServiceHoursAuthorization.coordinator(category));
-        String title = text(body, "title", 200);
-        Long activity = body.has("activityId") ? numericId(id(body, "activityId")) : null;
-        if (activity != null && "DUTY_SERVICE".equals(category)) throw invalid("activityId");
-        return command(actor, "ADMIN", "create-item", "", key, body, () -> {
-            people.requireOrganization(organization);
-            if (activity != null) {
-                activities.requireNotCancelled(activity, true);
-                if (store.ownedActivity(activity)) throw state("组织活动须使用发布时建立的参与事项");
-                authorization.requireWrite(decision,organization,SERVICE_ITEM_MANAGE);
-            }
-            var item = new Item(id(), organization, category, title, activity, "ACTIVE", store.now());
-            var credit = body.has("credit") ? body.get("credit") : json.createObjectNode().put("enabled",false);
-            ServiceCreditChanges.selection(store,json,item,credit,true);
-            store.insertItem(item, actor);
-            store.setCredit(item.id(),credit.toString());
-            return itemView(item);
-        });
-    }
-
-    public JsonNode cancelItem(long actor, String itemId, String key) {
-        Decision decision = authorization.begin(actor);
-        var item = item(itemId, true);
-        authorization.requireWrite(decision, item.organization(), SERVICE_ITEM_MANAGE, ServiceHoursAuthorization.coordinator(item.category()));
-        return command(actor, "ADMIN", "cancel-item", itemId, key, null, () -> {
-            store.cancelItem(itemId);
-            return view(item(itemId, false));
-        });
-    }
-
-    public Map<String,Object> sessions(long actor, String itemId, int limit, String cursor) {
-        var item = item(itemId, false);
-        authorization.read(actor, matching(ITEM_READ,item.category())).require(item.organization());
-        var page = page("service-sessions", actor, limit, cursor, itemId);
-        return page.result(store.sessions(itemId, page.offset(), page.fetch()).stream().map(this::sessionView).toList());
-    }
-
-    public Map<String,Object> session(long actor, String sessionId) {
-        var session = session(sessionId);
-        var parent = item(session.itemId(), false);
-        authorization.read(actor, matching(ITEM_READ,parent.category())).require(parent.organization());
-        return sessionView(session);
-    }
-
-    private Map<String,Object> sessionView(Session session) {
-        var result = view(session);
-        if (!"ACTIVE".equals(session.status())) return result;
-        var credit = store.credit(session.itemId());
-        int days = Integer.MAX_VALUE;
-        if (credit != null) {
-            for (var ref : ServiceCreditChanges.parse(json,credit).path("revisions")) {
-                var rule = store.creditRule(ref.path("revisionId").asText());
-                if (rule==null) throw new IllegalStateException("Missing credit revision");
-                days = Math.min(days,ServiceCreditChanges.parse(json,rule.policy()).at("/settings/recognitionWorkdays").asInt(3));
-            }
-        }
-        if (days == Integer.MAX_VALUE) days = 3;
-        var due = session.through();
-        while (days>0) {
-            due = due.plusDays(1);
-            if (due.getDayOfWeek().getValue()<=5) days--;
-        }
-        result.put("recognitionDueOn",due);
-        result.put("recognitionStatus",!store.pendingRecognition(session.id()) ? "COMPLETED" :
-                shanghaiDate(store.now()).isAfter(due) ? "OVERDUE" : "PENDING");
-        return result;
-    }
-
-    public JsonNode createSession(long actor, String itemId, String key, JsonNode body) {
-        fields(body, "title", "date", "attendanceRule");
-        Decision decision = authorization.begin(actor);
-        var item = item(itemId, true);
-        authorization.requireWrite(decision, item.organization(), SERVICE_ITEM_MANAGE, ServiceHoursAuthorization.coordinator(item.category()));
-        var session = arrangement(itemId,body);
-        return command(actor, "ADMIN", "create-session", itemId, key, body, () -> {
-            active(item, null);
-            var credit = store.credit(item.id());
-            if (credit!=null) {
-                for (var ref : ServiceCreditChanges.parse(json,credit).path("revisions"))
-                    if (store.creditRule(ref.path("revisionId").asText()).effectiveFrom().isAfter(session.from())) throw invalid("date");
-            }
-            store.insertSession(session, actor);
-            return sessionView(session);
-        });
-    }
-
-    static Session arrangement(String itemId, JsonNode body) {
-        fields(body,"title","date","attendanceRule");
-        String title = text(body, "title", 200);
-        LocalDate date = date(text(body, "date", 10), "date");
-        var rule = body.path("attendanceRule");
-        String mode = choice(rule, "mode", Set.of("MANUAL", "FIXED", "CHECK_IN_OUT"));
-        Integer fixed = null;
-        LocalDateTime starts = null;
-        LocalDateTime ends = null;
-        switch (mode) {
-            case "FIXED" -> {
-                fields(rule, "mode", "minutes");
-                fixed = minutes(rule, "minutes");
-            }
-            case "CHECK_IN_OUT" -> {
-                fields(rule, "mode", "startsAt", "endsAt");
-                starts = instant(rule, "startsAt");
-                ends = instant(rule, "endsAt");
-                if (!ends.isAfter(starts) || !shanghaiDate(starts).equals(date)) throw invalid("attendanceRule");
-            }
-            default -> fields(rule, "mode");
-        }
-        return new Session(id(), itemId, title, date, date, null, mode, fixed, starts, ends, "ACTIVE");
-    }
-
-    public JsonNode cancelSession(long actor, String sessionId, String key) {
-        Decision decision = authorization.begin(actor);
-        var context = locked(sessionId);
-        authorization.requireWrite(decision, context.item().organization(), SERVICE_ITEM_MANAGE,
-                ServiceHoursAuthorization.coordinator(context.item().category()));
-        return command(actor, "ADMIN", "cancel-session", sessionId, key, null, () -> {
-            store.cancelSession(sessionId);
-            return view(session(sessionId));
-        });
     }
 
     public Map<String,Object> participants(long actor, String sessionId, int limit, String cursor) {
@@ -252,7 +96,7 @@ public class ServiceHoursService {
         if (registrations && !store.managedActivity(context.item().activityId(),context.item().organization(),context.item().id()))
             activities.requireRegistrationRead(actor);
         return command(actor, "ADMIN", "add-participants", sessionId, key, body, () -> {
-            active(context.item(), context.session());
+            ServiceSessionFacts.active(activities, context.item(), context.session());
             var mode = store.allocation(context.item().id());
             if (mode != null && (!registrations || !"ASSIGN".equals(mode))) throw state("该活动不允许手工安排");
             var result = new ArrayList<Map<String,Object>>();
@@ -317,7 +161,7 @@ public class ServiceHoursService {
         return command(user, "USER", operation, sessionId, key, json.valueToTree(person), () -> {
             var now = store.now();
             if (out ? row.checkOut() != null : row.checkIn() != null) return assignment(context, row, now);
-            active(context.item(), context.session());
+            ServiceSessionFacts.active(activities, context.item(), context.session());
             if (!"ASSIGNED".equals(row.state()) || !"CHECK_IN_OUT".equals(context.session().mode()))
                 throw state("场次不接受签到签退");
             if (out) {
@@ -438,15 +282,6 @@ public class ServiceHoursService {
         });
     }
 
-    public Map<String,Object> recordHistory(long actor, boolean admin, String recordId) {
-        var scope = admin ? authorization.read(actor, RECORD_READ) : null;
-        String person = admin ? null : authorization.self(actor);
-        var row = record(recordId);
-        if (admin) scope.require(row.organization());
-        else if (!person.equals(row.personId())) throw missing();
-        return history(row);
-    }
-
     public JsonNode changeRecord(long actor, String recordId, String key, JsonNode body) {
         Decision decision = authorization.begin(actor);
         var original = record(recordId);
@@ -458,7 +293,7 @@ public class ServiceHoursService {
         });
     }
 
-    void correctAppeal(long actor, String recordId, String person, String org, JsonNode body) {
+    public void correctAppeal(long actor, String recordId, String person, String org, JsonNode body) {
         var original = record(recordId);
         if (!org.equals(original.organization()) || !person.equals(original.personId())) throw missing();
         authorization.independentActor(actor, person);
@@ -472,36 +307,18 @@ public class ServiceHoursService {
             if (revoke) fields(body, "action", "expectedVersion", "reason");
             else fields(body, "action", "expectedVersion", "minutes", "reason");
             version(body, fact.version());
-            return history(change(actor, fact, action, revoke ? null : recognizedMinutes(body, "minutes", fact.category()),
+            return ServiceRecordHistory.history(store, change(actor, fact, action, revoke ? null : recognizedMinutes(body, "minutes", fact.category()),
                     text(body, "reason", 2000), store.now(), null));
     }
 
-    public Map<String,Object> records(long actor, boolean admin, String organization, String person, String session,
-                                     String category, LocalDate from, LocalDate through, String state,
-                                     int limit, String cursor) {
-        var filter = recordFilter(actor, admin, organization, person, session, category, from, through, state);
-        var page = page("service-records-" + admin, actor, limit, cursor, organization, filter.person(), session,
-                category, from, through, state);
-        return page.result(store.records(filter, page.offset(), page.fetch()).stream().map(ServiceHoursService::view).toList());
-    }
-
-    public byte[] exportRecords(long actor, String organization, String person, String session, String category,
-                                LocalDate from, LocalDate through, String state) {
-        if (person == null && session == null) throw invalid("personId");
-        checkRange(from, through);
-        var filter = new RecordFilter(authorization.read(actor, POINTS_HOURS_REPORT).filter(organization),
-                person, session, category(category), from, through, state);
-        return ServiceHoursWorkbook.records(store.records(filter, null, null));
-    }
-
-    Context offline(long actor, String person, String organization, String category, String title,
+    public Context offline(long actor, String person, String organization, String category, String title,
                     LocalDate from, LocalDate through, String ordinal, LocalDateTime now) {
         if (through.isAfter(shanghaiDate(now))) throw state("不能提前认定服务");
         if (store.hasRelatedFact(organization, category, title, from, through, ordinal, person, "")) throw duplicate();
         return createOffline(actor, organization, category, title, from, through, ordinal, now);
     }
 
-    Context createOffline(long actor, String organization, String category, String title, LocalDate from,
+    public Context createOffline(long actor, String organization, String category, String title, LocalDate from,
                           LocalDate through, String ordinal, LocalDateTime now) {
         if (through.isAfter(shanghaiDate(now))) throw state("不能提前认定服务");
         var item = new Item(id(), organization, category, title, null, "ACTIVE", now);
@@ -511,13 +328,13 @@ public class ServiceHoursService {
         return new Context(item, session);
     }
 
-    Participant manualParticipant(long actor, Context context, String person, String source) {
+    public Participant manualParticipant(long actor, Context context, String person, String source) {
         if (!people.historicalMembers(context.item().organization(), start(context.session().from()),
                 start(context.session().through().plusDays(1))).contains(person)) throw missing();
         return addManualParticipant(actor, context, person, source);
     }
 
-    Participant addManualParticipant(long actor, Context context, String person, String source) {
+    public Participant addManualParticipant(long actor, Context context, String person, String source) {
         var row = store.participant(context.session().id(), person);
         if (row != null) throw duplicate();
         row = new Participant(context.session().id(), person, personName(person), source, null, "ASSIGNED",
@@ -526,7 +343,7 @@ public class ServiceHoursService {
         return row;
     }
 
-    Recognition recognize(long actor, Participant row, String source, Integer minutes, String reason,
+    public Recognition recognize(long actor, Participant row, String source, Integer minutes, String reason,
                           LocalDateTime now, String proposal, String batch) {
         if (row.recordId() != null) throw duplicate();
         String record = id();
@@ -537,7 +354,7 @@ public class ServiceHoursService {
         return record(record);
     }
 
-    Recognition change(long actor, Recognition row, String action, Integer minutes, String reason, LocalDateTime now,
+    public Recognition change(long actor, Recognition row, String action, Integer minutes, String reason, LocalDateTime now,
                        String proposal) {
         if (!"EFFECTIVE".equals(row.state())) throw state("记录已经撤销");
         String state = "REVOKE".equals(action) ? "REVOKED" : "EFFECTIVE";
@@ -548,13 +365,13 @@ public class ServiceHoursService {
         return record(row.id());
     }
 
-    Recognition record(String recordId) {
+    public Recognition record(String recordId) {
         var record = store.record(recordId);
         if (record == null) throw missing();
         return record;
     }
 
-    Participant participant(String session, String person) {
+    public Participant participant(String session, String person) {
         var row = store.participant(session, person);
         if (row == null) throw missing();
         return row;
@@ -570,7 +387,7 @@ public class ServiceHoursService {
         if (store.changeParticipation(row, state, in, out) != 1) throw stale();
     }
 
-    String personName(String person) {
+    public String personName(String person) {
         String name = people.personName(person);
         if (name == null) throw missing();
         return name;
@@ -581,115 +398,58 @@ public class ServiceHoursService {
         if (people.cycle(person, organization, at) == null) throw missing();
     }
 
-    private Item item(String id, boolean lock) {
-        var item = store.item(id, lock);
-        if (item == null) throw missing();
-        return item;
+    public record Context(Item item, Session session) {}
+
+    public Context context(String sessionId) {
+        var session = ServiceSessionFacts.session(store, sessionId);
+        return new Context(ServiceSessionFacts.item(store, session.itemId(), false), session);
     }
 
-    private Session session(String id) {
-        var session = store.session(id, false);
-        if (session == null) throw missing();
-        return session;
+    public Context locked(String sessionId) {
+        return ServiceSessionFacts.locked(store, activities, sessionId);
     }
 
-    record Context(Item item, Session session) {}
-
-    Context context(String sessionId) {
-        var session = session(sessionId);
-        return new Context(item(session.itemId(), false), session);
-    }
-
-    Context locked(String sessionId) {
-        var snapshot = session(sessionId);
-        var initial = item(snapshot.itemId(),false);
-        if (initial.activityId()!=null) activities.lock(initial.activityId());
-        var parent = item(snapshot.itemId(), true);
-        return new Context(parent, store.session(sessionId, true));
-    }
-
-    void ready(Context context, LocalDateTime now) {
-        active(context.item(), context.session());
+    public void ready(Context context, LocalDateTime now) {
+        ServiceSessionFacts.active(activities, context.item(), context.session());
         if (shanghaiDate(now).isBefore(context.session().through())
                 || (context.session().ends() != null && now.isBefore(context.session().ends())))
             throw state("场次尚未到认定时间");
     }
 
-    private void active(Item item, Session session) {
-        if (!"ACTIVE".equals(item.status()) || (session != null && !"ACTIVE".equals(session.status())))
-            throw state("服务事项或场次已经取消");
-        if (item.activityId() != null) activities.requireNotCancelled(item.activityId(), true);
-    }
-
-    private RecordFilter recordFilter(long actor, boolean admin, String organization, String person, String session,
-                                      String category, LocalDate from, LocalDate through, String state) {
-        checkRange(from, through);
-        if (state != null && !Set.of("EFFECTIVE", "REVOKED").contains(state)) throw invalid("state");
-        if (admin && session!=null && category==null) category = context(session).item().category();
-        var scopes = admin ? authorization.read(actor, matching(RECORD_READ,category(category))).filter(organization) : null;
-        return new RecordFilter(scopes, admin ? person : authorization.self(actor), session,
-                category(category), from, through, state);
-    }
-
-    static void checkRange(LocalDate from, LocalDate through) {
+    public static void checkRange(LocalDate from, LocalDate through) {
         if (from != null && through != null && from.isAfter(through)) throw invalid("through");
     }
 
-    private static String category(String category) {
+    static String category(String category) {
         if (category != null && !CATEGORIES.contains(category)) throw invalid("category");
         return category;
     }
 
-    JsonNode command(long actor, String type, String operation, String target, String key, JsonNode body,
+    public JsonNode command(long actor, String type, String operation, String target, String key, JsonNode body,
                      Supplier<Map<String,Object>> write) {
         return PointsCommandReceipts.execute(store, json, actor, type, operation, target, key, body, write, false);
     }
 
-    static Page page(String resource, long actor, int limit, String cursor, Object... filters) {
-        if (limit < 1 || limit > 100) throw invalid("limit");
-        String group = resource + "-" + hash(actor + ":" + java.util.Arrays.toString(filters)).substring(0, 16);
-        Long decoded = AdminIdCursorCodec.decode(cursor, group);
-        if (decoded != null && decoded > Integer.MAX_VALUE - limit) throw invalid("cursor");
-        return new Page(group, decoded == null ? 0 : decoded.intValue(), limit);
-    }
-
-    record Page(String group, int offset, int limit) {
-        int fetch() { return limit + 1; }
-
-        Map<String,Object> slice(List<Map<String,Object>> all) {
-            int start = Math.min(offset, all.size());
-            return result(all.subList(start, Math.min(start + fetch(), all.size())));
-        }
-
-        Map<String,Object> result(List<Map<String,Object>> rows) {
-            var result = new LinkedHashMap<String,Object>();
-            boolean more = rows.size() > limit;
-            result.put("items", more ? rows.subList(0, limit) : rows);
-            result.put("nextCursor", more ? AdminIdCursorCodec.encode(group, (long) offset + limit) : null);
-            return result;
-        }
-    }
-
-    static Map<String,Object> view(Item item) {
+    public static Map<String,Object> view(Item item) {
         return wire("itemId", item.id(), "organizationId", item.organization(), "category", item.category(),
                 "title", item.title(), "activityId", stringId(item.activityId()), "status", item.status(),
                 "createdAt", wireTime(item.createdAt()));
     }
 
-    static Map<String,Object> occurrence(LocalDate from, LocalDate through, String ordinal) {
+    public static Map<String,Object> occurrence(LocalDate from, LocalDate through, String ordinal) {
         return ordinal == null ? wire("kind", "DATE", "date", from.toString())
                 : wire("kind", "PERIOD", "period", wire("from", from.toString(), "through", through.toString()),
                         "sourceOrdinal", ordinal);
     }
 
-    static Map<String,Object> view(Session session) {
+    public static Map<String,Object> view(Session session) {
         return wire("sessionId", session.id(), "itemId", session.itemId(), "title", session.title(),
                 "status", session.status(), "occurrence", occurrence(session.from(), session.through(), session.ordinal()),
                 "attendanceRule", wire("mode", session.mode(), "minutes", session.fixedMinutes(),
                         "startsAt", wireTime(session.starts()), "endsAt", wireTime(session.ends())));
     }
 
-    static Integer candidate(Session session, Participant row) {
+    public static Integer candidate(Session session, Participant row) {
         if ("FIXED".equals(session.mode())) return session.fixedMinutes();
         if (!"CHECK_IN_OUT".equals(session.mode()) || row.checkIn() == null || row.checkOut() == null) return null;
         LocalDateTime start = row.checkIn().isAfter(session.starts()) ? row.checkIn() : session.starts();
@@ -698,14 +458,14 @@ public class ServiceHoursService {
         return minutes > 0 ? Math.toIntExact(Math.min(minutes, Integer.MAX_VALUE)) : null;
     }
 
-    static String attendanceIssue(Session session, Participant row, LocalDateTime now) {
+    public static String attendanceIssue(Session session, Participant row, LocalDateTime now) {
         if (!"CHECK_IN_OUT".equals(session.mode()) || now.isBefore(session.ends())) return null;
         if (row.checkIn() == null) return "MISSING_CHECK_IN";
         if (row.checkOut() == null) return "MISSING_CHECK_OUT";
         return candidate(session, row) == null ? "NO_EFFECTIVE_TIME" : null;
     }
 
-    static Map<String,Object> view(Session session, Participant row, LocalDateTime now) {
+    public static Map<String,Object> view(Session session, Participant row, LocalDateTime now) {
         return wire("sessionId", row.sessionId(), "personId", row.personId(), "displayName", row.name(),
                 "source", row.source(), "registrationId", stringId(row.registrationId()), "state", row.state(),
                 "checkInAt", wireTime(row.checkIn()), "checkOutAt", wireTime(row.checkOut()),
@@ -713,19 +473,12 @@ public class ServiceHoursService {
                 "recordId", row.recordId(), "version", Long.toString(row.version()));
     }
 
-    static Map<String,Object> view(Recognition row) {
+    public static Map<String,Object> view(Recognition row) {
         return wire("recordId", row.id(), "itemId", row.itemId(), "itemTitle", row.itemTitle(), "sessionId",
                 row.sessionId(), "personId", row.personId(), "personDisplayName", row.name(), "organizationId",
                 row.organization(), "category", row.category(), "occurrence", occurrence(row.from(), row.through(), row.ordinal()),
                 "source", row.source(), "state", row.state(), "version", Long.toString(row.version()), "minutes",
                 row.minutes(), "recognizedAt", wireTime(row.recognizedAt()), "ruleVersion", row.ruleVersion());
-    }
-
-    Map<String,Object> history(Recognition row) {
-        return wire("record", view(row), "revisions", store.revisions(row.id()).stream().map(revision ->
-                wire("version", Long.toString(revision.version()), "action", revision.action(), "actorUserId",
-                        Long.toString(revision.actor()), "actedAt", wireTime(revision.at()), "minutes", revision.minutes(),
-                        "reason", revision.reason(), "proposalId", revision.proposalId(), "importId", revision.importId())).toList());
     }
 
     private static Map<String,Object> assignment(Context context, Participant row, LocalDateTime now) {

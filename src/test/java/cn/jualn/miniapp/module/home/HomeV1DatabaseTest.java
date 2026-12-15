@@ -1,12 +1,13 @@
 package cn.jualn.miniapp.module.home;
 
+import cn.jualn.miniapp.module.activity.service.ActivityTestServices;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.config.JacksonConfig;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
-import cn.jualn.miniapp.module.activity.service.ActivityQueries;
+import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
 import cn.jualn.miniapp.module.article.mapper.ArticleCategoryMapper;
 import cn.jualn.miniapp.module.article.mapper.ArticleMapper;
 import cn.jualn.miniapp.module.article.service.impl.ArticleServiceImpl;
@@ -126,8 +127,8 @@ class HomeV1DatabaseTest {
         when(timelines.listTimelinesByTargets(any(), any())).thenReturn(Map.of(
                 31L, List.of(ongoing), 32L, List.of(finished), 33L, List.of(future), 34L, List.of(date),
                 35L, List.of(ongoing, future), 36L, List.of(future)));
-        var activities = new ActivityQueries(null, null, sql.getMapper(ActivityMapper.class), null, null, null,
-                null, timelines, null, null, null, null, null);
+        var activities = new ActivityQueries(ActivityTestServices.publicVisibility(), ActivityTestServices.publicParticipation(),
+                null, sql.getMapper(ActivityMapper.class), null, null, null, null, timelines, null, null, null, null, null);
         var authorization = mock(CurrentAuthorization.class);
         var decision = mock(RbacModels.Decision.class);
         when(authorization.current(7)).thenReturn(decision);

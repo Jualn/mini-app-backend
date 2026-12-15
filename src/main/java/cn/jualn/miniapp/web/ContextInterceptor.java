@@ -15,7 +15,7 @@ import cn.jualn.miniapp.module.admin.operation.controller.AdminAuditHttpAccess;
 import cn.jualn.miniapp.module.authorization.web.RbacHttpAccess;
 import cn.jualn.miniapp.module.person.PersonHttpAccess;
 import cn.jualn.miniapp.module.person.controller.PersonNoStoreFilter;
-import cn.jualn.miniapp.module.points.PointsHttpAccess;
+import cn.jualn.miniapp.module.points.service.access.PointsHttpAccess;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

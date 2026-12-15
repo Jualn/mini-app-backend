@@ -3,15 +3,15 @@ package cn.jualn.miniapp.module.learningtask.web.assignment;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentProgress;
 import cn.jualn.miniapp.module.learningtask.model.LearningTaskEtags;
 import cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems;
-import cn.jualn.miniapp.module.learningtask.model.TaskSnapshot;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
+import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentQueries;
+import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentReads.AssignmentView;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentReads;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskAssignments;
 import cn.jualn.miniapp.module.learningtask.service.assignment.RevokeAssignmentCommand;
 import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientDisplays;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
-import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftConverter;
+import cn.jualn.miniapp.module.learningtask.web.TaskHttpValues;
 import cn.jualn.miniapp.module.learningtask.web.publication.TaskLifecycleRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.CacheControl;
@@ -31,8 +31,7 @@ public class LearningAssignmentController {
     private final LearningAssignmentReads tasks;
     private final LearningTaskAssignments changes;
     private final LearningAssignmentQueries queries;
-    private final LearningTaskProviders providers;
-    private final LearningTaskDraftConverter drafts;
+    private final TaskAuthority authority;
     private final LearningAssignmentConverter converter;
     private final LearningTaskRecipientDisplays recipientDisplays;
 
@@ -49,7 +48,7 @@ public class LearningAssignmentController {
         } else {
             action = TaskAction.READ;
         }
-        providers.authorize(action, null, null);
+        this.authority.authorize(action, null, null);
     }
 
     @GetMapping("/v1/users/me/learning-tasks")
@@ -61,15 +60,16 @@ public class LearningAssignmentController {
 
     @GetMapping("/v1/users/me/learning-task-assignments/{assignmentId}")
     public ResponseEntity<MyAssignmentResponse> detail(@PathVariable String assignmentId) {
-        long assignment = drafts.taskId(assignmentId), task = queries.ownTask(assignment);
+        long assignment = TaskHttpValues.taskId(assignmentId), task = queries.ownTask(assignment);
         return mineResponse(tasks.mine(task, assignment));
     }
 
     @PostMapping("/v1/users/me/learning-task-assignments/{assignmentId}:confirm")
     public ResponseEntity<MyAssignmentResponse> confirm(@PathVariable String assignmentId, @RequestBody ConfirmAssignmentRequest request,
                                                                 @RequestHeader(value = "If-Match", required = false) String tag, @RequestHeader(value = "Idempotency-Key", required = false) String key) {
-        long assignment = drafts.taskId(assignmentId), task = queries.ownTask(assignment);
-        return mineResponse(changes.confirm(task, assignment, tag, key));
+        long assignment = TaskHttpValues.taskId(assignmentId), task = queries.ownTask(assignment);
+        var result = changes.confirm(task, assignment, tag, key);
+        return mineResponse(new AssignmentView(result.task(), result.assignment()));
     }
 
     @GetMapping("/v1/admin/learning-tasks/{taskId}/assignments")
@@ -80,15 +80,15 @@ public class LearningAssignmentController {
         if (allocationStatus != null && !java.util.Set.of("ACTIVE", "REVOKED").contains(allocationStatus)) {
             throw invalid("allocationStatus");
         }
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(converter.assignments(queries.assignments(drafts.taskId(taskId), number(page, Integer.MAX_VALUE),
-                number(pageSize, 100), allocationStatus, progress, userId == null ? null : drafts.taskId(userId))));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(converter.assignments(queries.assignments(TaskHttpValues.taskId(taskId), number(page, Integer.MAX_VALUE),
+                number(pageSize, 100), allocationStatus, progress, userId == null ? null : TaskHttpValues.taskId(userId))));
     }
 
     @GetMapping("/v1/admin/learning-tasks/{taskId}/assignments/{assignmentId}")
     public ResponseEntity<AssignmentResponse> assignment(@PathVariable String taskId, @PathVariable String assignmentId) {
-        long task = drafts.taskId(taskId);
-        var result = tasks.adminAssignment(task, drafts.taskId(assignmentId));
-        long actor = providers.authorize(TaskAction.ASSIGNMENT_READ, task, null);
+        long task = TaskHttpValues.taskId(taskId);
+        var result = tasks.adminAssignment(task, TaskHttpValues.taskId(assignmentId));
+        long actor = this.authority.authorize(TaskAction.ASSIGNMENT_READ, task, null);
         var displays = recipientDisplays.assignments(actor, task, java.util.List.of(result.assignment().subject()));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .eTag(LearningTaskEtags.assignment(result.task(), result.assignment()))
@@ -97,7 +97,7 @@ public class LearningAssignmentController {
 
     @GetMapping("/v1/admin/learning-tasks/{taskId}/statistics")
     public ResponseEntity<TaskStatisticsResponse> statistics(@PathVariable String taskId) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(converter.statistics(queries.statistics(drafts.taskId(taskId))));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(converter.statistics(queries.statistics(TaskHttpValues.taskId(taskId))));
     }
 
     @PostMapping("/v1/admin/learning-tasks/{taskId}/assignments/{assignmentId}:revoke")
@@ -106,11 +106,11 @@ public class LearningAssignmentController {
         if (request.firstDeadline() != null) {
             throw LearningTaskProblems.invalid("body");
         }
-        var result = changes.revoke(drafts.taskId(taskId), drafts.taskId(assignmentId), new RevokeAssignmentCommand(request.reason()), tag, key);
+        var result = changes.revoke(TaskHttpValues.taskId(taskId), TaskHttpValues.taskId(assignmentId), new RevokeAssignmentCommand(request.reason()), tag, key);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).eTag(LearningTaskEtags.assignment(result.task(), result.assignment())).body(converter.assignment(result.assignment()));
     }
 
-    private ResponseEntity<MyAssignmentResponse> mineResponse(TaskSnapshot result) {
+    private ResponseEntity<MyAssignmentResponse> mineResponse(AssignmentView result) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .eTag(LearningTaskEtags.assignment(result.task(), result.assignment()))
                 .body(converter.mine(result));

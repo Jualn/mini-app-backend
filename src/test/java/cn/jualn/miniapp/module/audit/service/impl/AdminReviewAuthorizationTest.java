@@ -8,7 +8,7 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.audit.bo.AdminReviewDecisionBO;
 import cn.jualn.miniapp.module.audit.entity.ContentAuditLog;
 import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
-import cn.jualn.miniapp.module.activity.service.ActivityReviewService;
+import cn.jualn.miniapp.module.activity.service.management.ActivityReviewService;
 import cn.jualn.miniapp.module.comment.service.CommentGovernanceService;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import cn.jualn.miniapp.module.post.service.PostGovernanceService;

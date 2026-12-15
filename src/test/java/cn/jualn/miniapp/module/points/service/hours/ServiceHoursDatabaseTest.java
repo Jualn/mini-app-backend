@@ -1,9 +1,20 @@
 package cn.jualn.miniapp.module.points.service.hours;
 
+import cn.jualn.miniapp.module.points.model.ServiceHoursProtocol;
+import cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization;
+import cn.jualn.miniapp.module.points.service.competition.CompetitionClaims;
+import cn.jualn.miniapp.module.points.service.entry.PointsQueryService;
+import cn.jualn.miniapp.module.points.service.entry.PointsEntryClassification;
+import cn.jualn.miniapp.module.points.service.imports.ServiceHoursImports;
+import cn.jualn.miniapp.module.points.service.learning.PointsLearningCredits;
+import cn.jualn.miniapp.module.points.service.notification.ServiceProposalNotifications;
+import cn.jualn.miniapp.module.points.service.plan.PointsPlanService;
+import cn.jualn.miniapp.module.points.service.report.PointsReports;
+
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.activity.service.ActivityServiceAttendanceAccess;
+import cn.jualn.miniapp.module.activity.api.ActivityServiceAttendanceAccess;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
@@ -18,10 +29,10 @@ import cn.jualn.miniapp.module.person.mapper.PersonBusinessMapper;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.person.service.access.ServiceImportPersonFacts;
 import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
-import cn.jualn.miniapp.module.points.service.PointsAcceptancePolicy;
-import cn.jualn.miniapp.module.points.controller.PointsQueryController;
-import cn.jualn.miniapp.module.points.controller.ServiceHoursController;
-import cn.jualn.miniapp.module.points.controller.ServiceProposalController;
+import cn.jualn.miniapp.module.points.service.acceptance.PointsAcceptancePolicy;
+import cn.jualn.miniapp.module.points.web.query.PointsQueryController;
+import cn.jualn.miniapp.module.points.web.hours.ServiceHoursController;
+import cn.jualn.miniapp.module.points.web.hours.ServiceProposalController;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -45,9 +56,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursProtocol.shanghaiDate;
-import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursProtocol.id;
-import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursProtocol.start;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.shanghaiDate;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.id;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.start;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -69,10 +80,13 @@ class ServiceHoursDatabaseTest {
     private PersonBusinessMapper personBusinessMapper;
     private PersonBusinessScopes people;
     private ServiceHoursService core;
+    private ServiceSchedule schedule;
+    private ServiceRecordQueries recordQueries;
     private PointsReports reports;
     private PointsPlanService plans;
     private CurrentAuthorization current;
     private PointsQueryService points;
+    private PointsEntryClassification classification;
     private String planId;
     private String revisionId;
     private CompetitionClaims claims;
@@ -133,7 +147,7 @@ class ServiceHoursDatabaseTest {
         when(people.deliveryBinding(PERSON)).thenReturn(new DeliveryBinding("ACTIVE", USER, "binding"));
         when(people.developmentStage(eq(PERSON), any())).thenReturn("stage");
 
-        var permissions = java.util.Arrays.stream(ServiceHoursAuthorization.Duty.values()).map(d -> d.permission).toList();
+        var permissions = java.util.Arrays.stream(ServiceHoursAuthorization.Duty.values()).map(ServiceHoursDatabaseTest::permission).toList();
         var root = new RbacModels.Grant("root", "ROOT", "AUTHORIZATION", "GLOBAL", List.of("authorization:root-manage"), null);
         var decision = new RbacModels.Decision(ADMIN, RbacModels.Source.ASSIGNMENT, "version", "catalog", store.now(),
                 true, List.of(root), List.of(new RbacModels.OwnerCapability("root", "POINTS", "GLOBAL", permissions)));
@@ -148,13 +162,17 @@ class ServiceHoursDatabaseTest {
         when(auth.currentNow(ADMIN)).thenReturn(decision);
         when(auth.currentNow(DENIED_ADMIN)).thenReturn(excluded);
         var authorization = new ServiceHoursAuthorization(current, auth, people);
-        core = proxy(new ServiceHoursService(store, authorization, people, mock(ActivityServiceAttendanceAccess.class), JSON));
+        var activityAccess = mock(ActivityServiceAttendanceAccess.class);
+        core = proxy(new ServiceHoursService(store, authorization, people, activityAccess, JSON));
+        schedule = proxy(new ServiceSchedule(store, authorization, people, activityAccess, JSON));
+        recordQueries = proxy(new ServiceRecordQueries(store, authorization));
         var planMapper = session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsPlanMapper.class);
         var entryMapper = session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsEntryMapper.class);
         plans = proxy(new PointsPlanService(planMapper, entryMapper, store, authorization, people, JSON));
         var learningMapper = session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsLearningMapper.class);
         points = proxy(new PointsQueryService(plans, planMapper, entryMapper, learningMapper,
                 session.getMapper(cn.jualn.miniapp.module.points.mapper.CompetitionMapper.class), store, authorization, people, JSON));
+        classification = proxy(new PointsEntryClassification(plans, entryMapper, store, authorization, JSON, points));
         learning = proxy(new PointsLearningCredits(plans, planMapper, learningMapper, store, points));
         when(people.positiveOrganizations(eq(PERSON), any())).thenReturn(List.of(ORG));
         planId = truth(plans.create(ADMIN, id(), body("""
@@ -196,7 +214,7 @@ class ServiceHoursDatabaseTest {
     @Test
     void recognizesCorrectsAndRevokesOnceThenUsesExactScoresAndReportSnapshot() throws Exception {
         var activity = item("VOLUNTEERING", "volunteer");
-        String session = truth(core.createSession(ADMIN, activity, "fixed-session", body("""
+        String session = truth(schedule.createSession(ADMIN, activity, "fixed-session", body("""
                 {"title":"场次","date":"%s","attendanceRule":{"mode":"FIXED","minutes":20}}
                 """.formatted(day))), "sessionId");
         var roster = body("""
@@ -474,7 +492,7 @@ class ServiceHoursDatabaseTest {
         var item = item("VOLUNTEERING", "checkin-item");
         var now = store.now();
         var starts = now.minusMinutes(2);
-        var session = truth(core.createSession(ADMIN, item, "checkin-session", body("""
+        var session = truth(schedule.createSession(ADMIN, item, "checkin-session", body("""
                 {"title":"签到场次","date":"%s","attendanceRule":{"mode":"CHECK_IN_OUT","startsAt":"%s","endsAt":"%s"}}
                 """.formatted(shanghaiDate(starts), ServiceHoursProtocol.wireTime(starts),
                 ServiceHoursProtocol.wireTime(now.plusMinutes(5))))), "sessionId");
@@ -489,21 +507,11 @@ class ServiceHoursDatabaseTest {
         var checkedOut = core.check(USER, session, "checkout", true);
         assertEquals(1, checkedOut.at("/participation/candidateMinutes").asInt());
         assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM service_record WHERE session_id = ?", Integer.class, session));
-        core.cancelSession(ADMIN, session, "cancel-checkin");
+        schedule.cancelSession(ADMIN, session, "cancel-checkin");
         assertEquals("/problems/service-state-conflict", assertThrows(ContractProblemException.class,
                 () -> core.recognize(ADMIN, session, "recognize-cancelled", body("""
                         {"decisions":[{"personId":"person-service","expectedVersion":"3","outcome":"CONFIRM_CANDIDATE"}]}
                         """))).getType());
-    }
-
-    @Test
-    void totalRoundsOnceAndPartialLegacyPeriodsAreExcluded() {
-        LocalDate date = day.minusDays(40);
-        var volunteer = PointsValue.fraction(1, 120);
-        var duty = PointsValue.fraction(1, 180);
-        assertEquals("0.01", volunteer.wire());
-        assertEquals("0.01", duty.wire());
-        assertEquals("0.01", volunteer.add(duty).wire());
     }
 
     @Test
@@ -618,10 +626,10 @@ class ServiceHoursDatabaseTest {
         String hidden = discoveryPlan(origin, "规则已自动处理", true);
         plans.create(ADMIN, id(), JSON.createObjectNode().put("organizationId", origin).put("name", "未启用方案"));
         for (String category : List.of("VOLUNTEERING", "SOCIAL_PRACTICE")) {
-            String item = truth(core.createItem(ADMIN, id(), body("""
+            String item = truth(schedule.createItem(ADMIN, id(), body("""
                     {"organizationId":"%s","category":"%s","title":"同源活动","activityId":"313"}
                     """.formatted(origin, category))), "itemId");
-            String session = truth(core.createSession(ADMIN, item, id(), body("""
+            String session = truth(schedule.createSession(ADMIN, item, id(), body("""
                     {"title":"同源场次","date":"%s","attendanceRule":{"mode":"MANUAL"}}
                     """.formatted(day))), "sessionId");
             core.register(ADMIN, session, id(), body("""
@@ -633,7 +641,7 @@ class ServiceHoursDatabaseTest {
                 .put("project", "VOLUNTEERING").put("reason", "核实为同一活动");
         request.set("source", pending.path("source"));
         request.set("revision", pending.path("plan"));
-        points.classify(ADMIN, pending.path("entryId").asText(), id(), request);
+        classification.classify(ADMIN, pending.path("entryId").asText(), id(), request);
         plans.retire(ADMIN, second, id());
 
         long reviewer = 93L;
@@ -680,8 +688,12 @@ class ServiceHoursDatabaseTest {
                 "version", "catalog", store.now(), true, List.of(scopes)));
     }
 
+    private static String permission(ServiceHoursAuthorization.Duty duty) {
+        return (String) org.springframework.test.util.ReflectionTestUtils.getField(duty, "permission");
+    }
+
     private static RbacModels.Grant scopeGrant(String id, ServiceHoursAuthorization.Duty duty, String organization) {
-        return new RbacModels.Grant(id, duty.name() + "_V1", "POINTS", "GLOBAL", List.of(duty.permission), null,
+        return new RbacModels.Grant(id, duty.name() + "_V1", "POINTS", "GLOBAL", List.of(permission(duty)), null,
                 duty.name(), new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target("ORGANIZATION", null, organization));
     }
 
@@ -694,7 +706,7 @@ class ServiceHoursDatabaseTest {
     @Test
     void realMvcServesPointsAndCategorySpecificProposalApprovals() throws Exception {
         var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders
-                .standaloneSetup(new ServiceHoursController(core), new PointsQueryController(points),
+                .standaloneSetup(new ServiceHoursController(core, schedule, recordQueries), new PointsQueryController(points, classification),
                         new ServiceProposalController(proposals, mock(PointMaterialService.class)))
                 .setMessageConverters(new org.springframework.http.converter.json.MappingJackson2HttpMessageConverter(JSON))
                 .setControllerAdvice(new cn.jualn.miniapp.common.exception.GlobalExceptionHandler())
@@ -796,7 +808,7 @@ class ServiceHoursDatabaseTest {
     }
 
     private String item(String category, String key) throws Exception {
-        return truth(core.createItem(ADMIN, key, body("""
+        return truth(schedule.createItem(ADMIN, key, body("""
                 {"organizationId":"org-service","category":"%s","title":"服务事项"}
                 """.formatted(category))), "itemId");
     }

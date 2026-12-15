@@ -24,7 +24,7 @@
   WHERE id=#{id} AND status='PENDING' AND revision=#{revision}
  </update>
  <update id="closeApplication">UPDATE point_application SET status='CLOSED',closed_at=#{closedAt},closed_by_user_id=#{closedByUserId},closure_reason=#{closureReason},revision=revision+1 WHERE id=#{id} AND status='PENDING' AND revision=#{revision}</update>
- <select id="qualification" resultType="cn.jualn.miniapp.module.points.bo.PointsBO$Qualification" flushCache="true" useCache="false">
+ <select id="qualification" resultType="cn.jualn.miniapp.module.points.model.acceptance.PointsQualification" flushCache="true" useCache="false">
   SELECT q.organization_id,e.verification,e.enabled,e.id evidence_id,e.organization_id evidence_organization_id
   FROM point_organization_acceptance q LEFT JOIN point_acceptance_evidence e ON e.id=q.evidence_id WHERE q.organization_id=#{organization}
  </select>
@@ -32,11 +32,11 @@
   INSERT INTO point_ledger(person_id,submitted_binding_id,applicant_user_id,application_id,kind,points_delta,operator_user_id,reason,original_ledger_id,created_at,trace_id,accepting_organization_id,membership_id,correction_id,basis)
   VALUES(#{personId},#{submittedBindingId},#{applicantUserId},#{applicationId},#{kind},#{pointsDelta},#{operatorUserId},#{reason},#{originalLedgerId},#{createdAt},#{traceId},#{acceptingOrganizationId},#{membershipId},#{correctionId},#{basis})
  </insert>
- <select id="totals" resultType="cn.jualn.miniapp.module.points.bo.PointsBO$Totals">
+ <select id="totals" resultType="cn.jualn.miniapp.module.points.mapper.LedgerTotals">
   SELECT COALESCE(SUM(CASE WHEN kind IN ('GRANT','CORRECTION_GRANT') THEN points_delta ELSE 0 END),0) granted,
   COALESCE(SUM(CASE WHEN kind='REVERSAL' THEN -CAST(points_delta AS DECIMAL(65,0)) ELSE 0 END),0) reversed
   FROM point_ledger WHERE person_id=#{personId}
- </select> <select id="lockedTotals" resultType="cn.jualn.miniapp.module.points.bo.PointsBO$Totals">
+ </select> <select id="lockedTotals" resultType="cn.jualn.miniapp.module.points.mapper.LedgerTotals">
   SELECT COALESCE(SUM(CASE WHEN kind IN ('GRANT','CORRECTION_GRANT') THEN points_delta ELSE 0 END),0) granted,
   COALESCE(SUM(CASE WHEN kind='REVERSAL' THEN -CAST(points_delta AS DECIMAL(65,0)) ELSE 0 END),0) reversed
   FROM point_ledger WHERE person_id=#{personId} FOR UPDATE
@@ -53,7 +53,7 @@
   SELECT <include refid="ledgerColumns"/> FROM point_ledger <include refid="ledgerWhere"/> ORDER BY id DESC LIMIT #{q.pageSize} OFFSET #{offset}
  </select>
  <select id="ledgerCount" resultType="long">SELECT COUNT(*) FROM point_ledger <include refid="ledgerWhere"/></select>
- <select id="receipt" resultType="cn.jualn.miniapp.module.points.bo.PointsBO$Receipt">
+ <select id="receipt" resultType="cn.jualn.miniapp.module.points.model.receipt.PointsReceipt">
   SELECT fingerprint,result_json FROM point_request WHERE actor_user_id=#{actor} AND session_kind=#{session} AND operation_name=#{operation} AND target_id=#{target} AND idempotency_key=#{key}
  </select>
  <insert id="saveReceipt">
@@ -93,7 +93,7 @@
   SUM(CASE WHEN kind='REVERSAL' THEN -CAST(points_delta AS DECIMAL(65,0)) ELSE 0 END) reversed
   FROM point_ledger WHERE person_id IN (<include refid="participants"/>) GROUP BY person_id
  </sql>
- <select id="personStatistics" resultType="cn.jualn.miniapp.module.points.bo.PointsBO$ParticipantTotals">
+ <select id="personStatistics" resultType="cn.jualn.miniapp.module.points.mapper.ParticipantTotals">
   <include refid="planParameters"/><bind name="offset" value="q.getOffset()"/>
   SELECT c.id person_id,COALESCE(l.granted,0) granted,COALESCE(l.reversed,0) reversed,
   COALESCE(a.application_count,0) application_count,COALESCE(a.pending_count,0) pending_count,
@@ -114,7 +114,7 @@
   <if test="organizationId != null">WHERE gm.organization_id=#{organizationId}</if>
   GROUP BY gm.organization_id
  </sql>
- <select id="organizationStatistics" resultType="cn.jualn.miniapp.module.points.bo.PointsBO$OrganizationTotals">
+ <select id="organizationStatistics" resultType="cn.jualn.miniapp.module.points.mapper.OrganizationTotals">
   <include refid="planParameters"/><bind name="offset" value="q.getOffset()"/>
   <include refid="organizationGroups"/> ORDER BY gm.organization_id LIMIT #{q.pageSize} OFFSET #{offset}
  </select>

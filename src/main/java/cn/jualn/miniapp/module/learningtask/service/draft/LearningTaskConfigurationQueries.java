@@ -54,7 +54,7 @@ public class LearningTaskConfigurationQueries {
     @Transactional(isolation = Isolation.REPEATABLE_READ)
     public Summary get(long id) {
         long actor = authorization.authorize(TaskAction.READ, id, null);
-        var task = tasks.get(id).task();
+        var task = tasks.get(id);
         var now = LocalDateTime.ofInstant(clock.instant(), TimeConfig.BUSINESS_ZONE);
         String responsible = null;
         if (task.managementTarget() != null) responsible = "PLATFORM".equals(task.managementTarget().type()) ? "平台"

@@ -10,11 +10,11 @@ import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
 import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.person.service.facts.PersonReadContext;
-import cn.jualn.miniapp.module.points.bo.PointsBO.Action;
+import cn.jualn.miniapp.module.points.model.application.ApplicationAction;
 import cn.jualn.miniapp.module.points.mapper.PointsMapper;
-import cn.jualn.miniapp.module.points.service.CurrentPointsDependencies;
-import cn.jualn.miniapp.module.points.service.PointsPrivateMaterials;
-import cn.jualn.miniapp.module.points.service.PointsResultNotifications;
+import cn.jualn.miniapp.module.points.service.application.CurrentPointsDependencies;
+import cn.jualn.miniapp.module.points.service.material.PointsPrivateMaterials;
+import cn.jualn.miniapp.module.points.service.notification.PointsResultNotifications;
 import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
 import cn.jualn.miniapp.module.user.service.UserAccountService;
 import java.sql.Connection;
@@ -79,22 +79,22 @@ class PointsTransactionBoundaryTest {
     }
     @Test void controllerPreflightOutsideTransactionDoesNotCallMandatoryReader() {
         assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
-        assertEquals(9,dependencies.actor(Action.READ));
+        assertEquals(9,dependencies.actor(ApplicationAction.READ));
         verify(preflight).current(9);verifyNoInteractions(mapper,reader);
     }
     @Test void serviceSuspendsPreflightThenUsesCallerTransactionAfterGateAndCleansUp() {
         transaction.execute(status->{
-            assertEquals(9,dependencies.actor(Action.READ));
+            assertEquals(9,dependencies.actor(ApplicationAction.READ));
             assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
             verifyNoInteractions(reader);
-            dependencies.begin(Action.READ,9);
-            assertEquals(9,dependencies.actor(Action.READ));
+            dependencies.begin(ApplicationAction.READ,9);
+            assertEquals(9,dependencies.actor(ApplicationAction.READ));
             verify(reader,times(2)).readCurrent(9,now);
             return null;
         });
         assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
         // A completed transaction must not leave a Person context that routes this next request to MANDATORY.
-        assertEquals(9,dependencies.actor(Action.READ));
+        assertEquals(9,dependencies.actor(ApplicationAction.READ));
         verify(reader,times(2)).readCurrent(9,now);
         verify(preflight,times(2)).current(9);
     }
@@ -102,25 +102,25 @@ class PointsTransactionBoundaryTest {
         assertThrows(IllegalTransactionStateException.class,()->locked.currentNow(9));
         doReturn(decision(true),decision(false)).when(reader).readCurrent(9,now);
         assertThrows(ContractProblemException.class,()->transaction.execute(status->{
-            dependencies.begin(Action.READ,9);
-            dependencies.actor(Action.READ);return null;
+            dependencies.begin(ApplicationAction.READ,9);
+            dependencies.actor(ApplicationAction.READ);return null;
         }));
         assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
-        assertEquals(9,dependencies.actor(Action.READ));
+        assertEquals(9,dependencies.actor(ApplicationAction.READ));
     }
     @Test void correctionAuthorityIsRecheckedByRealBeforeCommitSynchronization() {
         var provider=mock(org.springframework.beans.factory.ObjectProvider.class);
-        var acceptance=mock(cn.jualn.miniapp.module.points.service.PointsAcceptancePolicy.class);
+        var acceptance=mock(cn.jualn.miniapp.module.points.service.acceptance.PointsAcceptancePolicy.class);
         when(provider.getIfAvailable()).thenReturn(acceptance);when(provider.getObject()).thenReturn(acceptance);
         org.springframework.test.util.ReflectionTestUtils.setField(dependencies,"acceptance",provider);
         when(people.beginFinalCheck(any())).thenReturn(now);
         var manager=new RbacModels.Decision(9,RbacModels.Source.ASSIGNMENT,"v","catalog",now,true,
                 List.of(new RbacModels.Grant("grant","POINTS_MANAGER","POINTS","GLOBAL",List.of("points:read","points:adjust","points:adjust-approve"),null)));
         doReturn(manager,manager,decision(false)).when(reader).readCurrent(9,now);
-        var app=new cn.jualn.miniapp.module.points.bo.PointsBO.Application(101,7,"title","description",List.of(),cn.jualn.miniapp.module.points.bo.PointsBO.Status.APPROVED,now,8L,now,null,7,501L);
+        var app=new cn.jualn.miniapp.module.points.model.application.PointApplicationDetail(101,7,"title","description",List.of(),cn.jualn.miniapp.module.points.model.application.ApplicationStatus.APPROVED,now,8L,now,null,7,501L);
         assertThrows(ContractProblemException.class,()->transaction.execute(status->{
-            dependencies.begin(Action.CORRECT,9);
-            dependencies.finishApplication(Action.CORRECT,9,app,false);
+            dependencies.begin(ApplicationAction.CORRECT,9);
+            dependencies.finishApplication(ApplicationAction.CORRECT,9,app,false);
             return null; // The service check passed; the actual commit callback must still deny.
         }));
         verify(reader,times(3)).readCurrent(9,now);

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.jualn.miniapp.module.activity.mapper.ActivityRegistrationMapper">
-    <select id="page" resultType="cn.jualn.miniapp.module.activity.bo.ActivityRegistrationBO">
+    <select id="page" resultType="cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO">
         SELECT id, activity_id, user_id, status, contract_version, form_version, submitted_at, updated_at, cancelled_at, invalidated_at, invalidated_by, invalid_reason
         FROM activity_registration WHERE activity_id = #{activityId}
         <if test="status != null">AND status = #{status}</if>
@@ -29,7 +29,7 @@
         WHERE activity_id = #{activityId} AND status IN (1, 2, 3)
         <if test="status != null">AND (status = #{status} OR (#{status} = 2 AND status = 3))</if>
     </select>
-    <select id="countSubmittedByActivityIds" resultType="cn.jualn.miniapp.module.activity.bo.ActivityRegistrationCountBO">
+    <select id="countSubmittedByActivityIds" resultType="cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationCountBO">
         SELECT activity_id, COUNT(*) AS submitted_count
         FROM activity_registration
         WHERE status = 1 AND activity_id IN

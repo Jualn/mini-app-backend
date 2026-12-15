@@ -1,5 +1,8 @@
 package cn.jualn.miniapp.module.person;
 
+import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities;
+import cn.jualn.miniapp.module.learningtask.TestTaskPorts;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.learningtask.LearningTaskUseCases;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningAssignmentMapper;
@@ -18,7 +21,6 @@ import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskAssig
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities;
 import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskDrafts;
 import cn.jualn.miniapp.module.learningtask.service.draft.SaveDraftCommand;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
 import cn.jualn.miniapp.module.learningtask.service.publication.ApplyPreviewCommand;
 import cn.jualn.miniapp.module.learningtask.service.publication.LearningTaskPublication;
 import cn.jualn.miniapp.module.learningtask.service.publication.PreviewAudienceCommand;
@@ -401,11 +403,11 @@ class ManagedPersonDatabaseHttpTest {
         var session=new org.mybatis.spring.SqlSessionTemplate(factory.getObject());
         var pointsMapper=session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsMapper.class);
         var owner=context.getBean(ManagedPersonMapper.class);var actor=new java.util.concurrent.atomic.AtomicLong();
-        var dependencies=org.mockito.Mockito.mock(cn.jualn.miniapp.module.points.service.PointsDependencies.class,org.mockito.Mockito.CALLS_REAL_METHODS);
+        var dependencies=org.mockito.Mockito.mock(cn.jualn.miniapp.module.points.service.application.PointsDependencies.class,org.mockito.Mockito.CALLS_REAL_METHODS);
         org.mockito.Mockito.when(dependencies.actor(org.mockito.ArgumentMatchers.any())).thenAnswer(i->actor.get());
         org.mockito.Mockito.doAnswer(i->{var binding=owner.accountBinding(i.getArgument(0,Long.class));
-            if(binding==null) throw cn.jualn.miniapp.module.points.PointsProblems.forbidden("ineligible");
-            return new cn.jualn.miniapp.module.points.bo.PointsBO.Subject(binding.getPersonId(),binding.getId());
+            if(binding==null) throw cn.jualn.miniapp.module.points.model.PointsProblems.forbidden("ineligible");
+            return new cn.jualn.miniapp.module.points.model.application.PointsSubject(binding.getPersonId(),binding.getId());
         }).when(dependencies).subject(org.mockito.ArgumentMatchers.anyLong());
         org.mockito.Mockito.doAnswer(i->owner.everBound(i.getArgument(1,String.class),i.getArgument(0,Long.class))).when(dependencies).self(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.anyString());
         org.mockito.Mockito.doAnswer(i->{context.getBean(PersonFactReaders.class).open(i.getArgument(1,Long.class));return null;}).when(dependencies).begin(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.<long[]>any());
@@ -420,23 +422,28 @@ class ManagedPersonDatabaseHttpTest {
         var foundation=context.getBean(PersonFoundationService.class);
         String organization=foundation.createOrganization(1,new cn.jualn.miniapp.module.person.bo.PersonBO.OrganizationChange("accepting unit","",null,"checked","synthetic","PARTY_BRANCH"),key()).value().organizationId();
         var membership=foundation.changeLocalMembership(1,person,organization,new cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange(cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind.JOIN,"checked","synthetic"),key(),foundation.localMembership(1,person,organization).etag());
-        org.mockito.Mockito.doReturn(new cn.jualn.miniapp.module.points.bo.PointsBO.Acceptance(organization,membership.value().membershipId())).when(dependencies).acceptance(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.eq(organization));
-        var material=org.mockito.Mockito.mock(cn.jualn.miniapp.module.points.service.PointsPrivateMaterials.class);
-        var service=new cn.jualn.miniapp.module.points.service.PointsService(pointsMapper,dependencies,java.time.Clock.systemUTC(),material,context.getBean(org.springframework.transaction.PlatformTransactionManager.class));
+        org.mockito.Mockito.doReturn(new cn.jualn.miniapp.module.points.model.acceptance.ApplicationAcceptance(organization,membership.value().membershipId())).when(dependencies).acceptance(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.eq(organization));
+        var pointsTransactions = context.getBean(org.springframework.transaction.PlatformTransactionManager.class);
+        var pointsClock = java.time.Clock.systemUTC();
+        var service = new cn.jualn.miniapp.module.points.service.application.PointsService(
+                pointsMapper, dependencies, pointsClock, pointsTransactions);
+        var applicationReads = new cn.jualn.miniapp.module.points.service.application.PointApplicationQueries(
+                pointsMapper, session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsR3Mapper.class),
+                dependencies, pointsClock, pointsTransactions);
         org.springframework.test.util.ReflectionTestUtils.setField(service,"managementAudit",context.getBean(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
-        actor.set(a);String requestKey=key();var command=new cn.jualn.miniapp.module.points.bo.PointsBO.Create("application","evidence",List.of("synthetic-retained-file"),organization);
+        actor.set(a);String requestKey=key();var command=new cn.jualn.miniapp.module.points.service.application.CreatePointApplication("application","evidence",List.of("synthetic-retained-file"),organization);
         var created=service.create(command,requestKey);assertEquals(created,service.create(command,requestKey));
         assertEquals(person,created.personId());assertEquals(binding.value().bindingId(),created.submittedBindingId());
-        actor.set(reviewer);var approved=service.review(created.applicationId(),new cn.jualn.miniapp.module.points.bo.PointsBO.Review(cn.jualn.miniapp.module.points.bo.PointsBO.Status.APPROVED,7,"approved"),key());
-        assertEquals(7,service.adminLedger(approved.grantLedgerId()).pointsDelta());
+        actor.set(reviewer);var approved=service.review(created.applicationId(),new cn.jualn.miniapp.module.points.service.application.ReviewPointApplication(cn.jualn.miniapp.module.points.model.application.ApplicationStatus.APPROVED,7,"approved"),key());
+        assertEquals(7,applicationReads.adminLedger(approved.grantLedgerId()).pointsDelta());
         bindings.endUserPersonBinding(1,binding.value().bindingId(),new End("changed account","synthetic"),key(),binding.etag());
         var next=bindings.createUserPersonBinding(1,bind(people.getManagedPerson(1,person),b),key());
-        actor.set(b);assertEquals(7,service.summary().balance());assertEquals(person,service.summary().personId());
-        assertEquals(a,service.mine(created.applicationId()).applicantUserId());assertEquals(binding.value().bindingId(),service.mine(created.applicationId()).submittedBindingId());
-        assertThrows(ContractProblemException.class,()->service.reverse(approved.grantLedgerId(),new cn.jualn.miniapp.module.points.bo.PointsBO.Reversal("self by another account","source"),key()));
-        actor.set(a);assertThrows(ContractProblemException.class,service::summary);
-        actor.set(reviewer);var reversal=service.reverse(approved.grantLedgerId(),new cn.jualn.miniapp.module.points.bo.PointsBO.Reversal("independent reversal","source"),key());assertEquals(person,reversal.personId());
-        actor.set(b);assertEquals(0,service.summary().balance());assertNotEquals(next.value().bindingId(),created.submittedBindingId());
+        actor.set(b);assertEquals(7,applicationReads.summary().balance());assertEquals(person,applicationReads.summary().personId());
+        assertEquals(a,applicationReads.mine(created.applicationId()).applicantUserId());assertEquals(binding.value().bindingId(),applicationReads.mine(created.applicationId()).submittedBindingId());
+        assertThrows(ContractProblemException.class,()->service.reverse(approved.grantLedgerId(),new cn.jualn.miniapp.module.points.service.application.ReverseLedgerCommand("self by another account","source"),key()));
+        actor.set(a);assertThrows(ContractProblemException.class,applicationReads::summary);
+        actor.set(reviewer);var reversal=service.reverse(approved.grantLedgerId(),new cn.jualn.miniapp.module.points.service.application.ReverseLedgerCommand("independent reversal","source"),key());assertEquals(person,reversal.personId());
+        actor.set(b);assertEquals(0,applicationReads.summary().balance());assertNotEquals(next.value().bindingId(),created.submittedBindingId());
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM point_subject_lock WHERE person_id=?",Integer.class,person));
         assertEquals(2,db.queryForObject("SELECT COUNT(*) FROM point_ledger WHERE person_id=? AND applicant_user_id=? AND submitted_binding_id=?",Integer.class,person,a,binding.value().bindingId()));
     }
@@ -447,11 +454,11 @@ class ManagedPersonDatabaseHttpTest {
         var session=new org.mybatis.spring.SqlSessionTemplate(factory.getObject());
         var pointsMapper=session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsMapper.class);
         var owner=context.getBean(ManagedPersonMapper.class);var actor=new java.util.concurrent.atomic.AtomicLong();
-        var dependencies=org.mockito.Mockito.mock(cn.jualn.miniapp.module.points.service.PointsDependencies.class,org.mockito.Mockito.CALLS_REAL_METHODS);
+        var dependencies=org.mockito.Mockito.mock(cn.jualn.miniapp.module.points.service.application.PointsDependencies.class,org.mockito.Mockito.CALLS_REAL_METHODS);
         org.mockito.Mockito.when(dependencies.actor(org.mockito.ArgumentMatchers.any())).thenAnswer(i->actor.get());
         org.mockito.Mockito.doAnswer(i->{var binding=owner.accountBinding(i.getArgument(0,Long.class));
-            if(binding==null) throw cn.jualn.miniapp.module.points.PointsProblems.forbidden("ineligible");
-            return new cn.jualn.miniapp.module.points.bo.PointsBO.Subject(binding.getPersonId(),binding.getId());
+            if(binding==null) throw cn.jualn.miniapp.module.points.model.PointsProblems.forbidden("ineligible");
+            return new cn.jualn.miniapp.module.points.model.application.PointsSubject(binding.getPersonId(),binding.getId());
         }).when(dependencies).subject(org.mockito.ArgumentMatchers.anyLong());
         org.mockito.Mockito.doAnswer(i->owner.everBound(i.getArgument(1,String.class),i.getArgument(0,Long.class))).when(dependencies).self(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.anyString());
         org.mockito.Mockito.doAnswer(i->{context.getBean(PersonFactReaders.class).open(i.getArgument(1,Long.class));return null;}).when(dependencies).begin(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.<long[]>any());
@@ -466,22 +473,26 @@ class ManagedPersonDatabaseHttpTest {
         var foundation=context.getBean(PersonFoundationService.class);
         String organization=foundation.createOrganization(1,new cn.jualn.miniapp.module.person.bo.PersonBO.OrganizationChange("accepting unit","",null,"checked","synthetic","PARTY_BRANCH"),key()).value().organizationId();
         var membership=foundation.changeLocalMembership(1,person,organization,new cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange(cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind.JOIN,"checked","synthetic"),key(),foundation.localMembership(1,person,organization).etag());
-        org.mockito.Mockito.doReturn(new cn.jualn.miniapp.module.points.bo.PointsBO.Acceptance(organization,membership.value().membershipId())).when(dependencies).acceptance(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.eq(organization));
-        var material=org.mockito.Mockito.mock(cn.jualn.miniapp.module.points.service.PointsPrivateMaterials.class);
-        var service=new cn.jualn.miniapp.module.points.service.PointsService(pointsMapper,dependencies,java.time.Clock.systemUTC(),material,context.getBean(org.springframework.transaction.PlatformTransactionManager.class));
+        org.mockito.Mockito.doReturn(new cn.jualn.miniapp.module.points.model.acceptance.ApplicationAcceptance(organization,membership.value().membershipId())).when(dependencies).acceptance(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.eq(organization));
+        var pointsTransactions = context.getBean(org.springframework.transaction.PlatformTransactionManager.class);
+        var pointsClock = java.time.Clock.systemUTC();
+        var service = new cn.jualn.miniapp.module.points.service.application.PointsService(
+                pointsMapper, dependencies, pointsClock, pointsTransactions);
+        var applicationReads = new cn.jualn.miniapp.module.points.service.application.PointApplicationQueries(
+                pointsMapper, session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsR3Mapper.class),
+                dependencies, pointsClock, pointsTransactions);
         org.springframework.test.util.ReflectionTestUtils.setField(service,"managementAudit",context.getBean(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
 
         var queries=session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsR3Mapper.class);
-        org.springframework.test.util.ReflectionTestUtils.setField(service,"queries",queries);
         org.mockito.Mockito.doNothing().when(dependencies).acceptCorrection(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
         actor.set(a);
-        var created=service.create(new cn.jualn.miniapp.module.points.bo.PointsBO.Create("r6","evidence",List.of("synthetic"),organization),key());
+        var created=service.create(new cn.jualn.miniapp.module.points.service.application.CreatePointApplication("r6","evidence",List.of("synthetic"),organization),key());
         assertEquals("r6 point owner",created.personName());assertEquals("accepting unit",created.acceptingOrganizationName());
         assertEquals("NONE",created.accounting().status());
         actor.set(reviewer);
-        var approved=service.review(created.applicationId(),new cn.jualn.miniapp.module.points.bo.PointsBO.Review(cn.jualn.miniapp.module.points.bo.PointsBO.Status.APPROVED,7,null),key());
+        var approved=service.review(created.applicationId(),new cn.jualn.miniapp.module.points.service.application.ReviewPointApplication(cn.jualn.miniapp.module.points.model.application.ApplicationStatus.APPROVED,7,null),key());
         assertNull(approved.reviewNote());assertEquals(7,approved.accounting().effectivePoints());
-        var cmd=new cn.jualn.miniapp.module.points.bo.PointsBO.Adjustment(10,"correct","verified evidence");String intent=key();
+        var cmd=new cn.jualn.miniapp.module.points.service.application.CorrectLedgerCommand(10,"correct","verified evidence");String intent=key();
         // Fail at notification acceptance AFTER both ledger rows: every local effect must roll back.
         org.mockito.Mockito.doThrow(new IllegalStateException("injected intent failure")).when(dependencies).acceptCorrection(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
         assertThrows(IllegalStateException.class,()->service.correct(approved.grantLedgerId(),cmd,intent));
@@ -490,36 +501,36 @@ class ManagedPersonDatabaseHttpTest {
         org.mockito.Mockito.doNothing().when(dependencies).acceptCorrection(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
         var correction=service.correct(approved.grantLedgerId(),cmd,intent);
         assertEquals(correction,service.correct(approved.grantLedgerId(),cmd,intent));
-        assertEquals(correction,service.correction(correction.correctionId()));
+        assertEquals(correction,applicationReads.correction(correction.correctionId()));
         assertEquals("CORRECTION_GRANT",correction.replacement().kind().name());assertEquals(-7,correction.reversal().pointsDelta());
         assertEquals(correction.correctionId(),correction.reversal().correctionId());assertEquals(10,correction.replacement().pointsDelta());
-        var current=service.adminApplication(created.applicationId());
+        var current=applicationReads.adminApplication(created.applicationId());
         assertEquals(7,current.awardedPoints());assertEquals(approved.grantLedgerId(),current.grantLedgerId());assertEquals(10,current.accounting().effectivePoints());
         assertEquals("/problems/points-grant-already-reversed",assertThrows(ContractProblemException.class,()->service.correct(approved.grantLedgerId(),cmd,key())).getType());
         assertEquals("/problems/points-correction-unchanged",assertThrows(ContractProblemException.class,()->service.correct(correction.replacement().ledgerId(),cmd,key())).getType());
         assertEquals("/problems/points-reversal-target-invalid",assertThrows(ContractProblemException.class,()->service.correct(correction.reversal().ledgerId(),cmd,key())).getType());
         // Revoke authority before same-key recovery: a receipt cannot bypass current authorization.
-        org.mockito.Mockito.doThrow(cn.jualn.miniapp.module.points.PointsProblems.missing()).when(dependencies).requireApplication(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+        org.mockito.Mockito.doThrow(cn.jualn.miniapp.module.points.model.PointsProblems.missing()).when(dependencies).requireApplication(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
         assertThrows(ContractProblemException.class,()->service.correct(approved.grantLedgerId(),cmd,intent));
         org.mockito.Mockito.doNothing().when(dependencies).requireApplication(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
         // No current applicant binding, active stage or member cycle is needed for historical correction.
         bindings.endUserPersonBinding(1,binding.value().bindingId(),new End("exit","synthetic"),key(),binding.etag());
         foundation.changeLocalMembership(1,person,organization,new cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange(cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind.REMOVE,"left","synthetic"),key(),foundation.localMembership(1,person,organization).etag());
-        var second=service.correct(correction.replacement().ledgerId(),new cn.jualn.miniapp.module.points.bo.PointsBO.Adjustment(1,"again","source"),key());
+        var second=service.correct(correction.replacement().ledgerId(),new cn.jualn.miniapp.module.points.service.application.CorrectLedgerCommand(1,"again","source"),key());
         assertEquals(a,second.replacement().applicantUserId());assertEquals(binding.value().bindingId(),second.replacement().submittedBindingId());
         assertEquals(organization,second.replacement().acceptingOrganizationId());assertEquals(membership.value().membershipId(),second.replacement().membershipId());
-        var ended=service.reverse(second.replacement().ledgerId(),new cn.jualn.miniapp.module.points.bo.PointsBO.Reversal("final","source"),key());
-        assertEquals(-1,ended.pointsDelta());assertEquals("REVOKED",service.adminApplication(created.applicationId()).accounting().status());
+        var ended=service.reverse(second.replacement().ledgerId(),new cn.jualn.miniapp.module.points.service.application.ReverseLedgerCommand("final","source"),key());
+        assertEquals(-1,ended.pointsDelta());assertEquals("REVOKED",applicationReads.adminApplication(created.applicationId()).accounting().status());
         assertThrows(ContractProblemException.class,()->service.correct(second.replacement().ledgerId(),cmd,key()));
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM point_ledger WHERE application_id=? AND kind='GRANT'",Integer.class,created.applicationId()));
         assertEquals(18,pointsMapper.totals(person).granted().intValueExact());assertEquals(18,pointsMapper.totals(person).reversed().intValueExact());
-        assertEquals(6,service.applicationLedger(created.applicationId(),new cn.jualn.miniapp.module.points.bo.PointsBO.Query(1,2,null,null)).totalItems());
+        assertEquals(6,applicationReads.applicationLedger(created.applicationId(),new cn.jualn.miniapp.module.points.model.application.PointsApplicationQuery(1,2,null,null)).totalItems());
         java.nio.file.Files.createDirectories(java.nio.file.Path.of("target/points-r6"));
-        json.writerWithDefaultPrettyPrinter().writeValue(java.nio.file.Path.of("target/points-r6/results.json").toFile(),java.util.Map.of("application",cn.jualn.miniapp.module.points.vo.PointsVO.application(service.adminApplication(created.applicationId())),"correction",cn.jualn.miniapp.module.points.vo.PointsVO.correction(correction),"reversal",cn.jualn.miniapp.module.points.vo.PointsVO.ledger(ended)));
+        json.writerWithDefaultPrettyPrinter().writeValue(java.nio.file.Path.of("target/points-r6/results.json").toFile(),java.util.Map.of("application",cn.jualn.miniapp.module.points.web.application.PointsVO.application(applicationReads.adminApplication(created.applicationId())),"correction",cn.jualn.miniapp.module.points.web.application.PointsVO.correction(correction),"reversal",cn.jualn.miniapp.module.points.web.application.PointsVO.ledger(ended)));
         // Competing corrections to the same effective node: exactly one complete pair wins.
         actor.set(a);var binding2=bindings.createUserPersonBinding(1,bind(people.getManagedPerson(1,person),a),key());
-        actor.set(a);var raceApp=service.create(new cn.jualn.miniapp.module.points.bo.PointsBO.Create("race","evidence",List.of("synthetic2"),organization),key());
-        actor.set(reviewer);var raceApproved=service.review(raceApp.applicationId(),new cn.jualn.miniapp.module.points.bo.PointsBO.Review(cn.jualn.miniapp.module.points.bo.PointsBO.Status.APPROVED,5,null),key());
+        actor.set(a);var raceApp=service.create(new cn.jualn.miniapp.module.points.service.application.CreatePointApplication("race","evidence",List.of("synthetic2"),organization),key());
+        actor.set(reviewer);var raceApproved=service.review(raceApp.applicationId(),new cn.jualn.miniapp.module.points.service.application.ReviewPointApplication(cn.jualn.miniapp.module.points.model.application.ApplicationStatus.APPROVED,5,null),key());
         var pool=java.util.concurrent.Executors.newFixedThreadPool(2);var start=new java.util.concurrent.CountDownLatch(1);
         try {
             java.util.concurrent.Callable<Boolean> work=()->{start.await();try {service.correct(raceApproved.grantLedgerId(),cmd,key());return true;}catch(ContractProblemException e){assertEquals("/problems/points-grant-already-reversed",e.getType());return false;}};
@@ -528,25 +539,25 @@ class ManagedPersonDatabaseHttpTest {
             assertEquals(3,db.queryForObject("SELECT COUNT(*) FROM point_ledger WHERE application_id=?",Integer.class,raceApp.applicationId()));
         } finally {pool.shutdownNow();}
         // An applicant close and an admin approval race on the same pending application.
-        actor.set(a);var pendingRace=service.create(new cn.jualn.miniapp.module.points.bo.PointsBO.Create("close race","evidence",List.of("race-file"),organization),key());
+        actor.set(a);var pendingRace=service.create(new cn.jualn.miniapp.module.points.service.application.CreatePointApplication("close race","evidence",List.of("race-file"),organization),key());
         var threadActor=new ThreadLocal<Long>();org.mockito.Mockito.when(dependencies.actor(org.mockito.ArgumentMatchers.any())).thenAnswer(i->threadActor.get()==null?actor.get():threadActor.get());
         var competing=java.util.concurrent.Executors.newFixedThreadPool(2);var gate=new java.util.concurrent.CountDownLatch(1);
         try {
             var close=competing.submit(()->{threadActor.set(a);gate.await();try {service.close(pendingRace.applicationId(),"close",key());return true;}catch(ContractProblemException e){assertEquals("/problems/points-application-finalized",e.getType());return false;}finally{threadActor.remove();}});
-            var review=competing.submit(()->{threadActor.set(reviewer);gate.await();try {service.review(pendingRace.applicationId(),new cn.jualn.miniapp.module.points.bo.PointsBO.Review(cn.jualn.miniapp.module.points.bo.PointsBO.Status.APPROVED,7,null),key());return true;}catch(ContractProblemException e){assertEquals("/problems/points-application-finalized",e.getType());return false;}finally{threadActor.remove();}});
+            var review=competing.submit(()->{threadActor.set(reviewer);gate.await();try {service.review(pendingRace.applicationId(),new cn.jualn.miniapp.module.points.service.application.ReviewPointApplication(cn.jualn.miniapp.module.points.model.application.ApplicationStatus.APPROVED,7,null),key());return true;}catch(ContractProblemException e){assertEquals("/problems/points-application-finalized",e.getType());return false;}finally{threadActor.remove();}});
             gate.countDown();assertNotEquals(close.get(20,java.util.concurrent.TimeUnit.SECONDS),review.get(20,java.util.concurrent.TimeUnit.SECONDS));
-            var terminal=service.adminApplication(pendingRace.applicationId());assertTrue(List.of("CLOSED","APPROVED").contains(terminal.status().name()));
-            assertEquals(terminal.status()==cn.jualn.miniapp.module.points.bo.PointsBO.Status.APPROVED?1:0,db.queryForObject("SELECT COUNT(*) FROM point_ledger WHERE application_id=?",Integer.class,pendingRace.applicationId()));
+            var terminal=applicationReads.adminApplication(pendingRace.applicationId());assertTrue(List.of("CLOSED","APPROVED").contains(terminal.status().name()));
+            assertEquals(terminal.status()==cn.jualn.miniapp.module.points.model.application.ApplicationStatus.APPROVED?1:0,db.queryForObject("SELECT COUNT(*) FROM point_ledger WHERE application_id=?",Integer.class,pendingRace.applicationId()));
         } finally {competing.shutdownNow();}
-        actor.set(reviewer);long effective=service.adminApplication(raceApp.applicationId()).accounting().effectiveLedgerId();
+        actor.set(reviewer);long effective=applicationReads.adminApplication(raceApp.applicationId()).accounting().effectiveLedgerId();
         var adjusting=java.util.concurrent.Executors.newFixedThreadPool(2);var adjustGate=new java.util.concurrent.CountDownLatch(1);
         try {
-            var reverse=adjusting.submit(()->{adjustGate.await();try{service.reverse(effective,new cn.jualn.miniapp.module.points.bo.PointsBO.Reversal("end","source"),key());return true;}catch(ContractProblemException e){assertEquals("/problems/points-grant-already-reversed",e.getType());return false;}});
-            var correct=adjusting.submit(()->{adjustGate.await();try{service.correct(effective,new cn.jualn.miniapp.module.points.bo.PointsBO.Adjustment(1,"change","source"),key());return true;}catch(ContractProblemException e){assertEquals("/problems/points-grant-already-reversed",e.getType());return false;}});
+            var reverse=adjusting.submit(()->{adjustGate.await();try{service.reverse(effective,new cn.jualn.miniapp.module.points.service.application.ReverseLedgerCommand("end","source"),key());return true;}catch(ContractProblemException e){assertEquals("/problems/points-grant-already-reversed",e.getType());return false;}});
+            var correct=adjusting.submit(()->{adjustGate.await();try{service.correct(effective,new cn.jualn.miniapp.module.points.service.application.CorrectLedgerCommand(1,"change","source"),key());return true;}catch(ContractProblemException e){assertEquals("/problems/points-grant-already-reversed",e.getType());return false;}});
             adjustGate.countDown();assertNotEquals(reverse.get(20,java.util.concurrent.TimeUnit.SECONDS),correct.get(20,java.util.concurrent.TimeUnit.SECONDS));
-            assertTrue(List.of(0,1).contains(service.adminApplication(raceApp.applicationId()).accounting().effectivePoints()));
+            assertTrue(List.of(0,1).contains(applicationReads.adminApplication(raceApp.applicationId()).accounting().effectivePoints()));
         } finally {adjusting.shutdownNow();}
-        var http=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new cn.jualn.miniapp.module.points.controller.PointsController(service,dependencies))
+        var http=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new cn.jualn.miniapp.module.points.web.application.PointsController(applicationReads,dependencies))
                 .setMessageConverters(new org.springframework.http.converter.json.MappingJackson2HttpMessageConverter(context.getBean(com.fasterxml.jackson.databind.ObjectMapper.class))).build();
         var captured=new java.util.ArrayList<Object>();
         for(String path:List.of("/v1/admin/points/corrections/"+correction.correctionId(),"/v1/admin/points/applications/"+created.applicationId(),"/v1/admin/points/applications/"+created.applicationId()+"/ledger?kind=CORRECTION_GRANT")) {
@@ -598,11 +609,11 @@ class ManagedPersonDatabaseHttpTest {
         var session=new org.mybatis.spring.SqlSessionTemplate(factory.getObject());
         var pointsMapper=session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsMapper.class);
         var owner=context.getBean(ManagedPersonMapper.class);var actor=new java.util.concurrent.atomic.AtomicLong();
-        var dependencies=org.mockito.Mockito.mock(cn.jualn.miniapp.module.points.service.PointsDependencies.class,org.mockito.Mockito.CALLS_REAL_METHODS);
+        var dependencies=org.mockito.Mockito.mock(cn.jualn.miniapp.module.points.service.application.PointsDependencies.class,org.mockito.Mockito.CALLS_REAL_METHODS);
         org.mockito.Mockito.when(dependencies.actor(org.mockito.ArgumentMatchers.any())).thenAnswer(i->actor.get());
         org.mockito.Mockito.doAnswer(i->{var binding=owner.accountBinding(i.getArgument(0,Long.class));
-            if(binding==null) throw cn.jualn.miniapp.module.points.PointsProblems.forbidden("ineligible");
-            return new cn.jualn.miniapp.module.points.bo.PointsBO.Subject(binding.getPersonId(),binding.getId());
+            if(binding==null) throw cn.jualn.miniapp.module.points.model.PointsProblems.forbidden("ineligible");
+            return new cn.jualn.miniapp.module.points.model.application.PointsSubject(binding.getPersonId(),binding.getId());
         }).when(dependencies).subject(org.mockito.ArgumentMatchers.anyLong());
         org.mockito.Mockito.doAnswer(i->owner.everBound(i.getArgument(1,String.class),i.getArgument(0,Long.class))).when(dependencies).self(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.anyString());
         org.mockito.Mockito.doAnswer(i->{context.getBean(PersonFactReaders.class).open(i.getArgument(1,Long.class));return null;}).when(dependencies).begin(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.<long[]>any());
@@ -617,16 +628,18 @@ class ManagedPersonDatabaseHttpTest {
         var foundation=context.getBean(PersonFoundationService.class);
         String organization=foundation.createOrganization(1,new cn.jualn.miniapp.module.person.bo.PersonBO.OrganizationChange("accepting unit","",null,"checked","synthetic","PARTY_BRANCH"),key()).value().organizationId();
         var membership=foundation.changeLocalMembership(1,person,organization,new cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange(cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind.JOIN,"checked","synthetic"),key(),foundation.localMembership(1,person,organization).etag());
-        org.mockito.Mockito.doReturn(new cn.jualn.miniapp.module.points.bo.PointsBO.Acceptance(organization,membership.value().membershipId())).when(dependencies).acceptance(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.eq(organization));
-        var material=org.mockito.Mockito.mock(cn.jualn.miniapp.module.points.service.PointsPrivateMaterials.class);
-        var service=new cn.jualn.miniapp.module.points.service.PointsService(pointsMapper,dependencies,java.time.Clock.systemUTC(),material,context.getBean(org.springframework.transaction.PlatformTransactionManager.class));
+        org.mockito.Mockito.doReturn(new cn.jualn.miniapp.module.points.model.acceptance.ApplicationAcceptance(organization,membership.value().membershipId())).when(dependencies).acceptance(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.eq(organization));
+        var pointsTransactions = context.getBean(org.springframework.transaction.PlatformTransactionManager.class);
+        var pointsClock = java.time.Clock.systemUTC();
+        var service = new cn.jualn.miniapp.module.points.service.application.PointsService(
+                pointsMapper, dependencies, pointsClock, pointsTransactions);
         org.springframework.test.util.ReflectionTestUtils.setField(service,"managementAudit",context.getBean(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
 
 
-        actor.set(a);var created=service.create(new cn.jualn.miniapp.module.points.bo.PointsBO.Create("scoped","evidence",List.of("synthetic"),organization),key());
-        actor.set(reviewer);var approved=service.review(created.applicationId(),new cn.jualn.miniapp.module.points.bo.PointsBO.Review(cn.jualn.miniapp.module.points.bo.PointsBO.Status.APPROVED,4,null),key());
+        actor.set(a);var created=service.create(new cn.jualn.miniapp.module.points.service.application.CreatePointApplication("scoped","evidence",List.of("synthetic"),organization),key());
+        actor.set(reviewer);var approved=service.review(created.applicationId(),new cn.jualn.miniapp.module.points.service.application.ReviewPointApplication(cn.jualn.miniapp.module.points.model.application.ApplicationStatus.APPROVED,4,null),key());
         var queries=session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsR3Mapper.class);
-        var policy=new cn.jualn.miniapp.module.points.service.PointsAcceptancePolicy(pointsMapper,
+        var policy=new cn.jualn.miniapp.module.points.service.acceptance.PointsAcceptancePolicy(pointsMapper,
                 context.getBean(cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization.class),context.getBean(PersonFactReaders.class),
                 context.getBean(PersonBusinessScopes.class),context.getBean(cn.jualn.miniapp.module.authorization.service.UnifiedDutyReader.class),queries);
         var unified=context.getBean(cn.jualn.miniapp.module.authorization.service.UnifiedAuthorizationService.class);
@@ -643,21 +656,21 @@ class ManagedPersonDatabaseHttpTest {
             var c=context.getBean(PersonFactReaders.class).open(reviewer);
             var current=context.getBean(cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization.class).current(reviewer,c.evaluatedAt());
             assertTrue(current.allows("points:adjust","POINTS"));assertFalse(current.allows("points:review","POINTS"));
-            policy.application(reviewer,approved,cn.jualn.miniapp.module.points.bo.PointsBO.Action.CORRECT,c,false);
-            policy.application(reviewer,approved,cn.jualn.miniapp.module.points.bo.PointsBO.Action.READ,c,false);
-            assertThrows(ContractProblemException.class,()->policy.application(reviewer,approved,cn.jualn.miniapp.module.points.bo.PointsBO.Action.MATERIAL_READ,c,false));
+            policy.application(reviewer,approved,cn.jualn.miniapp.module.points.model.application.ApplicationAction.CORRECT,c,false);
+            policy.application(reviewer,approved,cn.jualn.miniapp.module.points.model.application.ApplicationAction.READ,c,false);
+            assertThrows(ContractProblemException.class,()->policy.application(reviewer,approved,cn.jualn.miniapp.module.points.model.application.ApplicationAction.MATERIAL_READ,c,false));
             assertThrows(ContractProblemException.class,()->policy.people(reviewer,person,null,c));
-            var plan=policy.applications(reviewer,person,null,new cn.jualn.miniapp.module.points.bo.PointsBO.Query(1,1,null,null),c);
-            assertEquals(1,queries.applicationCount(plan,new cn.jualn.miniapp.module.points.bo.PointsBO.Query(1,1,null,null)));
-            assertEquals(1,queries.applications(plan,new cn.jualn.miniapp.module.points.bo.PointsBO.Query(1,1,null,null)).size());
+            var plan=policy.applications(reviewer,person,null,new cn.jualn.miniapp.module.points.model.application.PointsApplicationQuery(1,1,null,null),c);
+            assertEquals(1,queries.applicationCount(plan,new cn.jualn.miniapp.module.points.model.application.PointsApplicationQuery(1,1,null,null)));
+            assertEquals(1,queries.applications(plan,new cn.jualn.miniapp.module.points.model.application.PointsApplicationQuery(1,1,null,null)).size());
         });
         // Four-state counts and overlapping CURRENT/immutable acceptance accounting use real SQL.
-        actor.set(a);var closed=service.create(new cn.jualn.miniapp.module.points.bo.PointsBO.Create("closed","evidence",List.of("closed-file"),organization),key());service.close(closed.applicationId(),"withdraw",key());
-        actor.set(a);var rejected=service.create(new cn.jualn.miniapp.module.points.bo.PointsBO.Create("rejected","evidence",List.of("rejected-file"),organization),key());
-        actor.set(reviewer);service.review(rejected.applicationId(),new cn.jualn.miniapp.module.points.bo.PointsBO.Review(cn.jualn.miniapp.module.points.bo.PointsBO.Status.REJECTED,null,null),key());
-        actor.set(a);service.create(new cn.jualn.miniapp.module.points.bo.PointsBO.Create("pending","evidence",List.of("pending-file"),organization),key());
+        actor.set(a);var closed=service.create(new cn.jualn.miniapp.module.points.service.application.CreatePointApplication("closed","evidence",List.of("closed-file"),organization),key());service.close(closed.applicationId(),"withdraw",key());
+        actor.set(a);var rejected=service.create(new cn.jualn.miniapp.module.points.service.application.CreatePointApplication("rejected","evidence",List.of("rejected-file"),organization),key());
+        actor.set(reviewer);service.review(rejected.applicationId(),new cn.jualn.miniapp.module.points.service.application.ReviewPointApplication(cn.jualn.miniapp.module.points.model.application.ApplicationStatus.REJECTED,null,null),key());
+        actor.set(a);service.create(new cn.jualn.miniapp.module.points.service.application.CreatePointApplication("pending","evidence",List.of("pending-file"),organization),key());
         actor.set(reviewer);org.mockito.Mockito.doNothing().when(dependencies).acceptCorrection(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
-        service.correct(approved.grantLedgerId(),new cn.jualn.miniapp.module.points.bo.PointsBO.Adjustment(6,"correct","source"),key());
+        service.correct(approved.grantLedgerId(),new cn.jualn.miniapp.module.points.service.application.CorrectLedgerCommand(6,"correct","source"),key());
         foundation.replaceMemberships(1,person,new cn.jualn.miniapp.module.person.bo.PersonBO.MembershipChange(cn.jualn.miniapp.module.person.bo.PersonBO.Verification.VERIFIED,List.of(new cn.jualn.miniapp.module.person.bo.PersonBO.MemberInput(organization,null)),"complete","synthetic"),key(),foundation.memberships(1,person).etag());
         String empty=foundation.createOrganization(1,new cn.jualn.miniapp.module.person.bo.PersonBO.OrganizationChange("empty unit","",null,"checked","synthetic","PARTY_BRANCH"),key()).value().organizationId();
         for(String org:List.of(organization,empty)) {var roster=foundation.rosterCompleteness(1,org);foundation.changeRosterCompleteness(1,org,new cn.jualn.miniapp.module.person.bo.PersonBO.RosterChange("CONFIRM",roster.value().membershipVersion(),"complete roster","synthetic"),key(),roster.etag());}
@@ -670,12 +683,12 @@ class ManagedPersonDatabaseHttpTest {
         var statisticsIntent=new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Intent("GRANT",Long.toString(statistician),selections,root,null,null,"bounded statistics approval");
         var statisticsPreview=unified.preview(1,statisticsIntent,key());unified.commit(1,new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Commit(statisticsPreview.previewId(),statisticsIntent),key());
         transaction.executeWithoutResult(status->{
-            var c=context.getBean(PersonFactReaders.class).open(statistician);var q=new cn.jualn.miniapp.module.points.bo.PointsBO.Query(1,1,null,null);
+            var c=context.getBean(PersonFactReaders.class).open(statistician);var q=new cn.jualn.miniapp.module.points.model.application.PointsApplicationQuery(1,1,null,null);
             var personRow=queries.personStatistics(policy.people(statistician,person,null,c),q).get(0);
             assertEquals(4,personRow.applicationCount());assertEquals(1,personRow.closedCount());assertEquals(1,personRow.pendingCount());assertEquals(1,personRow.rejectedCount());assertEquals(1,personRow.approvedCount());
             assertEquals(10,personRow.granted().intValueExact());assertEquals(4,personRow.reversed().intValueExact());
             var plan=policy.statistics(statistician,null,false,c);
-            assertEquals(1,queries.currentOrganizationCount(plan));assertEquals(1,queries.currentStatistics(plan,q).size());assertTrue(queries.currentStatistics(plan,new cn.jualn.miniapp.module.points.bo.PointsBO.Query(2,1,null,null)).isEmpty());
+            assertEquals(1,queries.currentOrganizationCount(plan));assertEquals(1,queries.currentStatistics(plan,q).size());assertTrue(queries.currentStatistics(plan,new cn.jualn.miniapp.module.points.model.application.PointsApplicationQuery(2,1,null,null)).isEmpty());
             var accepted=queries.acceptanceStatistics(policy.statistics(statistician,organization,true,c),q).get(0);assertEquals(1,accepted.applicationCount());assertEquals(10,accepted.granted().intValueExact());assertEquals(4,accepted.reversed().intValueExact());
             // Capture the generated scoped report plan on the owned fixture (small cardinality only).
             var params=java.util.Map.<String,Object>of("p",plan,"q",q);var bound=configuration.getMappedStatement("cn.jualn.miniapp.module.points.mapper.PointsR3Mapper.currentStatistics").getBoundSql(params);
@@ -686,10 +699,10 @@ class ManagedPersonDatabaseHttpTest {
         // An inactive original organization and an archived beneficiary retain historical correction scope.
         foundation.updateOrganization(1,organization,new cn.jualn.miniapp.module.person.bo.PersonBO.OrganizationChange(null,null,"INACTIVE","closed","synthetic",null),key(),foundation.organization(1,organization).etag());
         people.changeManagedPersonLifecycle(1,person,new Lifecycle("ARCHIVE","exit","synthetic"),key(),people.getManagedPerson(1,person).etag());
-        transaction.executeWithoutResult(status->{var c=context.getBean(PersonFactReaders.class).open(reviewer);policy.application(reviewer,approved,cn.jualn.miniapp.module.points.bo.PointsBO.Action.CORRECT,c,false);});
+        transaction.executeWithoutResult(status->{var c=context.getBean(PersonFactReaders.class).open(reviewer);policy.application(reviewer,approved,cn.jualn.miniapp.module.points.model.application.ApplicationAction.CORRECT,c,false);});
         var revoke=new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Intent("REVOKE",null,null,null,"SCOPE",granted.scopeGrantIds().get(0),"withdraw correction");
         var revokePreview=unified.preview(1,revoke,key());unified.commit(1,new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Commit(revokePreview.previewId(),revoke),key());
-        transaction.executeWithoutResult(status->{var c=context.getBean(PersonFactReaders.class).open(reviewer);assertThrows(ContractProblemException.class,()->policy.application(reviewer,approved,cn.jualn.miniapp.module.points.bo.PointsBO.Action.CORRECT,c,false));});
+        transaction.executeWithoutResult(status->{var c=context.getBean(PersonFactReaders.class).open(reviewer);assertThrows(ContractProblemException.class,()->policy.application(reviewer,approved,cn.jualn.miniapp.module.points.model.application.ApplicationAction.CORRECT,c,false));});
     }
     @Test void v66LearningPreservesTwoResponsibilitiesAndRecordsActualConfirmationBinding() throws Exception {
         // Real MySQL, responsibility resolver and task service. Session/scope, text safety and
@@ -706,7 +719,7 @@ class ManagedPersonDatabaseHttpTest {
         var recipients=new cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService(session.getMapper(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class));
         var responsibility=new LearningTaskResponsibilities(context.getBean(PersonBusinessScopes.class),recipients);
         var actor=new java.util.concurrent.atomic.AtomicLong(1);
-        var providers=org.mockito.Mockito.mock(LearningTaskProviders.class);
+        var providers=org.mockito.Mockito.mock(TestTaskPorts.class);
         org.mockito.Mockito.when(providers.authorize(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any())).thenAnswer(i->{
             if(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()) context.getBean(PersonBusinessScopes.class).lock(false);return actor.get();});
         org.mockito.Mockito.when(providers.audienceVersion(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.anyLong())).thenAnswer(i->Long.toString(context.getBean(PersonBusinessScopes.class).epoch()));
@@ -745,14 +758,14 @@ class ManagedPersonDatabaseHttpTest {
             var save=new SaveDraftCommand("subject preview","checked",null,requirements,false,java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).plusDays(2),audience,new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target("PLATFORM",null,null));
             var blockedTask=drafts.create(save,key());
             var blocked=transaction.execute(status->publication.preview(blockedTask.task().taskId(),new PreviewAudienceCommand(PublicationPurpose.PUBLISH,audience),LearningTaskEtags.task(blockedTask.task()),key()));
-            assertFalse(blocked.preview().canApply());assertTrue(blocked.preview().members().stream().anyMatch(m->"NO_BINDING".equals(m.availability())));assertTrue(blocked.preview().members().stream().anyMatch(m->"DUPLICATE_RESPONSIBILITY".equals(m.availability())));
-            assertThrows(ContractProblemException.class,()->transaction.execute(status->publication.apply(blockedTask.task().taskId(),new ApplyPreviewCommand(blocked.preview().previewId(),null),PublicationPurpose.PUBLISH,LearningTaskEtags.task(blockedTask.task()),key())));
+            assertFalse(blocked.canApply());assertTrue(blocked.members().stream().anyMatch(m->"NO_BINDING".equals(m.availability())));assertTrue(blocked.members().stream().anyMatch(m->"DUPLICATE_RESPONSIBILITY".equals(m.availability())));
+            assertThrows(ContractProblemException.class,()->transaction.execute(status->publication.apply(blockedTask.task().taskId(),new ApplyPreviewCommand(blocked.previewId(),null),PublicationPurpose.PUBLISH,LearningTaskEtags.task(blockedTask.task()),key())));
             assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM learning_task_assignment WHERE task_id=?",Integer.class,blockedTask.task().taskId()));
             var validAudience=new TaskAudience(List.of(p.value().personId()),List.of(Long.toString(b)),List.of(),null);
             var validSave=new SaveDraftCommand("two responsibilities","checked",null,requirements,false,save.firstDeadline(),validAudience,save.managementTarget());
             var task=drafts.create(validSave,key());long taskId=task.task().taskId();String taskTag=LearningTaskEtags.task(task.task());
             var preview=transaction.execute(status->publication.preview(taskId,new PreviewAudienceCommand(PublicationPurpose.PUBLISH,validAudience),taskTag,key()));
-            assertTrue(preview.preview().canApply());transaction.execute(status->publication.apply(taskId,new ApplyPreviewCommand(preview.preview().previewId(),null),PublicationPurpose.PUBLISH,taskTag,key()));
+            assertTrue(preview.canApply());transaction.execute(status->publication.apply(taskId,new ApplyPreviewCommand(preview.previewId(),null),PublicationPurpose.PUBLISH,taskTag,key()));
             long personAssignment=db.queryForObject("SELECT id FROM learning_task_assignment WHERE task_id=? AND subject_type='PERSON'",Long.class,taskId);
             long accountAssignment=db.queryForObject("SELECT id FROM learning_task_assignment WHERE task_id=? AND subject_type='ACCOUNT'",Long.class,taskId);
             bindings.endUserPersonBinding(1,original.value().bindingId(),new End("changed account","synthetic"),key(),original.etag());

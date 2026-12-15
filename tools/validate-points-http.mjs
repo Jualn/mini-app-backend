@@ -15,10 +15,15 @@ const paths = [...canonical.matchAll(/^  "?([^"\s]+)"?:\n    \$ref: "?\.\/paths\
 assert.ok(paths.length > 0, 'No service hours and points paths found in the pinned OpenAPI');
 
 const controllerDir = 'src/main/java/cn/jualn/miniapp/module';
-const pointsControllers = `${controllerDir}/points/controller`;
-const files = readdirSync(pointsControllers).filter(name => name.endsWith('Controller.java'))
-    .map(name => `${pointsControllers}/${name}`);
-files.push(`${controllerDir}/activity/controller/ActivityRegistrationPolicyController.java`);
+function controllers(dir) {
+    return readdirSync(dir, {withFileTypes: true}).flatMap(entry => {
+        const path = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) return controllers(path);
+        return entry.name.endsWith('Controller.java') ? [path] : [];
+    });
+}
+const files = controllers(`${controllerDir}/points/web`);
+files.push(`${controllerDir}/activity/web/registration/ActivityRegistrationPolicyController.java`);
 const taskWeb = `${controllerDir}/learningtask/web`;
 files.push(`${taskWeb}/credit/LearningTaskCreditController.java`,
     `${taskWeb}/assignment/LearningTaskWindowController.java`,

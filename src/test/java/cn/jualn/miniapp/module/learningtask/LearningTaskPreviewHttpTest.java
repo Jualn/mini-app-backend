@@ -4,9 +4,7 @@ import cn.jualn.miniapp.module.learningtask.model.AssignmentSubject;
 import cn.jualn.miniapp.module.learningtask.model.AudiencePreview;
 import cn.jualn.miniapp.module.learningtask.model.PreviewMember;
 import cn.jualn.miniapp.module.learningtask.model.PublicationPurpose;
-import cn.jualn.miniapp.module.learningtask.model.TaskSnapshot;
 import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientDisplays;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
 import cn.jualn.miniapp.module.learningtask.service.publication.LearningTaskLifecycle;
 import cn.jualn.miniapp.module.learningtask.service.publication.LearningTaskPublication;
 import cn.jualn.miniapp.module.learningtask.service.publication.PreviewAudienceCommand;
@@ -28,11 +26,11 @@ class LearningTaskPreviewHttpTest {
         var service=mock(LearningTaskPublication.class);
         var preview=new AudiencePreview(7,1,PublicationPurpose.PUBLISH,List.of(2L,5L).stream().map(user->new PreviewMember(AssignmentSubject.account(user),"AVAILABLE",user,null,false)).toList(),2,0,
                 LocalDateTime.of(2026,10,17,22,0),LocalDateTime.of(2026,10,17,22,5),0);
-        var result=new TaskSnapshot(null,null,null,preview,0,0);
+        var result=preview;
         when(service.preview(eq(1L),any(PreviewAudienceCommand.class),anyString(),anyString())).thenReturn(result);
         when(service.preview(1L,7L)).thenReturn(result);
         var mvc=MockMvcBuilders.standaloneSetup(new LearningTaskPublicationController(service,mock(LearningTaskLifecycle.class),
-                mock(LearningTaskProviders.class),new LearningTaskDraftConverter(),new LearningPublicationConverter(),
+                mock(TestTaskPorts.class),new LearningTaskDraftConverter(),new LearningPublicationConverter(),
                 mock(LearningTaskRecipientDisplays.class))).build();
         String etag = null;
         for(int attempt=0;attempt<2;attempt++) {

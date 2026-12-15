@@ -27,7 +27,7 @@ import cn.jualn.miniapp.module.comment.service.*;
 import cn.jualn.miniapp.module.comment.service.impl.*;
 import cn.jualn.miniapp.module.comment.mapper.CommentMapper;
 import cn.jualn.miniapp.module.comment.converter.CommentConverter;
-import cn.jualn.miniapp.module.activity.service.ActivityInteractionSubject;
+import cn.jualn.miniapp.module.activity.api.ActivityInteractionSubject;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
@@ -336,9 +336,9 @@ class ContentSafetyReviewDatabaseTest {
         @Bean ObjectMapper objectMapper() {return new ObjectMapper().findAndRegisterModules();}
         @Bean SqlSessionFactory sessions(DataSource ds) throws Exception {
             var factory=new MybatisSqlSessionFactoryBean();factory.setDataSource(ds);var config=new MybatisConfiguration();config.setMapUnderscoreToCamelCase(true);factory.setConfiguration(config);
-            factory.setGlobalConfig(new GlobalConfig().setDbConfig(new GlobalConfig.DbConfig().setLogicDeleteField("deletedAt").setLogicDeleteValue("NOW()").setLogicNotDeleteValue("NULL")).setMetaObjectHandler(new MybatisPlusConfig().metaObjectHandler()));
+            factory.setGlobalConfig(new GlobalConfig().setDbConfig(new GlobalConfig.DbConfig().setLogicDeleteField("deletedAt").setLogicDeleteValue("NOW()").setLogicNotDeleteValue("NULL")).setMetaObjectHandler(new MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC())));
             factory.setMapperLocations(new PathMatchingResourcePatternResolver().getResources("classpath*:mapper/*.xml"));
-            var result=factory.getObject();com.baomidou.mybatisplus.core.toolkit.GlobalConfigUtils.getGlobalConfig(result.getConfiguration()).setMetaObjectHandler(new MybatisPlusConfig().metaObjectHandler());
+            var result=factory.getObject();com.baomidou.mybatisplus.core.toolkit.GlobalConfigUtils.getGlobalConfig(result.getConfiguration()).setMetaObjectHandler(new MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC()));
             result.getConfiguration().addMapper(ContentSafetyReviewMapper.class);return result;
         }
         @Bean ContentAuditLogMapper logs(SqlSessionFactory f) {return new org.mybatis.spring.SqlSessionTemplate(f).getMapper(ContentAuditLogMapper.class);}
@@ -361,7 +361,7 @@ class ContentSafetyReviewDatabaseTest {
         @Bean CurrentAuthorization authorization(RbacAuthorizationReader reader) {return new CurrentAuthorization(reader);}
         @Bean TestMediaService media() {var m=mock(TestMediaService.class);when(m.listAttachments(any(),anyLong())).thenReturn(List.of(cn.jualn.miniapp.module.media.bo.MediaAttachmentBO.builder().id(99L).type(MediaType.IMAGE).url("https://fixture.invalid/image").originalName("image").build()));return m;}
         @Bean RedisService redis() {return mock(RedisService.class);}
-        @Bean cn.jualn.miniapp.module.activity.service.ActivityReviewService activityReviews() { return mock(cn.jualn.miniapp.module.activity.service.ActivityReviewService.class); }
+        @Bean cn.jualn.miniapp.module.activity.service.management.ActivityReviewService activityReviews() { return mock(cn.jualn.miniapp.module.activity.service.management.ActivityReviewService.class); }
         @Bean ActivityInteractionSubject activity() {return mock(ActivityInteractionSubject.class);}
         @Bean PostService postService(CurrentAuthorization auth,PostMapper mapper,TestMediaService media,RedisService redis) {
             return new PostServiceImpl(auth, mock(PostOrganizationService.class), mock(PostCommentPermissions.class), mapper, media, media, mock(UserService.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), redis, mock(AuditReservationService.class));
@@ -387,7 +387,7 @@ class ContentSafetyReviewDatabaseTest {
         @Bean CommentAuditCallback callback(CommentMapper comments,ContentAuditLogMapper logs,PostMapper posts,ActivityInteractionSubject activity,RedisService redis,OutboxService outbox) {
             var notifications=mock(NotifyService.class);
             doAnswer(i->{outbox.append("test.notification.accepted",1,null,"comment","test",Map.of("accepted",true));return null;}).when(notifications).processNotificationPayload(any());
-            return new CommentAuditCallback(comments, new cn.jualn.miniapp.module.audit.service.AuditLogService(logs), notifications, mock(UserService.class), new cn.jualn.miniapp.module.interact.service.InteractionSubjects(java.util.List.of(new cn.jualn.miniapp.module.post.service.PostInteractionSubject(posts,redis),new cn.jualn.miniapp.module.activity.service.ActivityInteractionSubject(mock(ActivityMapper.class),redis),new cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject(mock(PublicEventMapper.class)))), mock(cn.jualn.miniapp.module.comment.service.CommentTargetAccess.class), mock(cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper.class));
+            return new CommentAuditCallback(comments, new cn.jualn.miniapp.module.audit.service.AuditLogService(logs), notifications, mock(UserService.class), new cn.jualn.miniapp.module.interact.service.InteractionSubjects(java.util.List.of(new cn.jualn.miniapp.module.post.service.PostInteractionSubject(posts,redis),new cn.jualn.miniapp.module.activity.api.ActivityInteractionSubject(mock(ActivityMapper.class),redis),new cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject(mock(PublicEventMapper.class)))), mock(cn.jualn.miniapp.module.comment.service.CommentTargetAccess.class), mock(cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper.class));
         }
         @Bean CommentService commentService(CurrentAuthorization auth,CommentMapper mapper,PostMapper posts,TestMediaService media,AuditReservationService reservations,cn.jualn.miniapp.module.comment.service.CommentCounters counters) {
             return new CommentServiceImpl(auth, mock(PostQaCommentPolicy.class), mapper, publicAccess(posts), mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), mock(CommentTargetAccess.class), reservations, media, mock(CanonicalCommentService.class), counters, mock(cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper.class));

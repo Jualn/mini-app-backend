@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.learningtask.model;
 
 import cn.jualn.miniapp.common.web.StrongEtag;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -26,16 +25,20 @@ public final class LearningTaskEtags {
         return StrongEtag.of("learning-submission", submission.submissionId(), submission.revision());
     }
 
-    public static String reviewResource(TaskSnapshot result) {
+    public static String reviewResource(TaskWriteResult result) {
         return reviewResource(result, new SubmitterSummary("UNAVAILABLE", null));
     }
 
-    public static String reviewResource(TaskSnapshot result,
+    public static String reviewResource(TaskWriteResult result,
                                         SubmitterSummary summary) {
+        return reviewResource(result.task(), result.assignment(), summary);
+    }
+
+    private static String reviewResource(TaskDetail task, AssignmentDetail assignment, SubmitterSummary summary) {
         String value = summary.status() + ":" + summary.displayName();
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
-            return "learning-review-" + assignmentResource(result.task(), result.assignment()) + "-a" + result.assignment().revision() + "-n" +
+            return "learning-review-" + assignmentResource(task, assignment) + "-a" + assignment.revision() + "-n" +
                     HexFormat.of().formatHex(md.digest(value.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException(impossible);
@@ -43,12 +46,17 @@ public final class LearningTaskEtags {
     }
 
 
-    public static String review(TaskSnapshot result,
+    public static String review(TaskWriteResult result,
                                 SubmitterSummary summary) {
         return StrongEtag.of(reviewResource(result, summary), result.submission().submissionId(), result.submission().revision());
     }
 
-    public static String review(TaskSnapshot result) {
+    public static String review(TaskDetail task, AssignmentDetail assignment, SubmissionDetail submission,
+                                SubmitterSummary summary) {
+        return StrongEtag.of(reviewResource(task, assignment, summary), submission.submissionId(), submission.revision());
+    }
+
+    public static String review(TaskWriteResult result) {
         return StrongEtag.of(reviewResource(result), result.submission().submissionId(), result.submission().revision());
     }
 

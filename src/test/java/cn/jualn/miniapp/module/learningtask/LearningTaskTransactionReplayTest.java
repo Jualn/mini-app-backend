@@ -12,11 +12,9 @@ import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper;
 import cn.jualn.miniapp.module.learningtask.model.PublicationPurpose;
 import cn.jualn.miniapp.module.learningtask.model.TaskAudience;
 import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
-import cn.jualn.miniapp.module.learningtask.model.TaskSnapshot;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskDrafts;
 import cn.jualn.miniapp.module.learningtask.service.draft.SaveDraftCommand;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
 import cn.jualn.miniapp.module.learningtask.service.publication.ApplyPreviewCommand;
 import cn.jualn.miniapp.module.learningtask.service.publication.PreviewAudienceCommand;
 import cn.jualn.miniapp.module.learningtask.service.receipt.LearningTaskReceipts;
@@ -31,12 +29,6 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import org.springframework.boot.web.embedded.tomcat.TomcatServletWebServerFactory;
-import org.springframework.boot.web.servlet.ServletRegistrationBean;
-import org.springframework.boot.web.servlet.context.AnnotationConfigServletWebServerApplicationContext;
-import org.springframework.context.annotation.Bean;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
-import org.springframework.web.servlet.DispatcherServlet;
 import java.sql.Connection;
 import java.time.Clock;
 import java.time.Instant;
@@ -49,12 +41,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.web.embedded.tomcat.TomcatServletWebServerFactory;
+import org.springframework.boot.web.servlet.ServletRegistrationBean;
+import org.springframework.boot.web.servlet.context.AnnotationConfigServletWebServerApplicationContext;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.servlet.DispatcherServlet;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -75,7 +73,7 @@ class LearningTaskTransactionReplayTest {
     private final AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
     private final LearningTaskLedgerMapper ledger = mock(LearningTaskLedgerMapper.class);
     private final LearningTaskMapper tasks = mock(LearningTaskMapper.class);
-    private final LearningTaskProviders providers = mock(LearningTaskProviders.class);
+    private final TestTaskPorts providers = mock(TestTaskPorts.class);
     private final Connection jdbc = mock(Connection.class);
 
     @TestConfiguration
@@ -95,7 +93,7 @@ class LearningTaskTransactionReplayTest {
         context.registerBean(ObjectMapper.class, () -> new JacksonConfig().objectMapper(new Jackson2ObjectMapperBuilder()));
         context.registerBean(LearningTaskMapper.class, () -> tasks);
         context.registerBean(LearningTaskLedgerMapper.class, () -> ledger);
-        context.registerBean(LearningTaskProviders.class, () -> providers);
+        context.registerBean(TestTaskPorts.class, () -> providers);
         context.registerBean(LearningAssignmentMapper.class, () -> mock(LearningAssignmentMapper.class));
         context.registerBean(LearningPreviewMapper.class, () -> mock(LearningPreviewMapper.class));
         context.registerBean(LearningSubmissionMapper.class, () -> mock(LearningSubmissionMapper.class));
@@ -122,9 +120,9 @@ class LearningTaskTransactionReplayTest {
         assertEquals("a9d93d46d53554c90d5b996ef2eb6f637e4e3bf508ef70ba9b8113492edd157e", receipts.request(9, true, "submitLearningTask",
                 42, "key", new SubmitMaterialCommand("正文", List.of(88L), true)).getFingerprint());
         var storage = context.getBean(LearningTaskStorageJson.class);
-        assertEquals(RECEIPT, storage.write(storage.read(RECEIPT, TaskSnapshot.class)));
+        assertEquals(RECEIPT, storage.writeReceipt(storage.readReceipt(RECEIPT)));
         String previous = RECEIPT.replace("2026-10-17T08:00:00.123456", "2026-10-17 08:00:00");
-        assertEquals(DEADLINE.withNano(0), storage.read(previous, TaskSnapshot.class).task().firstDeadline());
+        assertEquals(DEADLINE.withNano(0), storage.readReceipt(previous).task().firstDeadline());
     }
 
     @Test

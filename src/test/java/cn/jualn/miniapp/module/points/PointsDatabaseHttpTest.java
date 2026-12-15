@@ -1,13 +1,30 @@
 package cn.jualn.miniapp.module.points;
 
+import cn.jualn.miniapp.module.points.model.acceptance.ApplicationAcceptance;
+import cn.jualn.miniapp.module.points.model.application.ApplicationAction;
+import cn.jualn.miniapp.module.points.model.application.ApplicationStatus;
+import cn.jualn.miniapp.module.points.model.application.PointApplicationDetail;
+import cn.jualn.miniapp.module.points.model.application.PointsApplicationQuery;
+import cn.jualn.miniapp.module.points.model.ledger.LedgerEntry;
+import cn.jualn.miniapp.module.points.model.ledger.LedgerEntryKind;
+import cn.jualn.miniapp.module.points.service.application.CreatePointApplication;
+import cn.jualn.miniapp.module.points.service.application.ReverseLedgerCommand;
+import cn.jualn.miniapp.module.points.service.application.ReviewPointApplication;
+
+import cn.jualn.miniapp.module.points.service.application.PointsDependencies;
+import cn.jualn.miniapp.module.points.service.application.PointsService;
+import cn.jualn.miniapp.module.points.service.application.PointApplicationQueries;
+import cn.jualn.miniapp.module.points.service.application.PointApplicationMaterials;
+import cn.jualn.miniapp.module.points.service.material.PointsPrivateMaterials;
+import cn.jualn.miniapp.module.points.web.PointsProblemAdvice;
+import cn.jualn.miniapp.module.points.web.application.PointsController;
+import cn.jualn.miniapp.module.points.web.material.PointsFileController;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.config.JacksonConfig;
 import cn.jualn.miniapp.config.TimeConfig;
-import cn.jualn.miniapp.module.points.bo.PointsBO.*;
-import cn.jualn.miniapp.module.points.controller.*;
 import cn.jualn.miniapp.module.points.mapper.PointsMapper;
-import cn.jualn.miniapp.module.points.service.*;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -35,7 +52,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.web.context.request.*;
-import static cn.jualn.miniapp.module.points.PointsProblems.*;
+import static cn.jualn.miniapp.module.points.model.PointsProblems.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Real MySQL8 migrations, Spring transactions, Mapper, loopback HTTP and production Jackson.
@@ -47,6 +64,7 @@ class PointsDatabaseHttpTest {
     ConfigurableApplicationContext context;
     JdbcTemplate db;
     PointsService service;
+    PointApplicationQueries queries;
     TestDependencies deps;
     final ObjectMapper json=new ObjectMapper().findAndRegisterModules();
     final List<Map<String,Object>> responses=new ArrayList<>();
@@ -73,7 +91,7 @@ class PointsDatabaseHttpTest {
         assertEquals(4,prior.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=? AND table_name IN ('point_application','point_ledger','point_request','point_subject_lock')",Integer.class,upgradeDatabase));
         context=SpringApplication.run(Config.class,"--server.address=127.0.0.1","--server.port=0",
                 "--spring.config.location=optional:classpath:/points-test-no-config.yml","--spring.main.banner-mode=off","--logging.level.root=WARN");
-        db=context.getBean(JdbcTemplate.class);service=context.getBean(PointsService.class);deps=context.getBean(TestDependencies.class);
+        db=context.getBean(JdbcTemplate.class);service=context.getBean(PointsService.class);queries=context.getBean(PointApplicationQueries.class);deps=context.getBean(TestDependencies.class);
         root="http://127.0.0.1:"+((ServletWebServerApplicationContext)context).getWebServer().getPort();
         db.execute("CREATE TABLE points_test_file(file_id VARCHAR(128) PRIMARY KEY,owner_id BIGINT NOT NULL,application_id BIGINT NOT NULL)");
         db.execute("CREATE TABLE points_test_notice(fact_key VARCHAR(128) PRIMARY KEY,user_id BIGINT NOT NULL)");
@@ -99,14 +117,14 @@ class PointsDatabaseHttpTest {
         return event;
     }
     String key() { return UUID.randomUUID().toString(); }
-    Create command() { return new Create("志愿服务","本次证明申请",List.of("file-"+key()),TEST_ORG); }
-    Application create(long user) { deps.actor.set(user);return service.create(command(),key()); }
-    Application approve(Application app) { deps.actor.set(9L);return service.review(app.applicationId(),new Review(Status.APPROVED,12,"核对证明"),key()); }
+    CreatePointApplication command() { return new CreatePointApplication("志愿服务","本次证明申请",List.of("file-"+key()),TEST_ORG); }
+    PointApplicationDetail create(long user) { deps.actor.set(user);return service.create(command(),key()); }
+    PointApplicationDetail approve(PointApplicationDetail app) { deps.actor.set(9L);return service.review(app.applicationId(),new ReviewPointApplication(ApplicationStatus.APPROVED,12,"核对证明"),key()); }
     void problem(String suffix,Runnable work) { assertEquals("/problems/points-"+suffix,assertThrows(ContractProblemException.class,work::run).getType()); }
     long count(String sql,Object... args) { return db.queryForObject(sql,Long.class,args); }
 
     @Test void idempotencyBindingAndDifferentIntent() {
-        long user=person();deps.actor.set(user);Create command=command();String key=key();
+        long user=person();deps.actor.set(user);CreatePointApplication command=command();String key=key();
         var first=service.create(command,key);assertEquals(first,service.create(command,key));
         assertEquals(1,count("SELECT COUNT(*) FROM point_application WHERE applicant_user_id=?",user));
         assertEquals(1,count("SELECT COUNT(*) FROM points_test_file WHERE application_id=?",first.applicationId()));
@@ -114,11 +132,11 @@ class PointsDatabaseHttpTest {
         var second=service.create(command(),key());assertNotEquals(first.applicationId(),second.applicationId());
         deps.ineligible.add(user);assertEquals(first,service.create(command,key));
         problem("ineligible",()->service.create(command(),key()));
-        deps.actor.set(9L);assertThrows(ContractProblemException.class,()->service.mine(first.applicationId()));
+        deps.actor.set(9L);assertThrows(ContractProblemException.class,()->queries.mine(first.applicationId()));
     }
     @Test void approveReverseReplayAndHistoricalRead() {
         long user=person();var pending=create(user);deps.actor.set(9L);
-        String reviewKey=key();Review decision=new Review(Status.APPROVED,12,"材料已核实");
+        String reviewKey=key();ReviewPointApplication decision=new ReviewPointApplication(ApplicationStatus.APPROVED,12,"材料已核实");
         var approved=service.review(pending.applicationId(),decision,reviewKey);
         deps.denied.add(user);
         assertEquals("/problems/not-found",assertThrows(ContractProblemException.class,()->service.review(pending.applicationId(),decision,reviewKey)).getType());
@@ -127,30 +145,30 @@ class PointsDatabaseHttpTest {
         assertEquals(approved,service.review(pending.applicationId(),decision,reviewKey));
         problem("application-finalized",()->service.review(pending.applicationId(),decision,key()));
         deps.extraAdmin=user;deps.actor.set(user);
-        problem("self-review-forbidden",()->service.reverse(approved.grantLedgerId(),new Reversal("纠错","synthetic test evidence"),key()));
+        problem("self-review-forbidden",()->service.reverse(approved.grantLedgerId(),new ReverseLedgerCommand("纠错","synthetic test evidence"),key()));
         deps.extraAdmin=-1;deps.actor.set(9L);
-        String reversalKey=key();var reversal=service.reverse(approved.grantLedgerId(),new Reversal("纠错","synthetic test evidence"),reversalKey);
-        assertEquals(-12,reversal.pointsDelta());assertEquals(reversal,service.reverse(approved.grantLedgerId(),new Reversal("纠错","synthetic test evidence"),reversalKey));
+        String reversalKey=key();var reversal=service.reverse(approved.grantLedgerId(),new ReverseLedgerCommand("纠错","synthetic test evidence"),reversalKey);
+        assertEquals(-12,reversal.pointsDelta());assertEquals(reversal,service.reverse(approved.grantLedgerId(),new ReverseLedgerCommand("纠错","synthetic test evidence"),reversalKey));
         assertEquals(approved,service.review(pending.applicationId(),decision,reviewKey));
-        problem("grant-already-reversed",()->service.reverse(approved.grantLedgerId(),new Reversal("纠错","synthetic test evidence"),key()));
-        problem("reversal-target-invalid",()->service.reverse(reversal.ledgerId(),new Reversal("纠错","synthetic test evidence"),key()));
-        deps.actor.set(user);var summary=service.summary();
+        problem("grant-already-reversed",()->service.reverse(approved.grantLedgerId(),new ReverseLedgerCommand("纠错","synthetic test evidence"),key()));
+        problem("reversal-target-invalid",()->service.reverse(reversal.ledgerId(),new ReverseLedgerCommand("纠错","synthetic test evidence"),key()));
+        deps.actor.set(user);var summary=queries.summary();
         assertEquals(0,summary.balance());assertEquals(12,summary.totalGranted());assertEquals(12,summary.totalReversed());
-        assertEquals(Status.APPROVED,service.mine(pending.applicationId()).status());
-        assertEquals(2,service.ledgers(new Query(1,1,null,null)).totalItems());
-        assertEquals(1,service.ledgers(new Query(2,1,null,null)).items().size());
-        assertEquals(1,service.ledgers(new Query(1,20,null,Kind.REVERSAL)).totalItems());
+        assertEquals(ApplicationStatus.APPROVED,queries.mine(pending.applicationId()).status());
+        assertEquals(2,queries.ledgers(new PointsApplicationQuery(1,1,null,null)).totalItems());
+        assertEquals(1,queries.ledgers(new PointsApplicationQuery(2,1,null,null)).items().size());
+        assertEquals(1,queries.ledgers(new PointsApplicationQuery(1,20,null,LedgerEntryKind.REVERSAL)).totalItems());
     }
     @Test void rejectionScopeSelfReviewAndChangedEligibility() {
         long user=person();var pending=create(user);deps.actor.set(user);
         // Test provider permits admin action for this explicit synthetic actor to exercise self guard.
-        deps.extraAdmin=user;problem("self-review-forbidden",()->service.review(pending.applicationId(),new Review(Status.APPROVED,1,"x"),key()));
+        deps.extraAdmin=user;problem("self-review-forbidden",()->service.review(pending.applicationId(),new ReviewPointApplication(ApplicationStatus.APPROVED,1,"x"),key()));
         deps.extraAdmin=-1;deps.actor.set(9L);deps.denied.add(user);
-        assertEquals("/problems/not-found",assertThrows(ContractProblemException.class,()->service.adminApplication(pending.applicationId())).getType());
+        assertEquals("/problems/not-found",assertThrows(ContractProblemException.class,()->queries.adminApplication(pending.applicationId())).getType());
         deps.denied.clear();deps.ineligible.add(user);
-        problem("ineligible",()->service.review(pending.applicationId(),new Review(Status.APPROVED,1,"x"),key()));
-        var rejected=service.review(pending.applicationId(),new Review(Status.REJECTED,null,"证明不完整"),key());
-        assertEquals(Status.REJECTED,rejected.status());assertEquals(0,count("SELECT COUNT(*) FROM point_ledger WHERE application_id=?",pending.applicationId()));
+        problem("ineligible",()->service.review(pending.applicationId(),new ReviewPointApplication(ApplicationStatus.APPROVED,1,"x"),key()));
+        var rejected=service.review(pending.applicationId(),new ReviewPointApplication(ApplicationStatus.REJECTED,null,"证明不完整"),key());
+        assertEquals(ApplicationStatus.REJECTED,rejected.status());assertEquals(0,count("SELECT COUNT(*) FROM point_ledger WHERE application_id=?",pending.applicationId()));
     }
     @Test void transactionFailuresRollbackBothFactsAndReceipts() {
         long user=person();deps.actor.set(user);var body=command();deps.failBind.set(true);
@@ -158,7 +176,7 @@ class PointsDatabaseHttpTest {
         assertEquals(0,count("SELECT COUNT(*) FROM point_application WHERE applicant_user_id=?",user));
         assertEquals(0,count("SELECT COUNT(*) FROM points_test_file WHERE owner_id=?",user));
         deps.failBind.set(false);var pending=create(user);deps.actor.set(9L);deps.failNotice.set(true);String reviewKey=key();
-        assertThrows(IllegalStateException.class,()->service.review(pending.applicationId(),new Review(Status.APPROVED,12,"核准"),reviewKey));
+        assertThrows(IllegalStateException.class,()->service.review(pending.applicationId(),new ReviewPointApplication(ApplicationStatus.APPROVED,12,"核准"),reviewKey));
         assertEquals("PENDING",db.queryForObject("SELECT status FROM point_application WHERE id=?",String.class,pending.applicationId()));
         assertEquals(0,count("SELECT COUNT(*) FROM point_ledger WHERE application_id=?",pending.applicationId()));
         assertEquals(0,count("SELECT COUNT(*) FROM point_request WHERE target_id=? AND operation_name='reviewPointApplication'",pending.applicationId()));
@@ -166,47 +184,47 @@ class PointsDatabaseHttpTest {
         deps.failNotice.set(false);
         db.execute("CREATE TRIGGER points_test_approval_failure BEFORE UPDATE ON point_application FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic approval write failure'");
         try {
-            assertThrows(org.springframework.dao.DataAccessException.class,()->service.review(pending.applicationId(),new Review(Status.APPROVED,12,"核准"),reviewKey));
+            assertThrows(org.springframework.dao.DataAccessException.class,()->service.review(pending.applicationId(),new ReviewPointApplication(ApplicationStatus.APPROVED,12,"核准"),reviewKey));
             assertEquals(0,count("SELECT COUNT(*) FROM point_ledger WHERE application_id=?",pending.applicationId()));
         } finally { db.execute("DROP TRIGGER points_test_approval_failure"); }
         deps.failNotice.set(false);var approved=approve(pending);deps.failNotice.set(true);
-        assertThrows(IllegalStateException.class,()->service.reverse(approved.grantLedgerId(),new Reversal("更正","synthetic test evidence"),key()));
+        assertThrows(IllegalStateException.class,()->service.reverse(approved.grantLedgerId(),new ReverseLedgerCommand("更正","synthetic test evidence"),key()));
         assertEquals(0,count("SELECT COUNT(*) FROM point_ledger WHERE original_ledger_id=?",approved.grantLedgerId()));
         deps.failNotice.set(false);deps.failFiles.set(true);
         var other=create(user);deps.actor.set(9L);
-        assertThrows(ContractProblemException.class,()->service.review(other.applicationId(),new Review(Status.APPROVED,12,"核准"),key()));
+        assertThrows(ContractProblemException.class,()->service.review(other.applicationId(),new ReviewPointApplication(ApplicationStatus.APPROVED,12,"核准"),key()));
         assertEquals("PENDING",db.queryForObject("SELECT status FROM point_application WHERE id=?",String.class,other.applicationId()));
     }
     @Test void concurrentTerminalDecisionAndReversalHaveSingleWinner() throws Exception {
         var pending=create(person());
-        var outcomes=race(()->{deps.actor.set(9L);return service.review(pending.applicationId(),new Review(Status.APPROVED,12,"核准"),key());},
-                ()->{deps.actor.set(10L);return service.review(pending.applicationId(),new Review(Status.REJECTED,null,"不足"),key());});
-        assertEquals(1,outcomes.stream().filter(x->x instanceof Application).count());
+        var outcomes=race(()->{deps.actor.set(9L);return service.review(pending.applicationId(),new ReviewPointApplication(ApplicationStatus.APPROVED,12,"核准"),key());},
+                ()->{deps.actor.set(10L);return service.review(pending.applicationId(),new ReviewPointApplication(ApplicationStatus.REJECTED,null,"不足"),key());});
+        assertEquals(1,outcomes.stream().filter(x->x instanceof PointApplicationDetail).count());
         assertEquals(1,outcomes.stream().filter(x->x instanceof ContractProblemException p && p.getType().endsWith("application-finalized")).count());
         String status=db.queryForObject("SELECT status FROM point_application WHERE id=?",String.class,pending.applicationId());
         assertEquals("APPROVED".equals(status)?1:0,count("SELECT COUNT(*) FROM point_ledger WHERE application_id=?",pending.applicationId()));
         var approved=approve(create(person()));
-        var reversed=race(()->{deps.actor.set(9L);return service.reverse(approved.grantLedgerId(),new Reversal("纠错","synthetic test evidence"),key());},
-                ()->{deps.actor.set(10L);return service.reverse(approved.grantLedgerId(),new Reversal("纠错","synthetic test evidence"),key());});
-        assertEquals(1,reversed.stream().filter(x->x instanceof Ledger).count());
+        var reversed=race(()->{deps.actor.set(9L);return service.reverse(approved.grantLedgerId(),new ReverseLedgerCommand("纠错","synthetic test evidence"),key());},
+                ()->{deps.actor.set(10L);return service.reverse(approved.grantLedgerId(),new ReverseLedgerCommand("纠错","synthetic test evidence"),key());});
+        assertEquals(1,reversed.stream().filter(x->x instanceof LedgerEntry).count());
         assertEquals(1,reversed.stream().filter(x->x instanceof ContractProblemException p && p.getType().endsWith("grant-already-reversed")).count());
         assertEquals(1,count("SELECT COUNT(*) FROM point_ledger WHERE original_ledger_id=?",approved.grantLedgerId()));
     }
     @Test void sameKeyConcurrentCreateAndGrantUniqueness() throws Exception {
         long user=person();var body=command();String key=key();
         var created=race(()->{deps.actor.set(user);return service.create(body,key);},()->{deps.actor.set(user);return service.create(body,key);});
-        assertTrue(created.stream().allMatch(x->x instanceof Application));assertEquals(created.get(0),created.get(1));
-        long applicationId=((Application)created.get(0)).applicationId();String reviewKey=key();
-        var reviewed=race(()->{deps.actor.set(9L);return service.review(applicationId,new Review(Status.APPROVED,12,"核准"),reviewKey);},
-                ()->{deps.actor.set(9L);return service.review(applicationId,new Review(Status.APPROVED,12,"核准"),reviewKey);});
-        assertEquals(reviewed.get(0),reviewed.get(1));var approved=(Application)reviewed.get(0);
+        assertTrue(created.stream().allMatch(x->x instanceof PointApplicationDetail));assertEquals(created.get(0),created.get(1));
+        long applicationId=((PointApplicationDetail)created.get(0)).applicationId();String reviewKey=key();
+        var reviewed=race(()->{deps.actor.set(9L);return service.review(applicationId,new ReviewPointApplication(ApplicationStatus.APPROVED,12,"核准"),reviewKey);},
+                ()->{deps.actor.set(9L);return service.review(applicationId,new ReviewPointApplication(ApplicationStatus.APPROVED,12,"核准"),reviewKey);});
+        assertEquals(reviewed.get(0),reviewed.get(1));var approved=(PointApplicationDetail)reviewed.get(0);
         assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->db.update("INSERT INTO point_ledger(user_id,application_id,kind,points_delta,operator_user_id,reason,created_at) VALUES(?,?,'GRANT',12,9,'duplicate',UTC_TIMESTAMP(6))",user,approved.applicationId()));
         // Another application has a separate GRANT despite both original_ledger_id being NULL.
         var second=approve(create(user));assertNotEquals(second.grantLedgerId(),approved.grantLedgerId());
         String reverseKey=key();
-        var reversedResults=race(()->{deps.actor.set(9L);return service.reverse(approved.grantLedgerId(),new Reversal("纠错","synthetic test evidence"),reverseKey);},
-                ()->{deps.actor.set(9L);return service.reverse(approved.grantLedgerId(),new Reversal("纠错","synthetic test evidence"),reverseKey);});
-        assertEquals(reversedResults.get(0),reversedResults.get(1));var reversed=(Ledger)reversedResults.get(0);
+        var reversedResults=race(()->{deps.actor.set(9L);return service.reverse(approved.grantLedgerId(),new ReverseLedgerCommand("纠错","synthetic test evidence"),reverseKey);},
+                ()->{deps.actor.set(9L);return service.reverse(approved.grantLedgerId(),new ReverseLedgerCommand("纠错","synthetic test evidence"),reverseKey);});
+        assertEquals(reversedResults.get(0),reversedResults.get(1));var reversed=(LedgerEntry)reversedResults.get(0);
         assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->db.update("INSERT INTO point_ledger(user_id,application_id,kind,points_delta,operator_user_id,reason,original_ledger_id,created_at) VALUES(?,?,'REVERSAL',-12,9,'duplicate',?,UTC_TIMESTAMP(6))",user,approved.applicationId(),reversed.originalLedgerId()));
     }
     @Test void realHttpWireStrictInputOwnershipPagingAndRollback() throws Exception {
@@ -271,30 +289,30 @@ class PointsDatabaseHttpTest {
         final AtomicBoolean failBind=new AtomicBoolean(),failNotice=new AtomicBoolean(),failFiles=new AtomicBoolean();
         volatile long extraAdmin=-1;
         TestDependencies(JdbcTemplate db) { this.db=db; }
-        public long actor(Action action) {
+        public long actor(ApplicationAction action) {
             Long value=actor.get();var request=RequestContextHolder.getRequestAttributes();
             if(request instanceof ServletRequestAttributes servlet) {
                 String header=servlet.getRequest().getHeader("X-Points-Test-User");value=header==null?null:Long.parseLong(header);
             }
             if(value==null) throw new ContractProblemException(HttpStatus.UNAUTHORIZED,"/problems/unauthorized","Test identity missing");
-            if((action==Action.READ || action==Action.REVIEW || action==Action.REVERSE) && value!=9 && value!=10 && value!=extraAdmin) {
+            if((action==ApplicationAction.READ || action==ApplicationAction.REVIEW || action==ApplicationAction.REVERSE) && value!=9 && value!=10 && value!=extraAdmin) {
                 throw new ContractProblemException(HttpStatus.FORBIDDEN,"/problems/forbidden","Test scope denied");
             }
             return value;
         }
-        public Acceptance acceptance(long user,String organization) {
+        public ApplicationAcceptance acceptance(long user,String organization) {
             if(!TEST_ORG.equals(organization) || !eligible(user)) throw forbidden("ineligible");
-            return new Acceptance(organization,db.queryForObject("SELECT id FROM person_membership WHERE user_id=? AND organization_id=? AND ended_event_id IS NULL",String.class,user,organization));
+            return new ApplicationAcceptance(organization,db.queryForObject("SELECT id FROM person_membership WHERE user_id=? AND organization_id=? AND ended_event_id IS NULL",String.class,user,organization));
         }
-        public void recheckAcceptance(Application application) {if(!TEST_ORG.equals(application.acceptingOrganizationId()) || application.membershipId()==null) throw unavailable(Dependency.BUSINESS_ELIGIBILITY);}
+        public void recheckAcceptance(PointApplicationDetail application) {if(!TEST_ORG.equals(application.acceptingOrganizationId()) || application.membershipId()==null) throw unavailable(Dependency.BUSINESS_ELIGIBILITY);}
         public void requireManage(long operator,long user) { if(denied.contains(user)) throw missing(); }
         public boolean eligible(long user) { return !ineligible.contains(user); }
         public void bindFiles(long user,long app,List<String> files) {
             for(String file:files) db.update("INSERT INTO points_test_file VALUES(?,?,?)",file,user,app);
             if(failBind.get()) throw new IllegalStateException("Synthetic binding failure after write");
         }
-        public void requireFiles(Application app) { if(failFiles.get()) throw unavailable(Dependency.PRIVATE_MEDIA); }
-        public void acceptResult(Application app,Ledger reversal) {
+        public void requireFiles(PointApplicationDetail app) { if(failFiles.get()) throw unavailable(Dependency.PRIVATE_MEDIA); }
+        public void acceptResult(PointApplicationDetail app,LedgerEntry reversal) {
             String key=reversal==null?"application:"+app.applicationId():"reversal:"+reversal.ledgerId();
             db.update("INSERT INTO points_test_notice VALUES(?,?)",key,app.applicantUserId());
             if(failNotice.get()) throw new IllegalStateException("Synthetic notice acceptance failure after write");
@@ -304,7 +322,7 @@ class PointsDatabaseHttpTest {
     @EnableAutoConfiguration
     @EnableTransactionManagement
     @MapperScan(basePackageClasses=PointsMapper.class)
-    @Import({cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,PointsService.class,PointsController.class,PointsFileController.class,PointsProblemAdvice.class,cn.jualn.miniapp.module.points.PointsNoStoreFilter.class,GlobalExceptionHandler.class,JacksonConfig.class,TimeConfig.class})
+    @Import({cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,PointsService.class,PointApplicationQueries.class,PointApplicationMaterials.class,PointsController.class,PointsFileController.class,PointsProblemAdvice.class,cn.jualn.miniapp.module.points.web.PointsNoStoreFilter.class,GlobalExceptionHandler.class,JacksonConfig.class,TimeConfig.class})
     static class Config {
         @Bean DataSource dataSource() { return source(System.getProperty("points.test.jdbcUrl")); }
         @Bean JdbcTemplate jdbc(DataSource ds) { return new JdbcTemplate(ds); }

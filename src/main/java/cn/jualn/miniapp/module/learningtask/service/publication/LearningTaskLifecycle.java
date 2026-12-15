@@ -3,11 +3,13 @@ package cn.jualn.miniapp.module.learningtask.service.publication;
 import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
-import cn.jualn.miniapp.module.learningtask.model.TaskSnapshot;
 import cn.jualn.miniapp.module.learningtask.model.TaskStatus;
+import cn.jualn.miniapp.module.learningtask.model.TaskWriteResult;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
+import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
+import cn.jualn.miniapp.module.learningtask.service.credit.TaskCreditAccess;
 import cn.jualn.miniapp.module.learningtask.service.notification.TaskNotice;
+import cn.jualn.miniapp.module.learningtask.service.notification.TaskNoticeAcceptance;
 import cn.jualn.miniapp.module.learningtask.service.notification.TaskNotices;
 import cn.jualn.miniapp.module.learningtask.service.receipt.LearningTaskReceipts;
 import cn.jualn.miniapp.module.learningtask.service.receipt.LearningTaskStorageJson;
@@ -33,7 +35,9 @@ import static cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.in
 @Transactional(isolation = Isolation.REPEATABLE_READ)
 public class LearningTaskLifecycle {
     private final LearningTaskLedgerMapper ledger;
-    private final LearningTaskProviders providers;
+    private final TaskAuthority authority;
+    private final TaskNoticeAcceptance acceptance;
+    private final TaskCreditAccess credits;
     private final LearningTaskReceipts receipts;
     private final LockedTaskState state;
     private final TaskSnapshots snapshots;
@@ -44,7 +48,7 @@ public class LearningTaskLifecycle {
 
     public LearningTaskLifecycle(
             LearningTaskLedgerMapper ledger,
-            LearningTaskProviders providers,
+            TaskAuthority authority, TaskNoticeAcceptance acceptance, TaskCreditAccess credits,
             LearningTaskReceipts receipts,
             LockedTaskState state,
             TaskSnapshots snapshots,
@@ -53,7 +57,9 @@ public class LearningTaskLifecycle {
             LearningTaskStorageJson storage,
             @Qualifier("applicationClock") Clock clock) {
         this.ledger = ledger;
-        this.providers = providers;
+        this.authority = authority;
+        this.acceptance = acceptance;
+        this.credits = credits;
         this.receipts = receipts;
         this.state = state;
         this.snapshots = snapshots;
@@ -63,10 +69,10 @@ public class LearningTaskLifecycle {
         this.clock = clock;
     }
 
-    public TaskSnapshot deadline(long taskId, AdjustDeadlineCommand c, String tag, String key) {
-        providers.authorize(TaskAction.DEADLINE, taskId, null);
+    public TaskWriteResult deadline(long taskId, AdjustDeadlineCommand c, String tag, String key) {
+        this.authority.authorize(TaskAction.DEADLINE, taskId, null);
         LearningTask t = state.task(taskId);
-        long actor = providers.authorize(TaskAction.DEADLINE, taskId, null);
+        long actor = this.authority.authorize(TaskAction.DEADLINE, taskId, null);
         return receipts.once(actor, false, "adjustLearningTaskDeadline", taskId, key, c, () -> {
             versions.checkTask(tag, t);
             TaskRules.published(t);
@@ -90,16 +96,16 @@ public class LearningTaskLifecycle {
                 }
             }
             ledger.audit(taskId, null, actor, "adjustLearningTaskDeadline", c.reason(), old.toString(), c.firstDeadline().toString(), false, now);
-            providers.accept(notices);
-            providers.reconcile(taskId, now);
+            this.acceptance.accept(notices);
+            this.acceptance.reconcile(taskId, now);
             return snapshots.result(t, null, null, null, now);
         });
     }
 
-    public TaskSnapshot cancel(long taskId, String why, String tag, String key) {
-        providers.authorize(TaskAction.CANCEL, taskId, null);
+    public TaskWriteResult cancel(long taskId, String why, String tag, String key) {
+        this.authority.authorize(TaskAction.CANCEL, taskId, null);
         LearningTask t = state.task(taskId);
-        long actor = providers.authorize(TaskAction.CANCEL, taskId, null);
+        long actor = this.authority.authorize(TaskAction.CANCEL, taskId, null);
         return receipts.once(actor, false, "cancelLearningTask", taskId, key, why, () -> {
             versions.checkTask(tag, t);
             TaskRules.published(t);
@@ -115,21 +121,21 @@ public class LearningTaskLifecycle {
             for (var a : ledger.assignments(taskId)) {
                 if (TaskRules.active(a)) {
                     if (credit != null && a.getLatestSubmissionId() != null && !"COMPLETED".equals(a.getProgress()))
-                        providers.revokeCredit(credit, a.getId(), why);
+                        this.credits.revokeCredit(credit, a.getId(), why);
                     notices.add(noticeFactory.notice(t, a, "CANCELLED", taskId + ":CANCELLED:" + a.getId(), null));
                 }
             }
             ledger.audit(taskId, null, actor, "cancelLearningTask", why, "PUBLISHED", "CANCELLED", false, now);
-            providers.accept(notices);
-            providers.reconcile(taskId, now);
+            this.acceptance.accept(notices);
+            this.acceptance.reconcile(taskId, now);
             return snapshots.result(t, null, null, null, now);
         });
     }
 
-    public TaskSnapshot close(long taskId, String tag, String key) {
-        providers.authorize(TaskAction.CLOSE, taskId, null);
+    public TaskWriteResult close(long taskId, String tag, String key) {
+        this.authority.authorize(TaskAction.CLOSE, taskId, null);
         LearningTask t = state.task(taskId);
-        long actor = providers.authorize(TaskAction.CLOSE, taskId, null);
+        long actor = this.authority.authorize(TaskAction.CLOSE, taskId, null);
         return receipts.once(actor, false, "closeLearningTask", taskId, key, List.of(), () -> {
             versions.checkTask(tag, t);
             TaskRules.published(t);
@@ -141,7 +147,7 @@ public class LearningTaskLifecycle {
             t.setClosedAt(now);
             state.saveTask(t, now);
             ledger.audit(taskId, null, actor, "closeLearningTask", null, "PUBLISHED", "CLOSED", false, now);
-            providers.reconcile(taskId, now);
+            this.acceptance.reconcile(taskId, now);
             return snapshots.result(t, null, null, null, now);
         });
     }

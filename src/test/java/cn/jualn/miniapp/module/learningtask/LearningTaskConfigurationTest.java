@@ -9,7 +9,6 @@ import cn.jualn.miniapp.module.learningtask.model.OrganizationSelection;
 import cn.jualn.miniapp.module.learningtask.model.TaskAudience;
 import cn.jualn.miniapp.module.learningtask.model.TaskDetail;
 import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
-import cn.jualn.miniapp.module.learningtask.model.TaskSnapshot;
 import cn.jualn.miniapp.module.learningtask.model.TaskStatus;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
@@ -18,7 +17,6 @@ import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskConfigurat
 import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskQueries;
 import cn.jualn.miniapp.module.learningtask.service.publication.LearningTaskClosure;
 import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskConfigurationController;
-import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftConverter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -75,14 +73,14 @@ class LearningTaskConfigurationTest {
         var task = new TaskDetail(11, "学习", "说明", 77L, TaskStatus.PUBLISHED,
                 new TaskRequirements(true, 0, 0, 0, List.of()), false, now, 1, audience, 1, 9, now, now, now, null, null, null, null,
                 "AVAILABLE", new Target("ORGANIZATION", null, "org"));
-        when(tasks.get(11)).thenReturn(new TaskSnapshot(task, null, null, null, 0, 0));
+        when(tasks.get(11)).thenReturn(task);
         when(scopes.configurationOrganizationName(9, 11, "org")).thenReturn("第一组织");
         when(articles.publicTitle(77)).thenReturn("学习材料");
         when(ledger.assignments(11)).thenReturn(List.of(assignment("ACTIVE", "PENDING_REVIEW", null)));
         var queries = new LearningTaskConfigurationQueries(tasks, auth, scopes, ledger, articles,
                 Clock.fixed(Instant.parse("2026-11-22T10:00:00Z"), ZoneOffset.UTC));
         var json = new JacksonConfig().objectMapper(Jackson2ObjectMapperBuilder.json());
-        var mvc = MockMvcBuilders.standaloneSetup(new LearningTaskConfigurationController(queries, new LearningTaskDraftConverter()))
+        var mvc = MockMvcBuilders.standaloneSetup(new LearningTaskConfigurationController(queries))
                 .setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();
         var response = mvc.perform(get("/v1/admin/learning-tasks/11/configuration-summary"))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store")).andReturn();
@@ -99,7 +97,7 @@ class LearningTaskConfigurationTest {
         reset(articles);
         var hidden = new TaskDetail(11, "学习", null, 77L, TaskStatus.DRAFT, task.requirements(), false, now, 1, null, 1, 9, now, now,
                 null, null, null, null, null, "UNAVAILABLE", new Target("PLATFORM", null, null));
-        when(tasks.get(11)).thenReturn(new TaskSnapshot(hidden, null, null, null, 0, 0));
+        when(tasks.get(11)).thenReturn(hidden);
         var summary = queries.get(11);
         assertNull(summary.articleTitle()); assertEquals("平台", summary.responsibleLabel());
         verifyNoInteractions(articles); assertEquals("NOT_PUBLISHED", summary.closure().reason());

@@ -9,11 +9,13 @@ import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentProgress;
 import cn.jualn.miniapp.module.learningtask.model.ReviewStatus;
 import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
-import cn.jualn.miniapp.module.learningtask.model.TaskSnapshot;
+import cn.jualn.miniapp.module.learningtask.model.TaskWriteResult;
 import cn.jualn.miniapp.module.learningtask.service.access.AssignmentOwnership;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
+import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
+import cn.jualn.miniapp.module.learningtask.service.assignment.TaskRecipients;
 import cn.jualn.miniapp.module.learningtask.service.credit.LearningCreditFacts;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
+import cn.jualn.miniapp.module.learningtask.service.notification.TaskNoticeAcceptance;
 import cn.jualn.miniapp.module.learningtask.service.receipt.LearningTaskReceipts;
 import cn.jualn.miniapp.module.learningtask.service.receipt.LearningTaskStorageJson;
 import cn.jualn.miniapp.module.learningtask.service.state.LockedTaskState;
@@ -43,7 +45,11 @@ import static cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.in
 public class LearningTaskSubmissions {
     private final LearningSubmissionMapper submissions;
     private final LearningTaskLedgerMapper ledger;
-    private final LearningTaskProviders providers;
+    private final TaskAuthority authority;
+    private final TaskTextScreening screening;
+    private final TaskRecipients recipients;
+    private final TaskMaterialAccess materials;
+    private final TaskNoticeAcceptance acceptance;
     private final TransactionTemplate writes;
     private final LearningTaskReceipts receipts;
     private final LockedTaskState state;
@@ -57,7 +63,7 @@ public class LearningTaskSubmissions {
     public LearningTaskSubmissions(
             LearningSubmissionMapper submissions,
             LearningTaskLedgerMapper ledger,
-            LearningTaskProviders providers,
+            TaskAuthority authority, TaskTextScreening screening, TaskRecipients recipients, TaskMaterialAccess materials, TaskNoticeAcceptance acceptance,
             PlatformTransactionManager transactionManager,
             LearningTaskReceipts receipts,
             LockedTaskState state,
@@ -69,7 +75,11 @@ public class LearningTaskSubmissions {
             @Qualifier("applicationClock") Clock clock) {
         this.submissions = submissions;
         this.ledger = ledger;
-        this.providers = providers;
+        this.authority = authority;
+        this.screening = screening;
+        this.recipients = recipients;
+        this.materials = materials;
+        this.acceptance = acceptance;
         this.writes = new TransactionTemplate(transactionManager);
         this.writes.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
         this.receipts = receipts;
@@ -83,11 +93,11 @@ public class LearningTaskSubmissions {
     }
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public TaskSnapshot submit(long taskId, long assignmentId, SubmitMaterialCommand c, String tag, String key) {
-        long user = providers.authorize(TaskAction.SUBMIT, taskId, null);
+    public TaskWriteResult submit(long taskId, long assignmentId, SubmitMaterialCommand c, String tag, String key) {
+        long user = this.authority.authorize(TaskAction.SUBMIT, taskId, null);
         boolean manual = cn.jualn.miniapp.common.web.MobileWebRequest.active();
-        TaskSnapshot replay = writes.execute(status -> {
-            providers.authorize(TaskAction.SUBMIT, taskId, null);
+        TaskWriteResult replay = writes.execute(status -> {
+            this.authority.authorize(TaskAction.SUBMIT, taskId, null);
             LearningTask t = state.task(taskId);
             LearningAssignment a = state.assignment(taskId, assignmentId);
             ownership.owner(TaskAction.SUBMIT, taskId, a);
@@ -99,7 +109,7 @@ public class LearningTaskSubmissions {
                     throw conflict("idempotency-conflict");
                 }
                 if (stored.getResult() != null) {
-                    return storage.read(stored.getResult(), TaskSnapshot.class);
+                    return storage.readReceipt(stored.getResult());
                 }
             }
             checkConfiguration(t, c);
@@ -113,10 +123,10 @@ public class LearningTaskSubmissions {
         }
         // Immutable SubmitMaterialCommand carries exactly the checked candidate into the final transaction.
         if (c.text() != null && !manual) {
-            providers.textSafety(user, c.text());
+            this.screening.textSafety(user, c.text());
         }
         return writes.execute(status -> {
-            providers.authorize(TaskAction.SUBMIT, taskId, null);
+            this.authority.authorize(TaskAction.SUBMIT, taskId, null);
             LearningTask t = state.task(taskId);
             LearningAssignment a = state.assignment(taskId, assignmentId);
             ownership.owner(TaskAction.SUBMIT, taskId, a);
@@ -133,7 +143,7 @@ public class LearningTaskSubmissions {
                 s.setSubmittedByUserId(user);
                 s.setPersonId(a.getPersonId());
                 s.setResponsibilityKey(TaskRules.subject(a).key());
-                s.setBindingId(providers.own(user, TaskRules.subject(a)));
+                s.setBindingId(this.recipients.own(user, TaskRules.subject(a)));
                 s.setTaskId(taskId);
                 s.setAssignmentId(assignmentId);
                 int attempt = 1;
@@ -150,13 +160,13 @@ public class LearningTaskSubmissions {
                     if (a.getConfirmedAt() == null) {
                         a.setConfirmedAt(now);
                         a.setConfirmedByUserId(user);
-                        a.setConfirmedBindingId(providers.own(user, TaskRules.subject(a)));
+                        a.setConfirmedBindingId(this.recipients.own(user, TaskRules.subject(a)));
                     }
                 }
                 s.setReviewStatus(t.getReviewRequired() ? ReviewStatus.PENDING_REVIEW.name() : ReviewStatus.NOT_REQUIRED.name());
                 submissions.insert(s);
                 if (!c.fileIds().isEmpty()) {
-                    providers.bindPrivateFiles(user, assignmentId, s.getId(), c.fileIds(), r);
+                    this.materials.bindPrivateFiles(user, assignmentId, s.getId(), c.fileIds(), r);
                 }
                 if (a.getFirstSubmittedAt() == null) {
                     a.setFirstSubmittedAt(now);
@@ -169,7 +179,7 @@ public class LearningTaskSubmissions {
                 }
                 state.saveAssignment(a);
                 creditFacts.updateCredit(t, a, s);
-                providers.reconcile(taskId, now);
+                this.acceptance.reconcile(taskId, now);
                 return snapshots.result(t, a, s, null, now);
             });
         });

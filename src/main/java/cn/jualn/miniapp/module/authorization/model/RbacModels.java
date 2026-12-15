@@ -4,7 +4,9 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Internal DB projections and immutable decisions. These are not HTTP representations.
@@ -138,6 +140,18 @@ public final class RbacModels {
             return accountEligible && source == Source.ASSIGNMENT && permissions.length > 0 && (managementOwner(namespace, permissions) != null || grants.stream().anyMatch(g ->
                     DutyOperations.matches(duty, g.dutyCode()) && g.businessTarget() != null && "PLATFORM".equals(g.businessTarget().type())
                             && java.util.Arrays.stream(permissions).allMatch(p -> g.allows(p, namespace))));
+        }
+
+        /** Explicit organization grants for a duty; platform and owner authority are evaluated separately. */
+        public Set<String> organizationsForDuty(String duty, String namespace, String permission) {
+            if (!accountEligible || source != Source.ASSIGNMENT) return Set.of();
+            var organizations = new HashSet<String>();
+            for (var grant : grants) {
+                var target = grant.businessTarget();
+                if (target != null && "ORGANIZATION".equals(target.type()) && duty.equals(grant.dutyCode())
+                        && grant.allows(permission, namespace)) organizations.add(target.organizationId());
+            }
+            return Set.copyOf(organizations);
         }
 
         public boolean allowsAll(String namespace, String... permissions) {

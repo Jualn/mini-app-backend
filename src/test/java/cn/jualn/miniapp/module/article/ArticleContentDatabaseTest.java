@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.article;
 
+import cn.jualn.miniapp.module.learningtask.TestTaskPorts;
+
 import cn.dev33.satoken.SaManager;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.jualn.miniapp.common.exception.*;
@@ -18,7 +20,6 @@ import cn.jualn.miniapp.module.learningtask.service.draft.EditTaskCommand;
 import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskDrafts;
 import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskQueries;
 import cn.jualn.miniapp.module.learningtask.service.draft.SaveDraftCommand;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
 import cn.jualn.miniapp.module.learningtask.service.publication.AudiencePreviewState;
 import cn.jualn.miniapp.module.learningtask.service.receipt.LearningTaskReceipts;
 import cn.jualn.miniapp.module.learningtask.service.receipt.LearningTaskStorageJson;
@@ -234,7 +235,7 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
  @Test void actualTaskReferenceCommitSerializesWithWithdrawalAndBlocksDeletion() throws Exception {
   var live=published();var service=context.getBean(LearningTaskDrafts.class);
   var save=new SaveDraftCommand("Racing task","Description",live.id(),new TaskRequirements(true,0,0,0,List.of()),false,java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).plusDays(1),null);
-  var references=context.getBean(ArticleReferenceReadService.class);var providers=context.getBean(LearningTaskProviders.class);
+  var references=context.getBean(ArticleReferenceReadService.class);var providers=context.getBean(TestTaskPorts.class);
   var held=new CountDownLatch(1);var release=new CountDownLatch(1);var pool=Executors.newFixedThreadPool(2);String key=UUID.randomUUID().toString();
   doAnswer(i->{references.requirePublicReference(i.getArgument(1));if(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()) {held.countDown();assertTrue(release.await(10,TimeUnit.SECONDS));}return null;}).when(providers).article(anyLong(),anyLong());
   try {
@@ -272,8 +273,8 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
    var created=service.create(save,requestKey);task=created.task().taskId();assertEquals(live.id(),created.task().articleId());
    assertEquals(live.id(),jdbc.queryForObject("SELECT article_id FROM learning_task WHERE id=?",Long.class,task));
    var hidden=articles.unpublish(live.id(),etag(live));var current=context.getBean(LearningTaskQueries.class).get(task);
-   assertEquals("UNAVAILABLE",current.task().articleAvailability());
-   var edited=service.edit(task,new EditTaskCommand("Corrected",null,false,null,null,null,null,null),LearningTaskEtags.task(current.task()));
+   assertEquals("UNAVAILABLE",current.articleAvailability());
+   var edited=service.edit(task,new EditTaskCommand("Corrected",null,false,null,null,null,null,null),LearningTaskEtags.task(current));
    assertEquals("Corrected",edited.task().title());assertEquals(live.id(),edited.task().articleId());
    assertEquals("/problems/article-in-use",assertThrows(ContractProblemException.class,()->articles.delete(hidden.id(),etag(hidden))).getType());
    assertThrows(ContractProblemException.class,()->service.create(save,UUID.randomUUID().toString()));
@@ -430,8 +431,8 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   @Bean MapperFactoryBean<cn.jualn.miniapp.module.learningtask.mapper.LearningPreviewMapper> previewMapper(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.learningtask.mapper.LearningPreviewMapper.class,s);}
   @Bean MapperFactoryBean<cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper> ledgerMapper(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper.class,s);}
   @Bean(name="applicationClock") java.time.Clock clock(){return java.time.Clock.systemUTC();}
-  @Bean LearningTaskProviders taskProviders(ArticleReferenceReadService references) {
-   var providers=mock(LearningTaskProviders.class);
+  @Bean TestTaskPorts taskProviders(ArticleReferenceReadService references) {
+   var providers=mock(TestTaskPorts.class);
    when(providers.authorize(any(),nullable(Long.class),nullable(Long.class))).thenReturn(9L);
    when(providers.publiclyVisibleArticles(anySet())).thenAnswer(i->references.publiclyVisibleIds(i.getArgument(0)));
    doAnswer(i->{references.requirePublicReference(i.getArgument(1));return null;}).when(providers).article(anyLong(),anyLong());

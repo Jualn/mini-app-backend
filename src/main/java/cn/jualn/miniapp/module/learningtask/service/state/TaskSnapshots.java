@@ -16,10 +16,11 @@ import cn.jualn.miniapp.module.learningtask.model.SubmissionWindow;
 import cn.jualn.miniapp.module.learningtask.model.TaskAudience;
 import cn.jualn.miniapp.module.learningtask.model.TaskDetail;
 import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
-import cn.jualn.miniapp.module.learningtask.model.TaskSnapshot;
 import cn.jualn.miniapp.module.learningtask.model.TaskStatus;
+import cn.jualn.miniapp.module.learningtask.model.TaskWriteResult;
+import cn.jualn.miniapp.module.learningtask.service.credit.TaskCreditAccess;
 import cn.jualn.miniapp.module.learningtask.service.draft.SaveDraftCommand;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
+import cn.jualn.miniapp.module.learningtask.service.draft.TaskArticles;
 import cn.jualn.miniapp.module.learningtask.service.receipt.LearningTaskStorageJson;
 import java.time.LocalDateTime;
 import java.util.Set;
@@ -29,15 +30,17 @@ import org.springframework.stereotype.Service;
 @Service
 public class TaskSnapshots {
     private final LearningAssignmentMapper assignments;
-    private final LearningTaskProviders providers;
+    private final TaskArticles articles;
+    private final TaskCreditAccess credits;
     private final LearningTaskStorageJson storage;
 
     public TaskSnapshots(
             LearningAssignmentMapper assignments,
-            LearningTaskProviders providers,
+            TaskArticles articles, TaskCreditAccess credits,
             LearningTaskStorageJson storage) {
         this.assignments = assignments;
-        this.providers = providers;
+        this.articles = articles;
+        this.credits = credits;
         this.storage = storage;
     }
 
@@ -46,9 +49,9 @@ public class TaskSnapshots {
                 t.getCarriedAssignmentIds() == null ? null : storage.ids(t.getCarriedAssignmentIds()));
     }
 
-    public TaskSnapshot result(LearningTask t, LearningAssignment a, LearningSubmission s, AudiencePreview p, LocalDateTime now) {
-        Set<Long> visible = t.getArticleId() == null ? Set.of() : providers.publiclyVisibleArticles(Set.of(t.getArticleId()));
-        return new TaskSnapshot(taskDetail(t, visible), a == null ? null : assignmentDetail(t, a, now), s == null ? null : submissionDetail(s), p, 0, 0);
+    public TaskWriteResult result(LearningTask t, LearningAssignment a, LearningSubmission s, AudiencePreview p, LocalDateTime now) {
+        Set<Long> visible = t.getArticleId() == null ? Set.of() : this.articles.publiclyVisibleArticles(Set.of(t.getArticleId()));
+        return new TaskWriteResult(taskDetail(t, visible), a == null ? null : assignmentDetail(t, a, now), s == null ? null : submissionDetail(s), p, 0, 0);
     }
 
     public TaskDetail taskDetail(LearningTask t, Set<Long> visible) {
@@ -80,7 +83,7 @@ public class TaskSnapshots {
         return new AssignmentDetail(a.getId(), a.getTaskId(), a.getUserId(), AllocationStatus.valueOf(a.getAllocationStatus()), p, display, a.getRevision(),
                 a.getAssignedBy(), a.getAssignedAt(), a.getConfirmedAt(), a.getFirstSubmittedAt(), a.getOnTimeFirstSubmission(), a.getLatestSubmissionId(),
                 a.getSupplementDeadline(), a.getCompletedAt(), a.getRevokedAt(), a.getRevokedBy(), a.getRevocationReason(), TaskRules.subject(a), a.getConfirmedByUserId(), a.getConfirmedBindingId(), a.effectiveFirstDeadline(t.getFirstDeadline()),
-                storage.credit(t) == null ? null : providers.creditResult(storage.credit(t), a.getId()),
+                storage.credit(t) == null ? null : this.credits.creditResult(storage.credit(t), a.getId()),
                 storage.read(a.getFirstSubmissionWindow(), SubmissionWindow.class),
                 storage.read(a.getLatestReviewCorrection(), ReviewCorrectionEvidence.class), a.getCarriedForwardFromAssignmentId());
     }

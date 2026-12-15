@@ -11,7 +11,9 @@ import cn.jualn.miniapp.module.learningtask.model.PublicationPurpose;
 import cn.jualn.miniapp.module.learningtask.model.TaskAudience;
 import cn.jualn.miniapp.module.learningtask.model.TaskRecipient;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
+import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
+import cn.jualn.miniapp.module.learningtask.service.assignment.TaskRecipients;
+import cn.jualn.miniapp.module.learningtask.service.audience.TaskAudienceResolution;
 import cn.jualn.miniapp.module.learningtask.service.receipt.LearningTaskStorageJson;
 import cn.jualn.miniapp.module.learningtask.service.state.LockedTaskState;
 import cn.jualn.miniapp.module.learningtask.service.state.TaskRules;
@@ -32,7 +34,9 @@ import static cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.un
 public class AudiencePreviewState {
     private final LearningPreviewMapper previews;
     private final LearningTaskLedgerMapper ledger;
-    private final LearningTaskProviders providers;
+    private final TaskAuthority authority;
+    private final TaskAudienceResolution audienceResolution;
+    private final TaskRecipients recipients;
     private final LockedTaskState state;
     private final TaskVersions versions;
     private final LearningTaskStorageJson storage;
@@ -41,14 +45,16 @@ public class AudiencePreviewState {
     public AudiencePreviewState(
             LearningPreviewMapper previews,
             LearningTaskLedgerMapper ledger,
-            LearningTaskProviders providers,
+            TaskAuthority authority, TaskAudienceResolution audienceResolution, TaskRecipients recipients,
             LockedTaskState state,
             TaskVersions versions,
             LearningTaskStorageJson storage,
             @Qualifier("applicationClock") Clock clock) {
         this.previews = previews;
         this.ledger = ledger;
-        this.providers = providers;
+        this.authority = authority;
+        this.audienceResolution = audienceResolution;
+        this.recipients = recipients;
         this.state = state;
         this.versions = versions;
         this.storage = storage;
@@ -58,12 +64,12 @@ public class AudiencePreviewState {
     public LearningPreview readPreview(long taskId, long previewId, long actor) {
         LearningPreview p = previews.lock(previewId);
         if (p == null || p.getTaskId() != taskId || p.getActorId() != actor) throw missing();
-        providers.authorize(TaskAction.PREVIEW, taskId, null);
+        this.authority.authorize(TaskAction.PREVIEW, taskId, null);
         return p;
     }
 
     public List<TaskRecipient> resolve(long actor, long taskId, TaskAudience audience) {
-        var result = providers.resolve(actor, taskId, audience);
+        var result = this.audienceResolution.resolve(actor, taskId, audience);
         if (result == null || result.stream().anyMatch(r -> r == null || r.subject() == null || r.availability() == null))
             throw unavailable(Dependency.PERSON_RESOLVER);
         return result.stream().sorted(java.util.Comparator.comparing(r -> r.subject().key())).toList();
@@ -74,7 +80,7 @@ public class AudiencePreviewState {
         var all = new ArrayList<TaskRecipient>(recipients);
         for (var assignment : assignments)
             if (recipients.stream().noneMatch(r -> r.subject().equals(TaskRules.subject(assignment))))
-                all.add(providers.recipient(TaskRules.subject(assignment)));
+                all.add(this.recipients.recipient(TaskRules.subject(assignment)));
         return recipients.stream().map(r -> {
             var assignment = existing.get(r.subject().key());
             boolean assigned = assignment != null;
@@ -95,7 +101,7 @@ public class AudiencePreviewState {
                 && Objects.equals(preview.getTaskEtag(), versions.currentTaskTag(current));
         if (applicable) {
             try {
-                applicable = Objects.equals(preview.getDependencyVersion(), providers.audienceVersion(preview.getActorId(), preview.getTaskId()))
+                applicable = Objects.equals(preview.getDependencyVersion(), this.authority.audienceVersion(preview.getActorId(), preview.getTaskId()))
                         && members.equals(classify(resolve(preview.getActorId(), preview.getTaskId(), storage.read(preview.getAudience(), TaskAudience.class)), ledger.assignments(preview.getTaskId()), Boolean.TRUE.equals(preview.getRestoreUnstartedRevoked())));
             } catch (cn.jualn.miniapp.common.exception.ContractProblemException failure) {
                 if (failure.getStatus() == org.springframework.http.HttpStatus.FORBIDDEN) throw failure;

@@ -36,8 +36,8 @@ public interface ActivityMapper extends BaseMapper<Activity> {
     @org.apache.ibatis.annotations.Select("SELECT COUNT(*) > 0 FROM activity WHERE id = #{id} AND deleted_at IS NULL AND publish_status = 1")
     boolean existsPublicById(@org.apache.ibatis.annotations.Param("id") Long id);
 
-    cn.jualn.miniapp.module.activity.bo.ActivityStatisticsBO statistics(@Param("id") long id);
-    List<cn.jualn.miniapp.module.activity.bo.ActivityRegistrationCandidatePageBO.Item> registrationCandidates(
+    cn.jualn.miniapp.module.activity.model.query.ActivityStatisticsBO statistics(@Param("id") long id);
+    List<cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationCandidatePageBO.Item> registrationCandidates(
             @Param("q") String q, @Param("offset") long offset, @Param("limit") int limit);
     long countRegistrationCandidates(@Param("q") String q);
     boolean hasRegistrationHistory(@Param("id") long id);
@@ -50,7 +50,7 @@ public interface ActivityMapper extends BaseMapper<Activity> {
                                  @Param("size") int size, @Param("lock") boolean lock);
     long countPublicOptions(@Param("id") Long id, @Param("q") String q, @Param("campusOnly") boolean campusOnly);
     List<Activity> publicStageCandidates(@Param("afterId") long afterId, @Param("limit") int limit,
-                                         @Param("campusOnly") boolean campusOnly, @Param("visibility") cn.jualn.miniapp.module.points.service.hours.ActivityParticipation.Audience visibility);
+                                         @Param("campusOnly") boolean campusOnly, @Param("visibility") cn.jualn.miniapp.module.activity.model.ParticipationAudience visibility);
 
     Activity selectForUpdate(@org.apache.ibatis.annotations.Param("id") Long id);
 
@@ -92,11 +92,11 @@ public interface ActivityMapper extends BaseMapper<Activity> {
                                         @Param("lastId") Long lastId,
                                         @Param("campusAudienceOnly") boolean campusAudienceOnly,
                                         @Param("departmentId") String departmentId,
-                                        @Param("visibility") cn.jualn.miniapp.module.points.service.hours.ActivityParticipation.Audience visibility,
+                                        @Param("visibility") cn.jualn.miniapp.module.activity.model.ParticipationAudience visibility,
                                         @Param("limit") Integer limit);
 
     List<AdminActivityListRow> selectAdminActivityPage(
-            @Param("scope") cn.jualn.miniapp.module.points.service.hours.ActivityParticipation.AdminScope scope,
+            @Param("scope") cn.jualn.miniapp.module.activity.model.ActivityAdminScope scope,
             @Param("deleted") boolean deleted,
             @Param("publishStatus") Integer publishStatus,
             @Param("lifecycleStatus") Integer lifecycleStatus,
@@ -106,7 +106,7 @@ public interface ActivityMapper extends BaseMapper<Activity> {
             @Param("limit") Integer limit);
 
     long countAdminActivities(
-            @Param("scope") cn.jualn.miniapp.module.points.service.hours.ActivityParticipation.AdminScope scope,
+            @Param("scope") cn.jualn.miniapp.module.activity.model.ActivityAdminScope scope,
             @Param("deleted") boolean deleted,
             @Param("publishStatus") Integer publishStatus,
             @Param("lifecycleStatus") Integer lifecycleStatus,

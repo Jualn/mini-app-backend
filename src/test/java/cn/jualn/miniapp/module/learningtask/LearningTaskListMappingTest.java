@@ -10,7 +10,6 @@ import cn.jualn.miniapp.module.learningtask.model.TaskStatus;
 import cn.jualn.miniapp.module.learningtask.service.draft.AdminTaskPage;
 import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskDrafts;
 import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskQueries;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
 import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftController;
 import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftConverter;
 import java.nio.file.Files;
@@ -43,7 +42,7 @@ class LearningTaskListMappingTest {
         when(service.listAdmin(any())).thenReturn(new AdminTaskPage(
                 List.of(task(grouped), task(explicit), task(accounts), task(null)), 1, 20, 4));
         var mvc = MockMvcBuilders.standaloneSetup(new LearningTaskDraftController(mock(LearningTaskDrafts.class), service,
-                        mock(LearningTaskProviders.class), new LearningTaskDraftConverter()))
+                        mock(TestTaskPorts.class), new LearningTaskDraftConverter()))
                 .setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();
         var result = mvc.perform(get("/v1/admin/learning-tasks").param("page", "1").param("pageSize", "20"))
                 .andExpect(status().isOk()).andReturn();

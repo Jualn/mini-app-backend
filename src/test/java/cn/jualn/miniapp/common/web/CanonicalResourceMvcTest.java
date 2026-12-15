@@ -1,22 +1,22 @@
 package cn.jualn.miniapp.common.web;
 
-import cn.jualn.miniapp.module.activity.enums.ActivityCategory;
+import cn.jualn.miniapp.module.activity.model.ActivityCategory;
 import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
-import cn.jualn.miniapp.module.activity.bo.ActivityDetailBO;
-import cn.jualn.miniapp.module.activity.bo.ActivityRegistrationBO;
-import cn.jualn.miniapp.module.activity.bo.RegistrationVersionBO;
-import cn.jualn.miniapp.module.activity.bo.ActivityRegistrationWriteBO;
-import cn.jualn.miniapp.module.activity.bo.ActivitySubscriptionBO;
-import cn.jualn.miniapp.module.activity.bo.ActivityResourcePageBO;
-import cn.jualn.miniapp.module.activity.controller.CanonicalActivityController;
-import cn.jualn.miniapp.module.activity.controller.CanonicalActivityRegistrationController;
-import cn.jualn.miniapp.module.activity.converter.ActivityResourceConverter;
-import cn.jualn.miniapp.module.activity.converter.PersonalRegistrationConverter;
-import cn.jualn.miniapp.module.activity.service.ActivityEnrollmentService;
-import cn.jualn.miniapp.module.activity.service.ActivityRegistrationService;
-import cn.jualn.miniapp.module.activity.service.ActivityQueries;
+import cn.jualn.miniapp.module.activity.model.query.ActivityDetailBO;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
+import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionBO;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationWriteBO;
+import cn.jualn.miniapp.module.activity.model.notification.ActivitySubscriptionBO;
+import cn.jualn.miniapp.module.activity.model.query.ActivityResourcePageBO;
+import cn.jualn.miniapp.module.activity.web.query.CanonicalActivityController;
+import cn.jualn.miniapp.module.activity.web.registration.CanonicalActivityRegistrationController;
+import cn.jualn.miniapp.module.activity.web.query.ActivityResourceConverter;
+import cn.jualn.miniapp.module.activity.web.registration.PersonalRegistrationConverter;
+import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
+import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
 import cn.jualn.miniapp.module.eventcontent.bo.EventContactBO;
 import cn.jualn.miniapp.module.eventcontent.bo.EventActionBO;
 import cn.jualn.miniapp.module.publicevent.bo.PublicEventDetailBO;
@@ -144,7 +144,7 @@ class CanonicalResourceMvcTest {
                 .param("departmentId", "information").param("category", "COMPETITION")
                 .param("lifecycleStatus", "ACTIVE").param("q", "robot"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items").isArray());
-        var captor = org.mockito.ArgumentCaptor.forClass(cn.jualn.miniapp.module.activity.bo.ActivityPageBO.class);
+        var captor = org.mockito.ArgumentCaptor.forClass(cn.jualn.miniapp.module.activity.model.query.ActivityPageBO.class);
         org.mockito.Mockito.verify(activities).pageActivityResources(captor.capture());
         var query = captor.getValue();
         org.junit.jupiter.api.Assertions.assertEquals("DEPARTMENT", query.getAudienceFilter());

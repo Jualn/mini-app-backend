@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.points.mapper;
 
-import cn.jualn.miniapp.module.points.bo.PointAcceptanceSettings.Receipt;
-import cn.jualn.miniapp.module.points.bo.PointAcceptanceSettings.Row;
+import cn.jualn.miniapp.module.points.model.PointAcceptanceSettings.Receipt;
+import cn.jualn.miniapp.module.points.model.PointAcceptanceSettings.Row;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;

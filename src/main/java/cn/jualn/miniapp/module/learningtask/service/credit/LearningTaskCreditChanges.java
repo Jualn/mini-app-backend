@@ -9,10 +9,10 @@ import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningAssignmentMapper;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningSubmissionMapper;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
-import cn.jualn.miniapp.module.learningtask.model.AudiencePreview;
-import cn.jualn.miniapp.module.learningtask.model.TaskSnapshot;
+import cn.jualn.miniapp.module.learningtask.model.TaskDetail;
+import cn.jualn.miniapp.module.learningtask.model.TaskWriteResult;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
+import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.receipt.LearningTaskReceipts;
 import cn.jualn.miniapp.module.learningtask.service.receipt.LearningTaskStorageJson;
 import cn.jualn.miniapp.module.learningtask.service.receipt.TaskFingerprint;
@@ -21,9 +21,11 @@ import cn.jualn.miniapp.module.learningtask.service.state.LockedTaskState;
 import cn.jualn.miniapp.module.learningtask.service.state.TaskRules;
 import cn.jualn.miniapp.module.learningtask.service.state.TaskSnapshots;
 import cn.jualn.miniapp.module.learningtask.service.state.TaskVersions;
+import java.math.BigInteger;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -40,7 +42,8 @@ public class LearningTaskCreditChanges {
     private final LearningAssignmentMapper assignments;
     private final LearningSubmissionMapper submissions;
     private final LearningTaskLedgerMapper ledger;
-    private final LearningTaskProviders providers;
+    private final TaskAuthority authority;
+    private final TaskCreditAccess credits;
     private final LearningTaskReceipts receipts;
     private final LockedTaskState state;
     private final TaskSnapshots snapshots;
@@ -54,7 +57,7 @@ public class LearningTaskCreditChanges {
             LearningAssignmentMapper assignments,
             LearningSubmissionMapper submissions,
             LearningTaskLedgerMapper ledger,
-            LearningTaskProviders providers,
+            TaskAuthority authority, TaskCreditAccess credits,
             LearningTaskReceipts receipts,
             LockedTaskState state,
             TaskSnapshots snapshots,
@@ -66,7 +69,8 @@ public class LearningTaskCreditChanges {
         this.assignments = assignments;
         this.submissions = submissions;
         this.ledger = ledger;
-        this.providers = providers;
+        this.authority = authority;
+        this.credits = credits;
         this.receipts = receipts;
         this.state = state;
         this.snapshots = snapshots;
@@ -77,10 +81,10 @@ public class LearningTaskCreditChanges {
         this.clock = clock;
     }
 
-    public TaskSnapshot previewCredit(long taskId, CreditChangeCommand change, String key) {
-        long actor = providers.authorize(TaskAction.CREDIT_MANAGE, taskId, null);
+    public CreditChangePreview previewCredit(long taskId, CreditChangeCommand change, String key) {
+        long actor = this.authority.authorize(TaskAction.CREDIT_MANAGE, taskId, null);
         var task = state.task(taskId);
-        return receipts.once(actor, false, "previewLearningTaskCreditChange", taskId, key, change, () -> {
+        return receipts.onceWithCreditDetails(actor, "previewLearningTaskCreditChange", taskId, key, change, () -> {
             validateCreditChange(actor, task, change);
             var assignments = ledger.assignments(taskId);
             var expires = TaskRules.precision(PlatformTime.businessNow(clock)).plusMinutes(5);
@@ -90,17 +94,15 @@ public class LearningTaskCreditChanges {
             long pending = assignments.stream().filter(a -> "PENDING_REVIEW".equals(a.getProgress())).count();
             long rejected = assignments.stream().filter(a -> "REJECTED".equals(a.getProgress())).count();
             long credited = assignments.stream().filter(a -> "COMPLETED".equals(a.getProgress()) && storage.credit(task) != null
-                    && "COUNTED".equals(providers.creditResult(storage.credit(task), a.getId()).get("state"))).count();
-            return details(task, java.util.Map.of("previewId", id, "expiresAt",
+                    && "COUNTED".equals(this.credits.creditResult(storage.credit(task), a.getId()).get("state"))).count();
+            return new CreditChangePreview(snapshot(task).task(), id,
                     expires.atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime().toString(),
-                    "pendingCount", java.math.BigInteger.valueOf(pending), "rejectedCount", java.math.BigInteger.valueOf(rejected),
-                    "creditedCount", java.math.BigInteger.valueOf(credited), "affectedCount",
-                    java.math.BigInteger.valueOf(assignments.stream().filter(a -> a.getLatestSubmissionId() != null).count())));
-        });
+                    pending, rejected, credited, assignments.stream().filter(a -> a.getLatestSubmissionId() != null).count());
+        }, result -> snapshot(result.task()), CreditChangePreview::legacyDetails, CreditChangePreview::replay);
     }
 
-    public TaskSnapshot applyCredit(long taskId, String previewId, String tag, String key) {
-        long actor = providers.authorize(TaskAction.CREDIT_MANAGE, taskId, null);
+    public TaskWriteResult applyCredit(long taskId, String previewId, String tag, String key) {
+        long actor = this.authority.authorize(TaskAction.CREDIT_MANAGE, taskId, null);
         var task = state.task(taskId);
         return receipts.once(actor, false, "applyLearningTaskCreditChange", taskId, key, previewId, () -> {
             versions.checkTask(tag, task);
@@ -118,9 +120,9 @@ public class LearningTaskCreditChanges {
             for (var assignment : assignments) {
                 if (assignment.getLatestSubmissionId() == null) continue;
                 var submission = submissions.lock(assignment.getLatestSubmissionId());
-                providers.requireIndependentCorrection(actor, submission.getSubmittedByUserId(), assignment.getPersonId());
+                this.authority.requireIndependentCorrection(actor, submission.getSubmittedByUserId(), assignment.getPersonId());
                 if (old != null && (change.credit() == null || !old.planId().equals(change.credit().planId())))
-                    providers.revokeCredit(old, assignment.getId(), change.reason());
+                    this.credits.revokeCredit(old, assignment.getId(), change.reason());
                 if (change.credit() != null)
                     creditFacts.writeCredit(change.credit(), task, assignment, submission, outcomes.effectiveReview(assignment, submission));
                 ledger.audit(taskId, assignment.getId(), actor, "applyLearningTaskCreditChange", change.reason(),
@@ -133,16 +135,16 @@ public class LearningTaskCreditChanges {
         });
     }
 
-    public TaskSnapshot backfillCredit(long taskId, CreditBackfillCommand command, String key) {
-        long actor = providers.authorize(TaskAction.CREDIT_MANAGE, taskId, null);
+    public CreditBackfillResult backfillCredit(long taskId, CreditBackfillCommand command, String key) {
+        long actor = this.authority.authorize(TaskAction.CREDIT_MANAGE, taskId, null);
         var task = state.task(taskId);
-        return receipts.once(actor, false, "backfillLearningTaskCredit", taskId, key, command, () -> {
-            providers.validateCreditManagement(actor, storage.read(task.getManagementTarget(), UnifiedModels.Target.class), command.credit(), false);
+        return receipts.onceWithCreditDetails(actor, "backfillLearningTaskCredit", taskId, key, command, () -> {
+            this.credits.validateCreditManagement(actor, storage.read(task.getManagementTarget(), UnifiedModels.Target.class), command.credit(), false);
             var old = storage.credit(task);
             if (old != null && !old.period().equals(command.credit().period()))
                 throw creditConflict("补算期间与任务已确认的业务期间不一致");
             var entries = new ArrayList<java.util.Map<String, Object>>();
-            var skipped = new ArrayList<java.util.Map<String, Object>>();
+            var skipped = new ArrayList<SkippedAssignment>();
             for (long assignmentId : command.assignmentIds().stream().sorted().toList()) {
                 var row = assignments.lock(assignmentId);
                 String reason = null;
@@ -153,20 +155,20 @@ public class LearningTaskCreditChanges {
                         || !"APPROVED".equals(outcomes.effectiveReview(row, submission = submissions.lock(row.getLatestSubmissionId()))))
                     reason = "NO_APPROVED_SUBMISSION";
                 else if (!creditFacts.eligibleForCredit(row)) reason = "NOT_ON_TIME";
-                else if ("COUNTED".equals(providers.creditResult(command.credit(), assignmentId).get("state")))
+                else if ("COUNTED".equals(this.credits.creditResult(command.credit(), assignmentId).get("state")))
                     reason = "ALREADY_COUNTED";
                 if (reason != null) {
-                    skipped.add(java.util.Map.of("assignmentId", Long.toString(assignmentId), "reason", reason));
+                    skipped.add(new SkippedAssignment(Long.toString(assignmentId), reason));
                     continue;
                 }
-                providers.requireIndependentCorrection(actor, submission.getSubmittedByUserId(), row.getPersonId());
+                this.authority.requireIndependentCorrection(actor, submission.getSubmittedByUserId(), row.getPersonId());
                 creditFacts.writeCredit(command.credit(), task, row, submission, "APPROVED");
-                entries.add(providers.creditEntry(command.credit(), assignmentId));
+                entries.add(this.credits.creditEntry(command.credit(), assignmentId));
                 ledger.audit(taskId, assignmentId, actor, "backfillLearningTaskCredit", command.reason(), "NOT_CONFIGURED",
                         command.credit().planId(), false, TaskRules.precision(PlatformTime.businessNow(clock)));
             }
-            return details(task, java.util.Map.of("entries", entries, "skipped", skipped));
-        });
+            return new CreditBackfillResult(snapshot(task).task(), entries, skipped);
+        }, result -> snapshot(result.task()), CreditBackfillResult::legacyDetails, CreditBackfillResult::replay);
     }
 
     private void validateCreditChange(long actor, LearningTask task, CreditChangeCommand change) {
@@ -176,11 +178,11 @@ public class LearningTaskCreditChanges {
                 || "CANCELLED".equals(task.getStatus()) && next != null)
             throw creditConflict("当前任务没有可执行的计分变更");
         var target = storage.read(task.getManagementTarget(), UnifiedModels.Target.class);
-        if (previous != null) providers.validateCreditManagement(actor, target, previous, false);
+        if (previous != null) this.credits.validateCreditManagement(actor, target, previous, false);
         if (next != null) {
             if (!Boolean.TRUE.equals(task.getReviewRequired()) || ledger.assignments(task.getId()).stream().anyMatch(a -> a.getPersonId() == null))
                 throw creditConflict("计分任务需要人员分配及成果审核");
-            providers.validateCreditManagement(actor, target, next, true);
+            this.credits.validateCreditManagement(actor, target, next, true);
         }
     }
 
@@ -188,9 +190,43 @@ public class LearningTaskCreditChanges {
         return TaskFingerprint.hash(rows.stream().map(a -> a.getId() + ":" + a.getRevision()).collect(java.util.stream.Collectors.joining(";")));
     }
 
-    private TaskSnapshot details(LearningTask task, java.util.Map<String, Object> values) {
-        var result = snapshots.result(task, null, null, null, TaskRules.precision(PlatformTime.businessNow(clock)));
-        return new TaskSnapshot(result.task(), null, null, null, 0, 0, values);
+    private TaskWriteResult snapshot(LearningTask task) {
+        return snapshots.result(task, null, null, null, TaskRules.precision(PlatformTime.businessNow(clock)));
+    }
+
+    private static TaskWriteResult snapshot(TaskDetail task) {
+        return new TaskWriteResult(task, null, null, null, 0, 0);
+    }
+
+    public record CreditChangePreview(TaskDetail task, String previewId, String expiresAt,
+                                      long pendingCount, long rejectedCount, long creditedCount, long affectedCount) {
+        Map<String, Object> legacyDetails() {
+            return Map.of("previewId", previewId, "expiresAt", expiresAt, "pendingCount", BigInteger.valueOf(pendingCount),
+                    "rejectedCount", BigInteger.valueOf(rejectedCount), "creditedCount", BigInteger.valueOf(creditedCount),
+                    "affectedCount", BigInteger.valueOf(affectedCount));
+        }
+
+        static CreditChangePreview replay(TaskDetail task, Map<String, Object> details) {
+            return new CreditChangePreview(task, (String) details.get("previewId"), (String) details.get("expiresAt"),
+                    ((Number) details.get("pendingCount")).longValue(), ((Number) details.get("rejectedCount")).longValue(),
+                    ((Number) details.get("creditedCount")).longValue(), ((Number) details.get("affectedCount")).longValue());
+        }
+    }
+
+    public record SkippedAssignment(String assignmentId, String reason) {}
+
+    public record CreditBackfillResult(TaskDetail task, List<Map<String, Object>> entries, List<SkippedAssignment> skipped) {
+        Map<String, Object> legacyDetails() {
+            return Map.of("entries", entries, "skipped",
+                    skipped.stream().map(value -> Map.of("assignmentId", value.assignmentId(), "reason", value.reason())).toList());
+        }
+
+        @SuppressWarnings("unchecked") // JSON from the original result: the Points entries are provider-owned.
+        static CreditBackfillResult replay(TaskDetail task, Map<String, Object> details) {
+            var skipped = (List<Map<String, String>>) details.get("skipped");
+            return new CreditBackfillResult(task, (List<Map<String, Object>>) details.get("entries"),
+                    skipped.stream().map(value -> new SkippedAssignment(value.get("assignmentId"), value.get("reason"))).toList());
+        }
     }
 
     private static cn.jualn.miniapp.common.exception.ContractProblemException creditConflict(String message) {

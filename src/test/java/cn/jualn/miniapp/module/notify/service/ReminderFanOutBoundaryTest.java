@@ -2,8 +2,8 @@ package cn.jualn.miniapp.module.notify.service;
 
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.module.activity.service.ActivityEnrollmentService;
-import cn.jualn.miniapp.module.activity.service.ActivityNotificationSource;
+import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
+import cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource;
 import cn.jualn.miniapp.module.notify.entity.Notification;
 import cn.jualn.miniapp.module.notify.entity.NotifyPlan;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;

@@ -1,12 +1,14 @@
 package cn.jualn.miniapp.module.points;
 
+import cn.jualn.miniapp.module.points.model.application.ApplicationStatus;
+import cn.jualn.miniapp.module.points.model.application.PointApplicationDetail;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.async.job.JobDefinition;
 import cn.jualn.miniapp.infrastructure.async.job.JobService;
 import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
 import cn.jualn.miniapp.module.notify.service.NotifyService;
-import cn.jualn.miniapp.module.points.bo.PointsBO.*;
-import cn.jualn.miniapp.module.points.service.PointsResultNotifications;
+import cn.jualn.miniapp.module.points.service.notification.PointsResultNotifications;
 import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -21,7 +23,7 @@ class PointsResultNotificationsTest {
         var jobs = mock(JobService.class);
         var service = new PointsResultNotifications(jobs, mock(NotifyService.class),
                 mock(TransactionalAuthorization.class), mock(UserCurrentLoginAccess.class));
-        var app = new Application(101, 7, "title", "description", List.of(), Status.REJECTED,
+        var app = new PointApplicationDetail(101, 7, "title", "description", List.of(), ApplicationStatus.REJECTED,
                 LocalDateTime.now(), 9L, LocalDateTime.now(), "note", null, null);
         var persons=mock(cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.class);
         when(persons.deliveryBinding(any())).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("ACTIVE",17L,"current-binding"));

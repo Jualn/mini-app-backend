@@ -2,7 +2,8 @@ package cn.jualn.miniapp.module.search.service.impl;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
-import cn.jualn.miniapp.module.activity.enums.ActivityStatus;
+import cn.jualn.miniapp.module.activity.api.ActivityVisibility;
+import cn.jualn.miniapp.module.activity.model.ParticipationAudience;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.result.PageResult;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
@@ -16,7 +17,7 @@ import cn.jualn.miniapp.module.search.bo.SearchResultBO;
 import cn.jualn.miniapp.module.search.bo.SearchTabCountBO;
 import cn.jualn.miniapp.module.search.dto.request.SearchQuery;
 import cn.jualn.miniapp.module.search.mapper.SearchDocMapper;
-import cn.jualn.miniapp.module.activity.bo.ActivitySearchBO;
+import cn.jualn.miniapp.module.activity.model.query.ActivitySearchBO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -43,6 +44,8 @@ class SearchServiceImplTest {
     @Mock
     private SearchDocMapper searchDocMapper;
     @Mock
+    private ActivityVisibility activityVisibility;
+    @Mock
     private RedisService redisService;
     @Mock
     private PostQueries postService;
@@ -52,7 +55,7 @@ class SearchServiceImplTest {
         UserContext.setUserId(7L);
         when(redisService.setIfAbsent(RedisKeyConstant.searchHotDedup(7L, "java"),
                 "1", RedisKeyConstant.SEARCH_HOT_DEDUP_TTL)).thenReturn(true);
-        SearchServiceImpl service = new SearchServiceImpl(searchDocMapper, redisService, postService);
+        SearchServiceImpl service = new SearchServiceImpl(searchDocMapper, activityVisibility, redisService, postService);
         PageResult<PostListBO> pageResult = PageResult.of(List.of(
                 PostListBO.builder().id(10L).build()
         ), false);
@@ -73,9 +76,10 @@ class SearchServiceImplTest {
 
     @Test
     void pageSearch_shouldReturnHasMoreAndNextCursor() {
-        SearchServiceImpl service = new SearchServiceImpl(searchDocMapper, redisService, postService);
+        SearchServiceImpl service = new SearchServiceImpl(searchDocMapper, activityVisibility, redisService, postService);
+        when(activityVisibility.audience(null)).thenReturn(new ParticipationAudience(null, List.of()));
         when(searchDocMapper.selectSearchResults(
-                any(), any(), any(), any(), any()
+                any(), any(), any(), any(), any(), any()
         )).thenReturn(List.of(
                 SearchResultBO.builder().targetType(TargetType.POST).targetId(20L).build(),
                 SearchResultBO.builder().targetType(TargetType.POST).targetId(10L).build()
@@ -92,13 +96,17 @@ class SearchServiceImplTest {
 
         assertEquals(20L, result.getNextCursor());
         assertEquals(Boolean.TRUE, result.getHasMore());
-        verify(searchDocMapper).selectSearchResults("java", TargetType.POST.getCode(), query.getLastPublishedAt(), 99L, 2);
+        verify(searchDocMapper).selectSearchResults("java", TargetType.POST.getCode(), query.getLastPublishedAt(), 99L, 2,
+                new SearchDocMapper.Visibility(null, List.of()));
     }
 
     @Test
     void countSearchTabs_shouldReadCurrentVisibilityAndFillMissingTabs() {
-        SearchServiceImpl service = new SearchServiceImpl(searchDocMapper, redisService, postService);
-        when(searchDocMapper.selectTabCounts("java")).thenReturn(List.of(
+        SearchServiceImpl service = new SearchServiceImpl(searchDocMapper, activityVisibility, redisService, postService);
+        UserContext.setUserId(7L);
+        var visibility = new SearchDocMapper.Visibility("person", List.of("organization"));
+        when(activityVisibility.audience(7L)).thenReturn(new ParticipationAudience("person", List.of("organization")));
+        when(searchDocMapper.selectTabCounts("java", visibility)).thenReturn(List.of(
                 SearchTabCountBO.builder().targetType(TargetType.POST).count(12L).build()
         ));
 
@@ -107,12 +115,13 @@ class SearchServiceImplTest {
         assertEquals(2, result.size());
         assertEquals(12L, result.get(0).getCount());
         assertEquals(0L, result.get(1).getCount());
+        verify(searchDocMapper).selectTabCounts("java", visibility);
         org.mockito.Mockito.verifyNoInteractions(redisService);
     }
 
     @Test
     void syncPost_shouldUpsertOnlyWhenPostIsPublishedAndPassed() {
-        SearchServiceImpl service = new SearchServiceImpl(searchDocMapper, redisService, postService);
+        SearchServiceImpl service = new SearchServiceImpl(searchDocMapper, activityVisibility, redisService, postService);
         PostSearchBO post = PostSearchBO.builder()
                 .id(5L)
                 .status(PostStatus.PUBLISHED)
@@ -128,7 +137,7 @@ class SearchServiceImplTest {
 
     @Test
     void syncActivity_shouldHideUnpublishedActivity() {
-        SearchServiceImpl service = new SearchServiceImpl(searchDocMapper, redisService, postService);
+        SearchServiceImpl service = new SearchServiceImpl(searchDocMapper, activityVisibility, redisService, postService);
         ActivitySearchBO activity = ActivitySearchBO.builder()
                 .id(9L)
                 .publishStatus(0)

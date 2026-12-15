@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.learningtask.web.assignment;
 
-import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftJson;
+import cn.jualn.miniapp.module.learningtask.web.TaskRequestJson;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonDeserializer;
@@ -16,7 +16,7 @@ public record ConfirmAssignmentRequest(boolean confirmed) {
     public static class Deserializer extends JsonDeserializer<ConfirmAssignmentRequest> {
         public ConfirmAssignmentRequest deserialize(JsonParser parser, DeserializationContext context) throws IOException {
             JsonNode root = parser.getCodec().readTree(parser);
-            LearningTaskDraftJson.closed(root, Set.of("confirmed"));
+            TaskRequestJson.closed(root, Set.of("confirmed"));
             if (!root.path("confirmed").isBoolean() || !root.get("confirmed").booleanValue()) {
                 throw invalid("confirmed");
             }

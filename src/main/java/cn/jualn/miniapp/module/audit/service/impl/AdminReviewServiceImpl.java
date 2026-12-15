@@ -7,7 +7,7 @@ import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.user.enums.UserStatus;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
-import cn.jualn.miniapp.module.activity.service.ActivityReviewService;
+import cn.jualn.miniapp.module.activity.service.management.ActivityReviewService;
 import cn.jualn.miniapp.module.audit.bo.*;
 import cn.jualn.miniapp.module.audit.entity.ContentAuditLog;
 import cn.jualn.miniapp.module.audit.enums.AuditSourceEnum;

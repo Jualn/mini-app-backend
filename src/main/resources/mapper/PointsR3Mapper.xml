@@ -54,7 +54,7 @@
   </choose>
   <if test="search!=null">AND LOCATE(#{search},o.name)&gt;0</if>
  </sql>
- <select id="managementOrganizations" resultType="cn.jualn.miniapp.module.points.bo.PointsBO$ManagementOrganization">
+ <select id="managementOrganizations" resultType="cn.jualn.miniapp.module.points.model.application.PointsOrganization">
   <bind name="offset" value="q.getOffset()"/>
   SELECT o.id organization_id,o.name FROM person_organization o WHERE <include refid="managementOrganizationWhere"/>
   ORDER BY o.id LIMIT #{q.pageSize} OFFSET #{offset}
@@ -91,7 +91,7 @@
  </sql>
  <sql id="ledgerTotals">SELECT person_id,SUM(CASE WHEN kind IN ('GRANT','CORRECTION_GRANT') THEN CAST(points_delta AS DECIMAL(65,0)) ELSE 0 END) granted,SUM(CASE WHEN kind='REVERSAL' THEN -CAST(points_delta AS DECIMAL(65,0)) ELSE 0 END) reversed FROM point_ledger GROUP BY person_id</sql>
  <select id="participantCount" resultType="long">SELECT COUNT(*) FROM (<include refid="participants"/>) c</select>
- <select id="personStatistics" resultType="cn.jualn.miniapp.module.points.bo.PointsBO$ParticipantTotals">
+ <select id="personStatistics" resultType="cn.jualn.miniapp.module.points.mapper.ParticipantTotals">
   <bind name="offset" value="q.getOffset()"/>
   SELECT c.id person_id,COALESCE(l.granted,0) granted,COALESCE(l.reversed,0) reversed,COALESCE(a.application_count,0) application_count,
    COALESCE(a.pending_count,0) pending_count,COALESCE(a.approved_count,0) approved_count,COALESCE(a.rejected_count,0) rejected_count,COALESCE(a.closed_count,0) closed_count,(SELECT pn.real_name FROM person_profile pn WHERE pn.id=c.id) person_name
@@ -102,7 +102,7 @@
  <sql id="organizationFilter">(FALSE <foreach collection="p.organizations()" item="org"> OR o.id=#{org}</foreach>)</sql>
  <sql id="currentParticipantOrganization">EXISTS(SELECT 1 FROM person_membership pm WHERE pm.organization_id=o.id AND pm.ended_event_id IS NULL AND pm.valid_from&lt;=#{p.now} AND (pm.valid_until IS NULL OR pm.valid_until&gt;#{p.now}) AND (EXISTS(SELECT 1 FROM point_application pa WHERE pa.person_id=pm.person_id) OR EXISTS(SELECT 1 FROM point_ledger pl WHERE pl.person_id=pm.person_id)))</sql>
  <select id="currentOrganizationCount" resultType="long">SELECT COUNT(*) FROM person_organization o WHERE <include refid="organizationFilter"/> AND <include refid="currentParticipantOrganization"/></select>
- <select id="currentStatistics" resultType="cn.jualn.miniapp.module.points.bo.PointsBO$OrganizationTotals">
+ <select id="currentStatistics" resultType="cn.jualn.miniapp.module.points.mapper.OrganizationTotals">
   <bind name="offset" value="q.getOffset()"/>
   SELECT o.id organization_id,COUNT(DISTINCT CASE WHEN EXISTS(SELECT 1 FROM point_application a WHERE a.person_id=m.person_id)
    OR EXISTS(SELECT 1 FROM point_ledger hl WHERE hl.person_id=m.person_id) THEN m.person_id END) participant_count,
@@ -113,7 +113,7 @@
   WHERE <include refid="organizationFilter"/> AND <include refid="currentParticipantOrganization"/> GROUP BY o.id ORDER BY o.id LIMIT #{q.pageSize} OFFSET #{offset}
  </select>
  <select id="unresolvedLedger" resultType="long">SELECT COUNT(*) FROM point_ledger WHERE accepting_organization_id IS NULL OR membership_id IS NULL</select>
- <select id="acceptanceStatistics" resultType="cn.jualn.miniapp.module.points.bo.PointsBO$AcceptanceTotals">
+ <select id="acceptanceStatistics" resultType="cn.jualn.miniapp.module.points.mapper.AcceptanceTotals">
   <bind name="offset" value="q.getOffset()"/>
   SELECT o.id organization_id,COUNT(DISTINCT CASE WHEN l.kind IN ('GRANT','CORRECTION_GRANT') THEN l.application_id END) application_count,
    COALESCE(SUM(CASE WHEN l.kind IN ('GRANT','CORRECTION_GRANT') THEN CAST(l.points_delta AS DECIMAL(65,0)) ELSE 0 END),0) granted,

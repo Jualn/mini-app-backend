@@ -70,11 +70,16 @@ class ArchitectureBoundaryTest {
                 cn.jualn.miniapp.module.user.service.UserAccountService.class,
                 cn.jualn.miniapp.module.user.service.UserWechatIdentityService.class,
                 cn.jualn.miniapp.module.user.service.UserAgreementService.class,
-                cn.jualn.miniapp.module.activity.service.ActivityQueries.class,
-                cn.jualn.miniapp.module.activity.service.ActivityAdminQueries.class,
-                cn.jualn.miniapp.module.activity.service.ActivityDraftService.class,
-                cn.jualn.miniapp.module.activity.service.ActivityLifecycleService.class,
-                cn.jualn.miniapp.module.activity.service.ActivityReviewService.class,
+                cn.jualn.miniapp.module.activity.service.query.ActivityQueries.class,
+                cn.jualn.miniapp.module.activity.service.management.ActivityAdminQueries.class,
+                cn.jualn.miniapp.module.activity.service.management.ActivityDraftService.class,
+                cn.jualn.miniapp.module.activity.service.management.ActivityLifecycleService.class,
+                cn.jualn.miniapp.module.activity.service.management.ActivityReviewService.class,
+                cn.jualn.miniapp.module.activity.api.ActivityVisibility.class,
+                cn.jualn.miniapp.module.activity.api.ActivityParticipationOptions.class,
+                cn.jualn.miniapp.module.activity.api.ActivityServiceAttendanceAccess.class,
+                cn.jualn.miniapp.module.points.api.ActivityServiceParticipation.class,
+                cn.jualn.miniapp.module.points.api.LearningCreditAccounting.class,
                 cn.jualn.miniapp.module.publicevent.service.PublicEventQueries.class,
                 cn.jualn.miniapp.module.publicevent.service.PublicEventAdminQueries.class,
                 cn.jualn.miniapp.module.publicevent.service.PublicEventDraftService.class,
@@ -91,7 +96,7 @@ class ArchitectureBoundaryTest {
             var types=new ArrayList<java.lang.reflect.Type>();
             types.add(method.getGenericReturnType());
             types.addAll(List.of(method.getGenericParameterTypes()));
-            for(var type:types) for(var internal:List.of(".dto.request.",".vo.",".entity.",".mapper.",".controller."))
+            for(var type:types) for(var internal:List.of(".dto.request.",".vo.",".entity.",".mapper.",".controller.",".web."))
                 assertFalse(type.getTypeName().contains(internal),()->method+" exposes "+type);
         }
     }
@@ -146,7 +151,9 @@ class ArchitectureBoundaryTest {
                                 failures.add(own+" -> Interact internal collaboration "+reference);
                             if (!from.equals(to) && (to.equals("activity") || to.equals("publicevent"))
                                     && (reference.contains(".service.impl.")
-                                    || reference.equals(base+"module."+to+".service."+(to.equals("activity")?"ActivityService":"PublicEventService"))))
+                                    || to.equals("activity") && (reference.equals(base+"module.activity.service.management.ActivityService")
+                                            || reference.equals(base+"module.activity.service.management.ActivityServiceImpl"))
+                                    || to.equals("publicevent") && reference.equals(base+"module.publicevent.service.PublicEventService")))
                                 failures.add(own+" -> broad/internal event capability "+reference);
                             if (!from.equals(to) && (to.equals("post") || to.equals("comment"))
                                     && (reference.contains(".service.impl.")

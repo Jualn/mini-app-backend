@@ -61,7 +61,7 @@ HTTP 入口可以组合多个业务能力，两侧子包无需一一对应。多
 | article | article、article_category、Article guard/组织授权审计、安全撤下原因及历史 Publisher/映射证据；统一 Organization 署名由 Person owner 读取，逐职责来源由 UnifiedDutyReader 验证；独立官方富文本资讯，状态与资格归 Article，互动事实和附件引用由各 owner 提供；见 [Article](article.md) |
 | learningtask | 任务领域表、通知责任溯源、不可变提交/预览分类、局部幂等及 V59 唯一管理归属；当前管理/成果审核及完整同源受众由 LearningTaskScopePolicy 校验；受众最小选项、纯确认与文字/私有附件成果、事务外候选安全、IN_APP 与既有 Job 提醒；审核使用独立 read/review 权限，正式目录/真实客户端开放边界见 [LearningTask](learning-task.md) |
 | points | service_item、service_session、service_participant、service_record 与不可变决定；提议、导入、报表使用同一认定事实及 Person 证据。写入以 person gate / RBAC 和场次锁保护，成功回执与事实同事务。私有材料归 Media，提议终审通知由现有 Job 投递。见 [服务时长与积分实现](points.md) |
-| activity | activity、activity_enrollment、activity_registration |
+| activity | activity、activity_enrollment、activity_registration、activity_management、activity_session_binding；活动受众、管理配置、报名与安排关联由 Activity 维护，服务事项、场次及参与事实由 Points 维护 |
 | publicevent | public_event、exam_subscription；公共事项及其订阅，Java 类型使用 PublicEvent；既有 TargetType.EXAM、数据库表名和兼容 wire 值保持 |
 | eventcontent | event_section、event_action；共享正文与参与入口 |
 | comment | comment、comment_management_history；线程节点公开资格和评论私有读取由 Comment owner 维护 |
@@ -224,11 +224,13 @@ MapStruct 映射遗漏应逐项确认并映射或明确 ignore；不能忽略未
 
 InteractionSubjects 按主体类型分派到 PostInteractionSubject、ActivityInteractionSubject、PublicEventInteractionSubject。主体持有通知所需的最小摘要与自身派生计数字段写入；Interact 拥有点赞/浏览事实、缓存同步和批处理，不借主体 Mapper 绕过所有权。Article 保留既有统计重建协议，Comment 的统计由 CommentStatisticsService 提供。
 
-PersonBusinessScopes 提供事务内的 gate、数据库时间、绑定和生命周期事实；Points、LearningTask 不依赖 Person Mapper。调用方仍拥有业务事务与既有锁顺序，不在重构时改为独立事务或异步授权。审核日志的旧自动检查汇总、私有材料预占与结果归 AuditLogService；材料和审核预占仍参与同一事务，远程检查仍在事务外。
+PersonBusinessScopes 提供事务内的 gate、数据库时间、绑定和生命周期事实，以及既有事务内的组织批次和批次归属读取；消费者不依赖 Person Mapper。Points 报表保留交给本模块自己的只读批次投影，不接管人员批次写入。调用方仍拥有业务事务与既有锁顺序，不在重构时改为独立事务或异步授权。审核日志的旧自动检查汇总、私有材料预占与结果归 AuditLogService；材料和审核预占仍参与同一事务，远程检查仍在事务外。
 
 UserService 保留资料查询/修改与管理资料查询；UserAccountService 拥有当前账号资格、限制及历史角色写入口，UserWechatIdentityService 拥有微信身份查询、首次注册和服务号绑定，UserAgreementService 拥有协议同意记录。调用方直接依赖所需能力；协议查询返回 UserAgreementBO，由 HTTP Converter 转为原有响应。UserCurrentLoginAccess 仍用于调用方事务内的锁定资格复核，不替代普通登录入口的限制到期归一化。
 
 ActivityQueries / PublicEventQueries 负责公开详情和列表，ActivityAdminQueries / PublicEventAdminQueries 负责管理查询，ActivityDraftService / PublicEventDraftService 拥有管理草稿及替换保存，ActivityLifecycleService / PublicEventLifecycleService 拥有发布、下架和生命周期迁移。已发布编辑使用同模块生命周期规则和提醒逻辑，仍在草稿用例持有主体行锁的原事务中执行；详情组装的模块内协作不作为跨模块 Entity 接口。ActivityReviewService 保留停用审核操作的拒绝语义，历史审核回调继续忽略，不恢复审核发布链。ActivityService / PublicEventService 仅保留已停用的普通用户写入口；公开访问与评论派生计数分别使用既有 PublicAccess 与 InteractionSubject，不依赖这些兼容接口。
+
+Activity 的管理配置、可见范围、报名记录与服务场次绑定仍由 Activity 所有。Points 为活动提供积分与服务时长能力，只操作自己拥有的事项、场次和参与事实；活动发布、报名和取消在原事务中衔接这两侧的操作，不通过跨模块 Mapper 代写。Points 的报名候选查询使用 Activity 公开的报名事实，受控跨表条件使用调用方自己的投影；Person 的批次事实通过其权威读取或报表投影获取。
 
 InteractionLikes、InteractionShares、InteractionViews 分别拥有点赞、分享和浏览写用例，InteractionLikeQueries 提供当前用户点赞状态及可见历史，InteractionCounts 提供计数查询；调用方只依赖实际能力，不保留 InteractService 转发总入口。InteractionAccess 复用主体 owner 的当前可见性/写入锁定检查，并保留 Article 及其评论的条件登录与当前账号资格复核。LikeNotifications 冻结实际新增点赞的通知快照和既有 sourceKey，仍在点赞事务中创建通知意图；LikeCache 仅负责提交后的点赞状态与计数缓存同步。普通浏览仍写 Redis 增量，Article 仍写按用户/上海业务日期去重的浏览记录并重建统计；既有 InteractCountSyncTask 继续负责普通计数回写，本次不改变回写或恢复协议。
 

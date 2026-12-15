@@ -3,9 +3,9 @@ package cn.jualn.miniapp.module.learningtask.service.draft;
 import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper;
-import cn.jualn.miniapp.module.learningtask.model.TaskSnapshot;
+import cn.jualn.miniapp.module.learningtask.model.TaskDetail;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
+import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.state.LockedTaskState;
 import cn.jualn.miniapp.module.learningtask.service.state.TaskRules;
 import cn.jualn.miniapp.module.learningtask.service.state.TaskSnapshots;
@@ -28,37 +28,39 @@ import static cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.un
 @Transactional(isolation = Isolation.REPEATABLE_READ)
 public class LearningTaskQueries {
     private final LearningTaskMapper tasks;
-    private final LearningTaskProviders providers;
+    private final TaskAuthority authority;
+    private final TaskArticles articles;
     private final LockedTaskState state;
     private final TaskSnapshots snapshots;
     private final Clock clock;
 
     public LearningTaskQueries(
             LearningTaskMapper tasks,
-            LearningTaskProviders providers,
+            TaskAuthority authority, TaskArticles articles,
             LockedTaskState state,
             TaskSnapshots snapshots,
             @Qualifier("applicationClock") Clock clock) {
         this.tasks = tasks;
-        this.providers = providers;
+        this.authority = authority;
+        this.articles = articles;
         this.state = state;
         this.snapshots = snapshots;
         this.clock = clock;
     }
 
-    public TaskSnapshot get(long taskId) {
-        providers.authorize(TaskAction.READ, taskId, null);
+    public TaskDetail get(long taskId) {
+        this.authority.authorize(TaskAction.READ, taskId, null);
         LearningTask t = state.task(taskId);
-        return snapshots.result(t, null, null, null, TaskRules.precision(PlatformTime.businessNow(clock)));
+        return snapshots.result(t, null, null, null, TaskRules.precision(PlatformTime.businessNow(clock))).task();
     }
 
     public AdminTaskPage listAdmin(AdminTaskQuery query) {
-        providers.authorize(TaskAction.READ, null, null);
+        this.authority.authorize(TaskAction.READ, null, null);
         if (query == null || query.page() < 1 || query.pageSize() < 1 || query.pageSize() > 100 ||
                 (query.q() != null && TaskText.length(query.q()) > 200)) {
             throw invalid("query");
         }
-        var scope = providers.readableTasks();
+        var scope = this.authority.readableTasks();
         if (scope == null) {
             throw unavailable(Dependency.AUTHORIZATION);
         }
@@ -70,7 +72,7 @@ public class LearningTaskQueries {
                 articleIds.add(row.getArticleId());
             }
         }
-        Set<Long> visible = providers.publiclyVisibleArticles(Set.copyOf(articleIds));
+        Set<Long> visible = this.articles.publiclyVisibleArticles(Set.copyOf(articleIds));
         return new AdminTaskPage(rows.stream().map(row -> snapshots.taskDetail(row, visible)).toList(), query.page(), query.pageSize(), count);
     }
 }

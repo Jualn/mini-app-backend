@@ -4,18 +4,19 @@ import cn.jualn.miniapp.module.learningtask.model.LearningTaskEtags;
 import cn.jualn.miniapp.module.learningtask.service.credit.CreditBackfillCommand;
 import cn.jualn.miniapp.module.learningtask.service.credit.CreditChangeCommand;
 import cn.jualn.miniapp.module.learningtask.service.credit.LearningTaskCreditChanges;
+import cn.jualn.miniapp.module.learningtask.web.TaskHttpValues;
+import cn.jualn.miniapp.module.learningtask.web.credit.CreditManagementRequest.Apply;
+import cn.jualn.miniapp.module.learningtask.web.credit.CreditManagementRequest.Backfill;
+import cn.jualn.miniapp.module.learningtask.web.credit.CreditManagementRequest.Preview;
+import cn.jualn.miniapp.module.learningtask.web.draft.AdminTaskResponse;
 import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftConverter;
-import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftJson;
-import com.fasterxml.jackson.databind.JsonNode;
-import java.util.LinkedHashSet;
+import java.math.BigInteger;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import static cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.invalid;
 
 @RestController
 @RequiredArgsConstructor
@@ -24,51 +25,36 @@ public class LearningTaskCreditController {
     private final LearningTaskCreditChanges tasks;
     private final LearningTaskDraftConverter ids;
 
+    public record PreviewResponse(String previewId, String expiresAt, BigInteger pendingCount, BigInteger rejectedCount,
+                                  BigInteger creditedCount, BigInteger affectedCount) {}
+    public record SkippedAssignmentResponse(String assignmentId, String reason) {}
+    public record BackfillResponse(List<Map<String, Object>> entries, List<SkippedAssignmentResponse> skipped) {}
+
     @PostMapping(TASK + "/credit-change-preview")
-    ResponseEntity<?> preview(@PathVariable String taskId, @RequestBody JsonNode body,
-                              @RequestHeader(value = "Idempotency-Key", required = false) String key) {
-        fields(body, Set.of("credit", "reason"));
-        if (!body.has("credit")) throw invalid("credit");
-        var credit = body.hasNonNull("credit") ? LearningTaskDraftJson.credit(body.get("credit")) : null;
-        var result = tasks.previewCredit(ids.taskId(taskId), new CreditChangeCommand(credit, reason(body)), key);
+    ResponseEntity<PreviewResponse> preview(@PathVariable String taskId, @RequestBody Preview body,
+                                             @RequestHeader(value = "Idempotency-Key", required = false) String key) {
+        var result = tasks.previewCredit(TaskHttpValues.taskId(taskId), new CreditChangeCommand(body.credit(), body.reason()), key);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .eTag(LearningTaskEtags.task(result.task())).body(result.details());
+                .eTag(LearningTaskEtags.task(result.task()))
+                .body(new PreviewResponse(result.previewId(), result.expiresAt(), BigInteger.valueOf(result.pendingCount()),
+                        BigInteger.valueOf(result.rejectedCount()), BigInteger.valueOf(result.creditedCount()), BigInteger.valueOf(result.affectedCount())));
     }
 
     @PostMapping(TASK + "/credit-changes")
-    ResponseEntity<?> apply(@PathVariable String taskId, @RequestBody JsonNode body,
-                            @RequestHeader(value = "If-Match", required = false) String tag,
-                            @RequestHeader(value = "Idempotency-Key", required = false) String key) {
-        fields(body, Set.of("previewId"));
-        var preview = body.path("previewId").textValue();
-        if (preview == null || preview.isBlank() || preview.length() > 128) throw invalid("previewId");
-        var task = tasks.applyCredit(ids.taskId(taskId), preview, tag, key).task();
+    ResponseEntity<AdminTaskResponse> apply(@PathVariable String taskId, @RequestBody Apply body,
+                                            @RequestHeader(value = "If-Match", required = false) String tag,
+                                            @RequestHeader(value = "Idempotency-Key", required = false) String key) {
+        var task = tasks.applyCredit(TaskHttpValues.taskId(taskId), body.previewId(), tag, key).task();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).eTag(LearningTaskEtags.task(task)).body(ids.detail(task));
     }
 
     @PostMapping(TASK + "/credit-backfills")
-    ResponseEntity<?> backfill(@PathVariable String taskId, @RequestBody JsonNode body,
-                               @RequestHeader(value = "Idempotency-Key", required = false) String key) {
-        fields(body, Set.of("assignmentIds", "credit", "reason"));
-        var input = body.path("assignmentIds");
-        if (!input.isArray() || input.isEmpty() || input.size() > 500) throw invalid("assignmentIds");
-        var assignmentIds = new LinkedHashSet<Long>();
-        for (var value : input) {
-            if (!value.isTextual() || !assignmentIds.add(ids.taskId(value.textValue()))) throw invalid("assignmentIds");
-        }
-        var command = new CreditBackfillCommand(List.copyOf(assignmentIds), LearningTaskDraftJson.credit(body.path("credit")), reason(body));
+    ResponseEntity<BackfillResponse> backfill(@PathVariable String taskId, @RequestBody Backfill body,
+                                              @RequestHeader(value = "Idempotency-Key", required = false) String key) {
+        var command = new CreditBackfillCommand(body.assignmentIds(), body.credit(), body.reason());
+        var result = tasks.backfillCredit(TaskHttpValues.taskId(taskId), command, key);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(tasks.backfillCredit(ids.taskId(taskId), command, key).details());
-    }
-
-    private static void fields(JsonNode body, Set<String> fields) {
-        if (!body.isObject()) throw invalid("body");
-        body.fieldNames().forEachRemaining(field -> { if (!fields.contains(field)) throw invalid(field); });
-    }
-
-    private static String reason(JsonNode body) {
-        String reason = body.path("reason").textValue();
-        if (reason == null || reason.isBlank() || reason.codePointCount(0, reason.length()) > 2000) throw invalid("reason");
-        return reason;
+                .body(new BackfillResponse(result.entries(), result.skipped().stream()
+                        .map(row -> new SkippedAssignmentResponse(row.assignmentId(), row.reason())).toList()));
     }
 }

@@ -4,9 +4,10 @@ import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
-import cn.jualn.miniapp.module.learningtask.model.TaskSnapshot;
+import cn.jualn.miniapp.module.learningtask.model.TaskDetail;
+import cn.jualn.miniapp.module.learningtask.model.TaskWriteResult;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
+import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.publication.AudiencePreviewState;
 import cn.jualn.miniapp.module.learningtask.service.state.LockedTaskState;
 import cn.jualn.miniapp.module.learningtask.service.state.TaskRules;
@@ -23,7 +24,7 @@ import static cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.co
 public class LearningTaskReceipts {
     private final AdminAuditJournal managementAudit;
     private final LearningTaskLedgerMapper ledger;
-    private final LearningTaskProviders providers;
+    private final TaskAuthority authority;
     private final LockedTaskState state;
     private final TaskSnapshots snapshots;
     private final AudiencePreviewState eligibility;
@@ -33,7 +34,7 @@ public class LearningTaskReceipts {
     public LearningTaskReceipts(
             AdminAuditJournal managementAudit,
             LearningTaskLedgerMapper ledger,
-            LearningTaskProviders providers,
+            TaskAuthority authority,
             LockedTaskState state,
             TaskSnapshots snapshots,
             AudiencePreviewState eligibility,
@@ -41,7 +42,7 @@ public class LearningTaskReceipts {
             @Qualifier("applicationClock") Clock clock) {
         this.managementAudit = managementAudit;
         this.ledger = ledger;
-        this.providers = providers;
+        this.authority = authority;
         this.state = state;
         this.snapshots = snapshots;
         this.eligibility = eligibility;
@@ -58,7 +59,27 @@ public class LearningTaskReceipts {
         };
     }
 
-    public TaskSnapshot once(long actor, boolean user, String operation, long target, String key, Object body, Supplier<TaskSnapshot> work) {
+    public TaskWriteResult once(long actor, boolean user, String operation, long target, String key, Object body, Supplier<TaskWriteResult> work) {
+        return execute(actor, user, operation, target, key, body, () -> TaskReceiptPayload.from(work.get(), null)).result();
+    }
+
+    /**
+     * Older credit operations used the optional details member. Only these operations adapt it.
+     * Ordinary workflow and read results do not expose the legacy member.
+     */
+    public <T> T onceWithCreditDetails(long actor, String operation, long target, String key, Object body,
+                                       Supplier<T> work, java.util.function.Function<T, TaskWriteResult> task,
+                                       java.util.function.Function<T, java.util.Map<String, Object>> legacyDetails,
+                                       java.util.function.BiFunction<TaskDetail, java.util.Map<String, Object>, T> replay) {
+        var receipt = execute(actor, false, operation, target, key, body, () -> {
+            var result = work.get();
+            return TaskReceiptPayload.from(task.apply(result), legacyDetails.apply(result));
+        });
+        return replay.apply(receipt.task(), receipt.details());
+    }
+
+    private TaskReceiptPayload execute(long actor, boolean user, String operation, long target, String key,
+                                       Object body, Supplier<TaskReceiptPayload> work) {
         if (!user && target > 0 && !operation.toLowerCase(java.util.Locale.ROOT).contains("preview"))
             managementAudit.confirmed(actor, operation,
                     auditResource(operation), Long.toString(target));
@@ -70,24 +91,24 @@ public class LearningTaskReceipts {
             throw conflict("idempotency-conflict");
         }
         if (stored.getResult() != null) {
-            TaskSnapshot replay = storage.read(stored.getResult(), TaskSnapshot.class);
+            TaskReceiptPayload replay = storage.read(stored.getResult(), TaskReceiptPayload.class);
             if ("previewLearningTaskAudience".equals(operation)) {
                 var current = state.task(target);
                 var preview = eligibility.readPreview(target, replay.preview().previewId(), actor);
-                return snapshots.result(current, null, null, eligibility.previewDetail(preview), TaskRules.precision(PlatformTime.businessNow(clock)));
+                return TaskReceiptPayload.from(snapshots.result(current, null, null, eligibility.previewDetail(preview), TaskRules.precision(PlatformTime.businessNow(clock))), null);
             }
             if ("createLearningTask".equals(operation)) {
                 LearningTask current = state.task(replay.task().taskId());
-                providers.authorize(TaskAction.CREATE, current.getId(), current.getCreatedBy());
+                this.authority.authorize(TaskAction.CREATE, current.getId(), current.getCreatedBy());
             }
             return replay;
         }
-        TaskSnapshot result = work.get();
-        providers.finish(actor, user);
+        TaskReceiptPayload result = work.get();
+        this.authority.finish(actor, user);
         org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(new org.springframework.transaction.support.TransactionSynchronization() {
             @Override
             public void beforeCommit(boolean readOnly) {
-                providers.finish(actor, user);
+                authority.finish(actor, user);
             }
         });
         request.setResult(storage.write(result));

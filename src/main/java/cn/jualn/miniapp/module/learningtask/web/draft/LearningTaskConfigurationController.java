@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.module.learningtask.web.draft;
 
 import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskConfigurationQueries;
+import cn.jualn.miniapp.module.learningtask.web.TaskHttpValues;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -12,10 +13,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class LearningTaskConfigurationController {
     private final LearningTaskConfigurationQueries queries;
-    private final LearningTaskDraftConverter ids;
 
     @GetMapping("/v1/admin/learning-tasks/{taskId}/configuration-summary")
     public ResponseEntity<LearningTaskConfigurationQueries.Summary> get(@PathVariable String taskId) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(queries.get(ids.taskId(taskId)));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(queries.get(TaskHttpValues.taskId(taskId)));
     }
 }

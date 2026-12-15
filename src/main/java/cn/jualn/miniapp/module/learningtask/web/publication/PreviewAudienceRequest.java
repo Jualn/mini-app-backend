@@ -1,8 +1,9 @@
 package cn.jualn.miniapp.module.learningtask.web.publication;
 
 import cn.jualn.miniapp.module.learningtask.model.PublicationPurpose;
-import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftJson;
-import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftRequest;
+import cn.jualn.miniapp.module.learningtask.web.TaskRequestJson;
+import cn.jualn.miniapp.module.learningtask.web.audience.AudienceSelectionJson;
+import cn.jualn.miniapp.module.learningtask.web.audience.AudienceSelectionRequest;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonDeserializer;
@@ -14,12 +15,12 @@ import java.util.Set;
 import static cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.invalid;
 
 @JsonDeserialize(using = PreviewAudienceRequest.Deserializer.class)
-public record PreviewAudienceRequest(PublicationPurpose purpose, LearningTaskDraftRequest.Audience audience,
+public record PreviewAudienceRequest(PublicationPurpose purpose, AudienceSelectionRequest audience,
                       java.time.OffsetDateTime newAssignmentDeadline, Boolean restoreUnstartedRevoked) {
     public static class Deserializer extends JsonDeserializer<PreviewAudienceRequest> {
         public PreviewAudienceRequest deserialize(JsonParser parser, DeserializationContext context) throws IOException {
             JsonNode root = parser.getCodec().readTree(parser);
-            LearningTaskDraftJson.closed(root, Set.of("purpose", "audience", "newAssignmentDeadline", "restoreUnstartedRevoked"));
+            TaskRequestJson.closed(root, Set.of("purpose", "audience", "newAssignmentDeadline", "restoreUnstartedRevoked"));
             if (!root.path("purpose").isTextual()) {
                 throw invalid("purpose");
             }
@@ -29,7 +30,7 @@ public record PreviewAudienceRequest(PublicationPurpose purpose, LearningTaskDra
             } catch (IllegalArgumentException failure) {
                 throw invalid("purpose");
             }
-            return new PreviewAudienceRequest(purpose, LearningTaskDraftJson.audience(root.get("audience")), LearningTaskDraftJson.assignmentDeadline(root), LearningTaskDraftJson.restore(root));
+            return new PreviewAudienceRequest(purpose, AudienceSelectionJson.audience(root.get("audience")), PublicationRequestJson.assignmentDeadline(root), PublicationRequestJson.restore(root));
         }
     }
 }

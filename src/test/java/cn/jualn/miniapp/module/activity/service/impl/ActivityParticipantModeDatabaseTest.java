@@ -1,15 +1,18 @@
 package cn.jualn.miniapp.module.activity.service.impl;
 
+import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
+
 import cn.jualn.miniapp.module.activity.service.ActivityTestServices;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.web.StrongEtag;
-import cn.jualn.miniapp.module.activity.bo.AdminActivitySaveBO;
-import cn.jualn.miniapp.module.activity.converter.AdminActivityConverter;
-import cn.jualn.miniapp.module.activity.converter.ActivityConverter;
-import cn.jualn.miniapp.module.activity.dto.admin.AdminActivitySaveRequest;
+import cn.jualn.miniapp.module.activity.model.management.AdminActivitySaveBO;
+import cn.jualn.miniapp.module.activity.web.management.AdminActivityConverter;
+import cn.jualn.miniapp.module.activity.service.query.ActivityReadModelMapper;
+import cn.jualn.miniapp.module.activity.web.management.AdminActivitySaveRequest;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
-import cn.jualn.miniapp.module.activity.service.*;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
@@ -53,14 +56,14 @@ class ActivityParticipantModeDatabaseTest {
         factory.setGlobalConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig()
                 .setDbConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig.DbConfig()
                         .setLogicNotDeleteValue("NULL").setLogicDeleteValue("NOW()"))
-                .setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler()));
+                .setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC())));
         factory.setMapperLocations(new ClassPathResource("mapper/ActivityMapper.xml"));
         mapper = new SqlSessionTemplate(factory.getObject()).getMapper(ActivityMapper.class);
         var timeline = mock(TimelineService.class);
         when(timeline.listTimelinesByTarget(eq(TargetType.ACTIVITY), anyLong())).thenReturn(List.of());
         var contents = mock(EventContentService.class);
         when(contents.actions(eq(TargetType.ACTIVITY), anyLong())).thenReturn(List.of());
-        var implementation = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), contents, mapper, mock(ActivityConverter.class),
+        var implementation = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), contents, mapper, mock(ActivityReadModelMapper.class),
                 mock(ActivityEnrollmentService.class), mock(TestMediaService.class), mock(TestMediaService.class), mock(UserService.class), timeline,
                 mock(RedisService.class), mock(InteractionLikeQueries.class), mock(NotifyService.class), new EventContactCodec(new ObjectMapper()),
                 new ActivityParticipationPolicy(), mock(ActivityRegistrationService.class));

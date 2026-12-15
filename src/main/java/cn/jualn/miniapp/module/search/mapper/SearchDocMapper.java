@@ -13,6 +13,9 @@ import java.util.List;
 @Mapper
 public interface SearchDocMapper extends BaseMapper<SearchDoc> {
 
+    /** Search-owned parameter projection for the cross-table visibility predicate. */
+    record Visibility(String person, List<String> organizations) {}
+
     int upsert(@Param("targetType") Integer targetType,
                @Param("targetId") Long targetId,
                @Param("searchText") String searchText,
@@ -26,8 +29,9 @@ public interface SearchDocMapper extends BaseMapper<SearchDoc> {
                                              @Param("targetType") Integer targetType,
                                              @Param("lastPublishedAt") LocalDateTime lastPublishedAt,
                                              @Param("lastId") Long lastId,
-                                             @Param("limit") Integer limit, @Param("visibility") cn.jualn.miniapp.module.points.service.hours.ActivityParticipation.Audience visibility);
+                                             @Param("limit") Integer limit,
+                                             @Param("visibility") Visibility visibility);
 
-    List<SearchTabCountBO> selectTabCounts(@Param("keyword") String keyword, @Param("visibility") cn.jualn.miniapp.module.points.service.hours.ActivityParticipation.Audience visibility);
+    List<SearchTabCountBO> selectTabCounts(@Param("keyword") String keyword, @Param("visibility") Visibility visibility);
 }
 

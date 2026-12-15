@@ -1,13 +1,23 @@
 package cn.jualn.miniapp.module.points;
 
+import cn.jualn.miniapp.module.points.service.acceptance.PointAcceptanceSettingsService;
+import cn.jualn.miniapp.module.points.service.acceptance.PointsAcceptancePolicy;
+import cn.jualn.miniapp.module.points.service.application.PointsDependencies;
+import cn.jualn.miniapp.module.points.service.application.PointApplicationQueries;
+import cn.jualn.miniapp.module.points.web.PointsNoStoreFilter;
+import cn.jualn.miniapp.module.points.web.PointsProblemAdvice;
+import cn.jualn.miniapp.module.points.web.acceptance.PointAcceptanceSettingsController;
+import cn.jualn.miniapp.module.points.web.application.PointsController;
+import cn.jualn.miniapp.module.points.web.hours.ServiceHoursController;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.*;
 import cn.jualn.miniapp.web.ContextInterceptor;
 import cn.jualn.miniapp.config.WebMvcConfig;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
-import cn.jualn.miniapp.module.points.controller.*;
-import cn.jualn.miniapp.module.points.service.*;
 import cn.jualn.miniapp.module.points.service.hours.ServiceHoursService;
+import cn.jualn.miniapp.module.points.service.hours.ServiceSchedule;
+import cn.jualn.miniapp.module.points.service.hours.ServiceRecordQueries;
 import cn.jualn.miniapp.module.user.service.UserAccountService;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
 import org.junit.jupiter.api.Test;
@@ -27,7 +37,7 @@ class PointsEntryRoutingTest {
             context.setServletContext(new MockServletContext());context.register(Config.class);context.refresh();
             var tokens=context.getBean(AdminTokenService.class);
             when(tokens.requireAuthenticatedSession()).thenReturn(9L);
-            when(context.getBean(ServiceHoursService.class).records(eq(9L),eq(true),isNull(),isNull(),isNull(),
+            when(context.getBean(ServiceRecordQueries.class).records(eq(9L),eq(true),isNull(),isNull(),isNull(),
                     isNull(),isNull(),isNull(),isNull(),eq(50),isNull()))
                     .thenThrow(ContractProblemException.forbidden("无权限访问"));
             var mvc=MockMvcBuilders.webAppContextSetup(context).addFilters(new PointsNoStoreFilter()).build();
@@ -72,7 +82,9 @@ class PointsEntryRoutingTest {
         @Bean UserAccountService users() { return mock(UserAccountService.class); }
         @Bean cn.jualn.miniapp.module.points.mapper.PointsR3Mapper queries() {return mock(cn.jualn.miniapp.module.points.mapper.PointsR3Mapper.class);}
         @Bean PointsAcceptancePolicy acceptance() {return mock(PointsAcceptancePolicy.class);}
-        @Bean PointsService points() { return mock(PointsService.class); }
+        @Bean PointApplicationQueries points() { return mock(PointApplicationQueries.class); }
+        @Bean ServiceSchedule serviceSchedule() { return mock(ServiceSchedule.class); }
+        @Bean ServiceRecordQueries serviceRecordQueries() { return mock(ServiceRecordQueries.class); }
         @Bean ServiceHoursService serviceHours() { return mock(ServiceHoursService.class); }
         @Bean PointsDependencies dependencies() { return mock(PointsDependencies.class); }
         @Bean PointAcceptanceSettingsService settings() { return mock(PointAcceptanceSettingsService.class); }

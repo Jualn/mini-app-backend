@@ -1,4 +1,13 @@
 package cn.jualn.miniapp.module.points;
+
+import cn.jualn.miniapp.module.points.model.application.ApplicationStatus;
+import cn.jualn.miniapp.module.points.model.application.PointApplicationDetail;
+import cn.jualn.miniapp.module.points.model.ledger.LedgerCorrection;
+import cn.jualn.miniapp.module.points.model.ledger.LedgerEntry;
+import cn.jualn.miniapp.module.points.model.ledger.LedgerEntryKind;
+
+import cn.jualn.miniapp.module.points.service.notification.PointsResultNotificationHandler;
+import cn.jualn.miniapp.module.points.service.notification.PointsResultNotifications;
 import cn.jualn.miniapp.module.notify.service.inbox.PersonalNotificationInbox;
 import cn.jualn.miniapp.module.notify.service.preference.NotificationPreferences;
 import cn.jualn.miniapp.module.notify.service.capability.NotificationCapabilityQueries;
@@ -30,8 +39,6 @@ import cn.jualn.miniapp.module.notify.converter.NotifyConverter;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
 import cn.jualn.miniapp.module.notify.service.*;
 import cn.jualn.miniapp.module.notify.service.impl.*;
-import cn.jualn.miniapp.module.points.bo.PointsBO.*;
-import cn.jualn.miniapp.module.points.service.*;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
 import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
@@ -95,27 +102,27 @@ class PointsNotificationDatabaseTest {
     }
     @AfterEach void userContext() { UserContext.clear(); }
     @AfterAll void close() { if(context!=null) context.close(); }
-    Application app(long id,Status status) {
-        return new Application(id,user,"private title","private description",List.of("private-file"),status,LocalDateTime.now(),902L,LocalDateTime.now(),"private review note",status==Status.APPROVED?10:null,status==Status.APPROVED?501L:null,"synthetic-org","synthetic-cycle",null,null,null,"synthetic-person","submitted-binding");
+    PointApplicationDetail app(long id,ApplicationStatus status) {
+        return new PointApplicationDetail(id,user,"private title","private description",List.of("private-file"),status,LocalDateTime.now(),902L,LocalDateTime.now(),"private review note",status==ApplicationStatus.APPROVED?10:null,status==ApplicationStatus.APPROVED?501L:null,"synthetic-org","synthetic-cycle",null,null,null,"synthetic-person","submitted-binding");
     }
-    void accept(Application app,Ledger reversal) { tx.executeWithoutResult(s->results.accept(app,reversal)); }
+    void accept(PointApplicationDetail app,LedgerEntry reversal) { tx.executeWithoutResult(s->results.accept(app,reversal)); }
     cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes persons() {return org.springframework.test.util.AopTestUtils.getUltimateTargetObject(context.getBean(cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.class));}
     long count(String table) { return db.queryForObject("SELECT COUNT(*) FROM "+table,Long.class); }
 
     @Test void accountingAcceptanceIsDurableDeduplicatedAndRollsBackTogether() {
-        var approved=app(101,Status.APPROVED);
+        var approved=app(101,ApplicationStatus.APPROVED);
         assertThrows(IllegalStateException.class,()->tx.executeWithoutResult(s->{results.accept(approved,null);throw new IllegalStateException("accounting rollback");}));
         assertEquals(0,count("async_job"));
         accept(approved,null);accept(approved,null);
         assertEquals(1,count("async_job"));assertEquals(0,count("notification"));
-        assertThrows(IllegalArgumentException.class,()->accept(app(102,Status.PENDING),null));
+        assertThrows(IllegalArgumentException.class,()->accept(app(102,ApplicationStatus.PENDING),null));
         assertThrows(IllegalStateException.class,()->context.getBean(PointsResultNotificationHandler.class).handle(new PointsResultNotifications.Result(101,user,"POINT_APPLICATION_APPROVED","application:101:APPROVED")));
     }
 
     @Test void threeResultsHaveSystemProjectionSameReadStateAndNoPrivateDataOrExternalDelivery() {
-        accept(app(101,Status.APPROVED),null);
-        accept(app(102,Status.REJECTED),null);
-        accept(app(101,Status.APPROVED),new Ledger(601,user,101,Kind.REVERSAL,-10,902,"private reversal reason",501L,LocalDateTime.now()));
+        accept(app(101,ApplicationStatus.APPROVED),null);
+        accept(app(102,ApplicationStatus.REJECTED),null);
+        accept(app(101,ApplicationStatus.APPROVED),new LedgerEntry(601,user,101,LedgerEntryKind.REVERSAL,-10,902,"private reversal reason",501L,LocalDateTime.now()));
         worker.poll();worker.poll();
         assertEquals(3,count("notification"));assertEquals(3,db.queryForObject("SELECT COUNT(*) FROM async_job WHERE status='SUCCEEDED'",Long.class));
         assertEquals(0,count("notification_delivery"));
@@ -146,7 +153,7 @@ class PointsNotificationDatabaseTest {
         db.execute("CREATE TRIGGER points_notice_accept_fail BEFORE INSERT ON async_job FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='isolated acceptance failure'");
         var failure=assertThrows(ContractProblemException.class,()->tx.executeWithoutResult(s->{
             db.update("UPDATE user_profile SET nickname='must roll back' WHERE id=?",user);
-            results.accept(app(106,Status.APPROVED),null);
+            results.accept(app(106,ApplicationStatus.APPROVED),null);
         }));
         assertEquals("NOTIFICATION_ACCEPTANCE",failure.getMessage());
         assertNotEquals("must roll back",db.queryForObject("SELECT nickname FROM user_profile WHERE id=?",String.class,user));assertEquals(0,count("async_job"));
@@ -154,7 +161,7 @@ class PointsNotificationDatabaseTest {
     }
 
     @Test void failedDeliveryRetriesOnlyNotificationAndLostAcknowledgementDoesNotDuplicate() {
-        accept(app(103,Status.APPROVED),null);
+        accept(app(103,ApplicationStatus.APPROVED),null);
         db.execute("CREATE TRIGGER points_notice_fail BEFORE INSERT ON notification FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='isolated delivery failure'");
         worker.poll();
         assertEquals(0,count("notification"));assertEquals("PENDING",db.queryForObject("SELECT status FROM async_job",String.class));
@@ -167,24 +174,24 @@ class PointsNotificationDatabaseTest {
     }
 
     @Test void receiverAccountIsRecheckedAfterAcceptanceWithoutRecheckingPoliticalStage() {
-        accept(app(104,Status.REJECTED),null);
+        accept(app(104,ApplicationStatus.REJECTED),null);
         db.update("UPDATE user_profile SET status=3 WHERE id=?",user);
         worker.poll();assertEquals(0,count("notification"));
         assertEquals("SUCCEEDED",db.queryForObject("SELECT status FROM async_job",String.class));
         db.update("UPDATE user_profile SET status=1 WHERE id=?",user);
-        accept(app(105,Status.REJECTED),null);worker.poll();
+        accept(app(105,ApplicationStatus.REJECTED),null);worker.poll();
         assertEquals(1,count("notification"));
         assertEquals(0,count("person_fact_current"));
     }
 
     @Test void mutedRecipientReceivesReviewResultUnderOrdinaryUserLoginSemantics() {
-        accept(app(107,Status.APPROVED),null);
+        accept(app(107,ApplicationStatus.APPROVED),null);
         db.update("UPDATE user_profile SET status=2 WHERE id=?",user);
         worker.poll();
         assertEquals(1,count("notification"));
         assertEquals("SUCCEEDED",db.queryForObject("SELECT status FROM async_job",String.class));
         assertEquals(1,center.summary(null).unreadCount());
-        accept(app(108,Status.REJECTED),null);
+        accept(app(108,ApplicationStatus.REJECTED),null);
         db.update("UPDATE user_profile SET status=99 WHERE id=?",user);
         worker.poll();
         assertEquals(1,count("notification"));
@@ -192,19 +199,19 @@ class PointsNotificationDatabaseTest {
     }
 
     @Test void correctedResultOnlyOneInboxAndRebindingSkipsOldRecipientWithDurableEvidence() {
-        var app=app(301,Status.APPROVED);
-        var reversal=new Ledger(701,user,301,Kind.REVERSAL,-10,902,"reason",501L,LocalDateTime.now());
-        var replacement=new Ledger(702,user,301,Kind.CORRECTION_GRANT,1,902,"reason",501L,LocalDateTime.now());
-        var correction=new Correction("correction-301",301,"synthetic-person",501,902,"reason","basis",LocalDateTime.now(),reversal,replacement);
+        var app=app(301,ApplicationStatus.APPROVED);
+        var reversal=new LedgerEntry(701,user,301,LedgerEntryKind.REVERSAL,-10,902,"reason",501L,LocalDateTime.now());
+        var replacement=new LedgerEntry(702,user,301,LedgerEntryKind.CORRECTION_GRANT,1,902,"reason",501L,LocalDateTime.now());
+        var correction=new LedgerCorrection("correction-301",301,"synthetic-person",501,902,"reason","basis",LocalDateTime.now(),reversal,replacement);
         tx.executeWithoutResult(s->{results.acceptCorrection(app,correction);results.acceptCorrection(app,correction);});
         worker.poll();assertEquals(1,count("notification"));assertEquals(1,count("async_job"));
         assertEquals("POINT_GRANT_CORRECTED",center.list(new NotificationCenterBO.Query(null,20,null,"SYSTEM",null)).items().get(0).type());
-        accept(app(302,Status.APPROVED),null);
+        accept(app(302,ApplicationStatus.APPROVED),null);
         when(persons().deliveryBinding(any())).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("ACTIVE",999L,"new-binding"));
         worker.poll();assertEquals(1,count("notification"));
         assertEquals("BINDING_CHANGED",db.queryForObject("SELECT outcome FROM point_notification_resolution WHERE occurrence='application:302:APPROVED'",String.class));
         when(persons().deliveryBinding(any())).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("ACTIVE",null,null));
-        accept(app(303,Status.APPROVED),null);worker.poll();assertEquals(1,count("notification"));
+        accept(app(303,ApplicationStatus.APPROVED),null);worker.poll();assertEquals(1,count("notification"));
         assertEquals("NO_BINDING",db.queryForObject("SELECT outcome FROM point_notification_resolution WHERE occurrence='application:303:APPROVED'",String.class));
     }
 
@@ -213,7 +220,7 @@ class PointsNotificationDatabaseTest {
         var claims=context.getBean(JobClaimService.class);
         long id=201;
         for(String zone:List.of("+00:00","+08:00")) {
-            accept(app(id++,Status.APPROVED),null);
+            accept(app(id++,ApplicationStatus.APPROVED),null);
             var job=claims.claimDue("lease-test-"+zone,1).get(0);
             tx.executeWithoutResult(s->{
                 db.execute("SET time_zone='"+zone+"'");
@@ -271,7 +278,7 @@ class PointsNotificationDatabaseTest {
                     meters,
                     mock(cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper.class),
                     mock(cn.jualn.miniapp.module.user.service.UserService.class),
-                    java.util.List.of(new cn.jualn.miniapp.module.activity.service.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class))),
+                    java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class))),
                     redis,
                     Mappers.getMapper(NotifyConverter.class),
                     jobs,
@@ -285,7 +292,7 @@ class PointsNotificationDatabaseTest {
                 json,
                 mock(cn.jualn.miniapp.module.notify.mapper.NotificationPreferenceMapper.class),
                 new cn.jualn.miniapp.module.user.service.UserNotificationIdentityService(mock(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class)),
-                java.util.List.of(new cn.jualn.miniapp.module.activity.service.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class)))),
+                java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class)))),
                     List.of(),
                     mock(cn.jualn.miniapp.module.notify.reminder.ReminderReconcileService.class));
         }

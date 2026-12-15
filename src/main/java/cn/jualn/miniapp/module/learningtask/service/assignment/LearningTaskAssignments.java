@@ -11,10 +11,11 @@ import cn.jualn.miniapp.module.learningtask.model.AssignmentDetail;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentProgress;
 import cn.jualn.miniapp.module.learningtask.model.SubmissionWindow;
 import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
-import cn.jualn.miniapp.module.learningtask.model.TaskSnapshot;
+import cn.jualn.miniapp.module.learningtask.model.TaskWriteResult;
 import cn.jualn.miniapp.module.learningtask.service.access.AssignmentOwnership;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
+import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
+import cn.jualn.miniapp.module.learningtask.service.notification.TaskNoticeAcceptance;
 import cn.jualn.miniapp.module.learningtask.service.notification.TaskNotices;
 import cn.jualn.miniapp.module.learningtask.service.receipt.LearningTaskReceipts;
 import cn.jualn.miniapp.module.learningtask.service.receipt.LearningTaskStorageJson;
@@ -40,7 +41,9 @@ import static cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.co
 public class LearningTaskAssignments {
     private final LearningSubmissionMapper submissions;
     private final LearningTaskLedgerMapper ledger;
-    private final LearningTaskProviders providers;
+    private final TaskAuthority authority;
+    private final TaskNoticeAcceptance acceptance;
+    private final TaskRecipients recipients;
     private final LearningTaskSubmissions materials;
     private final LearningTaskReceipts receipts;
     private final LockedTaskState state;
@@ -54,7 +57,7 @@ public class LearningTaskAssignments {
     public LearningTaskAssignments(
             LearningSubmissionMapper submissions,
             LearningTaskLedgerMapper ledger,
-            LearningTaskProviders providers,
+            TaskAuthority authority, TaskNoticeAcceptance acceptance, TaskRecipients recipients,
             LearningTaskSubmissions materials,
             LearningTaskReceipts receipts,
             LockedTaskState state,
@@ -66,7 +69,9 @@ public class LearningTaskAssignments {
             @Qualifier("applicationClock") Clock clock) {
         this.submissions = submissions;
         this.ledger = ledger;
-        this.providers = providers;
+        this.authority = authority;
+        this.acceptance = acceptance;
+        this.recipients = recipients;
         this.materials = materials;
         this.receipts = receipts;
         this.state = state;
@@ -78,10 +83,10 @@ public class LearningTaskAssignments {
         this.clock = clock;
     }
 
-    public TaskSnapshot window(long taskId, long assignmentId, SubmissionWindow command, String tag, String key) {
+    public TaskWriteResult window(long taskId, long assignmentId, SubmissionWindow command, String tag, String key) {
         boolean first = "FIRST_SUBMISSION".equals(command.kind());
         TaskAction action = first ? TaskAction.FIRST_WINDOW : TaskAction.LATE_WINDOW;
-        long actor = providers.authorize(action, taskId, null);
+        long actor = this.authority.authorize(action, taskId, null);
         var task = state.task(taskId);
         var assignment = state.assignment(taskId, assignmentId);
         return receipts.once(actor, false, "changeLearningTaskAssignmentWindow", assignmentId, key, command, () -> {
@@ -112,16 +117,16 @@ public class LearningTaskAssignments {
             }
             state.saveAssignment(assignment);
             ledger.audit(taskId, assignmentId, actor, "changeLearningTaskAssignmentWindow", reason, previous, endsAt.toString(), false, now);
-            providers.reconcile(taskId, now);
+            this.acceptance.reconcile(taskId, now);
             return snapshots.result(task, assignment, null, null, now);
         });
     }
 
-    public TaskSnapshot revoke(long taskId, long assignmentId, RevokeAssignmentCommand c, String tag, String key) {
-        providers.authorize(TaskAction.REVOKE, taskId, null);
+    public TaskWriteResult revoke(long taskId, long assignmentId, RevokeAssignmentCommand c, String tag, String key) {
+        this.authority.authorize(TaskAction.REVOKE, taskId, null);
         LearningTask t = state.task(taskId);
         LearningAssignment a = state.assignment(taskId, assignmentId);
-        long actor = providers.authorize(TaskAction.REVOKE, taskId, a.getUserId());
+        long actor = this.authority.authorize(TaskAction.REVOKE, taskId, a.getUserId());
         return receipts.once(actor, false, "revokeLearningTaskAssignment", assignmentId, key, c, () -> {
             versions.checkAssignment(tag, t, a);
             TaskRules.published(t);
@@ -139,14 +144,14 @@ public class LearningTaskAssignments {
             a.setRevocationReason(c.reason());
             state.saveAssignment(a);
             ledger.audit(taskId, assignmentId, actor, "revokeLearningTaskAssignment", c.reason(), "ACTIVE", "REVOKED", false, now);
-            providers.accept(List.of(noticeFactory.notice(t, a, "ASSIGNMENT_REVOKED", assignmentId + ":REVOKED", null)));
-            providers.reconcile(taskId, now);
+            this.acceptance.accept(List.of(noticeFactory.notice(t, a, "ASSIGNMENT_REVOKED", assignmentId + ":REVOKED", null)));
+            this.acceptance.reconcile(taskId, now);
             return snapshots.result(t, a, null, null, now);
         });
     }
 
-    public TaskSnapshot confirm(long taskId, long assignmentId, String tag, String key) {
-        providers.authorize(TaskAction.CONFIRM, taskId, null);
+    public TaskWriteResult confirm(long taskId, long assignmentId, String tag, String key) {
+        this.authority.authorize(TaskAction.CONFIRM, taskId, null);
         LearningTask t = state.task(taskId);
         LearningAssignment a = state.assignment(taskId, assignmentId);
         long user = ownership.owner(TaskAction.CONFIRM, taskId, a);
@@ -160,11 +165,11 @@ public class LearningTaskAssignments {
             TaskRules.open(t, a, now);
             a.setConfirmedAt(now);
             a.setConfirmedByUserId(user);
-            a.setConfirmedBindingId(providers.own(user, TaskRules.subject(a)));
+            a.setConfirmedBindingId(this.recipients.own(user, TaskRules.subject(a)));
             a.setCompletedAt(now);
             a.setProgress(AssignmentProgress.COMPLETED.name());
             state.saveAssignment(a);
-            providers.reconcile(taskId, now);
+            this.acceptance.reconcile(taskId, now);
             return snapshots.result(t, a, null, null, now);
         });
     }

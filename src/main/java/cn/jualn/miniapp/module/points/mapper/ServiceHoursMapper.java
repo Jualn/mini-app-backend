@@ -18,8 +18,9 @@ public interface ServiceHoursMapper {
     record Template(String id, String organization, String plan, long version, String definition) {}
     @Select("SELECT id FROM points_plan_revision WHERE plan_id=#{plan} AND effective_from<=#{through} ORDER BY effective_from DESC")
     List<String> reportRevisions(@Param("plan") String plan, @Param("through") java.time.LocalDate through);
+    record ReportCohort(String cohortId, String organizationId, String stageId, int number, LocalDate startsOn) {}
     @Select("SELECT id AS cohort_id,organization_id,stage_id,cohort_number AS number,starts_on FROM party_cohort WHERE id=#{id}")
-    cn.jualn.miniapp.module.person.mapper.PersonMapper.Cohort reportCohort(String id);
+    ReportCohort reportCohort(String id);
     @Select("""
         SELECT EXISTS(SELECT 1 FROM person_membership WHERE person_id=#{person} AND organization_id=#{org}
             AND valid_from < #{firstEnd} AND (valid_until IS NULL OR valid_until > #{lastStart}))
@@ -56,6 +57,24 @@ public interface ServiceHoursMapper {
            WHERE p.session_id=b.session_id AND p.state IN ('ASSIGNED','EFFECTIVE')))
         """)
     boolean full(String session);
+
+    @Select("""
+        SELECT p.session_id FROM service_participant p JOIN activity_session_binding b ON b.session_id=p.session_id
+        WHERE p.registration_id=#{registration} AND p.state IN ('ASSIGNED','EFFECTIVE') ORDER BY p.session_id LIMIT 1
+        """)
+    String assignedActivityRegistration(long registration);
+    @Update("""
+        UPDATE service_participant p JOIN activity_session_binding b ON b.session_id=p.session_id
+        SET p.state='REMOVED',p.version=p.version+1
+        WHERE p.registration_id=#{registration} AND p.state='ASSIGNED' AND p.check_in_at IS NULL AND p.check_out_at IS NULL
+        """)
+    void releaseActivityAssignment(long registration);
+    @Update("""
+        UPDATE service_participant SET state='ASSIGNED',version=version+1,registration_id=#{registration}
+        WHERE session_id=#{session} AND person_id=#{person} AND state='REMOVED'
+          AND check_in_at IS NULL AND check_out_at IS NULL
+        """)
+    int restoreActivityAssignment(@Param("session") String session,@Param("person") String person,@Param("registration") long registration);
 
     @Select("SELECT EXISTS(SELECT 1 FROM service_participant WHERE session_id=#{session} AND state='ASSIGNED')")
     boolean pendingRecognition(String session);

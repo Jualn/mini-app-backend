@@ -10,18 +10,17 @@ import cn.jualn.miniapp.module.learningtask.model.AssignmentSubject;
 import cn.jualn.miniapp.module.learningtask.model.PreviewMember;
 import cn.jualn.miniapp.module.learningtask.model.TaskDetail;
 import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
-import cn.jualn.miniapp.module.learningtask.model.TaskSnapshot;
 import cn.jualn.miniapp.module.learningtask.model.TaskStatus;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentQueries;
+import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentReads.AssignmentView;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentReads;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskAssignments;
 import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientDisplays;
 import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientOptions.Display;
 import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientOptions.Organization;
 import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskQueries;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
 import cn.jualn.miniapp.module.learningtask.service.publication.LearningTaskLifecycle;
 import cn.jualn.miniapp.module.learningtask.service.publication.LearningTaskPublication;
 import cn.jualn.miniapp.module.learningtask.service.publication.PreviewMemberPage;
@@ -58,7 +57,7 @@ class LearningTaskRecipientDisplayTest {
     @Test
     void assignmentPageContainsMappedRecipientDisplay() throws Exception {
         var tasks = mock(LearningAssignmentReads.class);
-        var providers = mock(LearningTaskProviders.class);
+        var providers = mock(TestTaskPorts.class);
         var mapper = mock(LearningTaskSliceMapper.class);
         var displays = mock(LearningTaskRecipientDisplays.class);
         var subject = AssignmentSubject.person("person-1");
@@ -66,7 +65,7 @@ class LearningTaskRecipientDisplayTest {
         var display = new Display("张三", List.of(new Organization("org-1", "第一党支部")), null);
         when(providers.authorize(TaskAction.READ, 1L, null)).thenReturn(9L);
         when(mapper.page(1L, null, null, null, 0L, 20)).thenReturn(List.of(7L));
-        when(tasks.adminAssignment(1L, 7L)).thenReturn(new TaskSnapshot(null, assignment, null, null, 0, 0));
+        when(tasks.adminAssignment(1L, 7L)).thenReturn(new AssignmentView(null, assignment));
         when(displays.assignments(9L, 1L, List.of(subject))).thenReturn(Map.of(subject.key(), display));
         var drafts = new LearningTaskDraftConverter();
         var queries = new LearningAssignmentQueries(tasks, providers, mapper, mock(LearningTaskLedgerMapper.class),
@@ -86,17 +85,17 @@ class LearningTaskRecipientDisplayTest {
     @Test
     void assignmentDetailContainsMappedRecipientDisplay() throws Exception {
         var tasks = mock(LearningAssignmentReads.class);
-        var providers = mock(LearningTaskProviders.class);
+        var providers = mock(TestTaskPorts.class);
         var displays = mock(LearningTaskRecipientDisplays.class);
         var subject = AssignmentSubject.person("person-1");
         var assignment = assignment(subject);
-        when(tasks.adminAssignment(1L, 7L)).thenReturn(new TaskSnapshot(task(), assignment, null, null, 0, 0));
+        when(tasks.adminAssignment(1L, 7L)).thenReturn(new AssignmentView(task(), assignment));
         when(providers.authorize(any(), any(), any())).thenReturn(9L);
         when(displays.assignments(9L, 1L, List.of(subject)))
                 .thenReturn(Map.of(subject.key(), new Display("张三", List.of(new Organization("org-1", "第一党支部")), null)));
         var drafts = new LearningTaskDraftConverter();
         var mvc = MockMvcBuilders.standaloneSetup(new LearningAssignmentController(tasks, mock(LearningTaskAssignments.class), mock(LearningAssignmentQueries.class),
-                providers, drafts, new LearningAssignmentConverter(drafts), displays)).build();
+                providers, new LearningAssignmentConverter(drafts), displays)).build();
 
         var response = mvc.perform(get("/v1/admin/learning-tasks/1/assignments/7").accept("application/json"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
@@ -108,7 +107,7 @@ class LearningTaskRecipientDisplayTest {
     @Test
     void previewMembersContainMappedRecipientDisplay() throws Exception {
         var tasks = mock(LearningTaskPublication.class);
-        var providers = mock(LearningTaskProviders.class);
+        var providers = mock(TestTaskPorts.class);
         var displays = mock(LearningTaskRecipientDisplays.class);
         var subject = AssignmentSubject.account(42L);
         var member = new PreviewMember(subject, "AVAILABLE", 42L, null, false);

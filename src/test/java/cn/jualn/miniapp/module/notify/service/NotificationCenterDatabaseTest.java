@@ -240,7 +240,7 @@ class NotificationCenterDatabaseTest {
 
     @Test void reminderPlanRebuildAndOffsetChangeKeepOneNotificationButNewAnchorCreatesAnother() {
         var plans = context.getBean(cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper.class);
-        var enrollment = context.getBean(cn.jualn.miniapp.module.activity.service.ActivityEnrollmentService.class);
+        var enrollment = context.getBean(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class);
         var plan = cn.jualn.miniapp.module.notify.entity.NotifyPlan.builder().id(51L).sourceType(1).sourceId(42L)
                 .notifyType(8).timelineId(17L).generation(1L).recipientScope("SUBSCRIBERS").scope(0).status(3).recipientUpperUserId(user)
                 .title("synthetic reminder").content("synthetic content")
@@ -305,7 +305,7 @@ class NotificationCenterDatabaseTest {
         @Bean SqlSessionFactory sqlSessionFactory(DataSource ds) throws Exception {
             var factory = new MybatisSqlSessionFactoryBean(); factory.setDataSource(ds);
             var global = new com.baomidou.mybatisplus.core.config.GlobalConfig();
-            global.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler());
+            global.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC()));
             factory.setGlobalConfig(global);
             factory.setMapperLocations(new ClassPathResource("mapper/NotificationMapper.xml"));
             return factory.getObject();
@@ -318,10 +318,10 @@ class NotificationCenterDatabaseTest {
         @Bean ObjectMapper objectMapper() { return new JacksonConfig().objectMapper(new Jackson2ObjectMapperBuilder()); }
         @Bean RedisService redisService() { return mock(RedisService.class); }
         @Bean cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper plans() { return mock(cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper.class); }
-        @Bean cn.jualn.miniapp.module.activity.service.ActivityEnrollmentService enrollment() { return mock(cn.jualn.miniapp.module.activity.service.ActivityEnrollmentService.class); }
+        @Bean cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService enrollment() { return mock(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class); }
         @Bean NotifyService notifications(NotificationMapper mapper, RedisService redis, TransactionTemplate tx, NotificationInboxService inbox,
                 cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper plans,
-                cn.jualn.miniapp.module.activity.service.ActivityEnrollmentService enrollment, ObjectMapper json) {
+                cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService enrollment, ObjectMapper json) {
             var validator = mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class);
             org.mockito.Mockito.when(validator.exists(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyLong())).thenReturn(true);
             var status = mock(cn.jualn.miniapp.module.notify.reminder.ReminderSubjectStatus.class);
@@ -337,7 +337,7 @@ class NotificationCenterDatabaseTest {
                     new io.micrometer.core.instrument.simple.SimpleMeterRegistry(),
                     plans,
                     mock(cn.jualn.miniapp.module.user.service.UserService.class),
-                    java.util.List.of(new cn.jualn.miniapp.module.activity.service.ActivityNotificationSource(enrollment,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class))),
+                    java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(enrollment,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class))),
                     redis,
                     Mappers.getMapper(NotifyConverter.class),
                     mock(cn.jualn.miniapp.infrastructure.async.job.JobService.class),
@@ -351,7 +351,7 @@ class NotificationCenterDatabaseTest {
                 json,
                 mock(cn.jualn.miniapp.module.notify.mapper.NotificationPreferenceMapper.class),
                 new cn.jualn.miniapp.module.user.service.UserNotificationIdentityService(mock(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class)),
-                java.util.List.of(new cn.jualn.miniapp.module.activity.service.ActivityNotificationSource(enrollment,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class)))),
+                java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(enrollment,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class)))),
                     List.of(status),
                     mock(cn.jualn.miniapp.module.notify.reminder.ReminderReconcileService.class));
         }

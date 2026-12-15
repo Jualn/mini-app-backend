@@ -1,11 +1,16 @@
 package cn.jualn.miniapp.module.points.service.hours;
 
+import static cn.jualn.miniapp.module.points.model.PointsPage.page;
+
+import cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization;
+import cn.jualn.miniapp.module.points.service.notification.ServiceProposalNotifications;
+
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
 import cn.jualn.miniapp.module.media.bo.PointMaterialBO;
 import cn.jualn.miniapp.module.media.service.PointMaterialService;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
-import cn.jualn.miniapp.module.points.service.PointsAcceptancePolicy;
+import cn.jualn.miniapp.module.points.service.acceptance.PointsAcceptancePolicy;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.Proposal;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.Recognition;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -21,8 +26,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursAuthorization.Duty.SERVICE_PROPOSAL_REVIEW;
-import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursProtocol.*;
+import static cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization.Duty.SERVICE_PROPOSAL_REVIEW;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.*;
 import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursService.*;
 
 @Service
@@ -118,7 +123,7 @@ public class ServiceHoursProposals {
         var decision = authorization.begin(actor);
         var row = proposal(proposal, true);
         authorization.requireWrite(decision, row.organization(), SERVICE_PROPOSAL_REVIEW);
-        if (actor == row.user()) throw cn.jualn.miniapp.module.points.PointsProblems.forbidden("self-review-forbidden");
+        if (actor == row.user()) throw cn.jualn.miniapp.module.points.model.PointsProblems.forbidden("self-review-forbidden");
         authorization.independentActor(actor, row.person());
         String outcome = choice(body, "decision", Set.of("APPROVE", "REJECT"));
         return core.command(actor, "ADMIN", "review-proposal", proposal, key, body, () -> {
@@ -276,10 +281,10 @@ public class ServiceHoursProposals {
         }
     }
 
-    void eligibleStage(String person, LocalDateTime now) {
+    public void eligibleStage(String person, LocalDateTime now) {
         people.requirePerson(person);
-        if (!stages.pointsPolicyReady()) throw cn.jualn.miniapp.module.points.PointsProblems.unavailable(
-                cn.jualn.miniapp.module.points.PointsProblems.Dependency.BUSINESS_ELIGIBILITY);
+        if (!stages.pointsPolicyReady()) throw cn.jualn.miniapp.module.points.model.PointsProblems.unavailable(
+                cn.jualn.miniapp.module.points.model.PointsProblems.Dependency.BUSINESS_ELIGIBILITY);
         String stage = people.developmentStage(person, now);
         if (stage == null || !stages.pointsEligibleStage(stage)) throw denied();
     }

@@ -12,19 +12,19 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import cn.jualn.miniapp.module.activity.enums.ActivityCategory;
+import cn.jualn.miniapp.module.activity.model.ActivityCategory;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.activity.bo.AdminActivitySaveBO;
+import cn.jualn.miniapp.module.activity.model.management.AdminActivitySaveBO;
 import cn.jualn.miniapp.module.eventcontent.bo.EventActionBO;
-import cn.jualn.miniapp.module.activity.converter.AdminActivityConverter;
-import cn.jualn.miniapp.module.activity.converter.ActivityConverter;
+import cn.jualn.miniapp.module.activity.web.management.AdminActivityConverter;
+import cn.jualn.miniapp.module.activity.service.query.ActivityReadModelMapper;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
-import cn.jualn.miniapp.module.activity.service.ActivityEnrollmentService;
-import cn.jualn.miniapp.module.activity.service.ActivityParticipationPolicy;
-import cn.jualn.miniapp.module.activity.service.ActivityRegistrationService;
+import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
 import cn.jualn.miniapp.module.eventcontent.service.EventContactCodec;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
 import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
@@ -75,7 +75,7 @@ class ActivityFormVersionServiceTest {
         content = mock(EventContentService.class);
         registrations = mock(ActivityRegistrationService.class);
 
-        service = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), content, activities, mock(ActivityConverter.class),
+        service = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), content, activities, mock(ActivityReadModelMapper.class),
                 mock(ActivityEnrollmentService.class), mock(TestMediaService.class), mock(TestMediaService.class), mock(UserService.class), timelines,
                 mock(RedisService.class), mock(InteractionLikeQueries.class), mock(NotifyService.class),
                 new EventContactCodec(JSON), new ActivityParticipationPolicy(), registrations);

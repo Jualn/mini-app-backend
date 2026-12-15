@@ -1,4 +1,8 @@
 package cn.jualn.miniapp.module.activity.service;
+
+import cn.jualn.miniapp.module.activity.service.query.ActivityStagePolicy;
+
+import cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import java.time.LocalDateTime;
 import java.util.List;

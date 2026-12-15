@@ -1,9 +1,11 @@
 package cn.jualn.miniapp.module.activity.converter;
 
-import cn.jualn.miniapp.module.activity.bo.ActivityRegistrationBO;
-import cn.jualn.miniapp.module.activity.bo.ActivityRegistrationContractPageBO;
-import cn.jualn.miniapp.module.activity.dto.admin.AdminActivityRegistrationQuery;
-import cn.jualn.miniapp.module.activity.service.ActivityFormPolicy;
+import cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationResourceConverter;
+
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationContractPageBO;
+import cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationQuery;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityFormPolicy;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;

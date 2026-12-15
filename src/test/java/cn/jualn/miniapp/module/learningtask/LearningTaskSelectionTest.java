@@ -2,9 +2,9 @@ package cn.jualn.miniapp.module.learningtask;
 
 import cn.jualn.miniapp.module.learningtask.model.TaskAudience;
 import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientOptions;
+import cn.jualn.miniapp.module.learningtask.web.audience.AudienceSelectionJson;
+import cn.jualn.miniapp.module.learningtask.web.audience.AudienceSelectionMapper;
 import cn.jualn.miniapp.module.learningtask.web.audience.LearningTaskOptionsController;
-import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftConverter;
-import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftJson;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -42,10 +42,10 @@ class LearningTaskSelectionTest {
     }
 
     @Test void organizationGroupsRoundTripAsExplicitPeopleWithoutDynamicFilters() throws Exception {
-        var request = LearningTaskDraftJson.audience(json.readTree("""
+        var request = AudienceSelectionJson.audience(json.readTree("""
                 {"persons":{"personIds":["p1","p2"],"organizationSelections":[{"organizationId":"org-a","personIds":["p1"]}]}}
                 """));
-        var value = new LearningTaskDraftConverter().audience(request);
+        var value = AudienceSelectionMapper.audience(request);
         assertEquals(List.of("p1", "p2"), value.personIds());
         assertEquals(List.of(), value.filters());
         assertEquals(List.of("p1"), value.organizationSelections().get(0).personIds());
@@ -60,10 +60,10 @@ class LearningTaskSelectionTest {
         var outside = json.readTree("""
                 {"persons":{"personIds":["p1"],"organizationSelections":[{"organizationId":"org-a","personIds":["outside"]}]}}
                 """);
-        assertThrows(RuntimeException.class, () -> LearningTaskDraftJson.audience(outside));
+        assertThrows(RuntimeException.class, () -> AudienceSelectionJson.audience(outside));
         var duplicate = json.readTree("""
                 {"persons":{"personIds":["p1"],"organizationSelections":[{"organizationId":"org-a","personIds":["p1"]},{"organizationId":"org-a","personIds":["p1"]}]}}
                 """);
-        assertThrows(RuntimeException.class, () -> LearningTaskDraftJson.audience(duplicate));
+        assertThrows(RuntimeException.class, () -> AudienceSelectionJson.audience(duplicate));
     }
 }

@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.search.service;
 
 import cn.jualn.miniapp.common.result.PageResult;
-import cn.jualn.miniapp.module.activity.bo.ActivitySearchBO;
+import cn.jualn.miniapp.module.activity.model.query.ActivitySearchBO;
 import cn.jualn.miniapp.module.post.bo.PostListBO;
 import cn.jualn.miniapp.module.post.bo.PostSearchBO;
 import cn.jualn.miniapp.module.search.bo.SearchPageBO;

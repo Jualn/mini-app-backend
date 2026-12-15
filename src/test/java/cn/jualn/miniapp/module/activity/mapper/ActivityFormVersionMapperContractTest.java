@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.activity.mapper;
 
+import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
+
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;

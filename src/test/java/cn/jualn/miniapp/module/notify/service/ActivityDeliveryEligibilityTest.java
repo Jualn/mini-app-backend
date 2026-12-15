@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.module.notify.service;
 
-import cn.jualn.miniapp.module.activity.service.ActivityDeliveryEligibility;
+import cn.jualn.miniapp.module.activity.service.notification.ActivityDeliveryEligibility;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.module.activity.service.ActivityReminderSubjectStatus;
+import cn.jualn.miniapp.module.activity.service.notification.ActivityReminderSubjectStatus;
 import cn.jualn.miniapp.module.notify.entity.*;
 import cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper;
 import org.junit.jupiter.api.Test;

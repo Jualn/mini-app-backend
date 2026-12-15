@@ -2,6 +2,12 @@
 
 以 Contracts `1f8b9fb` 的 [统一积分方案](../../contracts/docs/coordination/points-program.md)、[参与认定](../../contracts/docs/coordination/service-hours-points.md) 和 [授权目录](../../contracts/api/catalogs/duty-templates-v1.json) 为权威。
 
+## 实现归属
+
+- `web` 按业务入口放置 HTTP 请求、响应、转换与失败映射；服务按方案、明细归类、认定/学时、活动参与、竞赛、学习积分、报表、考核、异议和导入分责。历史积分申请的命令、查询和材料授权分别归 `PointsService`、`PointApplicationQueries` 和 `PointApplicationMaterials`。历史收据仍按原字段、操作键与 JSON 格式回放。
+- `ServiceSchedule` 防止事项、场次配置变更绕过权限，`ServiceHoursService` 承担安排、签到与认定写入，`ServiceRecordQueries` 承担读取及导出。相同认定历史投影用于写回执和读接口，活动 → 事项 → 场次锁顺序保持不变。
+- Activity 管理活动受众、源报名和活动与服务场次的关联；Points 经 `ActivityServiceParticipation` 在活动原事务内维护服务事项、场次与参与事实。Points 通过 Activity 的公开能力读取源报名，用 Person 的能力核对人员批次；报表的受控跨表读取使用 Points 自有投影，不直接引用 Activity 或 Person 的持久化类型。LearningTask 通过 `LearningCreditAccounting` 写入或读取计划内学分，保留原事务边界。
+
 ## 方案、明细与报表
 
 方案固定归属组织，规则版本按生效日追加。停用停止新选用，历史关联仍可读。服务认定和竞赛认定保存适用规则，学习任务以指定版本和任务业务期间记分。查询按 Person、方案和期间读取事实，各项目先按规则舍入到两位小数，再按展示项目求和。积分报表冻结选择口径、人员和计算结果，读取及导出重验当前授权。方案管理、报表、同源归类、竞赛审核与学习任务计分管理分别授权。

@@ -1,5 +1,14 @@
 package cn.jualn.miniapp.module.person;
 
+import cn.jualn.miniapp.module.activity.service.ActivityTestServices;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
+import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionBO;
+import cn.jualn.miniapp.module.activity.service.notification.ActivityReminderCatchUp;
+import cn.jualn.miniapp.module.activity.service.query.ActivityPublicHistory;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityFormPolicy;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
@@ -8,10 +17,8 @@ import cn.jualn.miniapp.module.authorization.model.RbacModels;
 import cn.jualn.miniapp.module.authorization.service.*;
 import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
 import cn.jualn.miniapp.module.authorization.support.RbacTime;
-import cn.jualn.miniapp.module.activity.service.*;
 import cn.jualn.miniapp.module.activity.mapper.*;
-import cn.jualn.miniapp.module.activity.bo.*;
-import cn.jualn.miniapp.module.activity.service.impl.ActivityRegistrationServiceImpl;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationServiceImpl;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
@@ -87,7 +94,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         var main=new TimelineFactBO();main.setNodeType("ACTIVITY_START");main.setStartPrecision(2);main.setStartTime(LocalDateTime.now(ZoneId.of("Asia/Shanghai")).plusDays(2));
         when(timeline.listTimelinesByTarget(any(),anyLong())).thenReturn(List.of(end,main));
         var current=new CurrentAuthorization(reader());org.springframework.test.util.ReflectionTestUtils.setField(current,"lease",new BusinessAuthorizationLease(context.getBean(TransactionalAuthorization.class),reader()));
-        var target=new ActivityRegistrationServiceImpl(current,activities,registrations,new ActivityParticipationPolicy(),timeline,mock(ActivityPublicHistory.class),mock(ActivityReminderCatchUp.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.ActivityRegistrationPolicyService.class));
+        var target=new ActivityRegistrationServiceImpl(ActivityTestServices.publicVisibility(), ActivityTestServices.publicParticipation(), current,activities,registrations,new ActivityParticipationPolicy(),timeline,mock(ActivityPublicHistory.class),mock(ActivityReminderCatchUp.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationPolicyService.class));
         var proxy=new org.springframework.aop.framework.ProxyFactory(target);proxy.addAdvice(new org.springframework.transaction.interceptor.TransactionInterceptor(context.getBean(DataSourceTransactionManager.class),new org.springframework.transaction.annotation.AnnotationTransactionAttributeSource()));
         var service=(ActivityRegistrationService)proxy.getProxy();
         db.update("INSERT INTO activity(user_id,title,summary,registration_mode,participant_mode,publish_status,lifecycle_status,form_schema,form_version,capacity,capacity_unit) VALUES(?,'final registration','test',2,1,1,0,?,'f1',1,1)",applicant,"{\"fields\":[{\"fieldKey\":\"student\",\"purpose\":\"NAME\",\"displayOrder\":0,\"label\":\"Name\",\"type\":\"text\",\"required\":true,\"maxLength\":120}],\"allowModification\":true}");

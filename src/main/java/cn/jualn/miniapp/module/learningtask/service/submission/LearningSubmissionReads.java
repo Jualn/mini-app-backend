@@ -6,11 +6,12 @@ import cn.jualn.miniapp.module.learningtask.entity.LearningSubmission;
 import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningSubmissionMapper;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
+import cn.jualn.miniapp.module.learningtask.model.AssignmentDetail;
 import cn.jualn.miniapp.module.learningtask.model.SubmissionDetail;
-import cn.jualn.miniapp.module.learningtask.model.TaskSnapshot;
+import cn.jualn.miniapp.module.learningtask.model.TaskDetail;
 import cn.jualn.miniapp.module.learningtask.service.access.AssignmentOwnership;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
+import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.state.LockedTaskState;
 import cn.jualn.miniapp.module.learningtask.service.state.TaskRules;
 import cn.jualn.miniapp.module.learningtask.service.state.TaskSnapshots;
@@ -30,7 +31,7 @@ import static cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.mi
 public class LearningSubmissionReads {
     private final LearningSubmissionMapper submissions;
     private final LearningTaskLedgerMapper ledger;
-    private final LearningTaskProviders providers;
+    private final TaskAuthority authority;
     private final LockedTaskState state;
     private final TaskSnapshots snapshots;
     private final AssignmentOwnership ownership;
@@ -39,14 +40,14 @@ public class LearningSubmissionReads {
     public LearningSubmissionReads(
             LearningSubmissionMapper submissions,
             LearningTaskLedgerMapper ledger,
-            LearningTaskProviders providers,
+            TaskAuthority authority,
             LockedTaskState state,
             TaskSnapshots snapshots,
             AssignmentOwnership ownership,
             @Qualifier("applicationClock") Clock clock) {
         this.submissions = submissions;
         this.ledger = ledger;
-        this.providers = providers;
+        this.authority = authority;
         this.state = state;
         this.snapshots = snapshots;
         this.ownership = ownership;
@@ -54,15 +55,15 @@ public class LearningSubmissionReads {
     }
 
     public List<SubmissionDetail> history(long taskId, long assignmentId) {
-        providers.authorize(TaskAction.MY_READ, taskId, null);
+        this.authority.authorize(TaskAction.MY_READ, taskId, null);
         state.task(taskId);
         LearningAssignment a = state.assignment(taskId, assignmentId);
         ownership.owner(TaskAction.MY_READ, taskId, a);
         return ledger.history(assignmentId).stream().map(snapshots::submissionDetail).toList();
     }
 
-    public TaskSnapshot ownSubmission(long taskId, long assignmentId, long submissionId) {
-        providers.authorize(TaskAction.MY_READ, taskId, null);
+    public SubmissionView ownSubmission(long taskId, long assignmentId, long submissionId) {
+        this.authority.authorize(TaskAction.MY_READ, taskId, null);
         LearningTask t = state.task(taskId);
         LearningAssignment a = state.assignment(taskId, assignmentId);
         ownership.owner(TaskAction.MY_READ, taskId, a);
@@ -70,22 +71,26 @@ public class LearningSubmissionReads {
         if (s == null || s.getTaskId() != taskId || s.getAssignmentId() != assignmentId) {
             throw missing();
         }
-        return snapshots.result(t, a, s, null, TaskRules.precision(PlatformTime.businessNow(clock)));
+        var fact = snapshots.result(t, a, s, null, TaskRules.precision(PlatformTime.businessNow(clock)));
+        return new SubmissionView(fact.task(), fact.assignment(), fact.submission());
     }
 
-    public TaskSnapshot adminSubmission(long submissionId) {
-        providers.authorize(TaskAction.REVIEW_READ, null, null);
+    public SubmissionView adminSubmission(long submissionId) {
+        this.authority.authorize(TaskAction.REVIEW_READ, null, null);
         LearningSubmission link = submissions.selectById(submissionId);
         if (link == null) {
             throw missing();
         }
         LearningTask t = state.task(link.getTaskId());
         LearningAssignment a = state.assignment(t.getId(), link.getAssignmentId());
-        providers.authorize(TaskAction.REVIEW_READ, t.getId(), a.getUserId());
+        this.authority.authorize(TaskAction.REVIEW_READ, t.getId(), a.getUserId());
         LearningSubmission s = submissions.lock(submissionId);
         if (s == null || !Objects.equals(s.getTaskId(), t.getId()) || !Objects.equals(s.getAssignmentId(), a.getId())) {
             throw missing();
         }
-        return snapshots.result(t, a, s, null, TaskRules.precision(PlatformTime.businessNow(clock)));
+        var fact = snapshots.result(t, a, s, null, TaskRules.precision(PlatformTime.businessNow(clock)));
+        return new SubmissionView(fact.task(), fact.assignment(), fact.submission());
     }
+
+    public record SubmissionView(TaskDetail task, AssignmentDetail assignment, SubmissionDetail submission) {}
 }

@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.module.activity.controller;
 
-import cn.jualn.miniapp.module.activity.controller.admin.AdminActivityController;
-import cn.jualn.miniapp.module.activity.controller.admin.CanonicalAdminActivityLifecycleController;
-import cn.jualn.miniapp.module.activity.controller.admin.AdminActivityRegistrationController;
+import cn.jualn.miniapp.module.activity.web.management.AdminActivityController;
+import cn.jualn.miniapp.module.activity.web.management.CanonicalAdminActivityLifecycleController;
+import cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationController;
 import java.util.Arrays;
 import java.util.Set;
 import java.util.stream.Collectors;

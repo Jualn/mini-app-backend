@@ -13,7 +13,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import cn.jualn.miniapp.module.authorization.web.RbacHttpAccess;
 import cn.jualn.miniapp.module.person.PersonHttpAccess;
 import cn.jualn.miniapp.module.person.controller.PersonNoStoreFilter;
-import cn.jualn.miniapp.module.points.PointsHttpAccess;
+import cn.jualn.miniapp.module.points.service.access.PointsHttpAccess;
 import cn.jualn.miniapp.module.user.service.UserAccountService;
 import cn.jualn.miniapp.web.ContextInterceptor;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;

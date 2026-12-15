@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.learningtask.web.publication;
 
-import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftJson;
+import cn.jualn.miniapp.module.learningtask.web.TaskRequestJson;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonDeserializer;
@@ -17,7 +17,7 @@ public record ApplyPreviewRequest(String previewId, String reason,
     public static class Deserializer extends JsonDeserializer<ApplyPreviewRequest> {
         public ApplyPreviewRequest deserialize(JsonParser parser, DeserializationContext context) throws IOException {
             JsonNode root = parser.getCodec().readTree(parser);
-            LearningTaskDraftJson.closed(root, Set.of("previewId", "reason", "newAssignmentDeadline", "restoreUnstartedRevoked"));
+            TaskRequestJson.closed(root, Set.of("previewId", "reason", "newAssignmentDeadline", "restoreUnstartedRevoked"));
             if (!root.path("previewId").isTextual() || root.path("previewId").textValue().isBlank()
                     || root.path("previewId").textValue().length() > 128) {
                 throw invalid("previewId");
@@ -32,7 +32,7 @@ public record ApplyPreviewRequest(String previewId, String reason,
                     throw invalid("reason");
                 }
             }
-            return new ApplyPreviewRequest(root.get("previewId").textValue(), reason, LearningTaskDraftJson.assignmentDeadline(root), LearningTaskDraftJson.restore(root));
+            return new ApplyPreviewRequest(root.get("previewId").textValue(), reason, PublicationRequestJson.assignmentDeadline(root), PublicationRequestJson.restore(root));
         }
     }
 }

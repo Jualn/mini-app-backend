@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.activity.service;
 
+import cn.jualn.miniapp.module.activity.service.notification.ActivityReminderSubjectStatus;
+
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.activity.entity.Activity;
@@ -18,7 +20,7 @@ class ActivityReminderSubjectStatusTest {
     final ActivityMapper activities = mock(ActivityMapper.class);
     final ActivityEnrollmentMapper recipients = mock(ActivityEnrollmentMapper.class);
     final TimelineService timelines = mock(TimelineService.class);
-    final ActivityReminderSubjectStatus status = new ActivityReminderSubjectStatus(activities, timelines, recipients);
+    final ActivityReminderSubjectStatus status = new ActivityReminderSubjectStatus(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicVisibility(), activities, timelines, recipients);
     final LocalDateTime now = LocalDateTime.of(2026, 10, 1, 8, 0);
     final Activity activity = Activity.builder().id(7L).publishStatus(1).lifecycleStatus(0).contractVersion(99L).registrationMode(1).build();
     final TimelineFactBO node = TimelineFactBO.builder().id(9L).nodeType("ACTIVITY_START")

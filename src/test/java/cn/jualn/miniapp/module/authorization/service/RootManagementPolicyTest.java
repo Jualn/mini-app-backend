@@ -11,7 +11,7 @@ import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskRespo
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.points.mapper.*;
-import cn.jualn.miniapp.module.points.service.PointsAcceptancePolicy;
+import cn.jualn.miniapp.module.points.service.acceptance.PointsAcceptancePolicy;
 import cn.jualn.miniapp.module.user.service.*;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -66,18 +66,18 @@ class RootManagementPolicyTest {
         var acceptance=mock(PointsAcceptancePolicy.class);
         var provider=mock(org.springframework.beans.factory.ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(acceptance);when(provider.getObject()).thenReturn(acceptance);
-        var deps=new cn.jualn.miniapp.module.points.service.CurrentPointsDependencies(mock(CurrentAuthorization.class),new RbacCatalog(),mock(UserAccountService.class),mock(cn.jualn.miniapp.module.admin.auth.service.AdminTokenService.class),facts,mock(cn.jualn.miniapp.module.person.service.facts.PersonCatalog.class),authorization,mock(org.springframework.transaction.PlatformTransactionManager.class),mock(cn.jualn.miniapp.module.points.service.PointsResultNotifications.class),mock(PointsMapper.class),mock(cn.jualn.miniapp.module.points.service.PointsPrivateMaterials.class),mock(UserCurrentLoginAccess.class));
+        var deps=new cn.jualn.miniapp.module.points.service.application.CurrentPointsDependencies(mock(CurrentAuthorization.class),new RbacCatalog(),mock(UserAccountService.class),mock(cn.jualn.miniapp.module.admin.auth.service.AdminTokenService.class),facts,mock(cn.jualn.miniapp.module.person.service.facts.PersonCatalog.class),authorization,mock(org.springframework.transaction.PlatformTransactionManager.class),mock(cn.jualn.miniapp.module.points.service.notification.PointsResultNotifications.class),mock(PointsMapper.class),mock(cn.jualn.miniapp.module.points.service.material.PointsPrivateMaterials.class),mock(UserCurrentLoginAccess.class));
         org.springframework.test.util.ReflectionTestUtils.setField(deps,"acceptance",provider);
-        Object resource=org.springframework.test.util.ReflectionTestUtils.getField(cn.jualn.miniapp.module.points.service.CurrentPointsDependencies.class,"RESOURCE");
+        Object resource=org.springframework.test.util.ReflectionTestUtils.getField(cn.jualn.miniapp.module.points.service.application.CurrentPointsDependencies.class,"RESOURCE");
         TransactionSynchronizationManager.bindResource(resource,context);
         try {
             when(authorization.current(9,at)).thenReturn(owner("POINTS","points:read","points:adjust","points:adjust-approve"));
-            deps.requirePersonManage(9,"person",cn.jualn.miniapp.module.points.bo.PointsBO.Action.REVERSE);
+            deps.requirePersonManage(9,"person",cn.jualn.miniapp.module.points.model.application.ApplicationAction.REVERSE);
             verify(acceptance).ledger(9,"person",at);
             verify(facts,never()).authorizePerson(anyLong(),anyString(),any(),any(),any());
             when(authorization.current(9,at)).thenReturn(owner("POINTS","points:read"));
             when(facts.authorizePerson(anyLong(),anyString(),any(),any(),any())).thenReturn(new PersonFactReaders.ScopeDecision(context,PersonFactReaders.Decision.DENY,"NO_EFFECTIVE_SCOPE"));
-            assertEquals(404,assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->deps.requirePersonManage(9,"person",cn.jualn.miniapp.module.points.bo.PointsBO.Action.REVERSE)).getStatus().value());
+            assertEquals(404,assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->deps.requirePersonManage(9,"person",cn.jualn.miniapp.module.points.model.application.ApplicationAction.REVERSE)).getStatus().value());
         } finally {TransactionSynchronizationManager.unbindResource(resource);}
     }
     @Test void learningRootReadsAcrossTargetsButMalformedFactsAndFinalRevocationStillDeny() {
@@ -87,7 +87,7 @@ class RootManagementPolicyTest {
         var two=new LearningTask();two.setId(2L);two.setManagementTarget("{\"type\":\"ORGANIZATION\",\"organizationId\":\"B\"}");
         when(mapper.selectById(1L)).thenReturn(one);when(mapper.selectById(2L)).thenReturn(two);when(mapper.selectList(null)).thenReturn(List.of(one,two));
         when(auth.currentNow(9)).thenReturn(owner("LEARNING_TASK","learning-task:read","learning-task:edit"));
-        var policy=new LearningTaskScopePolicy(persons,auth,duties,mapper,mock(UserLearningTaskRecipientService.class),mock(UserCurrentLoginAccess.class),mock(LearningTaskResponsibilities.class));
+        var policy=new LearningTaskScopePolicy(persons,auth,duties,mapper,mock(UserCurrentLoginAccess.class),mock(LearningTaskResponsibilities.class));
         TransactionSynchronizationManager.setActualTransactionActive(true);
         TransactionSynchronizationManager.setCurrentTransactionIsolationLevel(java.sql.Connection.TRANSACTION_REPEATABLE_READ);
         TransactionSynchronizationManager.initSynchronization();

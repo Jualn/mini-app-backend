@@ -87,6 +87,14 @@ public final class LearningTaskStorageJson {
         }
     }
 
+    public cn.jualn.miniapp.module.learningtask.model.TaskWriteResult readReceipt(String value) {
+        return read(value, TaskReceiptPayload.class).result();
+    }
+
+    public String writeReceipt(cn.jualn.miniapp.module.learningtask.model.TaskWriteResult result) {
+        return write(TaskReceiptPayload.from(result, null));
+    }
+
     public List<Long> ids(String value) {
         try {
             return json.readValue(value, IDS);

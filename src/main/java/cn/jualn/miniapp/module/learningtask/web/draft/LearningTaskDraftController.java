@@ -5,10 +5,11 @@ import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.model.LearningTaskEtags;
 import cn.jualn.miniapp.module.learningtask.model.TaskStatus;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
+import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.draft.AdminTaskQuery;
 import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskDrafts;
 import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskQueries;
-import cn.jualn.miniapp.module.learningtask.service.integration.LearningTaskProviders;
+import cn.jualn.miniapp.module.learningtask.web.TaskHttpValues;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import org.springframework.http.CacheControl;
@@ -32,13 +33,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class LearningTaskDraftController {
     private final LearningTaskDrafts tasks;
     private final LearningTaskQueries catalog;
-    private final LearningTaskProviders providers;
+    private final TaskAuthority authority;
     private final LearningTaskDraftConverter converter;
 
-    public LearningTaskDraftController(LearningTaskDrafts tasks, LearningTaskQueries catalog, LearningTaskProviders providers, LearningTaskDraftConverter converter) {
+    public LearningTaskDraftController(LearningTaskDrafts tasks, LearningTaskQueries catalog, TaskAuthority authority, LearningTaskDraftConverter converter) {
         this.tasks = tasks;
         this.catalog = catalog;
-        this.providers = providers;
+        this.authority = authority;
         this.converter = converter;
     }
 
@@ -52,7 +53,7 @@ public class LearningTaskDraftController {
             case "PATCH" -> TaskAction.EDIT;
             default -> TaskAction.READ;
         };
-        providers.authorize(action, null, null);
+        this.authority.authorize(action, null, null);
     }
 
     @PostMapping(consumes = "application/json")
@@ -67,7 +68,7 @@ public class LearningTaskDraftController {
 
     @GetMapping("/{taskId}")
     public ResponseEntity<AdminTaskResponse> get(@PathVariable String taskId) {
-        var result = catalog.get(converter.taskId(taskId)).task();
+        var result = catalog.get(TaskHttpValues.taskId(taskId));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .eTag(LearningTaskEtags.task(result)).body(converter.detail(result));
     }
@@ -75,7 +76,7 @@ public class LearningTaskDraftController {
     @PatchMapping(value = "/{taskId}", consumes = "application/json")
     public ResponseEntity<AdminTaskResponse> edit(@PathVariable String taskId,
                                                            @RequestBody LearningTaskDraftRequest.Edit request, @RequestHeader(value = "If-Match", required = false) String ifMatch) {
-        var result = tasks.edit(converter.taskId(taskId), converter.edit(request), ifMatch).task();
+        var result = tasks.edit(TaskHttpValues.taskId(taskId), converter.edit(request), ifMatch).task();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .eTag(LearningTaskEtags.task(result)).body(converter.detail(result));
     }

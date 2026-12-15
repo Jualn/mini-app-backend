@@ -4,7 +4,7 @@ import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
-import cn.jualn.miniapp.module.activity.service.ActivityPublicAccess;
+import cn.jualn.miniapp.module.activity.api.ActivityPublicAccess;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;

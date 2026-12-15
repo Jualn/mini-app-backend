@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.interact;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
-import cn.jualn.miniapp.module.activity.service.ActivityInteractionSubject;
+import cn.jualn.miniapp.module.activity.api.ActivityInteractionSubject;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject;
 import cn.jualn.miniapp.module.interact.service.InteractionSubjects;
