@@ -2,7 +2,6 @@ package cn.jualn.miniapp.module.audit.service;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.audit.bo.*;
-import cn.jualn.miniapp.module.wx.dto.WxaMediaCheckMessage;
 
 public interface AuditService {
 
@@ -39,15 +38,4 @@ public interface AuditService {
      * @throws ContractProblemException 参数缺失、targetType 不支持或微信接口调用前的业务校验失败时抛出
      */
     AuditCheckResultBO doMediaCheck(AuditMediaCheckBO bo);
-
-    /**
-     * 处理微信多媒体审核异步回调。
-     *
-     * <p>该方法会先尝试从 Redis 恢复 trace 绑定，失败时再从数据库待审核记录回源。</p>
-     *
-     * @param message 微信多媒体审核回调消息对象，包含 appId、traceId、errCode、errMsg、result 等信息
-     * @throws ContractProblemException 当回调消息缺失必要字段或 traceId 无法关联到任何待审核记录时抛出
-     */
-    void handleWxMediaCallback(WxaMediaCheckMessage message);
-
 }
