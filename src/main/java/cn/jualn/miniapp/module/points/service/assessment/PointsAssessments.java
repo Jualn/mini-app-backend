@@ -12,6 +12,8 @@ import cn.jualn.miniapp.module.points.mapper.PointsAssessmentMapper.Assessment;
 import cn.jualn.miniapp.module.points.mapper.PointsAssessmentMapper.Notice;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import cn.jualn.miniapp.module.points.service.entry.PointsProjectSummary;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -56,19 +58,43 @@ public class PointsAssessments {
         return store.reportRows(report, null, null).stream().map(this::read).toList();
     }
 
-    public PageResult<Map<String,Object>> list(long actor, String org, String status, int limit, String cursor) {
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record AssessmentDetail(String assessmentId, String organizationId, String title, String reportId,
+                                   String version, String status, Boolean releaseToPerson, String intakeThrough,
+                                   String reviewThrough, String noticeId, String updatedAt, List<AssessmentCheck> checks,
+                                   List<AssessmentEvent> history) {}
+    public record AssessmentCheck(String kind, long count, boolean blocking) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record AssessmentEvent(String action, String actorId, String at, String reportId, String version,
+                                  String reason, String noticeId) {}
+    public record DatePeriod(String from, String through) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record NoticeDetail(String noticeId, String title, String instructions, DatePeriod period, String startsAt,
+                               String endsAt, List<String> columns, boolean allowAppeals) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record NoticeProject(String project, String points, Number minutes, Number count) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record NoticeRow(boolean mine, String displayName, String majorClass, String totalPoints, List<NoticeProject> projects) {}
+    public record NoticeRows(NoticeDetail notice, List<NoticeRow> items,
+                             @JsonInclude(JsonInclude.Include.ALWAYS) String nextCursor) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record PersonalResult(String assessmentId, String title, DatePeriod period, String reportId, String confirmedAt,
+                                 String totalPoints, List<PointsProjectSummary> projects, String replacesReportId) {}
+
+    public PageResult<AssessmentDetail> list(long actor, String org, String status, int limit, String cursor) {
         auth.read(actor, POINTS_ASSESSMENT_MANAGE, POINTS_NOTICE_PUBLISH).require(org);
         var now = store.now();
         var rows = db.assessments(org).stream().map(row -> view(row, now))
-                .filter(row -> status == null || status.equals(row.get("status"))).toList();
+                .filter(row -> status == null || status.equals(row.get("status")))
+                .map(row -> json.convertValue(row, AssessmentDetail.class)).toList();
         return page("assessments", actor, limit, cursor, org, status).sliceResult(rows);
     }
 
-    public Map<String,Object> get(long actor, String id) {
+    public AssessmentDetail get(long actor, String id) {
         var row = db.assessment(id, false);
         if (row == null) throw missing();
         auth.read(actor, POINTS_ASSESSMENT_MANAGE, POINTS_NOTICE_PUBLISH).require(row.organization());
-        return view(row, store.now());
+        return json.convertValue(view(row, store.now()), AssessmentDetail.class);
     }
 
     private Map<String,Object> view(Assessment row, LocalDateTime now) {
@@ -256,72 +282,74 @@ public class PointsAssessments {
                 || roster(notice.report()).stream().anyMatch(r -> person.equals(r.get("personId")));
     }
 
-    private Map<String,Object> noticeView(Notice notice) {
+    private NoticeDetail noticeView(Notice notice) {
         var data = read(notice.publication());
-        data.remove("audience");
-        data.remove("reportId");
-        data.put("noticeId",notice.id());
-        data.put("period",report(notice.report()).at("/criteria/period"));
-        return data;
+        var period = report(notice.report()).at("/criteria/period");
+        var columns = ((List<?>) data.get("columns")).stream().map(String.class::cast).toList();
+        return new NoticeDetail(notice.id(), (String) data.get("title"), (String) data.get("instructions"),
+                new DatePeriod(period.path("from").textValue(), period.path("through").textValue()),
+                (String) data.get("startsAt"), (String) data.get("endsAt"), columns, Boolean.TRUE.equals(data.get("allowAppeals")));
     }
 
-    public PageResult<Map<String,Object>> notices(long user, int limit, String cursor) {
+    public PageResult<NoticeDetail> notices(long user, int limit, String cursor) {
         var person = auth.self(user);
         var now = store.now();
         var rows = db.active(now).stream().filter(n -> visible(n, person, now, false)).map(this::noticeView).toList();
         return page("my-notices",user,limit,cursor,person).sliceResult(rows);
     }
 
-    public PageResult<Map<String,Object>> rows(long user, String id, int limit, String cursor) {
+    public NoticeRows rows(long user, String id, int limit, String cursor) {
         var person = auth.self(user);
         var notice = db.notice(id);
         if (!visible(notice, person, store.now(), false)) throw missing();
         var config = read(notice.publication());
         var columns = (List<?>) config.get("columns");
-        var items = new ArrayList<Map<String,Object>>();
+        var items = new ArrayList<NoticeRow>();
         for (var row : roster(notice.report())) {
             boolean mine = person.equals(row.get("personId"));
             if (!mine && "SELF".equals(config.get("audience"))) continue;
-            var item = wire("mine",mine,"displayName",columns.contains("NAME") ? row.get("displayName") : null,
-                    "majorClass",columns.contains("MAJOR_CLASS") ? row.get("majorClass") : null,
-                    "totalPoints",columns.contains("TOTAL") ? row.get("totalPoints") : null);
-            if (!Collections.disjoint(columns,List.of("MINUTES","COUNT","PROJECT_POINTS"))) {
-                var projects = new ArrayList<Map<String,Object>>();
-                for (var project : (List<?>)row.get("projects")) {
-                    var p = (Map<?,?>)project;
-                    projects.add(wire("project",p.get("project"),"points",columns.contains("PROJECT_POINTS") ? p.get("points") : null,
-                            "minutes",columns.contains("MINUTES") ? p.get("minutes") : null,
-                            "count",columns.contains("COUNT") ? p.get("count") : null));
+            List<NoticeProject> projects = null;
+            if (!Collections.disjoint(columns, List.of("MINUTES", "COUNT", "PROJECT_POINTS"))) {
+                projects = new ArrayList<>();
+                for (var project : (List<?>) row.get("projects")) {
+                    var p = (Map<?,?>) project;
+                    projects.add(new NoticeProject((String) p.get("project"),
+                            columns.contains("PROJECT_POINTS") ? (String) p.get("points") : null,
+                            columns.contains("MINUTES") ? (Number) p.get("minutes") : null,
+                            columns.contains("COUNT") ? (Number) p.get("count") : null));
                 }
-                item.put("projects",projects);
             }
-            items.add(item);
+            items.add(new NoticeRow(mine, columns.contains("NAME") ? (String) row.get("displayName") : null,
+                    columns.contains("MAJOR_CLASS") ? (String) row.get("majorClass") : null,
+                    columns.contains("TOTAL") ? (String) row.get("totalPoints") : null, projects));
         }
         var result = page("notice-rows",user,limit,cursor,id,person).sliceResult(items);
-        result.put("notice",noticeView(notice));
+        var noticeDetail = noticeView(notice);
         if (!visible(db.notice(id),person,store.now(),false)) throw missing();
-        return result;
+        return new NoticeRows(noticeDetail, result.items(), result.nextCursor());
     }
 
-    public PageResult<Map<String,Object>> results(long user, int limit, String cursor) {
+    public PageResult<PersonalResult> results(long user, int limit, String cursor) {
         var person = auth.self(user);
-        var rows = new ArrayList<Map<String,Object>>();
+        var rows = new ArrayList<PersonalResult>();
         for (var batch : db.results()) {
             var data = read(batch.representation());
             if (!Boolean.TRUE.equals(data.get("releaseToPerson"))) continue;
-            Object previous = null;
+            String previous = null;
             for (var event : (List<?>)data.get("history")) {
                 if (!(event instanceof Map<?,?> entry) || !"CONFIRM".equals(entry.get("action"))) continue;
                 var reportId = (String)entry.get("reportId");
                 var mine = roster(reportId).stream().filter(r -> person.equals(r.get("personId"))).findFirst();
                 if (mine.isEmpty()) continue;
-                rows.add(wire("assessmentId",batch.id(),"title",data.get("title"),"period",report(reportId).at("/criteria/period"),
-                        "reportId",reportId,"confirmedAt",entry.get("at"),"totalPoints",mine.get().get("totalPoints"),
-                        "projects",mine.get().get("projects"),"replacesReportId",previous));
+                var period = report(reportId).at("/criteria/period");
+                var projects = json.convertValue(mine.get().get("projects"), new TypeReference<List<PointsProjectSummary>>() {});
+                rows.add(new PersonalResult(batch.id(), (String) data.get("title"),
+                        new DatePeriod(period.path("from").textValue(), period.path("through").textValue()), reportId,
+                        (String) entry.get("at"), (String) mine.get().get("totalPoints"), projects, previous));
                 previous = reportId;
             }
         }
-        rows.sort(Comparator.comparing((Map<String,Object> row) -> java.time.Instant.parse((String)row.get("confirmedAt"))).reversed());
+        rows.sort(Comparator.comparing((PersonalResult row) -> java.time.Instant.parse(row.confirmedAt())).reversed());
         return page("my-assessments",user,limit,cursor,person).sliceResult(rows);
     }
 }

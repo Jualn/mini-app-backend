@@ -36,23 +36,45 @@ public class ServiceRecordQueries {
     private final ServiceHoursMapper store;
     private final ServiceHoursAuthorization authorization;
 
-    public Map<String,Object> recordHistory(long actor, boolean admin, String recordId) {
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record RecordOccurrence(String kind, String date, RecordPeriod period, String sourceOrdinal) {}
+    public record RecordPeriod(String from, String through) {}
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record ServiceRecordDetail(String recordId, String itemId, String itemTitle, String sessionId, String personId,
+                                      String personDisplayName, String organizationId, String category, RecordOccurrence occurrence,
+                                      String source, String state, String version, Integer minutes, String recognizedAt, String ruleVersion) {}
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record RecordRevision(String version, String action, String actorUserId, String actedAt, Integer minutes,
+                                 String reason, String proposalId, String importId) {}
+    public record RecordHistory(ServiceRecordDetail record, java.util.List<RecordRevision> revisions) {}
+
+    private static ServiceRecordDetail detail(ServiceHoursMapper.Recognition row) {
+        var occurrence = row.ordinal() == null ? new RecordOccurrence("DATE", row.from().toString(), null, null)
+                : new RecordOccurrence("PERIOD", null, new RecordPeriod(row.from().toString(), row.through().toString()), row.ordinal());
+        return new ServiceRecordDetail(row.id(), row.itemId(), row.itemTitle(), row.sessionId(), row.personId(), row.name(),
+                row.organization(), row.category(), occurrence, row.source(), row.state(), Long.toString(row.version()),
+                row.minutes(), wireTime(row.recognizedAt()), row.ruleVersion());
+    }
+
+    public RecordHistory recordHistory(long actor, boolean admin, String recordId) {
         var scope = admin ? authorization.read(actor, RECORD_READ) : null;
         String person = admin ? null : authorization.self(actor);
         var row = store.record(recordId);
         if (row == null) throw missing();
         if (admin) scope.require(row.organization());
         else if (!person.equals(row.personId())) throw missing();
-        return ServiceRecordHistory.history(store, row);
+        return new RecordHistory(detail(row), store.revisions(row.id()).stream().map(r ->
+                new RecordRevision(Long.toString(r.version()), r.action(), Long.toString(r.actor()), wireTime(r.at()),
+                        r.minutes(), r.reason(), r.proposalId(), r.importId())).toList());
     }
 
-    public PageResult<Map<String,Object>> records(long actor, boolean admin, String organization, String person, String session,
+    public PageResult<ServiceRecordDetail> records(long actor, boolean admin, String organization, String person, String session,
                                      String category, LocalDate from, LocalDate through, String state,
                                      int limit, String cursor) {
         var filter = recordFilter(actor, admin, organization, person, session, category, from, through, state);
         var page = page("service-records-" + admin, actor, limit, cursor, organization, filter.person(), session,
                 category, from, through, state);
-        return page.fromWindow(store.records(filter, page.offset(), page.fetch()).stream().map(ServiceHoursService::view).toList());
+        return page.fromWindow(store.records(filter, page.offset(), page.fetch()).stream().map(ServiceRecordQueries::detail).toList());
     }
 
     public byte[] exportRecords(long actor, String organization, String person, String session, String category,

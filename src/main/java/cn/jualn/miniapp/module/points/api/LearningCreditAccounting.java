@@ -3,15 +3,27 @@ package cn.jualn.miniapp.module.points.api;
 import java.time.LocalDate;
 import java.util.List;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.databind.JsonNode;
+
 
 /** Plan selection and learning credit facts owned by Points. Caller supplies its existing transaction. */
 public interface LearningCreditAccounting {
     record OptionsPage(List<PlanOption> items, @JsonInclude(JsonInclude.Include.ALWAYS) String nextCursor) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record PlanOption(String planId, String revisionId, String organizationId, String planName, String effectiveFrom,
-                      JsonNode rules, JsonNode classificationRules, JsonNode settings, JsonNode historyVisibility,
+                      List<ScoringRule> rules, List<ClassificationRule> classificationRules, PolicySettings settings, String historyVisibility,
                       String publishedAt) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record ScoringRule(String project, String kind, String name, String source, Integer minutesPerPoint, String points,
+                       String basePoints, Integer thresholdMinutes, String maxPoints, String participationPoints,
+                       String collegeAwardPoints, String schoolAwardPoints, String provincialAwardPoints,
+                       String nationalAwardPoints, List<String> acceptedEventTypes, String evidenceRequirements) {}
+    record ClassificationRule(List<String> projects, String resolution) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record PolicySettings(PopulationFilter population, String volunteerEvidence, String dutyEvidence, List<String> practiceHosts,
+                          Integer recognitionWorkdays, String awardPeriod, String learningDeadline) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record PopulationFilter(List<String> stageIds, List<String> cohortIds, List<Integer> admissionYears,
+                            List<Integer> excludedAdmissionYears, List<String> majorClasses, List<String> excludedPersonIds) {}
     record PlanRevision(String planId, String revisionId) {}
     record CreditPeriod(LocalDate from, LocalDate through) {}
     record LearningSource(String kind, String taskId, String assignmentId, String submissionId) {}

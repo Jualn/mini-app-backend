@@ -22,7 +22,7 @@ public class PointsQueryController {
     private final PointsEntryClassification classification;
 
     @GetMapping(ME)
-    ResponseEntity<PageResult<Map<String,Object>>> plans(@RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
+    ResponseEntity<PageResult<PointsQueryService.PlanSummary>> plans(@RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
         return ok(points.myPlans(user(), limit, cursor));
     }
 
@@ -32,19 +32,19 @@ public class PointsQueryController {
     }
 
     @GetMapping(ME + "/{planId}/entries")
-    ResponseEntity<PageResult<Map<String,Object>>> entries(@PathVariable String planId, @RequestParam String from, @RequestParam String through,
+    ResponseEntity<PageResult<PointsQueryService.EntryDetail>> entries(@PathVariable String planId, @RequestParam String from, @RequestParam String through,
                                @RequestParam(required = false) String project, @RequestParam(defaultValue = "50") int limit,
                                @RequestParam(required = false) String cursor) {
         return ok(points.myEntries(user(), planId, date(from, "from"), date(through, "through"), project, limit, cursor));
     }
 
     @GetMapping(ME + "/{planId}/entries/{entryId}")
-    ResponseEntity<Map<String,Object>> entry(@PathVariable String planId, @PathVariable String entryId) {
+    ResponseEntity<PointsQueryService.EntryDetail> entry(@PathVariable String planId, @PathVariable String entryId) {
         return ok(points.myEntry(user(), planId, entryId));
     }
 
     @GetMapping(ADMIN_POINTS + "/entries")
-    ResponseEntity<PageResult<Map<String,Object>>> adminEntries(@RequestParam String planId, @RequestParam String from, @RequestParam String through,
+    ResponseEntity<PageResult<PointsQueryService.EntryDetail>> adminEntries(@RequestParam String planId, @RequestParam String from, @RequestParam String through,
                                     @RequestParam(required = false) String state, @RequestParam(defaultValue = "50") int limit,
                                     @RequestParam(required = false) String cursor) {
         return ok(points.adminEntries(admin(), planId, date(from, "from"), date(through, "through"), state, limit, cursor));

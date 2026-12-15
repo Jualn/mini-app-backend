@@ -11,6 +11,8 @@ import cn.jualn.miniapp.module.points.mapper.PointsLearningMapper.Entry;
 import cn.jualn.miniapp.module.points.mapper.PointsPlanMapper;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.core.type.TypeReference;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -32,6 +34,7 @@ public class PointsLearningCredits implements LearningCreditAccounting {
     private final PointsLearningMapper store;
     private final ServiceHoursMapper clock;
     private final PointsQueryService queries;
+    private final ObjectMapper json;
 
     public OptionsPage options(long actor, String organization, int limit, String cursor) {
         var options = new ArrayList<PlanOption>();
@@ -46,8 +49,11 @@ public class PointsLearningCredits implements LearningCreditAccounting {
                 var policy = planService.policy(revision);
                 if (learningRule(policy, "*") != null)
                     options.add(new PlanOption(plan.id(), revision.id(), plan.organization(), plan.name(),
-                            revision.effectiveFrom().toString(), policy.get("rules"), policy.get("classificationRules"),
-                            policy.get("settings"), policy.get("historyVisibility"), wireTime(revision.publishedAt())));
+                            revision.effectiveFrom().toString(),
+                            json.convertValue(policy.get("rules"), new TypeReference<java.util.List<ScoringRule>>() {}),
+                            json.convertValue(policy.get("classificationRules"), new TypeReference<java.util.List<ClassificationRule>>() {}),
+                            json.convertValue(policy.get("settings"), PolicySettings.class),
+                            policy.path("historyVisibility").textValue(), wireTime(revision.publishedAt())));
             }
             if (page.size() < 100) break;
         }

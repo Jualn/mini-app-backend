@@ -20,7 +20,7 @@ public class PointsAppealController {
     private final PointsAppeals appeals;
 
     @GetMapping(MY_POINTS + "/appeals")
-    ResponseEntity<PageResult<Map<String,Object>>> mine(@RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
+    ResponseEntity<PageResult<PointsAppeals.PersonalAppeal>> mine(@RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
         return ok(appeals.mine(user(), limit, cursor));
     }
 
@@ -31,18 +31,18 @@ public class PointsAppealController {
     }
 
     @GetMapping(MY_POINTS + "/appeals/{appealId}")
-    ResponseEntity<?> mine(@PathVariable String appealId) {
+    ResponseEntity<PointsAppeals.PersonalAppeal> mine(@PathVariable String appealId) {
         return ok(appeals.myAppeal(user(), appealId));
     }
 
     @GetMapping(ADMIN_POINTS + "/appeals")
-    ResponseEntity<PageResult<Map<String,Object>>> list(@RequestParam String organizationId, @RequestParam(required = false) String status,
+    ResponseEntity<PageResult<PointsAppeals.ManagedAppeal>> list(@RequestParam String organizationId, @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
         return ok(appeals.list(admin(), organizationId, status, limit, cursor));
     }
 
     @GetMapping(ADMIN_POINTS + "/appeals/{appealId}")
-    ResponseEntity<?> get(@PathVariable String appealId) {
+    ResponseEntity<PointsAppeals.ManagedAppeal> get(@PathVariable String appealId) {
         return ok(appeals.get(admin(), appealId));
     }
 

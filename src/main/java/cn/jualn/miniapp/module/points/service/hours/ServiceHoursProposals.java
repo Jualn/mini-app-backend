@@ -99,17 +99,31 @@ public class ServiceHoursProposals {
         });
     }
 
-    public PageResult<Map<String,Object>> list(long actor, boolean admin, String organization, String status, int limit, String cursor) {
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record ProposalDetail(String proposalId, String personId, String personDisplayName, String submittedUserId,
+                                 String submittedBindingId, String membershipId, String status, String submittedAt,
+                                 ProposalSubmission submission, ProposalResolution resolution) {}
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record ProposalSubmission(String organizationId, String kind, String category, ProposalTarget target,
+                                     String description, Integer claimedMinutes, List<String> fileIds) {}
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record ProposalResolution(String actorUserId, String decidedAt, String reason, String recordId,
+                                     String recordVersion, Integer recognizedMinutes) {}
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record ProposalTarget(String kind, String sessionId, String recordId, String expectedVersion, String title, String date) {}
+
+    public PageResult<ProposalDetail> list(long actor, boolean admin, String organization, String status, int limit, String cursor) {
         if (status != null && !STATUSES.contains(status)) throw invalid("status");
         var scope = admin ? authorization.read(actor, SERVICE_PROPOSAL_REVIEW).filter(organization) : null;
         String person = admin ? null : authorization.self(actor);
         var page = page("service-proposals-" + admin, actor, limit, cursor, organization, status, person);
         return page.fromWindow(store.proposals(scope, person, status, page.offset(), page.fetch()).stream()
-                .map(this::view).toList());
+                .map(row -> detail(row)).toList());
     }
 
-    public Map<String,Object> get(long actor, boolean admin, String proposal) {
-        return view(authorized(actor, admin, proposal));
+    public ProposalDetail get(long actor, boolean admin, String proposal) {
+        return detail(authorized(actor, admin, proposal));
     }
 
     public JsonNode close(long actor, String proposal, String key, JsonNode body) {
@@ -318,6 +332,12 @@ public class ServiceHoursProposals {
         var row = store.proposal(id, lock);
         if (row == null) throw missing();
         return row;
+    }
+
+    private ProposalDetail detail(Proposal row) {
+        return new ProposalDetail(row.id(), row.person(), row.name(), Long.toString(row.user()), row.binding(), row.membership(),
+                row.status(), wireTime(row.submittedAt()), json.convertValue(parse(row.submission()), ProposalSubmission.class),
+                row.resolution() == null ? null : json.convertValue(parse(row.resolution()), ProposalResolution.class));
     }
 
     private Map<String,Object> view(Proposal row) {

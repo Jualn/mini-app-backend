@@ -23,6 +23,7 @@ import cn.jualn.miniapp.module.points.mapper.PointsPlanMapper.Revision;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -60,9 +61,31 @@ public class PointsQueryService {
     private final PersonBusinessScopes people;
     private final ObjectMapper json;
 
-    public PageResult<Map<String,Object>> myPlans(long user, int limit, String cursor) {
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record PlanSummary(String planId, String organizationId, String name, String status, String version, String latestRevisionId) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record EntryDetail(String entryId, String personId, String organizationId, PlanRevision plan, String project,
+                              LocalDate creditedOn, CreditPeriod scopePeriod, PointsEntrySource source, String state,
+                              String reasonCode, String title, String statusText, String points, Integer minutes,
+                              String postedAt, String updatedAt, String version, String previousPoints, String changeReason) {}
+
+    private EntryDetail detail(Plan plan, Result result) {
+        var row = result.fact();
+        var source = result.source();
+        boolean timeRule = "AGGREGATE_MINUTES".equals(result.rule().path("kind").asText());
+        return new EntryDetail(row.id(), row.personId(), row.organizationId(), new PlanRevision(plan.id(), row.revisionId()),
+                row.project(), row.from().equals(row.through()) ? row.from() : null, new CreditPeriod(row.from(), row.through()),
+                entrySource(source), result.state(), result.reason(), row.title(), result.text(),
+                result.points() == null || timeRule ? null : result.points().wire(), row.minutes(), wireTime(row.recognizedAt()),
+                wireTime(row.classifiedAt() != null && row.classifiedAt().isAfter(row.changedAt()) ? row.classifiedAt() : row.changedAt()),
+                wireVersion(row), row.previousMinutes() == null || timeRule ? null : PointsValue.service(result.rule(), row.previousMinutes()).wire(),
+                row.classificationReason() == null ? row.changeReason() : row.classificationReason());
+    }
+
+    public PageResult<PlanSummary> myPlans(long user, int limit, String cursor) {
         String person = authorization.self(user);
-        var options = visiblePlans(person).stream().map(PointsPlanService::view).toList();
+        var options = visiblePlans(person).stream().map(plan -> new PlanSummary(plan.id(), plan.organization(), plan.name(), plan.status(),
+                Long.toString(plan.version()), plan.latestRevisionId())).toList();
         return page("my-points-plans", user, limit, cursor, person).sliceResult(options);
     }
 
@@ -77,7 +100,7 @@ public class PointsQueryService {
                 "personId", person, "evaluatedAt", wireTime(clock.now()), "totalPoints", score.total(), "projects", score.projects());
     }
 
-    public PageResult<Map<String,Object>> myEntries(long user, String planId, LocalDate from, LocalDate through,
+    public PageResult<EntryDetail> myEntries(long user, String planId, LocalDate from, LocalDate through,
                                        String project, int limit, String cursor) {
         checkRange(from, through);
         if (project != null && !PROJECTS.contains(project) && !project.matches("CUSTOM_[A-Z0-9_]{1,48}")) throw invalid("project");
@@ -86,11 +109,11 @@ public class PointsQueryService {
         var policies = new Policies(plan, from, through);
         var rows = combined(policies, entries.service(planId, Set.of(person), null, null, from, through), Set.of(person), null, from, through);
         var views = rows.stream().filter(r -> project == null || project.equals(r.fact().project()))
-                .map(r -> view(plan, r)).toList();
+                .map(r -> detail(plan, r)).toList();
         return page("my-points-entries", user, limit, cursor, person, planId, from, through, project).sliceResult(views);
     }
 
-    public Map<String,Object> myEntry(long user, String planId, String id) {
+    public EntryDetail myEntry(long user, String planId, String id) {
         String person = authorization.self(user);
         var plan = ownPlan(person, planId);
         var found = entries.service(planId, Set.of(person), null, id, null, null);
@@ -100,20 +123,20 @@ public class PointsQueryService {
                 var competitionsFound = competitions.entries(planId, Set.of(person), null, id, null, null);
                 if (competitionsFound.isEmpty()) throw missing();
                 var entry = competitionsFound.get(0);
-                return view(plan, competitionResult(new Policies(plan, entry.occurredOn(), entry.occurredOn()), entry));
+                return detail(plan, competitionResult(new Policies(plan, entry.occurredOn(), entry.occurredOn()), entry));
             }
             var entry = results.get(0);
-            return view(plan, learningResult(new Policies(plan, entry.scopeFrom(), entry.scopeThrough()),
+            return detail(plan, learningResult(new Policies(plan, entry.scopeFrom(), entry.scopeThrough()),
                     entry, entry.scopeFrom(), entry.scopeThrough()));
         }
         var row = found.get(0);
         var policies = new Policies(plan, row.from(), row.through());
         return resolve(policies, entries.service(planId, Set.of(person), null, null, row.from(), row.through()),
                 row.from(), row.through()).stream().filter(r -> id.equals(r.fact().id()))
-                .findFirst().map(r -> view(plan, r)).orElseThrow(ServiceHoursProtocol::missing);
+                .findFirst().map(r -> detail(plan, r)).orElseThrow(ServiceHoursProtocol::missing);
     }
 
-    public PageResult<Map<String,Object>> adminEntries(long actor, String planId, LocalDate from, LocalDate through,
+    public PageResult<EntryDetail> adminEntries(long actor, String planId, LocalDate from, LocalDate through,
                                           String state, int limit, String cursor) {
         checkRange(from, through);
         if (state != null && !Set.of("COUNTED", "PENDING", "NOT_COUNTED", "REVOKED").contains(state)) throw invalid("state");
@@ -130,7 +153,7 @@ public class PointsQueryService {
                 ? combined(policies, entries.service(planId, null, plan.organization(), null, from, through), null, plan.organization(), from, through)
                 : resolve(policies, entries.classificationFacts(planId, plan.organization(), from, through), from, through);
         var views = rows.stream().filter(r -> all || PointsClassification.visible(r.fact(), r.reason()))
-                .filter(r -> state == null || state.equals(r.state())).map(r -> view(plan, r)).toList();
+                .filter(r -> state == null || state.equals(r.state())).map(r -> detail(plan, r)).toList();
         return page("admin-points-entries", actor, limit, cursor, planId, from, through, state).sliceResult(views);
     }
 
@@ -423,7 +446,17 @@ public class PointsQueryService {
         return Long.toString(fact.version()) + (fact.classificationId() == null ? "" : "." + fact.classificationId());
     }
 
-    public record Score(String total, List<Map<String,Object>> projects, long excluded, long unresolved, long identities, long learning, Set<String> revisions, List<String> sources, List<Map<String,Object>> evidence) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ScoreEvidence(String entryId, String revisionId, PointsEntrySource source, String version,
+                                String summary, Integer recognizedMinutes, LocalDate occurredOn) {}
+    public record Score(String total, List<PointsProjectSummary> projects, long excluded, long unresolved, long identities,
+                        long learning, Set<String> revisions, List<String> sources, List<ScoreEvidence> evidence) {}
+
+    private static PointsEntrySource entrySource(Map<String,Object> source) {
+        return new PointsEntrySource((String) source.get("kind"), (String) source.get("recordId"), (String) source.get("sessionId"),
+                (String) source.get("claimId"), (String) source.get("taskId"), (String) source.get("assignmentId"),
+                (String) source.get("submissionId"));
+    }
 
     private static Score score(Policies policies, List<Result> rows) {
         var totals = new LinkedHashMap<String,PointsValue>();
@@ -442,9 +475,9 @@ public class PointsQueryService {
             counts.merge(project, 1L, Math::addExact);
             if (row.fact().minutes() != null) minutes.merge(project, row.fact().minutes().longValue(), Math::addExact);
         }
-        var projects = totals.entrySet().stream().map(e -> wire("project", e.getKey(), "points", e.getValue().wire(),
-                "count", java.math.BigInteger.valueOf(counts.getOrDefault(e.getKey(), 0L)),
-                "minutes", minutes.containsKey(e.getKey()) ? java.math.BigInteger.valueOf(minutes.get(e.getKey())) : null)).toList();
+        var projects = totals.entrySet().stream().map(e -> new PointsProjectSummary(e.getKey(), null, e.getValue().wire(),
+                java.math.BigInteger.valueOf(counts.getOrDefault(e.getKey(), 0L)),
+                minutes.containsKey(e.getKey()) ? java.math.BigInteger.valueOf(minutes.get(e.getKey())) : null)).toList();
         var total = totals.values().stream().map(value -> new java.math.BigDecimal(value.wire()))
                 .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
         return new Score(total.setScale(2).toPlainString(), projects, excluded,
@@ -453,9 +486,8 @@ public class PointsQueryService {
                 rows.stream().filter(r -> "PENDING_REVIEW".equals(r.reason())).count(),
                 rows.stream().map(r -> r.fact().revisionId()).collect(Collectors.toSet()),
                 rows.stream().map(r -> hash(r.fact().toString() + "|" + r.state() + "|" + r.reason())).sorted().toList(),
-                rows.stream().map(r -> wire("entryId",r.fact().id(),"revisionId",r.fact().revisionId(),
-                        "source",r.source(),"version",wireVersion(r.fact()),"summary",r.fact().title(),
-                        "recognizedMinutes",r.fact().minutes(),"occurredOn",r.fact().from())).toList());
+                rows.stream().map(r -> new ScoreEvidence(r.fact().id(), r.fact().revisionId(), entrySource(r.source()),
+                        wireVersion(r.fact()), r.fact().title(), r.fact().minutes(), r.fact().from())).toList());
     }
 
     private final class Policies {

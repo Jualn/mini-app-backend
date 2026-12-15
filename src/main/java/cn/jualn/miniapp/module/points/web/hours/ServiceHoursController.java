@@ -151,7 +151,7 @@ public class ServiceHoursController {
     }
 
     @GetMapping(ADMIN_POINTS + "/service-records")
-    public ResponseEntity<PageResult<Map<String,Object>>> adminRecords(@RequestParam(required = false) String organizationId,
+    public ResponseEntity<PageResult<ServiceRecordQueries.ServiceRecordDetail>> adminRecords(@RequestParam(required = false) String organizationId,
                                           @RequestParam(required = false) String personId,
                                           @RequestParam(required = false) String sessionId,
                                           @RequestParam(required = false) String category,
@@ -164,7 +164,7 @@ public class ServiceHoursController {
     }
 
     @GetMapping(ADMIN_POINTS + "/service-records/{recordId}")
-    public ResponseEntity<Map<String,Object>> record(@PathVariable String recordId) {
+    public ResponseEntity<ServiceRecordQueries.RecordHistory> record(@PathVariable String recordId) {
         return ok(records.recordHistory(admin(), true, recordId));
     }
 
@@ -186,7 +186,7 @@ public class ServiceHoursController {
     }
 
     @GetMapping(MY_POINTS + "/service-records")
-    public ResponseEntity<PageResult<Map<String,Object>>> myRecords(@RequestParam(required = false) String category,
+    public ResponseEntity<PageResult<ServiceRecordQueries.ServiceRecordDetail>> myRecords(@RequestParam(required = false) String category,
                                        @RequestParam(required = false) String from,
                                        @RequestParam(required = false) String through,
                                        @RequestParam(defaultValue = "50") int limit,
@@ -196,7 +196,7 @@ public class ServiceHoursController {
     }
 
     @GetMapping(MY_POINTS + "/service-records/{recordId}")
-    public ResponseEntity<Map<String,Object>> myRecord(@PathVariable String recordId) {
+    public ResponseEntity<ServiceRecordQueries.RecordHistory> myRecord(@PathVariable String recordId) {
         return ok(records.recordHistory(user(), false, recordId));
     }
 

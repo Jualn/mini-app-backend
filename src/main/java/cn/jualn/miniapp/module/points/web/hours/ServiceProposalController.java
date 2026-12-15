@@ -27,7 +27,7 @@ public class ServiceProposalController {
     private final PointMaterialService materials;
 
     @GetMapping(MINE)
-    ResponseEntity<PageResult<Map<String,Object>>> mine(@RequestParam(required = false) String status, @RequestParam(defaultValue = "50") int limit,
+    ResponseEntity<PageResult<ServiceHoursProposals.ProposalDetail>> mine(@RequestParam(required = false) String status, @RequestParam(defaultValue = "50") int limit,
                            @RequestParam(required = false) String cursor) {
         return ok(proposals.list(user(), false, null, status, limit, cursor));
     }
@@ -39,7 +39,7 @@ public class ServiceProposalController {
     }
 
     @GetMapping(MINE + "/{proposalId}")
-    ResponseEntity<?> myProposal(@PathVariable String proposalId) {
+    ResponseEntity<ServiceHoursProposals.ProposalDetail> myProposal(@PathVariable String proposalId) {
         return ok(proposals.get(user(), false, proposalId));
     }
 
@@ -50,14 +50,14 @@ public class ServiceProposalController {
     }
 
     @GetMapping(MANAGED)
-    ResponseEntity<PageResult<Map<String,Object>>> managed(@RequestParam(required = false) String organizationId,
+    ResponseEntity<PageResult<ServiceHoursProposals.ProposalDetail>> managed(@RequestParam(required = false) String organizationId,
                               @RequestParam(required = false) String status, @RequestParam(defaultValue = "50") int limit,
                               @RequestParam(required = false) String cursor) {
         return ok(proposals.list(admin(), true, organizationId, status, limit, cursor));
     }
 
     @GetMapping(MANAGED + "/{proposalId}")
-    ResponseEntity<?> proposal(@PathVariable String proposalId) {
+    ResponseEntity<ServiceHoursProposals.ProposalDetail> proposal(@PathVariable String proposalId) {
         return ok(proposals.get(admin(), true, proposalId));
     }
 

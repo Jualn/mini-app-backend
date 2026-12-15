@@ -46,11 +46,16 @@ public class ServiceSchedule {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record ItemDetail(String itemId, String organizationId, String category, String title,
-                             String activityId, String status, String createdAt, JsonNode credit) {}
+                             String activityId, String status, String createdAt, ItemCredit credit) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ItemCredit(boolean enabled, List<ItemCreditRevision> revisions) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ItemCreditRevision(String planId, String revisionId, String project) {}
 
     private ItemDetail itemDetail(Item item) {
         return new ItemDetail(item.id(), item.organization(), item.category(), item.title(), stringId(item.activityId()),
-                item.status(), wireTime(item.createdAt()), ServiceCreditChanges.current(store, json, item));
+                item.status(), wireTime(item.createdAt()), json.convertValue(ServiceCreditChanges.current(store, json, item), ItemCredit.class));
     }
 
     public PageResult<ItemDetail> items(long actor, String organization, String category, int limit, String cursor) {

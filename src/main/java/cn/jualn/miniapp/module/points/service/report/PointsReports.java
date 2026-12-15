@@ -315,8 +315,8 @@ public class PointsReports {
                     learning += score.learning();
                     evidence.add(json.valueToTree(score.evidence()).toString());
                     revisions.addAll(score.revisions());
-                    var projects = score.projects().stream().filter(r -> includes(body,"projects",r.get("project"))).toList();
-                    var total = projects.stream().map(r -> new java.math.BigDecimal(r.get("points").toString()))
+                    var projects = score.projects().stream().filter(r -> includes(body,"projects",r.project())).toList();
+                    var total = projects.stream().map(r -> new java.math.BigDecimal(r.points()))
                             .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
                     var row = wire("personId", person, "displayName", core.personName(person),
                             "totalPoints", total.setScale(2).toPlainString(), "projects", projects);

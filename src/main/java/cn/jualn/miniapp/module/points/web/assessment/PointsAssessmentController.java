@@ -20,7 +20,7 @@ public class PointsAssessmentController {
     private final PointsAssessments assessments;
 
     @GetMapping(ASSESSMENTS)
-    ResponseEntity<PageResult<Map<String,Object>>> list(@RequestParam String organizationId, @RequestParam(required = false) String status,
+    ResponseEntity<PageResult<PointsAssessments.AssessmentDetail>> list(@RequestParam String organizationId, @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
         return ok(assessments.list(admin(), organizationId, status, limit, cursor));
     }
@@ -32,7 +32,7 @@ public class PointsAssessmentController {
     }
 
     @GetMapping(ASSESSMENTS + "/{assessmentId}")
-    ResponseEntity<?> get(@PathVariable String assessmentId) {
+    ResponseEntity<PointsAssessments.AssessmentDetail> get(@PathVariable String assessmentId) {
         return ok(assessments.get(admin(), assessmentId));
     }
 
@@ -42,18 +42,18 @@ public class PointsAssessmentController {
     }
 
     @GetMapping(MY_POINTS + "/notices")
-    ResponseEntity<PageResult<Map<String,Object>>> notices(@RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
+    ResponseEntity<PageResult<PointsAssessments.NoticeDetail>> notices(@RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
         return ok(assessments.notices(user(), limit, cursor));
     }
 
     @GetMapping(MY_POINTS + "/notices/{noticeId}/rows")
-    ResponseEntity<PageResult<Map<String,Object>>> rows(@PathVariable String noticeId, @RequestParam(defaultValue = "50") int limit,
+    ResponseEntity<PointsAssessments.NoticeRows> rows(@PathVariable String noticeId, @RequestParam(defaultValue = "50") int limit,
                            @RequestParam(required = false) String cursor) {
         return ok(assessments.rows(user(), noticeId, limit, cursor));
     }
 
     @GetMapping(MY_POINTS + "/assessment-results")
-    ResponseEntity<PageResult<Map<String,Object>>> results(@RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
+    ResponseEntity<PageResult<PointsAssessments.PersonalResult>> results(@RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
         return ok(assessments.results(user(), limit, cursor));
     }
 }

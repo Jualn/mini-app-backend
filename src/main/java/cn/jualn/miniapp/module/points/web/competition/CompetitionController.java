@@ -22,25 +22,25 @@ public class CompetitionController {
     private final CompetitionClaims competition;
 
     @GetMapping(MY_POINTS + "/intake-options")
-    ResponseEntity<PageResult<Map<String,Object>>> intake(@RequestParam String organizationId, @RequestParam(defaultValue = "50") int limit,
+    ResponseEntity<PageResult<CompetitionClaims.IntakeOption>> intake(@RequestParam String organizationId, @RequestParam(defaultValue = "50") int limit,
                              @RequestParam(required = false) String cursor) {
         return ok(competition.intake(user(), organizationId, limit, cursor));
     }
 
     @GetMapping(MY_POINTS + "/competition-editions")
-    ResponseEntity<PageResult<Map<String,Object>>> myEditions(@RequestParam String organizationId, @RequestParam(defaultValue = "50") int limit,
+    ResponseEntity<PageResult<CompetitionClaims.EditionDetail>> myEditions(@RequestParam String organizationId, @RequestParam(defaultValue = "50") int limit,
                                  @RequestParam(required = false) String cursor) {
         return ok(competition.editions(user(), false, organizationId, null, limit, cursor));
     }
 
     @GetMapping(ADMIN_POINTS + "/competition-editions")
-    ResponseEntity<PageResult<Map<String,Object>>> editions(@RequestParam String organizationId, @RequestParam(required = false) String keyword,
+    ResponseEntity<PageResult<CompetitionClaims.EditionDetail>> editions(@RequestParam String organizationId, @RequestParam(required = false) String keyword,
                                @RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
         return ok(competition.editions(admin(), true, organizationId, keyword, limit, cursor));
     }
 
     @GetMapping(MY_CLAIMS)
-    ResponseEntity<PageResult<Map<String,Object>>> myClaims(@RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
+    ResponseEntity<PageResult<CompetitionClaims.ClaimDetail>> myClaims(@RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
         return ok(competition.claims(user(), false, null, limit, cursor));
     }
 
@@ -51,7 +51,7 @@ public class CompetitionController {
     }
 
     @GetMapping(MY_CLAIMS + "/{claimId}")
-    ResponseEntity<?> myClaim(@PathVariable String claimId) {
+    ResponseEntity<CompetitionClaims.ClaimDetail> myClaim(@PathVariable String claimId) {
         return ok(competition.claim(user(), false, claimId));
     }
 
@@ -61,13 +61,13 @@ public class CompetitionController {
     }
 
     @GetMapping(CLAIMS)
-    ResponseEntity<PageResult<Map<String,Object>>> claims(@RequestParam(required = false) String organizationId, @RequestParam(defaultValue = "50") int limit,
+    ResponseEntity<PageResult<CompetitionClaims.ClaimDetail>> claims(@RequestParam(required = false) String organizationId, @RequestParam(defaultValue = "50") int limit,
                              @RequestParam(required = false) String cursor) {
         return ok(competition.claims(admin(), true, organizationId, limit, cursor));
     }
 
     @GetMapping(CLAIMS + "/{claimId}")
-    ResponseEntity<?> claim(@PathVariable String claimId) {
+    ResponseEntity<CompetitionClaims.ClaimDetail> claim(@PathVariable String claimId) {
         return ok(competition.claim(admin(), true, claimId));
     }
 
@@ -83,14 +83,14 @@ public class CompetitionController {
     }
 
     @GetMapping(RECORDS)
-    ResponseEntity<PageResult<Map<String,Object>>> records(@RequestParam(required = false) String organizationId, @RequestParam(required = false) String personId,
+    ResponseEntity<PageResult<CompetitionClaims.CompetitionRecordDetail>> records(@RequestParam(required = false) String organizationId, @RequestParam(required = false) String personId,
                               @RequestParam(required = false) String editionId, @RequestParam(defaultValue = "50") int limit,
                               @RequestParam(required = false) String cursor) {
         return ok(competition.records(admin(), organizationId, personId, editionId, limit, cursor));
     }
 
     @GetMapping(RECORDS + "/{recordId}")
-    ResponseEntity<?> record(@PathVariable String recordId) {
+    ResponseEntity<CompetitionClaims.CompetitionHistory> record(@PathVariable String recordId) {
         return ok(competition.record(admin(), recordId));
     }
 

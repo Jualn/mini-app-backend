@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.points.service.appeal;
 
+import cn.jualn.miniapp.module.points.service.entry.PointsEntrySource;
+
 import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
 
 import cn.jualn.miniapp.module.points.service.hours.ServiceHoursService;
@@ -59,17 +61,30 @@ public class PointsAppeals {
         return result;
     }
 
-    public PageResult<Map<String,Object>> mine(long user, int limit, String cursor) {
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record AppealRequest(String planId, String entryId, String entryVersion, String noticeId, String reason, List<String> fileIds) {}
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record PersonalAppeal(String appealId, String organizationId, String version, String status, AppealRequest request,
+                                 String submittedAt, String decisionReason, String decidedAt) {}
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record AppealEvidence(PointsEntrySource source, String version, String summary, Integer recognizedMinutes,
+                                 String award, String occurredOn) {}
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record ManagedAppeal(String appealId, String organizationId, String version, String status, AppealRequest request,
+                                String submittedAt, String sourceSummary, List<AppealEvidence> evidence, JsonNode proposal,
+                                String reviewReason, String reviewerId, String decisionReason, String confirmerId, String decidedAt) {}
+
+    public PageResult<PersonalAppeal> mine(long user, int limit, String cursor) {
         var person = auth.self(user);
         return page("my-appeals",user,limit,cursor,person).sliceResult(db.mine(person).stream()
-                .map(a -> personal(assessments.read(a.representation()))).toList());
+                .map(a -> json.convertValue(personal(assessments.read(a.representation())), PersonalAppeal.class)).toList());
     }
 
-    public Map<String,Object> myAppeal(long user, String id) {
+    public PersonalAppeal myAppeal(long user, String id) {
         var person = auth.self(user);
         var row = db.appeal(id,false);
         if (row == null || !person.equals(row.person())) throw missing();
-        return personal(assessments.read(row.representation()));
+        return json.convertValue(personal(assessments.read(row.representation())), PersonalAppeal.class);
     }
 
     public JsonNode create(long user, String key, JsonNode body) {
@@ -99,10 +114,10 @@ public class PointsAppeals {
                 }
             } else {
                 var entry = queries.myEntry(user,id(body,"planId"),id(body,"entryId"));
-                if (!text(body,"entryVersion",128).equals(entry.get("version"))) throw staleVersion();
-                org = entry.get("organizationId").toString();
-                evidence.add(wire("source",entry.get("source"),"version",entry.get("version"),
-                        "summary",entry.get("title"),"recognizedMinutes",entry.get("minutes")));
+                if (!text(body,"entryVersion",128).equals(entry.version())) throw staleVersion();
+                org = entry.organizationId();
+                evidence.add(wire("source",entry.source(),"version",entry.version(),
+                        "summary",entry.title(),"recognizedMinutes",entry.minutes()));
             }
             var id = id();
             var now = store.now();
@@ -119,11 +134,11 @@ public class PointsAppeals {
         },true);
     }
 
-    public PageResult<Map<String,Object>> list(long actor, String org, String status, int limit, String cursor) {
+    public PageResult<ManagedAppeal> list(long actor, String org, String status, int limit, String cursor) {
         auth.read(actor,POINTS_APPEAL_REVIEW,POINTS_APPEAL_CONFIRM).require(org);
         var rows = db.appeals(org).stream().filter(a -> status == null || status.equals(a.status()))
                 .filter(a -> !people.historicallyBound(a.person(),actor))
-                .map(a -> assessments.read(a.representation())).toList();
+                .map(a -> json.convertValue(assessments.read(a.representation()), ManagedAppeal.class)).toList();
         return page("points-appeals",actor,limit,cursor,org,status).sliceResult(rows);
     }
 
@@ -135,8 +150,8 @@ public class PointsAppeals {
         return row;
     }
 
-    public Map<String,Object> get(long actor, String id) {
-        return assessments.read(authorized(actor,id).representation());
+    public ManagedAppeal get(long actor, String id) {
+        return json.convertValue(assessments.read(authorized(actor,id).representation()), ManagedAppeal.class);
     }
 
     public PointMaterialBO.Access file(long actor, String id, String file) {

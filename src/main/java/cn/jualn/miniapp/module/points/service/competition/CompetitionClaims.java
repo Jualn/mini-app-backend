@@ -19,6 +19,7 @@ import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
 import cn.jualn.miniapp.module.points.service.acceptance.PointsAcceptancePolicy;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
@@ -58,23 +59,54 @@ public class CompetitionClaims {
     private final ServiceProposalNotifications notices;
     private final ObjectMapper json;
 
-    public PageResult<Map<String,Object>> intake(long user, String organization, int limit, String cursor) {
+    public record RevisionReference(String planId, String revisionId) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record IntakeOption(String project, String organizationId, RevisionReference plan, String title, String intake,
+                               String evidenceRequirements, List<String> acceptedEventTypes) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record EditionDetail(String editionId, String organizationId, String name, String organizer,
+                                String edition, String discipline, String eventType) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ClaimSubmission(String organizationId, RevisionReference plan, String registeredEditionId,
+                                  String eventName, String organizer, String edition, String discipline,
+                                  String occurredOn, String awardedOn, String claimedAward, String description,
+                                  List<String> fileIds, String eventType) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ClaimDetail(String claimId, String version, String personId, String submittedUserId, String submittedBindingId,
+                              String membershipId, String submittedAt, ClaimSubmission submission, String status, String recordId,
+                              String decidedByUserId, String decidedAt, String decisionReason) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record CompetitionRecordDetail(String recordId, EditionDetail edition, String personId, String organizationId,
+                                          String occurredOn, String awardedOn, String award, String status, String version) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record RecordEvent(String version, String actorUserId, String recordedAt, String action,
+                              String award, String awardedOn, String claimId, String reason) {}
+    public record CompetitionHistory(CompetitionRecordDetail record, List<RecordEvent> history) {}
+
+    public PageResult<IntakeOption> intake(long user, String organization, int limit, String cursor) {
         eligible(user, organization);
-        var options = new ArrayList<Map<String,Object>>();
+        var options = new ArrayList<IntakeOption>();
         for (var view : currentPolicies(organization)) {
             for (var rule : (JsonNode) view.get("rules")) {
                 String project = rule.path("project").asText();
                 if ("LEARNING_TASK".equals(project)) continue;
-                var plan = wire("planId", view.get("planId"), "revisionId", view.get("revisionId"));
-                options.add(wire("project", project, "organizationId", organization, "plan", plan, "title",
-                        view.get("planName"), "intake", "COMPETITION".equals(project) ? "COMPETITION_CLAIM" : "SERVICE_PROPOSAL",
-                        "evidenceRequirements", rule.get("evidenceRequirements"), "acceptedEventTypes", rule.get("acceptedEventTypes")));
+                var plan = new RevisionReference((String) view.get("planId"), (String) view.get("revisionId"));
+                var events = rule.get("acceptedEventTypes");
+                List<String> eventTypes = null;
+                if (events != null && events.isArray()) {
+                    var values = new ArrayList<String>();
+                    events.forEach(node -> values.add(node.textValue()));
+                    eventTypes = values;
+                }
+                options.add(new IntakeOption(project, organization, plan, (String) view.get("planName"),
+                        "COMPETITION".equals(project) ? "COMPETITION_CLAIM" : "SERVICE_PROPOSAL",
+                        rule.path("evidenceRequirements").textValue(), eventTypes));
             }
         }
         return page("points-intake", user, limit, cursor, organization).sliceResult(options);
     }
 
-    public PageResult<Map<String,Object>> editions(long actor, boolean admin, String organization, String keyword, int limit, String cursor) {
+    public PageResult<EditionDetail> editions(long actor, boolean admin, String organization, String keyword, int limit, String cursor) {
         if (admin) authorization.read(actor, POINTS_COMPETITION_REVIEW).require(organization);
         else {
             eligible(actor, organization);
@@ -82,22 +114,22 @@ public class CompetitionClaims {
         }
         if (keyword != null && keyword.length() > 100) throw invalid("keyword");
         var page = page("competition-editions-" + admin, actor, limit, cursor, organization, keyword);
-        return page.fromWindow(store.editions(organization, keyword, page.offset(), page.fetch()).stream().map(this::map).toList());
+        return page.fromWindow(store.editions(organization, keyword, page.offset(), page.fetch()).stream().map(row -> json.convertValue(root(row), EditionDetail.class)).toList());
     }
 
-    public PageResult<Map<String,Object>> claims(long actor, boolean admin, String organization, int limit, String cursor) {
+    public PageResult<ClaimDetail> claims(long actor, boolean admin, String organization, int limit, String cursor) {
         String person = admin ? null : authorization.self(actor);
         var scope = admin ? authorization.read(actor, POINTS_COMPETITION_REVIEW).filter(organization) : null;
         var page = page("competition-claims-" + admin, actor, limit, cursor, organization, person);
         return page.fromWindow(store.claims(scope, person, page.offset(), page.fetch()).stream()
-                .map(row -> map(row.representation())).toList());
+                .map(row -> json.convertValue(root(row.representation()), ClaimDetail.class)).toList());
     }
 
-    public Map<String,Object> claim(long actor, boolean admin, String claimId) {
+    public ClaimDetail claim(long actor, boolean admin, String claimId) {
         var claim = requireClaim(claimId, false);
         if (admin) authorization.read(actor, POINTS_COMPETITION_REVIEW).require(claim.organization());
         else if (!claim.person().equals(authorization.self(actor))) throw missing();
-        return map(claim.representation());
+        return json.convertValue(root(claim.representation()), ClaimDetail.class);
     }
 
     public JsonNode create(long user, String key, JsonNode body) {
@@ -243,17 +275,18 @@ public class CompetitionClaims {
         return numericId(evidence.path("submittedUserId").asText());
     }
 
-    public PageResult<Map<String,Object>> records(long actor, String organization, String person, String edition, int limit, String cursor) {
+    public PageResult<CompetitionRecordDetail> records(long actor, String organization, String person, String edition, int limit, String cursor) {
         var scope = authorization.read(actor, POINTS_COMPETITION_REVIEW).filter(organization);
         var page = page("competition-records", actor, limit, cursor, organization, person, edition);
         return page.fromWindow(store.records(scope, person, edition, page.offset(), page.fetch()).stream()
-                .map(row -> map(row.representation())).toList());
+                .map(row -> json.convertValue(root(row.representation()), CompetitionRecordDetail.class)).toList());
     }
 
-    public Map<String,Object> record(long actor, String id) {
+    public CompetitionHistory record(long actor, String id) {
         var row = requireRecord(id, false);
         authorization.read(actor, POINTS_COMPETITION_REVIEW).require(row.organization());
-        return history(row);
+        return new CompetitionHistory(json.convertValue(root(row.representation()), CompetitionRecordDetail.class),
+                store.history(row.id()).stream().map(event -> json.convertValue(root(event), RecordEvent.class)).toList());
     }
 
     public JsonNode correct(long actor, String id, String key, JsonNode body) {
