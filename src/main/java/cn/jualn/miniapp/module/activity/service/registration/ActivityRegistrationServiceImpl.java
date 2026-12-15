@@ -24,7 +24,7 @@ import cn.jualn.miniapp.module.activity.entity.ActivityRegistration;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.activity.mapper.ActivityRegistrationMapper;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.databind.JsonNode;

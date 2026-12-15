@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.authorization.service;
 
+import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
+
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
 
 import org.junit.jupiter.api.Test;

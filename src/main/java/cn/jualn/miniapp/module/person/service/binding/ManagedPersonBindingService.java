@@ -1,10 +1,14 @@
 package cn.jualn.miniapp.module.person.service.binding;
 
+import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
+import cn.jualn.miniapp.module.person.service.support.PersonnelValues;
+import static cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.one;
+import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.id;
+
 import cn.jualn.miniapp.module.person.bo.PersonnelAccountBO;
 import cn.jualn.miniapp.module.person.service.qualification.MentorOperationAccess;
 import cn.jualn.miniapp.module.person.mapper.QualificationMapper;
 import cn.jualn.miniapp.module.person.mapper.PersonnelAccountMapper;
-import cn.jualn.miniapp.module.person.service.facts.PersonFoundationService;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.person.service.facts.PersonReadContext;
 import cn.jualn.miniapp.module.person.service.profile.ManagedPersonService;
@@ -42,8 +46,6 @@ import static cn.jualn.miniapp.module.person.PersonProblems.problem;
 import static cn.jualn.miniapp.module.person.PersonProblems.unavailable;
 
 import static cn.jualn.miniapp.module.person.service.profile.ManagedPersonService.text;
-import static cn.jualn.miniapp.module.person.service.facts.PersonFoundationService.one;
-import static cn.jualn.miniapp.module.person.service.facts.PersonFoundationService.uuid;
 import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.key;
 
 @Service
@@ -66,7 +68,7 @@ public class ManagedPersonBindingService {
     private final cn.jualn.miniapp.module.person.service.roster.RosterAccess partyAccess;
 
     public Result<Binding> createUserPersonBinding(long actor, Bind input, String key) {
-        var command = normalize(input); long user = PersonFoundationService.userId(command.userId());
+        var command = normalize(input); long user = PersonAuthentication.userId(command.userId());
         var c = readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE, actor, user); var now = c.evaluatedAt();
         authorize(actor, command.personId(), user, now);
         String op = "createUserPersonBinding";
@@ -74,7 +76,7 @@ public class ManagedPersonBindingService {
         if (prior != null) return prior;
         versions(command); access.usable(user, now);ManagedPersonService.recheckBeforeCommit(() -> access.usable(user,facts.now()));
         if (persons.personBinding(command.personId()) != null || persons.accountBinding(user) != null) throw bindingConflict();
-        String receipt = uuid(); var row = start(actor, command, receipt, now);
+        String receipt = id(); var row = start(actor, command, receipt, now);
         var result = journal.result(binding(row), 201, "/v1/admin/user-person-bindings/" + row.getId());
         // Start writes exactly one event whose identity is the binding ID at revision one.
         journal.complete(actor, op, command.personId(), key, command, receipt, row.getId(), result, now);
@@ -89,7 +91,7 @@ public class ManagedPersonBindingService {
                 input.userBindingVersion(), input.reason(), input.verificationReference()));
         var requested = input.endedBindings().stream().sorted(java.util.Comparator.comparing(BindingVersion::bindingId)).toList();
         var normalized = new Reassociate(requested, command.personId(), command.userId(), command.personVersion(), command.personBindingVersion(), command.userBindingVersion(), command.reason(), command.verificationReference());
-        long user = PersonFoundationService.userId(command.userId());
+        long user = PersonAuthentication.userId(command.userId());
         var c = readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE, actor, user); var now = c.evaluatedAt(); authorize(actor, command.personId(), user, now);
         var rows = new LinkedHashMap<String, ManagedPersonRows.Binding>();
         for (var expected : requested) {
@@ -109,7 +111,7 @@ public class ManagedPersonBindingService {
             var row = rows.get(expected.bindingId());
             if (!"ACTIVE".equals(row.getStatus()) || !ManagedPersonService.bindingVersion(row).equals(expected.version())) throw problem(HttpStatus.PRECONDITION_FAILED, "precondition-failed");
         }
-        String receipt = uuid();
+        String receipt = id();
         for (var row : rows.values()) transitions.end(actor, row, command.reason(), command.verificationReference(), receipt, now);
         var created = start(actor, command, receipt, now);
         var result = journal.result(new BindingChange(new ArrayList<>(rows.keySet()), binding(created)), 201, "/v1/admin/user-person-bindings/" + created.getId());
@@ -129,7 +131,7 @@ public class ManagedPersonBindingService {
         String op = "endUserPersonBinding";
         var prior = journal.replay(actor, op, row.getPersonId(), key, command, Binding.class); if (prior != null) return prior;
         journal.match(match, binding(row)); if (!"ACTIVE".equals(row.getStatus())) throw bindingConflict();
-        String receipt = uuid(); String event = transitions.end(actor, row, command.command().reason(), command.command().verificationReference(), receipt, now);
+        String receipt = id(); String event = transitions.end(actor, row, command.command().reason(), command.command().verificationReference(), receipt, now);
         var result = journal.result(binding(row), 200, null);
         journal.complete(actor, op, row.getPersonId(), key, command, receipt, event, result, now);
         one(facts.advanceEpoch(Long.parseLong(c.authorityVersion())));
@@ -163,7 +165,7 @@ public class ManagedPersonBindingService {
 
     public record BindingPage(List<Binding> items, int page, int pageSize, long totalItems, LocalDateTime evaluatedAt) {}
     public BindingPage listPersonAccountBindings(long actor, String person, int page, int size) {
-        PersonFoundationService.page(page, size); var c = readers.open(actor); access.person(actor, person, false, c.evaluatedAt());
+        PersonnelValues.page(page, size); var c = readers.open(actor); access.person(actor, person, false, c.evaluatedAt());
         var items = persons.bindingHistory(person, size, (long) (page - 1) * size);
         for (var row : items) access.account(actor, row.getUserId(), c.evaluatedAt());
         return new BindingPage(items.stream().map(ManagedPersonBindingService::binding).toList(), page, size, persons.bindingHistoryCount(person), c.evaluatedAt());
@@ -185,10 +187,10 @@ public class ManagedPersonBindingService {
         if ("createManagedPerson".equals(op)) result = journal.decode(receipt.getResultJson(), Profile.class);
         else if ("createUserPersonBinding".equals(op)) {
             var binding = journal.decode(receipt.getResultJson(), Binding.class);
-            access.person(actor, binding.personId(), false, now); access.account(actor, PersonFoundationService.userId(binding.userId()), now); result = binding;
+            access.person(actor, binding.personId(), false, now); access.account(actor, PersonAuthentication.userId(binding.userId()), now); result = binding;
         } else {
             var change = journal.decode(receipt.getResultJson(), BindingChange.class);
-            access.person(actor, change.binding().personId(), false, now); access.account(actor, PersonFoundationService.userId(change.binding().userId()), now);
+            access.person(actor, change.binding().personId(), false, now); access.account(actor, PersonAuthentication.userId(change.binding().userId()), now);
             for (var id : change.endedBindingIds()) {
                 var row = persons.binding(id); if (row == null) throw unavailable();
                 access.person(actor, row.getPersonId(), false, now); access.account(actor, row.getUserId(), now);
@@ -259,7 +261,7 @@ public class ManagedPersonBindingService {
                 || "ASSOCIATE".equals(input.action()) && input.userId()==null || "END".equals(input.action()) && input.userId()!=null) throw invalid("body");
         var command=new PersonnelAccountBO.BindingChange(input.action(),input.userId(),
                 text(input.reason(),2000,"reason"),text(input.verificationReference(),256,"verificationReference"));
-        long user=input.userId()==null?actor:PersonFoundationService.userId(input.userId());
+        long user=input.userId()==null?actor:PersonAuthentication.userId(input.userId());
         var c=readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE,actor,user);
         businessBindingAccess(actor,organization,person,c.evaluatedAt());
         String operation=organization==null?"changeMentorAccountBinding":"changePartyPersonnelAccountBinding";
@@ -279,7 +281,7 @@ public class ManagedPersonBindingService {
             var occupied=persons.accountBinding(user);
             if(occupied!=null && !person.equals(occupied.getPersonId())) throw bindingConflict();
         } else if(current==null) throw bindingConflict();
-        String receipt=uuid(),event; ManagedPersonRows.Binding started=null;
+        String receipt=id(),event; ManagedPersonRows.Binding started=null;
         String endedEvent=current==null?null:transitions.end(actor,current,command.reason(),command.verificationReference(),receipt,c.evaluatedAt());
         if("ASSOCIATE".equals(command.action())) {
             var bind=new Bind(person,Long.toString(user),ManagedPersonService.profileVersion(profiles.required(person)),personSlot(person),accountSlot(user),command.reason(),command.verificationReference());
@@ -301,7 +303,7 @@ public class ManagedPersonBindingService {
     private void versions(Bind command) {
         var profile = profiles.required(command.personId());
         if (!ManagedPersonService.profileVersion(profile).equals(command.personVersion()) || !personSlot(command.personId()).equals(command.personBindingVersion())
-                || !accountSlot(PersonFoundationService.userId(command.userId())).equals(command.userBindingVersion())) throw problem(HttpStatus.PRECONDITION_FAILED, "precondition-failed");
+                || !accountSlot(PersonAuthentication.userId(command.userId())).equals(command.userBindingVersion())) throw problem(HttpStatus.PRECONDITION_FAILED, "precondition-failed");
         if (!"ACTIVE".equals(profile.getStatus())) throw problem(HttpStatus.CONFLICT, "person-archived");
     }
     private void authorize(long actor, String person, long user, LocalDateTime at) {
@@ -313,8 +315,8 @@ public class ManagedPersonBindingService {
         ManagedPersonService.recheckBeforeCommit(() -> authorize(actor,person,user,facts.now()));
     }
     private ManagedPersonRows.Binding start(long actor, Bind command, String receipt, LocalDateTime now) {
-        var row = new ManagedPersonRows.Binding(); row.setId(uuid()); row.setPersonId(command.personId());
-        row.setUserId(PersonFoundationService.userId(command.userId())); row.setStatus("ACTIVE"); row.setRevision(1);
+        var row = new ManagedPersonRows.Binding(); row.setId(id()); row.setPersonId(command.personId());
+        row.setUserId(PersonAuthentication.userId(command.userId())); row.setStatus("ACTIVE"); row.setRevision(1);
         row.setStartedAt(now); row.setVerificationMethod("ADMIN_MANUAL"); row.setSourceReference(command.verificationReference()); row.setStartedBy(actor);
         try { one(persons.insertBinding(row)); } catch (DuplicateKeyException e) { throw bindingConflict(); }
         one(persons.advancePersonSlot(row.getPersonId())); int n = persons.advanceAccountSlot(row.getUserId()); if (n != 1 && n != 2) throw unavailable();
@@ -328,12 +330,12 @@ public class ManagedPersonBindingService {
         context.requireUser(user);var now=context.evaluatedAt();access.usable(user,now);
         var profile=profiles.required(person);
         if(!"ACTIVE".equals(profile.getStatus()) || persons.personBinding(person)!=null || persons.accountBinding(user)!=null) throw bindingConflict();
-        var row=new ManagedPersonRows.Binding();row.setId(uuid());row.setPersonId(person);row.setUserId(user);
+        var row=new ManagedPersonRows.Binding();row.setId(id());row.setPersonId(person);row.setUserId(user);
         row.setStatus("ACTIVE");row.setRevision(1);row.setStartedAt(now);row.setStartedBy(user);
         row.setVerificationMethod("ROSTER_EXACT_MATCH");row.setSourceReference(source);
         try {one(persons.insertBinding(row));} catch(DuplicateKeyException e) {throw bindingConflict();}
         one(persons.advancePersonSlot(person));int changed=persons.advanceAccountSlot(user);if(changed!=1 && changed!=2) throw unavailable();
-        String receipt=uuid();
+        String receipt=id();
         journal.event(user,person,"BINDING",row.getId(),1,row.getId(),"createMyPartyIdentityApplication.binding",
             "Exact verified identifier and profile name match",source,null,ManagedPersonService.bindingVersion(row),receipt,now);
         var result=journal.result(binding(row),201,null);
@@ -345,7 +347,7 @@ public class ManagedPersonBindingService {
     private String accountSlot(long user) { return "account-binding:" + user + ":" + persons.accountSlot(user); }
     private static Bind normalize(Bind c) {
         if (c == null) throw invalid("body");
-        return new Bind(text(c.personId(), 128, "personId"), Long.toString(PersonFoundationService.userId(c.userId())),
+        return new Bind(text(c.personId(), 128, "personId"), Long.toString(PersonAuthentication.userId(c.userId())),
                 text(c.personVersion(), 128, "personVersion"), text(c.personBindingVersion(), 128, "personBindingVersion"), text(c.userBindingVersion(), 128, "userBindingVersion"),
                 text(c.reason(), 2000, "reason"), text(c.verificationReference(), 256, "verificationReference"));
     }

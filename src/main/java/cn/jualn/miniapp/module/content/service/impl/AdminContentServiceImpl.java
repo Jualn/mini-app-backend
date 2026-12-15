@@ -38,7 +38,7 @@ public class AdminContentServiceImpl implements AdminContentService {
     private String previewUrl(String url){return url!=null && url.contains(cn.jualn.miniapp.module.media.service.MediaDeliveryUrls.PATH)?deliveryUrls.getObject().adminVariant(url):url;}
 
     @Override public void lockReportTarget(AdminContentType type,long id) {if(type==AdminContentType.POST)postService.lockForReport(id);else commentService.lockForReport(id); }
-    private final cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization;
+    private final cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
     @org.springframework.beans.factory.annotation.Autowired private cn.jualn.miniapp.module.post.service.GrowthRecordAccess growthAccess;
     @org.springframework.beans.factory.annotation.Autowired private cn.jualn.miniapp.module.post.service.GrowthRecordService growthRecords;
     @org.springframework.beans.factory.annotation.Autowired private cn.jualn.miniapp.module.content.service.GrowthManagementTargets growthTargets;

@@ -43,7 +43,7 @@ public class AdminReportCaseServiceImpl implements AdminReportCaseService {
     @Autowired
     private cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal managementAudit;
 
-    private final cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization;
+    private final cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
     @Autowired private cn.jualn.miniapp.module.content.service.GrowthManagementTargets growth;
     @Autowired private cn.jualn.miniapp.module.post.service.GrowthRecordAccess growthAccess;
 

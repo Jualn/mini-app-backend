@@ -1,6 +1,8 @@
 package cn.jualn.miniapp.module.person.service.profile;
 
-import cn.jualn.miniapp.module.person.service.facts.PersonFoundationService;
+import static cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.one;
+import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.id;
+
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.person.service.facts.PersonReadContext;
 import cn.jualn.miniapp.module.person.service.support.ManagedPersonJournal;
@@ -32,8 +34,6 @@ import static cn.jualn.miniapp.module.person.PersonProblems.missing;
 import static cn.jualn.miniapp.module.person.PersonProblems.problem;
 import static cn.jualn.miniapp.module.person.PersonProblems.unavailable;
 import static cn.jualn.miniapp.module.person.service.profile.ManagedPersonService.text;
-import static cn.jualn.miniapp.module.person.service.facts.PersonFoundationService.one;
-import static cn.jualn.miniapp.module.person.service.facts.PersonFoundationService.uuid;
 
 @Service
 @RequiredArgsConstructor
@@ -92,7 +92,7 @@ public class ManagedPersonIdentifierService {
                                                String key, LocalDateTime now) {
         String op = "createPersonIdentifier";
         var row = new ManagedPersonRows.Identifier();
-        row.setId(uuid());
+        row.setId(id());
         row.setPersonId(person);
         row.setIdentifierType(command.identifierType());
         row.setNamespace(command.namespace());
@@ -101,7 +101,7 @@ public class ManagedPersonIdentifierService {
         row.setRevision(1);
         row.setSourceReference(command.verificationReference());
         protect(row, command.value());
-        String receipt = uuid(), event = uuid();
+        String receipt = id(), event = id();
         try {
             one(persons.insertIdentifier(row));
         } catch (DuplicateKeyException e) {
@@ -143,7 +143,7 @@ public class ManagedPersonIdentifierService {
         }
         one(persons.updateIdentifier(row));
         one(persons.saveIdentifierVersion(row));
-        String receipt = uuid(), event = uuid();
+        String receipt = id(), event = id();
         var result = journal.result(identifier(row), 200, null);
         journal.event(actor, person, "IDENTIFIER", id, row.getRevision(), event, op, command.reason(), command.verificationReference(), before, version(row), receipt, now);
         journal.complete(actor, op, target, key, command, receipt, event, result, now);
@@ -235,7 +235,7 @@ public class ManagedPersonIdentifierService {
         var namespace = namespaces.items().get(0);
         var now = context.evaluatedAt();
         var row = new ManagedPersonRows.Identifier();
-        row.setId(uuid());
+        row.setId(id());
         row.setPersonId(person);
         row.setIdentifierType(namespace.identifierType());
         row.setNamespace(namespace.namespace());
@@ -246,7 +246,7 @@ public class ManagedPersonIdentifierService {
         protect(row, text(raw, 100, "studentNumber"));
         one(persons.insertIdentifier(row));
         one(persons.saveIdentifierVersion(row));
-        String receipt = uuid(), event = uuid();
+        String receipt = id(), event = id();
         journal.event(actor, person, "IDENTIFIER", row.getId(), 1, event, "commitPartyRosterImport.identifier", "Verified roster import", "Verified roster source", null, version(row), receipt, now);
         journal.complete(actor, "commitPartyRosterImport.identifier", source, key, List.of(person, namespace.namespace(), raw), receipt, event,
                 journal.result(identifier(row), 201, "/v1/admin/persons/" + person + "/identifiers/" + row.getId()), now);

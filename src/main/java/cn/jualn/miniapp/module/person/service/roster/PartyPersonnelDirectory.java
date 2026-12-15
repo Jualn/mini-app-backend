@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.person.service.roster;
 
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Source;
-import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.service.profile.ManagedPersonIdentifierService;
@@ -63,12 +63,12 @@ public class PartyPersonnelDirectory {
     public record MemberPage(List<Member> items, int page, int pageSize, long totalItems, Instant evaluatedAt) {
     }
 
-    public cn.jualn.miniapp.module.person.bo.QualificationBO.Page<cn.jualn.miniapp.module.person.bo.PersonnelAccountBO.AccountOption> accounts(
+    public cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Page<cn.jualn.miniapp.module.person.bo.PersonnelAccountBO.AccountOption> accounts(
             long actor,String organization,String person,String q,int pageNumber,int pageSize) {
         page(pageNumber,pageSize);
         q=cn.jualn.miniapp.module.person.service.support.PersonnelValues.text(q,100,"q");
         var c=readers.open(actor); access.requireBinding(actor,organization,person,c.evaluatedAt());
-        return new cn.jualn.miniapp.module.person.bo.QualificationBO.Page<>(
+        return new cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Page<>(
                 accountCandidates.accounts(q,person,actor,(long)(pageNumber-1)*pageSize,pageSize),pageNumber,pageSize,
                 accountCandidates.accountCount(q,person,actor),c.evaluatedAt().toInstant(ZoneOffset.UTC));
     }

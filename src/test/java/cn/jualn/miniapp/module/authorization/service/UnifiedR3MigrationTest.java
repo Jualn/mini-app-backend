@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.authorization.service;
 
+import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
+
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;

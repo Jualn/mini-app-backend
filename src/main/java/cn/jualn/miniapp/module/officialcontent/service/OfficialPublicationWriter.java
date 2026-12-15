@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.officialcontent.service;
 import cn.jualn.miniapp.config.TimeConfig;
 
 import org.springframework.http.HttpStatus;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.admin.operation.service.AdminOperationLogService;
 import cn.jualn.miniapp.module.officialcontent.entity.OfficialContent;
 import cn.jualn.miniapp.module.officialcontent.mapper.OfficialContentMapper;

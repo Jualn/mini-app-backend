@@ -51,7 +51,7 @@ class ReportServiceImplTest {
     }
 
     @Mock
-    private cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization;
+    private cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
 
     @Mock
     private ReportMapper reportMapper;

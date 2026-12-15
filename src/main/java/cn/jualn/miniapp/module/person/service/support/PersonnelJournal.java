@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.person.service.support;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Propagation;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.Resource;
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
 import cn.jualn.miniapp.module.person.entity.PersonRows;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 import java.time.LocalDateTime;
@@ -40,11 +40,11 @@ public class PersonnelJournal {
         var event=mapper.event(row.getEventId());
         if(event==null || !row.getId().equals(event.getReceiptId())) throw unavailable();
         T value=decode(row.getResultJson(),type);
-        if(value instanceof cn.jualn.miniapp.module.person.bo.QualificationBO.Mentor prior
+        if(value instanceof cn.jualn.miniapp.module.person.model.qualification.MentorQualification.Mentor prior
                 && (prior.personStatus()==null || prior.bindingState()==null || prior.accountAvailability()==null)) throw unavailable();
-        if(value instanceof cn.jualn.miniapp.module.person.bo.QualificationBO.Import prior) {
+        if(value instanceof cn.jualn.miniapp.module.person.model.roster.RosterImportModels.Import prior) {
             var current=qualifications.rosterImport(prior.importId());if(current==null) throw unavailable();
-            value=type.cast(new cn.jualn.miniapp.module.person.bo.QualificationBO.Import(prior.importId(),prior.organizationId(),prior.sourceReference(),prior.state(),
+            value=type.cast(new cn.jualn.miniapp.module.person.model.roster.RosterImportModels.Import(prior.importId(),prior.organizationId(),prior.sourceReference(),prior.state(),
                 prior.columns(),prior.version(),prior.expiresAt(),prior.rowCount(),prior.invalidRowCount(),prior.importedCount(),prior.mapping(),current.getNamespace(),
                 current.getWorkbook()==null || !current.getFileRetainUntil().isAfter(mapper.now())?"PURGED":"AVAILABLE",PersonnelValues.instant(current.getFileRetainUntil()),
                 prior.planId(),prior.planExpiresAt()));
@@ -60,21 +60,21 @@ public class PersonnelJournal {
                            long version,Object before,T after,String reason,String reference,String method,String source,
                            Long sourceVersion,Long approver,LocalDateTime at,int status,String location,
                            String localOrg,Object localBefore,Object localAfter) {
-        key(key);var e=new PersonRows.Event();e.setId(eventId);e.setAggregateType(aggregate);e.setAggregateId(after instanceof cn.jualn.miniapp.module.person.model.PartyIdentityApplication application?application.applicationId():after instanceof cn.jualn.miniapp.module.person.bo.QualificationBO.Mentor mentor?mentor.personId():target);
+        key(key);var e=new PersonRows.Event();e.setId(eventId);e.setAggregateType(aggregate);e.setAggregateId(after instanceof cn.jualn.miniapp.module.person.model.PartyIdentityApplication application?application.applicationId():after instanceof cn.jualn.miniapp.module.person.model.qualification.MentorQualification.Mentor mentor?mentor.personId():target);
         if("PERSON".equals(aggregate) || "MENTOR".equals(aggregate)) e.setPersonId(e.getAggregateId());
         e.setAggregateVersion(version);e.setOperation(operation);e.setBeforeJson(before==null?null:encode(before));e.setAfterJson(encode(after));
-        if(command instanceof cn.jualn.miniapp.module.person.bo.QualificationBO.QualificationChange change) e.setOperation(change.action());
+        if(command instanceof cn.jualn.miniapp.module.person.model.qualification.MentorQualification.QualificationChange change) e.setOperation(change.action());
         e.setOperatorUserId(actor);e.setRecordedAt(at);e.setReason(reason);e.setVerificationReference(reference);
         e.setSource("PERSON".equals(aggregate) && "ROSTER_IMPORT".equals(method)?"ROSTER_IMPORT":"ROSTER_EXACT_MATCH".equals(method)?method:"ADMIN_VERIFIED_SOURCE");
         e.setVerificationMethod(method);e.setSourceReference(source);e.setSourceVersion(sourceVersion);e.setSourceApprover(approver);
-        var pending="createPartyRosterImport".equals(operation)?mapper.receipt(actor,operation,((cn.jualn.miniapp.module.person.bo.QualificationBO.Import)after).organizationId(),key):null;
+        var pending="createPartyRosterImport".equals(operation)?mapper.receipt(actor,operation,((cn.jualn.miniapp.module.person.model.roster.RosterImportModels.Import)after).organizationId(),key):null;
         if(pending!=null && (pending.getStatus()!=202 || !pending.getFingerprint().equals(fingerprint(command)))) throw unavailable();
         e.setReceiptId(pending==null?id():pending.getId());e.setTraceId(org.slf4j.MDC.get("traceId"));
         if(localOrg!=null) {e.setOperation("LOCAL_MEMBERSHIP_CHANGE");e.setLocalOrganizationId(localOrg);e.setLocalBeforeJson(encode(localBefore));e.setLocalAfterJson(encode(localAfter));}
         one(mapper.insertEvent(e));
         managementAudit.personFact(eventId,e.getReceiptId(),actor,operation,aggregate,target,e.getPersonId(),e.getBeforeJson(),e.getAfterJson(),at);
         var r=new PersonRows.Receipt();r.setId(e.getReceiptId());r.setActor(actor);r.setOperation(operation);
-        r.setTarget("createPartyRosterImport".equals(operation)?((cn.jualn.miniapp.module.person.bo.QualificationBO.Import)after).organizationId():target);r.setCommandKey(key);
+        r.setTarget("createPartyRosterImport".equals(operation)?((cn.jualn.miniapp.module.person.model.roster.RosterImportModels.Import)after).organizationId():target);r.setCommandKey(key);
         r.setFingerprint(fingerprint(command));r.setResultJson(encode(localAfter==null?after:JSON.valueToTree(localAfter).get("fact")));
         r.setEtag(etag(version));r.setLocation(location);r.setStatus(status);r.setEventId(eventId);r.setCreatedAt(at);one(pending==null?mapper.insertReceipt(r):qualifications.completeUploadReceipt(r));
         return new Resource<>(after,r.getEtag(),location,status);

@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.person.service.qualification;
 
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
-import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.mapper.QualificationMapper;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;

@@ -536,7 +536,7 @@ class ArticleDatabaseTest {
   @Bean CosService cos() { var cos=mock(CosService.class); when(cos.buildPublicUrl(anyString())).thenAnswer(i->"https://cdn.example/"+i.getArgument(0)); return cos; }
   @Bean cn.jualn.miniapp.common.mapper.EnumConverter enums() { return new cn.jualn.miniapp.common.mapper.EnumConverter(); }
   @Bean MediaConverter mediaConverter() { return Mappers.getMapper(MediaConverter.class); }
-  @Bean MediaService media(MediaConverter c,MediaAttachmentMapper a,SubjectExistenceService t,CosService cos,MediaUploadRecordService u,ArticleMediaService articleMedia) { return new MediaServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), c,a,t,cos,null,null,u,articleMedia); }
+  @Bean MediaService media(MediaConverter c,MediaAttachmentMapper a,SubjectExistenceService t,CosService cos,MediaUploadRecordService u,ArticleMediaService articleMedia) { return new MediaServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), c,a,t,cos,null,null,u,articleMedia); }
   @Bean AttachmentReadService reads(cn.jualn.miniapp.module.media.service.MediaQueries m,cn.jualn.miniapp.module.media.service.MediaAccess access,ArticleService a) { return new AttachmentReadServiceImpl(m,access,org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.officialcontent.service.OfficialContentService.class),a,org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.PostPublicAccess.class)); }
   @Bean cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper communityComments() {return mock(cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper.class);}
   @Bean CommentNotificationFactsService commentFacts(CommentMapper c) { return id->{var v=c.articleCommentIncludingDeleted(id); return v==null?null:new CommentNotificationFactsService.Fact(id,v.getUserId(),v.getTargetType(),v.getTargetId(),v.getContent());}; }
@@ -559,9 +559,9 @@ class ArticleDatabaseTest {
   }
   @Bean cn.jualn.miniapp.module.media.service.MediaAccess mediaAccess(MediaAttachmentMapper a,
       cn.jualn.miniapp.module.media.service.MediaQueries q,MediaUploadRecordService uploads,
-      org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.authorization.service.CurrentAuthorization> auth,
+      org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization> auth,
       org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.media.service.ArticleMediaService> article) {
-    return new cn.jualn.miniapp.module.media.service.MediaAccessService(auth.getIfAvailable(()->org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class)),a,q,uploads,
+    return new cn.jualn.miniapp.module.media.service.MediaAccessService(auth.getIfAvailable(()->org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class)),a,q,uploads,
       article.getIfAvailable(()->org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.ArticleMediaService.class)));
   }
 

@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.post;
 
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
-import cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
 
 import cn.dev33.satoken.context.mock.SaTokenContextMockUtil;
 import cn.dev33.satoken.exception.NotLoginException;

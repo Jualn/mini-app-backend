@@ -1,5 +1,12 @@
 package cn.jualn.miniapp.module.person.service.facts;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+
+import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.id;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.person.bo.PersonBO.History;
 import cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange;
@@ -17,7 +24,6 @@ import java.time.LocalDateTime;
 
 import cn.jualn.miniapp.module.person.bo.PersonBO.RosterCompleteness;
 
-
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -25,8 +31,6 @@ import org.springframework.stereotype.Service;
 import static cn.jualn.miniapp.module.person.PersonProblems.conflict;
 import static cn.jualn.miniapp.module.person.PersonProblems.problem;
 import static cn.jualn.miniapp.module.person.PersonProblems.unavailable;
-
-import static cn.jualn.miniapp.module.person.service.facts.PersonFoundationService.*;
 
 /** Shared immutable Person fact events, receipts and their historical representation. */
 @Service
@@ -58,7 +62,7 @@ public class PersonFactJournal {
     }
 
     void persist(long actor, String op, String target, String key, Object command, String eventId, String aggregate, long version, String operation, Object before, Object after, String reason, String reference, String source, String corrects, Result<?> result, LocalDateTime now, LocalMembership localBefore) {
-        String receipt = uuid();
+        String receipt = id();
         var e = new PersonRows.Event();
         e.setId(eventId);
         e.setAggregateType(aggregate);
@@ -138,6 +142,23 @@ public class PersonFactJournal {
             throw ContractProblemException.validation(new ContractProblemException.Violation("header", "If-Match", "INVALID_VALUE", "Use a single strong ETag"));
         if (!result(value, 200, null).etag().equals(supplied))
             throw problem(HttpStatus.PRECONDITION_FAILED, "precondition-failed");
+    }
+
+    public static String hash(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public static void key(String key) {
+        if (key == null || !key.matches("[A-Za-z0-9_-]{1,128}"))
+            throw ContractProblemException.validation(new ContractProblemException.Violation("header", "Idempotency-Key", "INVALID_VALUE", "Invalid idempotency key"));
+    }
+
+    public static void one(int count) {
+        if (count != 1) throw unavailable();
     }
 
 }

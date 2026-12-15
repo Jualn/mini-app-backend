@@ -8,7 +8,16 @@ import cn.jualn.miniapp.module.auth.service.LoginAttemptLimiter;
 import cn.jualn.miniapp.module.user.service.*;
 import cn.jualn.miniapp.module.user.bo.UserProfileBO;
 import cn.jualn.miniapp.module.user.enums.*;
-import cn.jualn.miniapp.module.authorization.service.*;
+import cn.jualn.miniapp.module.authorization.service.access.BusinessAuthorizationLease;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
+import cn.jualn.miniapp.module.authorization.service.access.RbacGovernanceService;
+import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
+import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
+import cn.jualn.miniapp.module.authorization.service.catalog.UnifiedDutyCatalog;
+import cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader;
+import cn.jualn.miniapp.module.authorization.service.governance.UnifiedAuthorizationService;
+import cn.jualn.miniapp.module.authorization.service.root.AuthorizationTestRoot;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
 import cn.jualn.miniapp.module.admin.auth.service.*;
 import cn.jualn.miniapp.module.admin.auth.store.*;
@@ -80,7 +89,7 @@ class SecurityFoundationDatabaseHttpTest {
         assertTrue(SaManager.getSaTokenDao().getClass().getName().contains("Redis"),"Real Sa Redis DAO required");
         jdbc=new JdbcTemplate(context.getBean(DataSource.class)); users=context.getBean(UserService.class); userAccounts=context.getBean(UserAccountService.class); userIdentities=context.getBean(UserWechatIdentityService.class);
         jdbc.update("INSERT INTO user_profile(id,openid,nickname,status) VALUES(42,'p1-user42','P1 user',1),(43,'p1-user43','other',1),(9,'p1-admin','operator',1)");
-        cn.jualn.miniapp.module.authorization.service.AuthorizationTestRoot.initializeSubjects(jdbc);
+        cn.jualn.miniapp.module.authorization.service.root.AuthorizationTestRoot.initializeSubjects(jdbc);
     }
 
     @BeforeEach void reset() {
@@ -242,7 +251,7 @@ class SecurityFoundationDatabaseHttpTest {
     }
     String assignment(long user,String role,String space) {
         if("ROOT".equals(role)) {
-            try {cn.jualn.miniapp.module.authorization.service.AuthorizationTestRoot.bootstrap(url,context.getBean(DataSource.class),user);}
+            try {cn.jualn.miniapp.module.authorization.service.root.AuthorizationTestRoot.bootstrap(url,context.getBean(DataSource.class),user);}
             catch(Exception failure){throw new IllegalStateException(failure);}
             return jdbc.queryForObject("SELECT id FROM rbac_user_role_assignment WHERE role_code='ROOT' AND revoked_at IS NULL",String.class);
         }

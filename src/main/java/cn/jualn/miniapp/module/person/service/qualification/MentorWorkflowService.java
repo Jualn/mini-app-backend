@@ -1,10 +1,14 @@
 package cn.jualn.miniapp.module.person.service.qualification;
 
-import cn.jualn.miniapp.module.person.service.facts.PersonFoundationService;
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels;
+import cn.jualn.miniapp.module.person.model.qualification.MentorQualification;
+
+
+import cn.jualn.miniapp.module.person.service.facts.PersonFactJournal;
+
 import cn.jualn.miniapp.module.person.PersonProblems;
 import cn.jualn.miniapp.module.person.bo.MentorWorkflowBO;
 import cn.jualn.miniapp.module.person.bo.PersonnelAccountBO;
-import cn.jualn.miniapp.module.person.bo.QualificationBO;
 import cn.jualn.miniapp.module.person.mapper.MentorWorkflowMapper;
 import cn.jualn.miniapp.module.person.mapper.QualificationMapper;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
@@ -36,35 +40,35 @@ public class MentorWorkflowService {
     private final MentorManagementService mentors;
     private final PersonnelJournal journal;
 
-    public QualificationBO.Page<MentorWorkflowBO.Candidate> candidates(long actor, String q, int page, int size) {
+    public PersonnelQueryModels.Page<MentorWorkflowBO.Candidate> candidates(long actor, String q, int page, int size) {
         page(page,size); q=text(q,100,"q"); var c=readers.open(actor);
         // New scoped capability is required; the old qualification duty does not gain personnel search.
         var d=access.decision(actor,c.evaluatedAt());
         if(!MentorOperationAccess.allows(d,"mentor:create",null)) throw PersonProblems.denied();
-        return new QualificationBO.Page<>(mapper.candidates(q,(long)(page-1)*size,size),page,size,mapper.candidateCount(q),instant(c.evaluatedAt()));
+        return new PersonnelQueryModels.Page<>(mapper.candidates(q,(long)(page-1)*size,size),page,size,mapper.candidateCount(q),instant(c.evaluatedAt()));
     }
 
-    public QualificationBO.Resource<QualificationBO.Mentor> create(long actor, MentorWorkflowBO.Create input, String key) {
+    public PersonnelQueryModels.Resource<MentorQualification.Mentor> create(long actor, MentorWorkflowBO.Create input, String key) {
         if(input==null) throw invalid("body");
         var command=new MentorWorkflowBO.Create(text(input.realName(),100,"realName"),text(input.position(),200,"position"),
                 text(input.affiliation(),200,"affiliation"),text(input.reason(),2000,"reason"),text(input.verificationReference(),256,"verificationReference"));
         var c=readers.open(PersonAuthorityGate.Access.EXCLUSIVE,actor);
         if(!MentorOperationAccess.allows(access.decision(actor,c.evaluatedAt()),"mentor:create",null)) throw PersonProblems.denied();
-        var prior=journal.replay(actor,"createMentorWithPerson","MENTOR_DIRECTORY",key,command,QualificationBO.Mentor.class);
+        var prior=journal.replay(actor,"createMentorWithPerson","MENTOR_DIRECTORY",key,command,MentorQualification.Mentor.class);
         if(prior!=null) return prior;
         var person=persons.createFromMentor(actor,command.realName(),command.verificationReference(),key,c);
         var result=mentors.createWithin(actor,person.personId(),command,key,c);
-        PersonFoundationService.one(facts.advanceEpoch(Long.parseLong(c.authorityVersion())));
+        PersonFactJournal.one(facts.advanceEpoch(Long.parseLong(c.authorityVersion())));
         ManagedPersonService.recheckBeforeCommit(() -> {
             if(!MentorOperationAccess.allows(access.decision(actor,facts.now()),"mentor:create",null)) throw PersonProblems.denied();
         });
         return result;
     }
 
-    public QualificationBO.Page<PersonnelAccountBO.AccountOption> accounts(long actor,String person,String q,int page,int size) {
+    public PersonnelQueryModels.Page<PersonnelAccountBO.AccountOption> accounts(long actor,String person,String q,int page,int size) {
         page(page,size);q=text(q,100,"q");var c=readers.open(actor);
         access.writable(actor,"mentor:binding-manage",person,c.evaluatedAt());
         if(mentorRecords.mentor(person)==null) throw PersonProblems.missing();
-        return new QualificationBO.Page<>(accounts.accounts(q,person,actor,(long)(page-1)*size,size),page,size,accounts.accountCount(q,person,actor),instant(c.evaluatedAt()));
+        return new PersonnelQueryModels.Page<>(accounts.accounts(q,person,actor,(long)(page-1)*size,size),page,size,accounts.accountCount(q,person,actor),instant(c.evaluatedAt()));
     }
 }

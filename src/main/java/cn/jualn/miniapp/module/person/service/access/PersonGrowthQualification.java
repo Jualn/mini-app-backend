@@ -4,7 +4,7 @@ import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 import cn.jualn.miniapp.module.person.entity.PersonRows;
 import cn.jualn.miniapp.module.person.service.binding.PersonBindingTrust;
-import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 import cn.jualn.miniapp.module.post.service.GrowthQualification;
 import cn.jualn.miniapp.module.post.GrowthProblems;
 import lombok.RequiredArgsConstructor;

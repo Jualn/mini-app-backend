@@ -17,7 +17,7 @@ import static org.mockito.ArgumentMatchers.*;
 class MediaProfileSnapshotTest {
     private final CosService cos = mock(CosService.class);
     private final MediaUploadRecordService records = mock(MediaUploadRecordService.class);
-    private final MediaServiceImpl media = new MediaServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), mock(MediaConverter.class), mock(MediaAttachmentMapper.class),
+    private final MediaServiceImpl media = new MediaServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), mock(MediaConverter.class), mock(MediaAttachmentMapper.class),
             mock(SubjectExistenceService.class), cos,null,null, records, org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.ArticleMediaService.class));
     @BeforeEach void setup() { UserContext.setUserId(7L); }
     @AfterEach void close() { UserContext.clear(); }

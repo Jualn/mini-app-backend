@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.module.media.service.impl;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
-import cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
 
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.*;

@@ -11,7 +11,7 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.audit.service.ContentSafetyAuthorization;
 import cn.jualn.miniapp.module.audit.service.ContentSafetyInvalidation;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.comment.bo.AdminCommentActionBO;
 import cn.jualn.miniapp.module.comment.entity.Comment;
 import cn.jualn.miniapp.module.comment.enums.CommentStatus;

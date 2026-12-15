@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.post.service;
 import cn.jualn.miniapp.module.post.mapper.*;
 import cn.jualn.miniapp.module.post.bo.PostCommunityBO.*;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import java.util.List;

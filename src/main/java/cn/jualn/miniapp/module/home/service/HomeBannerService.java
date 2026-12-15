@@ -4,7 +4,7 @@ import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
 import cn.jualn.miniapp.module.article.service.ArticleService;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.home.mapper.HomeBannerMapper;
 import cn.jualn.miniapp.module.home.mapper.HomeBannerMapper.Row;
 import cn.jualn.miniapp.module.home.model.HomeContent.*;

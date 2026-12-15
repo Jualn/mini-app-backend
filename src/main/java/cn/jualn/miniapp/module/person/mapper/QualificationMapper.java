@@ -6,7 +6,7 @@ import cn.jualn.miniapp.module.person.entity.QualificationRows.Import;
 import cn.jualn.miniapp.module.person.entity.QualificationRows.Mentor;
 
 import cn.jualn.miniapp.module.person.entity.PersonRows.Event;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.Answer;
+import cn.jualn.miniapp.module.person.model.qualification.MentorQualification.Answer;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;

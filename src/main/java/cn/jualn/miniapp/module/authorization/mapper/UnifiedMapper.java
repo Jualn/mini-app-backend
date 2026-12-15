@@ -8,8 +8,7 @@ import org.apache.ibatis.annotations.Param;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.AuthorityRow;
-import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.PreviewRow;
+
 
 @Mapper
 public interface UnifiedMapper {

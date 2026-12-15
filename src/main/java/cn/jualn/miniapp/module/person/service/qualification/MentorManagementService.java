@@ -5,27 +5,25 @@ import cn.jualn.miniapp.module.person.bo.MentorWorkflowBO;
 import cn.jualn.miniapp.module.person.service.facts.PersonReadContext;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
-import cn.jualn.miniapp.module.person.service.roster.PartyRosterService;
 import cn.jualn.miniapp.module.person.service.support.PersonnelJournal;
-import cn.jualn.miniapp.module.person.service.support.PersonnelValues;
 
 import org.springframework.transaction.annotation.Isolation;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.Answer;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.Audit;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.CertifiedMentor;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.Mentor;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.Page;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.ProfileWrite;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.QualificationChange;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.Resource;
+import cn.jualn.miniapp.module.person.model.qualification.MentorQualification.Answer;
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Audit;
+import cn.jualn.miniapp.module.person.model.qualification.MentorQualification.CertifiedMentor;
+import cn.jualn.miniapp.module.person.model.qualification.MentorQualification.Mentor;
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Page;
+import cn.jualn.miniapp.module.person.model.qualification.MentorQualification.ProfileWrite;
+import cn.jualn.miniapp.module.person.model.qualification.MentorQualification.QualificationChange;
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
 
 import cn.jualn.miniapp.module.person.entity.QualificationRows;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 import cn.jualn.miniapp.module.person.mapper.QualificationMapper;
 
-import cn.jualn.miniapp.module.authorization.service.RbacCatalog;
-import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
+import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
+import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 
 import java.time.LocalDateTime;
 

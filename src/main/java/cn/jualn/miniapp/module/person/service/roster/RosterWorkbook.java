@@ -4,13 +4,13 @@ import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
 import cn.jualn.miniapp.module.person.service.support.PersonnelValues;
 
-import cn.jualn.miniapp.module.person.bo.QualificationBO.Column;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.HeaderColumn;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.Mapping;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.ParsedRow;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.PrivateValues;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.RowError;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.Sheet;
+import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.Column;
+import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.HeaderColumn;
+import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.Mapping;
+import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.ParsedRow;
+import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.PrivateValues;
+import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.RowError;
+import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.Sheet;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;

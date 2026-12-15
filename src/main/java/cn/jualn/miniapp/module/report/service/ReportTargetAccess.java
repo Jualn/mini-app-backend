@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.report.service;
 
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.content.service.GrowthManagementTargets;
 import cn.jualn.miniapp.module.content.service.ReportTargetAuthorization;
 import cn.jualn.miniapp.module.media.service.MediaEvidencePolicy;

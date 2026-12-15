@@ -21,7 +21,7 @@ public class PublicEventTestServices {
     private PublicEventDraftService drafts;
     private PublicEventServiceImpl legacy;
 
-    public PublicEventTestServices(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization,
+    public PublicEventTestServices(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization,
             cn.jualn.miniapp.module.eventcontent.service.EventContentService eventContentService,
             PublicEventMapper examInfoMapper,
             PublicEventSubscriptionMapper examSubscriptionMapper,

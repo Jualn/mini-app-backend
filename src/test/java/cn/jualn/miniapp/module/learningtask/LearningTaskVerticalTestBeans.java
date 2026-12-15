@@ -3,9 +3,9 @@ package cn.jualn.miniapp.module.learningtask;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.audit.service.LearningTaskTextSafetyCheckService;
 import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
-import cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader;
-import cn.jualn.miniapp.module.authorization.service.RbacCatalog;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
+import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.learningtask.service.access.CurrentTaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy;
@@ -41,9 +41,9 @@ import static org.mockito.Mockito.mock;
 @Import({cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,LearningTaskScopePolicy.class,
         cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.class,cn.jualn.miniapp.module.person.service.facts.PersonCatalog.class,
         cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess.class,
-        cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization.class,
-        cn.jualn.miniapp.module.authorization.service.UnifiedDutyReader.class,cn.jualn.miniapp.module.authorization.service.UnifiedDutyCatalog.class,
-        cn.jualn.miniapp.module.authorization.service.UnifiedAuthorizationService.class,
+        cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization.class,
+        cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader.class,cn.jualn.miniapp.module.authorization.service.catalog.UnifiedDutyCatalog.class,
+        cn.jualn.miniapp.module.authorization.service.governance.UnifiedAuthorizationService.class,
         CurrentAuthorization.class,RbacAuthorizationReader.class,AuthorizationPermissions.class,LearningTaskAuthorizationPolicy.class,
         CurrentTaskAuthority.class, LearningTaskResponsibilities.class, PublicTaskArticles.class, PrivateTaskMaterials.class, TrustedTaskTextScreening.class, PlanTaskCredits.class, DurableTaskNoticeAcceptance.class,LearningTaskTextSafetyCheckService.class,UserLearningTaskRecipientService.class,
         LearningTaskNotifications.class,NotificationInboxService.class,cn.jualn.miniapp.infrastructure.async.job.JobService.class,

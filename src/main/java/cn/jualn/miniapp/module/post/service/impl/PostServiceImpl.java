@@ -40,7 +40,7 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class PostServiceImpl implements PostService {
-    private final cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization;
+    private final cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
     private final cn.jualn.miniapp.module.post.service.PostOrganizationService organization;
     private final cn.jualn.miniapp.module.post.service.PostCommentPermissions permissions;
     private final PostMapper postMapper;

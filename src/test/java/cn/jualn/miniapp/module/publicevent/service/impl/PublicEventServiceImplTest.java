@@ -63,7 +63,7 @@ class PublicEventServiceImplTest {
 
     @Test void replacementFreezesPublicEventChangesBeforeSubjectChangesAgain() {
         var notifications = org.mockito.Mockito.mock(cn.jualn.miniapp.module.notify.service.NotifyService.class);
-        var service = new PublicEventTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.eventcontent.service.EventContentService.class),
+        var service = new PublicEventTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.eventcontent.service.EventContentService.class),
                 examInfoMapper, examSubscriptionMapper, examConverter, mediaService, mediaService, timelineService, userService,
                 redisService, interactService, examSubscriptionService, notifications,
                 new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()));
@@ -106,7 +106,7 @@ class PublicEventServiceImplTest {
 
     @Test
     void pageExam_shouldDefaultToPublishedAndSetNextCursor() {
-        PublicEventTestServices service = new PublicEventTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class),
+        PublicEventTestServices service = new PublicEventTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class),
                 org.mockito.Mockito.mock(cn.jualn.miniapp.module.eventcontent.service.EventContentService.class),
                 examInfoMapper, examSubscriptionMapper, examConverter, mediaService, mediaService, timelineService, userService, redisService, interactService, examSubscriptionService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.notify.service.NotifyService.class), new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()));
         service.managementAudit(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
@@ -135,7 +135,7 @@ class PublicEventServiceImplTest {
 
     @Test
     void getExamDetail_shouldRejectUnpublishedBeforeLoadingChildren() {
-        PublicEventTestServices service = new PublicEventTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class),
+        PublicEventTestServices service = new PublicEventTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class),
                 org.mockito.Mockito.mock(cn.jualn.miniapp.module.eventcontent.service.EventContentService.class),
                 examInfoMapper, examSubscriptionMapper, examConverter, mediaService, mediaService, timelineService, userService,
                 redisService, interactService, examSubscriptionService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.notify.service.NotifyService.class), new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()));
@@ -149,7 +149,7 @@ class PublicEventServiceImplTest {
     @Test
     void getExamDetail_shouldLoadAndReturnDetailWhenCacheMiss() {
         UserContext.setUserId(99L);
-        PublicEventTestServices service = new PublicEventTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class),
+        PublicEventTestServices service = new PublicEventTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class),
                 org.mockito.Mockito.mock(cn.jualn.miniapp.module.eventcontent.service.EventContentService.class),
                 examInfoMapper, examSubscriptionMapper, examConverter, mediaService, mediaService, timelineService, userService, redisService, interactService, examSubscriptionService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.notify.service.NotifyService.class), new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()));
         service.managementAudit(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));

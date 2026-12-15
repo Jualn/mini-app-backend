@@ -42,7 +42,7 @@ class ActivityRegistrationContractTest {
         var registrations = org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.mapper.ActivityRegistrationMapper.class);
         var timeline = org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class);
 
-        var service = new ActivityRegistrationServiceImpl(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicVisibility(), cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), activities, registrations,
+        var service = new ActivityRegistrationServiceImpl(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicVisibility(), cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), activities, registrations,
                 new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), timeline, org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.query.ActivityPublicHistory.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.notification.ActivityReminderCatchUp.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationPolicyService.class));
         org.mockito.Mockito.when(timeline.listTimelinesByTarget(
                 cn.jualn.miniapp.common.enums.TargetType.ACTIVITY, 2L)).thenReturn(List.of());
@@ -59,7 +59,7 @@ class ActivityRegistrationContractTest {
         var activities = org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.mapper.ActivityMapper.class);
         var registrations = org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.mapper.ActivityRegistrationMapper.class);
 
-        var service = new ActivityRegistrationServiceImpl(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicVisibility(), cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), activities, registrations,
+        var service = new ActivityRegistrationServiceImpl(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicVisibility(), cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), activities, registrations,
                 new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(),
                 org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.query.ActivityPublicHistory.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.notification.ActivityReminderCatchUp.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationPolicyService.class));
         org.mockito.Mockito.when(activities.lockRegistrationActivity(2L)).thenReturn(

@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="cn.jualn.miniapp.module.authorization.service.RbacOfflineMapper">
+<mapper namespace="cn.jualn.miniapp.module.authorization.service.root.RbacOfflineMapper">
   <select id="serverVersion" resultType="string">SELECT VERSION()</select>
   <!-- Test guard is NOT installed by Flyway or this tool. Missing marker always rejects. -->
 
-  <select id="operation" resultType="cn.jualn.miniapp.module.authorization.service.RbacHistoricalEvidence$StoredOperation" useCache="false" flushCache="true">
+  <select id="operation" resultType="cn.jualn.miniapp.module.authorization.service.root.RbacHistoricalEvidence$StoredOperation" useCache="false" flushCache="true">
     SELECT id,environment_id,kind,executor_ref,approval_ref,approval_sha256,request_fingerprint,request_json,
       approvals_json,snapshot_version,receipt,occurred_at FROM rbac_offline_operation WHERE id=#{id}
   </select>
-  <select id="effects" resultType="cn.jualn.miniapp.module.authorization.service.RbacHistoricalEvidence$StoredEffect" useCache="false" flushCache="true">
+  <select id="effects" resultType="cn.jualn.miniapp.module.authorization.service.root.RbacHistoricalEvidence$StoredEffect" useCache="false" flushCache="true">
     SELECT id,user_id,assignment_id,before_snapshot,after_snapshot FROM rbac_offline_effect WHERE operation_id=#{id} ORDER BY user_id
   </select>
   <select id="rootHistory" resultType="long" useCache="false" flushCache="true">

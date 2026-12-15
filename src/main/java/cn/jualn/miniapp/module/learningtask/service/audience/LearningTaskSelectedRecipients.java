@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.learningtask.service.audience;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.article.service.ArticleCursor;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
-import cn.jualn.miniapp.module.authorization.service.RbacCursorCodec;
+import cn.jualn.miniapp.module.authorization.service.cursor.RbacCursorCodec;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentSubject;
 import cn.jualn.miniapp.module.learningtask.model.TaskAudience;

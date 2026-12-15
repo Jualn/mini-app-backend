@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.person;
 
 import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
-import cn.jualn.miniapp.module.authorization.service.RbacCatalog;
+import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;

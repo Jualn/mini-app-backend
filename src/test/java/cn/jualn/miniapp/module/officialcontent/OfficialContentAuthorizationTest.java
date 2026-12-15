@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.officialcontent;
 
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
-import cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
 
 import cn.jualn.miniapp.module.authorization.model.RbacModels.*;
 import cn.jualn.miniapp.module.officialcontent.bo.OfficialContentSaveBO;

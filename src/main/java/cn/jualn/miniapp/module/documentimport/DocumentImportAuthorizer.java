@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 @Component
 @lombok.RequiredArgsConstructor
 public class DocumentImportAuthorizer {
-    private final cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization;
+    private final cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
     public long requireEdit(DocumentImportTarget target) {
         long actor=AdminStpUtil.STP_LOGIC.getLoginIdAsLong();requireEdit(actor,target);return actor;
     }

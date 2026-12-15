@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.activity.service.query;
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.activity.model.query.ActivityStatisticsBO;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

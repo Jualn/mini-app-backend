@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.module.person;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.person.controller.PersonProblemAdvice;
-import cn.jualn.miniapp.module.person.dto.ManagedPersonRequests;
+import cn.jualn.miniapp.module.person.web.PersonProblemAdvice;
+import cn.jualn.miniapp.module.person.web.profile.ManagedPersonRequests;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;

@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.post.service;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.post.PostProblems;
 import cn.jualn.miniapp.module.post.bo.*;
 import cn.jualn.miniapp.module.post.mapper.*;

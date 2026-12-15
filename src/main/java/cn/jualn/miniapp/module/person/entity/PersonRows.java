@@ -1,13 +1,11 @@
 package cn.jualn.miniapp.module.person.entity;
 
-import cn.jualn.miniapp.module.person.service.facts.PersonFoundationService;
-
 import java.time.LocalDateTime;
 
 import lombok.Data;
 
 /**
- * Internal persistence only; all writes are owned by PersonFoundationService.
+ * Internal persistence only; reads and writes belong to the dedicated Person fact services.
  */
 public final class PersonRows {
     public record PartyMember(String personId,String membershipId,String organizationId,String realName) {}

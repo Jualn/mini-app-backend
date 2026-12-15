@@ -5,7 +5,7 @@ import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.common.enums.*;
 import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.common.exception.*;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import cn.jualn.miniapp.module.media.entity.*;
 import cn.jualn.miniapp.module.media.mapper.*;

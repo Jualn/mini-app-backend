@@ -1,7 +1,8 @@
 package cn.jualn.miniapp.module.person.service.binding;
 
-import cn.jualn.miniapp.module.person.service.facts.PersonFoundationService;
-import cn.jualn.miniapp.module.person.service.profile.ManagedPersonService;
+import static cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.one;
+import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.id;
+
 import cn.jualn.miniapp.module.person.service.support.ManagedPersonJournal;
 import cn.jualn.miniapp.module.person.entity.ManagedPersonRows;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
@@ -11,8 +12,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 import static cn.jualn.miniapp.module.person.service.profile.ManagedPersonService.bindingVersion;
-import static cn.jualn.miniapp.module.person.service.facts.PersonFoundationService.one;
-import static cn.jualn.miniapp.module.person.service.facts.PersonFoundationService.uuid;
 import static cn.jualn.miniapp.module.person.PersonProblems.unavailable;
 /** Internal binding transition shared by explicit binding commands and profile archival. */
 @Service @RequiredArgsConstructor @Transactional(propagation=Propagation.MANDATORY)
@@ -26,7 +25,7 @@ public class PersonBindingTransitions {
         row.setEndedBy(actor); row.setEndReason(reason);
         one(persons.endBinding(row)); one(persons.advancePersonSlot(row.getPersonId()));
         int changed = persons.advanceAccountSlot(row.getUserId()); if (changed != 1 && changed != 2) throw unavailable();
-        String event = uuid();
+        String event = id();
         journal.event(actor, row.getPersonId(), "BINDING", row.getId(), row.getRevision(), event, "endUserPersonBinding",
                 reason, reference, before, bindingVersion(row), receipt, now);
         managementAudit.duty(event,receipt,actor,"BINDING","INVALIDATE",Long.toString(row.getUserId()),row.getPersonId(),"PERSON_BINDING",row.getId(),

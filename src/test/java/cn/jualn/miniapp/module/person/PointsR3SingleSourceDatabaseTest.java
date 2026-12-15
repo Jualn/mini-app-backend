@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.person;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.support.RbacTime;
-import cn.jualn.miniapp.module.authorization.service.UnifiedDutyReader;
+import cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
 
 import cn.jualn.miniapp.module.person.bo.PersonBO.*;
@@ -40,14 +40,14 @@ class PointsR3SingleSourceDatabaseTest {
             long actor=f.user(),multi=f.user(),single=f.user();String a=f.org(),b=f.org();
             for(long user:List.of(multi,single)) {
                 f.grant(9,user,Domain.ORGANIZATION,Action.READ,Action.MAINTAIN);
-                f.service.replaceMemberships(9,f.subject(user),f.members(user==multi?new String[]{a,b}:new String[]{a}),f.key(),f.service.memberships(9,f.subject(user)).etag());
+                f.context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).replaceMemberships(9,f.subject(user),f.members(user==multi?new String[]{a,b}:new String[]{a}),f.key(),f.context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).memberships(9,f.subject(user)).etag());
                 var row=new PointApplication();row.setApplicantUserId(user);row.setTitle("R3 participant");row.setDescription("R3 participant");row.setFileIds("[\"explicit-query-fixture-only\"]");row.setStatus("PENDING");row.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));db.insertApplication(row);
             }
             var duties=mock(UnifiedDutyReader.class);var sources=new AtomicReference<List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope>>();var json=new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules().disable(com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
             when(duties.effective(eq(actor),anyString(),any())).thenAnswer(i->sources.get());
             when(duties.decode(anyString(),eq(UnifiedModels.Selection.class))).thenAnswer(i->json.readValue((String)i.getArgument(0),UnifiedModels.Selection.class));
             var people=f.context.getBean(PersonBusinessScopes.class);
-            var policy=new PointsAcceptancePolicy(db,f.context.getBean(cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization.class),f.readers,people,duties,queries);
+            var policy=new PointsAcceptancePolicy(db,f.context.getBean(cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization.class),f.readers,people,duties,queries);
             var now=LocalDateTime.now(ZoneOffset.UTC).withNano(0);var until=now.plusDays(1);
             java.util.function.BiFunction<String,UnifiedModels.Target,cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope> source=(id,target)->{
                 try {return new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope(id,actor,"POINTS_PERSON_LEDGER","assignment-"+id,"SAME_AUTHORITY",null,json.writeValueAsString(new UnifiedModels.Selection("POINTS_PERSON_LEDGER",target,RbacTime.wire(until),null)),"[]",1,now,until,"change-"+id,null,null,null);} catch(Exception e){throw new IllegalStateException(e);}

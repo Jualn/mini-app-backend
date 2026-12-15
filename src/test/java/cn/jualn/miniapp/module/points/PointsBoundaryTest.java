@@ -7,8 +7,8 @@ import cn.jualn.miniapp.module.points.service.application.PointsAmounts;
 import cn.jualn.miniapp.module.points.service.application.UnavailablePointsDependencies;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
-import cn.jualn.miniapp.module.authorization.service.RbacCatalog;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
 
 import cn.jualn.miniapp.config.JacksonConfig;
 import cn.jualn.miniapp.common.exception.*;

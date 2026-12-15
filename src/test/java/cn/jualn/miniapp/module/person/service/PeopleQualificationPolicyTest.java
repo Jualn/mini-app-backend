@@ -1,10 +1,15 @@
 package cn.jualn.miniapp.module.person.service;
 
+import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.RowError;
+import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.Columns;
+import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.Mapping;
+import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.StageValue;
+
+
 import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
 import cn.jualn.miniapp.module.person.service.roster.RosterWorkbook;
 import cn.jualn.miniapp.module.person.service.support.PersonPrivateData;
 
-import cn.jualn.miniapp.module.person.bo.QualificationBO.*;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;

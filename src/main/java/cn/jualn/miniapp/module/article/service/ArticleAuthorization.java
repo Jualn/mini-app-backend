@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.article.service;
 
 import cn.jualn.miniapp.common.security.AdminStpUtil;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

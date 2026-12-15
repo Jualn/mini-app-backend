@@ -1,12 +1,15 @@
 package cn.jualn.miniapp.module.person.service.profile;
 
-import cn.jualn.miniapp.module.person.service.facts.PersonFoundationService;
+import cn.jualn.miniapp.module.person.service.facts.FactCommandEvidence;
+import cn.jualn.miniapp.module.person.service.support.PersonnelValues;
+import static cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.one;
+import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.id;
+
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.person.service.facts.PersonReadContext;
 import cn.jualn.miniapp.module.person.service.binding.PersonBindingTransitions;
 import cn.jualn.miniapp.module.person.service.support.ManagedPersonJournal;
 
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO;
 import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.AuditPage;
 import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Create;
 import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Lifecycle;
@@ -22,7 +25,6 @@ import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -31,9 +33,6 @@ import static cn.jualn.miniapp.module.person.PersonProblems.conflict;
 import static cn.jualn.miniapp.module.person.PersonProblems.invalid;
 import static cn.jualn.miniapp.module.person.PersonProblems.missing;
 import static cn.jualn.miniapp.module.person.PersonProblems.unavailable;
-
-import static cn.jualn.miniapp.module.person.service.facts.PersonFoundationService.one;
-import static cn.jualn.miniapp.module.person.service.facts.PersonFoundationService.uuid;
 
 /** Independent Person profile/field owner; uses the same authority gate as dependent writes. */
 @Service
@@ -58,9 +57,9 @@ public class ManagedPersonService {
         var prior = journal.replay(actor, op, target, key, command, Profile.class);
         if (prior != null) return prior;
         var row = new ManagedPersonRows.Profile();
-        row.setId(uuid()); row.setRealName(command.realName()); row.setStatus("ACTIVE"); row.setRevision(1);
-        row.setCreatedAt(now); row.setUpdatedAt(now); row.setLastChangeId(uuid());
-        String receipt = uuid();
+        row.setId(id()); row.setRealName(command.realName()); row.setStatus("ACTIVE"); row.setRevision(1);
+        row.setCreatedAt(now); row.setUpdatedAt(now); row.setLastChangeId(id());
+        String receipt = id();
         journal.event(actor, row.getId(), "PROFILE", row.getId(), 1, row.getLastChangeId(), op,
                 command.reason(), command.verificationReference(), null, profileVersion(row), receipt, now);
         one(persons.insertProfile(row));
@@ -89,8 +88,8 @@ public class ManagedPersonService {
         context.requireUser(actor);
         var command = new Create(text(name, 100, "realName"), majorClass==null || majorClass.isBlank()?null:nullable(majorClass, 200, "majorClass"), "ROSTER_IMPORT".equals(method)?"Verified roster import":"新增导师人员档案", source);
         var row = new ManagedPersonRows.Profile(); var now = context.evaluatedAt();
-        row.setId(uuid()); row.setRealName(command.realName()); row.setStatus("ACTIVE"); row.setRevision(1);
-        row.setCreatedAt(now); row.setUpdatedAt(now); row.setLastChangeId(uuid()); String receipt = uuid();
+        row.setId(id()); row.setRealName(command.realName()); row.setStatus("ACTIVE"); row.setRevision(1);
+        row.setCreatedAt(now); row.setUpdatedAt(now); row.setLastChangeId(id()); String receipt = id();
         journal.event(actor, row.getId(), "PROFILE", row.getId(), 1, row.getLastChangeId(), operation,
                 command.reason(), "ROSTER_IMPORT".equals(method)?"Verified roster source":source, null, profileVersion(row), receipt, now);
         one(persons.insertProfile(row));
@@ -132,7 +131,7 @@ public class ManagedPersonService {
         String before = profileVersion(row);
         String op = "updateManagedPersonName";
         row.setRealName(command.realName()); row.setRevision(Math.addExact(row.getRevision(), 1));
-        row.setUpdatedAt(now); row.setLastChangeId(uuid()); String receipt = uuid();
+        row.setUpdatedAt(now); row.setLastChangeId(id()); String receipt = id();
         journal.event(actor, person, "PROFILE", person, row.getRevision(), row.getLastChangeId(), op,
                 command.reason(), command.verificationReference(), before, profileVersion(row), receipt, now);
         one(persons.updateProfile(row));
@@ -151,12 +150,12 @@ public class ManagedPersonService {
         var row = required(person); journal.match(match, profile(row));
         String next = "ARCHIVE".equals(command.action()) ? "ARCHIVED" : "ACTIVE";
         if (next.equals(row.getStatus())) throw conflict();
-        String before = profileVersion(row), receipt = uuid();
+        String before = profileVersion(row), receipt = id();
         if ("ARCHIVED".equals(next)) {
             var binding = persons.personBinding(person);
             if (binding != null) bindingTransitions.end(actor, binding, command.reason(), command.verificationReference(), receipt, now);
         }
-        row.setStatus(next); row.setRevision(Math.addExact(row.getRevision(), 1)); row.setUpdatedAt(now); row.setLastChangeId(uuid());
+        row.setStatus(next); row.setRevision(Math.addExact(row.getRevision(), 1)); row.setUpdatedAt(now); row.setLastChangeId(id());
         journal.event(actor, person, "PROFILE", person, row.getRevision(), row.getLastChangeId(), op,
                 command.reason(), command.verificationReference(), before, profileVersion(row), receipt, now);
         one(persons.updateProfile(row));
@@ -167,7 +166,7 @@ public class ManagedPersonService {
     }
 
     public AuditPage listManagedPersonHistory(long actor, String person, int page, int size) {
-        PersonFoundationService.page(page, size);
+        PersonnelValues.page(page, size);
         var c = readers.open(actor); access.person(actor, person, false, c.evaluatedAt());
         return new AuditPage(persons.history(person, size, (long) (page - 1) * size), page, size,
                 persons.historyCount(person), c.evaluatedAt());
@@ -193,7 +192,7 @@ public class ManagedPersonService {
         var request = java.util.Map.of("patch",command,"organizationId",organization == null ? "" : organization);
         var prior = journal.replay(actor, op, person, key, request, Registration.class); if (prior != null) return prior;
         var before = registration(person, persons.registration(person)); journal.match(match, before);
-        String receipt = uuid(), event = null;
+        String receipt = id(), event = null;
         if (command.present()) event = setRegistration(actor, person, command.majorClass(), command.reason(),
                 command.verificationReference(), receipt, now);
         var result = journal.result(registration(person, persons.registration(person)), 200, null);
@@ -207,7 +206,7 @@ public class ManagedPersonService {
         context.requireUser(actor);
         var command = new MajorClassPatch(true, nullable(value, 200, "majorClass"), reason, reference);
         var now = context.evaluatedAt();
-        var receipt = uuid();
+        var receipt = id();
         var event = setRegistration(actor, person, command.majorClass(), reason, reference, receipt, now);
         var result = journal.result(registration(person, persons.registration(person)), 200, null);
         journal.complete(actor, "updatePersonMajorClassRegistration", person, key, command, receipt, event, result, now);
@@ -220,7 +219,7 @@ public class ManagedPersonService {
         var old = persons.registration(person); var row = new ManagedPersonRows.Registration();
         row.setPersonId(person); row.setMajorClass(value); row.setLastAction(value == null ? "CLEAR" : "SET");
         row.setRevision(old == null ? 1 : Math.addExact(old.getRevision(), 1)); row.setSourceKind(sourceKind);
-        row.setSourceReference(reference); row.setConfirmedBy(actor); row.setConfirmedAt(now); String event = uuid();
+        row.setSourceReference(reference); row.setConfirmedBy(actor); row.setConfirmedAt(now); String event = id();
         journal.event(actor, person, "MAJOR_CLASS", person, row.getRevision(), event, "updatePersonMajorClassRegistration",
                 reason, "ROSTER_IMPORT".equals(sourceKind)?"Verified roster source":reference, old == null ? null : registrationVersion(old), registrationVersion(row), receipt, now);
         int changed = persons.saveRegistration(row); if (changed != 1 && changed != 2) throw unavailable();
@@ -235,7 +234,7 @@ public class ManagedPersonService {
     }
     public ManagedPersonRows.Profile required(String person) { var row = persons.profile(person); if (row == null) throw missing(); return row; }
     public static String text(String value, int max, String field) {
-        PersonFoundationService.text(value, max, field, false);
+        FactCommandEvidence.text(value, max, field, false);
         return value.replaceAll("^[\\s\\p{Z}\\uFEFF]+|[\\s\\p{Z}\\uFEFF]+$", "");
     }
     public static String nullable(String value, int max, String field) { return value == null ? null : text(value, max, field); }

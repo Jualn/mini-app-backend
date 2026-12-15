@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.media.service;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
 
 import cn.jualn.miniapp.common.enums.TargetType;
@@ -299,9 +299,9 @@ class FileFoundationDatabaseTest {
   }
   @Bean cn.jualn.miniapp.module.media.service.MediaAccess mediaAccess(MediaAttachmentMapper a,
       cn.jualn.miniapp.module.media.service.MediaQueries q,MediaUploadRecordService uploads,
-      org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.authorization.service.CurrentAuthorization> auth,
+      org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization> auth,
       org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.media.service.ArticleMediaService> article) {
-    return new cn.jualn.miniapp.module.media.service.MediaAccessService(auth.getIfAvailable(()->org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class)),a,q,uploads,
+    return new cn.jualn.miniapp.module.media.service.MediaAccessService(auth.getIfAvailable(()->org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class)),a,q,uploads,
       article.getIfAvailable(()->org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.ArticleMediaService.class)));
   }
 

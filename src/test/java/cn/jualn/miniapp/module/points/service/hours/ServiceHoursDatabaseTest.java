@@ -17,8 +17,8 @@ import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.service.participation.ActivityServiceAttendanceAccess;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
-import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 import cn.jualn.miniapp.module.media.service.PointMaterialService;
 import cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.AccountBinding;
 import cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding;
@@ -174,7 +174,7 @@ class ServiceHoursDatabaseTest {
         points = proxy(new PointsQueryService(plans, planMapper, entryMapper, learningMapper,
                 session.getMapper(cn.jualn.miniapp.module.points.mapper.CompetitionMapper.class), store, authorization, people, JSON));
         classification = proxy(new PointsEntryClassification(plans, entryMapper, store, authorization, JSON, points));
-        learning = proxy(new PointsLearningCredits(plans, planMapper, learningMapper, store, points));
+        learning = proxy(new PointsLearningCredits(plans, planMapper, learningMapper, store, points, JSON));
         when(people.positiveOrganizations(eq(PERSON), any())).thenReturn(List.of(ORG));
         planId = truth(plans.create(ADMIN, id(), body("""
                 {"organizationId":"org-service","name":"验证计分方案"}
@@ -764,7 +764,7 @@ class ServiceHoursDatabaseTest {
                             .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(decision))
                     .andExpect(status().isBadRequest()).andReturn();
             evidence.add(responseEvidence(invalid));
-            assertEquals("PENDING", proposals.get(ADMIN, true, proposalId).get("status"));
+            assertEquals("PENDING", proposals.get(ADMIN, true, proposalId).status());
             decision = JSON.createObjectNode().put("decision", "APPROVE").put("reason", "时长依据已核对")
                     .put("minutes", 90).toString();
         }

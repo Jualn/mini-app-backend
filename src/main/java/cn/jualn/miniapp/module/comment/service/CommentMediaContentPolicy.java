@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.comment.service;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.media.service.MediaContentPolicy;
 import cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.audit.service.ContentSafetyAuthorization;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

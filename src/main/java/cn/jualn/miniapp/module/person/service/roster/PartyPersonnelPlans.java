@@ -1,16 +1,21 @@
 package cn.jualn.miniapp.module.person.service.roster;
 
-import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
-import cn.jualn.miniapp.module.person.bo.QualificationBO;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.ParsedRow;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.PrivateValues;
+import cn.jualn.miniapp.module.person.model.roster.RosterImportModels;
+
+
+import cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts;
+import cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance;
+import cn.jualn.miniapp.module.person.service.facts.RosterPersonFacts;
+
+import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
+import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.ParsedRow;
+import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.PrivateValues;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.person.service.facts.PersonReadContext;
 import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
-import cn.jualn.miniapp.module.person.service.facts.PersonFoundationService;
 import cn.jualn.miniapp.module.person.service.support.PersonPrivateData;
 import cn.jualn.miniapp.module.person.service.support.PersonnelJournal;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -44,7 +49,7 @@ import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.tex
 @Transactional(isolation = Isolation.REPEATABLE_READ)
 public class PartyPersonnelPlans {
     private static final String COMMIT = "commitPartyPersonnelChanges";
-    private final PartyRosterService roster;
+    private final PartyRosterImports roster;
     private final RosterAccess access;
     private final PersonFactReaders readers;
     private final PersonMapper facts;
@@ -52,7 +57,9 @@ public class PartyPersonnelPlans {
     private final PersonPrivateData secrets;
     private final PersonnelJournal journal;
     private final TransactionalAuthorization authorization;
-    private final PersonFoundationService foundation;
+    private final PersonMembershipFacts personMembershipFacts;
+    private final RosterCompletenessGovernance rosterCompletenessGovernance;
+    private final RosterPersonFacts rosterPersonFacts;
     private final PersonCatalog catalog;
 
     private final PartyPersonnelCorrections corrections;
@@ -66,7 +73,7 @@ public class PartyPersonnelPlans {
                        String targetOrganizationId, Map<String, Object> fields) {}
     public record RowCorrection(int rowNumber, String personId, Map<String, Object> fields) {}
     public record Workbook(String importId, String parsedPlanId, String version, List<Integer> skipRows,
-                           QualificationBO.ReviewDecision review, List<Integer> keepCurrentRows, List<RowCorrection> corrections) {}
+                           RosterImportModels.ReviewDecision review, List<Integer> keepCurrentRows, List<RowCorrection> corrections) {}
     public record Request(String kind, List<Item> items, Workbook workbook) {}
     public record Confirm(String reason, String verificationReference, String planToken) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -162,7 +169,7 @@ public class PartyPersonnelPlans {
             var evaluated = roster.previewWorkbook(actor, organization, workbook, c);
             if (!fixed.version().equals(evaluated.fingerprint())) throw stale();
             if (workbook.review() != null && command.verificationReference() == null) throw invalid("verificationReference");
-            var payload = new QualificationBO.Commit(reason, reference, true, workbook.parsedPlanId(),
+            var payload = new RosterImportModels.Commit(reason, reference, true, workbook.parsedPlanId(),
                     workbook.skipRows(), workbook.review());
             var importKey = secrets.digest("party-personnel-workbook", planId);
             roster.commitInContext(actor, workbook.importId(), payload, importKey, evaluated.etag(), c, evaluated.corrections());
@@ -175,7 +182,7 @@ public class PartyPersonnelPlans {
         if (!fixed.version().equals(draft.version())) throw stale();
 
         var before = new HashMap<String, cn.jualn.miniapp.module.person.bo.PersonBO.RosterCompleteness>();
-        draft.organizations().forEach(org -> before.put(org, foundation.partyRosterBefore(org, at)));
+        draft.organizations().forEach(org -> before.put(org, rosterCompletenessGovernance.partyRosterBefore(org, at)));
         var checkedPeople = new HashSet<String>();
         var targetCycles = new ArrayList<TargetCycle>();
         for (var resolved : draft.items()) {
@@ -190,9 +197,9 @@ public class PartyPersonnelPlans {
                 targetCycles.add(new TargetCycle(organization, person, item.membershipId()));
             } else {
                 if (item.targetOrganizationId() != null)
-                    foundation.initializeRosterPerson(actor, person, item.targetOrganizationId(), null, source, 1, actor, child, false, c);
+                    rosterPersonFacts.initializeRosterPerson(actor, person, item.targetOrganizationId(), null, source, 1, actor, child, false, c);
                 if ("REMOVE".equals(item.action()) || "TRANSFER".equals(item.action()))
-                    foundation.removeReviewedMember(actor, organization, person, item.membershipId(), reason, reference, child, c);
+                    personMembershipFacts.removeReviewedMember(actor, organization, person, item.membershipId(), reason, reference, child, c);
             }
             var destination = "REGISTER".equals(item.action()) ? organization : item.targetOrganizationId();
             if (destination != null) targetCycles.add(new TargetCycle(destination, person, roster.currentRegisteredCycle(destination, person, at)));
@@ -201,7 +208,7 @@ public class PartyPersonnelPlans {
         var receipt = new Receipt(planId, instant(at), totals(draft.effects()), draft.organizations(), null);
         journal.append(actor, COMMIT, planId, key, command, planId, "ROSTER_TRACE", 1, null, receipt,
                 reason, reference, "LOCAL_MANUAL", null, null, null, at, 200, null);
-        before.forEach((org, proof) -> foundation.finishPartyRoster(actor, proof, planId, false, at));
+        before.forEach((org, proof) -> rosterCompletenessGovernance.finishPartyRoster(actor, proof, planId, false, at));
         one(facts.advanceEpoch(Long.parseLong(c.authorityVersion())));
         cn.jualn.miniapp.module.person.service.profile.ManagedPersonService.recheckBeforeCommit(() -> {
             var now = facts.now();

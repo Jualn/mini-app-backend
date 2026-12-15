@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.person.service.profile.SubmissionNameReader;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.content.service.AdminQaContextReader;
 import cn.jualn.miniapp.module.content.mapper.AdminContentMapper;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.mybatis.spring.SqlSessionTemplate;

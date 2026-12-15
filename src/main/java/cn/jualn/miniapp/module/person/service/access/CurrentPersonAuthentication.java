@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 import cn.dev33.satoken.exception.NotLoginException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
-import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

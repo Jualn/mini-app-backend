@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.auth.service.AdminMobileWebInvitations;
 import cn.jualn.miniapp.module.auth.service.MobileWebInvitations;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.*;
-import cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader;
+import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
 import cn.jualn.miniapp.module.person.service.binding.ManagedPersonBindingService;
 import cn.jualn.miniapp.module.person.service.binding.MobileInvitationPersonReader;
 import cn.jualn.miniapp.module.user.service.UserAccountService;

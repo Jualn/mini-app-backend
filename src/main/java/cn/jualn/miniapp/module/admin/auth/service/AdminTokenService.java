@@ -41,7 +41,7 @@ public class AdminTokenService {
     private final AdminAuthProperties properties;
     private final AdminQrLoginStore qrStore;
     private final ObjectMapper objectMapper;
-    private final cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization;
+    private final cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
     public static final String QR_MARKER = "qrLoginV2SessionId";
 
     @jakarta.annotation.PostConstruct

@@ -30,7 +30,7 @@ import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationServiceImpl;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
 import cn.jualn.miniapp.module.media.service.MediaQueries;
 import cn.jualn.miniapp.module.notify.service.NotifyService;

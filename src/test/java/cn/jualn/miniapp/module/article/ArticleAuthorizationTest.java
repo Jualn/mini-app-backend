@@ -4,7 +4,7 @@ import org.springframework.http.HttpStatus;
 import cn.dev33.satoken.SaManager;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
-import cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader;
+import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.*;
 import cn.jualn.miniapp.module.article.service.ArticleAuthorization;
 import java.time.LocalDateTime;
@@ -16,7 +16,7 @@ import static org.mockito.Mockito.*;
 
 class ArticleAuthorizationTest {
  private final RbacAuthorizationReader reader=mock(RbacAuthorizationReader.class);
- private final ArticleAuthorization authorization=new ArticleAuthorization(new cn.jualn.miniapp.module.authorization.service.CurrentAuthorization(reader));
+ private final ArticleAuthorization authorization=new ArticleAuthorization(new cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization(reader));
  @BeforeEach void session() {
   var storage=mock(cn.dev33.satoken.context.model.SaStorage.class); Map<String,Object> values=new HashMap<>();
   when(storage.get(anyString())).thenAnswer(i->values.get(i.getArgument(0)));

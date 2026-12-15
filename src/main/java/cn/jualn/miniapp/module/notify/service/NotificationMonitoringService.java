@@ -4,7 +4,7 @@ import cn.jualn.miniapp.config.TimeConfig;
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.notify.service.capability.NotificationCatalogQueries;
 import cn.jualn.miniapp.module.notify.bo.NotificationCatalogBO;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMonitoringMapper;

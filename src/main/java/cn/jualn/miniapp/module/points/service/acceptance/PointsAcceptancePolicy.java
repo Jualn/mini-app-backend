@@ -10,8 +10,8 @@ import cn.jualn.miniapp.module.points.model.application.PointApplicationDetail;
 import cn.jualn.miniapp.module.points.model.application.PointsApplicationQuery;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
-import cn.jualn.miniapp.module.authorization.service.UnifiedDutyReader;
+import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
+import cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Decision;
 import org.springframework.transaction.support.TransactionSynchronization;

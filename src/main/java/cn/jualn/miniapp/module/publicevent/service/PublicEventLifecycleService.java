@@ -27,7 +27,7 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class PublicEventLifecycleService {
-    private final cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization;
+    private final cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
     private static final cn.jualn.miniapp.module.publicevent.service.PublicEventReminderPolicy REMINDER_POLICY =
             new cn.jualn.miniapp.module.publicevent.service.PublicEventReminderPolicy();
     private final PublicEventMapper examInfoMapper;

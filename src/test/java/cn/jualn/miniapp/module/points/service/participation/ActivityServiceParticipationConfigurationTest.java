@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.points.service.participation;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
 import cn.jualn.miniapp.module.points.api.ActivityServiceParticipation.CreditRevisionReference;

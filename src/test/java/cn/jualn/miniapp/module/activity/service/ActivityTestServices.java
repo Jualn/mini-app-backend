@@ -33,7 +33,7 @@ public class ActivityTestServices {
     private ActivityReviewService reviews;
     private ActivityServiceImpl legacy;
 
-    public ActivityTestServices(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization,
+    public ActivityTestServices(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization,
             EventContentService eventContentService,
             ActivityMapper activityMapper,
             ActivityReadModelMapper activityConverter,

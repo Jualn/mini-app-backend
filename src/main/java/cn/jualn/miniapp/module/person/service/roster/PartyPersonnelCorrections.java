@@ -1,9 +1,10 @@
 package cn.jualn.miniapp.module.person.service.roster;
 
+import cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts;
+
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
-import cn.jualn.miniapp.module.person.service.facts.PersonFoundationService;
 import cn.jualn.miniapp.module.person.service.facts.PersonReadContext;
 import cn.jualn.miniapp.module.person.service.profile.ManagedPersonAccess;
 import cn.jualn.miniapp.module.person.service.profile.ManagedPersonIdentifierService;
@@ -96,7 +97,7 @@ class PartyPersonnelCorrections {
     private final ManagedPersonMapper persons;
     private final ManagedPersonService profiles;
     private final ManagedPersonIdentifierService identifiers;
-    private final PersonFoundationService foundation;
+    private final PersonIdentityFacts personIdentityFacts;
     private final PersonCatalog catalog;
     private final PersonPrivateData secrets;
 
@@ -199,7 +200,7 @@ class PartyPersonnelCorrections {
             switch (entry.getKey()) {
                 case "realName" -> profiles.correctNameFromPartyPlan(actor, person, entry.getValue(), reason, reference, childKey, context);
                 case "majorClass" -> profiles.correctClassFromPartyPlan(actor, person, entry.getValue(), reason, reference, childKey, context);
-                case "stageId" -> foundation.correctStageFromPartyPlan(actor, person, entry.getValue(), reason, reference, childKey, context, effective);
+                case "stageId" -> personIdentityFacts.correctStageFromPartyPlan(actor, person, entry.getValue(), reason, reference, childKey, context, effective);
                 case "admissionYear", "cohortId", "stageEffectiveOn" -> { /* applied together below */ }
                 case "studentNumber" -> {
                     if (!canSupplement(person)) throw problem(HttpStatus.CONFLICT, "person-identifier-conflict");

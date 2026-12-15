@@ -8,7 +8,7 @@ import cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization;
 
 import cn.jualn.miniapp.module.activity.api.ActivityParticipationOptions;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Decision;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;

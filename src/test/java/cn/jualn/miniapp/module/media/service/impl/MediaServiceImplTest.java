@@ -68,7 +68,7 @@ class MediaServiceImplTest {
         org.mockito.Mockito.lenient().when(delivery.forKey(any())).thenReturn("https://api.example/v1/media/delivery/test");
         var provider=org.mockito.Mockito.mock(org.springframework.beans.factory.ObjectProvider.class);
         org.mockito.Mockito.lenient().when(provider.getObject()).thenReturn(delivery);
-        mediaService = new MediaServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class),
+        mediaService = new MediaServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class),
                 mediaConverter, mediaAttachmentMapper, targetValidator, cosService,null,provider, uploadRecordService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.ArticleMediaService.class));
         org.springframework.test.util.ReflectionTestUtils.setField(mediaService,"growth",org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.GrowthMediaService.class));
     }

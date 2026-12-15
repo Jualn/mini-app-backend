@@ -23,5 +23,5 @@ if [ -n "${JAVA_HOME:-}" ]; then
     java="$JAVA_HOME/bin/java"
 fi
 
-exec "$java" -Dloader.main=cn.jualn.miniapp.module.authorization.service.RbacRootOperations \
+exec "$java" -Dloader.main=cn.jualn.miniapp.module.authorization.service.root.RbacRootOperations \
     -cp "$jar" org.springframework.boot.loader.launch.PropertiesLauncher "$@"

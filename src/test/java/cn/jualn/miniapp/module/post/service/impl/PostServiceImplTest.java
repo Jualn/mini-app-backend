@@ -80,7 +80,7 @@ class PostServiceImplTest {
 
     @Test
     void pagePost_shouldDefaultToPublishedAndReturnCursor() {
-        var service = new cn.jualn.miniapp.module.post.service.PostQueries(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), organization, new cn.jualn.miniapp.module.post.service.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.UnavailableMentorQualification()), new cn.jualn.miniapp.module.post.service.PostCursorCodec(), postMapper, postConverter, mediaService, userService, interactionCounts, interactService);
+        var service = new cn.jualn.miniapp.module.post.service.PostQueries(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), organization, new cn.jualn.miniapp.module.post.service.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.UnavailableMentorQualification()), new cn.jualn.miniapp.module.post.service.PostCursorCodec(), postMapper, postConverter, mediaService, userService, interactionCounts, interactService);
         Post first = Post.builder().postType("NORMAL").id(20L).userId(7L).status(PostStatus.PUBLISHED.getCode()).auditStatus(AuditStatus.PASS.getCode()).build();
         Post second = Post.builder().postType("NORMAL").id(10L).userId(8L).status(PostStatus.PUBLISHED.getCode()).auditStatus(AuditStatus.PASS.getCode()).build();
         when(postMapper.pageOrganizedPosts(any())).thenReturn(List.of(first, second), List.of(second));
@@ -125,7 +125,7 @@ class PostServiceImplTest {
 
     @Test
     void getPostDetail_shouldLoadFreshPermissionAndDictionaryProjection() {
-        var service = new cn.jualn.miniapp.module.post.service.PostQueries(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), organization, new cn.jualn.miniapp.module.post.service.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.UnavailableMentorQualification()), new cn.jualn.miniapp.module.post.service.PostCursorCodec(), postMapper, postConverter, mediaService, userService, interactionCounts, interactService);
+        var service = new cn.jualn.miniapp.module.post.service.PostQueries(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), organization, new cn.jualn.miniapp.module.post.service.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.UnavailableMentorQualification()), new cn.jualn.miniapp.module.post.service.PostCursorCodec(), postMapper, postConverter, mediaService, userService, interactionCounts, interactService);
         Post post = Post.builder().postType("NORMAL").id(88L).userId(11L).status(PostStatus.PUBLISHED.getCode()).auditStatus(AuditStatus.PASS.getCode()).build();
         PostDetailBO detailBO = PostDetailBO.builder().id(88L).build();
         when(postMapper.selectOne(any())).thenReturn(post);
@@ -142,7 +142,7 @@ class PostServiceImplTest {
     @Test
     void removePost_shouldRejectNonAuthorIncludingAdministrators() {
         UserContext.setUserId(99L);
-        PostServiceImpl service = new PostServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), organization, new cn.jualn.miniapp.module.post.service.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.UnavailableMentorQualification()), postMapper, mediaService, mediaService, userService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), redisService, auditReservationService);
+        PostServiceImpl service = new PostServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), organization, new cn.jualn.miniapp.module.post.service.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.UnavailableMentorQualification()), postMapper, mediaService, mediaService, userService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), redisService, auditReservationService);
         org.springframework.test.util.ReflectionTestUtils.setField(service,"growth",org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.GrowthRecordAccess.class));
         when(postMapper.selectUserIdById(88L)).thenReturn(11L);
 
@@ -156,7 +156,7 @@ class PostServiceImplTest {
     @Test
     void createPost_shouldReturnListBOAndEnqueueBatchAudit() {
         UserContext.setUserId(7L);
-        PostServiceImpl service = new PostServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), organization, new cn.jualn.miniapp.module.post.service.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.UnavailableMentorQualification()), postMapper, mediaService, mediaService, userService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), redisService, auditReservationService);
+        PostServiceImpl service = new PostServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), organization, new cn.jualn.miniapp.module.post.service.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.UnavailableMentorQualification()), postMapper, mediaService, mediaService, userService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), redisService, auditReservationService);
 
         PostCreateBO command = PostCreateBO.builder()
                 .title("t")

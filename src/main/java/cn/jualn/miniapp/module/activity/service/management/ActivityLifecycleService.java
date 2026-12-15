@@ -39,7 +39,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class ActivityLifecycleService {
     private final cn.jualn.miniapp.module.activity.service.participation.ActivityParticipationManagement participation;
-    private final cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization;
+    private final cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
     private final EventContentService eventContentService;
     private static final ActivityReminderPolicy REMINDER_POLICY = new ActivityReminderPolicy();
     private final ActivityMapper activityMapper;

@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.authorization.web;
 
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
-import cn.jualn.miniapp.module.authorization.service.RbacQueryService;
+import cn.jualn.miniapp.module.authorization.service.access.RbacQueryService;
 import cn.jualn.miniapp.module.authorization.support.RbacTime;
 
 import org.springframework.stereotype.Component;

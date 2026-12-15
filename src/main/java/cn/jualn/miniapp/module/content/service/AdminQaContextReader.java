@@ -4,7 +4,7 @@ import cn.jualn.miniapp.config.TimeConfig;
 
 import cn.jualn.miniapp.module.content.bo.AdminPostProjection.*;
 import cn.jualn.miniapp.module.content.mapper.AdminContentMapper;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

@@ -1,7 +1,11 @@
 package cn.jualn.miniapp.module.person.service.support;
 
+import static cn.jualn.miniapp.module.person.service.facts.FactCommandEvidence.reason;
+import static cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.hash;
+import static cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.key;
+import static cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.one;
+
 import org.springframework.http.HttpStatus;
-import cn.jualn.miniapp.module.person.service.facts.PersonFoundationService;
 
 import cn.jualn.miniapp.module.person.bo.PersonBO.Result;
 import cn.jualn.miniapp.module.person.entity.PersonRows;
@@ -17,11 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 import static cn.jualn.miniapp.module.person.PersonProblems.invalid;
 import static cn.jualn.miniapp.module.person.PersonProblems.problem;
 import static cn.jualn.miniapp.module.person.PersonProblems.unavailable;
-
-import static cn.jualn.miniapp.module.person.service.facts.PersonFoundationService.hash;
-import static cn.jualn.miniapp.module.person.service.facts.PersonFoundationService.key;
-import static cn.jualn.miniapp.module.person.service.facts.PersonFoundationService.one;
-import static cn.jualn.miniapp.module.person.service.facts.PersonFoundationService.reason;
 
 /** Same permanent event/receipt authority as existing Person commands. No raw identifier audit. */
 @Service

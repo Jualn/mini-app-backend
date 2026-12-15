@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.post.service;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

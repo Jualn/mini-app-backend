@@ -15,7 +15,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin/java.exe' } else { 'java' }
-$arguments = @('-cp', $RuntimeClasspath, 'cn.jualn.miniapp.module.authorization.service.RbacRootOperations', $JdbcUrl)
+$arguments = @('-cp', $RuntimeClasspath, 'cn.jualn.miniapp.module.authorization.service.root.RbacRootOperations', $JdbcUrl)
 switch ($Mode) {
     'Inventory' { $arguments += 'inventory' }
     'Inspect' {

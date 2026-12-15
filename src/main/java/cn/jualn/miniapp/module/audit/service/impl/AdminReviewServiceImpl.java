@@ -43,7 +43,7 @@ public class AdminReviewServiceImpl implements AdminReviewService {
     @org.springframework.beans.factory.annotation.Autowired
     private cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal managementAudit;
 
-    private final cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization;
+    private final cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
     @org.springframework.beans.factory.annotation.Autowired private cn.jualn.miniapp.module.content.service.GrowthManagementTargets growth;
     @org.springframework.beans.factory.annotation.Autowired private cn.jualn.miniapp.module.media.service.GrowthMediaService growthMedia;
     @org.springframework.beans.factory.annotation.Autowired
@@ -53,7 +53,7 @@ public class AdminReviewServiceImpl implements AdminReviewService {
     private void authorizeReview(long actor,Integer sceneCode,Long id,String permission) {
         AuditScene scene=AuditScene.fromCode(sceneCode);
         if(scene!=AuditScene.POST && scene!=AuditScene.COMMENT && scene!=AuditScene.ACTIVITY) throw ContractProblemException.badRequest("不支持的审核场景");
-        String space=scene==AuditScene.COMMENT?commentService.managementNamespace(id):cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.namespace(scene.getTargetType());
+        String space=scene==AuditScene.COMMENT?commentService.managementNamespace(id):cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.namespace(scene.getTargetType());
         if(!growth.require(scene==AuditScene.POST?"post":"comment",id,actor,"POST_SAFETY_REVIEW","review:read".equals(permission)?new String[]{"review:read"}:new String[]{"review:read","review:decide"}))reviewAccess.require(actor,space,"review:decide".equals(permission));
     }
 

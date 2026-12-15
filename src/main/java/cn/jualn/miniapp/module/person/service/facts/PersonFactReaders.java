@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.person.service.facts;
 
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
-import cn.jualn.miniapp.module.authorization.service.UnifiedDutyReader;
+import cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
 import cn.jualn.miniapp.module.person.service.binding.PersonBindingTrust;
@@ -23,7 +23,7 @@ import cn.jualn.miniapp.module.person.bo.PersonBO.Summary;
 import cn.jualn.miniapp.module.person.bo.PersonBO.Verification;
 import cn.jualn.miniapp.module.person.entity.PersonRows;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
-import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 
 import java.io.IOException;
 import java.time.LocalDateTime;

@@ -2,23 +2,22 @@ package cn.jualn.miniapp.module.person;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import org.springframework.http.HttpStatus;
-import cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader;
-import cn.jualn.miniapp.module.authorization.service.RbacCatalog;
+import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
+import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
 import cn.jualn.miniapp.module.authorization.web.RbacExceptionHandler;
 import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
-import cn.jualn.miniapp.module.authorization.model.RbacModels;
 import cn.jualn.miniapp.module.authorization.support.RbacTime;
-import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 import cn.jualn.miniapp.module.authorization.web.UnifiedAuthorizationController;
-import cn.jualn.miniapp.module.authorization.service.UnifiedAuthorizationService;
-import cn.jualn.miniapp.module.authorization.service.UnifiedDutyCatalog;
-import cn.jualn.miniapp.module.authorization.service.UnifiedDutyReader;
+import cn.jualn.miniapp.module.authorization.service.governance.UnifiedAuthorizationService;
+import cn.jualn.miniapp.module.authorization.service.governance.UnifiedAuthorizationQueries;
+import cn.jualn.miniapp.module.person.service.access.DutyCandidateDirectory;
+import cn.jualn.miniapp.module.authorization.service.catalog.UnifiedDutyCatalog;
+import cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader;
 import cn.jualn.miniapp.module.authorization.mapper.UnifiedMapper;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
 
-import cn.jualn.miniapp.module.person.service.facts.PersonFoundationService;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
-import cn.jualn.miniapp.module.person.service.facts.PersonReadContext;
 import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
@@ -29,7 +28,7 @@ import cn.jualn.miniapp.module.person.service.profile.ManagedPersonAccess;
 import cn.jualn.miniapp.module.person.service.profile.PersonIdentifierNamespaces;
 import cn.jualn.miniapp.module.person.service.binding.ManagedPersonBindingService;
 import cn.jualn.miniapp.module.person.service.binding.PersonBindingTransitions;
-import cn.jualn.miniapp.module.person.service.roster.PartyRosterService;
+import cn.jualn.miniapp.module.person.service.roster.PartyRosterImports;
 import cn.jualn.miniapp.module.person.service.roster.RosterAccess;
 import cn.jualn.miniapp.module.person.service.roster.RosterUploadService;
 import cn.jualn.miniapp.module.person.service.roster.RosterUploadCommands;
@@ -46,7 +45,13 @@ import cn.jualn.miniapp.config.JacksonConfig;
 import cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization;
 import cn.jualn.miniapp.module.person.bo.PersonBO.*;
 import cn.jualn.miniapp.module.person.bo.PersonBO.Scope;
-import cn.jualn.miniapp.module.person.controller.*;
+import cn.jualn.miniapp.module.person.web.PersonNoStoreFilter;
+import cn.jualn.miniapp.module.person.web.PersonProblemAdvice;
+import cn.jualn.miniapp.module.person.web.profile.ManagedPersonController;
+import cn.jualn.miniapp.module.person.web.qualification.MentorQualificationController;
+import cn.jualn.miniapp.module.person.web.identity.PartyIdentityController;
+import cn.jualn.miniapp.module.person.web.roster.PartyRosterController;
+import cn.jualn.miniapp.module.person.web.qualification.QualificationProblemAdvice;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
@@ -88,7 +93,6 @@ class PersonFoundationTestFixture {
 
     ConfigurableApplicationContext context;
     JdbcTemplate db;
-    PersonFoundationService service;
     PersonFactReaders readers;
     PersonMapper mapper;
     TestAuthentication auth;
@@ -109,11 +113,11 @@ class PersonFoundationTestFixture {
         admin.execute("CREATE DATABASE "+name);admin.execute("CREATE DATABASE "+upgrade);
         var fresh=Flyway.configure().dataSource(source(url)).load();fresh.migrate();fresh.validate();
         context=SpringApplication.run(Config.class,"--spring.profiles.active=dev","--spring.datasource.url="+url,"--server.address=127.0.0.1","--server.port=0","--spring.config.location=optional:classpath:/person-no-config.yml","--spring.main.banner-mode=off","--logging.level.root=WARN");
-        db=context.getBean(JdbcTemplate.class);service=context.getBean(PersonFoundationService.class);readers=context.getBean(PersonFactReaders.class);mapper=context.getBean(PersonMapper.class);auth=context.getBean(TestAuthentication.class);catalog=context.getBean(TestCatalog.class);
+        db=context.getBean(JdbcTemplate.class);readers=context.getBean(PersonFactReaders.class);mapper=context.getBean(PersonMapper.class);auth=context.getBean(TestAuthentication.class);catalog=context.getBean(TestCatalog.class);
         tx=new TransactionTemplate(context.getBean(DataSourceTransactionManager.class));tx.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);tx.setTimeout(10);
         base="http://127.0.0.1:"+((ServletWebServerApplicationContext)context).getWebServer().getPort();
         for(long id:new long[]{1,2,3,9,10}) addUser(id);
-        cn.jualn.miniapp.module.authorization.service.AuthorizationTestRoot.bootstrap(url,source(url),1);
+        cn.jualn.miniapp.module.authorization.service.root.AuthorizationTestRoot.bootstrap(url,source(url),1);
 
     }
     @AfterAll void stop() throws Exception {
@@ -128,22 +132,13 @@ class PersonFoundationTestFixture {
         return new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Selection("ORG_MEMBER_MAINTAIN",new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target("ORGANIZATION",null,organization),unifiedExpiry(),null);
     }
 
-
-
-
-
     final List<String> localTestScopes=new ArrayList<>();
     void localTestGrant(String organization) throws Exception { localTestScopes.add(orgGrant(9,organization,Domain.ORGANIZATION,Action.READ,Action.MAINTAIN).scopeGrantId()); }
     @AfterEach void retireLocalTestScopes() {
-        for(var id:localTestScopes) service.revoke(1,id,new Reason("local fixture complete","isolated-test"),key(),service.scope(1,id).etag());
+        for(var id:localTestScopes) context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonScopeGovernance.class).revoke(1,id,new Reason("local fixture complete","isolated-test"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonScopeGovernance.class).scope(1,id).etag());
         localTestScopes.clear();
     }
     LocalMemberChange localChange(LocalMemberKind kind) { return new LocalMemberChange(kind,"verified local fact","MANUAL_CONFIRMATION_NO_MATERIAL"); }
-
-
-
-
-
 
     long user() { long id=sequence++;addUser(id);subject(id);return id; }
     String subject(String person) { return person; }
@@ -186,28 +181,7 @@ class PersonFoundationTestFixture {
     void problem(String type,Runnable runnable) { assertEquals("/problems/"+type,assertThrows(ContractProblemException.class,runnable::run).getType()); }
     long count(String table) { return db.queryForObject("SELECT COUNT(*) FROM "+table,Long.class); }
 
-
-
-
-
-
-
-
-
-
-
-
-
     void evidence(String schema,Object value) { readerEvidence.add(Map.of("schema",schema,"body",json.valueToTree(value))); }
-
-
-
-
-
-
-
-
-
 
     record Wire(JsonNode body,String etag) {}
     Wire http(String method,String path,Number actor,String body,String key,String match,int status,String schema) throws Exception {
@@ -235,11 +209,11 @@ class PersonFoundationTestFixture {
     }
     @Configuration @EnableAutoConfiguration @EnableTransactionManagement
     @MapperScan(basePackageClasses={PersonMapper.class,RbacMapper.class})
-    @Import({cn.jualn.miniapp.module.person.controller.PartyPersonnelController.class,cn.jualn.miniapp.module.person.service.roster.PartyPersonnelDirectory.class,cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.class,cn.jualn.miniapp.module.person.service.qualification.MentorOperationAccess.class,cn.jualn.miniapp.module.person.service.qualification.MentorWorkflowService.class,cn.jualn.miniapp.module.person.service.binding.PersonBindingTransitions.class,cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,ManagedPersonService.class,ManagedPersonIdentifierService.class,ManagedPersonBindingService.class,ManagedPersonAccess.class,ManagedPersonJournal.class,PersonIdentifierNamespaces.class,ManagedPersonController.class,PartyRosterService.class,RosterAccess.class,RosterWorkbook.class,PersistentMentorQualification.class,MentorManagementService.class,
+    @Import({cn.jualn.miniapp.module.person.web.roster.PartyPersonnelController.class,cn.jualn.miniapp.module.person.service.roster.PartyPersonnelDirectory.class,cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.class,cn.jualn.miniapp.module.person.service.qualification.MentorOperationAccess.class,cn.jualn.miniapp.module.person.service.qualification.MentorWorkflowService.class,cn.jualn.miniapp.module.person.service.binding.PersonBindingTransitions.class,cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,ManagedPersonService.class,ManagedPersonIdentifierService.class,ManagedPersonBindingService.class,ManagedPersonAccess.class,ManagedPersonJournal.class,PersonIdentifierNamespaces.class,ManagedPersonController.class,PartyRosterImports.class,cn.jualn.miniapp.module.person.service.roster.PartyRosterEntries.class,cn.jualn.miniapp.module.person.service.roster.PartyRosterImportQueries.class,RosterAccess.class,RosterWorkbook.class,PersistentMentorQualification.class,MentorManagementService.class,
             RosterUploadService.class,RosterUploadCommands.class,
-            QualificationController.class,QualificationProblemAdvice.class,
-            PersonnelJournal.class,PersonPrivateData.class,PersonFoundationService.class,cn.jualn.miniapp.module.person.service.facts.PersonOrganizations.class,cn.jualn.miniapp.module.person.service.binding.PartyIdentityClaims.class,cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.class,PersonFactReaders.class,TransactionalAuthorization.class,RbacAuthorizationReader.class,RbacCatalog.class,cn.jualn.miniapp.module.authorization.service.DutyCapabilityQueries.class,PersonController.class,PersonProblemAdvice.class,PersonNoStoreFilter.class,GlobalExceptionHandler.class,JacksonConfig.class,
-            PersonBusinessScopes.class,UnifiedDutyCatalog.class,UnifiedDutyReader.class,UnifiedAuthorizationService.class,UnifiedAuthorizationController.class,RbacExceptionHandler.class})
+            MentorQualificationController.class,PartyIdentityController.class,PartyRosterController.class,QualificationProblemAdvice.class,
+            PersonnelJournal.class,PersonPrivateData.class,cn.jualn.miniapp.module.person.service.facts.PersonFactAccess.class,cn.jualn.miniapp.module.person.service.facts.PersonFactDirectory.class,cn.jualn.miniapp.module.person.service.facts.PersonFactHeads.class,cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class,cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class,cn.jualn.miniapp.module.person.service.facts.PersonScopeGovernance.class,cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class,cn.jualn.miniapp.module.person.service.facts.RosterPersonFacts.class,cn.jualn.miniapp.module.person.service.facts.PersonOrganizations.class,cn.jualn.miniapp.module.person.service.binding.PartyIdentityClaims.class,cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.class,PersonFactReaders.class,TransactionalAuthorization.class,RbacAuthorizationReader.class,RbacCatalog.class,cn.jualn.miniapp.module.authorization.service.access.DutyCapabilityQueries.class,cn.jualn.miniapp.module.person.web.identity.PersonIdentityController.class, cn.jualn.miniapp.module.person.web.membership.PersonMembershipController.class, cn.jualn.miniapp.module.person.web.roster.RosterCompletenessController.class, cn.jualn.miniapp.module.person.web.organization.PersonOrganizationsController.class, cn.jualn.miniapp.module.person.web.profile.PersonDirectoryController.class, cn.jualn.miniapp.module.person.web.access.PersonScopesController.class,PersonProblemAdvice.class,PersonNoStoreFilter.class,GlobalExceptionHandler.class,JacksonConfig.class,
+            PersonBusinessScopes.class,UnifiedDutyCatalog.class,UnifiedDutyReader.class,UnifiedAuthorizationService.class,UnifiedAuthorizationQueries.class,DutyCandidateDirectory.class,UnifiedAuthorizationController.class,RbacExceptionHandler.class})
     @org.springframework.context.annotation.ComponentScan(basePackages="cn.jualn.miniapp.module.person.service.roster",useDefaultFilters=false,
             includeFilters=@org.springframework.context.annotation.ComponentScan.Filter(type=org.springframework.context.annotation.FilterType.REGEX,pattern=".*PartyPersonnelCorrections"))
     static class Config {
@@ -256,7 +230,7 @@ class PersonFoundationTestFixture {
         }
         @Bean SqlSessionFactory sqlSessionFactory(DataSource source) throws Exception {
             var factory=new MybatisSqlSessionFactoryBean();factory.setDataSource(source);var config=new MybatisConfiguration();config.setMapUnderscoreToCamelCase(true);config.setCacheEnabled(false);factory.setConfiguration(config);
-            factory.setMapperLocations(new ClassPathResource("mapper/PersonnelAccountMapper.xml"),new ClassPathResource("mapper/MentorWorkflowMapper.xml"),new ClassPathResource("mapper/PersonMapper.xml"),new ClassPathResource("mapper/ManagedPersonMapper.xml"),new ClassPathResource("mapper/MentorAnswerEvidence.xml"), new ClassPathResource("mapper/QualificationMapper.xml"),new ClassPathResource("mapper/RbacMapper.xml"),new ClassPathResource("mapper/RbacOfflineMapper.xml"),new ClassPathResource("mapper/UnifiedMapper.xml"),new ClassPathResource("mapper/PersonBusinessMapper.xml"));return factory.getObject();
+            factory.setMapperLocations(new ClassPathResource("mapper/PersonnelAccountMapper.xml"),new ClassPathResource("mapper/MentorWorkflowMapper.xml"),new ClassPathResource("mapper/PersonMapper.xml"),new ClassPathResource("mapper/ManagedPersonMapper.xml"),new ClassPathResource("mapper/MentorAnswerEvidence.xml"), new ClassPathResource("mapper/QualificationMapper.xml"),new ClassPathResource("mapper/RbacMapper.xml"),new ClassPathResource("mapper/RbacOfflineMapper.xml"),new ClassPathResource("mapper/UnifiedMapper.xml"),new ClassPathResource("mapper/PersonBusinessMapper.xml"),new ClassPathResource("mapper/DutyCandidateMapper.xml"));return factory.getObject();
         }
     }
 }

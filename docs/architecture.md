@@ -226,9 +226,9 @@ MapStruct 映射遗漏应逐项确认并映射或明确 ignore；不能忽略未
 
 InteractionSubjects 按主体类型分派到 PostInteractionSubject、ActivityInteractionSubject、PublicEventInteractionSubject。主体持有通知所需的最小摘要与自身派生计数字段写入；Interact 拥有点赞/浏览事实、缓存同步和批处理，不借主体 Mapper 绕过所有权。Article 保留既有统计重建协议，Comment 的统计由 CommentStatisticsService 提供。
 
-Person 的组织目录与组织变更由 `PersonOrganizations` 维护，账号侧的党籍身份申领由 `PartyIdentityClaims` 处理，名册导入、校对和提交仍由 `PartyRosterService` 持有。人员与组织变更共享同一事实日志和回执写入方式，调用入口仍拥有原事务、授权和锁顺序。
+Person 将身份事实、成员关系、组织目录、业务范围和名册完整性分由独立用例负责；账号侧的党籍申领由 `PartyIdentityClaims` 处理。名册上传、原子提交、预览/结果读取及记录更正分责；原全批提交不可拆。人员与组织变更共享同一事实日志和回执写入方式，调用入口保留原事务、授权和锁顺序。
 
-Authorization 的界面职责快照由 `DutyCapabilityQueries` 读取，授权预览和提交继续由 `UnifiedAuthorizationService` 承担；永久命令回执在原授权事务内检查和落库。现有的授权入口 HTTP 适配例外仍限于原调用方。
+Authorization 的界面职责快照由 `DutyCapabilityQueries` 读取，治理选项和候选查询由 `UnifiedAuthorizationQueries` 读取，授权预览、提交和委派归 `UnifiedAuthorizationService`；永久命令回执在原授权事务内检查和落库。现有的授权入口 HTTP 适配例外仍限于原调用方。
 
 PersonBusinessScopes 提供事务内的 gate、数据库时间、绑定和生命周期事实，以及既有事务内的组织批次和批次归属读取；消费者不依赖 Person Mapper。Points 报表保留交给本模块自己的只读批次投影，不接管人员批次写入。调用方仍拥有业务事务与既有锁顺序，不在重构时改为独立事务或异步授权。审核日志的旧自动检查汇总、私有材料预占与结果归 AuditLogService；材料和审核预占仍参与同一事务，远程检查仍在事务外。
 

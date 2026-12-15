@@ -5,7 +5,7 @@ import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
 import cn.jualn.miniapp.module.audit.service.ContentSafetyInvalidation;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.comment.service.*;
 import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.common.enums.TargetType;

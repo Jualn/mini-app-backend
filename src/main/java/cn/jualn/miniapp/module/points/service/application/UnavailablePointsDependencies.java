@@ -9,8 +9,8 @@ import cn.dev33.satoken.stp.StpUtil;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.points.service.access.PointsHttpAccess;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
-import cn.jualn.miniapp.module.authorization.service.RbacCatalog;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Source;
 
 import cn.jualn.miniapp.module.user.service.UserAccountService;

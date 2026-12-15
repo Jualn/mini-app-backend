@@ -7,13 +7,10 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 import java.util.ArrayList;
 import java.util.HashSet;
-
-import lombok.Data;
 
 import static com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL;
 
@@ -21,25 +18,6 @@ import static com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL;
  * Canonical closed requests and safe owner projections. No role/permission writes are accepted from clients.
  */
 public final class UnifiedModels {
-    public record DutySummaryItem(String dutyCode, boolean effective) {
-    }
-
-    public record DutySummary(String userId, String authorizationVersion, String catalogVersion,
-                              String evaluatedAt, String refreshAfter, List<DutySummaryItem> items) {
-    }
-
-    public record TargetOption(Target target, String label, String distinguishingLabel) {}
-    public record TargetOptions(String evaluatedAt, String catalogVersion, String authorizationVersion,
-                                List<TargetOption> items, String nextCursor) {}
-    public record RecipientOrganization(String organizationId, String name, String distinguishingLabel) {}
-    @JsonInclude(NON_NULL)
-    public record RecipientPerson(String personId, String realName, List<RecipientOrganization> organizations) {}
-    public record RecipientOption(String candidateId, String bindingState,
-            @JsonInclude(JsonInclude.Include.ALWAYS) String userId,
-            @JsonInclude(NON_NULL) String nickname, @JsonInclude(NON_NULL) RecipientPerson person,
-            boolean selectable, String unavailableReason) {}
-    public record RecipientOptions(String evaluatedAt, String catalogVersion, String authorizationVersion,
-                                   List<RecipientOption> items, String nextCursor) {}
 
     private UnifiedModels() {
     }
@@ -109,27 +87,6 @@ public final class UnifiedModels {
                          String personId, String bindingId) {
     }
 
-    @JsonInclude(NON_NULL)
-    public record EffectiveDuty(String dutyCode, Target target, boolean effective, String reason, Source source,
-                                String expiresAt, List<Target> audienceTargets) {
-    }
-
-    @JsonInclude(NON_NULL)
-    public record EffectiveDuties(String userId, String authorizationVersion, String catalogVersion, String evaluatedAt,
-                                  List<EffectiveDuty> items, String nextCursor) {
-    }
-
-    @JsonInclude(NON_NULL)
-    public record Option(String dutyCode, String roleCode, String namespace, List<String> permissionCodes,
-                         List<Target> allowedTargets, String notAfter, String authorityId,
-                         List<Target> audienceTargets) {
-    }
-
-    @JsonInclude(NON_NULL)
-    public record Options(String evaluatedAt, String catalogVersion, boolean canViewAdvancedGovernance,
-                          List<Option> items, String nextCursor) {
-    }
-
     public record Impact(String userId, String dutyCode, Target target, String effect, boolean direct, Source source) {
     }
 
@@ -155,35 +112,6 @@ public final class UnifiedModels {
     }
 
     public record Binding(long userId, String personId, String bindingId, String organizationId, String membershipId) {
-    }
-
-    @Data
-    public static class AuthorityRow {
-        private String id;
-        private long granteeUserId;
-        private long grantedBy;
-        private String rootAssignmentId;
-        private String ceilings;
-        private String memberBindings;
-        private String recipientRule;
-        private LocalDateTime grantedAt;
-        private LocalDateTime expiresAt;
-        private String reason;
-        private long revision;
-        private LocalDateTime revokedAt;
-        private Long revokedBy;
-        private String revocationReason;
-        private String changeId;
-    }
-
-    @Data
-    public static class PreviewRow {
-        private String id;
-        private long actor;
-        private String intentJson;
-        private String snapshotHash;
-        private LocalDateTime createdAt;
-        private LocalDateTime expiresAt;
     }
 
     static void closed(JsonNode n, String... allowed) {

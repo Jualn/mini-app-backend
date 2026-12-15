@@ -330,14 +330,14 @@ class EffectiveProfileDatabaseTest {
         @Bean UserService users(UserProfileMapper mapper, DataSourceTransactionManager transactions,
                                ProfileSafetyCheckService safety, TestMediaService media, RedisService cache) {
             var service = new UserServiceImpl(mapper,
-                new cn.jualn.miniapp.module.user.service.UserAccountService(mapper,cache,org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.RbacGovernanceService.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class)),
+                new cn.jualn.miniapp.module.user.service.UserAccountService(mapper,cache,org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.RbacGovernanceService.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class)),
                 new cn.jualn.miniapp.module.user.service.UserWechatIdentityService(mapper,Mappers.getMapper(UserConverter.class),mock(ApplicationEventPublisher.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.AuthorizationAuthorityService.class)),
                 cache,
                 Mappers.getMapper(UserConverter.class),
                 media,
                 safety,
                 transactions,
-                org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader.class));
+                org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader.class));
             return service;
         }
     }

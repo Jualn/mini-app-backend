@@ -1,4 +1,4 @@
-// Read-only canonical and actual HTTP evidence check. Outputs only Backend/target.
+// Historical r3 HTTP evidence verifier; not a validator for the current Person Contracts revision.
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -12,7 +12,16 @@ for(const file of handoff.files) assert.equal(hash(`../contracts/${file.path}`),
 for(const [canonical,local] of [['rbac-v1','rbac/rbac-v1'],['person-foundation-v1','person/person-foundation-v1']])
   assert.equal(hash(`../contracts/api/catalogs/${canonical}.json`),hash(`src/main/resources/${local}.json`));
 const paths=read('../contracts/api/paths/person-foundation.yaml');
-const source=fs.readFileSync('src/main/java/cn/jualn/miniapp/module/person/controller/PersonController.java','utf8');
+const controllers=[
+  'identity/PersonIdentityController',
+  'membership/PersonMembershipController',
+  'organization/PersonOrganizationsController',
+  'profile/PersonDirectoryController',
+  'access/PersonScopesController',
+  'roster/RosterCompletenessController',
+];
+const source=controllers.map(controller=>fs.readFileSync(
+  `src/main/java/cn/jualn/miniapp/module/person/web/${controller}.java`,'utf8')).join('\n');
 const registered=new Set([...source.matchAll(/@(Get|Post|Put|Patch)Mapping\("([^"]+)"\)/g)].map(m=>`${m[1].toLowerCase()} ${m[2]}`));
 const operations=Object.entries(paths).flatMap(([path,item])=>Object.entries(item).filter(([method])=>['get','post','put','patch'].includes(method)).map(([method,op])=>({path,method,op})));
 assert.equal(operations.length,20);assert.equal(registered.size,20);

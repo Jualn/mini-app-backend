@@ -2,6 +2,12 @@
 
 正式语义由固定 Contracts 版本的 `api/catalogs/rbac-v1.json`、`duty-templates-v1.json` 及 `docs/coordination/authorization-v1-release.md` 管理。Backend 的 `tools/contracts.lock.json` 固定修订与输入摘要，`node tools/validate-authorization-v1.mjs` 校验资源投影。当前目录为 87 Permission、77 Role、86 Duty。旧整数积分与已退役的服务时长报表任命保留历史证据，统一积分和学习任务增量职责按正式目录独立授予。
 
+## 源码职责与内部边界
+
+- `service/access` 持有当前权限读取、业务事务的锁后复核、授权事实查询以及界面能力快照；`service/duty` 按职责来源读取可执行任命，`service/catalog` 持有正式目录。
+- `service/governance` 内，`UnifiedAuthorizationQueries` 持有选项、候选人、有效职责和委派查询，并在原 REQUIRES_NEW / REPEATABLE_READ 快照内绑定游标。候选读取不授权正式写入；`UnifiedAuthorizationService` 负责预览、提交与委派。锁定、最终复核和 `UnifiedCommandReceipts` 的回执写入不拆成独立事务。委派、预览、命令和游标的存储投影归 `mapper`，Admin 审计只接收所需委派事实，不依赖授权持久化行。
+- 游标签名归 `service/cursor`，证据解析归 `service/evidence`。离线 ROOT 命令、专用数据访问及证据归 `service/root`，不注册应用 Bean；离线 Mapper 由工具会话显式装配，不进入应用 Mapper 扫描。启动检查仍由 `bootstrap` 管理，HTTP 表示由 `web` 管理。
+
 ## 单次请求中的授权读取
 
 - WebMvcConfig 在入口核实身份。AdminRequestAccess 只在本次管理端请求中向上下文和同一身份的候选检查传递结果。不得跨请求、异步分发、登录域或操作者复用，不把候选结果当作业务许可。

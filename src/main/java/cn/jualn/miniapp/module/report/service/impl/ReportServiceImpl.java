@@ -34,7 +34,7 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class ReportServiceImpl implements ReportService {
-    private final cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization;
+    private final cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
 
 
     private static final Set<TargetType> ALLOWED_TARGET_TYPES =

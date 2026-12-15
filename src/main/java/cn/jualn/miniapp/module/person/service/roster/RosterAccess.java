@@ -4,7 +4,7 @@ import static cn.jualn.miniapp.module.person.service.facts.PersonCatalog.activeP
 
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Decision;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Grant;
-import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
 
 import cn.jualn.miniapp.module.person.entity.QualificationRows;

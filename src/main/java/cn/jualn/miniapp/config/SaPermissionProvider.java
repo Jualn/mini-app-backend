@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.admin.auth.service.AdminRequestAccess;
 import cn.dev33.satoken.stp.StpInterface;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

@@ -75,7 +75,7 @@ class ActivityFormVersionServiceTest {
         content = mock(EventContentService.class);
         registrations = mock(ActivityRegistrationService.class);
 
-        service = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), content, activities, mock(ActivityReadModelMapper.class),
+        service = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), content, activities, mock(ActivityReadModelMapper.class),
                 mock(ActivityEnrollmentService.class), mock(TestMediaService.class), mock(TestMediaService.class), mock(UserService.class), timelines,
                 mock(RedisService.class), mock(InteractionLikeQueries.class), mock(NotifyService.class),
                 new EventContactCodec(JSON), new ActivityParticipationPolicy(), registrations);

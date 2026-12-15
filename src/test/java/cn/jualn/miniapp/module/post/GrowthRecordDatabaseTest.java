@@ -9,7 +9,7 @@ import cn.jualn.miniapp.module.media.service.*;
 import cn.jualn.miniapp.module.user.service.*;
 import cn.jualn.miniapp.module.audit.service.*;
 import cn.jualn.miniapp.module.audit.bo.AuditReserveResultBO;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.*;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
 import cn.jualn.miniapp.module.content.mapper.*;

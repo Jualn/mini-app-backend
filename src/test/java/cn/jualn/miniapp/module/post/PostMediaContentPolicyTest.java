@@ -6,7 +6,7 @@ import cn.jualn.miniapp.module.post.entity.Post;
 import cn.jualn.miniapp.module.comment.service.*;
 import cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper;
 import cn.jualn.miniapp.module.comment.entity.Comment;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.model.*;
 import java.util.List;
 import org.junit.jupiter.api.Test;

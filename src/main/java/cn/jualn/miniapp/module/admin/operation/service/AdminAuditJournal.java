@@ -179,27 +179,31 @@ public class AdminAuditJournal {
         return node.hasNonNull(field) ? node.get(field).asText() : null;
     }
 
-    public void delegation(UnifiedModels.AuthorityRow authority,
+    /** Stable authority facts needed by delegation audit, not a persistence projection. */
+    public record DelegationAuditFacts(String id, long granteeUserId, String rootAssignmentId,
+                                       LocalDateTime grantedAt, LocalDateTime expiresAt) {}
+
+    public void delegation(DelegationAuditFacts authority,
                            List<UnifiedModels.Selection> ceilings,
                            List<UnifiedModels.Binding> bindings,
                            long actor, String event, String action, LocalDateTime at) {
         var state = json.createObjectNode();
         state.put("status", "ACTIVE");
-        state.put("delegationAuthorityId", authority.getId());
-        state.put("validFrom", wire(authority.getGrantedAt()));
-        state.put("expiresAt", wire(authority.getExpiresAt()));
+        state.put("delegationAuthorityId", authority.id());
+        state.put("validFrom", wire(authority.grantedAt()));
+        state.put("expiresAt", wire(authority.expiresAt()));
         state.set("targets", tree(ceilings.stream().map(c -> c.target()).distinct().toList()));
         var refs = new ArrayList<Reference>();
-        refs.add(new Reference("ROLE_ASSIGNMENT", authority.getRootAssignmentId()));
+        refs.add(new Reference("ROLE_ASSIGNMENT", authority.rootAssignmentId()));
         String person = null;
         for (var b : bindings) {
             refs.add(new Reference("PERSON_BINDING", b.bindingId()));
             refs.add(new Reference("MEMBERSHIP_CHANGE", b.membershipId()));
-            if (b.userId() == authority.getGranteeUserId()) person = b.personId();
+            if (b.userId() == authority.granteeUserId()) person = b.personId();
         }
         var after = state.deepCopy();
         if (!"GRANT".equals(action)) after.put("status", "REVOKED");
-        dutyWithReferences(event, event, actor, "DELEGATION", action, Long.toString(authority.getGranteeUserId()), person, "DELEGATION_AUTHORITY", authority.getId(),
+        dutyWithReferences(event, event, actor, "DELEGATION", action, Long.toString(authority.granteeUserId()), person, "DELEGATION_AUTHORITY", authority.id(),
                 "GRANT".equals(action) ? null : state, after, at, refs);
     }
 

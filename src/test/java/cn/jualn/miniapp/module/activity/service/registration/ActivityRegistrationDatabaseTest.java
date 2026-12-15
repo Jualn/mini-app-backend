@@ -253,7 +253,7 @@ class ActivityRegistrationDatabaseTest {
             return null;
         }).when(timeline).replaceTimelines(any());
         when(timeline.listTimelinesByTarget(any(), anyLong())).thenAnswer(ignored -> savedTimeline.get());
-        var owner = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), content, activityMapper,
+        var owner = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), content, activityMapper,
                 mock(cn.jualn.miniapp.module.activity.service.query.ActivityReadModelMapper.class), mock(ActivityEnrollmentService.class),
                 mock(cn.jualn.miniapp.module.media.TestMediaService.class),
                 mock(cn.jualn.miniapp.module.media.TestMediaService.class), mock(cn.jualn.miniapp.module.user.service.UserService.class),
@@ -477,8 +477,8 @@ class ActivityRegistrationDatabaseTest {
                 ActivityTestServices.publicVisibility());
     }
 
-    private cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization() {
-        return mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class, call -> {
+    private cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization() {
+        return mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class, call -> {
             if (!allowAdmin && call.getMethod().getName().startsWith("require"))
                 throw ContractProblemException.forbidden("无权限访问");
             return org.mockito.Answers.RETURNS_DEFAULTS.answer(call);

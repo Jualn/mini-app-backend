@@ -5,7 +5,7 @@ import cn.jualn.miniapp.common.web.HttpResponses;
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.authorization.support.UnifiedProblems;
 import cn.jualn.miniapp.module.authorization.support.RbacProblems;
-import cn.jualn.miniapp.module.authorization.service.UnifiedAuthorizationService;
+import cn.jualn.miniapp.module.authorization.service.governance.UnifiedAuthorizationService;
 import cn.jualn.miniapp.common.exception.*;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;

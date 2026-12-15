@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.person;
 
-import cn.jualn.miniapp.module.authorization.service.RbacCatalog;
-import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
+import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
+import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.*;

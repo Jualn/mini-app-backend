@@ -3,9 +3,9 @@ package cn.jualn.miniapp.module.person.service.roster;
 import cn.jualn.miniapp.module.person.service.support.PersonnelValues;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.Column;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.Import;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.Resource;
+import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.Column;
+import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.Import;
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
 
 import java.util.List;
 import java.util.Locale;
@@ -26,6 +26,7 @@ public class RosterUploadService {
     private final RosterUploadCommands commands;
     private final RosterWorkbook excel;
 
+    @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public Resource<Import> upload(long actor, String organization, String source, String filename, String mime, byte[] bytes, String key) {
         if (bytes == null || bytes.length > RosterWorkbook.MAX_BYTES)
             throw problem(HttpStatus.PAYLOAD_TOO_LARGE, "payload-too-large");

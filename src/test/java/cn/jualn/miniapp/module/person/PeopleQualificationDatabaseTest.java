@@ -1,14 +1,24 @@
 package cn.jualn.miniapp.module.person;
 
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
+import cn.jualn.miniapp.module.person.model.qualification.MentorQualification.ProfileWrite;
+import cn.jualn.miniapp.module.person.model.qualification.MentorQualification.QualificationChange;
+import cn.jualn.miniapp.module.person.model.roster.RosterEntryModels.Correction;
+import cn.jualn.miniapp.module.person.model.roster.RosterEntryModels.EntryQuery;
+import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.Commit;
+import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.Columns;
+import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.Mapping;
+import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.StageValue;
+
+
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.person.api.PartyIdentityClaim;
-import cn.jualn.miniapp.module.person.service.roster.PartyRosterService;
+import cn.jualn.miniapp.module.person.service.roster.PartyRosterImports;
 import cn.jualn.miniapp.module.person.service.roster.RosterUploadCommands;
 import cn.jualn.miniapp.module.person.service.roster.RosterWorkbook;
 import cn.jualn.miniapp.module.person.service.qualification.MentorManagementService;
 import cn.jualn.miniapp.module.person.service.qualification.PersistentMentorQualification;
 
-import cn.jualn.miniapp.module.person.bo.QualificationBO.*;
 import cn.jualn.miniapp.module.person.bo.PersonBO.*;
 import cn.jualn.miniapp.module.person.mapper.QualificationMapper;
 import cn.jualn.miniapp.module.post.service.MentorQualification;
@@ -37,7 +47,7 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
     }
     @Override long user() { long id=sequence++; addUser(id); return id; }
     String plan(String id) { return roster().rows(1,id,1,20).value().planId(); }
-    PartyRosterService roster() {return context.getBean(PartyRosterService.class);}
+    PartyRosterImports roster() {return context.getBean(PartyRosterImports.class);}
     MentorManagementService mentors() {return context.getBean(MentorManagementService.class);}
     PersistentMentorQualification qualification() {return context.getBean(PersistentMentorQualification.class);}
     Mapping mapping() {return new Mapping(0,1,new Columns(1,2,3,4),List.of(new StageValue("activist",STAGE)));}
@@ -49,8 +59,8 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
             w.write(out);return out.toByteArray();
         }
     }
-    Resource<cn.jualn.miniapp.module.person.bo.QualificationBO.Import> baseline(String organization,String name,String number) throws Exception {
-        catalog.confirmed=true;var upload=roster().upload(1,organization,"isolated approved source","test.xlsx",MIME,workbook(name,number),key());
+    Resource<cn.jualn.miniapp.module.person.model.roster.RosterImportModels.Import> baseline(String organization,String name,String number) throws Exception {
+        catalog.confirmed=true;var upload=context.getBean(cn.jualn.miniapp.module.person.service.roster.RosterUploadService.class).upload(1,organization,"isolated approved source","test.xlsx",MIME,workbook(name,number),key());
         var mapped=roster().map(1,upload.value().importId(),mapping(),key(),upload.etag());
         return roster().commit(1,mapped.value().importId(),new Commit("approved source","synthetic evidence",true,plan(mapped.value().importId())),key(),mapped.etag());
     }
@@ -60,7 +70,7 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
         String createdPerson=db.queryForObject("SELECT person_id FROM party_roster_entry WHERE import_id=?",String.class,baseline.value().importId());
         assertEquals(1L,db.queryForObject("SELECT COUNT(*) FROM person_membership WHERE person_id=? AND organization_id=? AND ended_event_id IS NULL",Long.class,createdPerson,org));
         assertEquals(1L,db.queryForObject("SELECT COUNT(*) FROM person_local_membership WHERE person_id=? AND organization_id=? AND presence='PRESENT' AND membership_id IS NOT NULL",Long.class,createdPerson,org));
-        var incomplete=service.memberships(1,createdPerson).value();
+        var incomplete=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).memberships(1,createdPerson).value();
         assertEquals(cn.jualn.miniapp.module.person.bo.PersonBO.Verification.UNKNOWN,incomplete.verification());
         assertNull(incomplete.currentMemberships());
         assertEquals(List.of(org),incomplete.knownMemberships().stream().map(cn.jualn.miniapp.module.person.bo.PersonBO.Member::organizationId).toList());
@@ -70,21 +80,21 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
         assertEquals(claimed,identityClaims().apply(user,command,requestKey));problem("roster-state-conflict",()->identityClaims().apply(user,command,key()));
         assertEquals("VERIFIED",db.queryForObject("SELECT identity_verification FROM person_fact_current WHERE user_id=?",String.class,user));
         assertEquals("UNKNOWN",db.queryForObject("SELECT membership_verification FROM person_fact_current WHERE user_id=?",String.class,user));
-        assertEquals(1L,service.organizationMembers(1,org,1,20).totalItems());
+        assertEquals(1L,context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).organizationMembers(1,org,1,20).totalItems());
         var readerEvidence=tx.execute(s->{assertEquals(0,mapper.corruptSource());assertEquals(0,mapper.corruptFacts());var c=readers.open(user);var identity=readers.identity(user,c);assertEquals("ROSTER_EXACT_MATCH",identity.source());return json.valueToTree(identity);});
         java.nio.file.Files.createDirectories(java.nio.file.Path.of("target/people-qualification"));
         json.writerWithDefaultPrettyPrinter().writeValue(java.nio.file.Path.of("target/people-qualification/reader.json").toFile(),readerEvidence);
         assertEquals(1,identityClaims().applications(user,1,20).items().size());
-        var list=roster().entries(1,1,20,new EntryQuery(org,null,null,null,null,null));assertNotNull(list.items().get(0).personId());
-        String entry=list.items().get(0).rosterEntryId();assertEquals(2,roster().history(1,entry,1,20).items().size());
-        assertFalse(json.writeValueAsString(roster().getImport(1,baseline.value().importId())).contains(number));
+        var list=context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterEntries.class).entries(1,1,20,new EntryQuery(org,null,null,null,null,null));assertNotNull(list.items().get(0).personId());
+        String entry=list.items().get(0).rosterEntryId();assertEquals(2,context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterEntries.class).history(1,entry,1,20).items().size());
+        assertFalse(json.writeValueAsString(context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterImportQueries.class).getImport(1,baseline.value().importId())).contains(number));
         assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM person_foundation_event WHERE CAST(after_json AS CHAR) LIKE ? OR CAST(before_json AS CHAR) LIKE ?",Integer.class,"%"+number+"%","%"+number+"%"));
         tx.executeWithoutResult(s->{var c=readers.open(user);var owner=context.getBean(PersonBusinessScopes.class);
             assertEquals(STAGE,owner.developmentStage(user,c.evaluatedAt()));assertThrows(ContractProblemException.class,()->owner.requireRoster(org,c.evaluatedAt()));s.setRollbackOnly();});
         var points=new cn.jualn.miniapp.module.points.service.application.CurrentPointsDependencies(
-            Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class),context.getBean(cn.jualn.miniapp.module.authorization.service.RbacCatalog.class),
+            Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class),context.getBean(cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog.class),
             context.getBean(cn.jualn.miniapp.module.user.service.UserAccountService.class),context.getBean(cn.jualn.miniapp.module.admin.auth.service.AdminTokenService.class),readers,catalog,
-            context.getBean(cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization.class),context.getBean(org.springframework.jdbc.datasource.DataSourceTransactionManager.class),
+            context.getBean(cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization.class),context.getBean(org.springframework.jdbc.datasource.DataSourceTransactionManager.class),
             Mockito.mock(cn.jualn.miniapp.module.points.service.notification.PointsResultNotifications.class),Mockito.mock(cn.jualn.miniapp.module.points.mapper.PointsMapper.class),
             Mockito.mock(cn.jualn.miniapp.module.points.service.material.PointsPrivateMaterials.class),Mockito.mock(cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess.class));
         try(var stp=Mockito.mockStatic(cn.dev33.satoken.stp.StpUtil.class)) {
@@ -109,17 +119,16 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
     }
     @Test void qualificationRejectsConflictingIdentityDuplicateWorkbookAndChangedKey() throws Exception {
         String org=org(),number="000"+key();var bytes=workbook("student D",number);catalog.confirmed=true;String uploadKey=key();
-        var upload=roster().upload(1,org,"source","t.xlsx",MIME,bytes,uploadKey);
-        assertEquals(upload,roster().upload(1,org,"source","t.xlsx",MIME,bytes,uploadKey));
-        problem("people-idempotency-conflict",()->roster().upload(1,org,"different","t.xlsx",MIME,bytes,uploadKey));
+        var upload=context.getBean(cn.jualn.miniapp.module.person.service.roster.RosterUploadService.class).upload(1,org,"source","t.xlsx",MIME,bytes,uploadKey);
+        assertEquals(upload,context.getBean(cn.jualn.miniapp.module.person.service.roster.RosterUploadService.class).upload(1,org,"source","t.xlsx",MIME,bytes,uploadKey));
+        problem("people-idempotency-conflict",()->context.getBean(cn.jualn.miniapp.module.person.service.roster.RosterUploadService.class).upload(1,org,"different","t.xlsx",MIME,bytes,uploadKey));
         var mapped=roster().map(1,upload.value().importId(),mapping(),key(),upload.etag());roster().commit(1,upload.value().importId(),new Commit("reason","ref",true,plan(upload.value().importId())),key(),mapped.etag());
-        long target=user();var identity=service.identity(1,subject(target));service.changeIdentity(1,subject(target),new IdentityChange(ChangeKind.VERIFY_NONE,null,null,null,"explicit none","evidence"),key(),identity.etag());
+        long target=user();var identity=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class).identity(1,subject(target));context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class).changeIdentity(1,subject(target),new IdentityChange(ChangeKind.VERIFY_NONE,null,null,null,"explicit none","evidence"),key(),identity.etag());
         long before=count("person_foundation_event");problem("roster-state-conflict",()->identityClaims().apply(target,new PartyIdentityClaim("student D",number),key()));assertEquals(before,count("person_foundation_event"));
-        var duplicate=roster().upload(1,org,"duplicate","t.xlsx",MIME,bytes,key());var preview=roster().map(1,duplicate.value().importId(),mapping(),key(),duplicate.etag());assertEquals(1,preview.value().invalidRowCount());
+        var duplicate=context.getBean(cn.jualn.miniapp.module.person.service.roster.RosterUploadService.class).upload(1,org,"duplicate","t.xlsx",MIME,bytes,key());var preview=roster().map(1,duplicate.value().importId(),mapping(),key(),duplicate.etag());assertEquals(1,preview.value().invalidRowCount());
         problem("roster-import-invalid",()->roster().commit(1,duplicate.value().importId(),new Commit("reason","ref",true,plan(duplicate.value().importId())),key(),preview.etag()));
     }
     void enableMentors() {
-
 
     }
     @Test void qualificationMentorApprovalRevocationExpiryAndAccountAreOneReader() throws Exception {
@@ -183,13 +192,25 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
         http("PUT","/v1/admin/party-roster-entries/"+entry,1,json.writeValueAsString(new Correction("http student",number,"major class",STAGE,"ACTIVE","verified","ref")),key(),detail.etag(),200,"PartyRosterEntry");
         http("GET","/v1/admin/party-roster-entries/"+entry+"/history",1,null,null,null,200,"PeopleQualificationAuditPage");
         auth.denied.add("party-personnel:manage");http("GET","/v1/admin/party-roster-entries",1,null,null,null,403,"ProblemDetails");auth.denied.clear();
-        long applicant=user();var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(context.getBean(cn.jualn.miniapp.module.person.controller.QualificationController.class))
+        long applicant=user();var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(context.getBean(cn.jualn.miniapp.module.person.web.identity.PartyIdentityController.class))
             .setMessageConverters(new org.springframework.http.converter.ByteArrayHttpMessageConverter(),new org.springframework.http.converter.json.MappingJackson2HttpMessageConverter(context.getBean(com.fasterxml.jackson.databind.ObjectMapper.class)))
-            .setControllerAdvice(context.getBean(cn.jualn.miniapp.module.person.controller.QualificationProblemAdvice.class)).build();
+            .setControllerAdvice(context.getBean(cn.jualn.miniapp.module.person.web.qualification.QualificationProblemAdvice.class)).build();
         try(var stp=Mockito.mockStatic(cn.dev33.satoken.stp.StpUtil.class)) {
             stp.when(cn.dev33.satoken.stp.StpUtil::getLoginIdAsLong).thenReturn(applicant);
             var unknown=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/v1/users/me/party-identity")).andReturn().getResponse();assertEquals(200,unknown.getStatus());assertEquals("UNKNOWN",json.readTree(unknown.getContentAsString()).get("effectiveStatus").asText());
             record("GET","/v1/users/me/party-identity",200,"MyPartyIdentity",unknown.getContentAsString(),null,null,unknown.getHeader("Cache-Control"));
+            for (var malformed : java.util.Map.of("null", "/body", "{\"studentNumber\":\"123\"}", "/realName").entrySet()) {
+                var problem = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/v1/users/me/party-identity-applications").contentType("application/json")
+                        .header("Idempotency-Key", key()).content(malformed.getKey())).andReturn().getResponse();
+                assertEquals(400, problem.getStatus(), problem.getContentAsString());
+                var problemBody = json.readTree(problem.getContentAsString());
+                assertEquals("/problems/validation-error", problemBody.path("type").asText());
+                var violation = problemBody.path("violations").get(0);
+                assertEquals("body", violation.path("in").asText());
+                assertEquals(malformed.getValue(), violation.path("pointer").asText());
+                assertEquals("INVALID_VALUE", violation.path("code").asText());
+            }
             var result=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v1/users/me/party-identity-applications").contentType("application/json").header("Idempotency-Key",key()).content(json.writeValueAsBytes(new PartyIdentityClaim("http student",number)))).andReturn().getResponse();
             assertEquals(201,result.getStatus(),result.getContentAsString());assertEquals("ROSTER_EXACT_MATCH",json.readTree(result.getContentAsString()).get("verificationMethod").asText());
             record("POST","/v1/users/me/party-identity-applications",201,"PartyIdentityApplication",result.getContentAsString(),result.getHeader("ETag"),result.getHeader("Location"),result.getHeader("Cache-Control"));
@@ -248,16 +269,16 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
     }
     @Test void qualificationPreservesExistingIdentityCycleAndSuspensionDoesNotRewritePerson() throws Exception {
         String organization=org(),number="000"+key();baseline(organization,"existing student",number);long user=user();
-        var before=service.identity(1,subject(user));var identity=service.changeIdentity(1,subject(user),new IdentityChange(ChangeKind.RECORD,STAGE,LocalDateTime.now(ZoneOffset.UTC).plusDays(1).withNano(0),null,"verified","ref"),key(),before.etag());
-        var local=service.changeLocalMembership(1,subject(user),organization,new LocalMemberChange(LocalMemberKind.JOIN,"verified","ref"),key(),service.localMembership(1,subject(user),organization).etag());
+        var before=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class).identity(1,subject(user));var identity=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class).changeIdentity(1,subject(user),new IdentityChange(ChangeKind.RECORD,STAGE,LocalDateTime.now(ZoneOffset.UTC).plusDays(1).withNano(0),null,"verified","ref"),key(),before.etag());
+        var local=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,subject(user),organization,new LocalMemberChange(LocalMemberKind.JOIN,"verified","ref"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,subject(user),organization).etag());
         identityClaims().apply(user,new PartyIdentityClaim("existing student",number),key());
-        assertEquals(identity.value().currentRecord(),service.identity(1,subject(user)).value().currentRecord());assertEquals(local.value().membershipId(),service.localMembership(1,subject(user),organization).value().membershipId());
-        var entry=roster().entries(1,1,20,new EntryQuery(organization,null,null,null,null,null)).items().get(0);
-        problem("roster-state-conflict",()->roster().correct(1,entry.rosterEntryId(),new Correction("different name",number,"major class",STAGE,"SUSPENDED","correct","ref"),key(),"\""+entry.version()+"\""));
-        roster().correct(1,entry.rosterEntryId(),new Correction("existing student",number,"major class",STAGE,"SUSPENDED","stop source","ref"),key(),"\""+entry.version()+"\"");
-        assertEquals(identity.value().currentRecord(),service.identity(1,subject(user)).value().currentRecord());assertEquals(1,service.organizationMembers(1,organization,1,20).totalItems());
-        String n2="000"+key();baseline(organization,"suspended student",n2);var source=roster().entries(1,1,20,new EntryQuery(organization,"UNLINKED",null,null,null,null)).items().get(0);long applicant=user();
-        roster().correct(1,source.rosterEntryId(),new Correction("suspended student",n2,"major class",STAGE,"SUSPENDED","stop source","ref"),key(),"\""+source.version()+"\"");
+        assertEquals(identity.value().currentRecord(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class).identity(1,subject(user)).value().currentRecord());assertEquals(local.value().membershipId(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,subject(user),organization).value().membershipId());
+        var entry=context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterEntries.class).entries(1,1,20,new EntryQuery(organization,null,null,null,null,null)).items().get(0);
+        problem("roster-state-conflict",()->context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterEntries.class).correct(1,entry.rosterEntryId(),new Correction("different name",number,"major class",STAGE,"SUSPENDED","correct","ref"),key(),"\""+entry.version()+"\""));
+        context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterEntries.class).correct(1,entry.rosterEntryId(),new Correction("existing student",number,"major class",STAGE,"SUSPENDED","stop source","ref"),key(),"\""+entry.version()+"\"");
+        assertEquals(identity.value().currentRecord(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class).identity(1,subject(user)).value().currentRecord());assertEquals(1,context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).organizationMembers(1,organization,1,20).totalItems());
+        String n2="000"+key();baseline(organization,"suspended student",n2);var source=context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterEntries.class).entries(1,1,20,new EntryQuery(organization,"UNLINKED",null,null,null,null)).items().get(0);long applicant=user();
+        context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterEntries.class).correct(1,source.rosterEntryId(),new Correction("suspended student",n2,"major class",STAGE,"SUSPENDED","stop source","ref"),key(),"\""+source.version()+"\"");
         problem("roster-state-conflict",()->identityClaims().apply(applicant,new PartyIdentityClaim("suspended student",n2),key()));
     }
     @Test void qualificationExpiryBeforeCommitRollsBackFormalAnswerAndUnknownSourceBlocks() throws Exception {
@@ -274,59 +295,59 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
     }
     @Test void qualificationCreationRecoveryIsDurableAndScopedToActorOrganizationAndKey() throws Exception {
         String organization=org(),requestKey=key();catalog.confirmed=true;var bytes=workbook("recover student","000"+key());
-        assertEquals("NOT_FOUND",roster().creationReceipt(1,organization,requestKey).state());long batches=count("party_roster_import"),events=count("person_foundation_event");
+        assertEquals("NOT_FOUND",context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterImportQueries.class).creationReceipt(1,organization,requestKey).state());long batches=count("party_roster_import"),events=count("person_foundation_event");
         var commands=context.getBean(RosterUploadCommands.class);var reservation=commands.reserve(1,organization,"source",bytes,requestKey);
-        assertEquals("IN_PROGRESS",roster().creationReceipt(1,organization,requestKey).state());assertEquals(batches,count("party_roster_import"));assertEquals(events,count("person_foundation_event"));
-        problem("people-operation-in-progress",()->roster().upload(1,organization,"source","t.xlsx",MIME,bytes,requestKey));
+        assertEquals("IN_PROGRESS",context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterImportQueries.class).creationReceipt(1,organization,requestKey).state());assertEquals(batches,count("party_roster_import"));assertEquals(events,count("person_foundation_event"));
+        problem("people-operation-in-progress",()->context.getBean(cn.jualn.miniapp.module.person.service.roster.RosterUploadService.class).upload(1,organization,"source","t.xlsx",MIME,bytes,requestKey));
         var complete=commands.complete(1,reservation.command(),bytes,context.getBean(RosterWorkbook.class).columns(bytes),requestKey);
-        assertEquals(complete.value().importId(),roster().creationReceipt(1,organization,requestKey).importId());
-        assertEquals(complete,roster().upload(1,organization,"source","t.xlsx",MIME,bytes,requestKey));
-        var prior=roster().imports(1,1,100,null);assertTrue(prior.items().stream().anyMatch(i->i.importId().equals(complete.value().importId())));
-        assertEquals(0,roster().imports(2,1,100,null).totalItems());
+        assertEquals(complete.value().importId(),context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterImportQueries.class).creationReceipt(1,organization,requestKey).importId());
+        assertEquals(complete,context.getBean(cn.jualn.miniapp.module.person.service.roster.RosterUploadService.class).upload(1,organization,"source","t.xlsx",MIME,bytes,requestKey));
+        var prior=context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterImportQueries.class).imports(1,1,100,null);assertTrue(prior.items().stream().anyMatch(i->i.importId().equals(complete.value().importId())));
+        assertEquals(0,context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterImportQueries.class).imports(2,1,100,null).totalItems());
         orgGrant(2,organization,Domain.IDENTITY,Action.READ);orgGrant(2,organization,Domain.ORGANIZATION,Action.READ);
-        assertEquals("NOT_FOUND",roster().creationReceipt(2,organization,requestKey).state());
+        assertEquals("NOT_FOUND",context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterImportQueries.class).creationReceipt(2,organization,requestKey).state());
         String pendingKey=key();commands.reserve(1,organization,"recover interrupted",bytes,pendingKey);
         db.update("UPDATE person_command_receipt SET created_at=TIMESTAMPADD(MINUTE,-3,created_at) WHERE actor=1 AND operation='createPartyRosterImport' AND command_key=?",pendingKey);
-        var recovered=roster().upload(1,organization,"recover interrupted","t.xlsx",MIME,bytes,pendingKey);assertEquals("SUCCEEDED",roster().creationReceipt(1,organization,pendingKey).state());assertNotNull(recovered.value().importId());
+        var recovered=context.getBean(cn.jualn.miniapp.module.person.service.roster.RosterUploadService.class).upload(1,organization,"recover interrupted","t.xlsx",MIME,bytes,pendingKey);assertEquals("SUCCEEDED",context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterImportQueries.class).creationReceipt(1,organization,pendingKey).state());assertNotNull(recovered.value().importId());
     }
     @Test void qualificationOwnIdentityUsesCurrentOriginalSourceAndHidesUnknownHistory() throws Exception {
         String organization=org(),number="000"+key();baseline(organization,"manual student",number);long person=user();
         assertEquals("UNKNOWN",identityClaims().myIdentity(person).effectiveStatus());
-        service.changeIdentity(1,subject(person),new IdentityChange(ChangeKind.RECORD,STAGE,LocalDateTime.now(ZoneOffset.UTC).plusDays(1).withNano(0),null,"verified","ref"),key(),service.identity(1,subject(person)).etag());
+        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class).changeIdentity(1,subject(person),new IdentityChange(ChangeKind.RECORD,STAGE,LocalDateTime.now(ZoneOffset.UTC).plusDays(1).withNano(0),null,"verified","ref"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class).identity(1,subject(person)).etag());
         identityClaims().apply(person,new PartyIdentityClaim("manual student",number),key());assertEquals("ADMIN_MANUAL",identityClaims().myIdentity(person).verificationMethod());
-        var identity=service.identity(1,subject(person));service.changeIdentity(1,subject(person),new IdentityChange(ChangeKind.REVOKE,null,null,null,"withdraw","ref"),key(),identity.etag());assertEquals("REVOKED",identityClaims().myIdentity(person).effectiveStatus());
-        service.changeIdentity(1,subject(person),new IdentityChange(ChangeKind.MARK_UNKNOWN,null,null,null,"unknown","ref"),key(),service.identity(1,subject(person)).etag());
+        var identity=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class).identity(1,subject(person));context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class).changeIdentity(1,subject(person),new IdentityChange(ChangeKind.REVOKE,null,null,null,"withdraw","ref"),key(),identity.etag());assertEquals("REVOKED",identityClaims().myIdentity(person).effectiveStatus());
+        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class).changeIdentity(1,subject(person),new IdentityChange(ChangeKind.MARK_UNKNOWN,null,null,null,"unknown","ref"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class).identity(1,subject(person)).etag());
         assertNull(identityClaims().myIdentity(person).currentRecord());assertNull(identityClaims().myIdentity(person).verificationMethod());
-        service.changeIdentity(1,subject(person),new IdentityChange(ChangeKind.VERIFY_NONE,null,null,null,"none","ref"),key(),service.identity(1,subject(person)).etag());assertEquals("NONE",identityClaims().myIdentity(person).effectiveStatus());
-        service.changeIdentity(1,subject(person),new IdentityChange(ChangeKind.MARK_DISPUTED,null,null,null,"disputed","ref"),key(),service.identity(1,subject(person)).etag());assertEquals("DISPUTED",identityClaims().myIdentity(person).effectiveStatus());
+        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class).changeIdentity(1,subject(person),new IdentityChange(ChangeKind.VERIFY_NONE,null,null,null,"none","ref"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class).identity(1,subject(person)).etag());assertEquals("NONE",identityClaims().myIdentity(person).effectiveStatus());
+        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class).changeIdentity(1,subject(person),new IdentityChange(ChangeKind.MARK_DISPUTED,null,null,null,"disputed","ref"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class).identity(1,subject(person)).etag());assertEquals("DISPUTED",identityClaims().myIdentity(person).effectiveStatus());
     }
     @Test void qualificationWorkbookReadsAreOwnedVersionStableAndBoundToPreview() throws Exception {
         String organization=org();var bytes=workbook("verify student"," 000987 ");catalog.confirmed=true;
-        var upload=roster().upload(1,organization,"source","t.xlsx",MIME,bytes,key());String id=upload.value().importId();
-        assertEquals(upload.etag(),roster().sheets(1,id).etag());assertEquals(4,roster().columns(1,id,0,1).value().columns().size());
-        problem("not-found",()->roster().sheets(2,id));problem("validation-error",()->roster().columns(1,id,2,1));
+        var upload=context.getBean(cn.jualn.miniapp.module.person.service.roster.RosterUploadService.class).upload(1,organization,"source","t.xlsx",MIME,bytes,key());String id=upload.value().importId();
+        assertEquals(upload.etag(),context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterImportQueries.class).sheets(1,id).etag());assertEquals(4,context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterImportQueries.class).columns(1,id,0,1).value().columns().size());
+        problem("not-found",()->context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterImportQueries.class).sheets(2,id));problem("validation-error",()->context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterImportQueries.class).columns(1,id,2,1));
         var mapped=roster().map(1,id,mapping(),key(),upload.etag());var preview=roster().rows(1,id,1,20);
         assertEquals(" 000987 ",preview.value().items().get(0).studentNumber());assertEquals(mapped.etag(),preview.etag());
-        long events=count("person_foundation_event");roster().sheets(1,id);roster().columns(1,id,0,2);assertEquals(events,count("person_foundation_event"));
+        long events=count("person_foundation_event");context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterImportQueries.class).sheets(1,id);context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterImportQueries.class).columns(1,id,0,2);assertEquals(events,count("person_foundation_event"));
         var remapped=roster().map(1,id,mapping(),key(),mapped.etag());
         assertThrows(ContractProblemException.class,()->roster().commit(1,id,new Commit("confirm","ref",true,plan(id)),key(),preview.etag()));
         roster().commit(1,id,new Commit("confirm","ref",true,plan(id)),key(),remapped.etag());
         long user=user();identityClaims().apply(user,new PartyIdentityClaim("verify student","000987"),key());
         assertEquals("ACTIVE",identityClaims().myIdentity(user).effectiveStatus());
-        var entry=roster().entries(1,1,20,new EntryQuery(organization,null,null,null,null,null)).items().get(0);
-        roster().correct(1,entry.rosterEntryId(),new Correction("verify student"," 000987 ","updated class",STAGE,"ACTIVE","correct class","ref"),key(),"\""+entry.version()+"\"");
+        var entry=context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterEntries.class).entries(1,1,20,new EntryQuery(organization,null,null,null,null,null)).items().get(0);
+        context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterEntries.class).correct(1,entry.rosterEntryId(),new Correction("verify student"," 000987 ","updated class",STAGE,"ACTIVE","correct class","ref"),key(),"\""+entry.version()+"\"");
     }
     @Test void qualificationWorkbookReadsExpireAndFailClosedAndOldPreviewMustBeRemapped() throws Exception {
-        String organization=org();catalog.confirmed=true;var upload=roster().upload(1,organization,"source","t.xlsx",MIME,workbook("legacy","000"+key()),key());String id=upload.value().importId();
+        String organization=org();catalog.confirmed=true;var upload=context.getBean(cn.jualn.miniapp.module.person.service.roster.RosterUploadService.class).upload(1,organization,"source","t.xlsx",MIME,workbook("legacy","000"+key()),key());String id=upload.value().importId();
         var mapped=roster().map(1,id,mapping(),key(),upload.etag());
         String old="{\"sheetIndex\":0,\"headerRow\":1,\"columns\":{\"realName\":1,\"studentNumber\":2,\"major\":3,\"className\":4,\"stageId\":5},\"stageValues\":[{\"cellValue\":\"activist\",\"stageId\":\"PARTY_ACTIVIST\"}]}";
         db.update("UPDATE party_roster_import SET mapping_json=? WHERE id=?",old,id);
         problem("roster-state-conflict",()->roster().rows(1,id,1,20));problem("roster-state-conflict",()->roster().commit(1,id,new Commit("confirm","ref",true,plan(id)),key(),mapped.etag()));
         var remapped=roster().map(1,id,mapping(),key(),mapped.etag());assertEquals(1,roster().rows(1,id,1,20).value().totalItems());
         db.update("UPDATE party_roster_import SET expires_at=TIMESTAMPADD(DAY,-1,expires_at) WHERE id=?",id);
-        problem("roster-import-expired",()->roster().sheets(1,id));problem("roster-import-expired",()->roster().columns(1,id,0,1));
+        problem("roster-import-expired",()->context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterImportQueries.class).sheets(1,id));problem("roster-import-expired",()->context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterImportQueries.class).columns(1,id,0,1));
         db.update("UPDATE party_roster_import SET expires_at=TIMESTAMPADD(DAY,2,expires_at),workbook=X'01' WHERE id=?",id);
-        problem("people-source-unavailable",()->roster().sheets(1,id));
+        problem("people-source-unavailable",()->context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterImportQueries.class).sheets(1,id));
     }
     @Test void qualificationMentorPublicationOpensManagementWithoutGrantingBusinessQualification() throws Exception {
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM rbac_permission_definition WHERE code='mentor:qualification-manage'",Integer.class));
@@ -343,11 +364,11 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
             var cell=w.getSheetAt(0).getRow(1).getCell(1);cell.setCellValue(2026123456L);w.write(out);numeric=out.toByteArray();
             out.reset();cell.setCellFormula("2026123456");w.write(out);formula=out.toByteArray();
         }
-        var upload=roster().upload(1,organization,"numeric source","n.xlsx",MIME,numeric,key());String id=upload.value().importId();
+        var upload=context.getBean(cn.jualn.miniapp.module.person.service.roster.RosterUploadService.class).upload(1,organization,"numeric source","n.xlsx",MIME,numeric,key());String id=upload.value().importId();
         var mapped=roster().map(1,id,mapping(),key(),upload.etag());assertEquals("2026123456",roster().rows(1,id,1,20).value().items().get(0).studentNumber());
         roster().commit(1,id,new Commit("verified","ref",true,plan(id)),key(),mapped.etag());long claimant=user();
         identityClaims().apply(claimant,new PartyIdentityClaim("numeric student","2026123456"),key());assertEquals("ROSTER_EXACT_MATCH",identityClaims().myIdentity(claimant).verificationMethod());
-        var bad=roster().upload(1,organization,"formula source","f.xlsx",MIME,formula,key());
+        var bad=context.getBean(cn.jualn.miniapp.module.person.service.roster.RosterUploadService.class).upload(1,organization,"formula source","f.xlsx",MIME,formula,key());
         var badMap=roster().map(1,bad.value().importId(),mapping(),key(),bad.etag());assertEquals(1,badMap.value().invalidRowCount());
         var preview=roster().rows(1,bad.value().importId(),1,20).value().items().get(0);
         assertEquals("=2026123456",preview.studentNumber());assertEquals("FORMULA_CELL",preview.errors().get(0).reason());

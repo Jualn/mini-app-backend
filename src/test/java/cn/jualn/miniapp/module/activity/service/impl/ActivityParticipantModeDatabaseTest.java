@@ -63,7 +63,7 @@ class ActivityParticipantModeDatabaseTest {
         when(timeline.listTimelinesByTarget(eq(TargetType.ACTIVITY), anyLong())).thenReturn(List.of());
         var contents = mock(EventContentService.class);
         when(contents.actions(eq(TargetType.ACTIVITY), anyLong())).thenReturn(List.of());
-        var implementation = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), contents, mapper, mock(ActivityReadModelMapper.class),
+        var implementation = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), contents, mapper, mock(ActivityReadModelMapper.class),
                 mock(ActivityEnrollmentService.class), mock(TestMediaService.class), mock(TestMediaService.class), mock(UserService.class), timeline,
                 mock(RedisService.class), mock(InteractionLikeQueries.class), mock(NotifyService.class), new EventContactCodec(new ObjectMapper()),
                 new ActivityParticipationPolicy(), mock(ActivityRegistrationService.class));

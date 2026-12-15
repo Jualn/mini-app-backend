@@ -1,4 +1,6 @@
 package cn.jualn.miniapp.module.authorization.service;
+
+import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 class RbacRoleNamespaceTest {

@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.authorization.service;
 
+import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
+
 /** Synthetic integration release only; production RbacCatalog still has an empty support list. */
 public final class RbacIntegrationCatalog {
     private RbacIntegrationCatalog() {}

@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.module.admin.operation;
 
 import org.springframework.http.HttpStatus;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
-import cn.jualn.miniapp.module.authorization.service.RbacCursorCodec;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.cursor.RbacCursorCodec;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
 
 import cn.jualn.miniapp.module.admin.operation.bo.AdminAuditBO.*;

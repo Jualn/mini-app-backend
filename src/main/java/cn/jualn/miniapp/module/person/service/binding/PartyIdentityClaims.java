@@ -1,8 +1,9 @@
 package cn.jualn.miniapp.module.person.service.binding;
 
+import cn.jualn.miniapp.module.person.service.facts.PersonFactJournal;
+
 import static cn.jualn.miniapp.module.person.service.support.PersonnelReads.*;
 
-import cn.jualn.miniapp.module.person.service.facts.PersonFoundationService;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.person.service.facts.PersonProjection;
 import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
@@ -14,17 +15,15 @@ import org.springframework.transaction.annotation.Isolation;
 import cn.jualn.miniapp.module.person.api.PartyIdentityClaim;
 import cn.jualn.miniapp.module.person.model.PartyIdentityApplication;
 import cn.jualn.miniapp.module.person.model.PartyIdentityEvidence;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.Page;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.Resource;
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Page;
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
 
 import cn.jualn.miniapp.module.person.entity.QualificationRows;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 import cn.jualn.miniapp.module.person.mapper.QualificationMapper;
 
-import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
-
-
+import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -43,8 +42,6 @@ import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.pag
 import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.problem;
 import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.text;
 import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.unavailable;
-
-
 
 /** Exact-match identity claims and current-account evidence, independent of workbook intake. */
 @Service
@@ -86,7 +83,7 @@ public class PartyIdentityClaims {
 
     public Resource<PartyIdentityApplication> apply(long user,PartyIdentityClaim input,String key) {
         if(input==null) throw invalid("body");
-        PersonFoundationService.key(key);
+        PersonFactJournal.key(key);
         var command=new PartyIdentityClaim(text(input.realName(),100,"realName"),text(input.studentNumber(),100,"studentNumber"));
         var c=readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE,user);
         readableAccount(user);String target=Long.toString(user),op="createMyPartyIdentityApplication";

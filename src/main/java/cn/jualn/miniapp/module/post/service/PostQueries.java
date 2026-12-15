@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.post.service;
 
 import cn.jualn.miniapp.config.TimeConfig;
 
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
 import cn.jualn.miniapp.module.interact.service.InteractionCounts;
 import cn.jualn.miniapp.common.constant.UserContext;

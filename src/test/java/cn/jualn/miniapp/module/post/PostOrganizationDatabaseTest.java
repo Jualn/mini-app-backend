@@ -374,7 +374,7 @@ class PostOrganizationDatabaseTest {
             cn.jualn.miniapp.module.audit.service.AuditLogService.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,cn.jualn.miniapp.module.post.service.PostPublicAccess.class,PostServiceImpl.class,PostEditingService.class,PostOrganizationService.class,PostRepresentationTags.class,PostCursorCodec.class,PostCommentPermissions.class,PostQaCommentPolicy.class,PostAuditCallback.class,CommentServiceImpl.class,cn.jualn.miniapp.module.comment.service.impl.CommentAuditCallback.class,cn.jualn.miniapp.module.admin.operation.service.impl.AdminOperationLogServiceImpl.class})
     @cn.jualn.miniapp.module.post.OrdinaryGrowthTestConfiguration.Fixture
     static class Config {
-        @Bean cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization() {return mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class);}
+        @Bean cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization() {return mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class);}
         @Bean DataSource source() {return new DriverManagerDataSource(url+"?sslMode=DISABLED&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai","root","");}
         @Bean DataSourceTransactionManager transactions(DataSource source) {return new DataSourceTransactionManager(source);}
         @Bean ObjectMapper json() {return new cn.jualn.miniapp.config.JacksonConfig().objectMapper(new org.springframework.http.converter.json.Jackson2ObjectMapperBuilder()).addMixIn(org.springframework.http.ProblemDetail.class,org.springframework.http.converter.json.ProblemDetailJacksonMixin.class);}

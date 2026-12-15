@@ -1,9 +1,16 @@
 package cn.jualn.miniapp.module.authorization.web;
 
+import cn.jualn.miniapp.module.authorization.service.access.DutySummary;
+import cn.jualn.miniapp.module.authorization.service.governance.DutyOptions;
+import cn.jualn.miniapp.module.authorization.service.governance.DutyRecipientPage;
+import cn.jualn.miniapp.module.authorization.service.governance.DutyTargetPage;
+import cn.jualn.miniapp.module.authorization.service.governance.EffectiveDuties;
+
 import cn.jualn.miniapp.module.authorization.support.UnifiedProblems;
 import cn.jualn.miniapp.module.authorization.support.RbacProblems;
-import cn.jualn.miniapp.module.authorization.service.UnifiedAuthorizationService;
-import cn.jualn.miniapp.module.authorization.service.DutyCapabilityQueries;
+import cn.jualn.miniapp.module.authorization.service.governance.UnifiedAuthorizationService;
+import cn.jualn.miniapp.module.authorization.service.governance.UnifiedAuthorizationQueries;
+import cn.jualn.miniapp.module.authorization.service.access.DutyCapabilityQueries;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
 import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
@@ -26,8 +33,6 @@ import java.util.Set;
 import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.Intent;
 import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.Commit;
 import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.AuthorityRequest;
-import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.EffectiveDuties;
-import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.Options;
 import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.Preview;
 import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.Receipt;
 import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.Authority;
@@ -39,38 +44,39 @@ import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.Authorit
 public class UnifiedAuthorizationController {
     private final AdminTokenService tokens;
     private final UnifiedAuthorizationService service;
+    private final UnifiedAuthorizationQueries queries;
     private final DutyCapabilityQueries dutyCapabilities;
 
     @GetMapping("/me/duty-summary")
-    public ResponseEntity<UnifiedModels.DutySummary> dutySummary(HttpServletRequest request) {
+    public ResponseEntity<DutySummary> dutySummary(HttpServletRequest request) {
         long actor = AdminQuery.read(this::actor);
         return ok(dutyCapabilities.dutySummary(actor, AdminQuery.values(request, "dutyCode", 32)));
     }
 
     @GetMapping("/me/duty-options")
-    public ResponseEntity<Options> options(@RequestParam(defaultValue = "20") int pageSize, @RequestParam(required = false) String cursor, HttpServletRequest request) {
+    public ResponseEntity<DutyOptions> options(@RequestParam(defaultValue = "20") int pageSize, @RequestParam(required = false) String cursor, HttpServletRequest request) {
         long actor = actor();
         query(request);
-        return ok(service.options(actor, pageSize, cursor));
+        return ok(queries.options(actor, pageSize, cursor));
     }
 
     @GetMapping("/me/target-options")
-    public ResponseEntity<UnifiedModels.TargetOptions> targets(@RequestParam String authorityId, @RequestParam String dutyCode,
+    public ResponseEntity<DutyTargetPage> targets(@RequestParam String authorityId, @RequestParam String dutyCode,
                                                                @RequestParam(required = false) String targetType, @RequestParam(required = false) String q,
                                                                @RequestParam(defaultValue = "20") int pageSize, @RequestParam(required = false) String cursor, HttpServletRequest request) {
         long actor = actor();
         candidateQuery(request, Set.of("authorityId", "dutyCode", "targetType", "q", "pageSize", "cursor"));
-        return ok(service.targetOptions(actor, authorityId, dutyCode, targetType, q, pageSize, cursor));
+        return ok(queries.targetOptions(actor, authorityId, dutyCode, targetType, q, pageSize, cursor));
     }
 
     @GetMapping("/me/recipient-options")
-    public ResponseEntity<UnifiedModels.RecipientOptions> recipients(@RequestParam String authorityId, @RequestParam String dutyCode,
+    public ResponseEntity<DutyRecipientPage> recipients(@RequestParam String authorityId, @RequestParam String dutyCode,
                                                                      @RequestParam String targetType, @RequestParam(required = false) String personId, @RequestParam(required = false) String organizationId,
                                                                      @RequestParam(required = false) String organizationFilterId, @RequestParam(required = false) String q,
                                                                      @RequestParam(defaultValue = "20") int pageSize, @RequestParam(required = false) String cursor, HttpServletRequest request) {
         long actor = actor();
         candidateQuery(request, Set.of("authorityId", "dutyCode", "targetType", "personId", "organizationId", "organizationFilterId", "q", "pageSize", "cursor"));
-        return ok(service.recipientOptions(actor, authorityId, dutyCode, new UnifiedModels.Target(targetType, personId, organizationId), organizationFilterId, q, pageSize, cursor));
+        return ok(queries.recipientOptions(actor, authorityId, dutyCode, new UnifiedModels.Target(targetType, personId, organizationId), organizationFilterId, q, pageSize, cursor));
     }
 
     private static void candidateQuery(HttpServletRequest request, Set<String> allowed) {
@@ -84,14 +90,14 @@ public class UnifiedAuthorizationController {
     public ResponseEntity<EffectiveDuties> effective(@PathVariable String userId, @RequestParam(defaultValue = "20") int pageSize, @RequestParam(required = false) String cursor, HttpServletRequest request) {
         long actor = actor();
         query(request);
-        return ok(service.effective(actor, user(userId), pageSize, cursor));
+        return ok(queries.effective(actor, user(userId), pageSize, cursor));
     }
 
     @GetMapping("/delegation-authorities")
     public ResponseEntity<AuthorityPage> authorities(@RequestParam(defaultValue = "20") int pageSize, @RequestParam(required = false) String cursor, HttpServletRequest request) {
         long actor = actor();
         query(request);
-        return ok(service.authorities(actor, pageSize, cursor));
+        return ok(queries.authorities(actor, pageSize, cursor));
     }
 
     @PostMapping("/delegation-authorities")

@@ -47,7 +47,7 @@ class AdminQrLoginRedisTest {
     private AdminTokenService tokens;
     private UserService users;
     private AdminQrLoginService service;
-    private cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization;
+    private cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
     private final AtomicLong subjects = new AtomicLong(8000000000L);
     private cn.dev33.satoken.dao.SaTokenDao oldDao;
     private SaTokenConfig oldConfig;
@@ -92,8 +92,8 @@ class AdminQrLoginRedisTest {
         return UserProfileBO.builder().id(id).nickname("Synthetic operator").status(UserStatus.NORMAL).build();
     }
     /** Synthetic Assignment fixture: Redis state-machine tests do not assert database authorization. */
-    private static cn.jualn.miniapp.module.authorization.service.CurrentAuthorization assignmentAuthorization(UserService users) {
-        var auth=mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class);
+    private static cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization assignmentAuthorization(UserService users) {
+        var auth=mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class);
         when(auth.current(anyLong())).thenAnswer(inv -> {
             long id=inv.getArgument(0);
             var user=users==null?null:users.getUserProfile(id);

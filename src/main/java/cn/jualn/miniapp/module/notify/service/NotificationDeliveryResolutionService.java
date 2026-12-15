@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.notify.service;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.authorization.service.BusinessAuthorizationLease;
+import cn.jualn.miniapp.module.authorization.service.access.BusinessAuthorizationLease;
 import cn.jualn.miniapp.module.notify.mapper.NotificationLifecycleMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

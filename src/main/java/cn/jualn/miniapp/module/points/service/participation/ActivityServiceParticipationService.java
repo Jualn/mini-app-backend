@@ -7,7 +7,7 @@ import cn.jualn.miniapp.module.points.service.hours.ServiceSessionArrangement;
 import cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.points.api.ActivityServiceParticipation;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;

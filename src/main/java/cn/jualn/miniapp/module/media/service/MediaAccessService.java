@@ -18,7 +18,7 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class MediaAccessService implements MediaAccess {
-    private final cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization;
+    private final cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
     private final MediaAttachmentMapper mediaAttachmentMapper;
     private final MediaQueries queries;
     private final MediaUploadRecordService uploadRecordService;
@@ -76,7 +76,7 @@ public class MediaAccessService implements MediaAccess {
             return false;
         }
         return types.stream().anyMatch(type -> (type == TargetType.ACTIVITY || type == TargetType.EXAM || type == TargetType.OFFICIAL_CONTENT || type == TargetType.ARTICLE)
-                && decision.allows("media:read", cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.namespace(type)));
+                && decision.allows("media:read", cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.namespace(type)));
     }
 
     @org.springframework.transaction.annotation.Transactional(isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)

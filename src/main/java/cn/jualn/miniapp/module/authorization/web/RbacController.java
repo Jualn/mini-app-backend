@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.module.authorization.web;
 
 import cn.jualn.miniapp.module.authorization.support.RbacProblems;
-import cn.jualn.miniapp.module.authorization.service.RbacQueryService;
-import cn.jualn.miniapp.module.authorization.service.DutyCapabilityQueries;
+import cn.jualn.miniapp.module.authorization.service.access.RbacQueryService;
+import cn.jualn.miniapp.module.authorization.service.access.DutyCapabilityQueries;
 import cn.jualn.miniapp.module.authorization.support.RbacTime;
 
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;

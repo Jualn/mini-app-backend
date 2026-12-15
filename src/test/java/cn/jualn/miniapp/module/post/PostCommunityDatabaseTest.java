@@ -189,7 +189,7 @@ class PostCommunityDatabaseTest {
         context.getBean(InteractionViews.class).view(TargetType.POST,id);assertEquals(1,context.getBean(InteractionCounts.class).getViewCount(TargetType.POST,id));
     }
     @Test void migratedCatalogMatchesTheArtifactAndDoesNotEnableLegacyRestore() {
-        var catalog=new cn.jualn.miniapp.module.authorization.service.RbacCatalog();
+        var catalog=new cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog();
         var mapper=org.springframework.jdbc.core.BeanPropertyRowMapper.newInstance(cn.jualn.miniapp.module.authorization.model.RbacModels.Definition.class);
         var permissions=db.query("SELECT code,namespaces,lifecycle,readiness,grantable,unavailable_reason,catalog_digest FROM rbac_permission_definition",mapper);
         var roles=db.query("SELECT code,namespaces,lifecycle,readiness,grantable,unavailable_reason,catalog_digest FROM rbac_role",mapper);
@@ -200,7 +200,7 @@ class PostCommunityDatabaseTest {
         assertEquals(0,db.queryForObject("SELECT grantable FROM rbac_permission_definition WHERE code='post:restore'",Integer.class));
     }
     @Test void currentAccountLockReturnsTheStableRestrictionProblem() {
-        var actual=new UserAccountService(context.getBean(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class),context.getBean(cn.jualn.miniapp.infrastructure.cache.RedisService.class),mock(cn.jualn.miniapp.module.authorization.service.RbacGovernanceService.class),context.getBean(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class),context.getBean(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
+        var actual=new UserAccountService(context.getBean(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class),context.getBean(cn.jualn.miniapp.infrastructure.cache.RedisService.class),mock(cn.jualn.miniapp.module.authorization.service.access.RbacGovernanceService.class),context.getBean(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class),context.getBean(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
         db.update("UPDATE user_profile SET status=2,ban_expire_at=NULL WHERE id=99101");
         try {
             var error=assertThrows(ContractProblemException.class,()->new TransactionTemplate(context.getBean(DataSourceTransactionManager.class)).execute(tx->{actual.lockCommunityWriter(99101);return null;}));
@@ -345,7 +345,7 @@ class PostCommunityDatabaseTest {
         db.update("UPDATE post SET admin_hidden=FALSE,question_content_locked=TRUE WHERE id=?",id);
     }
     @Test void qaRealQualificationPolicyCapturesOriginalProfileAndRollsBackWhenSourceExpiresAtCommit() {
-        var facts=mock(cn.jualn.miniapp.module.person.mapper.PersonMapper.class);var profiles=mock(cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper.class);var qualifications=mock(cn.jualn.miniapp.module.person.mapper.QualificationMapper.class);var accounts=mock(cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization.class);
+        var facts=mock(cn.jualn.miniapp.module.person.mapper.PersonMapper.class);var profiles=mock(cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper.class);var qualifications=mock(cn.jualn.miniapp.module.person.mapper.QualificationMapper.class);var accounts=mock(cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization.class);
         var at=java.time.LocalDateTime.now(java.time.ZoneOffset.UTC);when(facts.now()).thenReturn(at);
         var binding=new cn.jualn.miniapp.module.person.entity.ManagedPersonRows.Binding();binding.setId("trusted-binding");binding.setPersonId("original-policy-person");binding.setUserId(99102);binding.setStatus("ACTIVE");binding.setVerificationMethod("ADMIN_MANUAL");binding.setSourceReference("approved evidence");when(profiles.accountBinding(99102)).thenReturn(binding);when(profiles.confirmedAdminBinding("trusted-binding")).thenReturn(1L);
         var profile=new cn.jualn.miniapp.module.person.entity.ManagedPersonRows.Profile();profile.setId(binding.getPersonId());profile.setStatus("ACTIVE");profile.setRealName("Original source name");when(profiles.profile(binding.getPersonId())).thenReturn(profile);
@@ -470,7 +470,7 @@ class PostCommunityDatabaseTest {
         @Bean UserAccountService accounts(){var s=mock(UserAccountService.class);when(s.getUserAuthInfo(anyLong())).thenAnswer(i->{var a=new cn.jualn.miniapp.module.user.bo.UserAuthBO();a.setStatus(cn.jualn.miniapp.module.user.enums.UserStatus.NORMAL);return a;});return s;}
         @Bean PostSafetyChecks safety(){return mock(PostSafetyChecks.class);}
         @Bean MentorQualification mentor(){var m=mock(MentorQualification.class);when(m.currentForOriginal(anyLong(),anyString())).thenAnswer(i->m.evaluate(i.getArgument(0)));return m;}
-        @Bean cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization(){return mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class);}
+        @Bean cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization(){return mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class);}
         @Bean org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory redisConnection(){return new org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory("127.0.0.1",16381);}
         @Bean cn.jualn.miniapp.infrastructure.cache.RedisService redis(org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory c,com.fasterxml.jackson.databind.ObjectMapper json){return new cn.jualn.miniapp.infrastructure.cache.RedisService(new cn.jualn.miniapp.config.RedisConfig().redisTemplate(c),json);}
         @Bean AuditReservationService reservation(){var r=mock(AuditReservationService.class);when(r.reserveAuditLogs(any())).thenReturn(cn.jualn.miniapp.module.audit.bo.AuditReserveResultBO.builder().textAuditLogId(1L).build());return r;}

@@ -220,8 +220,8 @@ class LearningTaskDraftHttpTest {
         fixtures.add(Map.of("schema",schema,"status",response.statusCode(),"body",tree(response)));
     }
     @Test void formalOwningPolicyOverRealHttpWithIsolatedGrantsAndSafety() throws Exception {
-        var authorization=org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class);
-        var catalog=org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.RbacCatalog.class);
+        var authorization=org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class);
+        var catalog=org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog.class);
         org.mockito.Mockito.when(catalog.supports(org.mockito.ArgumentMatchers.eq("LEARNING_TASK"),org.mockito.ArgumentMatchers.any())).thenReturn(true);
         var decision=new cn.jualn.miniapp.module.authorization.model.RbacModels.Decision(9,
                 cn.jualn.miniapp.module.authorization.model.RbacModels.Source.ASSIGNMENT,"fixture","fixture",LocalDateTime.now(),true,
@@ -364,7 +364,7 @@ class LearningTaskDraftHttpTest {
         var facts=new java.util.LinkedHashMap<String,Object>();
         facts.put("evidenceScope","Loopback HTTP/MySQL; synthetic RBAC catalog/grant; real production LT/User-recipient/Reader/Inbox/Job services; Wx and UserAccountService façade/cache doubles; Sa sessions are not QR activation");
         facts.put("jdbc",System.getProperty("event.test.jdbcUrl")); facts.put("taskId",task);
-        facts.put("authorizationBeforeRevocation",context.getBean(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class).current(9));
+        facts.put("authorizationBeforeRevocation",context.getBean(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class).current(9));
         facts.put("accounts",db.queryForList("SELECT id,status,deleted_at FROM user_profile WHERE id IN(9,42,43,44) ORDER BY id"));
         facts.put("task",db.queryForList("SELECT id,status,created_by,DATE_FORMAT(published_at,'%Y-%m-%d %H:%i:%s.%f') published_at FROM learning_task WHERE id=?",task));
         facts.put("assignments",db.queryForList("SELECT id,task_id,user_id,allocation_status,progress,DATE_FORMAT(confirmed_at,'%Y-%m-%d %H:%i:%s.%f') confirmed_at,DATE_FORMAT(completed_at,'%Y-%m-%d %H:%i:%s.%f') completed_at FROM learning_task_assignment WHERE task_id=? ORDER BY user_id",task));
@@ -555,14 +555,14 @@ class LearningTaskDraftHttpTest {
 
         var roots=db.queryForList("SELECT id FROM rbac_user_role_assignment WHERE user_id=11 AND role_code='ROOT' AND revoked_at IS NULL",String.class);
         if(roots.isEmpty()) {
-            try {cn.jualn.miniapp.module.authorization.service.AuthorizationTestRoot.bootstrap(System.getProperty("event.test.jdbcUrl"),context.getBean(javax.sql.DataSource.class),root);}
+            try {cn.jualn.miniapp.module.authorization.service.root.AuthorizationTestRoot.bootstrap(System.getProperty("event.test.jdbcUrl"),context.getBean(javax.sql.DataSource.class),root);}
             catch(Exception failure){throw new IllegalStateException(failure);}
         }
         String rootId=db.queryForObject("SELECT id FROM rbac_user_role_assignment WHERE user_id=11 AND role_code='ROOT' AND revoked_at IS NULL",String.class);
         var target=new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target("PLATFORM",null,null);
         var selection=new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Selection(duty,target,cn.jualn.miniapp.module.authorization.support.RbacTime.wire(LocalDateTime.now(ZoneOffset.UTC).plusDays(2).withNano(0)),null);
         var intent=new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Intent("GRANT",Long.toString(recipient),List.of(selection),rootId,null,null,"explicit isolated Learning source");
-        var unified=context.getBean(cn.jualn.miniapp.module.authorization.service.UnifiedAuthorizationService.class);var preview=unified.preview(root,intent,key());
+        var unified=context.getBean(cn.jualn.miniapp.module.authorization.service.governance.UnifiedAuthorizationService.class);var preview=unified.preview(root,intent,key());
         return unified.commit(root,new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Commit(preview.previewId(),intent),key()).assignmentIds().get(0);
     }
     void textPorts() {

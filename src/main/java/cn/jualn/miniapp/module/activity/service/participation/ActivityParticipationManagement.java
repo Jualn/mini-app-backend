@@ -6,7 +6,7 @@ import cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityParticipationMapper;
 import cn.jualn.miniapp.module.activity.mapper.ActivityParticipationMapper.Management;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.activity.model.ActivityAdminScope;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Source;

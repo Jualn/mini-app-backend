@@ -11,7 +11,7 @@ import cn.jualn.miniapp.config.TimeConfig;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
 import cn.jualn.miniapp.module.eventcontent.service.EventTimePolicy;
 import cn.jualn.miniapp.common.enums.TargetType;

@@ -1,9 +1,13 @@
 package cn.jualn.miniapp.module.authorization.service;
 
+import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
+import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
+import cn.jualn.miniapp.module.authorization.service.evidence.RbacEvidenceCodec;
+import cn.jualn.miniapp.module.authorization.service.governance.UnifiedAuthorizationService;
+
 import cn.jualn.miniapp.module.authorization.support.RbacTime;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
 
-import cn.jualn.miniapp.module.person.service.facts.PersonFoundationService;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 
 import cn.dev33.satoken.SaManager;
@@ -40,7 +44,7 @@ import static org.mockito.Mockito.*;
 @EnabledIfSystemProperty(named="points.integration.jdbcUrl",matches="jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/points_integration_test_[a-z0-9]+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class AuthorizationIntegrationFixture {
-    static final ObjectMapper JSON=RbacJson.mapper();
+    static final ObjectMapper JSON=RbacEvidenceCodec.mapper();
     static final AtomicReference<String> SCENE=new AtomicReference<>();
     static final AtomicReference<Runnable> OFFICIAL_SAFETY_HOOK=new AtomicReference<>();
     static final AtomicReference<Runnable> COS_INSPECTION_HOOK=new AtomicReference<>();

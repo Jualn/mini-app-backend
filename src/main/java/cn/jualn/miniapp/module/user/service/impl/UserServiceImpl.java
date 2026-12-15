@@ -59,8 +59,8 @@ public class UserServiceImpl implements UserService {
 
     private final ProfileSafetyCheckService profileSafety;
     private final PlatformTransactionManager transactionManager;
-    private final cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization;
-    private final cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader managementReader;
+    private final cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
+    private final cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader managementReader;
 
     private java.util.Map<Long,cn.jualn.miniapp.module.user.bo.AccountManagement> managementDirectory() {
         return managementReader.managementDirectory().entrySet().stream().collect(java.util.stream.Collectors.toMap(

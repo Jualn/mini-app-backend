@@ -66,7 +66,7 @@ class AdminSystemServiceImplTest {
         gauge(meters, AsyncMetricNames.STREAM_CONSUMERS, 1D);
         gauge(meters, AsyncMetricNames.STREAM_OLDEST_PENDING_AGE, 5D);
 
-        AdminSystemOverviewBO overview = new AdminSystemServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class),
+        AdminSystemOverviewBO overview = new AdminSystemServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class),
                 dataSource, redisFactory, environment, availability, meters,
                 new AdminRuntimeMetricsReader(meters)).getOverview();
 
@@ -100,7 +100,7 @@ class AdminSystemServiceImplTest {
         gauge(meters, AsyncMetricNames.STREAM_AVAILABLE, 0D);
         gauge(meters, AsyncMetricNames.OUTBOX_PENDING, Double.NaN);
 
-        AdminSystemOverviewBO overview = new AdminSystemServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class),
+        AdminSystemOverviewBO overview = new AdminSystemServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class),
                 dataSource, redisFactory, new MockEnvironment(), availability, meters,
                 new AdminRuntimeMetricsReader(meters)).getOverview();
 

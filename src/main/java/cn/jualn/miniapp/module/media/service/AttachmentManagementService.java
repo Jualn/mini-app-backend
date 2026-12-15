@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.media.service;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.*;
 import cn.jualn.miniapp.common.web.AdminQuery;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
 import cn.jualn.miniapp.module.audit.service.AttachmentHistoryReader;
 import cn.jualn.miniapp.module.content.service.AttachmentReferenceReader;

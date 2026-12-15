@@ -1,5 +1,9 @@
 package cn.jualn.miniapp.module.authorization.service;
 
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
+import cn.jualn.miniapp.module.authorization.service.catalog.UnifiedDutyCatalog;
+
 import cn.jualn.miniapp.module.authorization.model.DutyOperations;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Decision;

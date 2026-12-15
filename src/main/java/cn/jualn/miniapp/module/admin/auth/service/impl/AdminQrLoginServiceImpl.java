@@ -34,11 +34,11 @@ public class AdminQrLoginServiceImpl implements AdminQrLoginService {
     private final WxClient wx;
     private final MeterRegistry meters;
     private final Semaphore generation;
-    private final cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization;
+    private final cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
 
     public AdminQrLoginServiceImpl(AdminQrLoginStore store, AdminTokenService tokens, UserService users,
             AdminQrLoginProperties properties, WxClient wx, MeterRegistry meters,
-            cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization) {
+            cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization) {
         this.store = store; this.tokens = tokens; this.users = users;
         this.properties = properties; this.wx = wx; this.meters = meters;
         this.authorization=authorization;

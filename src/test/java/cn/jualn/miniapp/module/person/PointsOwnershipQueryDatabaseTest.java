@@ -39,7 +39,7 @@ class PointsOwnershipQueryDatabaseTest {
     }
     void known(long user,String... organizations) throws Exception {
         f.grant(9,user,Domain.ORGANIZATION,Action.READ,Action.MAINTAIN);
-        f.service.replaceMemberships(9,f.subject(user),f.members(organizations),f.key(),f.service.memberships(9,f.subject(user)).etag());
+        f.context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).replaceMemberships(9,f.subject(user),f.members(organizations),f.key(),f.context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).memberships(9,f.subject(user)).etag());
     }
     @Test void samePredicateFiltersBeforePaginationAndOnlyBusinessParticipantsAreCandidates() throws Exception {
         long manager=f.user(),first=f.user(),second=f.user(),unknownNonparticipant=f.user(),outsider=f.user();
@@ -90,7 +90,7 @@ class PointsOwnershipQueryDatabaseTest {
             assertTrue(groups.stream().noneMatch(g->g.organizationId().equals(b)));
             var filtered=f.readers.pointsQuery(manager,null,b,context);assertEquals(0,points.participantCount(filtered));assertEquals(0,points.organizationCount(filtered));return null;
         });
-        f.service.replaceMemberships(9,f.subject(multi),f.members(a),f.key(),f.service.memberships(9,f.subject(multi)).etag());
+        f.context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).replaceMemberships(9,f.subject(multi),f.members(a),f.key(),f.context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).memberships(9,f.subject(multi)).etag());
         f.tx.execute(status->{var context=f.readers.open(manager);var plan=f.readers.pointsQuery(manager,null,b,context);assertEquals(0,points.participantCount(plan));assertEquals(0,points.organizationCount(plan));return null;});
     }
     @Test void finalEvaluationUsesOneFreshServerTimeForIdentityAndActionExpiry() throws Exception {
@@ -100,7 +100,7 @@ class PointsOwnershipQueryDatabaseTest {
 
         var until=LocalDateTime.now(ZoneOffset.UTC).plusSeconds(4).withNano(0);
         cn.jualn.miniapp.module.authorization.service.AuthorizationTestDuty.grant(f.context,1,new ScopeChange(Long.toString(manager),target,new ActionSet(Domain.POINTS,List.of(Action.READ,Action.REVIEW)),until,"bounded test","case-ref"),f.key());
-        f.service.changeIdentity(9,f.subject(user),new IdentityChange(ChangeKind.RECORD,"PARTY_ACTIVIST",until,null,"bounded identity","case-ref"),f.key(),f.service.identity(9,f.subject(user)).etag());
+        f.context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class).changeIdentity(9,f.subject(user),new IdentityChange(ChangeKind.RECORD,"PARTY_ACTIVIST",until,null,"bounded identity","case-ref"),f.key(),f.context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class).identity(9,f.subject(user)).etag());
         f.tx.execute(status->{
             var context=f.readers.open(manager,user);
             assertEquals(PersonFactReaders.Decision.ALLOW,f.readers.authorizePerson(manager,user,Domain.POINTS,Action.READ,context).decision());

@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.post.service;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.media.service.MediaContentPolicy;
 import cn.jualn.miniapp.module.post.mapper.PostMapper;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

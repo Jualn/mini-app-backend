@@ -1,5 +1,12 @@
 package cn.jualn.miniapp.module.person.service.facts;
 
+import static cn.jualn.miniapp.module.person.service.facts.FactCommandEvidence.reason;
+import static cn.jualn.miniapp.module.person.service.facts.FactCommandEvidence.text;
+import static cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.key;
+import static cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.one;
+import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.id;
+import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.page;
+
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
 import org.springframework.transaction.annotation.Isolation;
 import cn.jualn.miniapp.common.web.AdminQuery;
@@ -17,7 +24,6 @@ import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 
 import java.time.LocalDateTime;
 
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,8 +38,6 @@ import static cn.jualn.miniapp.module.person.PersonProblems.invalid;
 import static cn.jualn.miniapp.module.person.PersonProblems.missing;
 import static cn.jualn.miniapp.module.person.PersonProblems.problem;
 import static cn.jualn.miniapp.module.person.PersonProblems.unavailable;
-
-import static cn.jualn.miniapp.module.person.service.facts.PersonFoundationService.*;
 
 /** Owns organization directory operations, including the final scope recheck for writes. */
 @Service
@@ -112,7 +116,7 @@ public class PersonOrganizations {
         var prior = journal.receipt(actor, op, "DIRECTORY", key, command, PersonOrganization.class);
         if (prior != null) return prior;
         var row = new PersonRows.Organization();
-        row.setId(uuid());
+        row.setId(id());
         row.setName(command.name());
         row.setType(command.type());
         row.setDescription(command.description());
@@ -120,7 +124,7 @@ public class PersonOrganizations {
         row.setRevision(1);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        row.setLastChangeId(uuid());
+        row.setLastChangeId(id());
         var after = PersonProjection.organization(row);
         var result = journal.result(after, 201, "/v1/admin/organizations/" + row.getId());
         journal.persist(actor, op, "DIRECTORY", key, command, row.getLastChangeId(), "ORGANIZATION", 1, "CREATE", null, after, command.reason(), command.verificationReference(), "LOCAL_MANUAL", null, result, now);
@@ -151,7 +155,7 @@ public class PersonOrganizations {
         if (command.status() != null) row.setStatus(command.status());
         row.setRevision(Math.addExact(row.getRevision(), 1));
         row.setUpdatedAt(now);
-        row.setLastChangeId(uuid());
+        row.setLastChangeId(id());
         var after = PersonProjection.organization(row);
         var result = journal.result(after, 200, null);
         journal.persist(actor, op, id, key, command, row.getLastChangeId(), "ORGANIZATION", row.getRevision(), "EDIT", before, after, command.reason(), command.verificationReference(), "LOCAL_MANUAL", null, result, now);
@@ -193,6 +197,16 @@ public class PersonOrganizations {
 
     private void capability(long actor, Domain domain, boolean write, LocalDateTime at) {
         authentication.require(actor, domain.name(), domain == Domain.IDENTITY ? (write ? "identity:map-manage" : "identity:read") : (write ? "organization:map-manage" : "organization:read"), at);
+    }
+
+    public static void validate(ChangePersonOrganization c, boolean create) {
+        reason(c.reason(), c.verificationReference());
+        if (c.name() != null || create) text(c.name(), 120, "name", false);
+        if (c.description() != null || create) text(c.description(), 2000, "description", true);
+        if (c.type() != null && !Set.of("PARTY_COMMITTEE", "PARTY_GENERAL_BRANCH", "PARTY_BRANCH", "GENERAL_UNIT", "UNCLASSIFIED").contains(c.type()) || create && c.type() == null)
+            throw invalid("type");
+        if (create && c.status() != null || !create && c.name() == null && c.description() == null && c.status() == null && c.type() == null || c.status() != null && !Set.of("ACTIVE", "INACTIVE").contains(c.status()))
+            throw invalid("status");
     }
 
 }

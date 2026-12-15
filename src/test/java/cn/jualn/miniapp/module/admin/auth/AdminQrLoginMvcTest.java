@@ -228,7 +228,7 @@ class AdminQrLoginMvcTest {
         var accounts = context.getBean(cn.jualn.miniapp.module.user.service.UserAccountService.class);
         var revoked = mock(cn.jualn.miniapp.module.admin.auth.store.AdminAuthStore.class);
         var qr = mock(AdminQrLoginStore.class);
-        var authorization = mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class);
+        var authorization = mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class);
         var actual = new AdminTokenService(users, accounts,
                 revoked,
                 new cn.jualn.miniapp.module.admin.auth.config.AdminAuthProperties(), qr,

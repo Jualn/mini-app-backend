@@ -35,8 +35,8 @@ import java.util.*;
 public class UserAccountService {
     private final UserProfileMapper userProfileMapper;
     private final RedisService redisService;
-    private final cn.jualn.miniapp.module.authorization.service.RbacGovernanceService rootGuard;
-    private final cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization;
+    private final cn.jualn.miniapp.module.authorization.service.access.RbacGovernanceService rootGuard;
+    private final cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
     private final cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal managementAudit;
 
     /** User-owned credential generation. Pre-upgrade credentials without a generation must

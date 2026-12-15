@@ -22,10 +22,10 @@ import cn.jualn.miniapp.module.notify.service.inbox.NotificationInboxService;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationCenterServiceImpl;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationCenterService;
 
-import cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader;
-import cn.jualn.miniapp.module.authorization.service.RbacCatalog;
+import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
+import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
 import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
-import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
 

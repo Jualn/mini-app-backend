@@ -3,15 +3,14 @@ package cn.jualn.miniapp.module.person.service.roster;
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.person.service.support.PersonnelJournal;
-import cn.jualn.miniapp.module.person.service.support.PersonnelValues;
 import cn.jualn.miniapp.module.person.service.support.PersonPrivateData;
 
 import org.springframework.transaction.annotation.Isolation;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.Column;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.Import;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.Resource;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.UploadFingerprint;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.UploadReservation;
+import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.Column;
+import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.Import;
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
+import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.UploadFingerprint;
+import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.UploadReservation;
 
 import cn.jualn.miniapp.module.person.entity.PersonRows;
 import cn.jualn.miniapp.module.person.entity.QualificationRows;
@@ -69,7 +68,7 @@ public class RosterUploadCommands {
         row.setFileFingerprint(command.fileFingerprint());row.setWorkbook(secrets.encrypt("workbook",bytes));row.setColumnsJson(encode(columns));row.setState("UPLOADED");row.setRevision(1);
         row.setExpiresAt(c.evaluatedAt().plusHours(24));row.setFileRetainUntil(row.getExpiresAt().plusHours(24));
         row.setNamespace(namespaces.items().get(0).namespace());row.setLastEventId(id());
-        var result=journal.append(actor,"createPartyRosterImport",row.getId(),key,command,row.getLastEventId(),"ROSTER_IMPORT",1,null,PartyRosterService.project(row,c.evaluatedAt()),
+        var result=journal.append(actor,"createPartyRosterImport",row.getId(),key,command,row.getLastEventId(),"ROSTER_IMPORT",1,null,RosterImportSnapshot.project(row,c.evaluatedAt()),
             "Upload roster source",command.sourceReference(),"ADMIN_VERIFIED_SOURCE",command.sourceReference(),1L,actor,c.evaluatedAt(),201,"/v1/admin/party-roster-imports/"+row.getId());
         one(mapper.insertImport(row));access.requireOrganization(actor,command.organizationId(),true,facts.now());access.requireImport(actor,command.organizationId(),facts.now());access.active(command.organizationId());return result;
     }

@@ -22,7 +22,7 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class PublicEventDraftService {
-    private final cn.jualn.miniapp.module.authorization.service.CurrentAuthorization authorization;
+    private final cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
     private final cn.jualn.miniapp.module.eventcontent.service.EventContentService eventContentService;
     private final PublicEventMapper examInfoMapper;
     private final PublicEventConverter examConverter;

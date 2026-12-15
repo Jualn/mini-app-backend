@@ -394,8 +394,8 @@ class NotificationFoundationDatabaseTest {
         @Bean NotificationCenterService center(NotificationMapper m,RedisService r,TransactionTemplate t,ObjectMapper json,io.micrometer.core.instrument.MeterRegistry meters){return new NotificationCenterServiceImpl(m,new NotificationStreamCursorCodec("notification-v1-test-cursor-secret-only"),new NotificationSnapshotProjection(json,meters,List.of()),r,t,meters);}
         @Bean NotificationCapabilityQueries capabilities(UserNotificationIdentityService u,NotificationChannels c){return new NotificationCapabilityQueries(u,c);}
         @Bean NotificationCatalogQueries catalog(NotificationChannels c){return new NotificationCatalogQueries(c);}
-        @Bean cn.jualn.miniapp.module.authorization.service.CurrentAuthorization monitorAuthorization(){return mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class);}
-        @Bean NotificationMonitoringService monitoring(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization a,NotificationCatalogQueries c,NotificationMonitoringMapper m){return new NotificationMonitoringService(a,c,m);}
+        @Bean cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization monitorAuthorization(){return mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class);}
+        @Bean NotificationMonitoringService monitoring(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization a,NotificationCatalogQueries c,NotificationMonitoringMapper m){return new NotificationMonitoringService(a,c,m);}
         @Bean CanonicalNotificationController controller(PersonalNotificationInbox p,NotificationPreferences n,NotificationCapabilityQueries c,NotificationCenterService s,NotificationCatalogQueries q){return new CanonicalNotificationController(p,n,c,new NotificationPersonalConverter(),s,Mappers.getMapper(NotificationCenterConverter.class),q,Mappers.getMapper(NotificationCatalogConverter.class));}
     }
 }

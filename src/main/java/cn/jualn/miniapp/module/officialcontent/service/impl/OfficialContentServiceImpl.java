@@ -7,7 +7,7 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.media.bo.*;
 import cn.jualn.miniapp.module.media.service.MediaService;
 import cn.jualn.miniapp.module.officialcontent.bo.*;

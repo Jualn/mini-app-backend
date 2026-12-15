@@ -1,14 +1,15 @@
 package cn.jualn.miniapp.module.article;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader;
-import cn.jualn.miniapp.module.authorization.service.RbacCatalog;
+import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
+import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
 import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
-import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
-import cn.jualn.miniapp.module.authorization.service.UnifiedAuthorizationService;
-import cn.jualn.miniapp.module.authorization.service.DutyCapabilityQueries;
-import cn.jualn.miniapp.module.authorization.service.UnifiedDutyCatalog;
-import cn.jualn.miniapp.module.authorization.service.UnifiedDutyReader;
+import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
+import cn.jualn.miniapp.module.authorization.service.governance.UnifiedAuthorizationQueries;
+import cn.jualn.miniapp.module.authorization.service.governance.UnifiedAuthorizationService;
+import cn.jualn.miniapp.module.authorization.service.access.DutyCapabilityQueries;
+import cn.jualn.miniapp.module.authorization.service.catalog.UnifiedDutyCatalog;
+import cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader;
 import cn.jualn.miniapp.module.authorization.mapper.UnifiedMapper;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
 
@@ -55,11 +56,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ArticleOrganizationDatabaseTest {
  static final List<Map<String,Object>> evidence=new ArrayList<>();
  static final AtomicLong ids=new AtomicLong(System.currentTimeMillis());
- AnnotationConfigApplicationContext context;JdbcTemplate db;ArticleService articles;UnifiedAuthorizationService unified;DutyCapabilityQueries dutyQueries;
+ AnnotationConfigApplicationContext context;JdbcTemplate db;ArticleService articles;UnifiedAuthorizationService unified;UnifiedAuthorizationQueries unifiedQueries;DutyCapabilityQueries dutyQueries;
  ArticleOrganizationPolicy policy;ArticleSafetyChecks safety;MockMvc mvc;long root,editor;String a,b,rootAssignment;long category;
  @BeforeEach void start() throws Exception {
   context=new AnnotationConfigApplicationContext(Config.class);db=new JdbcTemplate(context.getBean(DataSource.class));articles=context.getBean(ArticleService.class);
-  unified=context.getBean(UnifiedAuthorizationService.class);dutyQueries=context.getBean(DutyCapabilityQueries.class);policy=context.getBean("realPolicy",ArticleOrganizationPolicy.class);safety=context.getBean(ArticleSafetyChecks.class);
+  unified=context.getBean(UnifiedAuthorizationService.class);unifiedQueries=context.getBean(UnifiedAuthorizationQueries.class);dutyQueries=context.getBean(DutyCapabilityQueries.class);policy=context.getBean("realPolicy",ArticleOrganizationPolicy.class);safety=context.getBean(ArticleSafetyChecks.class);
 
 
   db.update("DELETE FROM article_publisher_migration_evidence");db.update("DELETE FROM article_organization_audit");db.update("DELETE FROM article_publisher_organization_mapping");db.update("DELETE FROM event_attachment_link WHERE target_type=8");db.update("DELETE FROM article");db.update("DELETE FROM article_category WHERE parent_id IS NOT NULL");db.update("DELETE FROM article_category WHERE scene_codes IS NULL OR JSON_LENGTH(scene_codes)=0"); db.update("UPDATE article_category SET enabled=TRUE");db.update("DELETE FROM article_publisher");
@@ -117,7 +118,7 @@ class ArticleOrganizationDatabaseTest {
   do {var page=policy.candidates(50,next);page.items().forEach(c->available.add(c.organizationId()));next=page.nextCursor();}while(next!=null);
   assertTrue(available.contains(a));assertTrue(available.contains(b));
   assertTrue(dutyQueries.dutySummary(root,List.of("ARTICLE_EDIT","ARTICLE_PUBLISH")).items().stream().allMatch(i->i.effective()));
-  assertTrue(unified.effective(root,root,50,null).items().isEmpty());
+  assertTrue(unifiedQueries.effective(root,root,50,null).items().isEmpty());
   var first=articles.create(command(a));var second=articles.create(command(b));
   assertEquals(2,articles.listAdmin(1,20,null,null,null,null,null,null,"-updatedAt").totalItems());
   var live=articles.publish(first.id(),tag(first));assertEquals("Same name",live.publisherNameSnapshot());
@@ -249,7 +250,7 @@ class ArticleOrganizationDatabaseTest {
  @Test void mediaSingleBatchAndOwnListEnforceExactArticleOrganization() {
   grant(editor,"ARTICLE_EDIT",a);grant(editor,"ARTICLE_PUBLISH",a);var editB=grant(editor,"ARTICLE_EDIT",b);var publishB=grant(editor,"ARTICLE_PUBLISH",b);
   assertTrue(dutyQueries.dutySummary(root,List.of("ARTICLE_EDIT","ARTICLE_PUBLISH")).items().stream().allMatch(i->i.effective()));
-  assertTrue(unified.effective(root,root,50,null).items().isEmpty());
+  assertTrue(unifiedQueries.effective(root,root,50,null).items().isEmpty());
   var first=articles.create(command(a));var second=articles.create(command(b));
   String object="article/retained/"+editor+"/"+key();
   db.update("INSERT INTO media_attachment(type,kind,registered,registered_by,object_key,url,original_name,sort_order,content_type,size_bytes,width,height,verified,retention) VALUES(1,'IMAGE',1,?,?,?,'Image',0,'image/png',100,2,2,1,'FORMAL')",editor,object,"https://cdn.example/"+object);
@@ -291,27 +292,28 @@ class ArticleOrganizationDatabaseTest {
   assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM article_organization_audit",Integer.class));
  }
 
- @Configuration @Import({cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,PersonBusinessScopes.class,PersonCatalog.class,TransactionalAuthorization.class,UnifiedDutyCatalog.class,UnifiedDutyReader.class,UnifiedAuthorizationService.class,DutyCapabilityQueries.class,
+ @Configuration @Import({cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,PersonBusinessScopes.class,PersonCatalog.class,cn.jualn.miniapp.module.person.service.access.DutyCandidateDirectory.class,TransactionalAuthorization.class,UnifiedDutyCatalog.class,UnifiedDutyReader.class,UnifiedAuthorizationService.class,UnifiedAuthorizationQueries.class,DutyCapabilityQueries.class,
  cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskArticleOptions.class,cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy.class,cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy.class,cn.jualn.miniapp.module.article.service.impl.ArticleReferenceReadServiceImpl.class,cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess.class})
  static class Config extends ArticleDatabaseTest.Config {
   @Override @Bean SqlSessionFactory sessions(DataSource source)throws Exception {
-   var factory=super.sessions(source);for(String name:List.of("RbacMapper","PersonMapper","PersonBusinessMapper","UnifiedMapper","ManagedPersonMapper","UserProfileMapper")) {var resource=new ClassPathResource("mapper/"+name+".xml");try(var in=resource.getInputStream()){new XMLMapperBuilder(in,factory.getConfiguration(),resource.toString(),factory.getConfiguration().getSqlFragments()).parse();}}
+   var factory=super.sessions(source);for(String name:List.of("RbacMapper","PersonMapper","PersonBusinessMapper","DutyCandidateMapper","UnifiedMapper","ManagedPersonMapper","UserProfileMapper")) {var resource=new ClassPathResource("mapper/"+name+".xml");try(var in=resource.getInputStream()){new XMLMapperBuilder(in,factory.getConfiguration(),resource.toString(),factory.getConfiguration().getSqlFragments()).parse();}}
    var paging=new com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor();paging.addInnerInterceptor(new com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor(com.baomidou.mybatisplus.annotation.DbType.MYSQL));factory.getConfiguration().addInterceptor(paging);
    factory.getConfiguration().setCacheEnabled(false);return factory;
   }
   @Bean MapperFactoryBean<cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper> managedPersonMapper(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper.class,s);}
-  @Bean cn.jualn.miniapp.module.authorization.service.CurrentAuthorization current(RbacAuthorizationReader reader){return new cn.jualn.miniapp.module.authorization.service.CurrentAuthorization(reader);}
+  @Bean cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization current(RbacAuthorizationReader reader){return new cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization(reader);}
   @Bean cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService recipients(){return mock(cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService.class);}
   @Bean cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities responsibilities(){return mock(cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities.class);}
   @Bean MapperFactoryBean<cn.jualn.miniapp.module.user.mapper.UserProfileMapper> userProfileMapper(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class,s);}
   @Bean MapperFactoryBean<RbacMapper> rbacMapper(SqlSessionFactory s){return mapper(RbacMapper.class,s);}
   @Bean MapperFactoryBean<UnifiedMapper> unifiedMapper(SqlSessionFactory s){return mapper(UnifiedMapper.class,s);}
   @Bean MapperFactoryBean<PersonMapper> personMapper(SqlSessionFactory s){return mapper(PersonMapper.class,s);}
+  @Bean MapperFactoryBean<cn.jualn.miniapp.module.person.mapper.DutyCandidateMapper> dutyCandidateMapper(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.person.mapper.DutyCandidateMapper.class,s);}
   @Bean MapperFactoryBean<PersonBusinessMapper> businessMapper(SqlSessionFactory s){return mapper(PersonBusinessMapper.class,s);}
-  @Bean cn.jualn.miniapp.module.media.service.AttachmentManagementService attachmentManagement(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization auth,cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper attachments,cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper uploads,cn.jualn.miniapp.module.media.converter.MediaConverter converter) {return new cn.jualn.miniapp.module.media.service.AttachmentManagementService(auth,attachments,uploads,converter,mock(cn.jualn.miniapp.module.content.service.AttachmentReferenceReader.class),mock(cn.jualn.miniapp.module.audit.service.AttachmentHistoryReader.class));}
+  @Bean cn.jualn.miniapp.module.media.service.AttachmentManagementService attachmentManagement(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization auth,cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper attachments,cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper uploads,cn.jualn.miniapp.module.media.converter.MediaConverter converter) {return new cn.jualn.miniapp.module.media.service.AttachmentManagementService(auth,attachments,uploads,converter,mock(cn.jualn.miniapp.module.content.service.AttachmentReferenceReader.class),mock(cn.jualn.miniapp.module.audit.service.AttachmentHistoryReader.class));}
   @Bean RbacCatalog catalog()throws Exception {var constructor=RbacCatalog.class.getDeclaredConstructor(Set.class);constructor.setAccessible(true);var codes=new HashSet<String>();try(var in=new ClassPathResource("rbac/rbac-v1.json").getInputStream()){for(var n:new ObjectMapper().readTree(in).get("permissions"))codes.add(n.get("code").asText());}return constructor.newInstance(codes);}
   @Bean RbacAuthorizationReader reader(RbacMapper mapper,RbacCatalog catalog){return new RbacAuthorizationReader(mapper,catalog);}
-  @Bean @Primary ArticleAuthorization actualAuthorization(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization current){return new ArticleAuthorization(current);}
+  @Bean @Primary ArticleAuthorization actualAuthorization(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization current){return new ArticleAuthorization(current);}
   @Bean @Primary ArticleOrganizationPolicy realPolicy(PersonBusinessScopes p,TransactionalAuthorization a,UnifiedDutyReader d,ArticleMapper m){return new ArticleOrganizationPolicy(p,a,d,m);}
  }
 }

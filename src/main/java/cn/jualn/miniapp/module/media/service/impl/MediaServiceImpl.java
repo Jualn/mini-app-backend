@@ -4,7 +4,7 @@ import cn.jualn.miniapp.config.TimeConfig;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.media.bo.*;
 import cn.jualn.miniapp.module.media.service.*;
 import org.springframework.beans.factory.ObjectProvider;
@@ -223,7 +223,7 @@ public class MediaServiceImpl implements MediaService {
         }
         if (targetType == TargetType.ACTIVITY) authorization.requireActivityUpload(operatorId);
         else authorization.require(operatorId,
-                cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.namespace(targetType),
+                cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.namespace(targetType),
                 cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions.MEDIA_WRITE);
         return generateCredential(targetType, fileNames, operatorId);
     }

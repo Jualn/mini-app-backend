@@ -3,8 +3,8 @@ package cn.jualn.miniapp.module.points.service.acceptance;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
-import cn.jualn.miniapp.module.authorization.service.UnifiedDutyReader;
+import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
+import cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Selection;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;

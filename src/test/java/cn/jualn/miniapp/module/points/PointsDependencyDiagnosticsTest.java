@@ -5,7 +5,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.authorization.service.UnifiedDutyReader;
+import cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
@@ -90,7 +90,7 @@ class PointsDependencyDiagnosticsTest {
     @Test void organizationStatisticsPreservesRosterAndMembershipFailureCauses() {
         var persons=mock(PersonBusinessScopes.class);var context=mock(PersonReadContext.class);
         var at=LocalDateTime.of(2026,10,26,22,50);when(context.evaluatedAt()).thenReturn(at);
-        var policy=spy(new PointsAcceptancePolicy(mock(PointsMapper.class),mock(cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization.class),mock(PersonFactReaders.class),persons,
+        var policy=spy(new PointsAcceptancePolicy(mock(PointsMapper.class),mock(cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization.class),mock(PersonFactReaders.class),persons,
                 mock(UnifiedDutyReader.class),mock(PointsR3Mapper.class)));
         doReturn(List.of(new PointsAcceptancePolicy.SourceTarget("scope","assignment",new UnifiedModels.Target("PLATFORM",null,null))))
                 .when(policy).sources(9,"POINTS_STATS_CURRENT",at);

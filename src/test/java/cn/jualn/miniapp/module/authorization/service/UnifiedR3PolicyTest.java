@@ -1,4 +1,7 @@
 package cn.jualn.miniapp.module.authorization.service;
+
+import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
+import cn.jualn.miniapp.module.authorization.service.catalog.UnifiedDutyCatalog;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 class UnifiedR3PolicyTest {

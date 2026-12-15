@@ -23,7 +23,7 @@ class PersonGrowthQualificationTest {
         h.setIdentityVerification("VERIFIED");h.setIdentityStatus("INACTIVE");assertTrue(PersonGrowthQualification.types(h,now).isEmpty());
     }
     @Test void trustedRosterBindingAndLocalPositiveMembershipDoNotRequireGlobalRosterCompleteness(){
-        var facts=mock(cn.jualn.miniapp.module.person.mapper.PersonMapper.class);var profiles=mock(cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper.class);var service=new PersonGrowthQualification(facts,profiles,mock(cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization.class));
+        var facts=mock(cn.jualn.miniapp.module.person.mapper.PersonMapper.class);var profiles=mock(cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper.class);var service=new PersonGrowthQualification(facts,profiles,mock(cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization.class));
         var at=LocalDateTime.of(2026,11,1,0,0);when(facts.now()).thenReturn(at);
         var binding=new cn.jualn.miniapp.module.person.entity.ManagedPersonRows.Binding();binding.setId("binding");binding.setPersonId("person");binding.setStatus("ACTIVE");binding.setVerificationMethod("ROSTER_EXACT_MATCH");binding.setSourceReference("confirmed-roster");when(profiles.accountBinding(1)).thenReturn(binding);
         var profile=new cn.jualn.miniapp.module.person.entity.ManagedPersonRows.Profile();profile.setStatus("ACTIVE");when(profiles.profile("person")).thenReturn(profile);var h=head("FULL_PARTY_MEMBER");h.setMembershipVerification("UNKNOWN");when(facts.head("person")).thenReturn(h);

@@ -94,7 +94,7 @@ class ActivityDiscoveryDatabaseTest {
         var registrations = mock(ActivityRegistrationService.class);
         when(registrations.countSubmittedByActivityIds(any())).thenReturn(Map.of());
         var subscriptions = mock(ActivityEnrollmentService.class);
-        var service = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), mock(EventContentService.class), mapper, converter,
+        var service = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), mock(EventContentService.class), mapper, converter,
                 subscriptions, media, media, mock(UserService.class), timelines, mock(RedisService.class),
                 mock(InteractionLikeQueries.class), mock(NotifyService.class), new EventContactCodec(json),
                 new ActivityParticipationPolicy(), registrations);

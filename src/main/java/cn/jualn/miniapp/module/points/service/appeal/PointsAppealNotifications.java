@@ -9,7 +9,7 @@ import cn.jualn.miniapp.infrastructure.async.job.JobDefinition;
 import cn.jualn.miniapp.infrastructure.async.job.JobExecutionContext;
 import cn.jualn.miniapp.infrastructure.async.job.JobHandler;
 import cn.jualn.miniapp.infrastructure.async.job.JobService;
-import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 import cn.jualn.miniapp.module.notify.bo.NotificationCenterBO;
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import cn.jualn.miniapp.module.notify.model.NotificationChannel;

@@ -1,5 +1,9 @@
 package cn.jualn.miniapp.module.authorization.service;
 
+import cn.jualn.miniapp.module.authorization.service.access.RbacQueryService;
+import cn.jualn.miniapp.module.authorization.service.cursor.RbacCursorCodec;
+import cn.jualn.miniapp.module.authorization.service.evidence.RbacEvidenceCodec;
+
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
 import cn.jualn.miniapp.module.authorization.support.RbacTime;
 
@@ -19,7 +23,7 @@ class RbacHttpAdapterTest {
         var projection = RbacQueryService.projectCapabilities(decision);
         assertEquals(now.plusSeconds(5), projection.refreshAfter());
         var converter = new cn.jualn.miniapp.module.authorization.web.RbacHttpConverter();
-        var mapper = RbacJson.mapper();
+        var mapper = RbacEvidenceCodec.mapper();
         assertFalse(mapper.readTree(mapper.writeValueAsBytes(converter.capabilities(projection))).has("dutyContext"));
         var facts = new cn.jualn.miniapp.module.authorization.web.RbacHttpModels.DutyContext(
                 java.util.List.of("USER_ACCOUNT_GOVERN"), true);
@@ -60,7 +64,7 @@ class RbacHttpAdapterTest {
         assertThrows(ContractProblemException.class,()->RbacTime.queryBoundary("2026-10-16 02:00:00"));
     }
     @Test void internalSnapshotsKeepMicrosecondsAndReadExistingV1SecondRepresentations() throws Exception {
-        ObjectMapper mapper=RbacJson.mapper();var a=new RbacModels.Assignment();a.setId("assignment");a.setUserId(43L);
+        ObjectMapper mapper=RbacEvidenceCodec.mapper();var a=new RbacModels.Assignment();a.setId("assignment");a.setUserId(43L);
         a.setGrantedAt(LocalDateTime.parse("2026-10-16T02:00:00.123456"));
         var first=new RbacModels.Receipt("c","op","GRANT",a.getGrantedAt(),"opaque",a);
         String snapshot=mapper.writeValueAsString(first);assertTrue(snapshot.contains(".123456"));

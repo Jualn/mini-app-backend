@@ -1,5 +1,9 @@
 package cn.jualn.miniapp.module.person.service.support;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.*;
+
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Audit;
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Page;
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
+
 import cn.jualn.miniapp.module.person.mapper.QualificationMapper;
 import java.time.LocalDateTime;
 import java.util.List;

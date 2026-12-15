@@ -1,9 +1,9 @@
 package cn.jualn.miniapp.module.audit.service;
 
-import cn.jualn.miniapp.module.authorization.service.BusinessAuthorizationLease;
-import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
-import cn.jualn.miniapp.module.authorization.service.RbacAuthorizationReader;
-import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.BusinessAuthorizationLease;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
+import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
 
 import cn.dev33.satoken.SaManager;

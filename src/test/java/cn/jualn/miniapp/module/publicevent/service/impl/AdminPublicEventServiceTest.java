@@ -57,7 +57,7 @@ class AdminPublicEventServiceTest {
         when(timeline.listTimelinesByTarget(TargetType.EXAM, 12L)).thenReturn(List.of());
         when(content.sections(TargetType.EXAM, 12L)).thenReturn(List.of());
         when(content.actions(TargetType.EXAM, 12L)).thenReturn(List.of());
-        var service = new PublicEventTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), content, mapper, mock(PublicEventSubscriptionMapper.class), converter,
+        var service = new PublicEventTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), content, mapper, mock(PublicEventSubscriptionMapper.class), converter,
                 media,
                 media, timeline, mock(UserService.class), mock(RedisService.class), mock(InteractionLikeQueries.class),
                 mock(PublicEventSubscriptionService.class), notify,
@@ -79,7 +79,7 @@ class AdminPublicEventServiceTest {
         var current = PublicEvent.builder().id(12L).title("事项").contractVersion(5L)
                 .publishStatus(0).lifecycleStatus(0).build();
         when(mapper.selectForUpdate(12L)).thenReturn(current);
-        var service = new PublicEventTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.CurrentAuthorization.class), mock(EventContentService.class), mapper,
+        var service = new PublicEventTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), mock(EventContentService.class), mapper,
                 mock(PublicEventSubscriptionMapper.class), mock(PublicEventConverter.class), mock(TestMediaService.class), mock(TestMediaService.class),
                 mock(TimelineService.class), mock(UserService.class), mock(RedisService.class),
                 mock(InteractionLikeQueries.class), mock(PublicEventSubscriptionService.class), mock(NotifyService.class),

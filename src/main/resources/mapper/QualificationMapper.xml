@@ -76,7 +76,7 @@
  <select id="answerCorruption" resultType="long" flushCache="true" useCache="false">
  SELECT COUNT(*) <include refid="answerCandidates"/> AND (<include refid="cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper.invalidProof"/>)
  </select>
- <select id="answers" resultType="cn.jualn.miniapp.module.person.bo.QualificationBO$Answer" flushCache="true" useCache="false">SELECT CAST(p.id AS CHAR) post_id,CAST(c.id AS CHAR) comment_id,c.created_at <include refid="answerFrom"/> ORDER BY c.created_at DESC,c.id DESC LIMIT #{limit} OFFSET #{offset}</select>
+ <select id="answers" resultType="cn.jualn.miniapp.module.person.model.qualification.MentorQualification$Answer" flushCache="true" useCache="false">SELECT CAST(p.id AS CHAR) post_id,CAST(c.id AS CHAR) comment_id,c.created_at <include refid="answerFrom"/> ORDER BY c.created_at DESC,c.id DESC LIMIT #{limit} OFFSET #{offset}</select>
  <select id="answerCount" resultType="long" flushCache="true" useCache="false">SELECT COUNT(*) <include refid="answerFrom"/></select>
  <sql id="mentorInvalid">(m.qualification_id IS NOT NULL AND (m.qualification_state NOT IN ('APPROVED','REVOKED') OR m.valid_from IS NULL OR m.verified_at IS NULL OR m.verified_by IS NULL OR NULLIF(TRIM(m.verification_reference),'') IS NULL)) OR e.id IS NULL OR e.aggregate_type&lt;&gt;'MENTOR' OR e.aggregate_id&lt;&gt;m.person_id
  OR e.aggregate_version&lt;&gt;m.revision OR r.id IS NULL OR r.event_id&lt;&gt;e.id OR NOT COALESCE(r.result_json=e.after_json,FALSE)
