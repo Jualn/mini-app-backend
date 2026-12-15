@@ -74,7 +74,7 @@ public class PersonIdentityFacts {
         var c = readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE, actor);
         var now = c.evaluatedAt();
         access.capability(actor, Domain.IDENTITY, true, now);
-        self(actor, person);
+        access.requireNotSelf(actor, person);
         access.person(actor, person, Domain.IDENTITY, Action.MAINTAIN, c, now);
         String op = "changePersonIdentity", target = person;
         var prior = journal.receipt(actor, op, target, key, command, Identity.class);

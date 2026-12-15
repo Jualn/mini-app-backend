@@ -61,6 +61,7 @@ public class PersonMembershipFacts {
     private final cn.jualn.miniapp.module.person.service.roster.RosterAccess rosterAccess;
     private final PersonFactAccess access;
     private final PersonFactHeads heads;
+    private final RosterCompletenessGovernance completeness;
 
     public Result<Memberships> memberships(long actor, String person) {
         var c = readers.open(actor);
@@ -107,7 +108,7 @@ public class PersonMembershipFacts {
         key(key);
         var c = readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE, actor);
         var now = c.evaluatedAt();
-        self(actor, person);
+        access.requireNotSelf(actor, person);
         access.localAccess(actor, organization, true, now);
         boolean partyTarget = rosterAccess != null && rosterAccess.canManage(actor, organization, now);
         boolean partyJoin = partyTarget && command.kind() == LocalMemberKind.JOIN
@@ -134,10 +135,10 @@ public class PersonMembershipFacts {
         if (partyChange && command.kind() == LocalMemberKind.JOIN && rows.stream()
                 .anyMatch(row -> organization.equals(row.getOrganizationId()) && row.getValidFrom().isAfter(evaluatedAt)))
             throw conflict();
-        var rosterBefore = partyChange ? partyRosterBefore(organization, now) : null;
+        var rosterBefore = partyChange ? completeness.partyRosterBefore(organization, now) : null;
         var result = writeLocalMembership(actor, person, organization, command, key, now, h, rows, before, member);
         var event = mapper.localMembership(person, organization).getLastEventId();
-        finishPartyRoster(actor, rosterBefore, event, false, now);
+        completeness.finishPartyRoster(actor, rosterBefore, event, false, now);
         one(mapper.advanceEpoch(Long.parseLong(c.authorityVersion())));
         now = mapper.now();
         access.localAccess(actor, organization, true, now);
@@ -148,7 +149,7 @@ public class PersonMembershipFacts {
             if (generalWrite) access.requireGeneralLocalAccess(actor, organization, true, at);
             else if (!rosterAccess.canManage(actor, organization, at)
                     || partyJoin && !hasVisiblePartyMembership(actor, person, organization, at)) throw missing();
-            self(actor, person);
+            access.requireNotSelf(actor, person);
             if (finalMember != null && finalMember.getValidUntil() != null && !finalMember.getValidUntil().isAfter(at))
                 throw conflict();
         });
@@ -159,7 +160,7 @@ public class PersonMembershipFacts {
                                      String reason, String reference, String key, PersonReadContext context) {
         var at = context.evaluatedAt();
         rosterAccess.requireOperation(actor,organization,"REMOVE",at);
-        self(actor, person);
+        access.requireNotSelf(actor, person);
         var h = heads.head(person);
         var rows = new ArrayList<>(mapper.memberships(person));
         var before = localProjection(person, organization, h, rows, at);
@@ -169,7 +170,7 @@ public class PersonMembershipFacts {
                 .orElseThrow(() -> problem(HttpStatus.CONFLICT, "person-plan-stale"));
         var command = new LocalMemberChange(LocalMemberKind.REMOVE, reason, reference);
         writeLocalMembership(actor, person, organization, command, key, at, h, rows, before, member);
-        ManagedPersonService.recheckBeforeCommit(() -> self(actor, person));
+        ManagedPersonService.recheckBeforeCommit(() -> access.requireNotSelf(actor, person));
     }
 
     private Result<LocalMembership> writeLocalMembership(long actor, String person, String organization,
@@ -259,7 +260,7 @@ public class PersonMembershipFacts {
         var c = readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE, actor);
         var now = c.evaluatedAt();
         access.capability(actor, Domain.ORGANIZATION, true, now);
-        self(actor, person);
+        access.requireNotSelf(actor, person);
         access.person(actor, person, Domain.ORGANIZATION, Action.MAINTAIN, c, now);
         var old = mapper.memberships(person);
         var union = new TreeSet<String>();

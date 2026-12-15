@@ -25,6 +25,15 @@ public class PersonFactAccess {
     private final PersonOrganizations organizationFacts;
     private final cn.jualn.miniapp.module.person.service.roster.RosterAccess rosterAccess;
 
+    private final cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper managed;
+
+    void requireNotSelf(long actor, String person) {
+        if (managed.everBound(person, actor)) {
+            throw cn.jualn.miniapp.module.person.PersonProblems.problem(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "person-self-governance-forbidden");
+        }
+    }
+
     void localAccess(long actor, String organization, boolean write, LocalDateTime now) {
         if (rosterAccess != null && (write ? rosterAccess.canManage(actor,organization,now) : rosterAccess.canRead(actor,organization,now))) return;
         requireGeneralLocalAccess(actor, organization, write, now);

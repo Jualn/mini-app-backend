@@ -70,6 +70,7 @@ import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.pag
 import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.problem;
 import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.reason;
 import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.text;
+import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.unavailable;
 
 /** Workbook mapping, preview and the complete atomic roster commit workflow. */
 @Service
@@ -93,12 +94,12 @@ public class PartyRosterImports {
     private final ManagedPersonIdentifierService identifiers;
     private final ManagedPersonAccess personAccess;
     private final cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes businessScopes;
-    private final PartyRosterImportQueries queries;
+    private final cn.jualn.miniapp.module.person.service.facts.PersonCatalog catalog;
     private final PartyRosterEntries entries;
 
     public Resource<Import> map(long actor, String id, Mapping command, String key, String match) {
         var c = readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE, actor);
-        var row = queries.owned(actor, id, true, c.evaluatedAt());
+        var row = owned(actor, id, true, c.evaluatedAt());
         var replay = journal.replay(actor, "mapPartyRosterImport", id, key, command, Import.class);
         if (replay != null) {
             if (replay.value().planId() != null) return replay;
@@ -110,7 +111,7 @@ public class PartyRosterImports {
         match(match, row.getRevision());
         editable(row, c.evaluatedAt(), false);
         Object before = RosterImportSnapshot.currentMapping(row) ? RosterImportSnapshot.project(row, c.evaluatedAt()) : decode(facts.event(row.getLastEventId()).getAfterJson(),com.fasterxml.jackson.databind.JsonNode.class);
-        var parsed = excel.parse(queries.workbook(row,c.evaluatedAt()), command, catalog).stream().map(input -> {
+        var parsed = excel.parse(workbook(row,c.evaluatedAt()), command, catalog).stream().map(input -> {
             var cohort = input.cohortNumber() == null || input.stageId() == null ? null
                     : facts.cohortByNumber(row.getOrganizationId(), input.stageId(), input.cohortNumber());
             if (cohort == null && input.cohortNumber() != null)
@@ -145,8 +146,8 @@ public class PartyRosterImports {
     public Resource<PreviewPage> rows(long actor,String id,int page,int size,String mode) {
         if (!Set.of("INCREMENTAL", "FULL_REVIEW").contains(mode)) throw invalid("mode");
         boolean full = "FULL_REVIEW".equals(mode);
-        page(page,size);var c=readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE,actor);var row=queries.owned(actor,id,false,c.evaluatedAt());
-        queries.workbook(row,c.evaluatedAt());
+        page(page,size);var c=readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE,actor);var row=owned(actor,id,false,c.evaluatedAt());
+        workbook(row,c.evaluatedAt());
         if(!Set.of("PREVIEW_READY","COMMITTED").contains(row.getState()) || full && "COMMITTED".equals(row.getState()))
             throw conflict();
         if(!"COMMITTED".equals(row.getState()) && !row.getExpiresAt().isAfter(c.evaluatedAt())) throw problem(HttpStatus.GONE,"roster-import-expired");
@@ -167,7 +168,23 @@ public class PartyRosterImports {
         }).toList();
         return resource(new PreviewPage(values,page,size,pageOfInputs.totalItems(),instant(c.evaluatedAt()),id,Long.toString(row.getRevision()),mapping.sheetIndex(),mapping.headerRow(),row.getPlanId(),instant(row.getPlanExpiresAt()),review),row.getRevision(),200,null);
     }
-    private void restoreMissingPlan(long actor, QualificationRows.Import row, PersonReadContext context) {
+    QualificationRows.Import owned(long actor, String id, boolean write, LocalDateTime at) {
+        access.capabilities(actor, write, at);
+        var row = mapper.rosterImport(id);
+        if (row == null || row.getCreator() != actor || !access.organization(actor, row.getOrganizationId(), write, at))
+            throw problem(HttpStatus.NOT_FOUND, "not-found");
+        if (mapper.importCorruption(id) != 0) throw unavailable();
+        if(write) access.requireImport(actor,row.getOrganizationId(),at);
+        return row;
+    }
+
+    byte[] workbook(QualificationRows.Import row,LocalDateTime at) {
+        if(row.getWorkbook()==null || !row.getFileRetainUntil().isAfter(at))
+            throw problem(HttpStatus.GONE,"roster-file-unavailable");
+        return secrets.decrypt("workbook",row.getWorkbook());
+    }
+
+    void restoreMissingPlan(long actor, QualificationRows.Import row, PersonReadContext context) {
         if ("PREVIEW_READY".equals(row.getState()) && row.getExpiresAt().isAfter(context.evaluatedAt())
                 && (row.getPlanId() == null || row.getPlanExpiresAt() == null)) {
             updatePlan(actor, row, parsed(row), context);
@@ -410,7 +427,7 @@ public class PartyRosterImports {
         text(command.parsedPlanId(), 128, "parsedPlanId");
         text(command.version(), 128, "version");
         var at = context.evaluatedAt();
-        var batch = queries.owned(actor, command.importId(), true, at);
+        var batch = owned(actor, command.importId(), true, at);
         if (!organization.equals(batch.getOrganizationId())) throw problem(HttpStatus.NOT_FOUND, "not-found");
         if (!Long.toString(batch.getRevision()).equals(command.version())) throw problem(HttpStatus.CONFLICT, "person-plan-stale");
         var parsed = parsed(batch);
@@ -501,7 +518,7 @@ public class PartyRosterImports {
         text(command.planId(),128,"planId");
         reason(command.reason(), command.verificationReference());
         c.requireUser(actor);
-        var row = queries.owned(actor, id, true, c.evaluatedAt());
+        var row = owned(actor, id, true, c.evaluatedAt());
         var replay = journal.replay(actor, "commitPartyRosterImport", id, key, command, Import.class);
         if (replay != null) return replay;
         match(match, row.getRevision());

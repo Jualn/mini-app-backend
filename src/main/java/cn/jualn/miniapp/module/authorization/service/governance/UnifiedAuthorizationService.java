@@ -511,7 +511,7 @@ public class UnifiedAuthorizationService {
                 resolved.add(item);
                 continue;
             }
-            String deadline = owner ? NO_DUTY_DEADLINE : ceilings.stream()
+            String deadline = owner ? UnifiedAuthorizationQueries.NO_DUTY_DEADLINE : ceilings.stream()
                     .filter(c -> policy.covers(c, withDeadline(item, c.expiresAt())))
                     .map(c -> policy.expiry(c.expiresAt())).max(Comparator.naturalOrder())
                     .map(RbacTime::wire).orElseThrow(() -> forbidden());

@@ -7,7 +7,6 @@ import static cn.jualn.miniapp.module.person.service.support.PersonnelReads.*;
 
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access;
-import cn.jualn.miniapp.module.person.service.support.PersonPrivateData;
 
 import org.springframework.transaction.annotation.Isolation;
 import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.CreationRecovery;
@@ -17,11 +16,9 @@ import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Page;
 import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
 import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.WorkbookSheets;
 
-import cn.jualn.miniapp.module.person.entity.QualificationRows;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 import cn.jualn.miniapp.module.person.mapper.QualificationMapper;
 
-import java.time.LocalDateTime;
 
 import java.util.ArrayList;
 import java.util.Set;
@@ -50,13 +47,13 @@ public class PartyRosterImportQueries {
     private final PersonMapper facts;
     private final PersonFactReaders readers;
     private final RosterAccess access;
-    private final PersonPrivateData secrets;
+    private final PartyRosterImports imports;
     private final RosterWorkbook excel;
 
     public Resource<Import> getImport(long actor, String id) {
         var c = readers.open(Access.EXCLUSIVE, actor);
-        var row = owned(actor, id, false, c.evaluatedAt());
-        restoreMissingPlan(actor, row, c);
+        var row = imports.owned(actor, id, false, c.evaluatedAt());
+        imports.restoreMissingPlan(actor, row, c);
         return resource(RosterImportSnapshot.project(row, c.evaluatedAt()), row.getRevision(), 200, null);
     }
 
@@ -70,7 +67,7 @@ public class PartyRosterImportQueries {
         for (var row : mapper.imports(actor)) {
             if (!access.organization(actor, row.getOrganizationId(), false, c.evaluatedAt())) continue;
             if (mapper.importCorruption(row.getId()) != 0) throw unavailable();
-            if (state == null || state.equals(row.getState())) restoreMissingPlan(actor, row, c);
+            if (state == null || state.equals(row.getState())) imports.restoreMissingPlan(actor, row, c);
             var view = RosterImportSnapshot.project(row, c.evaluatedAt());
             if (state == null || state.equals(view.state())) allowed.add(view);
         }
@@ -117,33 +114,17 @@ public class PartyRosterImportQueries {
     }
 
     public Resource<WorkbookSheets> sheets(long actor,String id) {
-        var c=readers.open(actor);var row=owned(actor,id,false,c.evaluatedAt());
-        var bytes=workbook(row,c.evaluatedAt());
+        var c=readers.open(actor);var row=imports.owned(actor,id,false,c.evaluatedAt());
+        var bytes=imports.workbook(row,c.evaluatedAt());
         var view=new WorkbookSheets(id,Long.toString(row.getRevision()),sourceRead(()->excel.sheets(bytes)));
         return resource(view,row.getRevision(),200,null);
     }
 
     public Resource<HeaderColumns> columns(long actor,String id,int sheet,int header) {
-        var c=readers.open(actor);var row=owned(actor,id,false,c.evaluatedAt());
-        var bytes=workbook(row,c.evaluatedAt());
+        var c=readers.open(actor);var row=imports.owned(actor,id,false,c.evaluatedAt());
+        var bytes=imports.workbook(row,c.evaluatedAt());
         var view=new HeaderColumns(id,Long.toString(row.getRevision()),sheet,header,sourceRead(()->excel.headers(bytes,sheet,header)));
         return resource(view,row.getRevision(),200,null);
-    }
-
-    QualificationRows.Import owned(long actor, String id, boolean write, LocalDateTime at) {
-        access.capabilities(actor, write, at);
-        var row = mapper.rosterImport(id);
-        if (row == null || row.getCreator() != actor || !access.organization(actor, row.getOrganizationId(), write, at))
-            throw problem(HttpStatus.NOT_FOUND, "not-found");
-        if (mapper.importCorruption(id) != 0) throw unavailable();
-        if(write) access.requireImport(actor,row.getOrganizationId(),at);
-        return row;
-    }
-
-    byte[] workbook(QualificationRows.Import row,LocalDateTime at) {
-        if(row.getWorkbook()==null || !row.getFileRetainUntil().isAfter(at))
-            throw problem(HttpStatus.GONE,"roster-file-unavailable");
-        return secrets.decrypt("workbook",row.getWorkbook());
     }
 
     static <T> T sourceRead(java.util.function.Supplier<T> read) {
