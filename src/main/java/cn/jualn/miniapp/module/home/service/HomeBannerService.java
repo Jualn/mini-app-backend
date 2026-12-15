@@ -9,7 +9,7 @@ import cn.jualn.miniapp.module.home.mapper.HomeBannerMapper;
 import cn.jualn.miniapp.module.home.mapper.HomeBannerMapper.Row;
 import cn.jualn.miniapp.module.home.model.HomeContent.*;
 import cn.jualn.miniapp.module.media.service.PublicImageReuse;
-import com.fasterxml.jackson.databind.JsonNode;
+import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -41,11 +41,14 @@ public class HomeBannerService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED, timeout = 5)
-    public Versioned replace(long actor, String ifMatch, JsonNode body) {
+    public Versioned replace(long actor, String ifMatch, Supplier<ReplaceHomeBanners> command) {
         authorize(actor);
         long revision = requireRevision(banners.lockRevision());
         StrongEtag.requireStrict(ifMatch, RESOURCE, 1, revision);
-        var requested = HomeBannerRequest.parse(body);
+        // Resolve the strict input only after authorization, lock and revision checks.
+        var requested = command.get().items().stream()
+                .map(item -> new Row(item.targetType(), item.targetId(), item.enabled(),
+                        item.titleOverride(), item.coverAttachmentId())).toList();
         var current = banners.items();
 
         var existing = new HashMap<Target, Row>();
@@ -55,7 +58,7 @@ public class HomeBannerService {
             Row row = requested.get(index);
             Row previous = existing.get(target(row.targetType(), row.targetId()));
             if ((previous == null || !previous.enabled() && row.enabled()) && !eligible(row))
-                throw HomeBannerRequest.invalid("#/items/" + index + "/target", "INVALID_REFERENCE");
+                throw ReplaceHomeBanners.invalid("#/items/" + index + "/target", "INVALID_REFERENCE");
             if (row.coverAttachmentId() != null
                     && (previous == null || !Objects.equals(previous.coverAttachmentId(), row.coverAttachmentId())))
                 newCovers.putIfAbsent(row.coverAttachmentId(), index);
@@ -63,7 +66,7 @@ public class HomeBannerService {
 
         newCovers.forEach((id, index) -> {
             if (!images.lockReusable(id, actor))
-                throw HomeBannerRequest.invalid("#/items/" + index + "/coverAttachmentId", "INVALID_REFERENCE");
+                throw ReplaceHomeBanners.invalid("#/items/" + index + "/coverAttachmentId", "INVALID_REFERENCE");
         });
 
         if (current.equals(requested)) return versioned(current, revision);

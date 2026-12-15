@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.home;
 
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.config.JacksonConfig;
-import cn.jualn.miniapp.module.home.controller.HomeController;
+import cn.jualn.miniapp.module.home.web.HomeController;
 import cn.jualn.miniapp.module.home.service.HomeSummaryQueries;
 import cn.jualn.miniapp.module.home.service.HomeSummaryService;
 import org.junit.jupiter.api.Test;

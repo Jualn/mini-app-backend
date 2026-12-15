@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.home.controller;
+package cn.jualn.miniapp.module.home.web;
 
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.web.AdminQuery;
@@ -43,7 +43,7 @@ public class HomeController {
             HttpServletRequest request, @RequestBody JsonNode body) {
         var tags = java.util.Collections.list(request.getHeaders(HttpHeaders.IF_MATCH));
         String ifMatch = tags.isEmpty() ? null : String.join(", ", tags);
-        return admin(() -> response(banners.replace(actor(), ifMatch, body)));
+        return admin(() -> response(banners.replace(actor(), ifMatch, () -> HomeBannerRequest.parse(body))));
     }
 
     @GetMapping(OPTIONS)

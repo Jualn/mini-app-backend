@@ -17,7 +17,8 @@ import cn.jualn.miniapp.module.audit.service.AttachmentHistoryReader;
 import cn.jualn.miniapp.module.content.service.AttachmentReferenceReader;
 import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
 import cn.jualn.miniapp.module.content.mapper.AttachmentReferenceMapper;
-import cn.jualn.miniapp.module.home.controller.HomeController;
+import cn.jualn.miniapp.module.home.web.HomeController;
+import cn.jualn.miniapp.module.home.web.HomeBannerRequest;
 import cn.jualn.miniapp.module.home.mapper.HomeBannerMapper;
 import cn.jualn.miniapp.module.home.service.HomeBannerService;
 import cn.jualn.miniapp.module.home.service.HomeSummaryQueries;
@@ -222,7 +223,8 @@ class HomeV1DatabaseTest {
                     pool.shutdownNow();
                 }
                 var current = service.get(7);
-                service.replace(7, current.etag(), json.readTree(items()));
+                var empty = json.readTree(items());
+                service.replace(7, current.etag(), () -> HomeBannerRequest.parse(empty));
                 assertFalse(references.inUse(201));
                 attachmentManagement.delete(7, 201);
                 assertTrue(db.queryForObject("SELECT deleted FROM media_attachment WHERE id=201", Boolean.class));
@@ -291,7 +293,7 @@ class HomeV1DatabaseTest {
 
     private static int replace(HomeBannerService service, String etag, com.fasterxml.jackson.databind.JsonNode body) {
         try {
-            service.replace(7, etag, body);
+            service.replace(7, etag, () -> HomeBannerRequest.parse(body));
             return 200;
         } catch (cn.jualn.miniapp.common.exception.ContractProblemException e) {
             return e.getStatus().value();

@@ -1,8 +1,9 @@
-package cn.jualn.miniapp.module.home.service;
+package cn.jualn.miniapp.module.home.web;
 
-import cn.jualn.miniapp.common.exception.ContractProblemException;
+import static cn.jualn.miniapp.module.home.service.ReplaceHomeBanners.invalid;
 import cn.jualn.miniapp.common.web.AdminQuery;
-import cn.jualn.miniapp.module.home.mapper.HomeBannerMapper.Row;
+import cn.jualn.miniapp.module.home.service.ReplaceHomeBanners;
+import cn.jualn.miniapp.module.home.service.ReplaceHomeBanners.Item;
 import cn.jualn.miniapp.module.home.model.HomeContent.Type;
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -11,15 +12,15 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-final class HomeBannerRequest {
+public final class HomeBannerRequest {
     private HomeBannerRequest() {}
 
     private record Key(Type type, long id) {}
 
-    static List<Row> parse(JsonNode body) {
+    public static ReplaceHomeBanners parse(JsonNode body) {
         if (!fields(body, Set.of("items")) || !body.path("items").isArray() || body.path("items").size() > 3)
             throw invalid("#/items", "INVALID_VALUE");
-        List<Row> rows = new ArrayList<>();
+        List<Item> rows = new ArrayList<>();
         Set<Key> seen = new HashSet<>();
         for (var item : body.path("items")) {
             String path = "#/items/" + rows.size();
@@ -39,9 +40,9 @@ final class HomeBannerRequest {
             String title = item.has("titleOverride") ? text(item.path("titleOverride"), path + "/titleOverride", 200) : null;
             if (title != null && title.isBlank()) throw invalid(path + "/titleOverride", "INVALID_VALUE");
             Long cover = item.has("coverAttachmentId") ? reference(item.path("coverAttachmentId"), path + "/coverAttachmentId") : null;
-            rows.add(new Row(type, id, item.path("enabled").booleanValue(), title, cover));
+            rows.add(new Item(type, id, item.path("enabled").booleanValue(), title, cover));
         }
-        return List.copyOf(rows);
+        return new ReplaceHomeBanners(rows);
     }
 
     private static boolean fields(JsonNode node, Set<String> allowed) {
@@ -62,10 +63,5 @@ final class HomeBannerRequest {
         String text = node.textValue();
         if (text.isEmpty() || text.codePointCount(0, text.length()) > max) throw invalid(path, "INVALID_VALUE");
         return text;
-    }
-
-    static ContractProblemException invalid(String pointer, String code) {
-        return ContractProblemException.validation(new ContractProblemException.Violation(
-                "body", pointer, code, "Invalid home banner configuration"));
     }
 }

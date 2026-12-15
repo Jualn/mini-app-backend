@@ -6,7 +6,7 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.config.WebMvcConfig;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
-import cn.jualn.miniapp.module.home.controller.HomeController;
+import cn.jualn.miniapp.module.home.web.HomeController;
 import cn.jualn.miniapp.module.home.service.HomeSummaryAccess;
 import cn.jualn.miniapp.module.home.service.HomeSummaryQueries;
 import cn.jualn.miniapp.module.home.service.HomeSummaryService;
