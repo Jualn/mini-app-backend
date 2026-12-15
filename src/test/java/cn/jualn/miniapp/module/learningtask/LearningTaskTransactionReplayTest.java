@@ -9,10 +9,14 @@ import cn.jualn.miniapp.module.learningtask.mapper.LearningPreviewMapper;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningSubmissionMapper;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper;
+import cn.jualn.miniapp.module.learningtask.model.CreditPeriod;
+import cn.jualn.miniapp.module.learningtask.model.CreditSelection;
 import cn.jualn.miniapp.module.learningtask.model.PublicationPurpose;
 import cn.jualn.miniapp.module.learningtask.model.TaskAudience;
 import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
+import cn.jualn.miniapp.module.learningtask.service.credit.CreditBackfillCommand;
+import cn.jualn.miniapp.module.learningtask.service.credit.LearningTaskCreditChanges;
 import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskDrafts;
 import cn.jualn.miniapp.module.learningtask.service.draft.SaveDraftCommand;
 import cn.jualn.miniapp.module.learningtask.service.publication.ApplyPreviewCommand;
@@ -32,6 +36,7 @@ import java.net.http.HttpResponse;
 import java.sql.Connection;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -141,6 +146,41 @@ class LearningTaskTransactionReplayTest {
             var decoded = storage.readSubmissionReceipt(receipt).assignment().creditResult();
             assertEquals(json.readTree(historicalProjection), json.readTree(storage.write(decoded)));
         }
+    }
+
+    @Test
+    void historicalCreditBackfillReplaysTypedEntriesWithoutReposting() throws Exception {
+        // Before typing, the credit entry and nested source were JSON objects assembled from maps.
+        String details = """
+                {"entries":[{"entryId":"entry-1","personId":"person-1","organizationId":"organization-1",
+                "plan":{"planId":"plan-1","revisionId":"revision-1"},"project":"LEARNING_TASK",
+                "scopePeriod":{"from":"2026-10-01","through":"2026-12-31"},
+                "source":{"kind":"LEARNING_TASK","taskId":"42","assignmentId":"33","submissionId":"57"},
+                "state":"COUNTED","reasonCode":"COUNTED","statusText":"学习成果已通过","points":"1.50",
+                "postedAt":"2026-12-15T09:12:13.123456+08:00","version":"1"}],
+                "skipped":[{"assignmentId":"34","reason":"ALREADY_COUNTED"}]}
+                """.strip();
+        var stored = new LearningTaskLedgerMapper.Request();
+        stored.setContractRevision("PERSON_V66");
+        stored.setFingerprint("0fb41e8fd1d823ba40bd5052adf2cbb2c0041de4fe759cef51a73e0b75585074");
+        stored.setResult(RECEIPT.substring(0, RECEIPT.length() - 1) + ",\"details\":" + details + "}");
+        when(ledger.lockRequest(any())).thenReturn(stored);
+        var task = new LearningTask();
+        task.setId(42L);
+        when(tasks.lock(42L)).thenReturn(task);
+        when(providers.authorize(TaskAction.CREDIT_MANAGE, 42L, null)).thenReturn(7L);
+
+        var command = new CreditBackfillCommand(List.of(33L, 34L), new CreditSelection("plan-1", "revision-1",
+                new CreditPeriod(LocalDate.parse("2026-10-01"), LocalDate.parse("2026-12-31"))), "历史补算");
+        var result = context.getBean(LearningTaskCreditChanges.class).backfillCredit(42L, command, "legacy-backfill");
+        var json = context.getBean(ObjectMapper.class);
+        var original = json.readTree(details);
+        assertEquals(original.path("entries"), json.valueToTree(result.entries()));
+        assertEquals(original.path("skipped"), json.valueToTree(result.skipped()));
+        assertEquals(42L, result.task().taskId());
+        verify(providers).authorize(TaskAction.CREDIT_MANAGE, 42L, null);
+        verify(providers, never()).creditEntry(any(), anyLong());
+        verify(ledger, never()).finish(any());
     }
 
     @Test

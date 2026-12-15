@@ -5,6 +5,7 @@ import cn.jualn.miniapp.module.learningtask.web.LearningTaskCounterSerializer;
 import cn.jualn.miniapp.module.learningtask.web.TaskHttpValues;
 import cn.jualn.miniapp.module.learningtask.web.submission.LearningTaskFileRequest.*;
 import cn.jualn.miniapp.module.media.service.LearningMaterialService;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
@@ -36,6 +37,7 @@ public class LearningTaskFileController {
 
     public record FileCapabilitiesResponse(int maximumFiles, List<String> availableKinds, String asOf) {}
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     public record FileResponse(String fileId, String assignmentId, String fileName, String kind,
                                String contentType, int sizeBytes, String createdAt, String unboundExpiresAt) {
         static FileResponse from(LearningMaterialService.File file) {
