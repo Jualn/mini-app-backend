@@ -87,9 +87,10 @@ class HomeV1DatabaseTest {
         assertEquals("NOT_READY", upgraded.queryForObject(
                 "SELECT readiness FROM rbac_permission_definition WHERE code='home-banner:manage'", String.class));
         upgraded.update("UPDATE rbac_permission_definition SET lifecycle='ENABLED', readiness='READY' WHERE code='article:read'");
-        var upgradeFlyway = Flyway.configure().dataSource(upgrade).load();
-        assertEquals(1, upgradeFlyway.migrate().migrationsExecuted);
-        upgradeFlyway.validate();
+        // V94 published the Home capability. V102 later retired readiness and lifecycle.
+        var publishHome = Flyway.configure().dataSource(upgrade).target("94").load();
+        assertEquals(1, publishHome.migrate().migrationsExecuted);
+        publishHome.validate();
         assertEquals("READY", upgraded.queryForObject(
                 "SELECT readiness FROM rbac_permission_definition WHERE code='article:read'", String.class));
         assertEquals(1, upgraded.queryForObject("""
@@ -100,10 +101,16 @@ class HomeV1DatabaseTest {
                 SELECT COUNT(*) FROM rbac_role WHERE code='HOME_BANNER_MANAGER_V1'
                 AND lifecycle='ENABLED' AND readiness='READY' AND grantable=1 AND unavailable_reason IS NULL
                 """, Integer.class));
-        assertEquals(new RbacCatalog().digest(), upgraded.queryForObject(
-                "SELECT DISTINCT catalog_digest FROM rbac_role", String.class));
+
+        var upgradeFlyway = Flyway.configure().dataSource(upgrade).load();
+        upgradeFlyway.migrate();
+        upgradeFlyway.validate();
+        assertEquals(freshFlyway.info().current().getVersion(), upgradeFlyway.info().current().getVersion());
+        assertEquals(0, upgradeFlyway.migrate().migrationsExecuted);
 
         var db = new JdbcTemplate(fresh);
+        assertHomeCatalog(upgraded);
+        assertHomeCatalog(db);
         fixtures(db);
         var json = new JacksonConfig().objectMapper(Jackson2ObjectMapperBuilder.json());
         var configuration = new MybatisConfiguration();
@@ -235,6 +242,16 @@ class HomeV1DatabaseTest {
                 UserContext.clear();
             }
         }
+    }
+
+    private static void assertHomeCatalog(JdbcTemplate db) {
+        var digest = new RbacCatalog().digest();
+        assertEquals(digest, db.queryForObject("SELECT DISTINCT catalog_digest FROM rbac_role", String.class));
+        assertEquals(digest, db.queryForObject(
+                "SELECT DISTINCT catalog_digest FROM rbac_permission_definition", String.class));
+        assertEquals(List.of("home-banner:manage"), db.queryForList("""
+                SELECT permission_code FROM rbac_role_permission WHERE role_code='HOME_BANNER_MANAGER_V1'
+                """, String.class));
     }
 
     private static DriverManagerDataSource source(String port, String schema) {
