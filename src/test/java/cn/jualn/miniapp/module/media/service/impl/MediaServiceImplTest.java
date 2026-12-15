@@ -122,12 +122,13 @@ class MediaServiceImplTest {
     void replaceAttachmentLinksValidatesRegistryBeforeReplacing() {
         var entity = MediaAttachment.builder().id(31L).registered(true).registeredBy(9L).retention("FORMAL").build();
         cn.jualn.miniapp.security.AdminContextFixture.open(9);
-        when(mediaAttachmentMapper.selectBatchIds(any())).thenReturn(List.of(entity));
+        when(mediaAttachmentMapper.selectByIds(java.util.Set.of(31L))).thenReturn(List.of(entity));
         when(mediaAttachmentMapper.lock(31L)).thenReturn(entity);
         when(mediaConverter.toBOList(List.of(entity))).thenReturn(List.of(MediaAttachmentBO.builder().id(31L).build()));
 
         mediaService.replaceAttachmentLinks(TargetType.ACTIVITY, 7L, List.of(new AttachmentLinkBO(31L, 0)));
 
+        verify(mediaAttachmentMapper).selectByIds(java.util.Set.of(31L));
         verify(mediaAttachmentMapper).deleteLinks(TargetType.ACTIVITY.getCode(), 7L);
         verify(mediaAttachmentMapper).insertLink(TargetType.ACTIVITY.getCode(), 7L, 31L, 0);
     }
