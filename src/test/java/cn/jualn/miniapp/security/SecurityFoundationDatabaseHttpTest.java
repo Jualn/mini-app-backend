@@ -6,7 +6,6 @@ import cn.jualn.miniapp.module.auth.controller.AuthController;
 import cn.jualn.miniapp.module.auth.service.impl.AuthServiceImpl;
 import cn.jualn.miniapp.module.auth.service.LoginAttemptLimiter;
 import cn.jualn.miniapp.module.user.service.*;
-import cn.jualn.miniapp.module.user.bo.UserProfileBO;
 import cn.jualn.miniapp.module.user.enums.*;
 import cn.jualn.miniapp.module.authorization.service.AuthorizationAuthorityService;
 import cn.jualn.miniapp.module.authorization.service.access.BusinessAuthorizationLease;
@@ -64,7 +63,7 @@ class SecurityFoundationDatabaseHttpTest {
     static String url;
     ServletWebServerApplicationContext context;
     JdbcTemplate jdbc;
-    UserService users;
+    UserSessionProfiles users;
     UserAccountService userAccounts;
     UserWechatIdentityService userIdentities;
     String token, otherToken;
@@ -88,7 +87,7 @@ class SecurityFoundationDatabaseHttpTest {
                     "--sa-token.jwt-secret-key=p1-synthetic-local-test-key-not-a-production-secret-20261015",
                     "--sa-token.is-log=false", "--logging.level.root=WARN");
         assertTrue(SaManager.getSaTokenDao().getClass().getName().contains("Redis"),"Real Sa Redis DAO required");
-        jdbc=new JdbcTemplate(context.getBean(DataSource.class)); users=context.getBean(UserService.class); userAccounts=context.getBean(UserAccountService.class); userIdentities=context.getBean(UserWechatIdentityService.class);
+        jdbc=new JdbcTemplate(context.getBean(DataSource.class)); users=context.getBean(UserSessionProfiles.class); userAccounts=context.getBean(UserAccountService.class); userIdentities=context.getBean(UserWechatIdentityService.class);
         jdbc.update("INSERT INTO user_profile(id,openid,nickname,status) VALUES(42,'p1-user42','P1 user',1),(43,'p1-user43','other',1),(9,'p1-admin','operator',1)");
         cn.jualn.miniapp.module.authorization.service.root.AuthorizationTestRoot.initializeSubjects(jdbc);
     }
@@ -314,10 +313,10 @@ class SecurityFoundationDatabaseHttpTest {
         cn.jualn.miniapp.module.person.service.facts.PersonCatalog.class,
         AuthController.class,AuthServiceImpl.class,LoginAttemptLimiter.class,GlobalExceptionHandler.class,cn.jualn.miniapp.common.mapper.EnumConverter.class,
         cn.jualn.miniapp.config.SaPermissionProvider.class,Probe.class,
-        cn.jualn.miniapp.module.report.controller.ReportController.class,
-        cn.jualn.miniapp.module.report.controller.admin.AdminReportCaseController.class,
-        cn.jualn.miniapp.module.report.converter.AdminReportCaseConverter.class,
-        cn.jualn.miniapp.module.report.service.impl.ReportServiceImpl.class})
+        cn.jualn.miniapp.module.report.web.personal.ReportController.class,
+        cn.jualn.miniapp.module.report.web.casework.AdminReportCaseController.class,
+        cn.jualn.miniapp.module.report.web.casework.AdminReportCaseConverter.class,
+        cn.jualn.miniapp.module.report.service.personal.PersonalReports.class})
     static class FoundationConfig {
         @Bean DataSource source() {return new DriverManagerDataSource(connectionUrl(url),"root","");}
         @Bean DataSourceTransactionManager transactions(DataSource source) {return new DataSourceTransactionManager(source);}
@@ -334,18 +333,17 @@ class SecurityFoundationDatabaseHttpTest {
         @Bean AdminAuthProperties properties() {return new AdminAuthProperties();}
         @Bean AdminQrLoginProperties qrProperties() {var value=new AdminQrLoginProperties();value.setEnvVersion("release");return value;}
         @Bean io.micrometer.core.instrument.MeterRegistry meters() {return new io.micrometer.core.instrument.simple.SimpleMeterRegistry();}
-        @Bean UserService profiles(UserAccountService accounts) {
-            var users=mock(UserService.class);
+        @Bean UserSessionProfiles profiles(UserAccountService accounts) {
+            var users=mock(UserSessionProfiles.class);
             when(users.getUserProfile(anyLong())).thenAnswer(call->{long user=call.getArgument(0);var auth=accounts.getUserAuthInfo(user);
-                return UserProfileBO.builder().id(user).nickname("Synthetic account").status(auth.getStatus()).build();});
+                return new UserSessionProfiles.Profile("Synthetic account", auth.getStatus());});
             return users;
         }
         @Bean UserWechatIdentityService identities() {return mock(UserWechatIdentityService.class);}
         @Bean WxClient wx() {return mock(WxClient.class);}
         @Bean cn.jualn.miniapp.module.subject.service.SubjectExistenceService targets() {return mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class);}
         @Bean cn.jualn.miniapp.module.comment.service.CommentTargetAccess commentTargets() {return mock(cn.jualn.miniapp.module.comment.service.CommentTargetAccess.class);}
-        @Bean cn.jualn.miniapp.module.report.service.ReportResolutionFacts reportFacts() {return mock(cn.jualn.miniapp.module.report.service.ReportResolutionFacts.class);}
-        @Bean cn.jualn.miniapp.module.report.service.AdminReportCaseService adminReportCases() {return mock(cn.jualn.miniapp.module.report.service.AdminReportCaseService.class);}
-        @Bean cn.jualn.miniapp.module.report.converter.ReportConverter reportConverter() {return org.mapstruct.factory.Mappers.getMapper(cn.jualn.miniapp.module.report.converter.ReportConverter.class);}
+        @Bean cn.jualn.miniapp.module.report.service.casework.ReportCaseQueries reportQueries() {return mock(cn.jualn.miniapp.module.report.service.casework.ReportCaseQueries.class);}
+        @Bean cn.jualn.miniapp.module.report.service.casework.ReportCaseDecisions adminReportCases() {return mock(cn.jualn.miniapp.module.report.service.casework.ReportCaseDecisions.class);}
     }
 }
