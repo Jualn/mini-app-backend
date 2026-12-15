@@ -20,6 +20,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -64,7 +65,8 @@ class ReportCaseDecisionsSpringTest {
             var facts = context.getBean(ReportResolutionFacts.class);
             var resolutions = context.getBean(ReportResolutionMapper.class);
             var content = context.getBean(AdminContentService.class);
-            var journal = context.getBean(AdminAuditJournal.class);
+            // The use case calls the MANDATORY proxy. Verify its mock after rollback, not the proxy.
+            AdminAuditJournal journal = AopTestUtils.getUltimateTargetObject(context.getBean(AdminAuditJournal.class));
             var notifications = context.getBean(NotifyService.class);
             var connection = context.getBean(DataSource.class).getConnection();
             var decision = ResolveReportCommand.builder().operatorId(7L).targetType("post").targetId(41L)
