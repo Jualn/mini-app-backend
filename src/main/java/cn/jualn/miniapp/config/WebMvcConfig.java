@@ -4,7 +4,7 @@ import cn.jualn.miniapp.module.admin.auth.service.AdminRequestAccess;
 
 import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.module.auth.service.MobileWebInvitations;
-import cn.jualn.miniapp.module.home.controller.HomeController;
+import cn.jualn.miniapp.module.home.web.HomeController;
 import cn.jualn.miniapp.module.home.service.HomeSummaryAccess;
 import cn.jualn.miniapp.common.web.AdminQueryNoStoreFilter;
 import cn.dev33.satoken.interceptor.SaInterceptor;
