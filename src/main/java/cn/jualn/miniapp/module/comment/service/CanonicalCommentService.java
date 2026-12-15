@@ -59,7 +59,7 @@ public class CanonicalCommentService {
             targets.requireArticle(parentId, false);
             var root = comments.articleCommentIncludingDeleted(parentId);
             if (root.getParentId() != null || !Long.valueOf(articleId).equals(root.getTargetId()))
-                ArticleWriter.require(null);
+                throw CommentTargetAccess.unavailable();
         }
         String context = "comments/" + userId + "/" + articleId + "/" + parentId;
         String position = ArticleCursor.decode(cursor, context);

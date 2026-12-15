@@ -85,7 +85,7 @@ class CommentServiceImplTest {
     void acceptanceRetainsThePersistedSubjectAndReservesAudit(TargetType type) {
         UserContext.setUserId(7L);
         var targetAccess = org.mockito.Mockito.mock(CommentTargetAccess.class);
-        CommentServiceImpl service = new CommentServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), new cn.jualn.miniapp.module.comment.service.PostQaCommentPolicy(new cn.jualn.miniapp.module.post.service.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.UnavailableMentorQualification())), commentMapper, postService, userAccounts, targetAccess, auditReservationService, mediaService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.service.CanonicalCommentService.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.service.CommentCounters.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper.class));
+        CommentServiceImpl service = new CommentServiceImpl(new cn.jualn.miniapp.module.comment.service.PostQaCommentPolicy(new cn.jualn.miniapp.module.post.service.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.UnavailableMentorQualification())), commentMapper, postService, userAccounts, targetAccess, auditReservationService, mediaService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.service.CanonicalCommentService.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.service.CommentCounters.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper.class));
 
         CommentCreateBO command = new CommentCreateBO();
         command.setTargetType(type);

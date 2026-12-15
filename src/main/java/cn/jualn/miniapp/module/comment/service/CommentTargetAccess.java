@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.comment.service;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess;
-import cn.jualn.miniapp.module.article.service.*;
+import cn.jualn.miniapp.module.article.service.ArticleService;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.comment.enums.CommentStatus;
 import cn.jualn.miniapp.module.comment.mapper.CommentMapper;
@@ -59,10 +59,10 @@ public class CommentTargetAccess {
         requireSubject(type, comment.getTargetId(), mutation);
         if (comment.getParentId() != null) {
             Comment parent = mutation ? (type==TargetType.POST && posts.isNormal(comment.getTargetId()) ? community.lock(comment.getParentId()) : comments.lockReplyTarget(comment.getParentId())) : comments.selectInteractionTarget(comment.getParentId());
-            if(!(type==TargetType.POST && posts.isNormal(comment.getTargetId()) && Boolean.TRUE.equals(comment.getCommunityThread()) && parent!=null && java.util.Set.of(3,4).contains(parent.getStatus()))) requireVisible(parent);
+            if(!(type==TargetType.POST && posts.isNormal(comment.getTargetId()) && Boolean.TRUE.equals(comment.getCommunityThread()) && parent!=null && placeholder(parent))) requireVisible(parent);
             if (parent.getParentId() != null || !Objects.equals(parent.getTargetId(), comment.getTargetId())
                     || !Objects.equals(parent.getTargetType(), comment.getTargetType()))
-                ArticleWriter.require(null);
+                throw unavailable();
         }
         if (mutation) {
             comment = comments.lockReplyTarget(commentId);
@@ -76,8 +76,8 @@ public class CommentTargetAccess {
     }
 
     public void requireArticle(long commentId, boolean lock) {
-        Comment c = ArticleWriter.require(comments.articleCommentIncludingDeleted(commentId));
-        if (!Integer.valueOf(8).equals(c.getTargetType())) ArticleWriter.require(null);
+        Comment c = requireComment(comments.articleCommentIncludingDeleted(commentId));
+        if (!Integer.valueOf(TargetType.ARTICLE.getCode()).equals(c.getTargetType())) throw unavailable();
         if (lock) {
             articles.lockInteraction(c.getTargetId(), false);
             if (c.getParentId() != null) requireVisible(comments.lockArticleComment(c.getParentId()));
@@ -89,9 +89,23 @@ public class CommentTargetAccess {
         requireVisible(c);
     }
 
+    static ContractProblemException unavailable() {
+        return ContractProblemException.notFound("Resource is unavailable");
+    }
+
+    static Comment requireComment(Comment comment) {
+        if (comment == null) throw unavailable();
+        return comment;
+    }
+
     private void requireVisible(Comment c) {
         if (c == null || c.getDeletedAt() != null || !Integer.valueOf(1).equals(c.getStatus()))
-            ArticleWriter.require(null);
+            throw unavailable();
+    }
+
+    private static boolean placeholder(Comment root) {
+        return java.util.Set.of(CommentStatus.USER_DELETED.getCode(), CommentStatus.ADMIN_DELETED.getCode())
+                .contains(root.getStatus());
     }
 
     public Comment requireReplyRoot(Long parentId, TargetType targetType, Long targetId) { return requireReplyRoot(parentId,targetType,targetId,false); }
@@ -109,10 +123,8 @@ public class CommentTargetAccess {
                 || !Objects.equals(parent.getTargetId(), targetId)) {
             throw ContractProblemException.badRequest("父评论不属于该目标");
         }
-        // TODO 当前仅允许回复审核通过的父评论。
-        //      如果后续产品要求可回复短时间 PENDING 父评论，
-        //      需要同时处理父评论被拒绝后子回复的隐藏和计数回滚问题。
-        if (!Objects.equals(parent.getStatus(), CommentStatus.NORMAL.getCode()) && !(allowPlaceholder && java.util.Set.of(3,4).contains(parent.getStatus()))) {
+        // A removed community root may anchor a reply, but pending/rejected roots never grant access.
+        if (!Objects.equals(parent.getStatus(), CommentStatus.NORMAL.getCode()) && !(allowPlaceholder && placeholder(parent))) {
             throw ContractProblemException.badRequest("父评论不可回复");
         }
         return parent;

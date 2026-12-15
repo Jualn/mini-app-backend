@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.post.service;
 
+import cn.jualn.miniapp.module.post.PostType;
+
 import cn.jualn.miniapp.config.TimeConfig;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -43,7 +45,7 @@ public class PostPublicAccess {
     }
 
     public boolean isPubliclyVisible(long id) { var p=posts.selectById(id);return p!=null && growth.getObject().link(id)==null && visible(p,LocalDateTime.now(TimeConfig.BUSINESS_ZONE)); }
-    public boolean isNormal(long id) { var p=posts.includingDeleted(id); return p!=null && java.util.Set.of("NORMAL","MENTOR_QA").contains(p.getPostType()); }
+    public boolean isNormal(long id) { var p=posts.includingDeleted(id); return p!=null && PostType.isCommunityCode(p.getPostType()); }
     public boolean isQa(long id) {var p=posts.includingDeleted(id);return p!=null && "MENTOR_QA".equals(p.getPostType());}
     public boolean isGrowth(long id){return growth.getObject().link(id)!=null;}
     public String questionVersion(long id) {var p=posts.selectById(id);return p==null?null:p.getQuestionVersion();}

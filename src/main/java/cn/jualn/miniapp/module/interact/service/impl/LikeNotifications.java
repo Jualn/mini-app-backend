@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.interact.service.impl;
 
+import cn.jualn.miniapp.module.post.PostType;
+
 import cn.jualn.miniapp.module.article.service.ArticleService;
 import cn.jualn.miniapp.module.comment.service.ArticleCommentNotifications;
 import cn.jualn.miniapp.module.comment.service.CommentNotificationFactsService;
@@ -13,7 +15,6 @@ import cn.jualn.miniapp.module.user.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.util.Set;
 
 
 /** Interact 内部点赞通知快照与稳定 sourceKey；仅由实际新增点赞触发。 */
@@ -41,7 +42,7 @@ public class LikeNotifications {
             if (fact == null) {
                 return;
             }
-            if (java.util.Set.of("NORMAL","MENTOR_QA").contains(postAccess.require(targetId,false).postType())) return;
+            if (PostType.isCommunityCode(postAccess.require(targetId,false).postType())) return;
             recipient = fact.ownerId();
             context = fact.title();
             subjectTitle = fact.title();
@@ -53,7 +54,7 @@ public class LikeNotifications {
             if (fact == null) {
                 return;
             }
-            if(fact.targetType()==TargetType.POST.getCode() && java.util.Set.of("NORMAL","MENTOR_QA").contains(postAccess.require(fact.targetId(),false).postType())) return;
+            if(fact.targetType()==TargetType.POST.getCode() && PostType.isCommunityCode(postAccess.require(fact.targetId(),false).postType())) return;
             recipient = fact.ownerId();
             context = fact.preview();
             quote = fact.preview();

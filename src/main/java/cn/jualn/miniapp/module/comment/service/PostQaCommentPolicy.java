@@ -9,10 +9,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
 
-import java.util.Objects;
-import java.util.List;
-import java.util.Map;
-import java.util.HashMap;
 
 @Service
 @RequiredArgsConstructor
@@ -37,20 +33,8 @@ public class PostQaCommentPolicy {
         return null;
     }
 
-    public PostWritePermission reply(PostCommentAccessBO post, Long actor, Comment target) {
-        return reply(post, actor, target, null);
-    }
-
-    public Map<Long, PostWritePermission> replies(PostCommentAccessBO post, Long actor, List<Comment> targets) {
-        PostWritePermission mentor = null;
-        Map<Long, PostWritePermission> result = new HashMap<>();
-        for (var target : targets) {
-            result.put(target.getId(), reply(post, actor, target, mentor));
-        }
-        return result;
-    }
-
-    private PostWritePermission reply(PostCommentAccessBO post, Long actor, Comment target, PostWritePermission mentor) {
+    /** Discussion replies never consume the formal-answer mentor permission. */
+    public PostWritePermission replyPermission(PostCommentAccessBO post, Long actor) {
         if (post == null || "NORMAL".equals(post.postType())) {
             return permissions.answer(actor, "NORMAL");
         }

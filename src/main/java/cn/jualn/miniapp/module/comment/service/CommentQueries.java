@@ -77,9 +77,9 @@ public class CommentQueries {
                 .likeCountMap(likeCountMap).build();
 
         List<CommentItemBO> list = commentConverter.toItemBOList(comments, context);
-        var replyPermissions = qaPolicy.replies(subjectAccess, UserContext.getUserId(), comments);
+        var permission = qaPolicy.replyPermission(subjectAccess, UserContext.getUserId());
         for (int i = 0; i < list.size(); i++) {
-            list.get(i).setReplyPermission(replyPermissions.get(comments.get(i).getId()));
+            list.get(i).setReplyPermission(permission);
             if(subjectAccess!=null && "MENTOR_QA".equals(subjectAccess.postType())){list.get(i).setKind("MENTOR_ANSWER");list.get(i).setMentorAnswer(mentorAnswers.getObject().attribution(comments.get(i).getId()));}
         }
 
@@ -131,9 +131,9 @@ public class CommentQueries {
                 .likedMap(likedMap).likeCountMap(likeCountMap).build();
 
         List<ReplyItemBO> list = commentConverter.toReplyItemBOList(comments, context);
-        var replyPermissions = qaPolicy.replies(subjectAccess, UserContext.getUserId(), comments);
+        var permission = qaPolicy.replyPermission(subjectAccess, UserContext.getUserId());
         for (int i = 0; i < list.size(); i++) {
-            list.get(i).setReplyPermission(replyPermissions.get(comments.get(i).getId()));
+            list.get(i).setReplyPermission(permission);
             if(subjectAccess!=null && "MENTOR_QA".equals(subjectAccess.postType()))list.get(i).setKind("DISCUSSION");
         }
 
@@ -170,11 +170,11 @@ public class CommentQueries {
                 .likedMap(likedMap).likeCountMap(likeCountMap).build();
 
         // 4. 转 VO，按 parentId 分组
-        var replyPermissions = qaPolicy.replies(postAccess, UserContext.getUserId(), replies);
+        var permission = qaPolicy.replyPermission(postAccess, UserContext.getUserId());
         return replies.stream()
                 .map(r -> {
                     var value = commentConverter.toReplyItemBO(r, context);
-                    value.setReplyPermission(replyPermissions.get(r.getId()));
+                    value.setReplyPermission(permission);
                     if(postAccess!=null && "MENTOR_QA".equals(postAccess.postType()))value.setKind("DISCUSSION");
                     return value;
                 })

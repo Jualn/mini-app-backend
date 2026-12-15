@@ -21,7 +21,6 @@ import cn.jualn.miniapp.module.post.bo.PostFeedQueryBO;
 import cn.jualn.miniapp.module.post.entity.Post;
 import cn.jualn.miniapp.module.post.enums.PostStatus;
 import cn.jualn.miniapp.module.post.mapper.PostMapper;
-import cn.jualn.miniapp.module.search.service.SearchService;
 import cn.jualn.miniapp.module.post.vo.PostDetailVO;
 import cn.jualn.miniapp.module.user.bo.UserAuthBO;
 import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
@@ -142,7 +141,7 @@ class PostServiceImplTest {
     @Test
     void removePost_shouldRejectNonAuthorIncludingAdministrators() {
         UserContext.setUserId(99L);
-        PostServiceImpl service = new PostServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), organization, new cn.jualn.miniapp.module.post.service.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.UnavailableMentorQualification()), postMapper, mediaService, mediaService, userService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), redisService, auditReservationService);
+        PostServiceImpl service = new PostServiceImpl(organization, new cn.jualn.miniapp.module.post.service.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.UnavailableMentorQualification()), postMapper, mediaService, mediaService, userService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), redisService, auditReservationService);
         org.springframework.test.util.ReflectionTestUtils.setField(service,"growth",org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.GrowthRecordAccess.class));
         when(postMapper.selectUserIdById(88L)).thenReturn(11L);
 
@@ -156,7 +155,7 @@ class PostServiceImplTest {
     @Test
     void createPost_shouldReturnListBOAndEnqueueBatchAudit() {
         UserContext.setUserId(7L);
-        PostServiceImpl service = new PostServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), organization, new cn.jualn.miniapp.module.post.service.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.UnavailableMentorQualification()), postMapper, mediaService, mediaService, userService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), redisService, auditReservationService);
+        PostServiceImpl service = new PostServiceImpl(organization, new cn.jualn.miniapp.module.post.service.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.UnavailableMentorQualification()), postMapper, mediaService, mediaService, userService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), redisService, auditReservationService);
 
         PostCreateBO command = PostCreateBO.builder()
                 .title("t")

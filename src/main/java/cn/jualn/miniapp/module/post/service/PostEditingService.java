@@ -1,8 +1,9 @@
 package cn.jualn.miniapp.module.post.service;
 
+import cn.jualn.miniapp.module.post.PostType;
+
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.constant.UserContext;
-import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.media.service.MediaQueries;
@@ -27,7 +28,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 /**
  * Checks outside the transaction, then locks/rechecks and commits one effective representation.
@@ -143,7 +143,7 @@ public class PostEditingService {
         if (!Objects.equals(post.getUserId(), actor)) {
             throw ContractProblemException.notFound("帖子不存在");
         }
-        if (!Set.of("NORMAL", "MENTOR_QA").contains(post.getPostType())) {
+        if (!PostType.isCommunityCode(post.getPostType())) {
             throw PostProblems.invalid("postType", "INVALID_VALUE", "Unsupported stored type");
         }
     }
@@ -172,7 +172,7 @@ public class PostEditingService {
         if (c.fields().contains("attachmentItems") && (c.attachmentItems() == null || c.attachmentItems().size() > 9)) {
             throw PostProblems.invalid("attachmentItems", "INVALID_VALUE", "Use at most nine attachments");
         }
-        if (c.attachmentItems() != null && c.attachmentItems().stream().anyMatch(m -> m == null || m.getType() == null || !Set.of(MediaType.URL, MediaType.IMAGE, MediaType.PDF, MediaType.WORD).contains(m.getType()))) {
+        if (c.attachmentItems() != null && PostContentRules.unsupportedMedia(c.attachmentItems())) {
             throw PostProblems.invalid("attachmentItems", "INVALID_VALUE", "Unsupported Post attachment type");
         }
     }

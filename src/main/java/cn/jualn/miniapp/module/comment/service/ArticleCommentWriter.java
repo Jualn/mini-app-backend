@@ -3,7 +3,10 @@ package cn.jualn.miniapp.module.comment.service;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.module.article.service.*;
+import cn.jualn.miniapp.module.article.service.ArticleService;
+import cn.jualn.miniapp.config.TimeConfig;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import cn.jualn.miniapp.module.comment.bo.ArticleCommentCreateBO;
 import cn.jualn.miniapp.module.comment.entity.Comment;
 import cn.jualn.miniapp.module.comment.mapper.CommentMapper;
@@ -44,7 +47,7 @@ public class ArticleCommentWriter {
         }
         Comment value = Comment.builder().targetType(TargetType.ARTICLE.getCode()).targetId(articleId).userId(userId)
                 .content(command.content()).parentId(command.parentId()).replyToCommentId(command.replyToCommentId())
-                .replyToUid(reply == null ? null : reply.getUserId()).status(1).auditStatus(1).likeCount(0).replyCount(0).createdAt(ArticleWriter.now().withNano(0)).updatedAt(ArticleWriter.now().withNano(0)).build();
+                .replyToUid(reply == null ? null : reply.getUserId()).status(1).auditStatus(1).likeCount(0).replyCount(0).createdAt(now().withNano(0)).updatedAt(now().withNano(0)).build();
         if (comments.insert(value) != 1) throw new IllegalStateException("Comment insert failed");
         if (root != null) {
             comments.increaseReplyCount(root.getId());
@@ -58,20 +61,24 @@ public class ArticleCommentWriter {
     public void delete(long articleId, long commentId) {
         long userId = login();
         // Serialize against article interactions even when the Article is unpublished.
-        Comment existing = ArticleWriter.require(comments.articleCommentIncludingDeleted(commentId));
-        if (!Integer.valueOf(8).equals(existing.getTargetType()) || !Long.valueOf(articleId).equals(existing.getTargetId()))
-            ArticleWriter.require(null);
+        Comment existing = CommentTargetAccess.requireComment(comments.articleCommentIncludingDeleted(commentId));
+        if (!Integer.valueOf(TargetType.ARTICLE.getCode()).equals(existing.getTargetType()) || !Long.valueOf(articleId).equals(existing.getTargetId()))
+            throw CommentTargetAccess.unavailable();
         articles.lockExisting(articleId);
         if (existing.getParentId() != null) comments.lockArticleComment(existing.getParentId());
-        Comment value = ArticleWriter.require(comments.lockArticleComment(commentId));
+        Comment value = CommentTargetAccess.requireComment(comments.lockArticleComment(commentId));
         if (!Long.valueOf(userId).equals(value.getUserId()))
             throw ContractProblemException.forbidden("Only the comment author can delete it");
         if (value.getDeletedAt() != null) return;
-        if (comments.deleteArticleComment(commentId, userId, ArticleWriter.now()) != 1)
+        if (comments.deleteArticleComment(commentId, userId, now()) != 1)
             throw new IllegalStateException("Comment delete failed");
         if (value.getParentId() != null && Integer.valueOf(1).equals(value.getStatus()))
             comments.decreaseReplyCount(value.getParentId());
         articles.rebuildStatistics(articleId);
+    }
+
+    private static LocalDateTime now() {
+        return LocalDateTime.now(TimeConfig.BUSINESS_ZONE).truncatedTo(ChronoUnit.MICROS);
     }
 
     public static long login() {

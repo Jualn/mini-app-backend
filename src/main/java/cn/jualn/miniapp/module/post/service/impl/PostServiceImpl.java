@@ -23,6 +23,8 @@ import cn.jualn.miniapp.module.post.entity.Post;
 import cn.jualn.miniapp.module.post.enums.PostStatus;
 import cn.jualn.miniapp.module.post.mapper.PostMapper;
 import cn.jualn.miniapp.module.post.service.PostService;
+import cn.jualn.miniapp.module.post.service.PostContentRules;
+import cn.jualn.miniapp.module.post.service.PostPublicAccess;
 import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
 import cn.jualn.miniapp.module.user.service.UserService;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -40,7 +42,6 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class PostServiceImpl implements PostService {
-    private final cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
     private final cn.jualn.miniapp.module.post.service.PostOrganizationService organization;
     private final cn.jualn.miniapp.module.post.service.PostCommentPermissions permissions;
     private final PostMapper postMapper;
@@ -65,11 +66,7 @@ public class PostServiceImpl implements PostService {
         long start = System.currentTimeMillis();
         log.debug("[PostService.createPost][开始] userId={}", userId);
 
-        if(command.getContent()==null || (command.getContent().isBlank() && (command.getPostType()!=cn.jualn.miniapp.module.post.PostType.NORMAL || command.getAttachmentItems()==null || command.getAttachmentItems().stream().noneMatch(m->m!=null && m.getType()==cn.jualn.miniapp.module.media.enums.MediaType.IMAGE))) || command.getContent().length()>5000 || (command.getTitle()!=null && command.getTitle().length()>128))
-            { throw cn.jualn.miniapp.module.post.PostProblems.invalid("content","INVALID_VALUE","Invalid post content"); }
-        if (command.getPostType() == null) { throw cn.jualn.miniapp.module.post.PostProblems.invalid("postType", "INVALID_VALUE", "Unsupported post type"); }
-        if(command.getAttachmentItems()!=null && (command.getAttachmentItems().size()>9 || command.getAttachmentItems().stream().anyMatch(m->m==null || m.getType()==null || !Set.of(cn.jualn.miniapp.module.media.enums.MediaType.URL,cn.jualn.miniapp.module.media.enums.MediaType.IMAGE,cn.jualn.miniapp.module.media.enums.MediaType.PDF,cn.jualn.miniapp.module.media.enums.MediaType.WORD).contains(m.getType()))))
-            { throw cn.jualn.miniapp.module.post.PostProblems.invalid("attachmentItems","INVALID_VALUE","Unsupported Post attachments"); }
+        PostContentRules.validateCreation(command);
         var topicIds = command.getTopicIds() == null ? List.<Long>of() : command.getTopicIds();
         organization.validateReferences(command.getPostType().name(), command.getCategoryId(), topicIds);
         var acceptedAt=LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
@@ -79,7 +76,7 @@ public class PostServiceImpl implements PostService {
                 .questionVersion(command.getPostType()==cn.jualn.miniapp.module.post.PostType.MENTOR_QA?java.util.UUID.randomUUID().toString():null).questionContentLocked(false)
                 .communityVersion(true).adminHidden(false)
                 .acceptedAt(acceptedAt)
-                .temporaryVisibleUntil(manual ? null : acceptedAt.plusMinutes(10))
+                .temporaryVisibleUntil(manual ? null : acceptedAt.plusMinutes(PostPublicAccess.PENDING_VISIBLE_MINUTES))
                 .userId(userId)
                 .title(command.getTitle())
                 .content(command.getContent())
@@ -162,7 +159,6 @@ public class PostServiceImpl implements PostService {
         );
         safetyReviews.getObject().invalidateTarget(1,postId,"target-deleted");
         redisService.delete(buildPostDetailCacheKey(postId));
-//        afterCommit(() -> searchService.removeByTarget(TargetType.POST, postId));
         log.info("[PostService.removePost][完成] operatorId={}, postId={}", operatorId, postId);
     }
 
@@ -198,14 +194,6 @@ public class PostServiceImpl implements PostService {
             throw ContractProblemException.unauthorized("未登录或Token已过期");
         }
         return userId;
-    }
-
-    private void assertCanManagePost(Long operatorId, Long postAuthorId) {
-        if (Objects.equals(operatorId, postAuthorId)) {
-            return;
-        }
-
-        throw ContractProblemException.forbidden("无权限访问");
     }
 
     private String buildPostDetailCacheKey(Long postId) {

@@ -1,4 +1,6 @@
 package cn.jualn.miniapp.module.post.service;
+
+import cn.jualn.miniapp.module.post.PostType;
 import cn.jualn.miniapp.module.post.mapper.*;
 import cn.jualn.miniapp.module.post.bo.PostCommunityBO.*;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
@@ -15,11 +17,11 @@ public class PostManagementQueries {
     /** Called only by the report owner after authorizing an existing case for this exact target. */
     public State reportEvidence(long id) {
         var p=posts.includingDeleted(id);
-        if(p==null || !java.util.Set.of("NORMAL","MENTOR_QA").contains(p.getPostType()))return null;
+        if(p==null || !PostType.isCommunityCode(p.getPostType()))return null;
         return new State(PostCommunityService.lifecycle(p,PostCommunityService.now()),community.historyFor(id),null,false,false);
     }
     public State get(long id,long actor) {
-        var p=posts.includingDeleted(id);if(p==null || !java.util.Set.of("NORMAL","MENTOR_QA").contains(p.getPostType()))return null;
+        var p=posts.includingDeleted(id);if(p==null || !PostType.isCommunityCode(p.getPostType()))return null;
         authorization.require(actor, "POST","content:read");
         var life=PostCommunityService.lifecycle(p,PostCommunityService.now());
         var history=community.historyFor(id);

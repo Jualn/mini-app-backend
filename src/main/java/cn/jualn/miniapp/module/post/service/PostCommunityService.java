@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.post.service;
 
+import cn.jualn.miniapp.module.post.PostType;
+
 import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.common.time.PlatformTime;
 
@@ -57,7 +59,7 @@ public class PostCommunityService {
         }
         command.setAttachmentItems(mediaWriter.prepareNewAttachments(TargetType.POST,command.getAttachmentItems()));
         accounts.assertCommunityContentAllowed(actor);
-        boolean normal = command.getPostType() == cn.jualn.miniapp.module.post.PostType.NORMAL;
+        boolean normal = command.getPostType() == PostType.NORMAL;
         if (!normal && (command.getContent()==null || command.getContent().isBlank())) throw PostProblems.invalid("content","REQUIRED","A question requires text");
         {
             PostContentRules.validate(command.getContent(), command.getAttachmentItems());
@@ -116,7 +118,7 @@ public class PostCommunityService {
         long actor = actor();
         Post p = id == null ? null : posts.selectById(id);
         if(p!=null && growth.getObject().link(id)!=null)throw missing();
-        if (p == null || !Objects.equals(actor, p.getUserId()) || !Set.of("NORMAL","MENTOR_QA").contains(p.getPostType())) throw missing();
+        if (p == null || !Objects.equals(actor, p.getUserId()) || !PostType.isCommunityCode(p.getPostType())) throw missing();
         return p;
     }
 
@@ -201,15 +203,14 @@ public class PostCommunityService {
     @org.springframework.transaction.annotation.Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public boolean recordOpening(long actor,long post) {
         var p=posts.lockPost(post);
-        if(p==null || !Set.of("NORMAL","MENTOR_QA").contains(p.getPostType())) return false;
+        if(p==null || !PostType.isCommunityCode(p.getPostType())) return false;
         access.require(post,true);
         community.viewed(actor,post,now());
         return true;
     }
     @org.springframework.transaction.annotation.Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void countOpening(long post) { posts.incrementViewCount(post,1L); }
-    public boolean isNormal(long post) { var p=posts.includingDeleted(post); return p!=null && Set.of("NORMAL","MENTOR_QA").contains(p.getPostType()); }
-    public void normal(long post,boolean lock) { if(!Set.of("NORMAL","MENTOR_QA").contains(access.require(post,lock).postType())) throw missing(); }
+    public void normal(long post,boolean lock) { if(!PostType.isCommunityCode(access.require(post,lock).postType())) throw missing(); }
     public String fingerprint(Object value) { try { return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(value))); } catch(java.security.GeneralSecurityException | com.fasterxml.jackson.core.JsonProcessingException e) { throw new IllegalStateException(e); } }
     private void same(PostCommunityMapper.Receipt r,String hash) { if(!hash.equals(r.fingerprint())) throw ContractProblemException.conflict("idempotency-key-reused","Key already belongs to another request"); }
     public static void validateKey(String key) { if(key!=null && (key.isBlank() || key.length()>128)) throw PostProblems.invalid("Idempotency-Key","INVALID_VALUE","Invalid intent key"); }

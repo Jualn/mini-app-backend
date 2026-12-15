@@ -29,8 +29,7 @@ public class CommentSubjectVisibility {
     }
 
     public boolean articleCommentVisible(long id) {
-        var comment = comments.selectById(id);
-        return comment != null && Objects.equals(comment.getTargetType(), TargetType.ARTICLE.getCode()) && visible(comment);
+        return Boolean.TRUE.equals(articleVisibility(id));
     }
 
     private boolean visible(Comment comment) {

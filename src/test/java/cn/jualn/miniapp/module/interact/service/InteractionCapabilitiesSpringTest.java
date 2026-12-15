@@ -223,4 +223,18 @@ class InteractionCapabilitiesSpringTest {
                     context.getBean(ShareRecordMapper.class));
         }
     }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"NORMAL", "MENTOR_QA"})
+    void communityLikesDoNotCreateNotifications(String type) {
+        try (var context = new AnnotationConfigApplicationContext(Config.class)) {
+            notificationFacts(context);
+            when(context.getBean(cn.jualn.miniapp.module.post.service.PostPublicAccess.class).require(42L, false))
+                    .thenReturn(new cn.jualn.miniapp.module.post.bo.PostCommentAccessBO(8L, type));
+            when(context.getBean(LikeRecordMapper.class).insert(any(LikeRecord.class))).thenReturn(1);
+            context.getBean(InteractionLikes.class).like(TargetType.POST, 42L);
+            verify(context.getBean(LikeRecordMapper.class)).insert(any(LikeRecord.class));
+            verifyNoInteractions(context.getBean(NotifyService.class));
+        }
+    }
 }

@@ -1,7 +1,5 @@
 package cn.jualn.miniapp.module.subject.service;
 
-import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
-
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -19,34 +17,10 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * 目标实体存在性校验组件。
- *
- * <h2>职责边界</h2>
- * <p>本组件只做一件事：判断某个目标实体是否存在，并将结果缓存到 Redis。</p>
- *
- * <p>以下校验不在本组件负责：</p>
- * <ul>
- *   <li>归属权（是否是本人内容）→ Service 加载实体后在内存中判断，一次查询解决</li>
- *   <li>管理操作授权 → CurrentAuthorization / RBAC Reader；存在性缓存不提供权限</li>
- *   <li>账号封禁状态 → 登录拦截器或 AOP 统一处理</li>
- *   <li>业务状态（活动是否可报名、帖子是否可编辑）→ 各模块的 XxxValidator 负责</li>
- * </ul>
- *
- * <h2>适用场景</h2>
- * <p>只适合"操作只需确认目标存在，后续不需要加载实体数据"的情况：</p>
- * <pre>
- *   点赞/评论/浏览 → 只需知道目标存在，不需要实体内容 → 用 assertExists()
- *
- *   编辑/删除/报名 → Service 必须 selectById 拿数据，顺手判 null 即可，
- *                   不要额外调本组件，否则多一次无意义的 DB 查询
- * </pre>
- *
- * <h2>缓存三态</h2>
- * <pre>
- *   null       → 缓存未命中，需查 DB
- *   "1"        → 确认存在，直接放行
- *   "__NULL__" → 确认不存在（防穿透占位），直接拒绝
- * </pre>
+ * Compatibility existence projection, never an authorization decision.
+ * Article and Article-comment availability are read live from their owners, not from Redis.
+ * For interactions, callers must also obtain current eligibility and locks from the subject owner.
+ * Other projections cache positive entries and short-lived negative placeholders.
  */
 @Slf4j
 @Component
@@ -105,7 +79,7 @@ public class SubjectExistenceService {
      *
      * <p>适用于需要根据存在性做分支处理的场景，
      * 如通知模块判断关联内容是否仍然有效。
-     * 大多数业务操作请用 {@link #assertExists}。</p>
+     * 需要公开资格、操作权限或锁定时必须调用主体 owner。</p>
      *
      * @param targetType 目标类型
      * @param targetId   目标 ID
@@ -122,7 +96,7 @@ public class SubjectExistenceService {
     /**
      * 使单个目标的存在性缓存失效。
      *
-     * <p>以下场景必须主动调用，否则残留的 "1" 会使已失效内容继续被互动：
+     * <p>以下场景必须主动调用，否则残留的 "1" 会使存在性读取过期：
      * 软删除、审核拒绝、活动/考试下架或取消。</p>
      *
      * <p>通常与详情缓存一起失效：</p>

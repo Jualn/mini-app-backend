@@ -5,7 +5,6 @@ import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.audit.enums.AuditScene;
 import cn.jualn.miniapp.module.audit.service.ContentSafetyInvalidation;
-import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.comment.service.*;
 import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.common.enums.TargetType;
@@ -40,7 +39,6 @@ import java.util.*;
 public class CommentServiceImpl implements CommentService {
     private static final Set<TargetType> ALLOWED_TARGET_TYPES = Set.of(TargetType.POST, TargetType.ACTIVITY, TargetType.EXAM);
     @org.springframework.beans.factory.annotation.Autowired private org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.comment.service.MentorAnswers> mentorAnswers;
-    private final CurrentAuthorization authorization;
     private final PostQaCommentPolicy qaPolicy;
     private final CommentMapper commentMapper;
     private final PostPublicAccess publicAccess;
