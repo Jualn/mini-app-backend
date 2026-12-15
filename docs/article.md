@@ -7,7 +7,7 @@
 | 链路 | 使用方式 |
 |---|---|
 | Post、OfficialContent | 保持独立表、ID 和发布生命周期，不继承、不迁移历史内容 |
-| Article 主体、两层分类、统一组织署名与旧 Publisher 只读适配 | article 模块独立维护；ArticleService 提供公开读取与互动资格；ArticleManagement 负责管理查询及发布准备，ArticleTaxonomy 维护分类与署名目录，ArticleWriter 负责短写事务 |
+| Article 主体、两层分类、统一组织署名与旧 Publisher 只读适配 | article 模块独立维护；ArticleQueries 提供公开读取，ArticleCards 提供首页卡片与候选，ArticleInteractions 负责互动资格与统计；ArticleAdminQueries 提供管理读取，ArticleManagement 编排管理写入及发布准备，ArticleTaxonomy 与 ArticleCategoryWriter 维护分类，ArticleWriter 负责文章短写事务 |
 | 管理身份 | 复用独立 AdminStpUtil、AdminTokenService 和现有 MVC 拦截器；ArticleAuthorization 表达本业务能力边界 |
 | Comment | 复用 comment；canonical 增量入口同步检查纯文本后落库，根线程、真实回复目标及删除由 comment owner 处理；旧 Post 创建仍保留异步审核 |
 | Like、Share、View | 复用既有事实表和 InteractService；ARTICLE 持久编码 8，wire 为语义字符串；不落入 Post 分支 |

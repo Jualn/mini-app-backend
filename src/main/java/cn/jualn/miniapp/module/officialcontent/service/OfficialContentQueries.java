@@ -1,11 +1,12 @@
 package cn.jualn.miniapp.module.officialcontent.service;
 
+import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+
 
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
-import cn.jualn.miniapp.module.media.bo.*;
 import cn.jualn.miniapp.module.officialcontent.bo.*;
 import cn.jualn.miniapp.module.officialcontent.entity.OfficialContent;
 import cn.jualn.miniapp.module.officialcontent.enums.*;
@@ -24,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class OfficialContentQueries implements OfficialContentService {
     private final CurrentAuthorization authorization;
     private final OfficialContentMapper mapper;
-    private final cn.jualn.miniapp.module.media.service.MediaQueries mediaQueries;
+    private final cn.jualn.miniapp.module.media.api.MediaQueries mediaQueries;
 
     public OfficialContentPageBO list(OfficialContentCategory category, OfficialContentStatus status, String cursor, int size, boolean admin) {
         if (admin)

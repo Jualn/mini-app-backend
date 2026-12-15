@@ -7,7 +7,7 @@ import cn.jualn.miniapp.module.content.enums.AdminContentType;
 import cn.jualn.miniapp.module.content.service.AdminContentService;
 import cn.jualn.miniapp.module.content.service.GrowthManagementTargets;
 import cn.jualn.miniapp.module.content.service.ReportTargetAuthorization;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.report.entity.Report;
 import cn.jualn.miniapp.module.report.entity.ReportResolution;
 import cn.jualn.miniapp.module.report.enums.ReportStatus;

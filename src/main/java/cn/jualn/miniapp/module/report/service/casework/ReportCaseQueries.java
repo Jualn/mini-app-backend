@@ -9,7 +9,7 @@ import cn.jualn.miniapp.module.content.bo.AdminContentDetailBO;
 import cn.jualn.miniapp.module.content.enums.AdminContentType;
 import cn.jualn.miniapp.module.content.service.AdminContentService;
 import cn.jualn.miniapp.module.content.service.GrowthManagementTargets;
-import cn.jualn.miniapp.module.post.service.GrowthRecordAccess;
+import cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess;
 import cn.jualn.miniapp.module.report.mapper.AdminReportCaseRow;
 import cn.jualn.miniapp.module.report.mapper.AdminReportCaseSummaryRow;
 import cn.jualn.miniapp.module.report.mapper.AdminReportEvidenceRow;
@@ -40,12 +40,12 @@ public class ReportCaseQueries {
     public ReportCasePage pageCases(ReportCaseQuery query) {
         boolean growthQuery=query!=null && GrowthRecordAccess.growthFilter(query.getGrowthType(),query.getGrowthOrganizationId());
         long actor=AdminStpUtil.STP_LOGIC.getLoginIdAsLong();var growthOrgs=growthQuery?growthAccess.organizations(actor,"REPORT_HANDLE","report:read"):List.<String>of();
-        if(growthQuery && (growthOrgs.isEmpty() || query.getGrowthOrganizationId()!=null && !growthOrgs.contains(query.getGrowthOrganizationId())))throw cn.jualn.miniapp.module.post.GrowthProblems.missing();
+        if(growthQuery && (growthOrgs.isEmpty() || query.getGrowthOrganizationId()!=null && !growthOrgs.contains(query.getGrowthOrganizationId())))throw cn.jualn.miniapp.module.post.service.growth.GrowthProblems.missing();
         if(!growthQuery)authorization.require(actor, "REPORT","report:read");
 
         ReportCaseQuery actual = query == null ? ReportCaseQuery.builder().build() : query;
         int pageSize = normalizePageSize(actual.getPageSize());
-        String cursorContext=SORT+":"+cn.jualn.miniapp.module.article.service.ArticleCursor.fingerprint(java.util.Arrays.asList(actor,actual.getKeyword(),actual.getStatus(),actual.getTargetType(),actual.getReason(),actual.getGrowthType(),actual.getGrowthOrganizationId()));
+        String cursorContext=SORT+":"+cn.jualn.miniapp.common.pagination.QueryBoundCursor.fingerprint(java.util.Arrays.asList(actor,actual.getKeyword(),actual.getStatus(),actual.getTargetType(),actual.getReason(),actual.getGrowthType(),actual.getGrowthOrganizationId()));
         Long cursorId = AdminIdCursorCodec.decode(actual.getCursor(), cursorContext);
         List<AdminReportCaseRow> rows = growthQuery?reportMapper.selectGrowthCasePage(trimToNull(actual.getKeyword()),actual.getStatus(),actual.getTargetType(),actual.getReason(),cursorId,pageSize+1,actual.getGrowthType(),actual.getGrowthOrganizationId(),growthOrgs):reportMapper.selectAdminCasePage(
                 trimToNull(actual.getKeyword()),
@@ -67,7 +67,7 @@ public class ReportCaseQueries {
             for (var item : items) {
                 var link = locations.get(item.getTargetType() + ":" + item.getTargetId()).growth();
                 if (link == null || !growthOrgs.contains(link.organizationId()))
-                    throw cn.jualn.miniapp.module.post.GrowthProblems.missing();
+                    throw cn.jualn.miniapp.module.post.service.growth.GrowthProblems.missing();
                 item.setGrowthRecord(link);
             }
         }

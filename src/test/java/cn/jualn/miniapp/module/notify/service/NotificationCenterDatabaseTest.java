@@ -1,4 +1,11 @@
 package cn.jualn.miniapp.module.notify.service;
+
+import cn.jualn.miniapp.module.notify.api.NotificationContentAccess;
+import cn.jualn.miniapp.module.notify.api.NotificationSource;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
+import cn.jualn.miniapp.module.notify.service.creation.NotificationAcceptance;
+import cn.jualn.miniapp.module.notify.service.delivery.NotificationDeliveryService;
+import cn.jualn.miniapp.module.notify.service.inbox.NotificationStream;
 import cn.jualn.miniapp.module.notify.service.inbox.LegacyNotificationInbox;
 import cn.jualn.miniapp.module.notify.service.fanout.NotificationFanOut;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationStreamCursorCodec;
@@ -10,8 +17,8 @@ import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.config.JacksonConfig;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.notify.bo.NotificationCenterBO;
-import cn.jualn.miniapp.module.notify.converter.NotifyConverter;
+import cn.jualn.miniapp.module.notify.model.NotificationContent;
+import cn.jualn.miniapp.module.notify.service.inbox.LegacyInboxMapping;
 import cn.jualn.miniapp.module.notify.entity.Notification;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationCenterServiceImpl;
@@ -86,8 +93,8 @@ class NotificationCenterDatabaseTest {
             return row;
         });
     }
-    private NotificationCenterBO.Query query(String category, int size) {
-        return new NotificationCenterBO.Query(null, size, null, category, null);
+    private NotificationStream.Query query(String category, int size) {
+        return new NotificationStream.Query(null, size, null, category, null);
     }
     @Test void canonicalReadLegacyProjectionAndIdempotencyShareSameRow() {
         Notification row = create(user, 1, true);
@@ -97,7 +104,7 @@ class NotificationCenterDatabaseTest {
         assertNotNull(readAt);
         assertEquals(0, center.batchRead(List.of(row.getId().toString())).changedCount());
         assertEquals(readAt, center.get(row.getId().toString()).readAt());
-        var old = Mappers.getMapper(NotifyConverter.class).toBO(mapper.selectOwned(row.getId(), user));
+        var old = Mappers.getMapper(LegacyInboxMapping.class).toBO(mapper.selectOwned(row.getId(), user));
         assertTrue(old.getIsRead());
         assertEquals(0, mapper.countCanonicalUnread(user));
         assertEquals(row.getId(), mapper.selectLegacyInbox(user, null, 1, 1, 20).get(0).getId());
@@ -167,7 +174,7 @@ class NotificationCenterDatabaseTest {
         assertEquals(late.getId().toString(), center.list(query(null, 20)).items().get(0).id());
         var page = center.list(query(null, 1));
         assertTrue(page.hasMore());
-        var second = center.list(new NotificationCenterBO.Query(page.nextCursor(), 1, null, null, null));
+        var second = center.list(new NotificationStream.Query(page.nextCursor(), 1, null, null, null));
         assertEquals(old.getId().toString(), second.items().get(0).id()); assertFalse(second.hasMore());
         assertThrows(ContractProblemException.class, () -> center.readThrough(page.nextCursor()));
     }
@@ -209,10 +216,10 @@ class NotificationCenterDatabaseTest {
     }
     @Test void historicalSnapshotIsReadableWithoutCurrentTargetAndNeverReconstructsBefore() throws Exception {
         Notification row = create(user, 13, true);
-        var snapshot = new NotificationCenterBO.Snapshot(new NotificationCenterBO.Presentation("时间改变", null, "创建时标题", null,
-                List.of(new NotificationCenterBO.Change("开始时间", "15:00", "17:00"))), null,
-                new NotificationCenterBO.Subject("ACTIVITY", "deleted-activity"),
-                new NotificationCenterBO.Target("ACTIVITY_DETAIL", null, null, "deleted-activity", null));
+        var snapshot = new NotificationContent.Snapshot(new NotificationContent.Presentation("时间改变", null, "创建时标题", null,
+                List.of(new NotificationContent.Change("开始时间", "15:00", "17:00"))), null,
+                new NotificationContent.Subject("ACTIVITY", "deleted-activity"),
+                new NotificationContent.Target("ACTIVITY_DETAIL", null, null, "deleted-activity", null));
         ObjectMapper json = context.getBean(ObjectMapper.class);
         jdbc.update("UPDATE notification SET content_payload=?,content_schema_version=1 WHERE id=?", json.writeValueAsString(snapshot), row.getId());
         var result = center.get(row.getId().toString());
@@ -269,12 +276,12 @@ class NotificationCenterDatabaseTest {
     }
 
     @Test void explicitPresentationAndActorPersistAndListRecoveryUseTheSameFrozenSnapshot() {
-        var snapshot = new NotificationCenterBO.Snapshot(
-                new NotificationCenterBO.Presentation("reply", "new reply", "original context", null, null, "old post title", "original comment"),
-                new NotificationCenterBO.Actor("7", "old actor", "https://example.com/a.png"),
-                new NotificationCenterBO.Subject("COMMENT", "18"), NotificationSnapshotProjection.post("42", "19"));
+        var snapshot = new NotificationContent.Snapshot(
+                new NotificationContent.Presentation("reply", "new reply", "original context", null, null, "old post title", "original comment"),
+                new NotificationContent.Actor("7", "old actor", "https://example.com/a.png"),
+                new NotificationContent.Subject("COMMENT", "18"), NotificationContent.post("42", "19"));
         context.getBean(NotifyService.class).processNotificationPayload(cn.jualn.miniapp.module.notify.payload.NotifyPayload.builder()
-                .receiverId(user).senderId(7L).type(cn.jualn.miniapp.module.notify.enums.NotifyType.COMMENT_REPLIED)
+                .receiverId(user).senderId(7L).type(cn.jualn.miniapp.module.notify.model.NotifyType.COMMENT_REPLIED)
                 .title("reply").content("new reply").sourceKey("synthetic:snapshot:user:" + user).snapshot(snapshot).build());
         var item = center.list(query(null, 20)).items().get(0);
         assertEquals(item, center.get(item.id()));
@@ -322,7 +329,7 @@ class NotificationCenterDatabaseTest {
         @Bean cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper plans() { return mock(cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper.class); }
         @Bean cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService enrollment() { return mock(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class); }
         @Bean LegacyNotificationInbox legacyInbox(NotificationMapper mapper, RedisService redis) {
-            return new LegacyNotificationInbox(mapper, redis, Mappers.getMapper(NotifyConverter.class));
+            return new LegacyNotificationInbox(mapper, redis, Mappers.getMapper(LegacyInboxMapping.class));
         }
 
         private List<NotificationSource> sources(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService enrollment) {
@@ -333,7 +340,7 @@ class NotificationCenterDatabaseTest {
                 cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService enrollment, ObjectMapper json) {
             var validator = mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class);
             org.mockito.Mockito.when(validator.exists(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyLong())).thenReturn(true);
-            return new cn.jualn.miniapp.module.notify.service.impl.NotificationCreationService(mapper,
+            return new cn.jualn.miniapp.module.notify.service.creation.NotificationCreationService(mapper,
                 new io.micrometer.core.instrument.simple.SimpleMeterRegistry(),
                 inbox,
                 mock(NotificationDeliveryService.class),
@@ -348,12 +355,12 @@ class NotificationCenterDatabaseTest {
         @Bean NotifyService notifications(cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper plans,
                 cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService enrollment,
                 NotificationAcceptance creation) {
-            return new cn.jualn.miniapp.module.notify.service.impl.NotifyServiceImpl(
+            return new cn.jualn.miniapp.module.notify.service.producer.NotificationProducer(
                 plans,
                 sources(enrollment),
                 mock(cn.jualn.miniapp.infrastructure.async.job.JobService.class),
                 creation,
-                mock(cn.jualn.miniapp.module.notify.reminder.ReminderReconcileService.class));
+                mock(cn.jualn.miniapp.module.notify.service.reminder.ReminderReconcileService.class));
         }
 
         @Bean NotificationFanOut fanOut(NotificationMapper mapper, TransactionTemplate tx,

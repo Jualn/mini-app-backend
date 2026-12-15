@@ -4,10 +4,10 @@ import cn.jualn.miniapp.config.TimeConfig;
 
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.activity.model.query.ActivitySearchBO;
-import cn.jualn.miniapp.module.post.bo.PostSearchBO;
-import cn.jualn.miniapp.module.post.enums.PostStatus;
+import cn.jualn.miniapp.module.post.api.PostSearchDocument;
+import cn.jualn.miniapp.module.post.model.PostStatus;
 import cn.jualn.miniapp.module.search.mapper.SearchDocMapper;
-import cn.jualn.miniapp.module.audit.enums.AuditStatus;
+import cn.jualn.miniapp.module.audit.model.AuditStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.util.StringUtils;
 
@@ -19,7 +19,7 @@ import java.util.Objects;
 class SearchIndex {
     private final SearchDocMapper searchDocMapper;
 
-    void syncPost(PostSearchBO post) {
+    void syncPost(PostSearchDocument post) {
         if (post == null || post.getId() == null) {
             return;
         }

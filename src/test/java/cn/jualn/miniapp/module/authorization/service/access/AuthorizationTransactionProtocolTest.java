@@ -1,18 +1,23 @@
 package cn.jualn.miniapp.module.authorization.service.access;
 
+import cn.jualn.miniapp.module.media.api.MediaAccess;
+import cn.jualn.miniapp.module.media.api.MediaQueries;
+import cn.jualn.miniapp.module.media.service.article.ArticleMediaService;
+import cn.jualn.miniapp.module.media.service.attachment.MediaAccessService;
+import cn.jualn.miniapp.module.media.service.upload.MediaUploadRecordService;
+
 import cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader;
 
 import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
 
 import cn.jualn.miniapp.module.article.mapper.ArticleMapper;
-import cn.jualn.miniapp.module.article.service.ArticleOrganizationPolicy;
+import cn.jualn.miniapp.module.article.service.access.ArticleOrganizationPolicy;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
-import cn.jualn.miniapp.module.media.controller.CanonicalAttachmentController;
-import cn.jualn.miniapp.module.media.converter.AttachmentConverter;
+import cn.jualn.miniapp.module.media.web.attachment.CanonicalAttachmentController;
+import cn.jualn.miniapp.module.media.api.attachment.AttachmentConverter;
 import cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper;
-import cn.jualn.miniapp.module.media.service.*;
-import cn.jualn.miniapp.module.media.service.impl.AttachmentReadServiceImpl;
+import cn.jualn.miniapp.module.media.service.attachment.AttachmentReads;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
@@ -120,7 +125,7 @@ class AuthorizationTransactionProtocolTest {
         var proxy=new ProxyFactory(access);
         proxy.addAdvice(new TransactionInterceptor(manager,new AnnotationTransactionAttributeSource()));
         var mediaAccess=(MediaAccess)proxy.getProxy();
-        var reads=new AttachmentReadServiceImpl(media,mediaAccess,null,null,null,null,null);
+        var reads=new AttachmentReads(media,mediaAccess,null,null,null,null,null);
         var controller=new CanonicalAttachmentController(reads,mediaAccess,null,new AttachmentConverter(),null);
         var mvc=MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new cn.jualn.miniapp.common.exception.GlobalExceptionHandler())

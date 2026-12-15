@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.activity.service.query.ActivityStagePolicy;
 import cn.jualn.miniapp.config.TimeConfig;
 
 import cn.jualn.miniapp.module.activity.entity.Activity;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.reminder.ReminderSpec;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import cn.jualn.miniapp.module.timeline.model.TimelineSemantic;

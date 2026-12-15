@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.person;
 
+import cn.jualn.miniapp.module.authorization.model.UnifiedModels.*;
+
 import cn.jualn.miniapp.module.activity.service.ActivityTestServices;
 import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
 import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionCondition;
@@ -12,7 +14,6 @@ import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistratio
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
-import cn.jualn.miniapp.module.authorization.model.UnifiedModels.*;
 import cn.jualn.miniapp.module.authorization.service.access.BusinessAuthorizationLease;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
@@ -175,7 +176,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         var factory=new MybatisSqlSessionFactoryBean();factory.setDataSource(context.getBean(javax.sql.DataSource.class));var config=new MybatisConfiguration();config.setMapUnderscoreToCamelCase(true);config.setCacheEnabled(false);config.addMapper(cn.jualn.miniapp.module.post.mapper.GrowthRecordMapper.class);factory.setConfiguration(config);
         factory.setMapperLocations(new ClassPathResource("mapper/GrowthContentMapper.xml"),new ClassPathResource("mapper/AdminContentMapper.xml"),new ClassPathResource("mapper/ContentAuditLogMapper.xml"));
         var session=new SqlSessionTemplate(factory.getObject());var links=session.getMapper(cn.jualn.miniapp.module.post.mapper.GrowthRecordMapper.class);
-        var access=new cn.jualn.miniapp.module.post.service.GrowthRecordAccess(links,mock(cn.jualn.miniapp.module.post.mapper.PostMapper.class),mock(cn.jualn.miniapp.module.post.service.GrowthQualification.class),new CurrentAuthorization(reader()),mock(cn.jualn.miniapp.module.user.service.UserAccountService.class));
+        var access=new cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess(links,mock(cn.jualn.miniapp.module.post.mapper.PostMapper.class),mock(cn.jualn.miniapp.module.post.api.GrowthQualification.class),new CurrentAuthorization(reader()),mock(cn.jualn.miniapp.module.user.service.UserAccountService.class));
         var resolver=new cn.jualn.miniapp.module.content.service.GrowthManagementTargets(session.getMapper(cn.jualn.miniapp.module.content.mapper.GrowthContentMapper.class),access);
         db.update("INSERT INTO post(user_id,title,content,status,post_type) VALUES(1,'growth','test',2,'NORMAL')");long post=db.queryForObject("SELECT MAX(id) FROM post",Long.class);
         db.update("INSERT INTO post_growth_record(post_id,person_id,organization_id,record_type) VALUES(?,'retained-person',?,'GROWTH')",post,organization);

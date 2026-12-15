@@ -1,18 +1,18 @@
 package cn.jualn.miniapp.module.post;
 
-import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
-import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
+import cn.jualn.miniapp.module.authorization.model.RbacModels.*;
 
 import cn.dev33.satoken.context.mock.SaTokenContextMockUtil;
 import cn.dev33.satoken.exception.NotLoginException;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
-import cn.jualn.miniapp.module.authorization.model.RbacModels.*;
-import cn.jualn.miniapp.module.post.service.PostDictionaryAuthorization;
-import org.junit.jupiter.api.Test;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
+import cn.jualn.miniapp.module.post.service.dictionary.PostDictionaryAuthorization;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 

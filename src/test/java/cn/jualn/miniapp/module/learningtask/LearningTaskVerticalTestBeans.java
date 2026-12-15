@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.learningtask;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.article.mapper.ArticleCategoryMapper;
 import cn.jualn.miniapp.module.article.mapper.ArticlePublisherMapper;
-import cn.jualn.miniapp.module.audit.service.LearningTaskTextSafetyCheckService;
+import cn.jualn.miniapp.module.audit.service.candidate.LearningTaskTextSafetyCheckService;
 import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
@@ -24,18 +24,18 @@ import cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskRem
 import cn.jualn.miniapp.module.learningtask.service.submission.LearningTaskFiles;
 import cn.jualn.miniapp.module.learningtask.service.submission.PrivateTaskMaterials;
 import cn.jualn.miniapp.module.learningtask.service.submission.TrustedTaskTextScreening;
-import cn.jualn.miniapp.module.media.service.LearningMaterialService;
+import cn.jualn.miniapp.module.media.service.learning.LearningMaterialService;
 import cn.jualn.miniapp.module.notify.channel.NotificationChannels;
-import cn.jualn.miniapp.module.notify.converter.NotificationCatalogConverter;
+import cn.jualn.miniapp.module.notify.web.catalog.NotificationCatalogConverter;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.notify.service.capability.NotificationCatalogQueries;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationInboxService;
 import cn.jualn.miniapp.module.person.mapper.LearningRecipientMapper;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.service.access.LearningRecipientReader;
 import cn.jualn.miniapp.module.points.api.LearningCreditAccounting;
-import cn.jualn.miniapp.module.post.service.GrowthRecordAccess;
+import cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
 import cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
@@ -69,16 +69,16 @@ import static org.mockito.Mockito.mock;
         cn.jualn.miniapp.module.notify.service.inbox.NotificationCenterServiceImpl.class,
         cn.jualn.miniapp.module.notify.service.inbox.NotificationSnapshotProjection.class,
         cn.jualn.miniapp.module.notify.service.inbox.NotificationStreamCursorCodec.class,
-        cn.jualn.miniapp.module.notify.controller.CanonicalNotificationController.class})
+        cn.jualn.miniapp.module.notify.web.inbox.CanonicalNotificationController.class})
 class LearningTaskVerticalTestBeans {
     @Bean io.micrometer.core.instrument.MeterRegistry meters() { return new io.micrometer.core.instrument.simple.SimpleMeterRegistry(); }
     @Bean cn.jualn.miniapp.infrastructure.cache.RedisService redisProjection() { return mock(cn.jualn.miniapp.infrastructure.cache.RedisService.class); }
     @Bean cn.jualn.miniapp.module.notify.service.inbox.PersonalNotificationInbox notificationCompatibility() { return mock(cn.jualn.miniapp.module.notify.service.inbox.PersonalNotificationInbox.class); }
     @Bean cn.jualn.miniapp.module.notify.service.preference.NotificationPreferences notificationPreferences() { return mock(cn.jualn.miniapp.module.notify.service.preference.NotificationPreferences.class); }
     @Bean cn.jualn.miniapp.module.notify.service.capability.NotificationCapabilityQueries notificationCapabilities() { return mock(cn.jualn.miniapp.module.notify.service.capability.NotificationCapabilityQueries.class); }
-    @Bean cn.jualn.miniapp.module.notify.converter.NotificationPersonalConverter personalConverter() { return new cn.jualn.miniapp.module.notify.converter.NotificationPersonalConverter(); }
+    @Bean cn.jualn.miniapp.module.notify.web.personal.NotificationPersonalConverter personalConverter() { return new cn.jualn.miniapp.module.notify.web.personal.NotificationPersonalConverter(); }
 
-    @Bean cn.jualn.miniapp.module.notify.converter.NotificationCenterConverter centerConverter() { return org.mapstruct.factory.Mappers.getMapper(cn.jualn.miniapp.module.notify.converter.NotificationCenterConverter.class); }
+    @Bean cn.jualn.miniapp.module.notify.web.inbox.NotificationCenterConverter centerConverter() { return org.mapstruct.factory.Mappers.getMapper(cn.jualn.miniapp.module.notify.web.inbox.NotificationCenterConverter.class); }
     // A LearningTask notice must never need post/comment ownership resolution.
     @Bean GrowthNotificationAccess notificationContentAccess() {
         return new GrowthNotificationAccess(mock(GrowthManagementTargets.class, call -> {
@@ -147,20 +147,20 @@ class LearningTaskVerticalTestBeans {
     @Bean TransactionTemplate transactionTemplate(PlatformTransactionManager manager) { return new TransactionTemplate(manager); }
     @Bean NotifyService notifications(NotificationMapper mapper,NotificationInboxService inbox,
             cn.jualn.miniapp.infrastructure.async.job.JobService jobs,ObjectMapper json,UserProfileMapper profiles) {
-        return new cn.jualn.miniapp.module.notify.service.impl.NotifyServiceImpl(
+        return new cn.jualn.miniapp.module.notify.service.producer.NotificationProducer(
                     mock(cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper.class),
                     java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class))),
                     jobs,
-                    new cn.jualn.miniapp.module.notify.service.impl.NotificationCreationService(mapper,
+                    new cn.jualn.miniapp.module.notify.service.creation.NotificationCreationService(mapper,
                 new io.micrometer.core.instrument.simple.SimpleMeterRegistry(),
                 inbox,
-                mock(cn.jualn.miniapp.module.notify.service.NotificationDeliveryService.class),
+                mock(cn.jualn.miniapp.module.notify.service.delivery.NotificationDeliveryService.class),
                 mock(cn.jualn.miniapp.infrastructure.cache.RedisService.class),
                 mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class),
                 json,
                 mock(cn.jualn.miniapp.module.notify.mapper.NotificationPreferenceMapper.class),
                 new cn.jualn.miniapp.module.user.service.UserNotificationIdentityService(profiles),
                 java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class)))),
-                    mock(cn.jualn.miniapp.module.notify.reminder.ReminderReconcileService.class));
+                    mock(cn.jualn.miniapp.module.notify.service.reminder.ReminderReconcileService.class));
     }
 }

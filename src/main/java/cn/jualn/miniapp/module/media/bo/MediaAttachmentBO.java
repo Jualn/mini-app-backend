@@ -7,7 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * 附件信息 BO（服务层/跨服务传输）。
+ * 附件元数据。活动详情 Redis 值仍使用此类的历史全限定名，避免滚动发布时缓存不兼容。
  */
 @Data
 @Builder

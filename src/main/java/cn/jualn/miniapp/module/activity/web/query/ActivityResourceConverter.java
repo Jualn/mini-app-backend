@@ -185,7 +185,7 @@ public class ActivityResourceConverter {
     }
 
     private ActivitySummaryVO.Attachment attachment(MediaAttachmentBO value) {
-        var resource=new cn.jualn.miniapp.module.media.converter.AttachmentConverter().toVO(value);
+        var resource=new cn.jualn.miniapp.module.media.api.attachment.AttachmentConverter().toVO(value);
         return new ActivitySummaryVO.Attachment(resource.attachmentId(),resource.kind(),resource.name(),resource.url(),
                 resource.retention(),resource.expiresAt());
     }

@@ -11,7 +11,7 @@ import java.util.List;
 public class ReportCaseDetailResponse extends ReportCaseItemResponse {
     private java.util.List<cn.jualn.miniapp.module.report.service.casework.ResolutionHistoryEntry> resolutions;
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-    private java.util.List<cn.jualn.miniapp.module.media.bo.GrowthMediaBO.File> growthMedia;
+    private java.util.List<cn.jualn.miniapp.module.media.api.growth.GrowthMedia.File> growthMedia;
     private String content;
     private Author author;
     private List<Evidence> evidence;

@@ -1,5 +1,8 @@
 package cn.jualn.miniapp.module.officialcontent.service;
 
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentLink;
+import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+
 import cn.jualn.miniapp.config.TimeConfig;
 
 import cn.jualn.miniapp.common.enums.TargetType;
@@ -8,8 +11,7 @@ import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
-import cn.jualn.miniapp.module.media.bo.*;
-import cn.jualn.miniapp.module.media.service.MediaService;
+import cn.jualn.miniapp.module.media.api.MediaService;
 import cn.jualn.miniapp.module.officialcontent.bo.*;
 import cn.jualn.miniapp.module.officialcontent.entity.OfficialContent;
 import cn.jualn.miniapp.module.officialcontent.enums.*;
@@ -33,7 +35,7 @@ public class OfficialContentManagement {
     private final CurrentAuthorization authorization;
     private final OfficialContentMapper mapper;
     private final MediaService mediaService;
-    private final cn.jualn.miniapp.module.media.service.MediaQueries mediaQueries;
+    private final cn.jualn.miniapp.module.media.api.MediaQueries mediaQueries;
     private final OfficialPublicationWriter publicationWriter;
     private final OfficialContentSafetyChecks safety;
 
@@ -42,7 +44,7 @@ public class OfficialContentManagement {
         long operator = requireEditor();
         if (command.publishStatus() != OfficialContentStatus.DRAFT)
             invalid("#/publishStatus", "INVALID_VALUE", "Create as DRAFT first");
-        List<AttachmentLinkBO> links = validate(command);
+        List<AttachmentLink> links = validate(command);
         OfficialContent entity = new OfficialContent();
         apply(entity, command, operator);
         entity.setCreatedBy(operator);
@@ -67,7 +69,7 @@ public class OfficialContentManagement {
             authorization.require(operator, "OFFICIAL_CONTENT", "official-content:unpublish");
         if (entity.getPublishedAt() != null && command.publishStatus() == OfficialContentStatus.DRAFT)
             throw ContractProblemException.conflict("official-content-state-conflict", "Published content cannot return to DRAFT");
-        List<AttachmentLinkBO> links = validate(command);
+        List<AttachmentLink> links = validate(command);
         apply(entity, command, operator);
         entity.setRevision(entity.getRevision() + 1);
         if (mapper.replace(entity) != 1) throw new IllegalStateException("Official content update failed");
@@ -100,7 +102,7 @@ public class OfficialContentManagement {
         return result(committed, attachments);
     }
 
-    private void replaceLinks(long id, List<AttachmentLinkBO> links) {
+    private void replaceLinks(long id, List<AttachmentLink> links) {
         try {
             mediaService.replaceAttachmentLinks(TargetType.OFFICIAL_CONTENT, id, links);
         } catch (ContractProblemException ex) {
@@ -113,7 +115,7 @@ public class OfficialContentManagement {
         return AdminStpUtil.STP_LOGIC.getLoginIdAsLong();
     }
 
-    private List<AttachmentLinkBO> validate(OfficialContentSaveBO command) {
+    private List<AttachmentLink> validate(OfficialContentSaveBO command) {
         if (command.title() == null || command.title().isBlank() || command.title().length() > 120
                 || command.body() == null || command.body().isBlank() || command.body().length() > 50000
                 || command.summary() == null || command.summary().length() > 500
@@ -123,21 +125,21 @@ public class OfficialContentManagement {
         List<Long> ids = command.imageAttachmentIds();
         if (ids.size() > 20 || new HashSet<>(ids).size() != ids.size())
             invalid("#/imageAttachmentIds", "DUPLICATE_KEY", "Invalid image references");
-        List<AttachmentLinkBO> links = new ArrayList<>();
+        List<AttachmentLink> links = new ArrayList<>();
         Map<Long, MediaAttachmentBO> images = mediaQueries.batchGetAttachments(ids);
         for (int i = 0; i < ids.size(); i++) {
             var image = images.get(ids.get(i));
             requireReady(image);
             if (image == null || !"IMAGE".equals(image.getKind()))
                 invalid("#/imageAttachmentIds/" + i, "INVALID_REFERENCE", "Use a registered IMAGE attachment");
-            links.add(new AttachmentLinkBO(ids.get(i), i));
+            links.add(new AttachmentLink(ids.get(i), i));
         }
         if (command.videoAttachmentId() != null) {
             var video = mediaQueries.batchGetAttachments(List.of(command.videoAttachmentId())).get(command.videoAttachmentId());
             requireReady(video);
             if (video == null || !"LINK".equals(video.getKind()) || ids.contains(command.videoAttachmentId()))
                 invalid("#/videoAttachmentId", "INVALID_REFERENCE", "Use a registered LINK attachment for the video");
-            links.add(new AttachmentLinkBO(command.videoAttachmentId(), ids.size()));
+            links.add(new AttachmentLink(command.videoAttachmentId(), ids.size()));
         }
         return links;
     }

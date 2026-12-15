@@ -1,10 +1,10 @@
 package cn.jualn.miniapp.config;
 
-import cn.jualn.miniapp.module.media.service.ManagedAttachmentInspector;
+import cn.jualn.miniapp.module.media.service.inspection.ManagedAttachmentInspector;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper;
-import cn.jualn.miniapp.module.media.service.MediaUploadRecordService;
+import cn.jualn.miniapp.module.media.service.upload.MediaUploadRecordService;
 import cn.jualn.miniapp.module.user.mapper.UserAuthRow;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
 import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;

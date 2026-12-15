@@ -1,73 +1,58 @@
 package cn.jualn.miniapp.module.post;
 
-import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.constant.UserContext;
-import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
-import cn.jualn.miniapp.module.post.bo.PostCreateBO;
-import cn.jualn.miniapp.module.post.bo.PostDictionarySaveBO;
-import cn.jualn.miniapp.module.post.bo.PostEditBO;
-import cn.jualn.miniapp.module.post.bo.PostFeedPageBO;
-import cn.jualn.miniapp.module.post.bo.PostTopicBO;
-import cn.jualn.miniapp.module.post.bo.PostFeedQueryBO;
-import cn.jualn.miniapp.module.post.service.MentorQualification;
-import cn.jualn.miniapp.module.post.service.PostCommentPermissions;
-import cn.jualn.miniapp.module.post.service.PostCursorCodec;
-import cn.jualn.miniapp.module.post.service.PostDictionaryAuthorization;
-import cn.jualn.miniapp.module.post.service.PostEditingService;
-import cn.jualn.miniapp.module.post.service.PostOrganizationService;
-import cn.jualn.miniapp.module.post.service.PostRepresentationTags;
-import cn.jualn.miniapp.module.post.service.PostSafetyChecks;
-import cn.jualn.miniapp.module.post.service.PostService;
-import cn.jualn.miniapp.module.post.service.impl.PostAuditCallback;
-import cn.jualn.miniapp.module.post.service.impl.PostServiceImpl;
+import cn.jualn.miniapp.infrastructure.cache.RedisService;
+import cn.jualn.miniapp.module.audit.api.AuditReservationResult;
+import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
+import cn.jualn.miniapp.module.audit.api.AuditReservationService;
+import cn.jualn.miniapp.module.comment.service.author.CreateCommentCommand;
+import cn.jualn.miniapp.module.comment.service.query.CommentListQuery;
+import cn.jualn.miniapp.module.comment.web.CommentController;
+import cn.jualn.miniapp.module.comment.web.CommentConverter;
+import cn.jualn.miniapp.module.comment.mapper.CommentMapper;
+import cn.jualn.miniapp.module.comment.service.article.ArticleComments;
+import cn.jualn.miniapp.module.comment.service.author.CommentService;
+import cn.jualn.miniapp.module.comment.service.mentor.PostQaCommentPolicy;
+import cn.jualn.miniapp.module.comment.service.author.CommentServiceImpl;
+import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
+import cn.jualn.miniapp.module.media.TestMediaService;
+import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.post.api.MentorQualification;
+import cn.jualn.miniapp.module.post.api.PostSafetyChecks;
 import cn.jualn.miniapp.module.post.mapper.PostMapper;
 import cn.jualn.miniapp.module.post.mapper.PostOrganizationMapper;
-import cn.jualn.miniapp.module.post.converter.PostConverter;
-import cn.jualn.miniapp.module.post.controller.PostController;
-import cn.jualn.miniapp.module.post.controller.PostDictionaryController;
-import cn.jualn.miniapp.module.post.controller.PostNoStoreFilter;
-import cn.jualn.miniapp.module.comment.bo.CommentCreateBO;
-import cn.jualn.miniapp.module.comment.bo.CommentPageBO;
-import cn.jualn.miniapp.module.comment.service.CanonicalCommentService;
-import cn.jualn.miniapp.module.comment.service.CommentService;
-import cn.jualn.miniapp.module.comment.service.PostQaCommentPolicy;
-import cn.jualn.miniapp.module.comment.service.impl.CommentServiceImpl;
-import cn.jualn.miniapp.module.comment.converter.CommentConverter;
-import cn.jualn.miniapp.module.comment.mapper.CommentMapper;
-import cn.jualn.miniapp.module.comment.controller.CommentController;
-import cn.jualn.miniapp.module.media.TestMediaService;
-import cn.jualn.miniapp.module.user.service.UserService;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
-import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
-import cn.jualn.miniapp.module.audit.bo.AuditReserveResultBO;
-import cn.jualn.miniapp.module.audit.service.AuditReservationService;
-import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
-import cn.jualn.miniapp.module.admin.operation.service.AdminOperationLogService;
-import cn.jualn.miniapp.infrastructure.cache.RedisService;
+import cn.jualn.miniapp.module.post.model.PostTopic;
+import cn.jualn.miniapp.module.post.model.PostType;
+import cn.jualn.miniapp.module.post.service.PostCursorCodec;
+import cn.jualn.miniapp.module.post.service.PostRepresentationTags;
+import cn.jualn.miniapp.module.post.service.author.CreatePostCommand;
+import cn.jualn.miniapp.module.post.service.author.EditPostCommand;
+import cn.jualn.miniapp.module.post.service.author.PostEditingService;
+import cn.jualn.miniapp.module.post.service.author.PostService;
+import cn.jualn.miniapp.module.post.service.author.PostServiceImpl;
+import cn.jualn.miniapp.module.post.service.community.CommunitySubmissions;
+import cn.jualn.miniapp.module.post.service.dictionary.PostDictionaryAuthorization;
+import cn.jualn.miniapp.module.post.service.dictionary.PostOrganizationService;
+import cn.jualn.miniapp.module.post.service.dictionary.SavePostDictionaryCommand;
+import cn.jualn.miniapp.module.post.service.governance.PostAuditCallback;
+import cn.jualn.miniapp.module.post.service.mentor.PostCommentPermissions;
+import cn.jualn.miniapp.module.post.service.personal.SavedPosts;
+import cn.jualn.miniapp.module.post.service.query.PostFeedPage;
+import cn.jualn.miniapp.module.post.service.query.PostFeedQuery;
+import cn.jualn.miniapp.module.post.service.query.PostProjectionMapper;
+import cn.jualn.miniapp.module.post.web.PostController;
+import cn.jualn.miniapp.module.post.web.PostConverter;
+import cn.jualn.miniapp.module.post.web.PostNoStoreFilter;
+import cn.jualn.miniapp.module.post.web.dictionary.PostDictionaryController;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
-import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
+import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.service.UserService;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.transaction.annotation.EnableTransactionManagement;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
-import org.mybatis.spring.mapper.MapperFactoryBean;
-import org.apache.ibatis.session.SqlSessionFactory;
-import org.mapstruct.factory.Mappers;
-import org.flywaydb.core.Flyway;
-import javax.sql.DataSource;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -77,12 +62,29 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import javax.sql.DataSource;
+import org.apache.ibatis.session.SqlSessionFactory;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.mapstruct.factory.Mappers;
+import org.mybatis.spring.mapper.MapperFactoryBean;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -111,7 +113,7 @@ class PostOrganizationDatabaseTest {
     static String url;
     static final List<Map<String,Object>> responses=new ArrayList<>();
     AnnotationConfigApplicationContext context;
-    JdbcTemplate jdbc; cn.jualn.miniapp.module.post.service.PostQueries postQueries; cn.jualn.miniapp.module.comment.service.CommentQueries commentQueries; PostService posts; PostEditingService edits; PostOrganizationService dictionaries;
+    JdbcTemplate jdbc; cn.jualn.miniapp.module.post.service.query.PostQueries postQueries; cn.jualn.miniapp.module.comment.service.query.CommentQueries commentQueries; PostService posts; PostEditingService edits; PostOrganizationService dictionaries;
     CommentService comments; MentorQualification qualification; PostSafetyChecks safety; MockMvc mvc;
 
     @BeforeAll static void migrateUpgradeAndReplay() {
@@ -136,13 +138,13 @@ class PostOrganizationDatabaseTest {
     }
     @BeforeEach void setup() {
         context=new AnnotationConfigApplicationContext(Config.class);
-        jdbc=new JdbcTemplate(context.getBean(DataSource.class)); posts=context.getBean(PostService.class);postQueries=context.getBean(cn.jualn.miniapp.module.post.service.PostQueries.class);commentQueries=context.getBean(cn.jualn.miniapp.module.comment.service.CommentQueries.class); edits=context.getBean(PostEditingService.class);
+        jdbc=new JdbcTemplate(context.getBean(DataSource.class)); posts=context.getBean(PostService.class);postQueries=context.getBean(cn.jualn.miniapp.module.post.service.query.PostQueries.class);commentQueries=context.getBean(cn.jualn.miniapp.module.comment.service.query.CommentQueries.class); edits=context.getBean(PostEditingService.class);
         dictionaries=context.getBean(PostOrganizationService.class);comments=context.getBean(CommentService.class);
         qualification=context.getBean(MentorQualification.class);safety=context.getBean(PostSafetyChecks.class);
         when(qualification.evaluate(anyLong())).thenReturn(new MentorQualification.Decision(MentorQualification.State.UNAVAILABLE,null));
         when(qualification.forWrite(anyLong())).thenAnswer(i->qualification.evaluate(i.getArgument(0)));
         UserContext.setUserId(42L);
-        mvc=MockMvcBuilders.standaloneSetup(new PostController(posts, context.getBean(cn.jualn.miniapp.module.post.service.PostCommunityService.class), postQueries, context.getBean(cn.jualn.miniapp.module.media.TestMediaService.class), context.getBean(PostConverter.class), edits,org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.GrowthRecordAccess.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.GrowthRecordService.class)),new PostDictionaryController(dictionaries),new cn.jualn.miniapp.module.post.controller.AdminPostDictionaryController(dictionaries,context.getBean(PostDictionaryAuthorization.class)),new CommentController(comments, context.getBean(cn.jualn.miniapp.module.comment.service.CommunityCommentService.class), context.getBean(cn.jualn.miniapp.module.post.service.PostPublicAccess.class), commentQueries, context.getBean(cn.jualn.miniapp.module.media.TestMediaService.class), context.getBean(CommentConverter.class)))
+        mvc=MockMvcBuilders.standaloneSetup(new PostController(posts, context.getBean(cn.jualn.miniapp.module.post.service.community.PostCommunityService.class), postQueries, context.getBean(cn.jualn.miniapp.module.media.TestMediaService.class), context.getBean(PostConverter.class), edits,org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.growth.GrowthRecordService.class)),new PostDictionaryController(dictionaries),new cn.jualn.miniapp.module.post.web.dictionary.AdminPostDictionaryController(dictionaries,context.getBean(PostDictionaryAuthorization.class)),new CommentController(context.getBean(cn.jualn.miniapp.module.comment.service.community.CommentThreads.class), comments, context.getBean(cn.jualn.miniapp.module.comment.service.community.CommunityCommentService.class), context.getBean(cn.jualn.miniapp.module.post.service.access.PostPublicAccess.class), commentQueries, context.getBean(cn.jualn.miniapp.module.media.TestMediaService.class), context.getBean(CommentConverter.class)))
                 .setControllerAdvice(new GlobalExceptionHandler()).addFilters(new PostNoStoreFilter())
                 .setMessageConverters(new MappingJackson2HttpMessageConverter(context.getBean(ObjectMapper.class))).build();
     }
@@ -154,14 +156,14 @@ class PostOrganizationDatabaseTest {
         responses.add(Map.of("schema",schema,"status",result.getResponse().getStatus(),"body",context.getBean(ObjectMapper.class).readTree(result.getResponse().getContentAsString())));
     }
     long category() {return jdbc.queryForObject("SELECT id FROM post_category WHERE code='ACADEMIC'",Long.class);}
-    long topic(String code) {return ((PostTopicBO)dictionaries.create(false,new PostDictionarySaveBO(code,code,null,null,null,Set.of("code","name")),9).value()).id();}
+    long topic(String code) {return ((PostTopic)dictionaries.create(false,new SavePostDictionaryCommand(code,code,null,null,null,Set.of("code","name")),9).value()).id();}
     long post(boolean qa,List<Long> topics) {
-        var value=posts.createPost(PostCreateBO.builder().content("test body").postType(qa?PostType.MENTOR_QA:PostType.NORMAL).categoryId(qa?category():null).topicIds(topics).build());
+        var value=posts.createPost(CreatePostCommand.builder().content("test body").postType(qa?PostType.MENTOR_QA:PostType.NORMAL).categoryId(qa?category():null).topicIds(topics).build());
         jdbc.update("UPDATE post SET audit_status=1 WHERE id=?",value.getId());return value.getId();
     }
-    PostEditBO change(String text) {return new PostEditBO(null,text,null,null,null,Set.of("content"));}
-    CommentCreateBO comment(long post,Long root,Long reply) {
-        var c=new CommentCreateBO();c.setTargetType(TargetType.POST);c.setTargetId(post);c.setParentId(root);c.setReplyToCommentId(reply);c.setContent("answer");return c;
+    EditPostCommand change(String text) {return new EditPostCommand(null,text,null,null,null,Set.of("content"));}
+    CreateCommentCommand comment(long post,Long root,Long reply) {
+        var c=new CreateCommentCommand();c.setTargetType(TargetType.POST);c.setTargetId(post);c.setParentId(root);c.setReplyToCommentId(reply);c.setContent("answer");return c;
     }
     long visibleAnswer(long post) {
         jdbc.update("INSERT INTO comment(target_type,target_id,user_id,content,status,audit_status,mentor_evidence) VALUES(1,?,77,'mentor answer',1,1,'trusted:test:77')",post);
@@ -169,8 +171,8 @@ class PostOrganizationDatabaseTest {
     }
     @Test void defaultNormalAndExplicitAllHaveStableDeduplicatedPagination() {
         long t1=topic("FEED_A"),t2=topic("FEED_B");long normal=post(false,List.of(t1,t2));long qa=post(true,List.of(t1,t2));
-        var query=new PostFeedQueryBO();query.setTopicId(t1);query.setPageSize(1);
-        var first=(PostFeedPageBO)postQueries.pagePost(query);assertEquals(normal,first.getList().get(0).getId());assertNotNull(first.getCursor());
+        var query=new PostFeedQuery();query.setTopicId(t1);query.setPageSize(1);
+        var first=(PostFeedPage)postQueries.pagePost(query);assertEquals(normal,first.getList().get(0).getId());assertNotNull(first.getCursor());
         query.setCursor(first.getCursor());var next=postQueries.pagePost(query);assertTrue(next.getList().stream().noneMatch(p->p.getId()==normal));
         query.setPostType("ALL");assertEquals(400,assertThrows(ContractProblemException.class,()->postQueries.pagePost(query)).getStatus().value());
         query.setCursor(null);assertEquals(qa,postQueries.pagePost(query).getList().get(0).getId());
@@ -178,8 +180,8 @@ class PostOrganizationDatabaseTest {
     }
     @Test void invalidCategoryAndTopicsLeaveNoPartialPost() {
         int before=jdbc.queryForObject("SELECT COUNT(*) FROM post",Integer.class);
-        assertThrows(ContractProblemException.class,()->posts.createPost(PostCreateBO.builder().content("qa").postType(PostType.MENTOR_QA).build()));
-        assertThrows(ContractProblemException.class,()->posts.createPost(PostCreateBO.builder().content("qa").postType(PostType.MENTOR_QA).categoryId(999999L).build()));
+        assertThrows(ContractProblemException.class,()->posts.createPost(CreatePostCommand.builder().content("qa").postType(PostType.MENTOR_QA).build()));
+        assertThrows(ContractProblemException.class,()->posts.createPost(CreatePostCommand.builder().content("qa").postType(PostType.MENTOR_QA).categoryId(999999L).build()));
         long topic=topic("LIMIT_A");
         assertThrows(ContractProblemException.class,()->post(false,List.of(topic,topic)));
         assertThrows(ContractProblemException.class,()->post(false,List.of(topic,topic+1,topic+2,topic+3)));
@@ -187,12 +189,12 @@ class PostOrganizationDatabaseTest {
     }
     @Test void disabledHistoryRemainsReadableButExplicitResubmissionFails() {
         long t=topic("HISTORY_A"),id=post(true,List.of(t));
-        var old=dictionaries.get(false,t);dictionaries.edit(false,t,new PostDictionarySaveBO(null,null,"INACTIVE",null,null,Set.of("status")),old.etag(),9);
+        var old=dictionaries.get(false,t);dictionaries.edit(false,t,new SavePostDictionaryCommand(null,null,"INACTIVE",null,null,Set.of("status")),old.etag(),9);
         assertEquals("INACTIVE",postQueries.getPostDetail(id).getTopics().get(0).status());
         var before=edits.get(id);var changed=edits.edit(id,change("new text"),before.etag());assertEquals(List.of(t),changed.value().topicIds());
-        assertThrows(ContractProblemException.class,()->edits.edit(id,new PostEditBO(null,null,null,List.of(t),null,Set.of("topicIds")),changed.etag()));
+        assertThrows(ContractProblemException.class,()->edits.edit(id,new EditPostCommand(null,null,null,List.of(t),null,Set.of("topicIds")),changed.etag()));
         var cat=dictionaries.get(true,category());
-        assertThrows(ContractProblemException.class,()->dictionaries.edit(true,category(),new PostDictionarySaveBO(null,null,null,null,List.of("NORMAL"),Set.of("postTypes")),cat.etag(),9));
+        assertThrows(ContractProblemException.class,()->dictionaries.edit(true,category(),new SavePostDictionaryCommand(null,null,null,null,List.of("NORMAL"),Set.of("postTypes")),cat.etag(),9));
     }
     @Test void safetyRejectionUnavailableAndConcurrentChangePreserveEffectiveContent() {
         long id=post(false,List.of());var before=edits.get(id);
@@ -249,7 +251,7 @@ class PostOrganizationDatabaseTest {
         long reply=comments.createComment(c);assertEquals(93L,jdbc.queryForObject("SELECT reply_to_uid FROM comment WHERE id=?",Long.class,reply));
         jdbc.update("UPDATE post SET audit_status=2 WHERE id=?",id);
         assertThrows(ContractProblemException.class,()->comments.createComment(comment(id,null,null)));
-        var query=new CommentPageBO();query.setTargetType(TargetType.POST);query.setTargetId(id);assertThrows(ContractProblemException.class,()->commentQueries.pageComment(query));
+        var query=new CommentListQuery();query.setTargetType(TargetType.POST);query.setTargetId(id);assertThrows(ContractProblemException.class,()->commentQueries.pageComment(query));
     }
     @Test void staleCreationAuditCallbackCannotOverwriteCheckedEdit() {
         long id=post(false,List.of());edits.edit(id,change("checked new text"),edits.get(id).etag());
@@ -269,7 +271,7 @@ class PostOrganizationDatabaseTest {
     @Test void failedMediaBindingRollsBackPostAndAllTopicLinks() {
         long t=topic("ROLLBACK_A");int before=jdbc.queryForObject("SELECT COUNT(*) FROM post",Integer.class);
         doThrow(new IllegalStateException("synthetic binding failure")).when(context.getBean(TestMediaService.class)).replaceAttachments(any());
-        var c=PostCreateBO.builder().content("transaction").topicIds(List.of(t)).attachmentItems(List.of(cn.jualn.miniapp.module.media.bo.AttachmentItemBO.builder().type(MediaType.IMAGE).url("https://cdn.example/img").objectKey("post/upload/42/img").build())).build();
+        var c=CreatePostCommand.builder().content("transaction").topicIds(List.of(t)).attachmentItems(List.of(cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration.builder().type(MediaType.IMAGE).url("https://cdn.example/img").objectKey("post/upload/42/img").build())).build();
         assertThrows(IllegalStateException.class,()->posts.createPost(c));
         assertEquals(before,jdbc.queryForObject("SELECT COUNT(*) FROM post",Integer.class));assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM post_topic WHERE topic_id=?",Integer.class,t));
     }
@@ -289,7 +291,7 @@ class PostOrganizationDatabaseTest {
     }
     @Test void dictionaryTagsConflictsAuditAndQueryBindingAreEnforced() {
         long t=topic("DICTIONARY_A");var before=dictionaries.get(false,t);
-        var rename=new PostDictionarySaveBO(null,"renamed",null,null,null,Set.of("name"));
+        var rename=new SavePostDictionaryCommand(null,"renamed",null,null,null,Set.of("name"));
         assertEquals(428,assertThrows(ContractProblemException.class,()->dictionaries.edit(false,t,rename,null,9)).getStatus().value());
         var after=dictionaries.edit(false,t,rename,before.etag(),9);assertNotEquals(before.etag(),after.etag());
         assertEquals(412,assertThrows(ContractProblemException.class,()->dictionaries.edit(false,t,rename,before.etag(),9)).getStatus().value());
@@ -300,7 +302,7 @@ class PostOrganizationDatabaseTest {
         assertEquals(1,dictionaries.categories("ACTIVE","MENTOR_QA",page.nextCursor(),1).items().size());
     }
     @Test void notificationUsesTrustedConcreteReplyRecipientAfterAuditOnly() {
-        long id=post(true,List.of());var notifier=context.getBean(cn.jualn.miniapp.module.notify.service.NotifyService.class);var callback=context.getBean(cn.jualn.miniapp.module.comment.service.impl.CommentAuditCallback.class);
+        long id=post(true,List.of());var notifier=context.getBean(cn.jualn.miniapp.module.notify.api.NotifyService.class);var callback=context.getBean(cn.jualn.miniapp.module.comment.service.publication.CommentAuditCallback.class);
         UserContext.setUserId(77L);when(qualification.evaluate(77L)).thenReturn(new MentorQualification.Decision(MentorQualification.State.VALID,"trusted:test:77"));
         long root=comments.createComment(comment(id,null,null));verifyNoInteractions(notifier);
         callback.activateCommentAfterAuditPass(root);callback.activateCommentAfterAuditPass(root);
@@ -360,18 +362,18 @@ class PostOrganizationDatabaseTest {
             capture("PostCategoryPage",mvc.perform(get("/v1/admin/post-categories")).andExpect(status().isOk()).andReturn());
             var categoryCreated=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v1/admin/post-categories").contentType("application/json").content("{\"code\":\"HTTP_CATEGORY_A\",\"name\":\"qa category\",\"postTypes\":[\"MENTOR_QA\"]}")).andExpect(status().isCreated()).andReturn();capture("PostCategory",categoryCreated);
             var categoryJson=context.getBean(ObjectMapper.class).readTree(categoryCreated.getResponse().getContentAsString());long categoryId=categoryJson.get("id").asLong();
-            long qa=posts.createPost(PostCreateBO.builder().content("question").postType(PostType.MENTOR_QA).categoryId(categoryId).build()).getId();jdbc.update("UPDATE post SET audit_status=1 WHERE id=?",qa);
+            long qa=posts.createPost(CreatePostCommand.builder().content("question").postType(PostType.MENTOR_QA).categoryId(categoryId).build()).getId();jdbc.update("UPDATE post SET audit_status=1 WHERE id=?",qa);
             var categoryDisabled=mvc.perform(patch(categoryCreated.getResponse().getHeader("Location")).header("If-Match",categoryCreated.getResponse().getHeader("ETag")).contentType("application/json").content("{\"status\":\"INACTIVE\"}")).andExpect(status().isOk()).andReturn();capture("PostCategory",categoryDisabled);
             assertEquals("INACTIVE",postQueries.getPostDetail(qa).getCategory().status());var edited=edits.edit(qa,change("question edited"),edits.get(qa).etag());
             assertEquals(categoryId,edited.value().categoryId());
-            assertEquals("/problems/post-category-invalid",assertThrows(ContractProblemException.class,()->edits.edit(qa,new cn.jualn.miniapp.module.post.bo.PostEditBO(null,null,categoryId,null,null,Set.of("categoryId")),edited.etag())).getType());
+            assertEquals("/problems/post-category-invalid",assertThrows(ContractProblemException.class,()->edits.edit(qa,new cn.jualn.miniapp.module.post.service.author.EditPostCommand(null,null,categoryId,null,null,Set.of("categoryId")),edited.etag())).getType());
         } finally {cn.dev33.satoken.SaManager.setStpInterface(previous);cn.dev33.satoken.SaManager.getSaTokenContext().clearContext();}
     }
     @Configuration @EnableTransactionManagement
-    @Import({cn.jualn.miniapp.module.post.service.PostCommunityService.class,cn.jualn.miniapp.module.comment.service.CommunityCommentService.class,cn.jualn.miniapp.module.post.service.PostCommunityNotifications.class,cn.jualn.miniapp.module.audit.service.CommunitySafetyStates.class,cn.jualn.miniapp.module.post.service.PostQueries.class,cn.jualn.miniapp.module.post.service.PostGovernanceService.class,
-            cn.jualn.miniapp.module.comment.service.CommentQueries.class,cn.jualn.miniapp.module.comment.service.CommentGovernanceService.class,
-            cn.jualn.miniapp.module.comment.service.CommentCounters.class,cn.jualn.miniapp.module.post.service.PostInteractionSubject.class,
-            cn.jualn.miniapp.module.audit.service.AuditLogService.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,cn.jualn.miniapp.module.post.service.PostPublicAccess.class,PostServiceImpl.class,PostEditingService.class,PostOrganizationService.class,PostRepresentationTags.class,PostCursorCodec.class,PostCommentPermissions.class,PostQaCommentPolicy.class,PostAuditCallback.class,CommentServiceImpl.class,cn.jualn.miniapp.module.comment.service.impl.CommentAuditCallback.class,cn.jualn.miniapp.module.admin.operation.service.impl.AdminOperationLogServiceImpl.class})
+    @Import({CommunitySubmissions.class,SavedPosts.class,cn.jualn.miniapp.module.post.service.personal.PersonalPostDetails.class,cn.jualn.miniapp.module.post.service.community.PostCommunityService.class,cn.jualn.miniapp.module.comment.service.community.CommunityCommentService.class,cn.jualn.miniapp.module.comment.service.community.CommunityVisibility.class,cn.jualn.miniapp.module.comment.service.community.CommentThreads.class,cn.jualn.miniapp.module.post.service.notification.PostCommunityNotifications.class,cn.jualn.miniapp.module.audit.service.safety.CommunitySafetyStates.class,cn.jualn.miniapp.module.post.service.query.PostQueries.class,cn.jualn.miniapp.module.post.service.governance.PostGovernanceService.class,
+            cn.jualn.miniapp.module.comment.service.query.CommentQueries.class,cn.jualn.miniapp.module.comment.service.governance.CommentGovernanceService.class,
+            cn.jualn.miniapp.module.comment.service.statistics.CommentCounters.class,cn.jualn.miniapp.module.post.service.interaction.PostInteractionSubject.class,
+            cn.jualn.miniapp.module.audit.service.history.AutomaticAuditHistory.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,cn.jualn.miniapp.module.post.service.access.PostPublicAccess.class,PostServiceImpl.class,PostEditingService.class,PostOrganizationService.class,PostRepresentationTags.class,PostCursorCodec.class,PostCommentPermissions.class,PostQaCommentPolicy.class,PostAuditCallback.class,CommentServiceImpl.class,cn.jualn.miniapp.module.comment.service.publication.CommentAuditCallback.class,cn.jualn.miniapp.module.admin.operation.service.impl.AdminOperationLogServiceImpl.class})
     @cn.jualn.miniapp.module.post.OrdinaryGrowthTestConfiguration.Fixture
     static class Config {
         @Bean cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization() {return mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class);}
@@ -388,22 +390,24 @@ class PostOrganizationDatabaseTest {
         @Bean MapperFactoryBean<cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper> communityComments(org.apache.ibatis.session.SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper.class,s);}
         @Bean MapperFactoryBean<cn.jualn.miniapp.module.audit.mapper.ContentSafetyReviewMapper> safetyStates(org.apache.ibatis.session.SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.audit.mapper.ContentSafetyReviewMapper.class,s);}
         @Bean cn.jualn.miniapp.module.user.service.UserAccountService accounts(){var a=mock(cn.jualn.miniapp.module.user.service.UserAccountService.class);when(a.getUserAuthInfo(anyLong())).thenReturn(cn.jualn.miniapp.module.user.bo.UserAuthBO.builder().status(cn.jualn.miniapp.module.user.enums.UserStatus.NORMAL).build());return a;}
-        @Bean cn.jualn.miniapp.module.audit.service.ContentSafetyInvalidation invalidation(){return mock(cn.jualn.miniapp.module.audit.service.ContentSafetyInvalidation.class);}
+        @Bean cn.jualn.miniapp.module.audit.service.safety.ContentSafetyInvalidation invalidation(){return mock(cn.jualn.miniapp.module.audit.service.safety.ContentSafetyInvalidation.class);}
         @Bean MapperFactoryBean<PostMapper> posts(SqlSessionFactory s) {return mapper(PostMapper.class,s);}
         @Bean MapperFactoryBean<PostOrganizationMapper> organization(SqlSessionFactory s) {return mapper(PostOrganizationMapper.class,s);}
         @Bean MapperFactoryBean<CommentMapper> comments(SqlSessionFactory s) {return mapper(CommentMapper.class,s);}
         @Bean MapperFactoryBean<ContentAuditLogMapper> logs(SqlSessionFactory s) {return mapper(ContentAuditLogMapper.class,s);}
         @Bean MapperFactoryBean<cn.jualn.miniapp.module.admin.operation.mapper.AdminOperationLogMapper> adminLogs(SqlSessionFactory s) {return mapper(cn.jualn.miniapp.module.admin.operation.mapper.AdminOperationLogMapper.class,s);}
+        @Bean PostProjectionMapper postProjectionMapper() { return org.mapstruct.factory.Mappers.getMapper(PostProjectionMapper.class); }
         @Bean PostConverter postConverter() {return Mappers.getMapper(PostConverter.class);}
         @Bean cn.jualn.miniapp.common.mapper.EnumConverter enums() {return new cn.jualn.miniapp.common.mapper.EnumConverter();}
+        @Bean cn.jualn.miniapp.module.comment.service.query.CommentReadProjection commentReadProjection() {return Mappers.getMapper(cn.jualn.miniapp.module.comment.service.query.CommentReadProjection.class);}
         @Bean CommentConverter commentConverter() {return Mappers.getMapper(CommentConverter.class);}
         @Bean PostDictionaryAuthorization dictionaryAuth() {return mock(PostDictionaryAuthorization.class);}
         @Bean cn.jualn.miniapp.module.activity.mapper.ActivityMapper activityMapper() {return mock(cn.jualn.miniapp.module.activity.mapper.ActivityMapper.class);}
         @Bean cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper examMapper() {return mock(cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper.class);}
-        @Bean cn.jualn.miniapp.module.notify.service.NotifyService notifier() {return mock(cn.jualn.miniapp.module.notify.service.NotifyService.class);}
+        @Bean cn.jualn.miniapp.module.notify.api.NotifyService notifier() {return mock(cn.jualn.miniapp.module.notify.api.NotifyService.class);}
         @Bean MentorQualification qualification() {return mock(MentorQualification.class);}
         @Bean PostSafetyChecks safety() {return mock(PostSafetyChecks.class);}
-        @Bean cn.jualn.miniapp.module.interact.service.InteractionSubjects subjects(cn.jualn.miniapp.module.post.service.PostInteractionSubject posts) {return new cn.jualn.miniapp.module.interact.service.InteractionSubjects(List.of(posts));}
+        @Bean cn.jualn.miniapp.module.interact.service.InteractionSubjects subjects(cn.jualn.miniapp.module.post.service.interaction.PostInteractionSubject posts) {return new cn.jualn.miniapp.module.interact.service.InteractionSubjects(List.of(posts));}
         @Bean RedisService redis() {return mock(RedisService.class);}
         @Bean SubjectExistenceService target() {return mock(SubjectExistenceService.class);}
         @Bean TestMediaService media() {var m=mock(TestMediaService.class);when(m.listAttachments(any(),any())).thenReturn(List.of());when(m.listSimpleAttachments(any(),any())).thenReturn(List.of());when(m.batchListSimpleAttachments(any(),any())).thenReturn(Map.of());return m;}
@@ -415,13 +419,13 @@ class PostOrganizationDatabaseTest {
         }
         @Bean InteractionLikeQueries interactions() {var i=mock(InteractionLikeQueries.class);when(i.batchIsLiked(any(),any())).thenReturn(Map.of());return i;}
         @Bean UserService users() {var u=mock(UserService.class);when(u.getSimpleInfo(anyLong())).thenAnswer(i->UserSimpleBO.builder().id(i.getArgument(0)).build());when(u.batchGetSimple(any())).thenAnswer(i->{Map<Long,UserSimpleBO> map=new HashMap<>();for(Long id:(Collection<Long>)i.getArgument(0)){ map.put(id,UserSimpleBO.builder().id(id).build()); }return map;});return u;}
-        @Bean AuditReservationService reservations() {var r=mock(AuditReservationService.class);when(r.reserveAuditLogs(any())).thenReturn(AuditReserveResultBO.builder().textAuditLogId(99L).build());return r;}
+        @Bean AuditReservationService reservations() {var r=mock(AuditReservationService.class);when(r.reserveAuditLogs(any())).thenReturn(AuditReservationResult.builder().textAuditLogId(99L).build());return r;}
         @Bean cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject activity() {return mock(cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject.class);}
         @Bean cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject exam() {return mock(cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject.class);}
-        @Bean cn.jualn.miniapp.module.comment.service.CommentTargetAccess targetAccess(CommentMapper comments,cn.jualn.miniapp.module.article.service.ArticleService articles,cn.jualn.miniapp.module.post.service.PostPublicAccess posts,cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper community) {
-            return new cn.jualn.miniapp.module.comment.service.CommentTargetAccess(comments, articles, posts, mock(cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess.class), mock(cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess.class), community);
+        @Bean cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess targetAccess(CommentMapper comments,cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions articles,cn.jualn.miniapp.module.post.service.access.PostPublicAccess posts,cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper community) {
+            return new cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess(comments, articles, posts, mock(cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess.class), mock(cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess.class), community);
         }
-        @Bean CanonicalCommentService canonical() {return mock(CanonicalCommentService.class);}
-        @Bean cn.jualn.miniapp.module.article.service.ArticleService article() {return mock(cn.jualn.miniapp.module.article.service.ArticleService.class);}
+        @Bean ArticleComments canonical() {return mock(ArticleComments.class);}
+        @Bean cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions article() {return mock(cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions.class);}
     }
 }

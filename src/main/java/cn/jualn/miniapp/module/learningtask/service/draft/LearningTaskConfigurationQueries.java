@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.learningtask.service.draft;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.config.TimeConfig;
-import cn.jualn.miniapp.module.article.service.ArticleReferenceReadService;
+import cn.jualn.miniapp.module.article.api.ArticleReferenceReadService;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;

@@ -7,8 +7,8 @@ import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.result.PageResult;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.post.bo.PostListBO;
-import cn.jualn.miniapp.module.post.service.PostQueries;
+import cn.jualn.miniapp.module.post.model.PostSummary;
+import cn.jualn.miniapp.module.post.service.query.PostQueries;
 import cn.jualn.miniapp.module.search.mapper.SearchDocMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -31,7 +31,7 @@ public class SearchService {
     private final RedisService redisService;
     private final PostQueries postService;
 
-    public PageResult<PostListBO> searchPosts(PostSearchQuery query) {
+    public PageResult<PostSummary> searchPosts(PostSearchQuery query) {
         PostSearchQuery actualQuery = query == null ? new PostSearchQuery(null, null, null) : query;
         String keyword = normalizeKeyword(actualQuery.keyword());
         recordHotKeyword(keyword);

@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.wx.notice;
 import cn.jualn.miniapp.module.notify.channel.NotificationChannelAdapter;
 import cn.jualn.miniapp.module.notify.channel.NotificationSendResult;
 import cn.jualn.miniapp.module.notify.channel.NotificationTemplateStatus;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;

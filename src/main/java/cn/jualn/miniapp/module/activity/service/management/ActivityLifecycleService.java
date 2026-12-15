@@ -12,12 +12,12 @@ import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
-import cn.jualn.miniapp.module.notify.bo.NotificationCenterBO;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.notify.model.NotificationContent;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import cn.jualn.miniapp.module.timeline.service.ActionableTimelineChangeDetector;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
@@ -52,7 +52,7 @@ public class ActivityLifecycleService {
     @org.springframework.beans.factory.annotation.Autowired
     private cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal managementAudit;
     @org.springframework.beans.factory.annotation.Autowired
-    private org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.audit.service.ContentSafetyInvalidation> safetyReviews;
+    private org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.audit.service.safety.ContentSafetyInvalidation> safetyReviews;
 
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void publishAdminActivity(Long activityId, Long operatorId) {
@@ -386,18 +386,18 @@ public class ActivityLifecycleService {
                 ? "activity-" + activity.getId() + "-form-v1" : null;
     }
 
-    private NotificationCenterBO.Snapshot cancellationSnapshot(Activity activity, String body, String reason) {
+    private NotificationContent.Snapshot cancellationSnapshot(Activity activity, String body, String reason) {
         var snapshot = subjectSnapshot(activity, "活动已取消", body);
-        return new NotificationCenterBO.Snapshot(new NotificationCenterBO.Presentation("活动已取消", body, reason,
+        return new NotificationContent.Snapshot(new NotificationContent.Presentation("活动已取消", body, reason,
                 null, null, activity.getTitle(), null), snapshot.actor(), snapshot.subject(), snapshot.target());
     }
 
-    private NotificationCenterBO.Snapshot subjectSnapshot(Activity activity, String title, String body) {
+    private NotificationContent.Snapshot subjectSnapshot(Activity activity, String title, String body) {
         String id = activity.getId().toString();
-        return new NotificationCenterBO.Snapshot(
-                new NotificationCenterBO.Presentation(title, body, null, null, null, activity.getTitle(), null),
-                null, new NotificationCenterBO.Subject("ACTIVITY", id),
-                new NotificationCenterBO.Target("ACTIVITY_DETAIL", null, null, id, null));
+        return new NotificationContent.Snapshot(
+                new NotificationContent.Presentation(title, body, null, null, null, activity.getTitle(), null),
+                null, new NotificationContent.Subject("ACTIVITY", id),
+                new NotificationContent.Target("ACTIVITY_DETAIL", null, null, id, null));
     }
 
     private void throwAdminActivityConflict(Long activityId, String message) {
@@ -435,14 +435,14 @@ public class ActivityLifecycleService {
                 newValue == null ? "已撤回" : newValue));
     }
 
-    private NotificationCenterBO.Snapshot changeSnapshot(Activity activity, String title,
+    private NotificationContent.Snapshot changeSnapshot(Activity activity, String title,
             List<ActionableTimelineChangeDetector.Change> changes) {
         String id = activity.getId().toString();
-        return new NotificationCenterBO.Snapshot(
-                new NotificationCenterBO.Presentation(title, null, activity.getTitle(), null,
-                        changes.stream().map(change -> new NotificationCenterBO.Change(
+        return new NotificationContent.Snapshot(
+                new NotificationContent.Presentation(title, null, activity.getTitle(), null,
+                        changes.stream().map(change -> new NotificationContent.Change(
                                 change.label(), change.before(), change.after())).toList(), activity.getTitle(), null), null,
-                new NotificationCenterBO.Subject("ACTIVITY", id),
-                new NotificationCenterBO.Target("ACTIVITY_DETAIL", null, null, id, null));
+                new NotificationContent.Subject("ACTIVITY", id),
+                new NotificationContent.Target("ACTIVITY_DETAIL", null, null, id, null));
     }
 }

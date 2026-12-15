@@ -2,13 +2,13 @@ package cn.jualn.miniapp.third.wx.client;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import org.springframework.http.HttpStatus;
-import cn.jualn.miniapp.module.audit.bo.AuditTextCheckBO;
-import cn.jualn.miniapp.module.audit.enums.AuditScene;
-import cn.jualn.miniapp.module.audit.enums.AuditStatus;
+import cn.jualn.miniapp.module.audit.service.check.CheckTextCommand;
+import cn.jualn.miniapp.module.audit.model.AuditScene;
+import cn.jualn.miniapp.module.audit.model.AuditStatus;
 import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
-import cn.jualn.miniapp.module.audit.service.ContentSafetyResults;
-import cn.jualn.miniapp.module.audit.service.impl.AuditResultPersistenceService;
-import cn.jualn.miniapp.module.audit.service.impl.AuditServiceImpl;
+import cn.jualn.miniapp.module.audit.service.safety.ContentSafetyResults;
+import cn.jualn.miniapp.module.audit.service.completion.AuditResultPersistenceService;
+import cn.jualn.miniapp.module.audit.service.check.WechatAuditChecks;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -30,16 +30,16 @@ class WxTextSafetyDiagnosticsTest {
         assertEquals("pass", response.getDetail().get(1).getSuggest());
         var users = org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserWechatIdentityService.class);
         org.mockito.Mockito.when(users.getMiniOpenid(2L)).thenReturn("synthetic");
-        var safety = new cn.jualn.miniapp.module.audit.service.LearningTaskTextSafetyCheckService(client, users);
+        var safety = new cn.jualn.miniapp.module.audit.service.candidate.LearningTaskTextSafetyCheckService(client, users);
         assertEquals(503, assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,
                 () -> safety.check(2L, "synthetic")).getStatus().value());
         var testEnv = new org.springframework.mock.env.MockEnvironment();
         testEnv.setActiveProfiles("dev", "learning-task-integration");
-        assertDoesNotThrow(() -> new cn.jualn.miniapp.module.audit.service.LearningTaskTextSafetyCheckService(
+        assertDoesNotThrow(() -> new cn.jualn.miniapp.module.audit.service.candidate.LearningTaskTextSafetyCheckService(
                 client, users, testEnv).check(2L, "synthetic"));
         testEnv.setActiveProfiles("dev", "learning-task-integration", "prod");
         assertEquals(503, assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,
-                () -> new cn.jualn.miniapp.module.audit.service.LearningTaskTextSafetyCheckService(
+                () -> new cn.jualn.miniapp.module.audit.service.candidate.LearningTaskTextSafetyCheckService(
                         client, users, testEnv).check(2L, "synthetic")).getStatus().value());
     }
 
@@ -60,13 +60,13 @@ class WxTextSafetyDiagnosticsTest {
                 """;
         var users = org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserWechatIdentityService.class);
         org.mockito.Mockito.when(users.getMiniOpenid(2L)).thenReturn("synthetic");
-        var verified = new cn.jualn.miniapp.module.audit.service.PostSafetyCheckService(client(response), users, null, null);
+        var verified = new cn.jualn.miniapp.module.audit.service.candidate.PostSafetyCheckService(client(response), users, null, null);
         assertDoesNotThrow(() -> verified.check(2L, 0L, "synthetic", java.util.List.of()));
 
         for (String invalid : java.util.List.of(
                 response.replace("\"strategy\":\"keyword\",\"errcode\":0", "\"strategy\":\"keyword\",\"errcode\":0,\"suggest\":null"),
                 response.replace("\"strategy\":\"content_model\"", "\"strategy\":\"unknown\""))) {
-            var safety = new cn.jualn.miniapp.module.audit.service.PostSafetyCheckService(client(invalid), users, null, null);
+            var safety = new cn.jualn.miniapp.module.audit.service.candidate.PostSafetyCheckService(client(invalid), users, null, null);
             var problem = assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,
                     () -> safety.check(2L, 0L, "synthetic", java.util.List.of()));
             assertEquals(503, problem.getStatus().value());
@@ -97,8 +97,8 @@ class WxTextSafetyDiagnosticsTest {
     private ContentSafetyResults.Observation commentObservation(String response) {
         var persistence = mock(AuditResultPersistenceService.class);
         var json = new ObjectMapper();
-        var audit = new AuditServiceImpl(client(response), mock(ContentAuditLogMapper.class), null, json, persistence);
-        audit.processTextAudit(AuditTextCheckBO.builder().auditLogId(1L).auditScene(AuditScene.COMMENT)
+        var audit = new WechatAuditChecks(client(response), mock(ContentAuditLogMapper.class), null, json, persistence);
+        audit.doTextCheck(CheckTextCommand.builder().auditLogId(1L).auditScene(AuditScene.COMMENT)
                 .targetId(2L).openid("synthetic").content("synthetic").build());
         var facts = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(persistence).completeText(eq(1L), eq(AuditScene.COMMENT), eq(2L), eq("synthetic"),

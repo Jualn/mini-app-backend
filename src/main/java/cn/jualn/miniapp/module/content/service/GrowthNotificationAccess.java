@@ -1,9 +1,9 @@
 package cn.jualn.miniapp.module.content.service;
 
-import cn.jualn.miniapp.module.notify.service.NotificationContentAccess;
-import cn.jualn.miniapp.module.notify.service.NotificationDeliveryEligibility;
-import cn.jualn.miniapp.module.notify.bo.NotificationDeliveryBO;
-import cn.jualn.miniapp.module.post.service.GrowthRecordAccess;
+import cn.jualn.miniapp.module.notify.api.NotificationContentAccess;
+import cn.jualn.miniapp.module.notify.api.NotificationDeliveryEligibility;
+import cn.jualn.miniapp.module.notify.api.NotificationDeliveryContext;
+import cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import java.util.Map;
@@ -17,5 +17,5 @@ public class GrowthNotificationAccess implements NotificationContentAccess,Notif
         Long post=targets.root(type==1?"post":"comment",id);
         return post==null?new Decision(false,true,null):new Decision(true,records.mayRead(post,recipient,true),post.toString());
     }
-    public boolean isEligible(NotificationDeliveryBO n,Map<String,Object> frozen){return evaluate(n.userId(),n.targetType(),n.targetId()).allowed();}
+    public boolean isEligible(NotificationDeliveryContext n,Map<String,Object> frozen){return evaluate(n.userId(),n.targetType(),n.targetId()).allowed();}
 }

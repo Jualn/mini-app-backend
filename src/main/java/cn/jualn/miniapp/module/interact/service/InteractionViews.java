@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.interact.service;
 import cn.jualn.miniapp.config.TimeConfig;
 
 import cn.jualn.miniapp.module.interact.service.impl.InteractionAccess;
-import cn.jualn.miniapp.module.article.service.ArticleService;
+import cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions;
 import cn.jualn.miniapp.module.interact.mapper.ViewLogMapper;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.enums.TargetType;
@@ -21,10 +21,10 @@ import java.util.*;
 @RequiredArgsConstructor
 public class InteractionViews {
     private final RedisService redisService;
-    private final ArticleService articleService;
+    private final ArticleInteractions articleService;
     private final ViewLogMapper viewLogMapper;
     private final InteractionAccess access;
-    private final cn.jualn.miniapp.module.post.service.PostCommunityService community;
+    private final cn.jualn.miniapp.module.post.service.personal.SavedPosts community;
     private final cn.jualn.miniapp.module.interact.mapper.PostInteractionMapper postFacts;
 
     /**

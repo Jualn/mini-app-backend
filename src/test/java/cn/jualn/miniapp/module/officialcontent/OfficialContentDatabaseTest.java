@@ -1,5 +1,16 @@
 package cn.jualn.miniapp.module.officialcontent;
 
+import cn.jualn.miniapp.module.media.api.MediaQueries;
+import cn.jualn.miniapp.module.media.api.MediaService;
+import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.service.article.ArticleMediaService;
+import cn.jualn.miniapp.module.media.service.attachment.AttachmentLifecycle;
+import cn.jualn.miniapp.module.media.service.attachment.AttachmentRegistrationService;
+import cn.jualn.miniapp.module.media.service.attachment.MediaQueriesService;
+import cn.jualn.miniapp.module.media.service.inspection.ManagedAttachmentInspector;
+import cn.jualn.miniapp.module.media.service.upload.MediaObjectKeys;
+import cn.jualn.miniapp.module.media.service.upload.MediaUploadRecordService;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.*;
@@ -15,11 +26,9 @@ import cn.jualn.miniapp.module.officialcontent.web.*;
 import cn.jualn.miniapp.module.officialcontent.web.management.*;
 import cn.jualn.miniapp.module.officialcontent.service.*;
 import cn.jualn.miniapp.module.officialcontent.mapper.*;
-import cn.jualn.miniapp.module.media.bo.*;
-import cn.jualn.miniapp.module.media.service.*;
-import cn.jualn.miniapp.module.media.service.impl.*;
+import cn.jualn.miniapp.module.media.service.upload.MediaUploadCredentials;
 import cn.jualn.miniapp.module.media.mapper.*;
-import cn.jualn.miniapp.module.media.converter.MediaConverter;
+import cn.jualn.miniapp.module.media.service.attachment.AttachmentMapping;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.third.cos.client.CosClient;
 import cn.jualn.miniapp.third.cos.config.CosProperties;
@@ -56,7 +65,7 @@ class OfficialContentDatabaseTest {
     AnnotationConfigApplicationContext context;
     OfficialContentManagement service;
     OfficialContentQueries queries;
-    MediaService media;
+    MediaUploadCredentials uploadCredentials;
     JdbcTemplate jdbc;
     MockMvc mvc;
     long image;
@@ -68,7 +77,7 @@ class OfficialContentDatabaseTest {
 
     @BeforeEach void setup() {
         context = new AnnotationConfigApplicationContext(Config.class);
-        service = context.getBean(OfficialContentManagement.class); queries = context.getBean(OfficialContentQueries.class); media = context.getBean(MediaService.class);
+        service = context.getBean(OfficialContentManagement.class); queries = context.getBean(OfficialContentQueries.class); uploadCredentials = context.getBean(MediaUploadCredentials.class);
         jdbc = new JdbcTemplate(context.getBean(DataSource.class));
         jdbc.update("DELETE FROM event_attachment_link WHERE target_type=7");
         jdbc.update("DELETE FROM official_content");
@@ -175,7 +184,7 @@ class OfficialContentDatabaseTest {
         assertThrows(ContractProblemException.class,() -> queries.list(OfficialContentCategory.NEWS,null,page.nextCursor(),1,true));
     }
     @Test void managedOfficialUploadBindsOnRegistrationAndRejectsOtherOperator() {
-        assertThrows(ContractProblemException.class, () -> media.generateUploadCredential(TargetType.OFFICIAL_CONTENT, List.of("video.mp4")));
+        assertThrows(ContractProblemException.class, () -> uploadCredentials.generateUploadCredential(TargetType.OFFICIAL_CONTENT, List.of("video.mp4")));
         String key = pendingUpload(".mp4");
         assertThrows(ContractProblemException.class, () -> registration.register(10L, UUID.randomUUID().toString(),
                 "LINK", "视频", "https://cdn.example/" + key));
@@ -218,7 +227,7 @@ class OfficialContentDatabaseTest {
     @Configuration(proxyBeanMethods=false) @EnableTransactionManagement(proxyTargetClass=true)
     static class Config {
         @Bean cn.jualn.miniapp.common.mapper.EnumConverter enums() { return new cn.jualn.miniapp.common.mapper.EnumConverter(); }
-        @Bean MediaConverter converter() { return Mappers.getMapper(MediaConverter.class); }
+        @Bean AttachmentMapping converter() { return Mappers.getMapper(AttachmentMapping.class); }
         @Bean DataSource dataSource() { return new DriverManagerDataSource(System.getProperty("event.test.jdbcUrl")+"?sslMode=DISABLED&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai","root",""); }
         @Bean DataSourceTransactionManager transactions(DataSource data) { return new DataSourceTransactionManager(data); }
         @Bean SqlSessionFactory sqlSessions(DataSource data) throws Exception {
@@ -270,14 +279,17 @@ class OfficialContentDatabaseTest {
         }
         @Bean AttachmentRegistrationService registration(AttachmentRegistrationMapper intents, MediaAttachmentMapper attachments,
                 MediaUploadRecordMapper records, MediaUploadRecordService uploads, ArticleMediaService article,
-                ManagedAttachmentInspector inspector, CurrentAuthorization auth, CosService cos, MediaConverter converter,
+                ManagedAttachmentInspector inspector, CurrentAuthorization auth, CosService cos, AttachmentMapping converter,
                 DataSourceTransactionManager tx) {
             return new AttachmentRegistrationService(intents, attachments, records, uploads, article, inspector, auth, cos,
                     converter, new ObjectMapper(), tx);
         }
         @Bean MediaService media(MediaAttachmentMapper attachments, CosService cos, MediaUploadRecordService uploads,
-                MediaConverter converter, CurrentAuthorization auth, ArticleMediaService article) {
-            return new MediaServiceImpl(auth, converter, attachments, mock(SubjectExistenceService.class), cos, null, null, uploads, article);
+                AttachmentMapping converter) {
+            return new AttachmentLifecycle(converter, attachments, mock(SubjectExistenceService.class), cos, null, null, uploads);
+        }
+        @Bean MediaUploadCredentials uploadCredentials(CurrentAuthorization auth, CosService cos, MediaUploadRecordService uploads) {
+            return new MediaUploadCredentials(auth, cos, uploads);
         }
         @Bean OfficialContentQueries officialQueries(OfficialContentMapper mapper, MediaQueries queries, CurrentAuthorization auth) {
             return new OfficialContentQueries(auth, mapper, queries);
@@ -287,7 +299,7 @@ class OfficialContentDatabaseTest {
             return new OfficialContentManagement(mock(AdminAuditJournal.class), auth, mapper, media, queries,
                     mock(OfficialPublicationWriter.class), mock(OfficialContentSafetyChecks.class));
         }
-        @Bean MediaQueries mediaQueries(MediaConverter c, MediaAttachmentMapper a, ArticleMediaService article) {
+        @Bean MediaQueries mediaQueries(AttachmentMapping c, MediaAttachmentMapper a, ArticleMediaService article) {
             return new MediaQueriesService(c, a, mock(SubjectExistenceService.class), article);
         }
     }

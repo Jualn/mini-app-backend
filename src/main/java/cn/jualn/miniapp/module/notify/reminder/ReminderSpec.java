@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.notify.reminder;
 
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 
 import java.time.LocalDateTime;
 

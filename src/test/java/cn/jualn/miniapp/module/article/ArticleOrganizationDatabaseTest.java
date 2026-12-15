@@ -1,36 +1,48 @@
 package cn.jualn.miniapp.module.article;
 
-import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
-import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
-import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
-import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
-import cn.jualn.miniapp.module.authorization.service.governance.UnifiedAuthorizationQueries;
-import cn.jualn.miniapp.module.authorization.service.governance.UnifiedAuthorizationService;
-import cn.jualn.miniapp.module.authorization.service.access.DutyCapabilityQueries;
-import cn.jualn.miniapp.module.authorization.service.catalog.UnifiedDutyCatalog;
-import cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader;
-import cn.jualn.miniapp.module.authorization.mapper.UnifiedMapper;
-import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
-
-import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
-import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
-import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
-
 import cn.dev33.satoken.SaManager;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.*;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.web.StrongEtag;
-import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
-import cn.jualn.miniapp.module.article.bo.*;
-import cn.jualn.miniapp.module.article.web.ArticleController;
-import cn.jualn.miniapp.module.article.web.management.*;
-import cn.jualn.miniapp.module.article.converter.ArticleConverter;
+import cn.jualn.miniapp.module.article.api.ArticleSafetyChecks;
 import cn.jualn.miniapp.module.article.mapper.ArticleMapper;
-import cn.jualn.miniapp.module.article.service.*;
+import cn.jualn.miniapp.module.article.model.ArticleDetail;
+import cn.jualn.miniapp.module.article.service.access.ArticleAuthorization;
+import cn.jualn.miniapp.module.article.service.access.ArticleOrganizationPolicy;
+import cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions;
+import cn.jualn.miniapp.module.article.service.management.ArticleAdminQueries;
+import cn.jualn.miniapp.module.article.service.management.ArticleManagement;
+import cn.jualn.miniapp.module.article.service.management.SaveArticleCommand;
+import cn.jualn.miniapp.module.article.service.read.ArticleQueries;
+import cn.jualn.miniapp.module.article.service.taxonomy.ArticleTaxonomy;
+import cn.jualn.miniapp.module.article.service.taxonomy.SaveCategoryCommand;
+import cn.jualn.miniapp.module.article.web.ArticleController;
+import cn.jualn.miniapp.module.article.web.ArticleConverter;
+import cn.jualn.miniapp.module.article.web.management.*;
+import cn.jualn.miniapp.module.article.web.management.AdminArticleController;
+import cn.jualn.miniapp.module.article.web.management.ArticleOrganizationController;
+import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
+import cn.jualn.miniapp.module.authorization.mapper.UnifiedMapper;
+import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
+import cn.jualn.miniapp.module.authorization.service.access.DutyCapabilityQueries;
+import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
+import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
+import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
+import cn.jualn.miniapp.module.authorization.service.catalog.UnifiedDutyCatalog;
+import cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader;
+import cn.jualn.miniapp.module.authorization.service.governance.UnifiedAuthorizationQueries;
+import cn.jualn.miniapp.module.authorization.service.governance.UnifiedAuthorizationService;
+import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.person.mapper.*;
+import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
+import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
+import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicLong;
+import javax.sql.DataSource;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.*;
@@ -38,13 +50,10 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.mybatis.spring.mapper.MapperFactoryBean;
 import org.springframework.context.annotation.*;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
-import javax.sql.DataSource;
-import java.util.*;
-import java.util.concurrent.atomic.AtomicLong;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -56,10 +65,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ArticleOrganizationDatabaseTest {
  static final List<Map<String,Object>> evidence=new ArrayList<>();
  static final AtomicLong ids=new AtomicLong(System.currentTimeMillis());
- AnnotationConfigApplicationContext context;JdbcTemplate db;ArticleService articles; ArticleManagement articleAdmin; ArticleTaxonomy taxonomy;UnifiedAuthorizationService unified;UnifiedAuthorizationQueries unifiedQueries;DutyCapabilityQueries dutyQueries;
+ AnnotationConfigApplicationContext context;JdbcTemplate db;ArticleQueries articles; ArticleInteractions interactions; ArticleAdminQueries adminQueries; ArticleManagement articleAdmin; ArticleTaxonomy taxonomy;UnifiedAuthorizationService unified;UnifiedAuthorizationQueries unifiedQueries;DutyCapabilityQueries dutyQueries;
  ArticleOrganizationPolicy policy;ArticleSafetyChecks safety;MockMvc mvc;long root,editor;String a,b,rootAssignment;long category;
  @BeforeEach void start() throws Exception {
-  context=new AnnotationConfigApplicationContext(Config.class);db=new JdbcTemplate(context.getBean(DataSource.class));articles=context.getBean(ArticleService.class); articleAdmin=context.getBean(ArticleManagement.class); taxonomy=context.getBean(ArticleTaxonomy.class);
+  context=new AnnotationConfigApplicationContext(Config.class);db=new JdbcTemplate(context.getBean(DataSource.class));articles=context.getBean(ArticleQueries.class); interactions=context.getBean(ArticleInteractions.class); adminQueries=context.getBean(ArticleAdminQueries.class); articleAdmin=context.getBean(ArticleManagement.class); taxonomy=context.getBean(ArticleTaxonomy.class);
   unified=context.getBean(UnifiedAuthorizationService.class);unifiedQueries=context.getBean(UnifiedAuthorizationQueries.class);dutyQueries=context.getBean(DutyCapabilityQueries.class);policy=context.getBean("realPolicy",ArticleOrganizationPolicy.class);safety=context.getBean(ArticleSafetyChecks.class);
 
 
@@ -71,7 +80,7 @@ class ArticleOrganizationDatabaseTest {
   when(storage.get(anyString())).thenAnswer(i->values.get(i.getArgument(0)));when(storage.set(anyString(),any())).thenAnswer(i->{values.put(i.getArgument(0),i.getArgument(1));return storage;});when(storage.delete(anyString())).thenAnswer(i->{values.remove(i.getArgument(0));return storage;});
   SaManager.getSaTokenContext().setContext(mock(cn.dev33.satoken.context.model.SaRequest.class),mock(cn.dev33.satoken.context.model.SaResponse.class),storage);use(editor);
   var json=new ObjectMapper().addMixIn(org.springframework.http.ProblemDetail.class,org.springframework.http.converter.json.ProblemDetailJacksonMixin.class);
-  mvc=MockMvcBuilders.standaloneSetup(new AdminArticleController(articleAdmin,new ArticleConverter()),new ArticleController(articles,taxonomy,new ArticleConverter()),new ArticleOrganizationController(policy))
+  mvc=MockMvcBuilders.standaloneSetup(new AdminArticleController(articleAdmin,adminQueries,new ArticleConverter()),new ArticleController(articles,taxonomy,new ArticleConverter()),new ArticleOrganizationController(policy))
    .setControllerAdvice(new GlobalExceptionHandler()).setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();
  }
  @AfterEach void close() throws Exception {UserContext.clear();SaManager.getSaTokenContext().clearContext();context.close();java.nio.file.Files.createDirectories(java.nio.file.Path.of("target"));new ObjectMapper().writerWithDefaultPrettyPrinter().writeValue(java.nio.file.Path.of("target/article-org-http-responses.json").toFile(),evidence);}
@@ -85,14 +94,14 @@ class ArticleOrganizationDatabaseTest {
  UnifiedModels.Receipt grantBy(long actor,long user,UnifiedModels.Selection selection,String authority){var intent=new UnifiedModels.Intent("GRANT",Long.toString(user),List.of(selection),authority,null,null,"Synthetic approved duty");var preview=unified.preview(actor,intent,key());return unified.commit(actor,new UnifiedModels.Commit(preview.previewId(),intent),key());}
  void revoke(String source,String id){var intent=new UnifiedModels.Intent("REVOKE",null,null,null,source,id,"Synthetic withdrawal");var p=unified.preview(root,intent,key());unified.commit(root,new UnifiedModels.Commit(p.previewId(),intent),key());}
  void use(long actor){AdminStpUtil.STP_LOGIC.switchTo(actor);UserContext.setUserId(actor);}
- ArticleSaveBO command(String org){var body=new ObjectMapper().createObjectNode().put("format","ARTICLE_RICH_TEXT").put("version",1);body.putArray("nodes").addObject().put("type","PARAGRAPH").putArray("runs").addObject().put("text","Article body");return new ArticleSaveBO("Article","",category,null,null,body,true,org);}
- String tag(ArticleBO row){return StrongEtag.of("article",row.id(),row.revision());}
- ArticleBO live(String org){var row=articleAdmin.create(command(org));return articleAdmin.publish(row.id(),tag(row));}
+ SaveArticleCommand command(String org){var body=new ObjectMapper().createObjectNode().put("format","ARTICLE_RICH_TEXT").put("version",1);body.putArray("nodes").addObject().put("type","PARAGRAPH").putArray("runs").addObject().put("text","Article body");return new SaveArticleCommand("Article","",category,null,null,body,true,org);}
+ String tag(ArticleDetail row){return StrongEtag.of("article",row.id(),row.revision());}
+ ArticleDetail live(String org){var row=articleAdmin.create(command(org));return articleAdmin.publish(row.id(),tag(row));}
  void problem(String type,org.junit.jupiter.api.function.Executable action){assertEquals("/problems/"+type,assertThrows(ContractProblemException.class,action).getType());}
 
  @Test void firstCreateWithoutPublisherAndExactOrganizationFiltering() throws Exception {
   assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM article_publisher",Integer.class));
-  use(root);assertNotNull(taxonomy.createCategory(new ArticleCategorySaveBO("No Publisher needed "+key(),0,true)).id());use(editor);
+  use(root);assertNotNull(taxonomy.createCategory(new SaveCategoryCommand("No Publisher needed "+key(),0,true)).id());use(editor);
   grant(editor,"ARTICLE_EDIT",a);grant(editor,"ARTICLE_PUBLISH",a);
   var draft=articleAdmin.create(command(a));
   assertEquals(editor,db.queryForObject("SELECT actor FROM article_organization_audit WHERE article_id=?",Long.class,draft.id()));
@@ -108,7 +117,7 @@ class ArticleOrganizationDatabaseTest {
   record("ArticleDetail",mvc.perform(get("/v1/articles/"+published.id())).andExpect(status().isOk()).andExpect(jsonPath("$.publisherNameSnapshot").value("Same name")).andExpect(jsonPath("$.publisher").doesNotExist()).andReturn().getResponse());
   record("ArticlePage",mvc.perform(get("/v1/articles")).andExpect(status().isOk()).andReturn().getResponse());
   record("ArticleAdminPage",mvc.perform(get("/v1/admin/articles")).andExpect(status().isOk()).andReturn().getResponse());
-  assertEquals(2,policy.candidates(50,null).items().size());assertEquals(1,articleAdmin.listAdmin(1,20,null,null,null,null,a,null,"-updatedAt").totalItems());
+  assertEquals(2,policy.candidates(50,null).items().size());assertEquals(1,adminQueries.listAdmin(1,20,null,null,null,null,a,null,"-updatedAt").totalItems());
   assertTrue(db.queryForObject("SELECT COUNT(*) FROM article_organization_audit WHERE article_id IN (?,?)",Integer.class,draft.id(),second.id())>=2);
  }
  @Test void rootManagesAllOrganizationsWithoutSelfGrantButStillChecksStateAndRevocation() throws Exception {
@@ -120,7 +129,7 @@ class ArticleOrganizationDatabaseTest {
   assertTrue(dutyQueries.dutySummary(root,List.of("ARTICLE_EDIT","ARTICLE_PUBLISH")).items().stream().allMatch(i->i.effective()));
   assertTrue(unifiedQueries.effective(root,root,50,null).items().isEmpty());
   var first=articleAdmin.create(command(a));var second=articleAdmin.create(command(b));
-  assertEquals(2,articleAdmin.listAdmin(1,20,null,null,null,null,null,null,"-updatedAt").totalItems());
+  assertEquals(2,adminQueries.listAdmin(1,20,null,null,null,null,null,null,"-updatedAt").totalItems());
   var live=articleAdmin.publish(first.id(),tag(first));assertEquals("Same name",live.publisherNameSnapshot());
   assertEquals(rootAssignment,db.queryForObject("SELECT JSON_UNQUOTE(JSON_EXTRACT(authorization_sources,'$[0].rootAssignmentId')) FROM article_organization_audit WHERE article_id=? AND operation='PUBLISH'",String.class,first.id()));
   db.update("UPDATE person_organization SET status='INACTIVE' WHERE id=?",b);
@@ -153,7 +162,7 @@ class ArticleOrganizationDatabaseTest {
   grant(editor,"ARTICLE_EDIT",a);grant(editor,"ARTICLE_PUBLISH",a);var row=live(a);
   problem("not-found",()->articleAdmin.replace(row.id(),command(b),tag(row)));
   grant(editor,"ARTICLE_EDIT",b);problem("not-found",()->articleAdmin.replace(row.id(),command(b),tag(row)));
-  assertEquals(a,articleAdmin.getAdmin(row.id()).publisherOrgId());assertEquals(row.revision(),articleAdmin.getAdmin(row.id()).revision());
+  assertEquals(a,adminQueries.getAdmin(row.id()).publisherOrgId());assertEquals(row.revision(),adminQueries.getAdmin(row.id()).revision());
   grant(editor,"ARTICLE_PUBLISH",b);assertEquals(b,articleAdmin.replace(row.id(),command(b),tag(row)).publisherOrgId());
  }
  @Test void globalRoleStaysScopedWhileRootNeedsNoSelfGrant() {
@@ -189,7 +198,7 @@ class ArticleOrganizationDatabaseTest {
   db.execute("CREATE TRIGGER article_org_audit_failure BEFORE INSERT ON article_organization_audit FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic audit unavailable'");
   try {assertThrows(RuntimeException.class,()->articleAdmin.replace(row.id(),command(a),tag(row)));}
   finally {db.execute("DROP TRIGGER article_org_audit_failure");}
-  assertEquals(row.revision(),articleAdmin.getAdmin(row.id()).revision());
+  assertEquals(row.revision(),adminQueries.getAdmin(row.id()).revision());
  }
  @Test void unknownSourceCannotBecomeAnEmptyCandidateOrSuccessfulWrite() throws Exception {
   grant(editor,"ARTICLE_EDIT",a);
@@ -201,10 +210,10 @@ class ArticleOrganizationDatabaseTest {
  @Test void publicationRejectsRevocationAndRenameBetweenSafetyAndCommit() {
   grant(editor,"ARTICLE_EDIT",a);var publish=grant(editor,"ARTICLE_PUBLISH",a);var draft=articleAdmin.create(command(a));
   doAnswer(call->{revoke("SCOPE",publish.scopeGrantIds().get(0));return null;}).when(safety).text(eq(editor),anyString());
-  assertThrows(ContractProblemException.class,()->articleAdmin.publish(draft.id(),tag(draft)));assertEquals("DRAFT",articleAdmin.getAdmin(draft.id()).publishStatus());
+  assertThrows(ContractProblemException.class,()->articleAdmin.publish(draft.id(),tag(draft)));assertEquals("DRAFT",adminQueries.getAdmin(draft.id()).publishStatus());
   reset(safety);grant(editor,"ARTICLE_PUBLISH",a);
   doAnswer(call->{db.update("UPDATE person_organization SET name='Race rename' WHERE id=?",a);return null;}).when(safety).text(eq(editor),anyString());
-  problem("article-organization-authorization-unavailable",()->articleAdmin.publish(draft.id(),tag(draft)));assertEquals(draft.revision(),articleAdmin.getAdmin(draft.id()).revision());
+  problem("article-organization-authorization-unavailable",()->articleAdmin.publish(draft.id(),tag(draft)));assertEquals(draft.revision(),adminQueries.getAdmin(draft.id()).revision());
  }
  @Test void legacyUnmappedReadAndWriteAndRequestNamespacesRemainDistinct() throws Exception {
   grant(editor,"ARTICLE_EDIT",a);grant(editor,"ARTICLE_PUBLISH",a);
@@ -214,11 +223,11 @@ class ArticleOrganizationDatabaseTest {
   record("ArticleDetail",mvc.perform(get("/v1/articles/"+id)).andExpect(status().isOk()).andExpect(jsonPath("$.publisher.displayName").value("Legacy label")).andReturn().getResponse());
   record("ArticleAdminDetail",mvc.perform(get("/v1/admin/articles/"+id)).andExpect(status().isOk()).andReturn().getResponse());
   problem("article-publisher-migration-required",()->articleAdmin.replace(id,command(a),StrongEtag.of("article",id,1L)));
-  assertNull(articleAdmin.getAdmin(id).publisherOrgId());assertEquals(editor,articleAdmin.getAdmin(id).publisherId());
+  assertNull(adminQueries.getAdmin(id).publisherOrgId());assertEquals(editor,adminQueries.getAdmin(id).publisherId());
   var json=new ObjectMapper();var body=json.valueToTree(command(a));
   ((com.fasterxml.jackson.databind.node.ObjectNode)body).remove("publisherId");((com.fasterxml.jackson.databind.node.ObjectNode)body).put("publisherId",Long.toString(editor));
   mvc.perform(post("/v1/admin/articles").contentType("application/json").content(body.toString())).andExpect(status().isBadRequest());
-  var legacy=new ArticleSaveBO("Legacy request","",category,editor,null,command(a).body(),true);
+  var legacy=new SaveArticleCommand("Legacy request","",category,editor,null,command(a).body(),true);
   problem("article-publisher-migration-required",()->articleAdmin.create(legacy));
   db.update("INSERT INTO article_publisher_organization_mapping VALUES(?,?,?,UTC_TIMESTAMP(6),'synthetic approved mapping')",editor,a,root);
   assertEquals(a,articleAdmin.create(legacy).publisherOrgId());assertNull(articles.getPublic(id).publisherOrgId());
@@ -234,7 +243,7 @@ class ArticleOrganizationDatabaseTest {
   grant(editor,"ARTICLE_EDIT",a);grant(editor,"ARTICLE_PUBLISH",a);grant(editor,"ARTICLE_EDIT",b);grant(editor,"ARTICLE_PUBLISH",b);
   var first=live(a);var second=live(b);long learner=user();grant(learner,"LEARNING_MANAGE",a);use(learner);
   var options=context.getBean(cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskArticleOptions.class);
-  assertThrows(RuntimeException.class,()->articleAdmin.getAdmin(first.id()));
+  assertThrows(RuntimeException.class,()->adminQueries.getAdmin(first.id()));
   var page=options.list(null,"ORGANIZATION",a,null,null,1);assertEquals(1,page.items().size());assertNotNull(page.nextCursor());
   var next=options.list(null,"ORGANIZATION",a,null,page.nextCursor(),1);assertEquals(1,next.items().size());assertNotEquals(page.items().get(0).articleId(),next.items().get(0).articleId());
   assertEquals(2,options.list(null,"ORGANIZATION",a,null,null,20).items().size());
@@ -259,10 +268,10 @@ class ArticleOrganizationDatabaseTest {
   // Revoke only B's business scope; uploader status and media capability remain.
   for(String scope:editB.scopeGrantIds()) revoke("SCOPE",scope);
   for(String scope:publishB.scopeGrantIds()) revoke("SCOPE",scope);
-  var access=context.getBean(cn.jualn.miniapp.module.media.service.MediaAccess.class);
+  var access=context.getBean(cn.jualn.miniapp.module.media.api.MediaAccess.class);
   assertThrows(RuntimeException.class,()->access.authorizeReusableRead(file,editor));
   assertEquals("UNAVAILABLE",access.readAdminAttachments(List.of(file),editor).get(0).status());
-  var management=context.getBean(cn.jualn.miniapp.module.media.service.AttachmentManagementService.class);
+  var management=context.getBean(cn.jualn.miniapp.module.media.service.attachment.AttachmentManagementService.class);
   assertEquals(0,management.list(editor,1,20).totalItems());
   db.update("INSERT INTO event_attachment_link(target_type,target_id,attachment_id,display_order) VALUES(8,?,?,0)",first.id(),file);
   access.authorizeReusableRead(file,editor);assertEquals("READY",access.readAdminAttachments(List.of(file),editor).get(0).status());
@@ -271,11 +280,11 @@ class ArticleOrganizationDatabaseTest {
  @Test void deletionAndRestorationRetainCurrentOrganizationAuthorizationAndAudit() {
   grant(editor,"ARTICLE_EDIT",a);grant(editor,"ARTICLE_PUBLISH",a);var live=live(a);var hidden=articleAdmin.unpublish(live.id(),tag(live));
   db.update("UPDATE person_organization SET status='INACTIVE' WHERE id=?",a);
-  articleAdmin.delete(hidden.id(),tag(hidden));var deleted=articleAdmin.getAdmin(hidden.id());assertEquals("UNPUBLISHED",deleted.publishStatus());assertNotNull(deleted.deletedAt());
+  articleAdmin.delete(hidden.id(),tag(hidden));var deleted=adminQueries.getAdmin(hidden.id());assertEquals("UNPUBLISHED",deleted.publishStatus());assertNotNull(deleted.deletedAt());
   var restored=articleAdmin.restore(hidden.id(),tag(deleted));assertEquals("UNPUBLISHED",restored.publishStatus());assertNull(restored.deletedAt());
   assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM article_organization_audit WHERE article_id=? AND operation='DELETE'",Integer.class,live.id()));
   assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM article_organization_audit WHERE article_id=? AND operation='RESTORE'",Integer.class,live.id()));
-  assertFalse(articles.isPubliclyVisible(live.id()));
+  assertFalse(interactions.isPubliclyVisible(live.id()));
  }
 
  @Test void foundationExpiryWhilePersistingAuditRollsBackArticleAndItsAudit() {
@@ -293,7 +302,7 @@ class ArticleOrganizationDatabaseTest {
  }
 
  @Configuration @Import({cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,PersonBusinessScopes.class,PersonCatalog.class,cn.jualn.miniapp.module.person.service.access.DutyCandidateDirectory.class,TransactionalAuthorization.class,UnifiedDutyCatalog.class,UnifiedDutyReader.class,UnifiedAuthorizationService.class,UnifiedAuthorizationQueries.class,DutyCapabilityQueries.class,
- cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskArticleOptions.class,cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy.class,cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy.class,cn.jualn.miniapp.module.article.service.impl.ArticleReferenceReadServiceImpl.class,cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess.class})
+ cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskArticleOptions.class,cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy.class,cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy.class,cn.jualn.miniapp.module.article.service.read.ArticleReferences.class,cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess.class})
  static class Config extends ArticleDatabaseTest.Config {
   @Override @Bean SqlSessionFactory sessions(DataSource source)throws Exception {
    var factory=super.sessions(source);for(String name:List.of("RbacMapper","PersonMapper","PersonBusinessMapper","DutyCandidateMapper","UnifiedMapper","ManagedPersonMapper","UserProfileMapper")) {var resource=new ClassPathResource("mapper/"+name+".xml");try(var in=resource.getInputStream()){new XMLMapperBuilder(in,factory.getConfiguration(),resource.toString(),factory.getConfiguration().getSqlFragments()).parse();}}
@@ -310,7 +319,7 @@ class ArticleOrganizationDatabaseTest {
   @Bean MapperFactoryBean<PersonMapper> personMapper(SqlSessionFactory s){return mapper(PersonMapper.class,s);}
   @Bean MapperFactoryBean<cn.jualn.miniapp.module.person.mapper.DutyCandidateMapper> dutyCandidateMapper(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.person.mapper.DutyCandidateMapper.class,s);}
   @Bean MapperFactoryBean<PersonBusinessMapper> businessMapper(SqlSessionFactory s){return mapper(PersonBusinessMapper.class,s);}
-  @Bean cn.jualn.miniapp.module.media.service.AttachmentManagementService attachmentManagement(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization auth,cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper attachments,cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper uploads,cn.jualn.miniapp.module.media.converter.MediaConverter converter) {return new cn.jualn.miniapp.module.media.service.AttachmentManagementService(auth,attachments,uploads,converter,mock(cn.jualn.miniapp.module.content.service.AttachmentReferenceReader.class),mock(cn.jualn.miniapp.module.audit.service.AttachmentHistoryReader.class));}
+  @Bean cn.jualn.miniapp.module.media.service.attachment.AttachmentManagementService attachmentManagement(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization auth,cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper attachments,cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper uploads,cn.jualn.miniapp.module.media.service.attachment.AttachmentMapping converter) {return new cn.jualn.miniapp.module.media.service.attachment.AttachmentManagementService(auth,attachments,uploads,converter,mock(cn.jualn.miniapp.module.content.service.AttachmentReferenceReader.class),mock(cn.jualn.miniapp.module.audit.service.history.AttachmentHistoryReader.class));}
   @Bean RbacCatalog catalog() { return new RbacCatalog(); }
   @Bean RbacAuthorizationReader reader(RbacMapper mapper,RbacCatalog catalog){return new RbacAuthorizationReader(mapper,catalog);}
   @Bean @Primary ArticleAuthorization actualAuthorization(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization current){return new ArticleAuthorization(current);}

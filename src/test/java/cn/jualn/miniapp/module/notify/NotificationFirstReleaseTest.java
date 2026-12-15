@@ -2,12 +2,12 @@ package cn.jualn.miniapp.module.notify;
 
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.notify.bo.NotificationDeliveryBO;
+import cn.jualn.miniapp.module.notify.api.NotificationDeliveryContext;
 import cn.jualn.miniapp.module.notify.channel.NotificationChannels;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMonitoringMapper;
 import cn.jualn.miniapp.module.notify.model.NotificationCategory;
-import cn.jualn.miniapp.module.notify.service.NotificationMonitoringService;
+import cn.jualn.miniapp.module.notify.service.monitoring.NotificationMonitoringService;
 import cn.jualn.miniapp.module.notify.service.capability.NotificationCapabilityQueries;
 import cn.jualn.miniapp.module.notify.service.capability.NotificationCatalogQueries;
 import cn.jualn.miniapp.module.wx.notice.WxNoticeFieldCatalog;
@@ -209,8 +209,8 @@ class NotificationFirstReleaseTest {
         var points=new cn.jualn.miniapp.module.points.service.notification.PointsNotificationEligibility(persons,login);
         var learning=new cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskNotificationEligibility(persons,login);
         var evidence=Map.<String,Object>of("recipientPersonId","person-1","recipientBindingId","binding-original");
-        var point=new NotificationDeliveryBO(NotifyType.SERVICE_PROPOSAL_APPROVED.getCode(),null,null,2L,false,null);
-        var task=new NotificationDeliveryBO(NotifyType.LEARNING_TASK_ASSIGNED.getCode(),null,null,2L,false,null);
+        var point=new NotificationDeliveryContext(NotifyType.SERVICE_PROPOSAL_APPROVED.getCode(),null,null,2L,false,null);
+        var task=new NotificationDeliveryContext(NotifyType.LEARNING_TASK_ASSIGNED.getCode(),null,null,2L,false,null);
         when(persons.deliveryBinding("person-1")).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("ACTIVE",2L,"binding-original"));
         assertTrue(points.isEligible(point,evidence));assertTrue(learning.isEligible(task,evidence));
         when(persons.deliveryBinding("person-1")).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("ACTIVE",2L,"new-binding"));

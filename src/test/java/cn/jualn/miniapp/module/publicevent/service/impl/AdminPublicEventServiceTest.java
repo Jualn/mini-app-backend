@@ -15,7 +15,7 @@ import cn.jualn.miniapp.module.publicevent.mapper.PublicEventSubscriptionMapper;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService;
 import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
 import cn.jualn.miniapp.module.media.TestMediaService;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import cn.jualn.miniapp.module.user.service.UserService;
 import com.fasterxml.jackson.databind.ObjectMapper;

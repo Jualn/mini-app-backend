@@ -175,13 +175,13 @@ class LearningTaskDatabaseTest {
         var mediaType=cn.jualn.miniapp.module.media.mapper.LearningMaterialMapper.class;
         if(!sessions.getConfiguration().hasMapper(mediaType)) sessions.getConfiguration().addMapper(mediaType);
         var mediaMapper=new org.mybatis.spring.SqlSessionTemplate(sessions).getMapper(mediaType);
-        var storage=org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.LearningMaterialStorage.class);
+        var storage=org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.learning.LearningMaterialStorage.class);
         org.mockito.Mockito.when(storage.kinds()).thenReturn(List.of("VIDEO"));org.mockito.Mockito.when(storage.configuredKinds()).thenReturn(List.of("VIDEO"));
         org.mockito.Mockito.when(storage.credentials(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyList(),org.mockito.ArgumentMatchers.any())).thenAnswer(call->{
             java.time.LocalDateTime expiry=call.getArgument(2);
-            return new cn.jualn.miniapp.module.media.bo.PointMaterialBO.Credentials("fixture-private-123","fixture",call.getArgument(1),"redacted","redacted","redacted",expiry.minusSeconds(10).toEpochSecond(java.time.ZoneOffset.UTC),null,call.getArgument(0),expiry.minusSeconds(10));
+            return new cn.jualn.miniapp.module.media.api.points.PointMaterial.Credentials("fixture-private-123","fixture",call.getArgument(1),"redacted","redacted","redacted",expiry.minusSeconds(10).toEpochSecond(java.time.ZoneOffset.UTC),null,call.getArgument(0),expiry.minusSeconds(10));
         });
-        var media=new cn.jualn.miniapp.module.media.service.LearningMaterialService(mediaMapper,storage,context.getBean(DataSourceTransactionManager.class),clock);
+        var media=new cn.jualn.miniapp.module.media.service.learning.LearningMaterialService(mediaMapper,storage,context.getBean(DataSourceTransactionManager.class),clock);
         provider.fileBinding=(user,assignment,submission,files,requirements)->media.bind(user,assignment,submission,files,requirements.allowedFileKinds().stream().map(Enum::name).toList());
         var rules=new TaskRequirements(false,0,1,1,List.of(MaterialFileKind.VIDEO));var current=ready(rules,true);
         var ids=new LearningTaskDraftConverter();
@@ -196,7 +196,7 @@ class LearningTaskDatabaseTest {
             .setControllerAdvice(new LearningTaskProblemAdvice(),errors).setMessageConverters(new org.springframework.http.converter.json.MappingJackson2HttpMessageConverter(wireJson)).build();
         java.util.function.BiFunction<Long,Long,Long> video=(taskId,assignmentId)->{
             Runnable owner=()->assignmentReads.mine(taskId,assignmentId);
-            var upload=media.upload(42,assignmentId,List.of(new cn.jualn.miniapp.module.media.bo.PointMaterialBO.Declaration("成果.mp4","VIDEO","video/mp4",100)),key(),owner,owner);
+            var upload=media.upload(42,assignmentId,List.of(new cn.jualn.miniapp.module.media.api.points.PointMaterial.Declaration("成果.mp4","VIDEO","video/mp4",100)),key(),owner,owner);
             return Long.parseLong(media.register(42,assignmentId,upload.uploadId(),0,key(),owner,owner).fileId());
         };
         long first=video.apply(current.task().taskId(),current.assignment().assignmentId());
@@ -213,7 +213,7 @@ class LearningTaskDatabaseTest {
         var fileResponse=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(assignmentPath+"/files/"+first))
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.unboundExpiresAt").doesNotHaveJsonPath()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control","no-store")).andReturn().getResponse();
         recordBusinessWire(wireResponses,"LearningTaskFile",fileResponse);
-        org.mockito.Mockito.when(storage.access(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.any())).thenAnswer(call->new cn.jualn.miniapp.module.media.bo.PointMaterialBO.Access("https://private.invalid/synthetic",call.getArgument(1)));
+        org.mockito.Mockito.when(storage.access(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.any())).thenAnswer(call->new cn.jualn.miniapp.module.media.api.points.PointMaterial.Access("https://private.invalid/synthetic",call.getArgument(1)));
         var accessResponse=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(assignmentPath+"/files/"+first+"/access")).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk()).andReturn().getResponse();
         recordBusinessWire(wireResponses,"LearningTaskFileAccess",accessResponse);
         provider.user=43;

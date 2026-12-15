@@ -1,10 +1,10 @@
 package cn.jualn.miniapp.module.media.web.upload;
 
+import cn.jualn.miniapp.module.media.service.upload.MediaUploadCredentials;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.web.HttpResponses;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
-import cn.jualn.miniapp.module.media.service.MediaService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -20,14 +20,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/v1/admin/media")
 public class AdminMediaController {
 
-    private final MediaService mediaService;
+    private final MediaUploadCredentials credentials;
 
     @PostMapping("/official-content-upload-credentials")
     public OfficialUploadResponse getOfficialContentUploadCredential(
             @Valid @RequestBody AdminMediaUploadCredentialRequest request) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.MEDIA_WRITE);
         return new OfficialUploadResponse(200, UploadCredentialResponse.from(
-                mediaService.generateAdminUploadCredential(TargetType.OFFICIAL_CONTENT, request.getFileNames(),
+                credentials.generateAdminUploadCredential(TargetType.OFFICIAL_CONTENT, request.getFileNames(),
                         AdminStpUtil.STP_LOGIC.getLoginIdAsLong())));
     }
 
@@ -38,7 +38,7 @@ public class AdminMediaController {
             @Valid @RequestBody AdminMediaUploadCredentialRequest request) {
         AdminStpUtil.STP_LOGIC.checkLogin();
         return HttpResponses.noStore(UploadCredentialResponse.from(
-                mediaService.generateAdminUploadCredential(TargetType.ACTIVITY, request.getFileNames(),
+                credentials.generateAdminUploadCredential(TargetType.ACTIVITY, request.getFileNames(),
                         AdminStpUtil.STP_LOGIC.getLoginIdAsLong())));
     }
     @PostMapping("/public-event-upload-credentials")
@@ -46,7 +46,7 @@ public class AdminMediaController {
             @Valid @RequestBody AdminMediaUploadCredentialRequest request) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.PUBLIC_EVENT_EDIT);
         return HttpResponses.noStore(UploadCredentialResponse.from(
-                mediaService.generateAdminUploadCredential(TargetType.EXAM, request.getFileNames(),
+                credentials.generateAdminUploadCredential(TargetType.EXAM, request.getFileNames(),
                         AdminStpUtil.STP_LOGIC.getLoginIdAsLong())));
     }
 }

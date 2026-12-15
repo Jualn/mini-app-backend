@@ -11,7 +11,7 @@ import cn.jualn.miniapp.module.authorization.model.RbacModels.Grant;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Source;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
 import cn.jualn.miniapp.module.content.service.GrowthManagementTargets;
-import cn.jualn.miniapp.module.post.service.GrowthRecordAccess;
+import cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess;
 import cn.jualn.miniapp.module.report.mapper.AdminReportCaseRow;
 import cn.jualn.miniapp.module.report.mapper.ReportMapper;
 import cn.jualn.miniapp.module.report.service.ReportTargetAccess;

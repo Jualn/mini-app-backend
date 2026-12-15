@@ -1,12 +1,15 @@
 package cn.jualn.miniapp.module.home.service;
 
+import cn.jualn.miniapp.module.home.model.HomeContent.*;
+
+import cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions;
+
 import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
-import cn.jualn.miniapp.module.article.service.ArticleService;
+import cn.jualn.miniapp.module.article.service.read.ArticleCards;
 import cn.jualn.miniapp.module.home.mapper.HomeBannerMapper;
 import cn.jualn.miniapp.module.home.mapper.HomeBannerMapper.Row;
-import cn.jualn.miniapp.module.home.model.HomeContent.*;
-import cn.jualn.miniapp.module.media.service.PublicImageReuse;
+import cn.jualn.miniapp.module.media.service.delivery.PublicImageReuse;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -22,7 +25,8 @@ import java.util.List;
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, timeout = 2)
 public class HomeSummaryQueries {
     private final HomeBannerMapper banners;
-    private final ArticleService articles;
+    private final ArticleCards articles;
+    private final ArticleInteractions articleInteractions;
     private final ActivityQueries activities;
     private final PublicImageReuse images;
 
@@ -37,7 +41,7 @@ public class HomeSummaryQueries {
             if (!row.enabled()) continue;
             Banner banner = switch (row.targetType()) {
                 case ARTICLE -> {
-                    if (display && !articles.isDisplayVisible(row.targetId())) yield null;
+                    if (display && !articleInteractions.isDisplayVisible(row.targetId())) yield null;
                     var article = articles.publicCard(row.targetId(), false);
                     yield article == null ? null : banner(row, article.title(), article.coverAttachmentId(), !display);
                 }

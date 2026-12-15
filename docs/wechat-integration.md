@@ -38,7 +38,7 @@
 | 服务号订阅通知 | `module/wx/service/WxMpNoticeSendService` → `WxClient.sendMpSubscribeMessage` | 首版固定停发；保留 Client 产品边界与历史身份，不发起新请求 |
 | 服务号模板消息 | `WxClient.sendMpTemplateMessage` | 当前仅确认 Client 方法；生产 Java 源码搜索未发现调用方，不等于已有业务投递链路 |
 | 小程序订阅消息 | `WxMiniNoticeSendService` → `WxClient.sendMiniSubscribeMessage`，有效模板直接参与统一投递 | 不得用服务号发送接口或模板代替 |
-| 新通知模型的微信规划 | `module/notify/service/impl/NotificationDeliveryServiceImpl` | IN_APP 独立规划；服务号适用类型见 §17，小程序通过同一有效模板目录与 Adapter 接入统一投递链 |
+| 新通知模型的微信规划 | `module/notify/service/delivery/NotificationDeliveryService` | IN_APP 独立规划；服务号适用类型见 §17，小程序通过同一有效模板目录与 Adapter 接入统一投递链 |
 
 ### 0.2 微信与腾讯云 COS
 
@@ -425,9 +425,9 @@ INBOX/SEMANTIC_TARGET 使用同一 notificationId 的消息恢复入口；只有
 
 | 模板 | 使用场景 / 代码位置 | 小程序落点 |
 |---|---|---|
-| 新的评论提醒 | 帖子普通一级评论首次公开；[CommentAuditCallback](../src/main/java/cn/jualn/miniapp/module/comment/service/impl/CommentAuditCallback.java) | `/subpkg_community/pages/detail/detail?postId=…` |
+| 新的评论提醒 | 帖子普通一级评论首次公开；[CommentAuditCallback](../src/main/java/cn/jualn/miniapp/module/comment/service/publication/CommentAuditCallback.java) | `/subpkg_community/pages/detail/detail?postId=…` |
 | 提问回复通知 | 仅导师正式回答通过发布校验后；同上，冻结 `mentorAnswer=true`；普通评论不借用 | 同上 |
-| 新的回复提醒 | 评论的具体回复对象；[CommentAuditCallback](../src/main/java/cn/jualn/miniapp/module/comment/service/impl/CommentAuditCallback.java)、[ArticleCommentNotifications](../src/main/java/cn/jualn/miniapp/module/comment/service/ArticleCommentNotifications.java) | 帖子/活动/公共事项详情；文章回复从 `/pages/message/message` 恢复 |
+| 新的回复提醒 | 评论的具体回复对象；[CommentAuditCallback](../src/main/java/cn/jualn/miniapp/module/comment/service/publication/CommentAuditCallback.java)、[ArticleCommentNotifications](../src/main/java/cn/jualn/miniapp/module/comment/service/article/ArticleCommentNotifications.java) | 帖子/活动/公共事项详情；文章回复从 `/pages/message/message` 恢复 |
 | 活动取消通知 | 活动取消；[ActivityLifecycleService](../src/main/java/cn/jualn/miniapp/module/activity/service/management/ActivityLifecycleService.java)，有原因时冻结真实原因，无原因明确显示未提供 | `/subpkg_activity/pages/detail/detail?activityId=…` |
 | 活动变更通知 | 活动时间、地点实际变更；同上；不含任意编辑或提前结束 | 同上 |
 | 活动开始提醒 | 活动开始前提醒；[ActivityNotificationSource](../src/main/java/cn/jualn/miniapp/module/activity/service/notification/ActivityNotificationSource.java) | 同上 |

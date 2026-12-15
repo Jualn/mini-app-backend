@@ -16,8 +16,8 @@ import cn.jualn.miniapp.module.points.service.receipt.PointsCommandReceipts;
 
 import cn.jualn.miniapp.module.learningtask.api.LearningReviewCorrections;
 import cn.jualn.miniapp.module.learningtask.api.ReviewCorrectionCommand;
-import cn.jualn.miniapp.module.media.bo.PointMaterialBO;
-import cn.jualn.miniapp.module.media.service.PointMaterialService;
+import cn.jualn.miniapp.module.media.api.points.PointMaterial;
+import cn.jualn.miniapp.module.media.service.points.PointMaterialService;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.points.mapper.PointsAssessmentMapper;
 import cn.jualn.miniapp.module.points.mapper.PointsAssessmentMapper.Appeal;
@@ -154,7 +154,7 @@ public class PointsAppeals {
         return json.convertValue(assessments.read(authorized(actor,id).representation()), ManagedAppeal.class);
     }
 
-    public PointMaterialBO.Access file(long actor, String id, String file) {
+    public PointMaterial.Access file(long actor, String id, String file) {
         var row = authorized(actor,id);
         JsonNode data = json.valueToTree(assessments.read(row.representation()));
         if (!data.at("/request/fileIds").isArray() || !ids(data.path("request"),"fileIds",9).contains(file)) throw missing();

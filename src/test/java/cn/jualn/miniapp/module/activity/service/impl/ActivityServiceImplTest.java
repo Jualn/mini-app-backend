@@ -4,7 +4,7 @@ import cn.jualn.miniapp.module.activity.service.ActivityTestServices;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.activity.model.ActivityStatus;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
@@ -22,12 +22,12 @@ import cn.jualn.miniapp.module.activity.mapper.AdminActivityListRow;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
 import cn.jualn.miniapp.module.activity.web.query.ActivityDetailVO;
-import cn.jualn.miniapp.module.audit.bo.AuditReserveResultBO;
-import cn.jualn.miniapp.module.audit.service.AuditReservationService;
+import cn.jualn.miniapp.module.audit.api.AuditReservationResult;
+import cn.jualn.miniapp.module.audit.api.AuditReservationService;
 import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
-import cn.jualn.miniapp.module.media.bo.AttachmentItemBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
 import cn.jualn.miniapp.module.media.TestMediaService;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import cn.jualn.miniapp.module.user.bo.UserAuthBO;
@@ -160,7 +160,7 @@ class ActivityServiceImplTest {
         when(timelineService.listTimelinesByTarget(TargetType.ACTIVITY, 102L)).thenReturn(List.of(oldNode), List.of(oldNode), List.of(newNode));
         service.drafts().updateAdminActivity(cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand.builder()
                 .id(102L).operatorId(9L).title("frozen title").location("new room").build());
-        var snapshot = org.mockito.ArgumentCaptor.forClass(cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Snapshot.class);
+        var snapshot = org.mockito.ArgumentCaptor.forClass(cn.jualn.miniapp.module.notify.model.NotificationContent.Snapshot.class);
         verify(notifyService).enqueueBusinessNotification(org.mockito.ArgumentMatchers.eq(TargetType.ACTIVITY), org.mockito.ArgumentMatchers.eq(102L),
                 org.mockito.ArgumentMatchers.eq("activity:102:time:v2"), org.mockito.ArgumentMatchers.eq(NotifyType.ACTIVITY_TIME_CHANGED),
                 org.mockito.ArgumentMatchers.eq("SUBSCRIBERS_OR_REGISTERED_USERS"), any(), any(), snapshot.capture());
@@ -169,7 +169,7 @@ class ActivityServiceImplTest {
         assertTrue(snapshot.getValue().presentation().changes().get(0).after().contains("17:00"));
         assertEquals("frozen title", snapshot.getValue().presentation().context());
         assertEquals("frozen title", snapshot.getValue().presentation().subjectTitle());
-        var location = org.mockito.ArgumentCaptor.forClass(cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Snapshot.class);
+        var location = org.mockito.ArgumentCaptor.forClass(cn.jualn.miniapp.module.notify.model.NotificationContent.Snapshot.class);
         verify(notifyService).enqueueBusinessNotification(org.mockito.ArgumentMatchers.eq(TargetType.ACTIVITY), org.mockito.ArgumentMatchers.eq(102L),
                 any(), org.mockito.ArgumentMatchers.eq(NotifyType.ACTIVITY_LOCATION_CHANGED), any(), any(), any(), location.capture());
         assertEquals("old room", location.getValue().presentation().changes().get(0).before());
@@ -319,7 +319,7 @@ class ActivityServiceImplTest {
         service.lifecycle().cancelAdminActivity(102L, 9L, "场地不可用");
 
         verify(notifyService).cancelActivityPlans(102L);
-        var snapshot = org.mockito.ArgumentCaptor.forClass(cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Snapshot.class);
+        var snapshot = org.mockito.ArgumentCaptor.forClass(cn.jualn.miniapp.module.notify.model.NotificationContent.Snapshot.class);
         verify(notifyService).enqueueBusinessNotification(org.mockito.ArgumentMatchers.eq(TargetType.ACTIVITY), org.mockito.ArgumentMatchers.eq(102L),
                 org.mockito.ArgumentMatchers.eq("activity:102:cancel:v2"), org.mockito.ArgumentMatchers.eq(NotifyType.ACTIVITY_CANCELLED),
                 org.mockito.ArgumentMatchers.eq("SUBSCRIBERS_OR_REGISTERED_USERS"), org.mockito.ArgumentMatchers.eq("活动已取消"),

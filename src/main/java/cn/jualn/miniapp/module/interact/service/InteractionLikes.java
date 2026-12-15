@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.interact.service;
 import cn.jualn.miniapp.module.interact.service.impl.LikeCache;
 import cn.jualn.miniapp.module.interact.service.impl.LikeNotifications;
 import cn.jualn.miniapp.module.interact.service.impl.InteractionAccess;
-import cn.jualn.miniapp.module.article.service.ArticleService;
+import cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.interact.entity.LikeRecord;
@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class InteractionLikes {
     private final LikeRecordMapper likeRecordMapper;
-    private final ArticleService articleService;
+    private final ArticleInteractions articleService;
     private final InteractionAccess access;
     private final LikeNotifications notifications;
     private final LikeCache cache;

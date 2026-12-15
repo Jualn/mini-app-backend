@@ -1,16 +1,22 @@
 package cn.jualn.miniapp.module.post;
 
+import cn.jualn.miniapp.module.comment.service.author.CommentService;
+import cn.jualn.miniapp.module.comment.service.query.CommentQueries;
+import cn.jualn.miniapp.module.comment.service.query.CommentSummary;
+import cn.jualn.miniapp.module.comment.service.query.ReplySummary;
+
 import cn.jualn.miniapp.common.result.PageResult;
 import cn.jualn.miniapp.config.JacksonConfig;
-import cn.jualn.miniapp.module.comment.bo.*;
-import cn.jualn.miniapp.module.comment.controller.CommentController;
-import cn.jualn.miniapp.module.comment.converter.CommentConverter;
-import cn.jualn.miniapp.module.comment.service.*;
+import cn.jualn.miniapp.module.comment.web.CommentController;
+import cn.jualn.miniapp.module.comment.web.CommentConverter;
 import cn.jualn.miniapp.module.media.TestMediaService;
-import cn.jualn.miniapp.module.post.bo.*;
-import cn.jualn.miniapp.module.post.controller.PostController;
-import cn.jualn.miniapp.module.post.converter.PostConverter;
-import cn.jualn.miniapp.module.post.service.*;
+import cn.jualn.miniapp.module.post.model.PostDetail;
+import cn.jualn.miniapp.module.post.model.PostWritePermission;
+import cn.jualn.miniapp.module.post.service.author.PostEditingService;
+import cn.jualn.miniapp.module.post.service.author.PostService;
+import cn.jualn.miniapp.module.post.service.query.PostQueries;
+import cn.jualn.miniapp.module.post.web.PostController;
+import cn.jualn.miniapp.module.post.web.PostConverter;
 import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -32,14 +38,14 @@ class PostCommentRepresentationTest {
         var queries=mock(CommentQueries.class);
         var converter=Mappers.getMapper(CommentConverter.class);
         var time=LocalDateTime.of(2026,10,30,18,20,5);
-        var reply=ReplyItemBO.builder().id(9007199254740993L).parentId(20L).replyToCommentId(21L)
+        var reply=ReplySummary.builder().id(9007199254740993L).parentId(20L).replyToCommentId(21L)
                 .createdAt(time).content("reply").liked(true).likeCount(3)
                 .author(UserSimpleBO.builder().id(42L).build()).replyPermission(PostWritePermission.allowed()).build();
-        var root=CommentItemBO.builder().id(20L).createdAt(time).content("root").replyCount(4)
+        var root=CommentSummary.builder().id(20L).createdAt(time).content("root").replyCount(4)
                 .liked(false).likeCount(2).previewReplies(List.of(reply)).replyPermission(PostWritePermission.blocked()).build();
         when(queries.pageComment(any())).thenReturn(PageResult.of(List.of(root),Boolean.TRUE,Long.valueOf(20)));
         when(queries.pageReply(any())).thenReturn(PageResult.of(List.of(reply),Boolean.FALSE,reply.getId()));
-        var mvc=MockMvcBuilders.standaloneSetup(new CommentController(mock(CommentService.class), mock(cn.jualn.miniapp.module.comment.service.CommunityCommentService.class), mock(cn.jualn.miniapp.module.post.service.PostPublicAccess.class), queries, mock(TestMediaService.class), converter)).setMessageConverters(json()).build();
+        var mvc=MockMvcBuilders.standaloneSetup(new CommentController(org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.service.community.CommentThreads.class), mock(CommentService.class), mock(cn.jualn.miniapp.module.comment.service.community.CommunityCommentService.class), mock(cn.jualn.miniapp.module.post.service.access.PostPublicAccess.class), queries, mock(TestMediaService.class), converter)).setMessageConverters(json()).build();
         mvc.perform(get("/v1/comment").param("targetType","POST").param("targetId","1"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.hasMore").value(true))
                 .andExpect(jsonPath("$.nextCursor").value("20"))
@@ -60,10 +66,10 @@ class PostCommentRepresentationTest {
 
     @Test void postDetailPreservesViewerFactsTimeAndCacheHeaders() throws Exception {
         var queries=mock(PostQueries.class);
-        when(queries.getPostDetail(88L)).thenReturn(PostDetailBO.builder().id(88L).postType("NORMAL")
+        when(queries.getPostDetail(88L)).thenReturn(PostDetail.builder().id(88L).postType("NORMAL")
                 .liked(true).publishedAt(LocalDateTime.of(2026,10,30,18,20,5)).topics(List.of())
                 .commentPermission(PostWritePermission.allowed()).attachments(List.of()).build());
-        var mvc=MockMvcBuilders.standaloneSetup(new PostController(mock(PostService.class), mock(cn.jualn.miniapp.module.post.service.PostCommunityService.class), queries, mock(TestMediaService.class), Mappers.getMapper(PostConverter.class), mock(PostEditingService.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.GrowthRecordAccess.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.GrowthRecordService.class)))
+        var mvc=MockMvcBuilders.standaloneSetup(new PostController(mock(PostService.class), mock(cn.jualn.miniapp.module.post.service.community.PostCommunityService.class), queries, mock(TestMediaService.class), Mappers.getMapper(PostConverter.class), mock(PostEditingService.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.growth.GrowthRecordService.class)))
                 .setMessageConverters(json()).build();
         mvc.perform(get("/v1/post/88"))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))

@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.notify.service;
 
+import cn.jualn.miniapp.module.notify.service.delivery.NotificationEligibility;
+
 import cn.jualn.miniapp.module.activity.service.notification.ActivityDeliveryEligibility;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityReminderSubjectStatus;
@@ -30,7 +32,7 @@ class ActivityDeliveryEligibilityTest {
         when(plans.selectById(9L)).thenReturn(plan);
         when(owner.isCurrentAndEligible(any(),any())).thenReturn(true);
         assertFalse(eligibility.isEligible(row(null),Map.of("reminderPlanId",9)));
-        when(owner.isRecipient(8L,7L,cn.jualn.miniapp.module.notify.enums.NotifyType.ACTIVITY_START_REMINDER,null)).thenReturn(true);
+        when(owner.isRecipient(8L,7L,cn.jualn.miniapp.module.notify.model.NotifyType.ACTIVITY_START_REMINDER,null)).thenReturn(true);
         assertTrue(eligibility.isEligible(row(null),Map.of("reminderPlanId",9)));
         when(owner.isCurrentAndEligible(any(),any())).thenReturn(false);
         assertFalse(eligibility.isEligible(row(null),Map.of("reminderPlanId",9)));
@@ -64,7 +66,7 @@ class ActivityDeliveryEligibilityTest {
 
     @Test void directBusinessEventsDoNotReadReminderPlans() {
         var notification=row(null);
-        notification.setType(cn.jualn.miniapp.module.notify.enums.NotifyType.ACTIVITY_CANCELLED.getCode());
+        notification.setType(cn.jualn.miniapp.module.notify.model.NotifyType.ACTIVITY_CANCELLED.getCode());
         when(owner.isDirectEventEligible(eq(8L),eq(7L),any())).thenReturn(true);
         assertTrue(eligibility.isEligible(notification,Map.of("reminderPlanId",9)));
         verifyNoInteractions(plans);

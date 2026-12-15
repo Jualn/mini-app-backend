@@ -1,6 +1,5 @@
 package cn.jualn.miniapp.module.notify.model;
 
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import java.util.Arrays;
 import java.util.List;
 

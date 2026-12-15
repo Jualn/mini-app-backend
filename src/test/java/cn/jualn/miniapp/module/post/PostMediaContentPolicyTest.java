@@ -1,13 +1,17 @@
 package cn.jualn.miniapp.module.post;
 
-import cn.jualn.miniapp.module.post.service.*;
-import cn.jualn.miniapp.module.post.mapper.PostMapper;
-import cn.jualn.miniapp.module.post.entity.Post;
-import cn.jualn.miniapp.module.comment.service.*;
-import cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper;
-import cn.jualn.miniapp.module.comment.entity.Comment;
-import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
+import cn.jualn.miniapp.module.comment.service.access.CommentMediaContentPolicy;
+import cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess;
+
 import cn.jualn.miniapp.module.authorization.model.*;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
+import cn.jualn.miniapp.module.comment.entity.Comment;
+import cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper;
+import cn.jualn.miniapp.module.post.entity.Post;
+import cn.jualn.miniapp.module.post.mapper.PostMapper;
+import cn.jualn.miniapp.module.post.service.access.PostMediaContentPolicy;
+import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
+import cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;

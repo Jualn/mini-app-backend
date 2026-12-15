@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.notify.payload;
 
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.notify.payload.data.NoticeData;
 import lombok.AllArgsConstructor;
@@ -54,7 +54,7 @@ public class NotifyPayload {
     private java.time.LocalDateTime occurredAt;
     /** True only after the mentor answer publication guard has accepted the answer. */
     private boolean mentorAnswer;
-    private cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Snapshot snapshot;
+    private cn.jualn.miniapp.module.notify.model.NotificationContent.Snapshot snapshot;
     /**
      * 通知内容事实；持久 JSON 沿用 wxData 字段名，以读取既有载荷
      */

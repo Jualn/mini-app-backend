@@ -1,0 +1,31 @@
+package cn.jualn.miniapp.module.audit.service.review;
+
+import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+@Service @RequiredArgsConstructor
+public class ContentSafetyAuthorization {
+    private final CurrentAuthorization authorization;
+    public static String duty(String space) {
+        return switch(space) {
+            case "POST" -> "POST_SAFETY_REVIEW";
+            case "ACTIVITY" -> "ACTIVITY_SAFETY_REVIEW";
+            case "PUBLIC_EVENT" -> "PUBLIC_EVENT_COMMENT_REVIEW";
+            default -> throw ContractProblemException.forbidden("无权限访问");
+        };
+    }
+    public void require(long actor,String space,boolean decide) {
+
+        authorization.requireWork(actor,duty(space),space,decide?new String[]{"review:read","review:decide"}:new String[]{"review:read"});
+    }
+    public List<String> readable(long actor) {
+        var d=authorization.current(actor);
+
+        var spaces=List.of("POST","ACTIVITY","PUBLIC_EVENT").stream().filter(s->d.allowsWork(duty(s),s,"review:read")).toList();
+        if(spaces.isEmpty()) throw ContractProblemException.forbidden("无权限访问");
+        return spaces;
+    }
+}

@@ -4,7 +4,7 @@ import cn.jualn.miniapp.module.points.model.application.ApplicationAction;
 
 import cn.jualn.miniapp.module.points.service.material.PointsPrivateMaterials;
 
-import cn.jualn.miniapp.module.media.bo.PointMaterialBO;
+import cn.jualn.miniapp.module.media.api.points.PointMaterial;
 import cn.jualn.miniapp.module.points.mapper.PointsMapper;
 
 import org.springframework.stereotype.Service;
@@ -32,7 +32,7 @@ public class PointApplicationMaterials {
         this.targetLookup = PointApplicationTransactions.targetLookup(manager);
     }
 
-    public PointMaterialBO.File myFile(String file) {
+    public PointMaterial.File myFile(String file) {
         outsideTransaction();
         long actor = dependencies.actor(ApplicationAction.MY_READ);
         return transaction.execute(status -> {
@@ -51,7 +51,7 @@ public class PointApplicationMaterials {
         });
     }
 
-    public PointMaterialBO.Access myFileAccess(String file) {
+    public PointMaterial.Access myFileAccess(String file) {
         outsideTransaction();
         long actor = dependencies.actor(ApplicationAction.MY_READ);
         return transaction.execute(status -> {
@@ -74,7 +74,7 @@ public class PointApplicationMaterials {
     /**
      * File association, authorization, signature and audit remain in the same owner transaction.
      */
-    public PointMaterialBO.Access reviewFileAccess(long actor, String file, long applicationId, long owner) {
+    public PointMaterial.Access reviewFileAccess(long actor, String file, long applicationId, long owner) {
         outsideTransaction();
         if (dependencies.actor(ApplicationAction.MATERIAL_READ) != actor) throw missing();
         var target = targetLookup.execute(status -> records.requiredApplication(applicationId));

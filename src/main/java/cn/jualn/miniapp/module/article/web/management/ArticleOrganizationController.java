@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.article.web.management;
 
-import cn.jualn.miniapp.module.article.service.ArticleOrganizationPolicy;
+import cn.jualn.miniapp.module.article.service.access.ArticleOrganizationPolicy;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 import lombok.RequiredArgsConstructor;

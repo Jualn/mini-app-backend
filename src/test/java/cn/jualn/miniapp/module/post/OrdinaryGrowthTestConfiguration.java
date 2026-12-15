@@ -11,10 +11,10 @@ public class OrdinaryGrowthTestConfiguration {
     @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
     @org.springframework.context.annotation.Import(OrdinaryGrowthTestConfiguration.class)
     public @interface Fixture {}
-    @Bean cn.jualn.miniapp.module.post.service.GrowthRecordAccess growthAccess(){return mock(cn.jualn.miniapp.module.post.service.GrowthRecordAccess.class);}
-    @Bean cn.jualn.miniapp.module.post.service.GrowthRecordService growthRecords(){return mock(cn.jualn.miniapp.module.post.service.GrowthRecordService.class);}
-    @Bean cn.jualn.miniapp.module.media.service.GrowthMediaService growthMedia(){return mock(cn.jualn.miniapp.module.media.service.GrowthMediaService.class);}
-    @Bean cn.jualn.miniapp.module.media.service.GrowthMediaAuthorization growthMediaAuthorization(){return mock(cn.jualn.miniapp.module.media.service.GrowthMediaAuthorization.class);}
+    @Bean cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess growthAccess(){return mock(cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess.class);}
+    @Bean cn.jualn.miniapp.module.post.service.growth.GrowthRecordService growthRecords(){return mock(cn.jualn.miniapp.module.post.service.growth.GrowthRecordService.class);}
+    @Bean cn.jualn.miniapp.module.media.service.growth.GrowthMediaService growthMedia(){return mock(cn.jualn.miniapp.module.media.service.growth.GrowthMediaService.class);}
+    @Bean cn.jualn.miniapp.module.media.api.GrowthMediaAuthorization growthMediaAuthorization(){return mock(cn.jualn.miniapp.module.media.api.GrowthMediaAuthorization.class);}
     @Bean cn.jualn.miniapp.module.content.service.GrowthManagementTargets growthTargets(){return mock(cn.jualn.miniapp.module.content.service.GrowthManagementTargets.class);}
-    @Bean cn.jualn.miniapp.module.notify.service.NotificationContentAccess ordinaryNotificationAccess(){return (user,type,id)->new cn.jualn.miniapp.module.notify.service.NotificationContentAccess.Decision(false,true,null);}
+    @Bean cn.jualn.miniapp.module.notify.api.NotificationContentAccess ordinaryNotificationAccess(){return (user,type,id)->new cn.jualn.miniapp.module.notify.api.NotificationContentAccess.Decision(false,true,null);}
 }

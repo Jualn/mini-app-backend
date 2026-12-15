@@ -1,8 +1,6 @@
 package cn.jualn.miniapp.module.wx.notice;
 
 import cn.jualn.miniapp.module.notify.channel.NotificationTemplateStatus;
-import cn.jualn.miniapp.module.notify.model.NotificationCategory;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;

@@ -6,10 +6,10 @@ import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.audit.enums.AuditScene;
-import cn.jualn.miniapp.module.audit.service.ProfileSafetyCheckService;
-import cn.jualn.miniapp.module.media.bo.ProfileMediaSnapshotBO;
-import cn.jualn.miniapp.module.media.service.MediaService;
+import cn.jualn.miniapp.module.audit.model.AuditScene;
+import cn.jualn.miniapp.module.audit.service.candidate.ProfileSafetyCheckService;
+import cn.jualn.miniapp.module.media.model.ProfileMediaSnapshot;
+import cn.jualn.miniapp.module.media.api.MediaService;
 import cn.jualn.miniapp.module.user.entity.UserProfile;
 import cn.jualn.miniapp.module.user.enums.UserStatus;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
@@ -195,7 +195,7 @@ public class UserProfiles {
         });
     }
 
-    private ProfileMediaSnapshotBO prepareProfileSnapshot(String key, String pointer) {
+    private ProfileMediaSnapshot prepareProfileSnapshot(String key, String pointer) {
         try {
             return mediaService.prepareProfileSnapshot(key);
         } catch (ContractProblemException failure) {

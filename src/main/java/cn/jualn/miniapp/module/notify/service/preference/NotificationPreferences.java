@@ -2,7 +2,6 @@ package cn.jualn.miniapp.module.notify.service.preference;
 
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.notify.bo.NotificationPreferencesBO;
 import cn.jualn.miniapp.module.notify.mapper.NotificationPreferenceMapper;
 import cn.jualn.miniapp.module.notify.model.NotificationCategory;
 import cn.jualn.miniapp.module.notify.model.NotificationChannel;
@@ -23,13 +22,13 @@ import java.util.Set;
 public class NotificationPreferences {
     private final NotificationPreferenceMapper preferenceMapper;
 
-    public NotificationPreferencesBO getPreferences() {
+    public NotificationPreferenceSettings getPreferences() {
         try { return preferences(user()); }
         catch (DataAccessException unavailable) { throw ContractProblemException.notificationPreferencesUnavailable(); }
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public NotificationPreferencesBO updatePreferences(NotificationPreferencesBO.Patch request) {
+    public NotificationPreferenceSettings updatePreferences(NotificationPreferenceSettings.Patch request) {
         long userId = user();
         if (request == null || request.changes() == null || request.changes().isEmpty() || request.changes().size() > 27)
             throw invalid("/changes", "SIZE");
@@ -48,16 +47,16 @@ public class NotificationPreferences {
         } catch (DataAccessException unavailable) { throw ContractProblemException.notificationPreferencesUnavailable(); }
     }
 
-    private NotificationPreferencesBO preferences(long userId) {
+    private NotificationPreferenceSettings preferences(long userId) {
         Map<String,Boolean> overrides = new HashMap<>();
         for (var row : preferenceMapper.selectByUserId(userId)) overrides.put(row.getCategory()+":"+row.getChannel(), row.getEnabled());
-        var items = new ArrayList<NotificationPreferencesBO.Item>(27);
+        var items = new ArrayList<NotificationPreferenceSettings.Item>(27);
         for (var category : NotificationCategory.values()) for (var channel : NotificationChannel.values()) {
             Boolean value = overrides.get(category+":"+channel);
-            items.add(new NotificationPreferencesBO.Item(category.name(), channel.name(),
+            items.add(new NotificationPreferenceSettings.Item(category.name(), channel.name(),
                     value == null ? channel == NotificationChannel.IN_APP : value, value == null ? "SYSTEM_DEFAULT" : "USER_OVERRIDE"));
         }
-        return new NotificationPreferencesBO("1", List.copyOf(items));
+        return new NotificationPreferenceSettings("1", List.copyOf(items));
     }
     private long user() {
         Long id = UserContext.getUserId();

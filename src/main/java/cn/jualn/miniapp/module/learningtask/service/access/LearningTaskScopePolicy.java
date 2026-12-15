@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.learningtask.service.access;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.article.service.ArticleCursor;
+import cn.jualn.miniapp.common.pagination.QueryBoundCursor;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Selection;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
@@ -375,7 +375,7 @@ public class LearningTaskScopePolicy implements cn.jualn.miniapp.module.learning
     public String articleOptionsVersion(long actor, Long task, String type, String org) {
         begin(actor);
         var d = authorization.currentNow(actor);
-        return ArticleCursor.fingerprint(Arrays.asList(actor, task, type, org, task == null ? null : taskTarget(task), persons.epoch(), d.authorizationVersion(), d.catalogVersion(), duties.encode(sources(actor, "LEARNING_MANAGE"))));
+        return QueryBoundCursor.fingerprint(Arrays.asList(actor, task, type, org, task == null ? null : taskTarget(task), persons.epoch(), d.authorizationVersion(), d.catalogVersion(), duties.encode(sources(actor, "LEARNING_MANAGE"))));
     }
 
     public String audienceVersion(long actor, long task) {

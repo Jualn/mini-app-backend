@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.person;
 
+import cn.jualn.miniapp.module.person.bo.PersonBO.*;
+
 import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
 import cn.jualn.miniapp.module.person.model.qualification.MentorQualification.ProfileWrite;
 import cn.jualn.miniapp.module.person.model.qualification.MentorQualification.QualificationChange;
@@ -19,9 +21,8 @@ import cn.jualn.miniapp.module.person.service.roster.RosterWorkbook;
 import cn.jualn.miniapp.module.person.service.qualification.MentorManagementService;
 import cn.jualn.miniapp.module.person.service.qualification.PersistentMentorQualification;
 
-import cn.jualn.miniapp.module.person.bo.PersonBO.*;
 import cn.jualn.miniapp.module.person.mapper.QualificationMapper;
-import cn.jualn.miniapp.module.post.service.MentorQualification;
+import cn.jualn.miniapp.module.post.api.MentorQualification;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import java.io.ByteArrayOutputStream;
 import java.time.*;
@@ -253,16 +254,16 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
         var approved=mentors().change(1,subject(mentor),new QualificationChange("APPROVE",null,"approved","ref"),key(),profile.etag());
         long post=sequence++;long category=db.queryForObject("SELECT MIN(id) FROM post_category",Long.class);
         db.update("INSERT INTO post(id,user_id,content,status,audit_status,post_type,category_id) VALUES(?,?,'question',2,1,'MENTOR_QA',?)",post,author,category);
-        var policy=new cn.jualn.miniapp.module.comment.service.PostQaCommentPolicy(new cn.jualn.miniapp.module.post.service.PostCommentPermissions(qualification()));
+        var policy=new cn.jualn.miniapp.module.comment.service.mentor.PostQaCommentPolicy(new cn.jualn.miniapp.module.post.service.mentor.PostCommentPermissions(qualification()));
         var entered=new CountDownLatch(1);var release=new CountDownLatch(1);var pool=Executors.newFixedThreadPool(2);
         try {
-            var answer=pool.submit(()->tx.execute(s->{String proof=policy.authorize(new cn.jualn.miniapp.module.post.bo.PostCommentAccessBO(author,"MENTOR_QA"),mentor,null,null);
+            var answer=pool.submit(()->tx.execute(s->{String proof=policy.authorize(new cn.jualn.miniapp.module.post.api.PostCommentAccess(author,"MENTOR_QA"),mentor,null,null);
                 entered.countDown();try {assertTrue(release.await(5,TimeUnit.SECONDS));} catch(InterruptedException e) {throw new IllegalStateException(e);}
                 return db.update("INSERT INTO comment(target_type,target_id,user_id,content,status,audit_status,mentor_evidence) VALUES(1,?,?,'formal answer',1,1,?)",post,mentor,proof);}));
             assertTrue(entered.await(5,TimeUnit.SECONDS));var revoke=pool.submit(()->mentors().change(1,subject(mentor),new QualificationChange("REVOKE",null,"withdraw","ref"),key(),approved.etag()));
             Thread.sleep(100);assertFalse(revoke.isDone());release.countDown();assertEquals(1,answer.get(10,TimeUnit.SECONDS));assertEquals("REVOKED",revoke.get(10,TimeUnit.SECONDS).value().qualificationStatus());
         } finally {release.countDown();pool.shutdownNow();}
-        assertThrows(ContractProblemException.class,()->tx.execute(s->policy.authorize(new cn.jualn.miniapp.module.post.bo.PostCommentAccessBO(author,"MENTOR_QA"),mentor,null,null)));
+        assertThrows(ContractProblemException.class,()->tx.execute(s->policy.authorize(new cn.jualn.miniapp.module.post.api.PostCommentAccess(author,"MENTOR_QA"),mentor,null,null)));
 
         var answers=mentors().answers(1,subject(mentor),1,20);assertEquals(1,answers.totalItems());assertEquals(Long.toString(post),answers.items().get(0).postId());
         assertEquals(0,context.getBean(QualificationMapper.class).answerCount(subject(author)));
@@ -284,7 +285,7 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
     @Test void qualificationExpiryBeforeCommitRollsBackFormalAnswerAndUnknownSourceBlocks() throws Exception {
         enableMentors();long mentor=user();var profile=mentors().put(1,subject(mentor),new ProfileWrite("position","unit","verified","ref"),key(),null,"*");
         mentors().change(1,subject(mentor),new QualificationChange("APPROVE",Instant.now().plusMillis(900).truncatedTo(java.time.temporal.ChronoUnit.MICROS),"approved","ref"),key(),profile.etag());
-        long comments=count("comment");var permissions=new cn.jualn.miniapp.module.post.service.PostCommentPermissions(qualification());
+        long comments=count("comment");var permissions=new cn.jualn.miniapp.module.post.service.mentor.PostCommentPermissions(qualification());
         assertThrows(ContractProblemException.class,()->tx.execute(s->{String proof=permissions.requireMentor(mentor);
             db.update("INSERT INTO comment(target_type,target_id,user_id,content,mentor_evidence) VALUES(1,1,?,'must roll back',?)",mentor,proof);
             try {Thread.sleep(1000);} catch(InterruptedException e) {throw new IllegalStateException(e);}return null;}));

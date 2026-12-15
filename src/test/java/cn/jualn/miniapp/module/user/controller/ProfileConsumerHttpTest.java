@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.user.controller;
 
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.config.JacksonConfig;
-import cn.jualn.miniapp.module.audit.service.ProfileSafetyCheckService;
+import cn.jualn.miniapp.module.audit.service.candidate.ProfileSafetyCheckService;
 import cn.jualn.miniapp.module.user.service.profile.EffectiveProfile;
 import cn.jualn.miniapp.module.user.service.profile.ProfileUpdateCommand;
 import cn.jualn.miniapp.module.user.web.profile.UserConverter;

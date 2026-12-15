@@ -2,8 +2,8 @@ package cn.jualn.miniapp.module.subject;
 
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.article.service.ArticleVisibility;
-import cn.jualn.miniapp.module.comment.service.CommentSubjectVisibility;
+import cn.jualn.miniapp.module.article.service.read.ArticleVisibility;
+import cn.jualn.miniapp.module.comment.service.access.CommentSubjectVisibility;
 import cn.jualn.miniapp.module.subject.mapper.SubjectExistenceMapper;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import org.junit.jupiter.api.Test;

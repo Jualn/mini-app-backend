@@ -1,14 +1,13 @@
 package cn.jualn.miniapp.module.media.mapper;
 
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentSimpleBO;
 import cn.jualn.miniapp.module.media.entity.MediaAttachment;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentSummary;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentTarget;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-
 import java.util.Collection;
 import java.util.List;
-import cn.jualn.miniapp.module.media.bo.AttachmentTargetBO;
 
 @Mapper
 public interface MediaAttachmentMapper extends BaseMapper<MediaAttachment> {
@@ -24,7 +23,7 @@ public interface MediaAttachmentMapper extends BaseMapper<MediaAttachment> {
 
     int insertBatch(@Param("list") List<MediaAttachment> attachments);
 
-    List<MediaAttachmentSimpleBO> selectSimpleBatchByTargetIds(
+    List<AttachmentSummary> selectSimpleBatchByTargetIds(
             @Param("targetType") Integer targetType,
             @Param("targetIds") Collection<Long> targetIds);
 
@@ -36,5 +35,5 @@ public interface MediaAttachmentMapper extends BaseMapper<MediaAttachment> {
     int insertLink(@Param("targetType") Integer targetType, @Param("targetId") Long targetId,
                    @Param("attachmentId") Long attachmentId, @Param("displayOrder") Integer displayOrder);
 
-    List<AttachmentTargetBO> selectTargets(@Param("attachmentId") Long attachmentId);
+    List<AttachmentTarget> selectTargets(@Param("attachmentId") Long attachmentId);
 }

@@ -3,11 +3,11 @@ package cn.jualn.miniapp.module.user.audit;
 import cn.jualn.miniapp.config.TimeConfig;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.audit.service.AuditResultCallback;
+import cn.jualn.miniapp.module.audit.api.AuditResultCallback;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
 import cn.jualn.miniapp.module.notify.payload.data.AuditResultNoticeData;
 import lombok.RequiredArgsConstructor;

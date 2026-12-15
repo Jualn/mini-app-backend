@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.common.web;
 
+import cn.jualn.miniapp.module.notify.service.inbox.NotificationStream;
+
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
@@ -8,38 +10,38 @@ import cn.jualn.miniapp.config.JacksonConfig;
 import cn.jualn.miniapp.module.auth.controller.AuthController;
 import cn.jualn.miniapp.module.auth.service.AuthService;
 import cn.jualn.miniapp.module.auth.service.LoginAttemptLimiter;
-import cn.jualn.miniapp.module.comment.bo.CommentCreateBO;
-import cn.jualn.miniapp.module.comment.controller.CommentController;
-import cn.jualn.miniapp.module.comment.converter.CommentConverter;
-import cn.jualn.miniapp.module.comment.service.CommentQueries;
-import cn.jualn.miniapp.module.comment.service.CommentService;
-import cn.jualn.miniapp.module.comment.service.CommunityCommentService;
-import cn.jualn.miniapp.module.media.service.MediaService;
-import cn.jualn.miniapp.module.notify.bo.NotificationCenterBO;
-import cn.jualn.miniapp.module.notify.controller.CanonicalNotificationController;
-import cn.jualn.miniapp.module.notify.converter.NotificationCatalogConverter;
-import cn.jualn.miniapp.module.notify.converter.NotificationCenterConverter;
-import cn.jualn.miniapp.module.notify.converter.NotificationPersonalConverter;
+import cn.jualn.miniapp.module.comment.service.author.CreateCommentCommand;
+import cn.jualn.miniapp.module.comment.web.CommentController;
+import cn.jualn.miniapp.module.comment.web.CommentConverter;
+import cn.jualn.miniapp.module.comment.service.query.CommentQueries;
+import cn.jualn.miniapp.module.comment.service.author.CommentService;
+import cn.jualn.miniapp.module.comment.service.community.CommunityCommentService;
+import cn.jualn.miniapp.module.media.api.MediaService;
+import cn.jualn.miniapp.module.notify.model.NotificationContent;
+import cn.jualn.miniapp.module.notify.web.inbox.CanonicalNotificationController;
+import cn.jualn.miniapp.module.notify.web.catalog.NotificationCatalogConverter;
+import cn.jualn.miniapp.module.notify.web.inbox.NotificationCenterConverter;
+import cn.jualn.miniapp.module.notify.web.personal.NotificationPersonalConverter;
 import cn.jualn.miniapp.module.notify.service.capability.NotificationCapabilityQueries;
 import cn.jualn.miniapp.module.notify.service.capability.NotificationCatalogQueries;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationCenterService;
 import cn.jualn.miniapp.module.notify.service.inbox.PersonalNotificationInbox;
 import cn.jualn.miniapp.module.notify.service.preference.NotificationPreferences;
 import cn.jualn.miniapp.module.post.PostProblems;
-import cn.jualn.miniapp.module.post.bo.PostCommunityBO;
-import cn.jualn.miniapp.module.post.bo.PostDetailBO;
-import cn.jualn.miniapp.module.post.bo.PostEditableBO;
-import cn.jualn.miniapp.module.post.bo.PostVersionedBO;
-import cn.jualn.miniapp.module.post.bo.PostWritePermission;
-import cn.jualn.miniapp.module.post.controller.PostController;
-import cn.jualn.miniapp.module.post.converter.PostConverter;
-import cn.jualn.miniapp.module.post.service.GrowthRecordAccess;
-import cn.jualn.miniapp.module.post.service.GrowthRecordService;
-import cn.jualn.miniapp.module.post.service.PostCommunityService;
-import cn.jualn.miniapp.module.post.service.PostEditingService;
-import cn.jualn.miniapp.module.post.service.PostPublicAccess;
-import cn.jualn.miniapp.module.post.service.PostQueries;
-import cn.jualn.miniapp.module.post.service.PostService;
+import cn.jualn.miniapp.module.post.service.community.CommunityPost;
+import cn.jualn.miniapp.module.post.model.PostDetail;
+import cn.jualn.miniapp.module.post.service.author.EditablePost;
+import cn.jualn.miniapp.module.post.model.VersionedPostValue;
+import cn.jualn.miniapp.module.post.model.PostWritePermission;
+import cn.jualn.miniapp.module.post.web.PostController;
+import cn.jualn.miniapp.module.post.web.PostConverter;
+import cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess;
+import cn.jualn.miniapp.module.post.service.growth.GrowthRecordService;
+import cn.jualn.miniapp.module.post.service.community.PostCommunityService;
+import cn.jualn.miniapp.module.post.service.author.PostEditingService;
+import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
+import cn.jualn.miniapp.module.post.service.query.PostQueries;
+import cn.jualn.miniapp.module.post.service.author.PostService;
 import cn.jualn.miniapp.module.report.service.personal.PersonalReport;
 import cn.jualn.miniapp.module.report.web.personal.ReportController;
 import cn.jualn.miniapp.module.report.service.personal.PersonalReports;
@@ -92,29 +94,29 @@ class ProviderContractWireTest {
         var editing = mock(PostEditingService.class);
         when(editing.edit(eq(7L), any(), nullable(String.class))).thenAnswer(call -> {
             PostProblems.match(call.getArgument(2), "\"current\"");
-            return new PostVersionedBO<>(new PostEditableBO(7L, "NORMAL", null, "Edited post",
+            return new VersionedPostValue<>(new EditablePost(7L, "NORMAL", null, "Edited post",
                     List.of(), null, List.of()), "\"edited\"");
         });
         var inbox = mock(NotificationCenterService.class);
         var comments = mock(CommentService.class);
         when(comments.acceptComment(any())).thenAnswer(call -> {
-            CommentCreateBO command = call.getArgument(0);
+            CreateCommentCommand command = call.getArgument(0);
             return new CommentService.AcceptedComment(19L, command.getTargetType(), command.getTargetId(),
                     command.getParentId(), OffsetDateTime.parse("2026-12-10T12:00:00+08:00"));
         });
-        var item = new NotificationCenterBO.Item("15", "INTERACTION", "POST_COMMENTED",
-                new NotificationCenterBO.Presentation("Comment added", "Preview", null, null, null),
-                null, null, new NotificationCenterBO.Target("POST_DETAIL", "7", "19", null, null),
+        var item = new NotificationStream.Item("15", "INTERACTION", "POST_COMMENTED",
+                new NotificationContent.Presentation("Comment added", "Preview", null, null, null),
+                null, null, new NotificationContent.Target("POST_DETAIL", "7", "19", null, null),
                 null, "2026-12-10T12:00:00+08:00");
         when(inbox.list(any())).thenReturn(
-                new NotificationCenterBO.Page(List.of(item), "next-page", true, "head"),
-                new NotificationCenterBO.Page(List.of(), null, false, "head"));
+                new NotificationStream.Page(List.of(item), "next-page", true, "head"),
+                new NotificationStream.Page(List.of(), null, false, "head"));
         when(inbox.get("15")).thenReturn(item);
-        var submission = new PostCommunityBO.Submission(7L, new PostCommunityBO.Lifecycle(
+        var submission = new CommunityPost.Submission(7L, new CommunityPost.Lifecycle(
                 OffsetDateTime.parse("2026-12-10T12:00:00+08:00"), "v1", null, "PRIVATE", "CHECKING",
                 false, false, null), List.of("VIEW"), null);
         when(community.create(any(), org.mockito.ArgumentMatchers.eq("wire-example"))).thenReturn(submission);
-        when(community.mine(7L)).thenReturn(new PostCommunityBO.Mine(PostDetailBO.builder()
+        when(community.mine(7L)).thenReturn(new CommunityPost.Mine(PostDetail.builder()
                 .id(7L).postType("NORMAL").content("Synthetic post").liked(false)
                 .commentPermission(PostWritePermission.allowed())
                 .author(UserSimpleBO.builder().id(8L).build()).attachments(List.of()).topics(List.of())
@@ -126,14 +128,14 @@ class ProviderContractWireTest {
                 new PostController(posts, community, mock(PostQueries.class),
                         mock(MediaService.class), Mappers.getMapper(PostConverter.class), editing,
                         mock(GrowthRecordAccess.class), mock(GrowthRecordService.class)),
-                new CommentController(comments, mock(CommunityCommentService.class), mock(PostPublicAccess.class),
+                new CommentController(org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.service.community.CommentThreads.class), comments, mock(CommunityCommentService.class), mock(PostPublicAccess.class),
                         mock(CommentQueries.class), mock(MediaService.class), Mappers.getMapper(CommentConverter.class)),
                 new CanonicalNotificationController(mock(PersonalNotificationInbox.class),
                         mock(NotificationPreferences.class), mock(NotificationCapabilityQueries.class),
                         new NotificationPersonalConverter(), inbox, Mappers.getMapper(NotificationCenterConverter.class),
                         mock(NotificationCatalogQueries.class), Mappers.getMapper(NotificationCatalogConverter.class)))
                 .setControllerAdvice(new GlobalExceptionHandler())
-                .addFilters(new cn.jualn.miniapp.module.post.controller.PostNoStoreFilter(), new SessionNoStoreFilter())
+                .addFilters(new cn.jualn.miniapp.module.post.web.PostNoStoreFilter(), new SessionNoStoreFilter())
                 .setMessageConverters(new MappingJackson2HttpMessageConverter(mapper)).build();
 
         var logout = mvc.perform(post("/v1/auth/logout")).andExpect(status().isNoContent())

@@ -1,11 +1,11 @@
 package cn.jualn.miniapp.module.content.service;
 
 import cn.jualn.miniapp.module.content.mapper.GrowthContentMapper;
-import cn.jualn.miniapp.module.post.service.GrowthRecordAccess;
+import cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess;
 import lombok.RequiredArgsConstructor;
 import cn.jualn.miniapp.module.content.bo.ManagementTarget;
-import cn.jualn.miniapp.module.post.bo.GrowthRecordBO.Link;
-import cn.jualn.miniapp.module.post.GrowthProblems;
+import cn.jualn.miniapp.module.post.service.growth.GrowthRecord.Link;
+import cn.jualn.miniapp.module.post.service.growth.GrowthProblems;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
@@ -44,7 +44,7 @@ public class GrowthManagementTargets {
         return locations(List.of(new ManagementTarget.Reference(type, id))).get(type + ":" + id);
     }
 
-    public Long root(String type,long id){try{return mapper.root(type,id);}catch(org.springframework.dao.DataAccessException failure){throw cn.jualn.miniapp.module.post.GrowthProblems.source();}}
+    public Long root(String type,long id){try{return mapper.root(type,id);}catch(org.springframework.dao.DataAccessException failure){throw cn.jualn.miniapp.module.post.service.growth.GrowthProblems.source();}}
     public boolean require(String type,long id,long actor,String duty,String...permissions){var root=root(type,id);if(root==null)return false;access.requireAdmin(root,actor,duty,permissions);return true;}
-    public cn.jualn.miniapp.module.post.bo.GrowthRecordBO.Link link(String type,long id){var root=root(type,id);return root==null?null:access.link(root);}
+    public cn.jualn.miniapp.module.post.service.growth.GrowthRecord.Link link(String type,long id){var root=root(type,id);return root==null?null:access.link(root);}
 }

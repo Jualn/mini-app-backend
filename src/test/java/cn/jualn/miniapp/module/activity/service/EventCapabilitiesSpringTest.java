@@ -22,15 +22,15 @@ import cn.jualn.miniapp.module.activity.service.query.ActivityReadModelMapper;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
-import cn.jualn.miniapp.module.audit.service.ContentSafetyInvalidation;
+import cn.jualn.miniapp.module.audit.service.safety.ContentSafetyInvalidation;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.comment.mapper.CommentMapper;
-import cn.jualn.miniapp.module.comment.service.CommentCounters;
+import cn.jualn.miniapp.module.comment.service.statistics.CommentCounters;
 import cn.jualn.miniapp.module.eventcontent.service.EventContactCodec;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
 import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
 import cn.jualn.miniapp.module.media.TestMediaService;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventProjection;
 import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
@@ -102,11 +102,11 @@ class EventCapabilitiesSpringTest {
         @Bean AdminAuditJournal audit() { return mock(AdminAuditJournal.class); }
         @Bean ContentSafetyInvalidation reviews() { return mock(ContentSafetyInvalidation.class); }
         @Bean CommentMapper comments() { return mock(CommentMapper.class); }
-        @Bean cn.jualn.miniapp.module.post.service.PostInteractionSubject posts() {
-            return mock(cn.jualn.miniapp.module.post.service.PostInteractionSubject.class);
+        @Bean cn.jualn.miniapp.module.post.service.interaction.PostInteractionSubject posts() {
+            return mock(cn.jualn.miniapp.module.post.service.interaction.PostInteractionSubject.class);
         }
-        @Bean cn.jualn.miniapp.module.article.service.ArticleService articles() {
-            return mock(cn.jualn.miniapp.module.article.service.ArticleService.class);
+        @Bean cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions articles() {
+            return mock(cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions.class);
         }
     }
 

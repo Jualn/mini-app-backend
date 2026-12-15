@@ -19,7 +19,7 @@ import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
-import cn.jualn.miniapp.module.media.service.MediaQueries;
+import cn.jualn.miniapp.module.media.api.MediaQueries;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

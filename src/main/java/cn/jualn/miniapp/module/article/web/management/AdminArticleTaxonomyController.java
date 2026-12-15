@@ -1,18 +1,21 @@
 package cn.jualn.miniapp.module.article.web.management;
-import cn.jualn.miniapp.module.article.service.ArticleTaxonomy;
-import cn.jualn.miniapp.module.article.converter.ArticleConverter;
-import cn.jualn.miniapp.module.article.vo.ArticleRepresentations.*;
+
+import cn.jualn.miniapp.module.article.web.ArticleRepresentations.*;
+
 import cn.jualn.miniapp.common.web.StrongEtag;
+import cn.jualn.miniapp.module.article.service.taxonomy.ArticleTaxonomy;
+import cn.jualn.miniapp.module.article.web.ArticleConverter;
 import java.net.URI;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+
 @Validated @RestController @RequiredArgsConstructor
 public class AdminArticleTaxonomyController {
  private final ArticleTaxonomy service;
  private final ArticleConverter converter;
- @GetMapping("/v1/admin/article-categories") public ResponseEntity<Categories> categories() { return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Categories(service.categories(true).stream().map(converter::category).toList())); }
+ @GetMapping("/v1/admin/article-categories") public ResponseEntity<Categories> categories() { return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Categories(service.managedCategories().stream().map(converter::category).toList())); }
  @GetMapping("/v1/admin/article-categories/{categoryId}") public ResponseEntity<Category> category(@PathVariable String categoryId) {
   var c=service.category(ArticleConverter.lookupId(categoryId)); return ResponseEntity.ok().cacheControl(CacheControl.noStore()).eTag(StrongEtag.of("article-category",c.id(),c.revision())).body(converter.category(c));
  }

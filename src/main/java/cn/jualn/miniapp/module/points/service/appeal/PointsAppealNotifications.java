@@ -10,11 +10,11 @@ import cn.jualn.miniapp.infrastructure.async.job.JobExecutionContext;
 import cn.jualn.miniapp.infrastructure.async.job.JobHandler;
 import cn.jualn.miniapp.infrastructure.async.job.JobService;
 import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
-import cn.jualn.miniapp.module.notify.bo.NotificationCenterBO;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotificationContent;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.model.NotificationChannel;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
-import cn.jualn.miniapp.module.notify.service.NotificationCreator;
+import cn.jualn.miniapp.module.notify.api.NotificationCreator;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.points.mapper.PointsAssessmentMapper;
@@ -111,9 +111,9 @@ public class PointsAppealNotifications {
                 ? ("UPHELD".equals(appeal.status()) ? "你的积分异议已处理，维持原结果。" : "你的积分异议已确认。")
                     + "请在我的积分异议中查看详情。"
                 : "相关积分异议已处理，请在考核管理中核对最新结果。";
-        var snapshot = new NotificationCenterBO.Snapshot(
-                new NotificationCenterBO.Presentation(type.getDesc(),text,null,null,null),null,
-                personal ? new NotificationCenterBO.Subject("POINTS_APPEAL",appeal.id()) : null,null);
+        var snapshot = new NotificationContent.Snapshot(
+                new NotificationContent.Presentation(type.getDesc(),text,null,null,null),null,
+                personal ? new NotificationContent.Subject("POINTS_APPEAL",appeal.id()) : null,null);
         var result = notifications.create(NotifyPayload.builder()
                 .receiverId(recipient.user()).type(type).title(type.getDesc()).content(text)
                 .sourceKey(recipient.key()).snapshot(snapshot).allowedChannels(Set.of(NotificationChannel.IN_APP))

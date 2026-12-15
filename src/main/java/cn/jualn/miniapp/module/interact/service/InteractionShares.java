@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.interact.service;
 
 import cn.jualn.miniapp.module.interact.service.impl.InteractionAccess;
-import cn.jualn.miniapp.module.article.service.ArticleService;
+import cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.interact.entity.ShareRecord;
 import cn.jualn.miniapp.module.interact.mapper.ShareRecordMapper;
@@ -17,7 +17,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class InteractionShares {
     private final ShareRecordMapper shareRecordMapper;
-    private final ArticleService articleService;
+    private final ArticleInteractions articleService;
     private final InteractionAccess access;
     private final cn.jualn.miniapp.module.interact.mapper.PostInteractionMapper postFacts;
 

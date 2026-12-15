@@ -1,5 +1,10 @@
 package cn.jualn.miniapp.module.notify.service;
 
+import cn.jualn.miniapp.module.notify.service.delivery.NotificationDeliveryService;
+
+import cn.jualn.miniapp.module.notify.service.delivery.NotificationDispatch;
+import cn.jualn.miniapp.module.notify.service.reminder.ReminderReconcileService;
+
 import cn.jualn.miniapp.module.notify.service.fanout.NotificationFanOut;
 import cn.jualn.miniapp.module.activity.service.ActivityTestServices;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityDeliveryEligibility;
@@ -19,7 +24,6 @@ import cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionServic
 
 import cn.jualn.miniapp.module.notify.mapper.*;
 import cn.jualn.miniapp.module.notify.reminder.*;
-import cn.jualn.miniapp.module.notify.service.impl.*;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
@@ -48,7 +52,7 @@ class ActivityReminderDatabaseTest {
     NotifyPlanMapper plans; NotificationMapper notifications;
     ActivityReminderSubjectStatus status; ReminderReconcileService reconcile; NotificationFanOut notify;
     ActivityEnrollmentService enrollment; ActivityEnrollmentMapper recipients;
-    JobService jobs; WxMpNoticeSendService provider; NotificationDeliveryServiceImpl delivery;
+    JobService jobs; WxMpNoticeSendService provider; NotificationDispatch delivery; NotificationDeliveryService planning;
     final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
     final ActivityReminderPolicy policy = new ActivityReminderPolicy();
     final long activityId=71001, firstUser=72001;
@@ -85,7 +89,9 @@ class ActivityReminderDatabaseTest {
         reconcile=proxied(new ReminderReconcileService(plans,jobs));
         var inbox=proxied(new NotificationInboxService(notifications)); var meters=new SimpleMeterRegistry();
         provider=mock(WxMpNoticeSendService.class);
-        delivery=new NotificationDeliveryServiceImpl(sql.getMapper(NotificationDeliveryMapper.class),notifications,meters,inbox,jobs,json,cn.jualn.miniapp.module.notify.TestNotificationChannels.create(provider,mock(cn.jualn.miniapp.module.wx.service.WxMiniNoticeSendService.class),json),sql.getMapper(NotificationPreferenceMapper.class),tx,new cn.jualn.miniapp.module.notify.service.NotificationEligibility(java.util.List.of(new ActivityDeliveryEligibility(status)),plans));
+        var channels=cn.jualn.miniapp.module.notify.TestNotificationChannels.create(provider,mock(cn.jualn.miniapp.module.wx.service.WxMiniNoticeSendService.class),json);
+        planning=new NotificationDeliveryService(sql.getMapper(NotificationDeliveryMapper.class),inbox,jobs,json,channels);
+        delivery=new NotificationDispatch(sql.getMapper(NotificationDeliveryMapper.class),notifications,meters,json,channels,sql.getMapper(NotificationPreferenceMapper.class),tx,new cn.jualn.miniapp.module.notify.service.delivery.NotificationEligibility(java.util.List.of(new ActivityDeliveryEligibility(status)),plans));
         var validator=mock(SubjectExistenceService.class); when(validator.exists(eq(TargetType.ACTIVITY),anyLong())).thenReturn(true);
         notify=new NotificationFanOut(
                 notifications,
@@ -94,10 +100,10 @@ class ActivityReminderDatabaseTest {
                 mock(UserService.class),
                 java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(enrollment,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(PublicEventSubscriptionService.class))),
                 tx,
-                new cn.jualn.miniapp.module.notify.service.impl.NotificationCreationService(notifications,
+                new cn.jualn.miniapp.module.notify.service.creation.NotificationCreationService(notifications,
                 meters,
                 inbox,
-                delivery,
+                planning,
                 mock(RedisService.class),
                 validator,
                 json,
@@ -289,11 +295,11 @@ class ActivityReminderDatabaseTest {
     @Test void activeEventsUseCurrentUnionDeduplicateAndCancellationAndEarlyEndAreNotFilteredByActive() {
         subscriber(firstUser,1); registrant(firstUser+1,1); subscriber(firstUser+2,1); registrant(firstUser+2,1);
         var context=mock(JobExecutionContext.class);
-        var snapshot=new cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Snapshot(
-                new cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Presentation("时间已变更",null,"new title",null,
-                        List.of(new cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Change("活动开始","原待定","2030-01-01T09:00:00+08:00")),"new title",null),null,
-                new cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Subject("ACTIVITY",Long.toString(activityId)),
-                new cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Target("ACTIVITY_DETAIL",null,null,Long.toString(activityId),null));
+        var snapshot=new cn.jualn.miniapp.module.notify.model.NotificationContent.Snapshot(
+                new cn.jualn.miniapp.module.notify.model.NotificationContent.Presentation("时间已变更",null,"new title",null,
+                        List.of(new cn.jualn.miniapp.module.notify.model.NotificationContent.Change("活动开始","原待定","2030-01-01T09:00:00+08:00")),"new title",null),null,
+                new cn.jualn.miniapp.module.notify.model.NotificationContent.Subject("ACTIVITY",Long.toString(activityId)),
+                new cn.jualn.miniapp.module.notify.model.NotificationContent.Target("ACTIVITY_DETAIL",null,null,Long.toString(activityId),null));
         var event=new cn.jualn.miniapp.module.notify.async.BusinessNotificationJobPayload(TargetType.ACTIVITY.getCode(),activityId,"activity:71001:time:v2",13,
                 "SUBSCRIBERS_OR_REGISTERED_USERS","时间已变更","time",snapshot);
         notify.broadcastBusinessNotification(event,context); notify.broadcastBusinessNotification(event,context);

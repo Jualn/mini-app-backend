@@ -1,7 +1,10 @@
 package cn.jualn.miniapp.module.notify.service;
 
+import cn.jualn.miniapp.module.notify.service.creation.NotificationAcceptance;
+import cn.jualn.miniapp.module.notify.service.reminder.ReminderOccurrence;
+
 import cn.jualn.miniapp.module.notify.service.fanout.NotificationFanOut;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource;

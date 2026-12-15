@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.notify.service.inbox;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.notify.bo.NotificationInboxBO;
 import org.springframework.http.HttpStatus;
 
 import java.nio.charset.StandardCharsets;
@@ -17,7 +16,7 @@ public final class NotificationCursorCodec {
 
     private NotificationCursorCodec() {}
 
-    public static String encode(long userId, NotificationInboxBO.Query query,
+    public static String encode(long userId, PersonalInbox.Query query,
                                 LocalDateTime createdAt, long id) {
         if (createdAt == null || id <= 0) return null;
         String raw = String.join("|", VERSION, createdAt.toString(), Long.toString(id),
@@ -26,7 +25,7 @@ public final class NotificationCursorCodec {
                 .encodeToString(raw.getBytes(StandardCharsets.UTF_8));
     }
 
-    public static Position decode(long userId, NotificationInboxBO.Query query) {
+    public static Position decode(long userId, PersonalInbox.Query query) {
         if (query.cursor() == null) return null;
         if (query.cursor().isBlank()) throw invalid();
         try {
@@ -42,7 +41,7 @@ public final class NotificationCursorCodec {
         }
     }
 
-    private static String fingerprint(long userId, NotificationInboxBO.Query query) {
+    private static String fingerprint(long userId, PersonalInbox.Query query) {
         String canonical = String.join("\n", Long.toString(userId),
                 query.category() == null ? "" : query.category().name(),
                 query.isRead() == null ? "" : query.isRead().toString(),

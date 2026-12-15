@@ -1,27 +1,29 @@
 package cn.jualn.miniapp.module.post;
 
-import cn.jualn.miniapp.module.post.service.MentorQualification;
-import cn.jualn.miniapp.module.post.service.PostCommentPermissions;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.module.audit.api.AuditReservationResult;
+import cn.jualn.miniapp.module.audit.entity.ContentAuditLog;
+import cn.jualn.miniapp.module.audit.model.AuditScene;
+import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
+import cn.jualn.miniapp.module.audit.api.AuditReservationService;
+import cn.jualn.miniapp.module.audit.service.candidate.PostCandidateAuditCallback;
+import cn.jualn.miniapp.module.audit.service.candidate.PostSafetyCheckService;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
+import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.post.api.MentorQualification;
+import cn.jualn.miniapp.module.post.model.PostWritePermission;
 import cn.jualn.miniapp.module.post.service.PostCursorCodec;
 import cn.jualn.miniapp.module.post.service.PostRepresentationTags;
-import cn.jualn.miniapp.module.post.service.UnavailableMentorQualification;
-import cn.jualn.miniapp.module.post.bo.PostEditableBO;
-import cn.jualn.miniapp.module.post.bo.PostWritePermission;
-import cn.jualn.miniapp.module.audit.service.AuditReservationService;
-import cn.jualn.miniapp.module.audit.service.PostCandidateAuditCallback;
-import cn.jualn.miniapp.module.audit.service.PostSafetyCheckService;
-import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
-import cn.jualn.miniapp.module.audit.entity.ContentAuditLog;
-import cn.jualn.miniapp.module.audit.bo.AuditReserveResultBO;
-import cn.jualn.miniapp.module.media.bo.AttachmentItemBO;
+import cn.jualn.miniapp.module.post.service.author.EditablePost;
+import cn.jualn.miniapp.module.post.service.mentor.PostCommentPermissions;
+import cn.jualn.miniapp.module.post.service.mentor.UnavailableMentorQualification;
+import cn.jualn.miniapp.module.post.web.PostEditRequest;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse;
-import cn.jualn.miniapp.module.audit.enums.AuditScene;
-import cn.jualn.miniapp.module.media.enums.MediaType;
-import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.post.dto.request.PostEditRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -31,8 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-import java.util.List;
-import java.util.Set;
 
 class PostOrganizationPolicyTest {
     @Test void noSourceCannotGrantMentorRightsAndMalformedPositiveDecisionIsUnavailable() {
@@ -59,8 +59,8 @@ class PostOrganizationPolicyTest {
     }
     @Test void completeRepresentationAndRevisionChangeStrongTag() {
         var tags=new PostRepresentationTags(new ObjectMapper());
-        var one=new PostEditableBO(1L,"NORMAL",null,"text",List.of(),null,List.of(2L,3L));
-        var reorder=new PostEditableBO(1L,"NORMAL",null,"text",List.of(),null,List.of(3L,2L));
+        var one=new EditablePost(1L,"NORMAL",null,"text",List.of(),null,List.of(2L,3L));
+        var reorder=new EditablePost(1L,"NORMAL",null,"text",List.of(),null,List.of(3L,2L));
         assertNotEquals(tags.tag(one,1),tags.tag(reorder,1));assertNotEquals(tags.tag(one,1),tags.tag(one,2));
     }
     @Test void textAndCandidateMediaDecisionsAreStrictAndCannotPublishViaCallback() {
@@ -72,9 +72,9 @@ class PostOrganizationPolicyTest {
         result.setSuggest("risky");assertEquals(422,assertThrows(ContractProblemException.class,()->safety.check(7,1,"text",List.of())).getStatus().value());
         result.setSuggest("unknown");assertEquals(503,assertThrows(ContractProblemException.class,()->safety.check(7,1,"text",List.of())).getStatus().value());
         result.setSuggest("pass");response.setErrcode(1);assertEquals(503,assertThrows(ContractProblemException.class,()->safety.check(7,1,"text",List.of())).getStatus().value());
-        when(reserve.reserveAuditLogs(any())).thenReturn(AuditReserveResultBO.builder().mediaItems(List.of(AuditReserveResultBO.MediaItem.builder().auditLogId(5L).build())).build());
+        when(reserve.reserveAuditLogs(any())).thenReturn(AuditReservationResult.builder().mediaItems(List.of(AuditReservationResult.MediaItem.builder().auditLogId(5L).build())).build());
         when(logs.selectById(5L)).thenReturn(ContentAuditLog.builder().targetId(1L).targetType(AuditScene.POST_EDIT.getCode()).finalResult(1).build());
-        var image=AttachmentItemBO.builder().type(MediaType.IMAGE).url("https://cdn.example/immutable").build();
+        var image=AttachmentDeclaration.builder().type(MediaType.IMAGE).url("https://cdn.example/immutable").build();
         assertDoesNotThrow(()->safety.check(7,1,null,List.of(image)));
         when(logs.selectById(5L)).thenReturn(ContentAuditLog.builder().targetId(2L).targetType(AuditScene.POST_EDIT.getCode()).finalResult(1).build());
         assertEquals(503,assertThrows(ContractProblemException.class,()->safety.check(7,1,null,List.of(image))).getStatus().value());

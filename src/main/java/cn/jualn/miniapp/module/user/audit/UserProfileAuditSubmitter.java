@@ -1,10 +1,10 @@
 package cn.jualn.miniapp.module.user.audit;
 
-import cn.jualn.miniapp.module.audit.enums.AuditScene;
+import cn.jualn.miniapp.module.audit.model.AuditScene;
 import cn.jualn.miniapp.module.media.enums.MediaType;
-import cn.jualn.miniapp.module.audit.bo.AuditReserveBO;
-import cn.jualn.miniapp.module.audit.bo.AuditReserveResultBO;
-import cn.jualn.miniapp.module.audit.service.AuditReservationService;
+import cn.jualn.miniapp.module.audit.api.ReserveAuditCommand;
+import cn.jualn.miniapp.module.audit.api.AuditReservationResult;
+import cn.jualn.miniapp.module.audit.api.AuditReservationService;
 import cn.jualn.miniapp.module.user.service.profile.ProfileUpdateCommand;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -45,7 +45,7 @@ public class UserProfileAuditSubmitter {
         }
 
         auditReservationService.reserveAuditLogs(
-                AuditReserveBO.builder()
+                ReserveAuditCommand.builder()
                         .auditScene(auditScene)
                         .targetId(userId)
                         .textContent(content)
@@ -60,11 +60,11 @@ public class UserProfileAuditSubmitter {
         }
 
         auditReservationService.reserveAuditLogs(
-                AuditReserveBO.builder()
+                ReserveAuditCommand.builder()
                         .auditScene(auditScene)
                         .targetId(userId)
                         .mediaItems(List.of(
-                                AuditReserveBO.MediaItem.builder()
+                                ReserveAuditCommand.MediaItem.builder()
                                         .mediaType(MediaType.fromCode(MEDIA_TYPE_IMAGE_CODE))
                                         .mediaUrl(mediaUrl)
                                         .build()

@@ -1,17 +1,15 @@
 package cn.jualn.miniapp.module.notify.service.capability;
 
 import cn.jualn.miniapp.config.TimeConfig;
-import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.notify.bo.NotificationCatalogBO;
 import cn.jualn.miniapp.module.notify.channel.NotificationChannels;
 import cn.jualn.miniapp.module.notify.model.NotificationCategory;
 import cn.jualn.miniapp.module.notify.model.NotificationChannel;
 import org.springframework.stereotype.Service;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.model.NotificationSubscriptionScene;
-import cn.jualn.miniapp.module.notify.service.NotificationSubscriptionContext;
+import cn.jualn.miniapp.module.notify.api.NotificationSubscriptionContext;
 import cn.jualn.miniapp.module.notify.channel.NotificationTemplateStatus;
 import org.springframework.beans.factory.annotation.Autowired;
 import java.util.Map;
@@ -20,7 +18,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeMap;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 @Service
 public class NotificationCatalogQueries {
     private final NotificationChannels channels;
@@ -30,8 +27,8 @@ public class NotificationCatalogQueries {
         this.channels=channels; this.contexts=List.copyOf(contexts);
     }
     public NotificationCatalogQueries(NotificationChannels channels) { this(channels,List.of()); }
-    public NotificationCatalogBO.Options options(NotificationCategory category) { return options(category,null,null); }
-    public NotificationCatalogBO.Options options(NotificationCategory category,
+    public NotificationCatalog.Options options(NotificationCategory category) { return options(category,null,null); }
+    public NotificationCatalog.Options options(NotificationCategory category,
             NotificationSubscriptionScene scene, Long resourceId){
         if(UserContext.getUserId()==null)throw ContractProblemException.unauthorized("未登录或Token已过期");
         if (scene != null && category != null || (scene == null || !scene.resourceRequired()) && resourceId != null
@@ -54,24 +51,24 @@ public class NotificationCatalogQueries {
                     metadataById.put(item.templateId(),item);
                 }
             }
-            var items=new ArrayList<NotificationCatalogBO.Option>();
+            var items=new ArrayList<NotificationCatalog.Option>();
             byId.forEach((id,types)->{
                 var metadata=metadataById.get(id);
-                items.add(new NotificationCatalogBO.Option(id,metadata.title(),metadata.subscriptionKind(),
+                items.add(new NotificationCatalog.Option(id,metadata.title(),metadata.subscriptionKind(),
                         types.stream().map(t->NotificationCategory.of(t).name()).distinct().sorted().toList(),types.stream().map(Enum::name).distinct().sorted().toList()));
             });
-            return new NotificationCatalogBO.Options(now(),channels.configurationRevision(),3,List.copyOf(items),scene==null?null:scene.name(),resourceId==null?null:resourceId.toString());
+            return new NotificationCatalog.Options(now(),channels.configurationRevision(),3,List.copyOf(items),scene==null?null:scene.name(),resourceId==null?null:resourceId.toString());
         }catch(org.springframework.dao.DataAccessException unavailable){throw unavailable();}
     }
-    public NotificationCatalogBO.Status status(){
-        var items=new ArrayList<NotificationCatalogBO.StatusItem>(99);
+    public NotificationCatalog.Status status(){
+        var items=new ArrayList<NotificationCatalog.StatusItem>(99);
         for(var type:NotificationCategory.types())for(var channel:NotificationChannel.values()){
             var state=channel==NotificationChannel.IN_APP
                     ?new NotificationTemplateStatus("READY",List.of(),null,null,null)
                     :channels.status(channel.name(),type);
-            items.add(new NotificationCatalogBO.StatusItem(NotificationCategory.of(type).name(),type.name(),channel.name(),state.status(),state.issues(),state.templateId(),state.title(),state.subscriptionKind()));
+            items.add(new NotificationCatalog.StatusItem(NotificationCategory.of(type).name(),type.name(),channel.name(),state.status(),state.issues(),state.templateId(),state.title(),state.subscriptionKind()));
         }
-        return new NotificationCatalogBO.Status(now(),channels.configurationRevision(),List.copyOf(items));
+        return new NotificationCatalog.Status(now(),channels.configurationRevision(),List.copyOf(items));
     }
     public static OffsetDateTime now(){return OffsetDateTime.now(TimeConfig.BUSINESS_ZONE);}
     public static ContractProblemException unavailable(){return new ContractProblemException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"/problems/service-unavailable","通知依赖暂不可用");}

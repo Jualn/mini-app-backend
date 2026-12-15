@@ -1,6 +1,5 @@
 package cn.jualn.miniapp.module.notify.model;
 
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import java.util.List;
 
 /** User intent at consent time, independent of delivery event identity. */

@@ -1,12 +1,13 @@
 package cn.jualn.miniapp.module.report.service.casework;
 
+import cn.jualn.miniapp.module.notify.model.NotificationContent.*;
+
 import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.module.report.mapper.ReportMapper;
 import cn.jualn.miniapp.module.report.mapper.ReportResolutionMapper;
 import cn.jualn.miniapp.module.report.entity.ReportResolution;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
-import cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.*;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;

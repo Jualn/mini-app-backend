@@ -10,11 +10,12 @@ import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
 import cn.jualn.miniapp.module.article.mapper.ArticleCategoryMapper;
 import cn.jualn.miniapp.module.article.mapper.ArticleMapper;
-import cn.jualn.miniapp.module.article.service.ArticleServiceImpl;
-import cn.jualn.miniapp.module.article.service.ArticleProjection;
+import cn.jualn.miniapp.module.article.service.read.ArticleCards;
+import cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions;
+import cn.jualn.miniapp.module.article.service.read.ArticleProjection;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
-import cn.jualn.miniapp.module.audit.service.AttachmentHistoryReader;
+import cn.jualn.miniapp.module.audit.service.history.AttachmentHistoryReader;
 import cn.jualn.miniapp.module.content.service.AttachmentReferenceReader;
 import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
 import cn.jualn.miniapp.module.content.mapper.AttachmentReferenceMapper;
@@ -24,15 +25,15 @@ import cn.jualn.miniapp.module.home.mapper.HomeBannerMapper;
 import cn.jualn.miniapp.module.home.service.HomeBannerService;
 import cn.jualn.miniapp.module.home.service.HomeSummaryQueries;
 import cn.jualn.miniapp.module.home.service.HomeSummaryService;
-import cn.jualn.miniapp.module.media.converter.MediaConverter;
+import cn.jualn.miniapp.module.media.service.attachment.AttachmentMapping;
 import cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper;
 import cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper;
-import cn.jualn.miniapp.module.media.service.AttachmentManagementService;
-import cn.jualn.miniapp.module.media.service.AttachmentReadService;
-import cn.jualn.miniapp.module.media.service.MediaAccess;
-import cn.jualn.miniapp.module.media.service.MediaQueriesService;
-import cn.jualn.miniapp.module.media.service.MediaUploadRecordService;
-import cn.jualn.miniapp.module.media.service.PublicImageReuse;
+import cn.jualn.miniapp.module.media.service.attachment.AttachmentManagementService;
+import cn.jualn.miniapp.module.media.service.attachment.AttachmentReadService;
+import cn.jualn.miniapp.module.media.api.MediaAccess;
+import cn.jualn.miniapp.module.media.service.attachment.MediaQueriesService;
+import cn.jualn.miniapp.module.media.service.upload.MediaUploadRecordService;
+import cn.jualn.miniapp.module.media.service.delivery.PublicImageReuse;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
@@ -125,8 +126,11 @@ class HomeV1DatabaseTest {
                 new ClassPathResource("mapper/ArticleMapper.xml"), new ClassPathResource("mapper/MediaAttachmentMapper.xml"));
         var sql = new SqlSessionTemplate(factory.getObject());
         var mapper = sql.getMapper(HomeBannerMapper.class);
-        var articles = new ArticleServiceImpl(sql.getMapper(ArticleMapper.class), sql.getMapper(ArticleCategoryMapper.class),
-                new ArticleProjection(sql.getMapper(ArticleCategoryMapper.class), null, null, null, json, null));
+        var articleMapper = sql.getMapper(ArticleMapper.class);
+        var categoryMapper = sql.getMapper(ArticleCategoryMapper.class);
+        var projection = new ArticleProjection(categoryMapper, null, null, null, json, null);
+        var articles = new ArticleCards(articleMapper, categoryMapper, projection);
+        var articleInteractions = new ArticleInteractions(articleMapper, categoryMapper, projection);
         var timelines = mock(TimelineService.class);
         var now = LocalDateTime.now(ZoneId.of("Asia/Shanghai"));
         var ongoing = main(now.minusHours(1), now.plusHours(1), 2);
@@ -143,7 +147,7 @@ class HomeV1DatabaseTest {
         when(authorization.current(7)).thenReturn(decision);
         when(decision.canUseAdmin()).thenReturn(true);
         var attachments = sql.getMapper(MediaAttachmentMapper.class);
-        var converter = org.mapstruct.factory.Mappers.getMapper(MediaConverter.class);
+        var converter = org.mapstruct.factory.Mappers.getMapper(AttachmentMapping.class);
         var queries = new MediaQueriesService(converter, attachments, null, null);
         var read = mock(AttachmentReadService.class);
         when(read.getPublicAttachment(any())).thenThrow(ContractProblemException.notFound("附件不存在"));
@@ -156,10 +160,10 @@ class HomeV1DatabaseTest {
             context.registerBean(DataSourceTransactionManager.class, () -> new DataSourceTransactionManager(fresh));
             context.registerBean(AttachmentManagementService.class, () -> new AttachmentManagementService(
                     authorization, attachments, mock(MediaUploadRecordMapper.class), converter, references, mock(AttachmentHistoryReader.class)));
-            context.registerBean(cn.jualn.miniapp.module.article.service.ArticleOrganizationPolicy.class,
-                    () -> mock(cn.jualn.miniapp.module.article.service.ArticleOrganizationPolicy.class));
+            context.registerBean(cn.jualn.miniapp.module.article.service.access.ArticleOrganizationPolicy.class,
+                    () -> mock(cn.jualn.miniapp.module.article.service.access.ArticleOrganizationPolicy.class));
             context.registerBean(HomeBannerService.class, () -> new HomeBannerService(mapper, authorization, articles, activities, images));
-            context.registerBean(HomeSummaryQueries.class, () -> new HomeSummaryQueries(mapper, articles, activities, images));
+            context.registerBean(HomeSummaryQueries.class, () -> new HomeSummaryQueries(mapper, articles, articleInteractions, activities, images));
             context.registerBean(HomeSummaryService.class);
             context.refresh();
             var service = context.getBean(HomeBannerService.class);

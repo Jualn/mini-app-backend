@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.publicevent.bo;
 
-import cn.jualn.miniapp.module.media.bo.AttachmentItemBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
 import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -47,6 +47,6 @@ public class PublicEventUpdateBO {
     private String officialUrl;
 
     private List<TimelineItemBO> timelineItems;
-    private List<AttachmentItemBO> attachmentItems;
+    private List<AttachmentDeclaration> attachmentItems;
 }
 

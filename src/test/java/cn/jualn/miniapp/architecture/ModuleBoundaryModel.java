@@ -77,8 +77,13 @@ final class ModuleBoundaryModel {
                 || name.contains(".bootstrap.") || name.contains(".mapper.") || name.contains(".entity.")
                 || name.contains(".controller.") || name.contains(".web.");
     }
+    private static boolean sharedMediaWire(String name) {
+        // Canonical attachment wire values and their pure converter are shared by HTTP adapters only.
+        return name.startsWith(BASE + "media.api.attachment.");
+    }
+
     static boolean representation(String name) {
-        return name.startsWith(BASE) && ((name.contains(".dto.") && !name.contains(".dto.inner.")) || name.contains(".vo.")
+        return name.startsWith(BASE) && (sharedMediaWire(name) || (name.contains(".dto.") && !name.contains(".dto.inner.")) || name.contains(".vo.")
                 || name.contains(".controller.") || name.contains(".web.") || name.contains(".entity.") || name.contains(".mapper."));
     }
 
@@ -152,7 +157,7 @@ final class ModuleBoundaryModel {
         var failures = new TreeSet<String>();
         dependencies.forEach((from, refs) -> refs.forEach(to -> {
             if (!module(to).isEmpty() && !module(from).equals(module(to)) && (internal(to) || http(to))) failures.add(from+" -> "+to);
-            if ((from.contains(".service.") || classes.containsKey(from) && classes.get(from).isAnnotationPresent(org.springframework.stereotype.Service.class)) && to.startsWith(BASE) && ((to.contains(".dto.") && !to.contains(".dto.inner.")) || to.contains(".vo.") || http(to))) failures.add(from+" -> business service uses boundary representation "+to);
+            if ((from.contains(".service.") || classes.containsKey(from) && classes.get(from).isAnnotationPresent(org.springframework.stereotype.Service.class)) && to.startsWith(BASE) && ((to.contains(".dto.") && !to.contains(".dto.inner.")) || to.contains(".vo.") || http(to) || sharedMediaWire(to))) failures.add(from+" -> business service uses boundary representation "+to);
         }));
         return List.copyOf(failures);
     }

@@ -4,10 +4,21 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.config.JacksonConfig;
 import cn.jualn.miniapp.module.media.TestMediaService;
-import cn.jualn.miniapp.module.post.bo.*;
-import cn.jualn.miniapp.module.post.controller.PostController;
-import cn.jualn.miniapp.module.post.converter.PostConverter;
-import cn.jualn.miniapp.module.post.service.*;
+import cn.jualn.miniapp.module.post.model.VersionedPostValue;
+import cn.jualn.miniapp.module.post.service.author.EditPostCommand;
+import cn.jualn.miniapp.module.post.service.author.EditablePost;
+import cn.jualn.miniapp.module.post.service.author.PostEditingService;
+import cn.jualn.miniapp.module.post.service.author.PostService;
+import cn.jualn.miniapp.module.post.service.community.PostCommunityService;
+import cn.jualn.miniapp.module.post.service.growth.GrowthRecord;
+import cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess;
+import cn.jualn.miniapp.module.post.service.growth.GrowthRecordService;
+import cn.jualn.miniapp.module.post.service.query.PostQueries;
+import cn.jualn.miniapp.module.post.web.PostController;
+import cn.jualn.miniapp.module.post.web.PostConverter;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 import org.springframework.http.HttpMethod;
@@ -17,11 +28,6 @@ import org.springframework.http.converter.json.MappingJackson2HttpMessageConvert
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-
-import java.util.List;
-import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
-
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -49,8 +55,8 @@ class PostEditCompatibilityMvcTest {
         return etag == null ? request : request.header("If-Match", etag);
     }
 
-    PostVersionedBO<PostEditableBO> value(String type) {
-        return new PostVersionedBO<>(new PostEditableBO(123L, type, null, "text", List.of(),
+    VersionedPostValue<EditablePost> value(String type) {
+        return new VersionedPostValue<>(new EditablePost(123L, type, null, "text", List.of(),
                 "MENTOR_QA".equals(type) ? 8L : null, List.of()), "\"new\"");
     }
 
@@ -66,7 +72,7 @@ class PostEditCompatibilityMvcTest {
                         .andExpect(jsonPath("$.code").doesNotExist());
             }
         }
-        var command = org.mockito.ArgumentCaptor.forClass(PostEditBO.class);
+        var command = org.mockito.ArgumentCaptor.forClass(EditPostCommand.class);
         verify(editing, times(4)).edit(eq(123L), command.capture(), eq("\"old\""));
         for (var body : command.getAllValues()) {
             assertEquals(Set.of("title", "topicIds"), body.fields());
@@ -76,9 +82,9 @@ class PostEditCompatibilityMvcTest {
     }
 
     @Test void growthUsesTheOriginalPersonAndMediaEditingPipeline() throws Exception {
-        when(access.link(123L)).thenReturn(new GrowthRecordBO.Link(123L,"person","branch","GROWTH"));
-        var saved = new GrowthRecordBO.Editable(123L,"person","branch","GROWTH",null,"text",List.of(9L),null,List.of());
-        when(growth.edit(eq(123L), any(), eq("\"old\""))).thenReturn(new PostVersionedBO<>(saved,"\"new\""));
+        when(access.link(123L)).thenReturn(new GrowthRecord.Link(123L,"person","branch","GROWTH"));
+        var saved = new GrowthRecord.Editable(123L,"person","branch","GROWTH",null,"text",List.of(9L),null,List.of());
+        when(growth.edit(eq(123L), any(), eq("\"old\""))).thenReturn(new VersionedPostValue<>(saved,"\"new\""));
         for (boolean nativePost : List.of(false,true)) {
             mvc().perform(edit(nativePost,"{\"title\":null,\"mediaIds\":[\"9\"]}","\"old\""))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.postId").value("123"))
@@ -129,7 +135,7 @@ class PostEditCompatibilityMvcTest {
     }
 
     @Test void growthDenialAndConflictKeepTheOriginalErrorBoundary() throws Exception {
-        when(access.link(123L)).thenReturn(new GrowthRecordBO.Link(123L,"person","branch","GROWTH"));
+        when(access.link(123L)).thenReturn(new GrowthRecord.Link(123L,"person","branch","GROWTH"));
         when(growth.edit(eq(123L),any(),nullable(String.class)))
                 .thenThrow(new ContractProblemException(HttpStatus.FORBIDDEN,"/problems/forbidden","binding"));
         for (boolean nativePost : List.of(false,true))

@@ -4,14 +4,9 @@ import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.notify.bo.NotificationCenterBO;
 import cn.jualn.miniapp.module.notify.entity.Notification;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
-import cn.jualn.miniapp.module.notify.service.inbox.NotificationCenterService;
-import cn.jualn.miniapp.module.notify.service.inbox.NotificationSnapshotProjection;
-import cn.jualn.miniapp.module.notify.service.inbox.NotificationStreamCursorCodec;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,7 +28,7 @@ public class NotificationCenterServiceImpl implements NotificationCenterService 
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public NotificationCenterBO.Page list(NotificationCenterBO.Query query) {
+    public NotificationStream.Page list(NotificationStream.Query query) {
         long userId = currentUser();
         validateQuery(query);
         Long before = cursors.decodePage(userId, query);
@@ -46,12 +41,12 @@ public class NotificationCenterServiceImpl implements NotificationCenterService 
         boolean hasMore = rows.size() > query.pageSize();
         List<Notification> page = hasMore ? rows.subList(0, query.pageSize()) : rows;
         String next = hasMore ? cursors.page(userId, page.get(page.size() - 1).getInboxSeq(), query) : null;
-        return new NotificationCenterBO.Page(page.stream().map(projection::item).toList(), next, hasMore, cursors.head(userId, head));
+        return new NotificationStream.Page(page.stream().map(projection::item).toList(), next, hasMore, cursors.head(userId, head));
     }
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public NotificationCenterBO.Summary summary(String afterCursor) {
+    public NotificationStream.Summary summary(String afterCursor) {
         long userId = currentUser();
         Long after = afterCursor == null ? null : cursors.decodeHead(userId, afterCursor);
         long head = mapper.selectInboxHead(userId);
@@ -60,12 +55,12 @@ public class NotificationCenterServiceImpl implements NotificationCenterService 
         }
         int unread = Math.toIntExact(mapper.countUnreadThrough(userId, head));
         int arrived = after == null ? 0 : Math.toIntExact(mapper.countNewThrough(userId, after, head));
-        NotificationCenterBO.Preview latest = arrived == 0 ? null : projection.preview(mapper.selectLatestThrough(userId, after, head));
-        return new NotificationCenterBO.Summary(unread, cursors.head(userId, head), arrived, latest);
+        NotificationStream.Preview latest = arrived == 0 ? null : projection.preview(mapper.selectLatestThrough(userId, after, head));
+        return new NotificationStream.Summary(unread, cursors.head(userId, head), arrived, latest);
     }
 
     @Override
-    public NotificationCenterBO.Item get(String notificationId) {
+    public NotificationStream.Item get(String notificationId) {
         long userId = currentUser();
         Notification row = mapper.selectOwned(id(notificationId), userId);
         if (row == null) {
@@ -76,7 +71,7 @@ public class NotificationCenterServiceImpl implements NotificationCenterService 
     }
 
     @Override
-    public NotificationCenterBO.ReadResult batchRead(List<String> notificationIds) {
+    public NotificationStream.ReadResult batchRead(List<String> notificationIds) {
         long userId = currentUser();
         if (notificationIds == null || notificationIds.isEmpty() || notificationIds.size() > 50) {
             throw validation("notificationIds", "批量大小必须为 1–50");
@@ -95,11 +90,11 @@ public class NotificationCenterServiceImpl implements NotificationCenterService 
             invalidate(userId);
             return count;
         });
-        return new NotificationCenterBO.ReadResult(changed, Math.toIntExact(mapper.countCanonicalUnread(userId)));
+        return new NotificationStream.ReadResult(changed, Math.toIntExact(mapper.countCanonicalUnread(userId)));
     }
 
     @Override
-    public NotificationCenterBO.ReadResult readThrough(String throughCursor) {
+    public NotificationStream.ReadResult readThrough(String throughCursor) {
         long userId = currentUser();
         long boundary = cursors.decodeHead(userId, throughCursor);
         Integer changed = transactions.execute(status -> {
@@ -114,10 +109,10 @@ public class NotificationCenterServiceImpl implements NotificationCenterService 
             invalidate(userId);
             return count;
         });
-        return new NotificationCenterBO.ReadResult(changed, Math.toIntExact(mapper.countCanonicalUnread(userId)));
+        return new NotificationStream.ReadResult(changed, Math.toIntExact(mapper.countCanonicalUnread(userId)));
     }
 
-    private List<Integer> types(NotificationCenterBO.Query query) {
+    private List<Integer> types(NotificationStream.Query query) {
         if (query.category() != null) {
             return query.category().codes();
         }
@@ -130,7 +125,7 @@ public class NotificationCenterServiceImpl implements NotificationCenterService 
         return null;
     }
 
-    private void validateQuery(NotificationCenterBO.Query query) {
+    private void validateQuery(NotificationStream.Query query) {
         if (query == null || query.pageSize() < 1 || query.pageSize() > 50
                 || query.category() != null && query.boxCategory() != null
                 || query.boxCategory() != null && !List.of("INTERACTION", "ACTIVITY", "SYSTEM").contains(query.boxCategory())) {

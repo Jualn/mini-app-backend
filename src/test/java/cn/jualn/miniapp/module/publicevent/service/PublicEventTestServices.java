@@ -6,8 +6,8 @@ import cn.jualn.miniapp.module.publicevent.mapper.PublicEventSubscriptionMapper;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventProjection;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService;
 import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
-import cn.jualn.miniapp.module.media.service.MediaService;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.media.api.MediaService;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import cn.jualn.miniapp.module.user.service.UserService;
 
@@ -27,7 +27,7 @@ public class PublicEventTestServices {
             PublicEventSubscriptionMapper examSubscriptionMapper,
             PublicEventProjection examConverter,
             MediaService mediaService,
-            cn.jualn.miniapp.module.media.service.MediaQueries mediaQueries,
+            cn.jualn.miniapp.module.media.api.MediaQueries mediaQueries,
             TimelineService timelineService,
             UserService userService,
             RedisService redisService,
@@ -42,7 +42,7 @@ public class PublicEventTestServices {
         legacy = new PublicEventServiceImpl();
         managementAudit(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
         var provider = org.mockito.Mockito.mock(org.springframework.beans.factory.ObjectProvider.class,
-                invocation -> org.mockito.Mockito.mock(cn.jualn.miniapp.module.audit.service.ContentSafetyInvalidation.class));
+                invocation -> org.mockito.Mockito.mock(cn.jualn.miniapp.module.audit.service.safety.ContentSafetyInvalidation.class));
         org.springframework.test.util.ReflectionTestUtils.setField(lifecycle, "safetyReviews", provider);
     }
 

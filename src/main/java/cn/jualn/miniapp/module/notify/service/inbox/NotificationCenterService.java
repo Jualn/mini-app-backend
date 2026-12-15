@@ -1,12 +1,11 @@
 package cn.jualn.miniapp.module.notify.service.inbox;
 
-import cn.jualn.miniapp.module.notify.bo.NotificationCenterBO;
 import java.util.List;
 
 public interface NotificationCenterService {
-    NotificationCenterBO.Page list(NotificationCenterBO.Query query);
-    NotificationCenterBO.Summary summary(String afterCursor);
-    NotificationCenterBO.Item get(String notificationId);
-    NotificationCenterBO.ReadResult batchRead(List<String> notificationIds);
-    NotificationCenterBO.ReadResult readThrough(String throughCursor);
+    NotificationStream.Page list(NotificationStream.Query query);
+    NotificationStream.Summary summary(String afterCursor);
+    NotificationStream.Item get(String notificationId);
+    NotificationStream.ReadResult batchRead(List<String> notificationIds);
+    NotificationStream.ReadResult readThrough(String throughCursor);
 }

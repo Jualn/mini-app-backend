@@ -1,16 +1,15 @@
 package cn.jualn.miniapp.module.article.mapper;
 
 import cn.jualn.miniapp.module.article.entity.Article;
-import cn.jualn.miniapp.module.article.bo.ArticleStatisticsBO;
+import cn.jualn.miniapp.module.article.model.ArticleStatistics;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import java.time.LocalDateTime;
+import java.util.List;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
-
-import java.time.LocalDateTime;
-import java.util.List;
 
 @Mapper
 public interface ArticleMapper extends BaseMapper<Article> {
@@ -67,7 +66,7 @@ public interface ArticleMapper extends BaseMapper<Article> {
     @Select("SELECT COUNT(*) FROM article WHERE id=#{id} AND publish_status='PUBLISHED' AND deleted_at IS NULL")
     boolean visible(long id);
 
-    int writeStatistics(@Param("id") long id, @Param("statistics") ArticleStatisticsBO statistics);
+    int writeStatistics(@Param("id") long id, @Param("statistics") ArticleStatistics statistics);
 
     @Update("UPDATE article SET view_count=view_count+#{delta} WHERE id=#{id}")
     int incrementViewCount(@Param("id") long id, @Param("delta") long delta);

@@ -7,7 +7,7 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.async.job.JobDefinition;
 import cn.jualn.miniapp.infrastructure.async.job.JobService;
 import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.points.service.notification.PointsResultNotifications;
 import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
 import java.time.LocalDateTime;

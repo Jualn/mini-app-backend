@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.learningtask.service.submission;
 
+import cn.jualn.miniapp.module.media.api.points.PointMaterial.*;
+
 import cn.jualn.miniapp.module.learningtask.model.AllocationStatus;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentContext;
 import cn.jualn.miniapp.module.learningtask.model.TaskStatus;
@@ -9,9 +11,8 @@ import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentQueries;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentReads;
-import cn.jualn.miniapp.module.media.bo.PointMaterialBO.*;
-import cn.jualn.miniapp.module.media.service.LearningMaterialService.Resource;
-import cn.jualn.miniapp.module.media.service.LearningMaterialService;
+import cn.jualn.miniapp.module.media.service.learning.LearningMaterialService.Resource;
+import cn.jualn.miniapp.module.media.service.learning.LearningMaterialService;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;

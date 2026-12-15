@@ -62,10 +62,10 @@ class ArchitectureBoundaryTest {
     }
 
     @Test void publicCapabilitiesUseBusinessTypes() {
-        var owners=List.of(cn.jualn.miniapp.module.post.service.PostQueries.class,
-                cn.jualn.miniapp.module.comment.service.CommentQueries.class,
-                cn.jualn.miniapp.module.post.service.PostGovernanceService.class,
-                cn.jualn.miniapp.module.comment.service.CommentGovernanceService.class,
+        var owners=List.of(cn.jualn.miniapp.module.post.service.query.PostQueries.class,
+                cn.jualn.miniapp.module.comment.service.query.CommentQueries.class,
+                cn.jualn.miniapp.module.post.service.governance.PostGovernanceService.class,
+                cn.jualn.miniapp.module.comment.service.governance.CommentGovernanceService.class,
                 cn.jualn.miniapp.module.user.service.UserService.class,
                 cn.jualn.miniapp.module.user.service.UserAccountService.class,
                 cn.jualn.miniapp.module.user.service.UserWechatIdentityService.class,
@@ -157,7 +157,8 @@ class ArchitectureBoundaryTest {
                                 failures.add(own+" -> broad/internal event capability "+reference);
                             if (!from.equals(to) && (to.equals("post") || to.equals("comment"))
                                     && (reference.contains(".service.impl.")
-                                    || reference.equals(base+"module."+to+".service."+(to.equals("post")?"PostService":"CommentService"))))
+                                    || reference.equals(base+"module."+to+".service.author."+(to.equals("post")?"PostService":"CommentService"))
+                                    || reference.equals(base+"module."+to+".service.author."+(to.equals("post")?"PostServiceImpl":"CommentServiceImpl"))))
                                 failures.add(own+" -> broad author/internal capability "+reference);
                         }
                     }

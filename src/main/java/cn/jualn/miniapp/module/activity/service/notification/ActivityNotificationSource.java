@@ -1,10 +1,12 @@
 package cn.jualn.miniapp.module.activity.service.notification;
 
+import cn.jualn.miniapp.module.notify.api.NotificationSource;
+import cn.jualn.miniapp.module.notify.service.reminder.ReminderOccurrence;
+
 import cn.jualn.miniapp.common.enums.*;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
-import cn.jualn.miniapp.module.notify.bo.ReminderPlanBO;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
+import cn.jualn.miniapp.module.notify.api.ReminderPlanView;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
-import cn.jualn.miniapp.module.notify.service.*;
 import cn.jualn.miniapp.module.notify.payload.data.ActivityRemindNoticeData;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -40,12 +42,12 @@ public class ActivityNotificationSource implements NotificationSource {
         return users.stream().filter(user -> user <= upper).toList();
     }
 
-    public NotifyPayload reminder(long user, ReminderPlanBO plan) {
+    public NotifyPayload reminder(long user, ReminderPlanView plan) {
         return reminders(List.of(user), plan).get(0);
     }
 
     @Override
-    public List<NotifyPayload> reminders(List<Long> users, ReminderPlanBO plan) {
+    public List<NotifyPayload> reminders(List<Long> users, ReminderPlanView plan) {
         java.time.LocalDateTime deadline = null;
         if (!users.isEmpty() && Integer.valueOf(NotifyType.ACTIVITY_REGISTRATION_START_REMINDER.getCode()).equals(plan.getNotifyType())) {
             var deadlines = timelines.listTimelinesByTarget(TargetType.ACTIVITY, plan.getSourceId()).stream()
@@ -57,7 +59,7 @@ public class ActivityNotificationSource implements NotificationSource {
         return users.stream().map(user -> reminder(user, plan, frozenDeadline)).toList();
     }
 
-    private NotifyPayload reminder(long user, ReminderPlanBO plan, java.time.LocalDateTime deadline) {
+    private NotifyPayload reminder(long user, ReminderPlanView plan, java.time.LocalDateTime deadline) {
         var builder = NotifyPayload.builder().receiverId(user).type(NotifyType.fromCode(plan.getNotifyType()))
                 .title(plan.getTitle()).content(plan.getContent()).targetType(targetType()).targetId(plan.getSourceId())
                 .sourceKey(ReminderOccurrence.sourceKey(plan, user)).reminderPlanId(plan.getId())

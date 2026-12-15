@@ -41,7 +41,7 @@ class PersonalReportsTest {
 
     @Mock private ReportMapper reportMapper;
     @Mock private SubjectExistenceService targetValidator;
-    @Mock private cn.jualn.miniapp.module.comment.service.CommentTargetAccess targets;
+    @Mock private cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess targets;
     @InjectMocks private PersonalReports service;
 
     @BeforeEach

@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.notify.channel;
 
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Map;
 

@@ -2,13 +2,13 @@ package cn.jualn.miniapp.module.user.service.impl;
 
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.constant.UserContext;
-import cn.jualn.miniapp.module.audit.enums.AuditScene;
+import cn.jualn.miniapp.module.audit.model.AuditScene;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.admin.operation.service.AdminOperationLogService;
-import cn.jualn.miniapp.module.audit.service.ProfileSafetyCheckService;
-import cn.jualn.miniapp.module.media.bo.ProfileMediaSnapshotBO;
+import cn.jualn.miniapp.module.audit.service.candidate.ProfileSafetyCheckService;
+import cn.jualn.miniapp.module.media.model.ProfileMediaSnapshot;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import cn.jualn.miniapp.module.user.service.profile.ProfileUpdateCommand;
 import cn.jualn.miniapp.module.user.service.profile.ProfileMapping;
@@ -156,11 +156,11 @@ class EffectiveProfileDatabaseTest {
     }
     private void snapshot() {
         when(media.resolveOwnedUploadUrl(TargetType.USER, "user/upload/test/avatar")).thenReturn("https://media.example/source");
-        when(media.prepareProfileSnapshot("user/upload/test/avatar")).thenReturn(new ProfileMediaSnapshotBO("user/retained/test/copy", "https://media.example/frozen"));
+        when(media.prepareProfileSnapshot("user/upload/test/avatar")).thenReturn(new ProfileMediaSnapshot("user/retained/test/copy", "https://media.example/frozen"));
     }
     private void backgroundSnapshot() {
         when(media.resolveOwnedUploadUrl(TargetType.USER, "user/upload/test/background")).thenReturn("https://media.example/background-source");
-        when(media.prepareProfileSnapshot("user/upload/test/background")).thenReturn(new ProfileMediaSnapshotBO("user/retained/test/background", "https://media.example/background"));
+        when(media.prepareProfileSnapshot("user/upload/test/background")).thenReturn(new ProfileMediaSnapshot("user/retained/test/background", "https://media.example/background"));
     }
     @Test void backgroundOnlyUpdatePreservesOtherFieldsAndIsPublicAfterChecks() {
         backgroundSnapshot();
@@ -229,7 +229,7 @@ class EffectiveProfileDatabaseTest {
         service.updateEffectiveProfile(ProfileUpdateCommand.builder().backgroundObjectKey("user/upload/test/background").build());
         var callback = new cn.jualn.miniapp.module.user.audit.UserBackgroundAuditCallback(
                 context.getBean(UserProfileMapper.class), context.getBean(RedisService.class),
-                mock(cn.jualn.miniapp.module.notify.service.NotifyService.class));
+                mock(cn.jualn.miniapp.module.notify.api.NotifyService.class));
         callback.onReject(id, 1L, "late result"); callback.onPass(id, 1L);
         assertEquals("https://media.example/background", field("background_url"));
         assertEquals("user/retained/test/background", field("background_snapshot_key"));
@@ -272,7 +272,7 @@ class EffectiveProfileDatabaseTest {
     @Test void lateLegacyCallbacksCannotChangeANewerCommittedProfile() {
         service.updateEffectiveProfile(ProfileUpdateCommand.builder().nickname("新昵称").bio("新简介").build());
         var mapper = context.getBean(UserProfileMapper.class); var cache = context.getBean(RedisService.class);
-        var notify = mock(cn.jualn.miniapp.module.notify.service.NotifyService.class);
+        var notify = mock(cn.jualn.miniapp.module.notify.api.NotifyService.class);
         var callbacks = List.of(new cn.jualn.miniapp.module.user.audit.UserNicknameAuditCallback(mapper, cache, notify),
                 new cn.jualn.miniapp.module.user.audit.UserBioAuditCallback(mapper, cache, notify),
                 new cn.jualn.miniapp.module.user.audit.UserAvatarAuditCallback(mapper, cache, notify));

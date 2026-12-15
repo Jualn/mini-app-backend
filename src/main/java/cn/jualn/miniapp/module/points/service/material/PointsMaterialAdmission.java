@@ -4,7 +4,7 @@ import cn.jualn.miniapp.module.points.model.application.ApplicationAction;
 
 import cn.jualn.miniapp.module.points.service.application.PointsDependencies;
 
-import cn.jualn.miniapp.module.media.service.PointMaterialAdmission;
+import cn.jualn.miniapp.module.media.api.PointMaterialAdmission;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;

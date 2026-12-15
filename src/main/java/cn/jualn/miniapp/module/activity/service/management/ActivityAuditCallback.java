@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.module.activity.service.management;
 
-import cn.jualn.miniapp.module.audit.annotation.AuditTarget;
-import cn.jualn.miniapp.module.audit.enums.AuditScene;
-import cn.jualn.miniapp.module.audit.service.AuditResultCallback;
+import cn.jualn.miniapp.module.audit.api.AuditTarget;
+import cn.jualn.miniapp.module.audit.model.AuditScene;
+import cn.jualn.miniapp.module.audit.api.AuditResultCallback;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

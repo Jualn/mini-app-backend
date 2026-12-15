@@ -7,7 +7,7 @@
         FROM comment WHERE id=#{id} AND deleted_at IS NULL FOR UPDATE
     </select>
     <sql id="articleColumns">id,target_type,target_id,user_id,parent_id,reply_to_uid,reply_to_comment_id,content,status,audit_status,like_count,reply_count,created_at,updated_at,deleted_at</sql>
-    <select id="visibleCounts" resultType="cn.jualn.miniapp.module.comment.bo.CommentCountBO">
+    <select id="visibleCounts" resultType="cn.jualn.miniapp.module.comment.mapper.VisibleCommentCountRow">
         SELECT c.target_id,COUNT(*) AS count FROM comment c WHERE c.target_type=#{type} AND c.status=1 AND c.deleted_at IS NULL
         AND c.target_id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
         AND (c.parent_id IS NULL OR EXISTS(SELECT 1 FROM comment p WHERE p.id=c.parent_id AND p.target_type=c.target_type AND p.target_id=c.target_id AND p.parent_id IS NULL AND ((p.status=1 AND p.deleted_at IS NULL) OR (c.community_thread=TRUE AND p.status IN(3,4) AND EXISTS(SELECT 1 FROM post s WHERE s.id=c.target_id AND s.post_type IN('NORMAL','MENTOR_QA'))))))

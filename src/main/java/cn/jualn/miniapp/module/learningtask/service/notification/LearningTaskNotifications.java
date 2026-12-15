@@ -12,10 +12,10 @@ import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentSubject;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities;
-import cn.jualn.miniapp.module.notify.bo.NotificationCenterBO;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotificationContent;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -51,10 +51,10 @@ public class LearningTaskNotifications {
             if(!"AVAILABLE".equals(notice.availability()) || notice.userId()==null) continue;
             NotifyType type=NotifyType.valueOf("LEARNING_TASK_"+notice.type());
             var changes="DEADLINE_CHANGED".equals(notice.type())
-                    ? List.of(new NotificationCenterBO.Change("首次截止",wire(notice.beforeDeadline()),wire(notice.afterDeadline()))) : null;
-            var snapshot=new NotificationCenterBO.Snapshot(new NotificationCenterBO.Presentation(type.getDesc(),notice.title(),null,null,changes),
-                    null,new NotificationCenterBO.Subject("LEARNING_TASK",Long.toString(notice.taskId())),
-                    new NotificationCenterBO.Target("LEARNING_TASK_DETAIL",null,null,null,null,null,Long.toString(notice.taskId()),Long.toString(notice.assignmentId())));
+                    ? List.of(new NotificationContent.Change("首次截止",wire(notice.beforeDeadline()),wire(notice.afterDeadline()))) : null;
+            var snapshot=new NotificationContent.Snapshot(new NotificationContent.Presentation(type.getDesc(),notice.title(),null,null,changes),
+                    null,new NotificationContent.Subject("LEARNING_TASK",Long.toString(notice.taskId())),
+                    new NotificationContent.Target("LEARNING_TASK_DETAIL",null,null,null,null,null,Long.toString(notice.taskId()),Long.toString(notice.assignmentId())));
             notifications.processNotificationPayload(NotifyPayload.builder().receiverId(notice.userId()).type(type)
                     .title(type.getDesc()).content(notice.title()).targetId(notice.taskId()).sourceKey("learning-task:"+notice.occurrence())
                     .snapshot(snapshot).contentData(type==NotifyType.LEARNING_TASK_REVIEW_APPROVED || type==NotifyType.LEARNING_TASK_REVIEW_REJECTED

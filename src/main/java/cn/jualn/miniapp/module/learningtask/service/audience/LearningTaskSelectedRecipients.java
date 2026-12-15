@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.learningtask.service.audience;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.article.service.ArticleCursor;
+import cn.jualn.miniapp.common.pagination.QueryBoundCursor;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
 import cn.jualn.miniapp.module.authorization.service.cursor.RbacCursorCodec;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper;
@@ -78,7 +78,7 @@ public class LearningTaskSelectedRecipients {
         if (task == null) throw missing();
         var ceilings = scopes.selectedRecipientCeilings(actor, taskId);
         String authority = scopes.audienceVersion(actor, taskId);
-        String binding = ArticleCursor.fingerprint(List.of(CURSOR_KIND, taskId, task.getRevision(), size, authority));
+        String binding = QueryBoundCursor.fingerprint(List.of(CURSOR_KIND, taskId, task.getRevision(), size, authority));
         var subjects = explicitSubjects(task.getAudience());
         int start = offset(cursor, actor, binding, subjects.size());
         int end = Math.min(start + size, subjects.size());
@@ -113,7 +113,7 @@ public class LearningTaskSelectedRecipients {
 
         scopes.finish(actor, false);
         if (!authority.equals(scopes.audienceVersion(actor, taskId))) {
-            if (cursor != null) throw ArticleCursor.invalid();
+            if (cursor != null) throw QueryBoundCursor.invalid();
             throw unavailable(Dependency.AUTHORIZATION);
         }
         // Only the ordinal is carried in the signed cursor. No selected identifier is encoded.
@@ -176,15 +176,15 @@ public class LearningTaskSelectedRecipients {
 
     private int offset(String cursor, long actor, String binding, int count) {
         if (cursor == null) return 0;
-        if (cursor.length() > 1024) throw ArticleCursor.invalid();
+        if (cursor.length() > 1024) throw QueryBoundCursor.invalid();
         try {
             var anchor = cursors.decode(cursor);
             int offset = Integer.parseInt(anchor.lastId());
             if (!CURSOR_KIND.equals(anchor.kind()) || anchor.actor() != actor || !binding.equals(anchor.binding())
-                    || offset < 1 || offset >= count) throw ArticleCursor.invalid();
+                    || offset < 1 || offset >= count) throw QueryBoundCursor.invalid();
             return offset;
         } catch (ContractProblemException | NumberFormatException failure) {
-            throw ArticleCursor.invalid();
+            throw QueryBoundCursor.invalid();
         }
     }
 

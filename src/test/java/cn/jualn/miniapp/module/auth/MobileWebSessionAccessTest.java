@@ -17,9 +17,9 @@ class MobileWebSessionAccessTest {
     @Test
     void mobileCredentialsCannotActivateAdminLoginAndStopWorkingWhenWebCloses() {
         var invitations = mock(MobileWebInvitations.class);
-        var posts = mock(cn.jualn.miniapp.module.post.service.PostPublicAccess.class);
+        var posts = mock(cn.jualn.miniapp.module.post.service.access.PostPublicAccess.class);
         when(posts.isQa(22L)).thenReturn(true);
-        var access = new MobileWebSessionAccess(invitations, posts, mock(cn.jualn.miniapp.module.comment.service.CommentTargetAccess.class));
+        var access = new MobileWebSessionAccess(invitations, posts, mock(cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess.class));
         var original = StpUtil.getStpLogic();
         var logic = mock(StpLogic.class);
         when(logic.getTokenValue()).thenReturn("web-session");

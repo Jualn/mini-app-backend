@@ -14,7 +14,7 @@ import cn.jualn.miniapp.module.activity.web.query.ActivitySummaryVO;
 import cn.jualn.miniapp.module.eventcontent.bo.EventActionBO;
 import cn.jualn.miniapp.module.eventcontent.bo.EventContactBO;
 import cn.jualn.miniapp.module.eventcontent.bo.EventSectionBO;
-import cn.jualn.miniapp.module.media.bo.AttachmentLinkBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentLink;
 import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
 import cn.jualn.miniapp.module.timeline.model.TimelineSemantic;
 import cn.jualn.miniapp.module.timeline.service.TimelineSchedulePolicy;
@@ -66,7 +66,7 @@ public class AdminActivityConverter {
                 .actions(request.getActions().stream().map(this::action).toList())
                 .contactsJson(JSON.valueToTree(request.getContacts()).toString())
                 .attachmentLinks(request.getAttachments().stream()
-                        .map(value -> new AttachmentLinkBO(id(value.getAttachmentId(), "attachmentId"), value.getDisplayOrder()))
+                        .map(value -> new AttachmentLink(id(value.getAttachmentId(), "attachmentId"), value.getDisplayOrder()))
                         .toList()).build();
     }
 

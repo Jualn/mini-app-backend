@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.notify.service.inbox;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
@@ -10,15 +10,12 @@ import cn.jualn.miniapp.module.notify.entity.Notification;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
 import cn.jualn.miniapp.module.notify.model.NotificationCategory;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
-
-import cn.jualn.miniapp.module.notify.bo.NotificationInboxBO;
 
 @Service
 @RequiredArgsConstructor
@@ -27,9 +24,9 @@ public class PersonalNotificationInbox {
     private final NotificationMapper notificationMapper;
     private final RedisService redisService;
 
-    public NotificationInboxBO.Page list(NotificationInboxBO.Query query) {
+    public PersonalInbox.Page list(PersonalInbox.Query query) {
         long userId = requireUserId();
-        NotificationInboxBO.Query actual = query == null ? new NotificationInboxBO.Query(null, 20, null, null) : query;
+        PersonalInbox.Query actual = query == null ? new PersonalInbox.Query(null, 20, null, null) : query;
         int pageSize = actual.pageSize() == null ? 20 : actual.pageSize();
         if (pageSize < 1 || pageSize > 50) throw ContractProblemException.validation(
                 new ContractProblemException.Violation("query", "pageSize", "RANGE", "pageSize 必须在 1 到 50 之间"));
@@ -39,12 +36,12 @@ public class PersonalNotificationInbox {
                 typeCodes(actual.category()), actual.isRead(), pageSize + 1);
         boolean hasMore = rows.size() > pageSize;
         List<Notification> page = hasMore ? rows.subList(0, pageSize) : rows;
-        List<NotificationInboxBO.Item> items = page.stream().map(this::toItem).toList();
+        List<PersonalInbox.Item> items = page.stream().map(this::toItem).toList();
         Notification last = page.isEmpty() ? null : page.get(page.size() - 1);
         String nextCursor = hasMore
                 ? NotificationCursorCodec.encode(userId, actual, last.getCreatedAt(), last.getId())
                 : null;
-        return new NotificationInboxBO.Page(items, nextCursor);
+        return new PersonalInbox.Page(items, nextCursor);
     }
 
     public long unreadCount() {
@@ -93,21 +90,21 @@ public class PersonalNotificationInbox {
         invalidateLegacyUnreadAfterCommit(userId);
     }
 
-    private NotificationInboxBO.Item toItem(Notification row) {
-        for(var owner:contentAccess){var decision=owner.evaluate(row.getUserId(),row.getTargetType(),row.getTargetId());if(decision.growth())return new NotificationInboxBO.Item(row.getId(),row.getType(),categoryOf(row.getType()),"内容不可用",null,null,row.getReadAt()!=null,row.getCreatedAt());}
+    private PersonalInbox.Item toItem(Notification row) {
+        for(var owner:contentAccess){var decision=owner.evaluate(row.getUserId(),row.getTargetType(),row.getTargetId());if(decision.growth())return new PersonalInbox.Item(row.getId(),row.getType(),categoryOf(row.getType()),"内容不可用",null,null,row.getReadAt()!=null,row.getCreatedAt());}
         NotifyType type = NotifyType.fromCode(row.getType());
         TargetType targetType = TargetType.fromCode(row.getTargetType());
-        NotificationInboxBO.Target target = targetType == null || row.getTargetId() == null ? null
-                : new NotificationInboxBO.Target(targetType.name(), row.getTargetId());
+        PersonalInbox.Target target = targetType == null || row.getTargetId() == null ? null
+                : new PersonalInbox.Target(targetType.name(), row.getTargetId());
         if(type!=null && type.isLearningTask() && row.getTargetId()!=null) {
-            target=new NotificationInboxBO.Target("LEARNING_TASK",row.getTargetId());
+            target=new PersonalInbox.Target("LEARNING_TASK",row.getTargetId());
         }
-        return new NotificationInboxBO.Item(row.getId(), row.getType(),
+        return new PersonalInbox.Item(row.getId(), row.getType(),
                 categoryOf(row.getType()), row.getTitle(), row.getContent(), target,
                 row.getReadAt() != null,
                 row.getCreatedAt());
     }
-    @org.springframework.beans.factory.annotation.Autowired private java.util.List<cn.jualn.miniapp.module.notify.service.NotificationContentAccess> contentAccess;
+    @org.springframework.beans.factory.annotation.Autowired private java.util.List<cn.jualn.miniapp.module.notify.api.NotificationContentAccess> contentAccess;
 
     private String categoryOf(Integer code) {
         var category = NotificationCategory.of(NotifyType.fromCode(code));

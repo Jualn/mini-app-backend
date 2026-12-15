@@ -19,7 +19,7 @@ import cn.jualn.miniapp.module.activity.service.participation.ActivityServiceAtt
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
-import cn.jualn.miniapp.module.media.service.PointMaterialService;
+import cn.jualn.miniapp.module.media.service.points.PointMaterialService;
 import cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.AccountBinding;
 import cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding;
 import cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.HistoricalMemberOption;

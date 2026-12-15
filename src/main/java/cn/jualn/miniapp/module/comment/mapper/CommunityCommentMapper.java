@@ -10,7 +10,7 @@ public interface CommunityCommentMapper {
     @Insert("INSERT INTO comment_management_history(comment_id,operator_id,action,reason,created_at) VALUES(#{id},#{actor},#{action},#{reason},NOW(6))")
     void history(long id,long actor,String action,String reason);
     @Select("SELECT id,operator_id,action,reason,0 AS revision,created_at FROM comment_management_history WHERE comment_id=#{id} ORDER BY id DESC")
-    java.util.List<cn.jualn.miniapp.module.post.bo.PostCommunityBO.Management> historyFor(long id);
+    java.util.List<cn.jualn.miniapp.module.post.service.community.CommunityPost.Management> historyFor(long id);
 
     @Update("UPDATE comment SET submission_notice=#{notice} WHERE id=#{id} AND first_published_at IS NULL")
     void notice(long id,String notice);

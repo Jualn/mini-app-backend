@@ -1,10 +1,15 @@
 package cn.jualn.miniapp.module.article;
-import cn.jualn.miniapp.module.article.service.*;
-import cn.jualn.miniapp.module.article.web.management.ArticleSaveRequest;
+
+import cn.jualn.miniapp.common.web.StrictJsonFields;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.common.pagination.QueryBoundCursor;
+import cn.jualn.miniapp.module.article.service.content.ArticleBodyCodec;
+import cn.jualn.miniapp.module.article.web.management.ArticleSaveRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
+
 class ArticleBodyCodecTest {
  final ObjectMapper json=new ObjectMapper(); final ArticleBodyCodec codec=new ArticleBodyCodec();
  @Test void preservesSequenceAndExtractsSourceTextWithoutAltOrHref() throws Exception {
@@ -31,24 +36,24 @@ class ArticleBodyCodecTest {
   assertThrows(ContractProblemException.class,()->codec.validate(json.readTree("{\"format\":\"ARTICLE_RICH_TEXT\",\"version\":2,\"nodes\":[]}"),null));
  }
  @Test void countsUnicodeCodePointsAndRejectsForgedServerFields() throws Exception {
-  String emoji="😀".repeat(120); assertEquals(120,ArticleBodyCodec.length(emoji));
+  String emoji="😀".repeat(120); assertEquals(120,StrictJsonFields.length(emoji));
   var request=json.createObjectNode().put("title",emoji).put("summary","").putNull("categoryId").put("publisherId","1");
   request.set("body",json.readTree("{\"format\":\"ARTICLE_RICH_TEXT\",\"version\":1,\"nodes\":[]}"));
   assertEquals(emoji,ArticleSaveRequest.parse(request).title());
   request.put("createdBy","99"); assertThrows(ContractProblemException.class,()->ArticleSaveRequest.parse(request));
  }
  @Test void cursorIsBoundToIdentityTargetThreadAndFilter() {
-  String cursor=ArticleCursor.encode("2026-10-13T10:00:00|123","comments/4/8/null");
-  assertEquals("2026-10-13T10:00:00|123",ArticleCursor.decode(cursor,"comments/4/8/null"));
-  assertThrows(ContractProblemException.class,()->ArticleCursor.decode(cursor,"comments/5/8/null"));
-  assertThrows(ContractProblemException.class,()->ArticleCursor.decode(cursor,"comments/4/9/null"));
-  assertThrows(ContractProblemException.class,()->ArticleCursor.decode(cursor,"comments/4/8/77"));
-  assertThrows(ContractProblemException.class,()->ArticleCursor.decode("!!!","public/null/-publishedAt"));
+  String cursor=QueryBoundCursor.encode("2026-10-13T10:00:00|123","comments/4/8/null");
+  assertEquals("2026-10-13T10:00:00|123",QueryBoundCursor.decode(cursor,"comments/4/8/null"));
+  assertThrows(ContractProblemException.class,()->QueryBoundCursor.decode(cursor,"comments/5/8/null"));
+  assertThrows(ContractProblemException.class,()->QueryBoundCursor.decode(cursor,"comments/4/9/null"));
+  assertThrows(ContractProblemException.class,()->QueryBoundCursor.decode(cursor,"comments/4/8/77"));
+  assertThrows(ContractProblemException.class,()->QueryBoundCursor.decode("!!!","public/null/-publishedAt"));
  }
  @Test void schemaWhitespaceAndUnicodeScalarValidationMatchTheWire() throws Exception {
-  assertTrue(ArticleBodyCodec.blank("\u00a0\ufeff\u3000")); assertEquals("栏目",ArticleBodyCodec.trim("\u00a0栏目\u3000"));
+  assertTrue(StrictJsonFields.blank("\u00a0\ufeff\u3000")); assertEquals("栏目",StrictJsonFields.trim("\u00a0栏目\u3000"));
   var body=json.readTree("{\"format\":\"ARTICLE_RICH_TEXT\",\"version\":1,\"nodes\":[{\"type\":\"PARAGRAPH\",\"runs\":[{\"text\":\"\\u00a0\"}]}]}");
   assertThrows(ContractProblemException.class,()->codec.validate(body,null));
-  var lone=json.getNodeFactory().textNode("\ud800"); assertThrows(ContractProblemException.class,()->ArticleBodyCodec.text(lone,0,10,"#/title",false));
+  var lone=json.getNodeFactory().textNode("\ud800"); assertThrows(ContractProblemException.class,()->StrictJsonFields.text(lone,0,10,"#/title",false));
  }
 }

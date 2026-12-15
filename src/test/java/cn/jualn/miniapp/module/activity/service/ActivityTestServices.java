@@ -16,8 +16,8 @@ import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.activity.service.query.ActivityReadModelMapper;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
-import cn.jualn.miniapp.module.media.service.MediaService;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.media.api.MediaService;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import cn.jualn.miniapp.module.user.service.UserService;
 import java.util.*;
@@ -39,7 +39,7 @@ public class ActivityTestServices {
             ActivityReadModelMapper activityConverter,
             ActivityEnrollmentService activityEnrollmentService,
             MediaService mediaService,
-            cn.jualn.miniapp.module.media.service.MediaQueries mediaQueries,
+            cn.jualn.miniapp.module.media.api.MediaQueries mediaQueries,
             UserService userService,
             TimelineService timelineService,
             RedisService redisService,
@@ -56,7 +56,7 @@ public class ActivityTestServices {
         legacy = new ActivityServiceImpl();
         managementAudit(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
         var provider = org.mockito.Mockito.mock(org.springframework.beans.factory.ObjectProvider.class,
-                invocation -> org.mockito.Mockito.mock(cn.jualn.miniapp.module.audit.service.ContentSafetyInvalidation.class));
+                invocation -> org.mockito.Mockito.mock(cn.jualn.miniapp.module.audit.service.safety.ContentSafetyInvalidation.class));
         org.springframework.test.util.ReflectionTestUtils.setField(lifecycle, "safetyReviews", provider);
     }
 

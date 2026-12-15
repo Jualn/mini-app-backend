@@ -6,8 +6,8 @@ import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
 
 import cn.jualn.miniapp.module.points.service.hours.ServiceHoursProposals;
 import cn.jualn.miniapp.module.points.model.ServiceHoursProtocol;
-import cn.jualn.miniapp.module.media.bo.PointMaterialBO;
-import cn.jualn.miniapp.module.media.service.PointMaterialService;
+import cn.jualn.miniapp.module.media.api.points.PointMaterial;
+import cn.jualn.miniapp.module.media.service.points.PointMaterialService;
 import cn.jualn.miniapp.module.points.web.material.PointFileRequests;
 import cn.jualn.miniapp.module.points.web.material.PointFileVO;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -78,7 +78,7 @@ public class ServiceProposalController {
         String binding = proposals.materialBinding(actor, true);
         if (body.files() == null) throw ServiceHoursProtocol.invalid("files");
         var declarations = body.files().stream()
-                .map(file -> new PointMaterialBO.Declaration(file.fileName(), file.kind(), file.contentType(), file.sizeBytes()))
+                .map(file -> new PointMaterial.Declaration(file.fileName(), file.kind(), file.contentType(), file.sizeBytes()))
                 .toList();
         var credentials = materials.uploadForBinding(actor, declarations, key, binding);
         if (!binding.equals(proposals.materialBinding(actor, true))) throw ServiceHoursProtocol.denied();

@@ -9,7 +9,7 @@ import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
 import cn.jualn.miniapp.module.publicevent.bo.PublicEventDetailBO;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,7 +38,7 @@ public class PublicEventLifecycleService {
     @org.springframework.beans.factory.annotation.Autowired
     private cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal managementAudit;
     @org.springframework.beans.factory.annotation.Autowired
-    private org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.audit.service.ContentSafetyInvalidation> safetyReviews;
+    private org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.audit.service.safety.ContentSafetyInvalidation> safetyReviews;
 
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public PublicEventDetailBO transitionAdminPublicEvent(Long id, Long operatorId, String ifMatch, String action) {
@@ -93,7 +93,7 @@ public class PublicEventLifecycleService {
         if ("cancel".equals(action)) {
             notifyService.enqueueBusinessNotification(TargetType.EXAM, id,
                     "public-event:" + id + ":cancel:v" + changed.getContractVersion(),
-                    cn.jualn.miniapp.module.notify.enums.NotifyType.PUBLIC_EVENT_CANCELLED, "SUBSCRIBERS",
+                    cn.jualn.miniapp.module.notify.model.NotifyType.PUBLIC_EVENT_CANCELLED, "SUBSCRIBERS",
                     "公共事项已取消", "公共事项「" + changed.getTitle() + "」已取消",
                     subjectSnapshot(changed, "公共事项已取消", "公共事项「" + changed.getTitle() + "」已取消"));
         }
@@ -133,7 +133,7 @@ public class PublicEventLifecycleService {
                 previousTimeline, currentTimeline, semantics)) {
             notifyService.enqueueBusinessNotification(TargetType.EXAM, saved.getId(),
                     "public-event:" + saved.getId() + ":time:v" + version,
-                    cn.jualn.miniapp.module.notify.enums.NotifyType.PUBLIC_EVENT_TIME_CHANGED, "SUBSCRIBERS",
+                    cn.jualn.miniapp.module.notify.model.NotifyType.PUBLIC_EVENT_TIME_CHANGED, "SUBSCRIBERS",
                     "公共事项时间已变更", "公共事项「" + saved.getTitle() + "」的行动时间已变更",
                     changeSnapshot(saved, "公共事项时间已变更", cn.jualn.miniapp.module.timeline.service.ActionableTimelineChangeDetector
                             .timeChanges(previousTimeline, currentTimeline, semantics)));
@@ -142,7 +142,7 @@ public class PublicEventLifecycleService {
                 previousTimeline, currentTimeline, semantics)) {
             notifyService.enqueueBusinessNotification(TargetType.EXAM, saved.getId(),
                     "public-event:" + saved.getId() + ":location:v" + version,
-                    cn.jualn.miniapp.module.notify.enums.NotifyType.PUBLIC_EVENT_LOCATION_CHANGED, "SUBSCRIBERS",
+                    cn.jualn.miniapp.module.notify.model.NotifyType.PUBLIC_EVENT_LOCATION_CHANGED, "SUBSCRIBERS",
                     "公共事项地点已变更", "公共事项「" + saved.getTitle() + "」的行动地点已变更",
                     changeSnapshot(saved, "公共事项地点已变更", cn.jualn.miniapp.module.timeline.service.ActionableTimelineChangeDetector
                             .locationChanges(previousTimeline, currentTimeline, semantics)));
@@ -172,12 +172,12 @@ public class PublicEventLifecycleService {
         if (id == null) throw ContractProblemException.unauthorized("未登录或Token已过期");
     }
 
-    private cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Snapshot subjectSnapshot(PublicEvent event, String title, String body) {
+    private cn.jualn.miniapp.module.notify.model.NotificationContent.Snapshot subjectSnapshot(PublicEvent event, String title, String body) {
         String id = event.getId().toString();
-        return new cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Snapshot(
-                new cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Presentation(title, body, null, null, null, event.getTitle(), null),
-                null, new cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Subject("PUBLIC_EVENT", id),
-                new cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Target("PUBLIC_EVENT_DETAIL", null, null, null, id));
+        return new cn.jualn.miniapp.module.notify.model.NotificationContent.Snapshot(
+                new cn.jualn.miniapp.module.notify.model.NotificationContent.Presentation(title, body, null, null, null, event.getTitle(), null),
+                null, new cn.jualn.miniapp.module.notify.model.NotificationContent.Subject("PUBLIC_EVENT", id),
+                new cn.jualn.miniapp.module.notify.model.NotificationContent.Target("PUBLIC_EVENT_DETAIL", null, null, null, id));
     }
 
     private cn.jualn.miniapp.common.exception.ContractProblemException.Violation publishError(
@@ -186,14 +186,14 @@ public class PublicEventLifecycleService {
                 "body", pointer, "REQUIRED", detail);
     }
 
-    private cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Snapshot changeSnapshot(PublicEvent event, String title,
+    private cn.jualn.miniapp.module.notify.model.NotificationContent.Snapshot changeSnapshot(PublicEvent event, String title,
             List<cn.jualn.miniapp.module.timeline.service.ActionableTimelineChangeDetector.Change> changes) {
         String id = event.getId().toString();
-        return new cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Snapshot(
-                new cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Presentation(title, null, event.getTitle(), null,
-                        changes.stream().map(change -> new cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Change(
+        return new cn.jualn.miniapp.module.notify.model.NotificationContent.Snapshot(
+                new cn.jualn.miniapp.module.notify.model.NotificationContent.Presentation(title, null, event.getTitle(), null,
+                        changes.stream().map(change -> new cn.jualn.miniapp.module.notify.model.NotificationContent.Change(
                                 change.label(), change.before(), change.after())).toList(), event.getTitle(), null), null,
-                new cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Subject("PUBLIC_EVENT", id),
-                new cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Target("PUBLIC_EVENT_DETAIL", null, null, null, id));
+                new cn.jualn.miniapp.module.notify.model.NotificationContent.Subject("PUBLIC_EVENT", id),
+                new cn.jualn.miniapp.module.notify.model.NotificationContent.Target("PUBLIC_EVENT_DETAIL", null, null, null, id));
     }
 }

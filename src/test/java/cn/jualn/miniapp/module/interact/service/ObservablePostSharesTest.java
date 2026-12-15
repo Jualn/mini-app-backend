@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.interact.service;
 
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.article.service.ArticleService;
+import cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions;
 import cn.jualn.miniapp.module.interact.mapper.PostInteractionMapper;
 import cn.jualn.miniapp.module.interact.mapper.ShareRecordMapper;
 import cn.jualn.miniapp.module.interact.service.impl.InteractionAccess;
@@ -20,7 +20,7 @@ class ObservablePostSharesTest {
         var access = mock(InteractionAccess.class);
         var facts = mock(PostInteractionMapper.class);
         var counter = mock(ShareRecordMapper.class);
-        var shares = new InteractionShares(counter, mock(ArticleService.class), access, facts);
+        var shares = new InteractionShares(counter, mock(ArticleInteractions.class), access, facts);
         when(access.requireLogin()).thenReturn(23L);
         when(access.canRemoveUnavailable(TargetType.POST, 7L)).thenReturn(true);
         var same = new PostInteractionMapper.Share(7L, "WECHAT_SHARE_INVOKED", 1);

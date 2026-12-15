@@ -4,7 +4,7 @@ import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.result.PageResult;
-import cn.jualn.miniapp.module.comment.service.CommentTargetAccess;
+import cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess;
 import cn.jualn.miniapp.module.report.entity.Report;
 import cn.jualn.miniapp.module.report.enums.ReportReason;
 import cn.jualn.miniapp.module.report.enums.ReportStatus;

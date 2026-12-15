@@ -105,7 +105,7 @@ HTTP 入口可以组合多个业务能力，两侧子包无需一一对应。多
 
 Service 包按聚合、独立用例或确有不同变化原因的职责分组，不为每个类强制建立接口 / `impl` 层级。同一职责的紧密协作可同包并使用包内可见性；跨聚合通过收口能力协作，目录拆分不改变状态所有权、事务与权限边界。
 
-普通社区 `PostCommunityService` / `CommunityCommentService` 承担本人资源、原键恢复及新增普通社区读取；创建收据保存账号/操作/键及语义摘要，不保存正文快照。`PostPublicAccess` 在数据库当前状态与固定截止上裁决公开资格；`revision` 覆盖可编辑表示，`audit_revision` 绑定内容安全身份，分类维护不使内容不变的安全轮次过期。新增普通评论的 `community_thread` 只标记新受理范围，不反向批准历史隐藏回复。
+普通社区 `PostCommunityService` 编排创建，`CommunitySubmissions` 维护提交收据，`PersonalPostDetails` / `SavedPosts` 承担本人详情、收藏和浏览历史；`CommunityCommentService` 管理本人资源及原键恢复，`CommentThreads` 提供公开线程和上下文。创建收据保存账号/操作/键及语义摘要，不保存正文快照。`PostPublicAccess` 在数据库当前状态与固定截止上裁决公开资格；`revision` 覆盖可编辑表示，`audit_revision` 绑定内容安全身份，分类维护不使内容不变的安全轮次过期。新增普通评论的 `community_thread` 只标记新受理范围，不反向批准历史隐藏回复。
 
 Post/Comment 按实际用例分离实现：`PostService` / `CommentService` 保留作者创建、删除；`PostQueries` / `CommentQueries` 承担查询，接收业务参数并返回 BO，由 Controller 完成 HTTP 请求和响应转换；`PostGovernanceService` / `CommentGovernanceService` 承担管理处分与内容安全效果。审核与内容治理调用治理能力，搜索调用 `PostQueries`；评论的帖子资格校验使用 `PostPublicAccess`，计数由 Post owner 的 `PostInteractionSubject` 更新，不依赖整个作者 Service。`CommentCounters` 是评论内部的状态转换协作组件，要求已有事务，使父评论与主体计数跟随调用者一起提交或回滚。 审核失效写入由独立的 `ContentSafetyInvalidation` 持有，仅加入调用方既有事务；Post/Comment 删除、治理及活动/公共事项下架调用它，审核编排仍调用业务 owner 应用审核效果，失效写入不再依赖审核编排或业务治理服务。
 
@@ -140,7 +140,7 @@ Activity 与 PublicEvent 分别拥有自己的 Reminder Policy、Rule Catalog �
 
 Media 的上传凭证以自身的 `UploadGrant` 返回，由 HTTP 适配映射为原响应；COS 客户端协议不进入模块公开签名。
 
-生命周期入口为 `MediaService`（凭证、预检、业务事务内的绑定/引用与持久化删除意图）、`AttachmentRegistrationService`（独立附件幂等登记）及 `MediaUploadRecordService`（上传状态与清理接管）。`MediaQueries` 提供已授权调用方所需的元数据事实，`MediaAccess` 决定管理复用资格与批量读取状态，`AttachmentReadService` 组合附件事实及主体 owner 的公开可见性。三个能力分别由 MediaServiceImpl、MediaQueriesService、MediaAccessService 实现；元数据读取本身不授予下载或业务访问权限。`MediaUploadCleanupTask` 调用状态 owner 执行有界清理；`CosService` / `CosClient` 承接外部存储调用。文件由客户端持 STS 直传 COS，数据库事务不包含远程上传或删除。
+凭证由 `MediaUploadCredentials`（普通/管理上传）和 `ArticleMediaService`（文章专用）签发。生命周期入口为 `MediaService`（预检、业务事务内的绑定/引用与持久化删除意图）、`AttachmentRegistrationService`（独立附件幂等登记）及 `MediaUploadRecordService`（上传状态与清理接管）。`MediaQueries` 提供已授权调用方所需的元数据事实，`MediaAccess` 决定管理复用资格与批量读取状态，`AttachmentReadService` 组合附件事实及主体 owner 的公开可见性。对应实现分别为 AttachmentLifecycle、MediaQueriesService、MediaAccessService 和 AttachmentReads；元数据读取本身不授予下载或业务访问权限。 活动详情 Redis 缓存值携带 Java 类名，`MediaAttachmentBO` 和其媒体类型枚举继续使用原包名；不更换缓存键或失效协议。`MediaUploadCleanupTask` 调用状态 owner 执行有界清理；`CosService` / `CosClient` 承接外部存储调用。文件由客户端持 STS 直传 COS，数据库事务不包含远程上传或删除。
 
 普通业务媒体在主体保存前完成服务端快照和技术核验，主体事务只绑定已验证且未过期的快照。独立 Attachment 按 file-foundation-v1-r2 在登记时成为 CANDIDATE，Activity/PublicEvent/官方宣传/Article 保存全部实际引用时，在同一事务转为 FORMAL；首次草稿保存即接管。AttachmentRegistrationService 持久保存 operator/key/请求指纹和结果，远程复制/核验在事务外，最终登记在短事务内完成；原对象上传记录承担跨键去重。管理凭证入口显式传入已认证 operatorId，目录数字表示上传者而非活动／事项 ID。媒体替换在业务事务内持久化删除意图，由现有清理任务在提交后执行；兼容方法 `deleteObjectsAfterCommit` 当前表达该语义，不是内存回调删除。状态与迁移说明见 [数据库入口](../src/main/resources/db/README.md)，保留规则见 [业务规则](domain.md#媒体与用户资料)，切换与历史核对见 [运维手册](operations/runbook.md#14-附件与媒体生命周期切换)，验证入口见 [commands](../governance/commands.md#media-attachment-lifecycle-focused-validation)。
 
@@ -201,7 +201,7 @@ LearningTask 私有成果由 Media 的 LearningMaterialService 拥有专用 allo
 
 Service 实现身份相关权限、归属、状态和唯一性等业务判断。Bean Validation 通过不代表业务可执行。
 
-普通互动的公开资格分别由 PostPublicAccess、ActivityPublicAccess、PublicEventPublicAccess 读取本模块当前数据库事实；它们只依赖各自 Mapper，不反向依赖互动编排。CommentTargetAccess 仅分派已支持主体及核对评论/根线程，Article 继续使用既有 ArticleService 的资格。写用例在其事务中锁定主体后检查，读取/历史点赞列表及计数也先检查当前可见性；SubjectExistenceService 的存在性缓存不是访问授权。普通认证入口在 Sa 校验后调用 UserAccountService.assertLoginAllowed，以当前数据库事实检查有效封禁；getUserAuthInfo 不读取正向账号资格缓存。
+普通互动的公开资格分别由 PostPublicAccess、ActivityPublicAccess、PublicEventPublicAccess 读取本模块当前数据库事实；它们只依赖各自 Mapper，不反向依赖互动编排。CommentTargetAccess 仅分派已支持主体及核对评论/根线程，Article 使用 ArticleInteractions 的资格和锁定复核。写用例在其事务中锁定主体后检查，读取/历史点赞列表及计数也先检查当前可见性；SubjectExistenceService 的存在性缓存不是访问授权。普通认证入口在 Sa 校验后调用 UserAccountService.assertLoginAllowed，以当前数据库事实检查有效封禁；getUserAuthInfo 不读取正向账号资格缓存。
 
 旧 like-count 路由保留匿名兼容，但 Article/Article Comment 的条件登录在 InteractionAccess 内同样复核当前账号资格；不能因路由白名单跳过封禁。ContextInterceptor 只在管理路由采用 admin 登录主体，不将 admin Token 填为普通路由的用户身份；匿名公开数据与需要普通登录的计数继续分开。
 HTTP 请求与响应、跨模块操作的参数与返回值遵循同一类型原则：固定字段组合使用具名类型，简单值直接使用语义明确的标量，列表和分页保留具体元素类型。嵌套的固定结构也应表达字段类型，避免调用双方通过字符串键约定字段名和必填性。
@@ -238,7 +238,7 @@ Person 将身份事实、成员关系、组织目录、业务范围和名册完�
 
 Authorization 的界面职责快照由 `DutyCapabilityQueries` 读取，治理选项和候选查询由 `UnifiedAuthorizationQueries` 读取，授权预览、提交和委派归 `UnifiedAuthorizationService`；永久命令回执在原授权事务内检查和落库。现有的授权入口 HTTP 适配例外仍限于原调用方。
 
-PersonBusinessScopes 提供事务内的 gate、数据库时间、绑定和生命周期事实，以及既有事务内的组织批次和批次归属读取；消费者不依赖 Person Mapper。Points 报表保留交给本模块自己的只读批次投影，不接管人员批次写入。调用方仍拥有业务事务与既有锁顺序，不在重构时改为独立事务或异步授权。审核日志的旧自动检查汇总、私有材料预占与结果归 AuditLogService；材料和审核预占仍参与同一事务，远程检查仍在事务外。
+PersonBusinessScopes 提供事务内的 gate、数据库时间、绑定和生命周期事实，以及既有事务内的组织批次和批次归属读取；消费者不依赖 Person Mapper。Points 报表保留交给本模块自己的只读批次投影，不接管人员批次写入。调用方仍拥有业务事务与既有锁顺序，不在重构时改为独立事务或异步授权。审核日志的旧自动检查汇总归 AutomaticAuditHistory，私有材料预占与结果归 PrivateMaterialAudits；材料和审核预占仍参与同一事务，远程检查仍在事务外。
 
 UserService 提供公开资料、批量简档及广播接收者读取；UserProfiles 负责本人资料和当前生效资料，AdminUserQueries 负责管理列表、详情与姓名，UserSessionProfiles 提供管理会话所需的昵称和当前账号状态，不决定授权。UserAccountService 拥有当前账号资格、限制及历史角色写入口，UserWechatIdentityService 拥有微信身份查询、首次注册和服务号绑定，UserAgreementService 拥有协议同意记录。调用方直接依赖所需能力；协议查询返回 UserAgreementBO，由 HTTP Converter 转为原有响应。UserCurrentLoginAccess 仍用于调用方事务内的锁定资格复核，不替代普通登录入口的限制到期归一化。
 

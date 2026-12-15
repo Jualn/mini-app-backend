@@ -1,13 +1,13 @@
 package cn.jualn.miniapp.module.interact.service;
 
-import cn.jualn.miniapp.module.article.service.ArticleService;
-import cn.jualn.miniapp.module.comment.service.ArticleCommentNotifications;
-import cn.jualn.miniapp.module.comment.service.CommentNotificationFactsService;
-import cn.jualn.miniapp.module.comment.service.CommentTargetAccess;
+import cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions;
+import cn.jualn.miniapp.module.comment.service.article.ArticleCommentNotifications;
+import cn.jualn.miniapp.module.comment.api.CommentNotificationFactsService;
+import cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess;
 import cn.jualn.miniapp.module.interact.mapper.ViewLogMapper;
 import cn.jualn.miniapp.module.interact.service.InteractionSubjects;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
-import cn.jualn.miniapp.module.post.service.PostNotificationFactsService;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
+import cn.jualn.miniapp.module.post.api.PostNotificationFactsService;
 import cn.jualn.miniapp.module.user.service.UserAccountService;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
@@ -37,20 +37,20 @@ public class InteractionTestServices {
             UserService userService,
             UserAccountService userAccounts,
             NotifyService notifyService,
-            ArticleService articleService,
+            ArticleInteractions articleService,
             CommentTargetAccess commentTargetAccess,
             ViewLogMapper viewLogMapper,
             ArticleCommentNotifications articleCommentNotifications) {
         var access = new InteractionAccess(userAccounts, commentTargetAccess);
-        var publicPosts=org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.PostPublicAccess.class);
-        org.mockito.Mockito.lenient().when(publicPosts.require(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(new cn.jualn.miniapp.module.post.bo.PostCommentAccessBO(8L,"GROWTH"));
+        var publicPosts=org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.access.PostPublicAccess.class);
+        org.mockito.Mockito.lenient().when(publicPosts.require(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(new cn.jualn.miniapp.module.post.api.PostCommentAccess(8L,"GROWTH"));
         var notifications = new LikeNotifications(postNotificationFacts, commentNotificationFacts, userService, notifyService, articleService, commentTargetAccess, articleCommentNotifications, publicPosts);
         var cache = new LikeCache(redisService);
         likes = new InteractionLikes(likeRecordMapper, articleService, access, notifications, cache);
         likeQueries = new InteractionLikeQueries(likeRecordMapper, redisService, access);
         counts = new InteractionCounts(likeRecordMapper, shareRecordMapper, redisService, subjects, articleService, access);
         shares = new InteractionShares(shareRecordMapper, articleService, access, org.mockito.Mockito.mock(cn.jualn.miniapp.module.interact.mapper.PostInteractionMapper.class));
-        views = new InteractionViews(redisService, articleService, viewLogMapper, access, org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.PostCommunityService.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.interact.mapper.PostInteractionMapper.class));
+        views = new InteractionViews(redisService, articleService, viewLogMapper, access, org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.personal.SavedPosts.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.interact.mapper.PostInteractionMapper.class));
     }
 
     public InteractionLikes likes() { return likes; }

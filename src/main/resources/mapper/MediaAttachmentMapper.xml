@@ -63,7 +63,7 @@
         </foreach>
     </insert>
 
-    <select id="selectSimpleBatchByTargetIds" resultType="cn.jualn.miniapp.module.media.bo.MediaAttachmentSimpleBO">
+    <select id="selectSimpleBatchByTargetIds" resultType="cn.jualn.miniapp.module.media.model.attachment.AttachmentSummary">
         SELECT id, url,target_id ,sort_order
         FROM media_attachment
         WHERE target_type = #{targetType} AND target_id IN
@@ -92,7 +92,7 @@
         VALUES (#{targetType}, #{targetId}, #{attachmentId}, #{displayOrder})
     </insert>
 
-    <select id="selectTargets" resultType="cn.jualn.miniapp.module.media.bo.AttachmentTargetBO">
+    <select id="selectTargets" resultType="cn.jualn.miniapp.module.media.model.attachment.AttachmentTarget">
         SELECT target_type, target_id
         FROM event_attachment_link
         WHERE attachment_id = #{attachmentId}

@@ -258,7 +258,7 @@ class ActivityRegistrationDatabaseTest {
                 mock(cn.jualn.miniapp.module.media.TestMediaService.class),
                 mock(cn.jualn.miniapp.module.media.TestMediaService.class), mock(cn.jualn.miniapp.module.user.service.UserService.class),
                 timeline, mock(cn.jualn.miniapp.infrastructure.cache.RedisService.class),
-                mock(cn.jualn.miniapp.module.interact.service.InteractionLikeQueries.class), mock(cn.jualn.miniapp.module.notify.service.NotifyService.class),
+                mock(cn.jualn.miniapp.module.interact.service.InteractionLikeQueries.class), mock(cn.jualn.miniapp.module.notify.api.NotifyService.class),
                 new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()),
                 new ActivityParticipationPolicy(),
                 service);

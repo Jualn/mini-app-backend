@@ -38,14 +38,14 @@ class InteractServiceImplTest {
     private SubjectExistenceService targetValidator;
     @Mock private cn.jualn.miniapp.module.interact.service.InteractionSubjects subjects;
     @Mock private cn.jualn.miniapp.module.interact.service.InteractionSubject examSubject;
-    @Mock private cn.jualn.miniapp.module.post.service.PostNotificationFactsService postNotificationFacts;
-    @Mock private cn.jualn.miniapp.module.comment.service.CommentNotificationFactsService commentNotificationFacts;
+    @Mock private cn.jualn.miniapp.module.post.api.PostNotificationFactsService postNotificationFacts;
+    @Mock private cn.jualn.miniapp.module.comment.api.CommentNotificationFactsService commentNotificationFacts;
     @Mock private cn.jualn.miniapp.module.user.service.UserService userService;
     @Mock private cn.jualn.miniapp.module.user.service.UserAccountService userAccounts;
-    @Mock private cn.jualn.miniapp.module.notify.service.NotifyService notifyService;
-    @Mock private cn.jualn.miniapp.module.article.service.ArticleService articleService;
-    @Mock private cn.jualn.miniapp.module.comment.service.CommentTargetAccess commentTargetAccess;
-    @Mock private cn.jualn.miniapp.module.comment.service.ArticleCommentNotifications articleCommentNotifications;
+    @Mock private cn.jualn.miniapp.module.notify.api.NotifyService notifyService;
+    @Mock private cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions articleService;
+    @Mock private cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess commentTargetAccess;
+    @Mock private cn.jualn.miniapp.module.comment.service.article.ArticleCommentNotifications articleCommentNotifications;
     @InjectMocks private InteractionTestServices service;
 
     @AfterEach

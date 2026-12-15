@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.activity.model.query;
 
-import cn.jualn.miniapp.module.media.bo.AttachmentItemBO;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentSaveBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
+import cn.jualn.miniapp.module.media.model.attachment.ReplaceAttachments;
 import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
 import cn.jualn.miniapp.module.timeline.bo.TimelineSaveBO;
 import lombok.AllArgsConstructor;
@@ -46,6 +46,6 @@ public class ActivityUpdateBO {
     private LocalDateTime enrollDeadline;
     private Integer maxParticipants;
 
-    private List<AttachmentItemBO> attachmentItems;
+    private List<AttachmentDeclaration> attachmentItems;
     private List<TimelineItemBO> timelineItems;
 }

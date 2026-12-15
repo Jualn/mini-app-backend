@@ -1,13 +1,13 @@
 package cn.jualn.miniapp.module.content.service;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.comment.bo.AdminCommentActionBO;
-import cn.jualn.miniapp.module.comment.service.CommentGovernanceService;
+import cn.jualn.miniapp.module.comment.service.governance.ModerateCommentCommand;
+import cn.jualn.miniapp.module.comment.service.governance.CommentGovernanceService;
 import cn.jualn.miniapp.module.content.bo.*;
 import cn.jualn.miniapp.module.content.enums.AdminContentAction;
 import cn.jualn.miniapp.module.content.enums.AdminContentType;
-import cn.jualn.miniapp.module.post.bo.AdminPostActionBO;
-import cn.jualn.miniapp.module.post.service.PostGovernanceService;
+import cn.jualn.miniapp.module.post.service.governance.PostModerationCommand;
+import cn.jualn.miniapp.module.post.service.governance.PostGovernanceService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -61,14 +61,14 @@ public class AdminContentServiceImpl implements AdminContentService {
     @Override
     public void executeReportTakeDown(AdminContentActionBO command) {
         if(command==null || command.getAction()!=AdminContentAction.TAKE_DOWN) throw ContractProblemException.conflict("conflict","操作不合法");
-        if(command.getType()==AdminContentType.POST) postService.takeDownReportedPost(AdminPostActionBO.builder()
+        if(command.getType()==AdminContentType.POST) postService.takeDownReportedPost(PostModerationCommand.builder()
                 .operatorId(command.getOperatorId()).postId(command.getContentId()).reason(command.getReason()).build());
-        else commentService.takeDownReportedComment(AdminCommentActionBO.builder()
+        else commentService.takeDownReportedComment(ModerateCommentCommand.builder()
                 .operatorId(command.getOperatorId()).commentId(command.getContentId()).reason(command.getReason()).build());
     }
 
     private void executePostAction(AdminContentActionBO command, String reason) {
-        AdminPostActionBO action = AdminPostActionBO.builder()
+        PostModerationCommand action = PostModerationCommand.builder()
                 .operatorId(command.getOperatorId())
                 .postId(command.getContentId())
                 .reason(reason)
@@ -88,7 +88,7 @@ public class AdminContentServiceImpl implements AdminContentService {
                 && command.getAction() != AdminContentAction.RESTORE) {
             throw ContractProblemException.conflict("conflict", "评论不支持置顶或推荐");
         }
-        AdminCommentActionBO action = AdminCommentActionBO.builder()
+        ModerateCommentCommand action = ModerateCommentCommand.builder()
                 .operatorId(command.getOperatorId())
                 .commentId(command.getContentId())
                 .reason(reason)

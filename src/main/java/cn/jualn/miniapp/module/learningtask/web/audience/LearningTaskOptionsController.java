@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.learningtask.web.audience;
 
-import cn.jualn.miniapp.module.article.converter.ArticleConverter;
+import cn.jualn.miniapp.common.web.ResourceLookupIds;
 import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientOptions;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import java.util.List;
@@ -28,7 +28,7 @@ public class LearningTaskOptionsController {
                                                                         @RequestParam(defaultValue = "false") boolean selectableOnly,
                                                                         @RequestParam(required = false) String excludePersonIds,
                                                                         @RequestParam(defaultValue = "false") boolean completeOrganization) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(recipients.list(ArticleConverter.optionalLookupId(taskId), targetType, organizationId, type, q, ids(organizationIds), ids(developmentStageIds), cursor, pageSize, selectableOnly, ids(excludePersonIds), completeOrganization));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(recipients.list(ResourceLookupIds.optionalQuery(taskId), targetType, organizationId, type, q, ids(organizationIds), ids(developmentStageIds), cursor, pageSize, selectableOnly, ids(excludePersonIds), completeOrganization));
     }
 
     public record Query(String taskId, String targetType, String organizationId, String type, String q,
@@ -43,7 +43,7 @@ public class LearningTaskOptionsController {
     @PostMapping("/v1/admin/learning-task-recipient-options")
     public ResponseEntity<LearningTaskRecipientOptions.Page> search(@RequestBody Query query) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(recipients.list(
-                ArticleConverter.optionalLookupId(query.taskId()), query.targetType(), query.organizationId(), query.type(), query.q(),
+                ResourceLookupIds.optionalQuery(query.taskId()), query.targetType(), query.organizationId(), query.type(), query.q(),
                 query.organizationIds() == null ? List.of() : query.organizationIds(),
                 query.developmentStageIds() == null ? List.of() : query.developmentStageIds(), query.cursor(),
                 query.pageSize() == null ? 20 : query.pageSize(), Boolean.TRUE.equals(query.selectableOnly()),

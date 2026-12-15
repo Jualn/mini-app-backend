@@ -5,9 +5,6 @@ import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.result.PageResult;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.notify.bo.NotificationBO;
-import cn.jualn.miniapp.module.notify.bo.NotificationPageBO;
-import cn.jualn.miniapp.module.notify.converter.NotifyConverter;
 import cn.jualn.miniapp.module.notify.entity.Notification;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
 import lombok.RequiredArgsConstructor;
@@ -24,19 +21,19 @@ import java.util.List;
 public class LegacyNotificationInbox {
     private final NotificationMapper notificationMapper;
     private final RedisService redisService;
-    private final NotifyConverter notifyConverter;
+    private final LegacyInboxMapping notifyConverter;
 
-    public PageResult<NotificationBO> pageCurrentUserNotifications(NotificationPageBO query) {
+    public PageResult<LegacyNotificationItem> pageCurrentUserNotifications(LegacyInboxQuery query) {
         Long userId = requireCurrentUserId();
-        NotificationPageBO actualQuery = query == null ? new NotificationPageBO() : query;
+        LegacyInboxQuery actualQuery = query == null ? new LegacyInboxQuery() : query;
         int pageSize = normalizePageSize(actualQuery.getPageSize());
         Integer type = actualQuery.getType() != null ? actualQuery.getType().getCode() : null;
 
         List<Notification> list = notificationMapper.selectLegacyInbox(userId, actualQuery.getLastId(), type,
                 actualQuery.getIsRead(), pageSize);
-        List<NotificationBO> resultList = notifyConverter.toBOList(list);
+        List<LegacyNotificationItem> resultList = notifyConverter.toBOList(list);
 
-        PageResult<NotificationBO> result = PageResult.of(resultList, list.size() == pageSize);
+        PageResult<LegacyNotificationItem> result = PageResult.of(resultList, list.size() == pageSize);
         result.setNextCursor(resultList.isEmpty() ? null : resultList.get(resultList.size() - 1).getId());
         return result;
     }

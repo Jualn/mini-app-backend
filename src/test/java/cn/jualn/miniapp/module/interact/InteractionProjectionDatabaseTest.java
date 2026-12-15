@@ -8,7 +8,7 @@ import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject;
 import cn.jualn.miniapp.module.interact.service.InteractionSubjects;
 import cn.jualn.miniapp.module.post.mapper.PostMapper;
-import cn.jualn.miniapp.module.post.service.PostInteractionSubject;
+import cn.jualn.miniapp.module.post.service.interaction.PostInteractionSubject;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.config.GlobalConfig;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;

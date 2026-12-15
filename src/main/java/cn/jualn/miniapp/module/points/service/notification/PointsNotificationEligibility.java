@@ -1,9 +1,9 @@
 package cn.jualn.miniapp.module.points.service.notification;
 import org.springframework.http.HttpStatus;
-import cn.jualn.miniapp.module.notify.service.NotificationDeliveryEligibility;
-import cn.jualn.miniapp.module.notify.bo.NotificationDeliveryBO;
+import cn.jualn.miniapp.module.notify.api.NotificationDeliveryEligibility;
+import cn.jualn.miniapp.module.notify.api.NotificationDeliveryContext;
 import cn.jualn.miniapp.module.notify.model.NotificationCategory;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -19,7 +19,7 @@ public class PointsNotificationEligibility implements NotificationDeliveryEligib
     private final PersonBusinessScopes persons;
     private final UserCurrentLoginAccess accounts;
     @Transactional
-    public boolean isEligible(NotificationDeliveryBO notification,Map<String,Object> frozen){
+    public boolean isEligible(NotificationDeliveryContext notification,Map<String,Object> frozen){
         if(NotificationCategory.of(NotifyType.fromCode(notification.type()))!=NotificationCategory.POINTS)return true;
         String person=frozen.get("recipientPersonId")==null?null:frozen.get("recipientPersonId").toString();
         String binding=frozen.get("recipientBindingId")==null?null:frozen.get("recipientBindingId").toString();

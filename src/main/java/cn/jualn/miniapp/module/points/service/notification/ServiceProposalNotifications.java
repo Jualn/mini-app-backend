@@ -10,10 +10,10 @@ import cn.jualn.miniapp.infrastructure.async.job.JobExecutionContext;
 import cn.jualn.miniapp.infrastructure.async.job.JobHandler;
 import cn.jualn.miniapp.infrastructure.async.job.JobService;
 import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
-import cn.jualn.miniapp.module.notify.bo.NotificationCenterBO;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotificationContent;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
@@ -87,9 +87,9 @@ public class ServiceProposalNotifications {
         String content = "请查看" + title + "的处理结果。";
         String kind = result.competition() ? "competition-claim" : "service-proposal";
         String subject = result.competition() ? "COMPETITION_CLAIM" : "SERVICE_PROPOSAL";
-        var snapshot = new NotificationCenterBO.Snapshot(
-                new NotificationCenterBO.Presentation(type.getDesc(), content, null, null, null),
-                null, new NotificationCenterBO.Subject(subject, result.proposal()), null);
+        var snapshot = new NotificationContent.Snapshot(
+                new NotificationContent.Presentation(type.getDesc(), content, null, null, null),
+                null, new NotificationContent.Subject(subject, result.proposal()), null);
         notifications.processNotificationPayload(NotifyPayload.builder().receiverId(result.user()).type(type)
                 .title(type.getDesc()).content(content).sourceKey(kind + ":" + result.proposal() + ":" + result.status())
                 .snapshot(snapshot).recipientPersonId(result.person()).recipientBindingId(result.binding())

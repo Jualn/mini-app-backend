@@ -15,7 +15,7 @@ import cn.jualn.miniapp.module.publicevent.web.management.AdminPublicEventDetail
 import cn.jualn.miniapp.module.publicevent.web.management.AdminPublicEventDraftResourceVO;
 import cn.jualn.miniapp.module.publicevent.web.management.AdminPublicEventListVO;
 import cn.jualn.miniapp.module.publicevent.web.management.AdminPublicEventPageVO;
-import cn.jualn.miniapp.module.media.bo.AttachmentLinkBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentLink;
 import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
 import cn.jualn.miniapp.module.timeline.model.TimelineSemantic;
 import cn.jualn.miniapp.module.timeline.service.TimelineSchedulePolicy;
@@ -56,7 +56,7 @@ public class AdminPublicEventConverter {
                 .actions(request.getActions().stream().map(this::action).toList())
                 .contactsJson(JSON.valueToTree(request.getContacts()).toString())
                 .attachmentLinks(request.getAttachments().stream()
-                        .map(value -> new AttachmentLinkBO(id(value.getAttachmentId(), "attachmentId"), value.getDisplayOrder()))
+                        .map(value -> new AttachmentLink(id(value.getAttachmentId(), "attachmentId"), value.getDisplayOrder()))
                         .toList()).build();
     }
 

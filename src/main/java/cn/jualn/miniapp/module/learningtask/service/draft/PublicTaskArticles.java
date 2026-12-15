@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.learningtask.service.draft;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.article.service.ArticleReferenceReadService;
+import cn.jualn.miniapp.module.article.api.ArticleReferenceReadService;
 import java.util.Set;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;

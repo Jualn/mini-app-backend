@@ -13,14 +13,14 @@ public class AdminContentListVO {
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record BusinessTarget(String type, String organizationId) {}
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-    private cn.jualn.miniapp.module.post.bo.GrowthRecordBO.Link growthRecord;
+    private cn.jualn.miniapp.module.post.service.growth.GrowthRecord.Link growthRecord;
     private String id;
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     private cn.jualn.miniapp.module.content.bo.AdminPostProjection.Organization postOrganization;
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-    private cn.jualn.miniapp.module.post.bo.PostCommunityBO.Lifecycle communityLifecycle;
+    private cn.jualn.miniapp.module.post.service.community.CommunityPost.Lifecycle communityLifecycle;
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-    private cn.jualn.miniapp.module.post.bo.MentorQaBO.Summary qaSummary;
+    private cn.jualn.miniapp.module.post.api.MentorQuestionFacts.Summary qaSummary;
     private String type;
     private String title;
     private String contentPreview;

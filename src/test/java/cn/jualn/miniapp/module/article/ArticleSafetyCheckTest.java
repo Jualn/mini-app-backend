@@ -1,12 +1,17 @@
 package cn.jualn.miniapp.module.article;
-import cn.jualn.miniapp.common.exception.ContractProblemException;
+
+import cn.jualn.miniapp.module.audit.api.AuditReservationService;
+import cn.jualn.miniapp.module.audit.api.VideoSafetyChecks;
+import cn.jualn.miniapp.module.audit.service.candidate.ArticleCandidateAuditCallback;
+import cn.jualn.miniapp.module.audit.service.candidate.ArticleSafetyCheckService;
+
 import cn.jualn.miniapp.common.exception.*;
-import cn.jualn.miniapp.module.article.service.ArticleSafetyChecks;
-import cn.jualn.miniapp.module.audit.bo.AuditReserveResultBO;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.module.article.api.ArticleSafetyChecks;
+import cn.jualn.miniapp.module.audit.api.AuditReservationResult;
 import cn.jualn.miniapp.module.audit.entity.ContentAuditLog;
-import cn.jualn.miniapp.module.audit.enums.AuditScene;
-import cn.jualn.miniapp.module.audit.enums.AuditStatus;
-import cn.jualn.miniapp.module.audit.service.*;
+import cn.jualn.miniapp.module.audit.model.AuditScene;
+import cn.jualn.miniapp.module.audit.model.AuditStatus;
 import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
@@ -17,6 +22,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+
 class ArticleSafetyCheckTest {
  final WxClient wx=mock(WxClient.class); final UserWechatIdentityService users=mock(UserWechatIdentityService.class);
  final AuditReservationService reservations=mock(AuditReservationService.class);
@@ -101,8 +107,8 @@ class ArticleSafetyCheckTest {
 
   assertUnavailableDetail("image-submission-unavailable", "The image safety checks could not be registered. Try again later or contact support if the problem persists.", () -> checks.media(9,1,List.of(image)));
   verify(reservations).reserveAuditLogs(any());
-  when(reservations.reserveAuditLogs(any())).thenReturn(AuditReserveResultBO.builder()
-      .mediaItems(List.of(AuditReserveResultBO.MediaItem.builder().auditLogId(17L).build())).build());
+  when(reservations.reserveAuditLogs(any())).thenReturn(AuditReservationResult.builder()
+      .mediaItems(List.of(AuditReservationResult.MediaItem.builder().auditLogId(17L).build())).build());
   when(logs.selectPublicationAuditStates(List.of(17L))).thenReturn(List.of(ContentAuditLog.builder().targetId(2L)
       .targetType(AuditScene.ARTICLE.getCode()).finalResult(AuditStatus.PASS.getCode()).build()));
   assertUnavailableDetail("image-status-unavailable", "The image safety records are missing or do not match this publication request. Contact support with the request reference.", () -> checks.media(9,1,List.of(image)));
@@ -116,8 +122,8 @@ class ArticleSafetyCheckTest {
      var second = MediaAttachmentBO.builder().kind("IMAGE").verified(true)
              .objectKey("article/retained/second").url("https://example.org/second.png").build();
      var ids = List.of(17L, 18L);
-     when(reservations.reserveAuditLogs(any())).thenReturn(AuditReserveResultBO.builder()
-             .mediaItems(ids.stream().map(id -> AuditReserveResultBO.MediaItem.builder().auditLogId(id).build()).toList())
+     when(reservations.reserveAuditLogs(any())).thenReturn(AuditReservationResult.builder()
+             .mediaItems(ids.stream().map(id -> AuditReservationResult.MediaItem.builder().auditLogId(id).build()).toList())
              .build());
      var passed = ContentAuditLog.builder().targetId(1L).targetType(AuditScene.ARTICLE.getCode())
              .finalResult(AuditStatus.PASS.getCode()).build();

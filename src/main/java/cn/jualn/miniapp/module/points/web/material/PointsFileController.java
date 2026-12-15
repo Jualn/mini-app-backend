@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.points.web.material;
 
 import cn.jualn.miniapp.module.points.model.application.ApplicationAction;
 
-import cn.jualn.miniapp.module.media.bo.PointMaterialBO;
+import cn.jualn.miniapp.module.media.api.points.PointMaterial;
 import cn.jualn.miniapp.module.points.service.application.PointsDependencies;
 import cn.jualn.miniapp.module.points.service.material.PointsPrivateMaterials;
 import cn.jualn.miniapp.module.points.service.application.PointsService;
@@ -36,7 +36,7 @@ public class PointsFileController {
         long user = dependencies.actor(ApplicationAction.CREATE);
         PointsService.validateKey(key);
         if (!applications.eligibility().eligible()) throw forbidden("ineligible");
-        var declaration = body.files().stream().map(f -> new PointMaterialBO.Declaration(f.fileName(), f.kind(), f.contentType(), f.sizeBytes())).toList();
+        var declaration = body.files().stream().map(f -> new PointMaterial.Declaration(f.fileName(), f.kind(), f.contentType(), f.sizeBytes())).toList();
         return ok(PointFileVO.credentials(materials.upload(user, declaration, key)));
     }
 

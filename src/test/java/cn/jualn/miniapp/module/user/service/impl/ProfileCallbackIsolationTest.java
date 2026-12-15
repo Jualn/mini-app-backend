@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.user.service.impl;
 
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.user.audit.*;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
 import org.junit.jupiter.api.Test;

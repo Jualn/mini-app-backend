@@ -6,7 +6,7 @@ import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
 import cn.jualn.miniapp.module.publicevent.bo.AdminPublicEventSaveBO;
 import cn.jualn.miniapp.module.publicevent.bo.PublicEventDetailBO;
-import cn.jualn.miniapp.module.media.service.MediaService;
+import cn.jualn.miniapp.module.media.api.MediaService;
 import cn.jualn.miniapp.module.timeline.bo.TimelineSaveBO;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import lombok.RequiredArgsConstructor;

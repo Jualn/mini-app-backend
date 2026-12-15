@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.notify.service;
 
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.notify.entity.*;
 import cn.jualn.miniapp.module.notify.mapper.NotificationDeliveryMapper;
@@ -31,7 +31,7 @@ class WeChatTemplateDatabaseTest {
     @Test void deliveryJsonAndVersionsReloadUnchangedWhenConfigurationChanges() throws Exception {
         when(h.provider.isDeliveryAvailable(any())).thenReturn(true);
         when(h.provider.prepare(any(),any())).thenReturn(snapshot());
-        var n=notification();h.tx.executeWithoutResult(t->{h.notifications.insert(n);h.delivery.planCanonicalDeliveries(n,
+        var n=notification();h.tx.executeWithoutResult(t->{h.notifications.insert(n);h.planning.planCanonicalDeliveries(n,
                 NotifyType.ACTIVITY_START_REMINDER,Set.of(NotificationChannel.IN_APP,NotificationChannel.WECHAT_OFFICIAL_ACCOUNT));});
         long id=h.jdbc.queryForObject("SELECT id FROM notification_delivery WHERE channel='WECHAT_OFFICIAL_ACCOUNT'",Long.class);
         var mapper=h.sql.getMapper(NotificationDeliveryMapper.class);var saved=mapper.selectDelivery(id);
@@ -50,7 +50,7 @@ class WeChatTemplateDatabaseTest {
         when(h.provider.isDeliveryAvailable(any())).thenReturn(true);
         when(h.provider.prepare(any(),any())).thenReturn(snapshot());
         assertThrows(IllegalStateException.class,()->h.tx.executeWithoutResult(t->{var n=notification();h.notifications.insert(n);
-            h.delivery.planCanonicalDeliveries(n,NotifyType.ACTIVITY_START_REMINDER,Set.of(NotificationChannel.IN_APP,NotificationChannel.WECHAT_OFFICIAL_ACCOUNT));
+            h.planning.planCanonicalDeliveries(n,NotifyType.ACTIVITY_START_REMINDER,Set.of(NotificationChannel.IN_APP,NotificationChannel.WECHAT_OFFICIAL_ACCOUNT));
             throw new IllegalStateException("synthetic rollback");}));
         assertEquals(0,h.jdbc.queryForObject("SELECT COUNT(*) FROM notification_delivery",Integer.class));
         assertEquals(0,h.jdbc.queryForObject("SELECT COUNT(*) FROM async_job WHERE job_type='notification.wechat-deliver'",Integer.class));
@@ -59,7 +59,7 @@ class WeChatTemplateDatabaseTest {
     @Test void invalidTemplateKeepsInAppCommittedAndDoesNotQueueRemoteWork() {
         when(h.provider.isDeliveryAvailable(any())).thenReturn(true);
         when(h.provider.prepare(any(),any())).thenThrow(ContractProblemException.badRequest("fixture"));
-        h.tx.executeWithoutResult(t->{var n=notification();h.notifications.insert(n);h.delivery.planCanonicalDeliveries(n,
+        h.tx.executeWithoutResult(t->{var n=notification();h.notifications.insert(n);h.planning.planCanonicalDeliveries(n,
                 NotifyType.ACTIVITY_START_REMINDER,Set.of(NotificationChannel.IN_APP,NotificationChannel.WECHAT_OFFICIAL_ACCOUNT));});
         assertEquals(1,h.notifications.selectCanonicalInbox(h.firstUser,null,null,null,null,10).size());
         assertEquals("FAILED",h.jdbc.queryForObject("SELECT status FROM notification_delivery WHERE channel='WECHAT_OFFICIAL_ACCOUNT'",String.class));

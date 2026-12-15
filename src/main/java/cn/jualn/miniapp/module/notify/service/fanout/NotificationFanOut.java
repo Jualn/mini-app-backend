@@ -5,11 +5,11 @@ import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.transaction.annotation.Isolation;
 import cn.jualn.miniapp.module.notify.reminder.ReminderExecution;
 import cn.jualn.miniapp.module.notify.async.ReminderCatchUpPayload;
-import cn.jualn.miniapp.module.notify.service.ReminderPlanSnapshot;
-import cn.jualn.miniapp.module.notify.service.NotificationSource;
-import cn.jualn.miniapp.module.notify.service.NotificationAcceptance;
+import cn.jualn.miniapp.module.notify.service.reminder.ReminderPlanSnapshot;
+import cn.jualn.miniapp.module.notify.api.NotificationSource;
+import cn.jualn.miniapp.module.notify.service.creation.NotificationAcceptance;
 
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.async.job.JobExecutionContext;

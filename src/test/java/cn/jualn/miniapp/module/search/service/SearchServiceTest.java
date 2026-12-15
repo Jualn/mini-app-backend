@@ -7,11 +7,11 @@ import cn.jualn.miniapp.module.activity.api.ParticipationAudience;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.result.PageResult;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.audit.enums.AuditStatus;
-import cn.jualn.miniapp.module.post.bo.PostListBO;
-import cn.jualn.miniapp.module.post.bo.PostSearchBO;
-import cn.jualn.miniapp.module.post.enums.PostStatus;
-import cn.jualn.miniapp.module.post.service.PostQueries;
+import cn.jualn.miniapp.module.audit.model.AuditStatus;
+import cn.jualn.miniapp.module.post.model.PostSummary;
+import cn.jualn.miniapp.module.post.api.PostSearchDocument;
+import cn.jualn.miniapp.module.post.model.PostStatus;
+import cn.jualn.miniapp.module.post.service.query.PostQueries;
 import cn.jualn.miniapp.module.search.mapper.SearchDocMapper;
 import cn.jualn.miniapp.module.activity.model.query.ActivitySearchBO;
 import org.junit.jupiter.api.Test;
@@ -50,8 +50,8 @@ class SearchServiceTest {
         when(redisService.setIfAbsent(RedisKeyConstant.searchHotDedup(7L, "java"),
                 "1", RedisKeyConstant.SEARCH_HOT_DEDUP_TTL)).thenReturn(true);
         SearchService service = new SearchService(searchDocMapper, activityVisibility, redisService, postService);
-        PageResult<PostListBO> pageResult = PageResult.of(List.of(
-                PostListBO.builder().id(10L).build()
+        PageResult<PostSummary> pageResult = PageResult.of(List.of(
+                PostSummary.builder().id(10L).build()
         ), false);
         pageResult.setNextCursor(10L);
         when(postService.searchPosts("java", 99L, 1)).thenReturn(pageResult);
@@ -108,7 +108,7 @@ class SearchServiceTest {
     @Test
     void syncPost_shouldUpsertOnlyWhenPostIsPublishedAndPassed() {
         SearchIndex service = new SearchIndex(searchDocMapper);
-        PostSearchBO post = PostSearchBO.builder()
+        PostSearchDocument post = PostSearchDocument.builder()
                 .id(5L)
                 .status(PostStatus.PUBLISHED)
                 .auditStatus(AuditStatus.PASS)

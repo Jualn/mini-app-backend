@@ -1,11 +1,11 @@
 package cn.jualn.miniapp.module.content.bo;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
-import cn.jualn.miniapp.module.post.bo.PostCategoryBO;
-import cn.jualn.miniapp.module.post.bo.PostTopicBO;
+import cn.jualn.miniapp.module.post.model.PostCategory;
+import cn.jualn.miniapp.module.post.model.PostTopic;
 public final class AdminPostProjection {
     private AdminPostProjection() {}
-    public record Organization(String postType,PostCategoryBO category,List<PostTopicBO> topics) {}
+    public record Organization(String postType,PostCategory category,List<PostTopic> topics) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Node(String availability,String id,String type,String contentPreview) {
         public static Node unavailable() {return new Node("UNAVAILABLE",null,null,null);}

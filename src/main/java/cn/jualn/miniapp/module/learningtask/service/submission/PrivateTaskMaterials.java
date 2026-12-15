@@ -9,9 +9,9 @@ import static cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.un
 
 @Component
 public class PrivateTaskMaterials implements TaskMaterialAccess {
-    private final cn.jualn.miniapp.module.media.service.LearningMaterialService materials;
+    private final cn.jualn.miniapp.module.media.service.learning.LearningMaterialService materials;
 
-    public PrivateTaskMaterials(cn.jualn.miniapp.module.media.service.LearningMaterialService materials) {
+    public PrivateTaskMaterials(cn.jualn.miniapp.module.media.service.learning.LearningMaterialService materials) {
         this.materials = materials;
     }
 

@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.activity.service;
 
 import cn.jualn.miniapp.module.activity.service.notification.ActivityReminderSubjectStatus;
 
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;

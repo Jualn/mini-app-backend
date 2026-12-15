@@ -3,8 +3,8 @@ package cn.jualn.miniapp.module.activity.web.management;
 import cn.jualn.miniapp.module.activity.service.management.ActivityDraftService;
 import cn.jualn.miniapp.module.activity.service.management.ActivityAdminQueries;
 import cn.jualn.miniapp.module.activity.web.management.AdminActivityDraftResponse;
-import cn.jualn.miniapp.module.media.converter.AttachmentConverter;
-import cn.jualn.miniapp.module.media.vo.AdminAttachmentQueryVO;
+import cn.jualn.miniapp.module.media.api.attachment.AttachmentConverter;
+import cn.jualn.miniapp.module.media.api.attachment.AdminAttachmentQueryResponse;
 
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.web.StrongEtag;
@@ -40,7 +40,7 @@ public class AdminActivityController {
     private final ActivityDraftService activityDraftService;
     private final ActivityAdminQueries activityAdminQueries;
     private final AdminActivityConverter converter;
-    private final cn.jualn.miniapp.module.media.service.MediaAccess media;
+    private final cn.jualn.miniapp.module.media.api.MediaAccess media;
     private final AttachmentConverter attachmentConverter;
 
     @GetMapping
@@ -87,7 +87,7 @@ public class AdminActivityController {
                         .thenComparing(link -> Long.valueOf(link.attachmentId())))
                 .map(link -> Long.valueOf(link.attachmentId())).distinct().toList();
         var items = media.readAdminAttachments(ids, AdminStpUtil.STP_LOGIC.getLoginIdAsLong());
-        return response.withAttachmentDetails(new AdminAttachmentQueryVO.Projection(
+        return response.withAttachmentDetails(new AdminAttachmentQueryResponse.Projection(
                 items.stream().map(attachmentConverter::toReadVO).toList()));
     }
 

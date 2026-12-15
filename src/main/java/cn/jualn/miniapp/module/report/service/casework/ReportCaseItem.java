@@ -8,7 +8,7 @@ import java.util.List;
 @Data
 public class ReportCaseItem {
 
-    private cn.jualn.miniapp.module.post.bo.GrowthRecordBO.Link growthRecord;
+    private cn.jualn.miniapp.module.post.service.growth.GrowthRecord.Link growthRecord;
     private Long latestReportId;
     private String caseId;
     private String targetId;

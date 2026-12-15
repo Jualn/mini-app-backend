@@ -1,6 +1,10 @@
 package cn.jualn.miniapp.module.article;
 
-import cn.jualn.miniapp.module.learningtask.TestTaskPorts;
+import cn.jualn.miniapp.module.media.api.MediaQueries;
+import cn.jualn.miniapp.module.media.model.ArticleUploadFile;
+import cn.jualn.miniapp.module.media.service.article.ArticleMediaService;
+import cn.jualn.miniapp.module.media.service.article.ArticleMediaWriter;
+import cn.jualn.miniapp.module.media.service.inspection.ManagedArticleMediaInspector;
 
 import cn.dev33.satoken.SaManager;
 import cn.dev33.satoken.stp.StpUtil;
@@ -8,12 +12,16 @@ import cn.jualn.miniapp.common.exception.*;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.web.StrongEtag;
-import cn.jualn.miniapp.module.article.bo.*;
+import cn.jualn.miniapp.module.article.api.ArticleReferenceReadService;
+import cn.jualn.miniapp.module.article.mapper.ArticleFavoriteMapper;
+import cn.jualn.miniapp.module.article.service.content.ArticleContentFields;
+import cn.jualn.miniapp.module.article.service.favorite.ArticleFavorites;
+import cn.jualn.miniapp.module.article.service.management.SaveArticleCommand;
+import cn.jualn.miniapp.module.article.service.read.ArticleReferences;
+import cn.jualn.miniapp.module.article.service.taxonomy.SaveCategoryCommand;
+import cn.jualn.miniapp.module.article.web.ArticleConverter;
 import cn.jualn.miniapp.module.article.web.ArticleFavoriteController;
-import cn.jualn.miniapp.module.article.converter.ArticleConverter;
-import cn.jualn.miniapp.module.article.mapper.*;
-import cn.jualn.miniapp.module.article.service.*;
-import cn.jualn.miniapp.module.article.service.impl.ArticleReferenceReadServiceImpl;
+import cn.jualn.miniapp.module.learningtask.TestTaskPorts;
 import cn.jualn.miniapp.module.learningtask.model.LearningTaskEtags;
 import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
 import cn.jualn.miniapp.module.learningtask.service.draft.EditTaskCommand;
@@ -26,8 +34,6 @@ import cn.jualn.miniapp.module.learningtask.service.receipt.LearningTaskStorageJ
 import cn.jualn.miniapp.module.learningtask.service.state.LockedTaskState;
 import cn.jualn.miniapp.module.learningtask.service.state.TaskSnapshots;
 import cn.jualn.miniapp.module.learningtask.service.state.TaskVersions;
-import cn.jualn.miniapp.module.media.bo.*;
-import cn.jualn.miniapp.module.media.service.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.*;
 import java.util.concurrent.*;
@@ -35,7 +41,6 @@ import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.*;
 import org.mybatis.spring.mapper.MapperFactoryBean;
 import org.springframework.context.annotation.*;
-
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -58,14 +63,14 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
  @Test void publishedTaskProtectsNormalUnpublishAndSafetyRetainsReasonAndTaskHistory() throws Exception {
   var live=published();long task=syntheticReference(live.id(),"PUBLISHED");
   try {
-   var usage=articleAdmin.learningTaskUsage(live.id());assertTrue(usage.hasReferences());assertTrue(usage.hasActiveReferences());assertFalse(usage.canUnpublish());
+   var usage=adminQueries.learningTaskUsage(live.id());assertTrue(usage.hasReferences());assertTrue(usage.hasActiveReferences());assertFalse(usage.canUnpublish());
    record(wireEvidence,"ArticleLearningTaskUsage",mvc.perform(get("/v1/admin/articles/"+live.id()+"/learning-task-usage")).andExpect(status().isOk()).andExpect(jsonPath("$.hasActiveReferences").value(true)).andReturn().getResponse());
    assertEquals("/problems/article-in-use",assertThrows(ContractProblemException.class,()->articleAdmin.unpublish(live.id(),etag(live))).getType());
    assertThrows(ContractProblemException.class,()->articleAdmin.unpublish(live.id(),etag(live),"SAFETY",null));
    mvc.perform(post("/v1/admin/articles/"+live.id()+":unpublish").header("If-Match",etag(live)).contentType("application/json").content("{\"mode\":\"SAFETY\"}")).andExpect(status().isBadRequest());
    mvc.perform(post("/v1/admin/articles/"+live.id()+":unpublish").header("If-Match",etag(live)).contentType("application/json").content("null")).andExpect(status().isBadRequest());
    var response=mvc.perform(post("/v1/admin/articles/"+live.id()+":unpublish").header("If-Match",etag(live)).contentType("application/json").content("{\"mode\":\"SAFETY\",\"reason\":\"发现风险内容，立即停展\"}")).andExpect(status().isOk()).andReturn().getResponse();
-   record(wireEvidence,"ArticleAdminDetail",response);var hidden=articleAdmin.getAdmin(live.id());assertEquals("UNPUBLISHED",hidden.publishStatus());
+   record(wireEvidence,"ArticleAdminDetail",response);var hidden=adminQueries.getAdmin(live.id());assertEquals("UNPUBLISHED",hidden.publishStatus());
    assertEquals("PUBLISHED",jdbc.queryForObject("SELECT status FROM learning_task WHERE id=?",String.class,task));
    assertEquals("发现风险内容，立即停展",jdbc.queryForObject("SELECT reason FROM article_safety_unpublish WHERE article_id=?",String.class,live.id()));
    jdbc.update("UPDATE learning_task SET status='CLOSED',closed_at=NOW(6) WHERE id=?",task);
@@ -129,41 +134,41 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
  }
  @AfterEach void clearIdentity() {SaManager.getSaTokenContext().clearContext();}
  @Test void scenesSearchAndEffectiveMappingBindPaginationWithoutFallback() {
-  var root=taxonomy.categories(true).stream()
+  var root=taxonomy.managedCategories().stream()
       .filter(category -> category.sceneCodes().equals(List.of("PARTY_NEWS"))).findFirst().orElseThrow();
-  var child=taxonomy.createCategory(new ArticleCategorySaveBO("Child",0,true,root.id()));
-  var outside=taxonomy.createCategory(new ArticleCategorySaveBO("Outside",0,true));
+  var child=taxonomy.createCategory(new SaveCategoryCommand("Child",0,true,root.id()));
+  var outside=taxonomy.createCategory(new SaveCategoryCommand("Outside",0,true));
   for(long c:new long[]{root.id(),child.id(),outside.id()}) {var d=articleAdmin.create(command(c,null,"needle",null));articleAdmin.publish(d.id(),etag(d));}
   for(String scene:ArticleContentFields.SCENES) {
    assertEquals("PARTY_NEWS".equals(scene) ? 2 : 0,
        articles.listPublic(null,null,null,20,"-publishedAt","needle",scene).items().size());
   }
   assertThrows(ContractProblemException.class,()->taxonomy.createCategory(
-      new ArticleCategorySaveBO("Duplicate scene",0,true,null,List.of("PARTY_NEWS"))));
+      new SaveCategoryCommand("Duplicate scene",0,true,null,List.of("PARTY_NEWS"))));
   assertThrows(ContractProblemException.class,()->taxonomy.replaceCategory(root.id(),
-      new ArticleCategorySaveBO(root.name(),root.displayOrder(),true,null,List.of()),
+      new SaveCategoryCommand(root.name(),root.displayOrder(),true,null,List.of()),
       StrongEtag.of("article-category",root.id(),root.revision())));
   assertEquals(1,articles.listPublic(child.id(),false,null,20,"-publishedAt","needle","PARTY_NEWS").items().size());
   assertTrue(articles.listPublic(outside.id(),false,null,20,"-publishedAt","needle","PARTY_NEWS").items().isEmpty());
   assertTrue(articles.listPublic(null,null,null,20,"-publishedAt","absent","PARTY_NEWS").items().isEmpty());
   var page=articles.listPublic(null,null,null,1,"-publishedAt","needle","PARTY_NEWS");
   assertEquals("/problems/invalid-cursor",assertThrows(ContractProblemException.class,()->articles.listPublic(null,null,page.nextCursor(),1,"-publishedAt","other","PARTY_NEWS")).getType());
-  taxonomy.replaceCategory(root.id(),new ArticleCategorySaveBO(root.name(),root.displayOrder(),false),StrongEtag.of("article-category",root.id(),root.revision()));
+  taxonomy.replaceCategory(root.id(),new SaveCategoryCommand(root.name(),root.displayOrder(),false),StrongEtag.of("article-category",root.id(),root.revision()));
   assertTrue(articles.listPublic(null,null,null,20,"-publishedAt",null,"PARTY_NEWS").items().isEmpty());
   assertThrows(ContractProblemException.class,()->articles.listPublic(null,null,page.nextCursor(),1,"-publishedAt","needle","PARTY_NEWS"));
   assertEquals(3,articles.listPublic(null,null,20,"-publishedAt").items().size());
-  assertThrows(ContractProblemException.class,()->taxonomy.replaceCategory(child.id(),new ArticleCategorySaveBO("Child",0,true,null,List.of("E_SAFETY")),StrongEtag.of("article-category",child.id(),child.revision())));
+  assertThrows(ContractProblemException.class,()->taxonomy.replaceCategory(child.id(),new SaveCategoryCommand("Child",0,true,null,List.of("E_SAFETY")),StrongEtag.of("article-category",child.id(),child.revision())));
  }
  @Test void independentFilesAndSourceSurviveOldReplacementAndClearAtomically() throws Exception {
   long c=category(true);long file=document("a.pdf");var base=command(c,null,"body",null);var json=context.getBean(ObjectMapper.class);
   var source=json.createObjectNode().put("name","Source").put("url","https://example.org/source");
-  var saved=articleAdmin.create(new ArticleSaveBO(base.title(),base.summary(),c,1L,null,base.body(),true,null,List.of(file),source,true));
-  assertEquals(List.of(file),articleAdmin.getAdmin(saved.id()).attachmentIds());assertEquals(source,articleAdmin.getAdmin(saved.id()).source());
+  var saved=articleAdmin.create(new SaveArticleCommand(base.title(),base.summary(),c,1L,null,base.body(),true,null,List.of(file),source,true));
+  assertEquals(List.of(file),adminQueries.getAdmin(saved.id()).attachmentIds());assertEquals(source,adminQueries.getAdmin(saved.id()).source());
   var retained=articleAdmin.replace(saved.id(),base,etag(saved));assertEquals(List.of(file),retained.attachmentIds());assertEquals(source,retained.source());
   var live=articleAdmin.publish(saved.id(),etag(retained));
   mvc.perform(get("/v1/articles/"+live.id())).andExpect(status().isOk()).andExpect(jsonPath("$.attachments[0].kind").value("PDF")).andExpect(jsonPath("$.media.length()").value(0)).andExpect(jsonPath("$.source.name").value("Source"));
   verify(safety).text(eq(9L),contains("a.pdf"));
-  var cleared=articleAdmin.replace(live.id(),new ArticleSaveBO(base.title(),base.summary(),c,1L,null,base.body(),true,null,List.of(),null,true),etag(live));
+  var cleared=articleAdmin.replace(live.id(),new SaveArticleCommand(base.title(),base.summary(),c,1L,null,base.body(),true,null,List.of(),null,true),etag(live));
   assertTrue(cleared.attachmentIds().isEmpty());assertNull(cleared.source());assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM event_attachment_link WHERE target_type=8 AND target_id=?",Integer.class,live.id()));
   assertEquals("FORMAL",jdbc.queryForObject("SELECT retention FROM media_attachment WHERE id=?",String.class,file));
  }
@@ -187,12 +192,12 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   var live=published();assertThrows(ContractProblemException.class,()->articleAdmin.delete(live.id(),etag(live)));
   var hidden=articleAdmin.unpublish(live.id(),etag(live));long file=document("retained.pdf");
   var base=command(hidden.categoryId(),null,"retained",null);
-  var saved=articleAdmin.replace(hidden.id(),new ArticleSaveBO(base.title(),base.summary(),base.categoryId(),1L,null,base.body(),true,null,List.of(file),null,true),etag(hidden));
-  articleAdmin.delete(saved.id(),etag(saved));var deleted=articleAdmin.getAdmin(saved.id());assertNotNull(deleted.deletedAt());assertEquals("UNPUBLISHED",deleted.publishStatus());assertEquals(List.of(file),deleted.attachmentIds());
-  articleAdmin.delete(saved.id(),etag(deleted));assertEquals(deleted.revision(),articleAdmin.getAdmin(saved.id()).revision());
+  var saved=articleAdmin.replace(hidden.id(),new SaveArticleCommand(base.title(),base.summary(),base.categoryId(),1L,null,base.body(),true,null,List.of(file),null,true),etag(hidden));
+  articleAdmin.delete(saved.id(),etag(saved));var deleted=adminQueries.getAdmin(saved.id());assertNotNull(deleted.deletedAt());assertEquals("UNPUBLISHED",deleted.publishStatus());assertEquals(List.of(file),deleted.attachmentIds());
+  articleAdmin.delete(saved.id(),etag(deleted));assertEquals(deleted.revision(),adminQueries.getAdmin(saved.id()).revision());
   assertThrows(ContractProblemException.class,()->articleAdmin.replace(saved.id(),base,etag(deleted)));
   mvc.perform(get("/v1/admin/articles").param("deleted","true")).andExpect(status().isOk()).andExpect(jsonPath("$.items[0].deletedBy.operatorId").value("9"));
-  var restored=articleAdmin.restore(saved.id(),etag(deleted));assertNull(restored.deletedAt());assertEquals("UNPUBLISHED",restored.publishStatus());assertFalse(articles.isPubliclyVisible(saved.id()));assertEquals(live.publishedAt(),restored.publishedAt());
+  var restored=articleAdmin.restore(saved.id(),etag(deleted));assertNull(restored.deletedAt());assertEquals("UNPUBLISHED",restored.publishStatus());assertFalse(interactions.isPubliclyVisible(saved.id()));assertEquals(live.publishedAt(),restored.publishedAt());
   assertThrows(ContractProblemException.class,()->articleAdmin.restore(saved.id(),etag(restored)));
  }
  @Test void allRetainedTaskStatesBlockDeletionAndUsageLeaksNoTaskData() {
@@ -200,7 +205,7 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   try {
    for(String state:List.of("DRAFT","PUBLISHED","CLOSED","CANCELLED")) {
     jdbc.update("INSERT INTO learning_task(title,description,article_id,requirements,review_required,first_deadline,status,created_by,created_at,updated_at,published_at,closed_at,cancelled_at,cancelled_by,cancellation_reason) VALUES('private task','',?,'{}',0,NOW(6)+INTERVAL 1 DAY,?,9,NOW(6),NOW(6),IF(?='DRAFT',NULL,NOW(6)),IF(?='CLOSED',NOW(6),NULL),IF(?='CANCELLED',NOW(6),NULL),IF(?='CANCELLED',9,NULL),IF(?='CANCELLED','reason',NULL))",hidden.id(),state,state,state,state,state,state);
-    assertTrue(articleAdmin.learningTaskUsage(hidden.id()).hasReferences());assertFalse(articleAdmin.learningTaskUsage(hidden.id()).canDelete());
+    assertTrue(adminQueries.learningTaskUsage(hidden.id()).hasReferences());assertFalse(adminQueries.learningTaskUsage(hidden.id()).canDelete());
     assertEquals("/problems/article-in-use",assertThrows(ContractProblemException.class,()->articleAdmin.delete(hidden.id(),etag(hidden))).getType());
     jdbc.update("DELETE FROM learning_task WHERE article_id=?",hidden.id());
    }
@@ -283,18 +288,18 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
  @Test void documentCandidateAdoptionAndFailureKeepAllReferencesAtomic() {
   String source="article/upload/9/"+UUID.randomUUID()+".pdf",url="https://cdn.example/"+source;
   var cos=context.getBean(cn.jualn.miniapp.third.cos.service.CosService.class);when(cos.resolveManagedObjectKey(url)).thenReturn(source);
-  context.getBean(ArticleMediaWriter.class).pending(List.of(source),List.of(new ArticleUploadFileBO("material.pdf","PDF","application/pdf",100)),9);
+  context.getBean(ArticleMediaWriter.class).pending(List.of(source),List.of(new ArticleUploadFile("material.pdf","PDF","application/pdf",100)),9);
   when(context.getBean(ManagedArticleMediaInspector.class).inspect(anyString(),eq("PDF"),eq("application/pdf"),eq(100L))).thenReturn(new ManagedArticleMediaInspector.Metadata("application/pdf",100,null,null,null));
   var file=context.getBean(ArticleMediaService.class).register("PDF","material.pdf",url,9);assertEquals("CANDIDATE",file.getRetention());
   var base=command(category(true),null,"Body",null);
-  var command=new ArticleSaveBO(base.title(),base.summary(),base.categoryId(),1L,null,base.body(),true,null,List.of(file.getId()),null,false);
+  var command=new SaveArticleCommand(base.title(),base.summary(),base.categoryId(),1L,null,base.body(),true,null,List.of(file.getId()),null,false);
   jdbc.execute("CREATE TRIGGER article_test_fail_link BEFORE INSERT ON event_attachment_link FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic link failure'");
   try {assertThrows(RuntimeException.class,()->articleAdmin.create(command));} finally {jdbc.execute("DROP TRIGGER article_test_fail_link");}
   assertEquals("CANDIDATE",context.getBean(MediaQueries.class).getAttachment(file.getId()).getRetention());
   assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM article",Integer.class));
-  var saved=articleAdmin.create(command);assertEquals("FORMAL",context.getBean(MediaQueries.class).getAttachment(file.getId()).getRetention());assertEquals(List.of(file.getId()),articleAdmin.getAdmin(saved.id()).attachmentIds());
+  var saved=articleAdmin.create(command);assertEquals("FORMAL",context.getBean(MediaQueries.class).getAttachment(file.getId()).getRetention());assertEquals(List.of(file.getId()),adminQueries.getAdmin(saved.id()).attachmentIds());
   jdbc.update("UPDATE media_attachment SET verified=0 WHERE id=?", file.getId());
-  assertThrows(ContractProblemException.class,()->articleAdmin.publish(saved.id(),etag(saved)));assertEquals(saved.revision(),articleAdmin.getAdmin(saved.id()).revision());assertEquals("DRAFT",articleAdmin.getAdmin(saved.id()).publishStatus());
+  assertThrows(ContractProblemException.class,()->articleAdmin.publish(saved.id(),etag(saved)));assertEquals(saved.revision(),adminQueries.getAdmin(saved.id()).revision());assertEquals("DRAFT",adminQueries.getAdmin(saved.id()).publishStatus());
  }
  @Test
  @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="article.document.regression.dir", matches=".+")
@@ -333,7 +338,7 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   for (var fixture : fixtures) {
       assertTrue(java.nio.file.Files.isRegularFile(fixture));
       String name = fixture.getFileName().toString();
-      String key = media.upload(List.of(new ArticleUploadFileBO(name, "PDF", "application/pdf",
+      String key = media.upload(List.of(new ArticleUploadFile(name, "PDF", "application/pdf",
               java.nio.file.Files.size(fixture))), 9).objectKeys().get(0);
       String url = "https://cdn.example/" + key;
       snapshots.put(key, fixture);
@@ -341,7 +346,7 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
       attachmentIds.add(media.register("PDF", name, url, 9).getId());
   }
   assertThrows(ContractProblemException.class, () -> media.upload(List.of(
-          new ArticleUploadFileBO("oversized.pdf", "PDF", "application/pdf", 50L * 1024 * 1024 + 1)), 9));
+          new ArticleUploadFile("oversized.pdf", "PDF", "application/pdf", 50L * 1024 * 1024 + 1)), 9));
   String foreignKey = "article/upload/10/" + UUID.randomUUID() + ".pdf";
   String foreignUrl = "https://cdn.example/" + foreignKey;
   when(cos.resolveManagedObjectKey(foreignUrl)).thenReturn(foreignKey);
@@ -352,20 +357,20 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   var truncatedUpload = fixtures.get(0);
   snapshots.put(truncatedKey, truncatedUpload);
   when(cos.resolveManagedObjectKey(truncatedUrl)).thenReturn(truncatedKey);
-  mediaWriter.pending(List.of(truncatedKey), List.of(new ArticleUploadFileBO("truncated.pdf", "PDF", "application/pdf",
+  mediaWriter.pending(List.of(truncatedKey), List.of(new ArticleUploadFile("truncated.pdf", "PDF", "application/pdf",
           java.nio.file.Files.size(truncatedUpload) + 1)), 9);
   assertThrows(ContractProblemException.class, () -> media.register("PDF", "truncated.pdf", truncatedUrl, 9));
   assertNull(jdbc.queryForObject("SELECT bound_attachment_id FROM media_upload_record WHERE object_key=?",
           Long.class, truncatedKey));
 
   var base = command(category(true), null, "Body", null);
-  var draft = articleAdmin.create(new ArticleSaveBO(base.title(), base.summary(), base.categoryId(), 1L, null, base.body(),
+  var draft = articleAdmin.create(new SaveArticleCommand(base.title(), base.summary(), base.categoryId(), 1L, null, base.body(),
           true, null, attachmentIds, null, false));
-  assertEquals(attachmentIds, articleAdmin.getAdmin(draft.id()).attachmentIds());
+  assertEquals(attachmentIds, adminQueries.getAdmin(draft.id()).attachmentIds());
   clearInvocations(safety);
   var published = articleAdmin.publish(draft.id(), etag(draft));
   assertEquals("PUBLISHED", published.publishStatus());
-  assertEquals(attachmentIds, articleAdmin.getAdmin(draft.id()).attachmentIds());
+  assertEquals(attachmentIds, adminQueries.getAdmin(draft.id()).attachmentIds());
 
   verify(cos, times(fixtures.size() + 1)).downloadObject(anyString(), any(java.nio.file.Path.class), anyLong());
   var reviewed = org.mockito.ArgumentCaptor.forClass(String.class);
@@ -385,7 +390,7 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   }
   var mapper = new org.mybatis.spring.SqlSessionTemplate(factory).getMapper(mapperClass);
   var log = cn.jualn.miniapp.module.audit.entity.ContentAuditLog.builder()
-      .targetId(7L).targetType(cn.jualn.miniapp.module.audit.enums.AuditScene.ARTICLE.getCode())
+      .targetId(7L).targetType(cn.jualn.miniapp.module.audit.model.AuditScene.ARTICLE.getCode())
       .auditSource(1).finalResult(0).build();
   mapper.insert(log);
   var manager = context.getBean(org.springframework.transaction.PlatformTransactionManager.class);
@@ -411,7 +416,7 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   });
   assertEquals(1, mapper.selectBatchIds(List.of(log.getId())).get(0).getFinalResult());
  }
- @Configuration @Import({ArticleFavorites.class,ArticleReferenceReadServiceImpl.class,LearningTaskDrafts.class,
+ @Configuration @Import({ArticleFavorites.class,ArticleReferences.class,LearningTaskDrafts.class,
          LearningTaskQueries.class,
          LearningTaskReceipts.class,
          LockedTaskState.class,

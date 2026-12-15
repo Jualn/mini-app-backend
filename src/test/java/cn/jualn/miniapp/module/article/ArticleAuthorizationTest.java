@@ -1,16 +1,17 @@
 package cn.jualn.miniapp.module.article;
 
-import org.springframework.http.HttpStatus;
+import cn.jualn.miniapp.module.authorization.model.RbacModels.*;
+
 import cn.dev33.satoken.SaManager;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
+import cn.jualn.miniapp.module.article.service.access.ArticleAuthorization;
 import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
-import cn.jualn.miniapp.module.authorization.model.RbacModels.*;
-import cn.jualn.miniapp.module.article.service.ArticleAuthorization;
 import java.time.LocalDateTime;
 import java.util.*;
 import org.junit.jupiter.api.*;
-import static cn.jualn.miniapp.module.article.service.ArticleAuthorization.Capability.*;
+import org.springframework.http.HttpStatus;
+import static cn.jualn.miniapp.module.article.service.access.ArticleAuthorization.Capability.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 

@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.module.post.mapper;
 
-import cn.jualn.miniapp.module.post.bo.GrowthRecordBO.Link;
-import org.apache.ibatis.annotations.*;
+import cn.jualn.miniapp.module.post.service.growth.GrowthRecord.Link;
 import java.util.List;
+import org.apache.ibatis.annotations.*;
 
 @Mapper
 public interface GrowthRecordMapper {

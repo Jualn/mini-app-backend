@@ -8,15 +8,15 @@ import cn.jualn.miniapp.config.MybatisPlusConfig;
 import cn.jualn.miniapp.infrastructure.async.job.AsyncJobMapper;
 import cn.jualn.miniapp.infrastructure.async.job.JobService;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.notify.bo.NotificationCatalogBO;
-import cn.jualn.miniapp.module.notify.bo.NotificationPreferencesBO;
+import cn.jualn.miniapp.module.notify.service.capability.NotificationCatalog;
+import cn.jualn.miniapp.module.notify.service.preference.NotificationPreferenceSettings;
 import cn.jualn.miniapp.module.notify.channel.NotificationChannels;
-import cn.jualn.miniapp.module.notify.controller.CanonicalNotificationController;
-import cn.jualn.miniapp.module.notify.converter.NotificationCatalogConverter;
-import cn.jualn.miniapp.module.notify.converter.NotificationCenterConverter;
-import cn.jualn.miniapp.module.notify.converter.NotificationPersonalConverter;
+import cn.jualn.miniapp.module.notify.web.inbox.CanonicalNotificationController;
+import cn.jualn.miniapp.module.notify.web.catalog.NotificationCatalogConverter;
+import cn.jualn.miniapp.module.notify.web.inbox.NotificationCenterConverter;
+import cn.jualn.miniapp.module.notify.web.personal.NotificationPersonalConverter;
 
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.mapper.NotificationDeliveryMapper;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMonitoringMapper;
@@ -25,16 +25,16 @@ import cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper;
 import cn.jualn.miniapp.module.notify.model.NotificationCategory;
 import cn.jualn.miniapp.module.notify.model.NotificationChannel;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
-import cn.jualn.miniapp.module.notify.service.NotificationAcceptance;
-import cn.jualn.miniapp.module.notify.service.NotificationContentAccess;
-import cn.jualn.miniapp.module.notify.service.NotificationCreator;
-import cn.jualn.miniapp.module.notify.service.NotificationDeliveryService;
-import cn.jualn.miniapp.module.notify.service.NotificationEligibility;
-import cn.jualn.miniapp.module.notify.service.NotificationMonitoringService;
+import cn.jualn.miniapp.module.notify.service.creation.NotificationAcceptance;
+import cn.jualn.miniapp.module.notify.api.NotificationContentAccess;
+import cn.jualn.miniapp.module.notify.api.NotificationCreator;
+import cn.jualn.miniapp.module.notify.service.delivery.NotificationDeliveryService;
+import cn.jualn.miniapp.module.notify.service.delivery.NotificationEligibility;
+import cn.jualn.miniapp.module.notify.service.monitoring.NotificationMonitoringService;
 import cn.jualn.miniapp.module.notify.service.capability.NotificationCapabilityQueries;
 import cn.jualn.miniapp.module.notify.service.capability.NotificationCatalogQueries;
-import cn.jualn.miniapp.module.notify.service.impl.NotificationCreationService;
-import cn.jualn.miniapp.module.notify.service.impl.NotificationDeliveryServiceImpl;
+import cn.jualn.miniapp.module.notify.service.creation.NotificationCreationService;
+import cn.jualn.miniapp.module.notify.service.delivery.NotificationDispatch;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationCenterService;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationCenterServiceImpl;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationInboxService;
@@ -122,7 +122,7 @@ class NotificationFoundationDatabaseTest {
     NotificationPreferences preferences;
     NotificationCreator creator;
     NotificationCenterService center;
-    NotificationDeliveryService delivery;
+    NotificationDispatch delivery;
     MockMvc mvc;
     @BeforeAll static void migrate() {
         String url=System.getProperty("notification.v1.jdbcUrl")+"?sslMode=DISABLED&allowPublicKeyRetrieval=true&connectionTimeZone=%2B08:00&forceConnectionTimeZoneToSession=true";
@@ -140,7 +140,7 @@ class NotificationFoundationDatabaseTest {
         for(String table:List.of("notification_delivery_resolution","async_job","notification_source_receipt","notification","notification_inbox_counter","notification_preference_v1"))db.update("DELETE FROM "+table);
         UserContext.setUserId(2L);
         preferences=context.getBean(NotificationPreferences.class);creator=context.getBean(NotificationCreator.class);
-        center=context.getBean(NotificationCenterService.class);delivery=context.getBean(NotificationDeliveryService.class);
+        center=context.getBean(NotificationCenterService.class);delivery=context.getBean(NotificationDispatch.class);
         reset(context.getBean(WxClient.class));
         mvc=MockMvcBuilders.standaloneSetup(context.getBean(CanonicalNotificationController.class))
                 .setControllerAdvice(new GlobalExceptionHandler())
@@ -160,7 +160,7 @@ class NotificationFoundationDatabaseTest {
                 .targetId(type==NotifyType.POST_COMMENTED?42L:null).build();
     }
     void set(NotificationCategory category,NotificationChannel channel,Boolean value){
-        preferences.updatePreferences(new NotificationPreferencesBO.Patch(List.of(new NotificationPreferencesBO.Change(category,channel,value))));
+        preferences.updatePreferences(new NotificationPreferenceSettings.Patch(List.of(new NotificationPreferenceSettings.Change(category,channel,value))));
     }
     @Test void migrationKeepsHistoryAndDoesNotImportOldSettings(){
         assertEquals(27,preferences.getPreferences().items().size());
@@ -191,12 +191,12 @@ class NotificationFoundationDatabaseTest {
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM notification_preference_v1",Integer.class));
         set(NotificationCategory.COMMENT,NotificationChannel.WECHAT_MINI_PROGRAM,null);
         assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM notification_preference_v1",Integer.class));
-        var change=new NotificationPreferencesBO.Change(NotificationCategory.COMMENT,NotificationChannel.IN_APP,false);
-        assertThrows(ContractProblemException.class,()->preferences.updatePreferences(new NotificationPreferencesBO.Patch(List.of(change,change))));
+        var change=new NotificationPreferenceSettings.Change(NotificationCategory.COMMENT,NotificationChannel.IN_APP,false);
+        assertThrows(ContractProblemException.class,()->preferences.updatePreferences(new NotificationPreferenceSettings.Patch(List.of(change,change))));
         db.execute("CREATE TRIGGER notification_v1_reject_test BEFORE INSERT ON notification_preference_v1 FOR EACH ROW BEGIN IF NEW.category='POINTS' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic failure'; END IF; END");
         try {
-            assertThrows(ContractProblemException.class,()->preferences.updatePreferences(new NotificationPreferencesBO.Patch(List.of(change,
-                    new NotificationPreferencesBO.Change(NotificationCategory.POINTS,NotificationChannel.IN_APP,false)))));
+            assertThrows(ContractProblemException.class,()->preferences.updatePreferences(new NotificationPreferenceSettings.Patch(List.of(change,
+                    new NotificationPreferenceSettings.Change(NotificationCategory.POINTS,NotificationChannel.IN_APP,false)))));
             assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM notification_preference_v1",Integer.class));
         }finally{db.execute("DROP TRIGGER notification_v1_reject_test");}
     }
@@ -248,12 +248,12 @@ class NotificationFoundationDatabaseTest {
         var templateIds=new HashSet<String>();
         for(int index=0;index<types.size();index++){
             var type=types.get(index);
-            var target=new cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Target("ACTIVITY_DETAIL",null,null,"42",null);
-            var presentation=new cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Presentation(type.getDesc(),"活动安排", "天气原因",null,
-                    List.of(new cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Change("地点","一楼","二楼")),"校园活动",null);
+            var target=new cn.jualn.miniapp.module.notify.model.NotificationContent.Target("ACTIVITY_DETAIL",null,null,"42",null);
+            var presentation=new cn.jualn.miniapp.module.notify.model.NotificationContent.Presentation(type.getDesc(),"活动安排", "天气原因",null,
+                    List.of(new cn.jualn.miniapp.module.notify.model.NotificationContent.Change("地点","一楼","二楼")),"校园活动",null);
             var payload=NotifyPayload.builder().receiverId(2L).senderId(3L).type(type).title(type.getDesc()).content("安全摘要")
                     .sourceKey("template-batch:"+index).targetId(42L).mentorAnswer(index==1)
-                    .snapshot(new cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Snapshot(presentation,null,null,target))
+                    .snapshot(new cn.jualn.miniapp.module.notify.model.NotificationContent.Snapshot(presentation,null,null,target))
                     .contentData(()->Map.ofEntries(Map.entry("originalContent","原文"),Map.entry("replyUserName","同学"),Map.entry("replyContent","回复内容"),
                             Map.entry("replyTime","2026-11-21T10:00:00"),Map.entry("startTime","2026-11-22T10:00:00"),
                             Map.entry("registrationStartTime","2026-11-21T12:00:00"),Map.entry("registrationDeadlineTime","2026-11-21T20:00:00"),
@@ -315,8 +315,8 @@ class NotificationFoundationDatabaseTest {
         var service=context.getBean(NotificationMonitoringService.class);
         var from=OffsetDateTime.now().minusHours(1);var until=from.plusHours(2);
         var result=service.summary(9L,from,until,null,null);
-        assertEquals(3,result.items().stream().mapToLong(NotificationCatalogBO.SummaryItem::count).sum());
-        assertEquals(2,service.summary(9L,from,until,null,NotificationCategory.COMMENT).items().stream().mapToLong(NotificationCatalogBO.SummaryItem::count).sum());
+        assertEquals(3,result.items().stream().mapToLong(NotificationCatalog.SummaryItem::count).sum());
+        assertEquals(2,service.summary(9L,from,until,null,NotificationCategory.COMMENT).items().stream().mapToLong(NotificationCatalog.SummaryItem::count).sum());
         assertTrue(service.summary(9L,from,until,NotificationChannel.WECHAT_MINI_PROGRAM,NotificationCategory.POINTS).items().isEmpty());
         String encoded=json.writeValueAsString(result);assertFalse(encoded.contains("userId"));assertFalse(encoded.contains("原文正文"));
         Path out=Path.of("target/notification-first-release");Files.createDirectories(out);
@@ -335,8 +335,8 @@ class NotificationFoundationDatabaseTest {
         }
         var service=context.getBean(NotificationMonitoringService.class);
         var from=OffsetDateTime.now().minusHours(1);var until=from.plusHours(2);
-        assertEquals(1,service.summary(9L,from,until,null,null).items().stream().mapToLong(NotificationCatalogBO.SummaryItem::count).sum());
-        assertEquals(1,service.summary(9L,from,until,NotificationChannel.IN_APP,NotificationCategory.SYSTEM).items().stream().mapToLong(NotificationCatalogBO.SummaryItem::count).sum());
+        assertEquals(1,service.summary(9L,from,until,null,null).items().stream().mapToLong(NotificationCatalog.SummaryItem::count).sum());
+        assertEquals(1,service.summary(9L,from,until,NotificationChannel.IN_APP,NotificationCategory.SYSTEM).items().stream().mapToLong(NotificationCatalog.SummaryItem::count).sum());
         assertTrue(service.summary(9L,from,until,NotificationChannel.WECHAT_MINI_PROGRAM,null).items().isEmpty());
         assertEquals(2,db.queryForObject("SELECT COUNT(*) FROM notification_delivery WHERE notification_type IS NULL AND preference_category IS NULL",Integer.class));
         db.update("UPDATE notification_delivery SET preference_category=NULL WHERE notification_id=?",current.notificationId());
@@ -387,7 +387,12 @@ class NotificationFoundationDatabaseTest {
             return new NotificationChannels(List.of(new WxNotificationChannelAdapter(mini.channel(),mini,mini::isTemplateConfigured,json,r),new WxNotificationChannelAdapter(official.channel(),official,official::isDeliveryAvailable,json,r)));
         }
         @Bean NotificationInboxService inbox(NotificationMapper m){return new NotificationInboxService(m);}
-        @Bean NotificationDeliveryService delivery(NotificationDeliveryMapper d,NotificationMapper n,io.micrometer.core.instrument.MeterRegistry meters,NotificationInboxService inbox,JobService j,ObjectMapper json,NotificationChannels c,NotificationPreferenceMapper p,TransactionTemplate tx){return new NotificationDeliveryServiceImpl(d,n,meters,inbox,j,json,c,p,tx,new NotificationEligibility(List.of(),mock(NotifyPlanMapper.class)));}
+        @Bean NotificationDeliveryService planning(NotificationDeliveryMapper d,NotificationInboxService inbox,JobService j,ObjectMapper json,NotificationChannels c) {
+            return new NotificationDeliveryService(d,inbox,j,json,c);
+        }
+        @Bean NotificationDispatch delivery(NotificationDeliveryMapper d,NotificationMapper n,io.micrometer.core.instrument.MeterRegistry meters,ObjectMapper json,NotificationChannels c,NotificationPreferenceMapper p,TransactionTemplate tx) {
+            return new NotificationDispatch(d,n,meters,json,c,p,tx,new NotificationEligibility(List.of(),mock(NotifyPlanMapper.class)));
+        }
         @Bean NotificationAcceptance creation(NotificationMapper n,io.micrometer.core.instrument.MeterRegistry meters,NotificationInboxService inbox,NotificationDeliveryService d,RedisService r,ObjectMapper json,NotificationPreferenceMapper p,UserNotificationIdentityService u){var target=mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class);when(target.exists(any(),anyLong())).thenReturn(true);return new NotificationCreationService(n,meters,inbox,d,r,target,json,p,u,List.of());}
         @Bean NotificationContentAccess contentAccess(){return (u,t,i)->new NotificationContentAccess.Decision(false,true,null);}
         @Bean PersonalNotificationInbox personal(NotificationMapper m,RedisService r){return new PersonalNotificationInbox(m,r);}

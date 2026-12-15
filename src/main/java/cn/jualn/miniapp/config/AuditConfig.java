@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.config;
 
-import cn.jualn.miniapp.module.audit.annotation.AuditTarget;
-import cn.jualn.miniapp.module.audit.enums.AuditScene;
-import cn.jualn.miniapp.module.audit.service.AuditResultCallback;
+import cn.jualn.miniapp.module.audit.api.AuditTarget;
+import cn.jualn.miniapp.module.audit.model.AuditScene;
+import cn.jualn.miniapp.module.audit.api.AuditResultCallback;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

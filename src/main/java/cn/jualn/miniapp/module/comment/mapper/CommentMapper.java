@@ -26,7 +26,7 @@ public interface CommentMapper extends BaseMapper<Comment> {
 
     long articleReplyCount(long id);
 
-    List<cn.jualn.miniapp.module.comment.bo.CommentCountBO> visibleCounts(@Param("type") int type, @Param("ids") Collection<Long> ids);
+    List<VisibleCommentCountRow> visibleCounts(@Param("type") int type, @Param("ids") Collection<Long> ids);
 
     @Select("SELECT user_id FROM comment WHERE id = #{id} AND deleted_at IS NULL")
     Long selectUserIdById(Long id);

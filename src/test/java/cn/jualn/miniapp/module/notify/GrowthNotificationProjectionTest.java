@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.notify;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.notify.service.NotificationContentAccess;
+import cn.jualn.miniapp.module.notify.api.NotificationContentAccess;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationSnapshotProjection;
 import cn.jualn.miniapp.module.notify.entity.Notification;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -19,7 +19,7 @@ class GrowthNotificationProjectionTest {
         when(access.evaluate(2,1,55L)).thenReturn(new NotificationContentAccess.Decision(true,true,"55"));var permitted=projection.item(notification());assertTrue(permitted.target().growthRecordTarget());assertEquals("55",permitted.target().postId());
     }
     @Test void unknownCurrentSourceDoesNotFallBackToFrozenPrivateText(){
-        var access=mock(NotificationContentAccess.class);when(access.evaluate(2,1,55L)).thenThrow(cn.jualn.miniapp.module.post.GrowthProblems.source());var projection=new NotificationSnapshotProjection(new ObjectMapper(),new SimpleMeterRegistry(),List.of());org.springframework.test.util.ReflectionTestUtils.setField(projection,"access",List.of(access));
+        var access=mock(NotificationContentAccess.class);when(access.evaluate(2,1,55L)).thenThrow(cn.jualn.miniapp.module.post.service.growth.GrowthProblems.source());var projection=new NotificationSnapshotProjection(new ObjectMapper(),new SimpleMeterRegistry(),List.of());org.springframework.test.util.ReflectionTestUtils.setField(projection,"access",List.of(access));
         assertEquals(503,assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->projection.item(notification())).getStatus().value());
     }
 }

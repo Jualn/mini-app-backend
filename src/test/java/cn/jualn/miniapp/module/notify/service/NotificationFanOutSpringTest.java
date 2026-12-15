@@ -1,5 +1,9 @@
 package cn.jualn.miniapp.module.notify.service;
 
+import cn.jualn.miniapp.module.notify.api.NotificationSource;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
+import cn.jualn.miniapp.module.notify.service.creation.NotificationAcceptance;
+
 import cn.jualn.miniapp.infrastructure.async.job.JobService;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.notify.async.ActivityBusinessNotificationJobHandler;
@@ -8,13 +12,13 @@ import cn.jualn.miniapp.module.notify.async.NotificationPlanJobHandler;
 import cn.jualn.miniapp.module.notify.async.NotificationPlanJobPayload;
 import cn.jualn.miniapp.module.notify.async.ReminderCatchUpJobHandler;
 import cn.jualn.miniapp.module.notify.async.ReminderCatchUpPayload;
-import cn.jualn.miniapp.module.notify.converter.NotifyConverter;
+import cn.jualn.miniapp.module.notify.service.inbox.LegacyInboxMapping;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
 import cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper;
-import cn.jualn.miniapp.module.notify.reminder.ReminderReconcileService;
+import cn.jualn.miniapp.module.notify.service.reminder.ReminderReconcileService;
 import cn.jualn.miniapp.module.notify.reminder.ReminderSubjectStatus;
 import cn.jualn.miniapp.module.notify.service.fanout.NotificationFanOut;
-import cn.jualn.miniapp.module.notify.service.impl.NotifyServiceImpl;
+import cn.jualn.miniapp.module.notify.service.producer.NotificationProducer;
 import cn.jualn.miniapp.module.notify.service.inbox.LegacyNotificationInbox;
 import cn.jualn.miniapp.module.user.service.UserService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -47,7 +51,7 @@ class NotificationFanOutSpringTest {
             context.registerBean(PlatformTransactionManager.class, () -> transactions);
             context.registerBean(TransactionTemplate.class, () -> new TransactionTemplate(transactions));
             context.registerBean(SimpleMeterRegistry.class, () -> new SimpleMeterRegistry());
-            context.register(Transactions.class, NotifyServiceImpl.class, NotificationFanOut.class,
+            context.register(Transactions.class, NotificationProducer.class, NotificationFanOut.class,
                     LegacyNotificationInbox.class, ActivityBusinessNotificationJobHandler.class,
                     BusinessNotificationJobHandler.class, ReminderCatchUpJobHandler.class, NotificationPlanJobHandler.class);
             stub(context, NotificationMapper.class);
@@ -59,7 +63,7 @@ class NotificationFanOutSpringTest {
             stub(context, NotificationAcceptance.class);
             stub(context, ReminderReconcileService.class);
             stub(context, RedisService.class);
-            stub(context, NotifyConverter.class);
+            stub(context, LegacyInboxMapping.class);
             context.refresh();
 
             assertTrue(AopUtils.isAopProxy(context.getBean(NotifyService.class)));

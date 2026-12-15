@@ -6,9 +6,9 @@ import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistratio
 import cn.jualn.miniapp.config.TimeConfig;
 
 import cn.jualn.miniapp.module.activity.entity.Activity;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.model.NotificationSubscriptionScene;
-import cn.jualn.miniapp.module.notify.service.NotificationSubscriptionContext;
+import cn.jualn.miniapp.module.notify.api.NotificationSubscriptionContext;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;

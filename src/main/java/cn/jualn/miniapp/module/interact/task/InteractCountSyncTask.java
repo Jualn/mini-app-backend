@@ -22,8 +22,8 @@ public class InteractCountSyncTask {
 
     private final RedisService redisService;
     private final cn.jualn.miniapp.module.interact.service.InteractionSubjects subjects;
-    private final cn.jualn.miniapp.module.comment.service.CommentStatisticsService comments;
-    private final cn.jualn.miniapp.module.article.service.ArticleService articleService;
+    private final cn.jualn.miniapp.module.comment.api.CommentStatisticsService comments;
+    private final cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions articleService;
 
     @Scheduled(cron = "0 */5 * * * ?", zone = "Asia/Shanghai")
     public void syncInteractCounts() {

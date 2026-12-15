@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.learningtask.web.submission;
 
 import cn.jualn.miniapp.config.JacksonConfig;
-import cn.jualn.miniapp.module.media.service.LearningMaterialService;
+import cn.jualn.miniapp.module.media.service.learning.LearningMaterialService;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;

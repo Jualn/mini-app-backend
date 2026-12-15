@@ -14,8 +14,8 @@ import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.dev33.satoken.SaManager;
 import cn.jualn.miniapp.MiniAppApplication;
 import cn.jualn.miniapp.module.person.bo.PersonBO;
-import cn.jualn.miniapp.module.media.bo.PointMaterialBO;
-import cn.jualn.miniapp.module.media.service.PointMaterialProvider;
+import cn.jualn.miniapp.module.media.api.points.PointMaterial;
+import cn.jualn.miniapp.module.media.service.points.PointMaterialProvider;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.dto.MiniSessionResponse;
 import com.fasterxml.jackson.databind.*;
@@ -223,7 +223,7 @@ class AuthorizationIntegrationFixture {
         return response;
     }
     @Configuration(proxyBeanMethods=false) static class Fixture {
-        @Bean @Primary cn.jualn.miniapp.module.article.service.ArticleSafetyChecks isolatedArticleSafety() {return new cn.jualn.miniapp.module.article.service.ArticleSafetyChecks() {
+        @Bean @Primary cn.jualn.miniapp.module.article.api.ArticleSafetyChecks isolatedArticleSafety() {return new cn.jualn.miniapp.module.article.api.ArticleSafetyChecks() {
             public void text(long actor,String text) {assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());}
             public void media(long actor,long id,java.util.List<cn.jualn.miniapp.module.media.bo.MediaAttachmentBO> media) {assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());}
         };}
@@ -239,9 +239,9 @@ class AuthorizationIntegrationFixture {
             return wx;
         }
         @Bean @Primary PointMaterialProvider isolatedCosProvider() { return new PointMaterialProvider() {
-            public PointMaterialBO.Credentials credentials(String id,List<String> keys,LocalDateTime expires) {return new PointMaterialBO.Credentials("synthetic-private","local",keys,"synthetic-id","synthetic-secret","synthetic-token",expires.toEpochSecond(ZoneOffset.UTC),"https://synthetic.invalid",id,expires);}
-            public void retainAndInspect(String source,String retained,long owner,PointMaterialBO.Declaration declaration) {assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());var hook=COS_INSPECTION_HOOK.getAndSet(null);if(hook!=null)hook.run(); /* Explicit external object + safety provider double. */ }
-            public PointMaterialBO.Access access(String key,LocalDateTime expires) {return new PointMaterialBO.Access("https://synthetic.invalid/download/"+key+"?synthetic-signed",expires);}
+            public PointMaterial.Credentials credentials(String id,List<String> keys,LocalDateTime expires) {return new PointMaterial.Credentials("synthetic-private","local",keys,"synthetic-id","synthetic-secret","synthetic-token",expires.toEpochSecond(ZoneOffset.UTC),"https://synthetic.invalid",id,expires);}
+            public void retainAndInspect(String source,String retained,long owner,PointMaterial.Declaration declaration) {assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());var hook=COS_INSPECTION_HOOK.getAndSet(null);if(hook!=null)hook.run(); /* Explicit external object + safety provider double. */ }
+            public PointMaterial.Access access(String key,LocalDateTime expires) {return new PointMaterial.Access("https://synthetic.invalid/download/"+key+"?synthetic-signed",expires);}
             public void delete(String key) {}
         };}
     }

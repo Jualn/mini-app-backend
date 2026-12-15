@@ -1,10 +1,11 @@
 package cn.jualn.miniapp.module.learningtask.web.submission;
 
+import cn.jualn.miniapp.module.learningtask.web.submission.LearningTaskFileRequest.*;
+
 import cn.jualn.miniapp.module.learningtask.service.submission.LearningTaskFiles;
 import cn.jualn.miniapp.module.learningtask.web.LearningTaskCounterSerializer;
 import cn.jualn.miniapp.module.learningtask.web.TaskHttpValues;
-import cn.jualn.miniapp.module.learningtask.web.submission.LearningTaskFileRequest.*;
-import cn.jualn.miniapp.module.media.service.LearningMaterialService;
+import cn.jualn.miniapp.module.media.service.learning.LearningMaterialService;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import jakarta.servlet.http.HttpServletRequest;

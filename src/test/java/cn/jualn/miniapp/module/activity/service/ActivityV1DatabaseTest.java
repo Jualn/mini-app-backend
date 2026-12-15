@@ -32,8 +32,8 @@ import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistratio
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
-import cn.jualn.miniapp.module.media.service.MediaQueries;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.media.api.MediaQueries;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.timeline.converter.TimelineConverter;
@@ -145,7 +145,7 @@ class ActivityV1DatabaseTest {
         var owner = new ActivityLifecycleService(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), authorization,content,activities,history,timeline,mock(RedisService.class),mock(NotifyService.class),new ActivityParticipationPolicy(),adminQueries);
         org.springframework.test.util.ReflectionTestUtils.setField(owner,"managementAudit",mock(AdminAuditJournal.class));
         lifecycle = proxy(owner);
-        drafts = proxy(new ActivityDraftService(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), authorization,content,activities,history,mock(cn.jualn.miniapp.module.media.service.MediaService.class),timeline,mock(RedisService.class),registrations,lifecycle,adminQueries,mock(AdminAuditJournal.class)));
+        drafts = proxy(new ActivityDraftService(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), authorization,content,activities,history,mock(cn.jualn.miniapp.module.media.api.MediaService.class),timeline,mock(RedisService.class),registrations,lifecycle,adminQueries,mock(AdminAuditJournal.class)));
         jdbc.update("INSERT IGNORE INTO user_profile(id,openid) VALUES(42,'activity-v1-user'),(43,'activity-v1-other')");
         jdbc.update("INSERT INTO activity(user_id,title,summary,category,organizer,location,audience_summary,audience_department_ids,registration_mode,participant_mode,publish_status,lifecycle_status,form_schema,form_version,frozen_form_fields) VALUES(42,'public title','summary',4,'organizer','public room','campus',JSON_ARRAY(),2,1,1,0,?,'f1',JSON_EXTRACT(?,'$.fields'))",FORM,FORM);
         id = jdbc.queryForObject("SELECT MAX(id) FROM activity",Long.class);

@@ -151,7 +151,7 @@ public class MentorManagementService {
     }
     public CertifiedMentor certified(long viewer,long user) {
         var c=readers.open(viewer,user);var decision=qualification.decide(user,c.evaluatedAt());
-        if(decision.state()==cn.jualn.miniapp.module.post.service.MentorQualification.State.UNAVAILABLE) throw unavailable();
+        if(decision.state()==cn.jualn.miniapp.module.post.api.MentorQualification.State.UNAVAILABLE) throw unavailable();
         if(!decision.valid()) throw problem(org.springframework.http.HttpStatus.NOT_FOUND,"not-found");
         var binding=profiles.accountBinding(user);if(binding==null) throw unavailable();var row=row(binding.getPersonId());var profile=profiles.profile(row.getPersonId());
         return new CertifiedMentor(Long.toString(user),profile.getRealName(),row.getPosition(),row.getAffiliation(),true,instant(c.evaluatedAt()),instant(row.getValidUntil()),row.getPersonId(),binding.getId(),row.getQualificationId());

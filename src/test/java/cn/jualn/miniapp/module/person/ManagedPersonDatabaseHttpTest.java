@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.person;
 
+import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.*;
+
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities;
 import cn.jualn.miniapp.module.learningtask.TestTaskPorts;
 
@@ -25,7 +27,6 @@ import cn.jualn.miniapp.module.learningtask.service.publication.ApplyPreviewComm
 import cn.jualn.miniapp.module.learningtask.service.publication.LearningTaskPublication;
 import cn.jualn.miniapp.module.learningtask.service.publication.PreviewAudienceCommand;
 import cn.jualn.miniapp.module.learningtask.service.review.LearningTaskSubmitterSummaryReader;
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.*;
 import cn.jualn.miniapp.module.person.bo.PersonBO.Result;
 import cn.jualn.miniapp.module.person.web.profile.ManagedPersonController;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
@@ -303,7 +304,7 @@ class ManagedPersonDatabaseHttpTest {
         assertEquals("ACTIVE",approved.body.path("qualificationStatus").asText());assertEquals("UNBOUND",approved.body.path("accountAvailability").asText());
         var roster=context.getBean(PartyRosterImports.class);
         var self=identityClaims().apply(user,new cn.jualn.miniapp.module.person.api.PartyIdentityClaim(name,number),key());
-        assertEquals(cn.jualn.miniapp.module.post.service.MentorQualification.State.INELIGIBLE,qualification.evaluate(user).state());
+        assertEquals(cn.jualn.miniapp.module.post.api.MentorQualification.State.INELIGIBLE,qualification.evaluate(user).state());
         var scopes=context.getBean(PersonBusinessScopes.class);
         new org.springframework.transaction.support.TransactionTemplate(context.getBean(DataSourceTransactionManager.class)).executeWithoutResult(tx->{scopes.lock(false);assertEquals(person,scopes.currentPerson(user));});
         assertEquals(404,assertThrows(ContractProblemException.class,()->mentors.certified(1,user)).getStatus().value());
@@ -324,7 +325,7 @@ class ManagedPersonDatabaseHttpTest {
         assertFalse(qualification.evaluate(user).valid());db.update("UPDATE user_profile SET status=1 WHERE id=?",user);
         // A plausible method string without the start ledger must be indeterminate.
         db.update("UPDATE person_account_binding SET source_reference='tampered' WHERE id=?",confirmed.value().binding().bindingId());
-        assertEquals(cn.jualn.miniapp.module.post.service.MentorQualification.State.UNAVAILABLE,qualification.evaluate(user).state());
+        assertEquals(cn.jualn.miniapp.module.post.api.MentorQualification.State.UNAVAILABLE,qualification.evaluate(user).state());
         db.update("UPDATE person_account_binding SET source_reference='source' WHERE id=?",confirmed.value().binding().bindingId());
         assertTrue(qualification.evaluate(user).valid());
     }

@@ -5,9 +5,9 @@ import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource;
-import cn.jualn.miniapp.module.notify.bo.ReminderPlanBO;
+import cn.jualn.miniapp.module.notify.api.ReminderPlanView;
 import cn.jualn.miniapp.module.notify.channel.NotificationChannels;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.service.capability.NotificationCatalogQueries;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
@@ -159,7 +159,7 @@ class WxNotificationDeploymentTemplatesTest {
     }
 
     @Test void learningReviewUsesTheBusinessInstantWithoutLosingTheShanghaiOffset() {
-        var notices=mock(cn.jualn.miniapp.module.notify.service.NotifyService.class);
+        var notices=mock(cn.jualn.miniapp.module.notify.api.NotifyService.class);
         var clock=java.time.Clock.fixed(java.time.Instant.parse("2026-11-20T18:30:00Z"),java.time.ZoneOffset.UTC);
         var service=new cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskNotifications(
                 mock(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper.class),
@@ -181,7 +181,7 @@ class WxNotificationDeploymentTemplatesTest {
         deadline.setStartPrecision(2); deadline.setStartTime(LocalDateTime.of(2026, 11, 22, 20, 0));
         when(timelines.listTimelinesByTarget(TargetType.ACTIVITY, 42L)).thenReturn(List.of(deadline));
         var source = new ActivityNotificationSource(mock(ActivityEnrollmentService.class), timelines);
-        var plan = ReminderPlanBO.builder().sourceId(42L).notifyType(NotifyType.ACTIVITY_REGISTRATION_START_REMINDER.getCode())
+        var plan = ReminderPlanView.builder().sourceId(42L).notifyType(NotifyType.ACTIVITY_REGISTRATION_START_REMINDER.getCode())
                 .subjectStartsAt(LocalDateTime.of(2026, 11, 21, 12, 0)).title("校园活动").build();
         var batch = source.reminders(List.of(2L,3L,4L), plan);
         verify(timelines,times(1)).listTimelinesByTarget(TargetType.ACTIVITY,42L);

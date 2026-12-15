@@ -61,7 +61,7 @@ class PublicEventServiceImplTest {
     }
 
     @Test void replacementFreezesPublicEventChangesBeforeSubjectChangesAgain() {
-        var notifications = org.mockito.Mockito.mock(cn.jualn.miniapp.module.notify.service.NotifyService.class);
+        var notifications = org.mockito.Mockito.mock(cn.jualn.miniapp.module.notify.api.NotifyService.class);
         var service = new PublicEventTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.eventcontent.service.EventContentService.class),
                 examInfoMapper, examSubscriptionMapper, examConverter, mediaService, mediaService, timelineService, userService,
                 redisService, interactService, examSubscriptionService, notifications,
@@ -86,13 +86,13 @@ class PublicEventServiceImplTest {
                     .timeline(List.of()).sections(List.of()).actions(List.of()).attachmentLinks(List.of()).build(),
                     cn.jualn.miniapp.common.web.StrongEtag.of("public-event", 88L, 1L));
         } finally { org.springframework.transaction.support.TransactionSynchronizationManager.clearSynchronization(); }
-        var time = org.mockito.ArgumentCaptor.forClass(cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Snapshot.class);
-        var location = org.mockito.ArgumentCaptor.forClass(cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Snapshot.class);
+        var time = org.mockito.ArgumentCaptor.forClass(cn.jualn.miniapp.module.notify.model.NotificationContent.Snapshot.class);
+        var location = org.mockito.ArgumentCaptor.forClass(cn.jualn.miniapp.module.notify.model.NotificationContent.Snapshot.class);
         verify(notifications).enqueueBusinessNotification(org.mockito.ArgumentMatchers.eq(TargetType.EXAM), org.mockito.ArgumentMatchers.eq(88L),
-                any(), org.mockito.ArgumentMatchers.eq(cn.jualn.miniapp.module.notify.enums.NotifyType.PUBLIC_EVENT_TIME_CHANGED),
+                any(), org.mockito.ArgumentMatchers.eq(cn.jualn.miniapp.module.notify.model.NotifyType.PUBLIC_EVENT_TIME_CHANGED),
                 org.mockito.ArgumentMatchers.eq("SUBSCRIBERS"), any(), any(), time.capture());
         verify(notifications).enqueueBusinessNotification(org.mockito.ArgumentMatchers.eq(TargetType.EXAM), org.mockito.ArgumentMatchers.eq(88L),
-                any(), org.mockito.ArgumentMatchers.eq(cn.jualn.miniapp.module.notify.enums.NotifyType.PUBLIC_EVENT_LOCATION_CHANGED),
+                any(), org.mockito.ArgumentMatchers.eq(cn.jualn.miniapp.module.notify.model.NotifyType.PUBLIC_EVENT_LOCATION_CHANGED),
                 org.mockito.ArgumentMatchers.eq("SUBSCRIBERS"), any(), any(), location.capture());
         after.setLocation("third place"); saved.setTitle("changed later");
         org.junit.jupiter.api.Assertions.assertTrue(time.getValue().presentation().changes().get(0).before().contains("15:00"));
@@ -107,7 +107,7 @@ class PublicEventServiceImplTest {
     void pageExam_shouldDefaultToPublishedAndSetNextCursor() {
         PublicEventTestServices service = new PublicEventTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class),
                 org.mockito.Mockito.mock(cn.jualn.miniapp.module.eventcontent.service.EventContentService.class),
-                examInfoMapper, examSubscriptionMapper, examConverter, mediaService, mediaService, timelineService, userService, redisService, interactService, examSubscriptionService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.notify.service.NotifyService.class), new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()));
+                examInfoMapper, examSubscriptionMapper, examConverter, mediaService, mediaService, timelineService, userService, redisService, interactService, examSubscriptionService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.notify.api.NotifyService.class), new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()));
         service.managementAudit(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
 
         PublicEvent first = PublicEvent.builder().id(20L).userId(7L).publishStatus(1).build();
@@ -137,7 +137,7 @@ class PublicEventServiceImplTest {
         PublicEventTestServices service = new PublicEventTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class),
                 org.mockito.Mockito.mock(cn.jualn.miniapp.module.eventcontent.service.EventContentService.class),
                 examInfoMapper, examSubscriptionMapper, examConverter, mediaService, mediaService, timelineService, userService,
-                redisService, interactService, examSubscriptionService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.notify.service.NotifyService.class), new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()));
+                redisService, interactService, examSubscriptionService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.notify.api.NotifyService.class), new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()));
         service.managementAudit(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
         when(examInfoMapper.selectByIdNotDeleted(88L)).thenReturn(PublicEvent.builder().id(88L).publishStatus(2).build());
         org.junit.jupiter.api.Assertions.assertThrows(ContractProblemException.class,
@@ -150,7 +150,7 @@ class PublicEventServiceImplTest {
         UserContext.setUserId(99L);
         PublicEventTestServices service = new PublicEventTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class),
                 org.mockito.Mockito.mock(cn.jualn.miniapp.module.eventcontent.service.EventContentService.class),
-                examInfoMapper, examSubscriptionMapper, examConverter, mediaService, mediaService, timelineService, userService, redisService, interactService, examSubscriptionService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.notify.service.NotifyService.class), new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()));
+                examInfoMapper, examSubscriptionMapper, examConverter, mediaService, mediaService, timelineService, userService, redisService, interactService, examSubscriptionService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.notify.api.NotifyService.class), new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()));
         service.managementAudit(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
 
         PublicEvent examInfo = PublicEvent.builder().id(88L).userId(20L).publishStatus(1).build();

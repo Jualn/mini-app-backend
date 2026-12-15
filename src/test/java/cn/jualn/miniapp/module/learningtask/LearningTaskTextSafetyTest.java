@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.learningtask;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.audit.service.LearningTaskTextSafetyCheckService;
+import cn.jualn.miniapp.module.audit.service.candidate.LearningTaskTextSafetyCheckService;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse;

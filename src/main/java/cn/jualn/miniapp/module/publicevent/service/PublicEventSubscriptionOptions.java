@@ -2,9 +2,9 @@ package cn.jualn.miniapp.module.publicevent.service;
 
 import cn.jualn.miniapp.config.TimeConfig;
 
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.model.NotificationSubscriptionScene;
-import cn.jualn.miniapp.module.notify.service.NotificationSubscriptionContext;
+import cn.jualn.miniapp.module.notify.api.NotificationSubscriptionContext;
 import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
 import java.time.LocalDateTime;
 import java.time.ZoneId;

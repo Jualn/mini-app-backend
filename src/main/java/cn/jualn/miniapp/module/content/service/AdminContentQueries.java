@@ -4,8 +4,8 @@ import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.user.enums.UserStatus;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.comment.enums.CommentStatus;
-import cn.jualn.miniapp.module.comment.service.CommentGovernanceService;
+import cn.jualn.miniapp.module.comment.model.CommentStatus;
+import cn.jualn.miniapp.module.comment.service.governance.CommentGovernanceService;
 import cn.jualn.miniapp.module.content.bo.*;
 import cn.jualn.miniapp.module.content.enums.AdminContentType;
 import cn.jualn.miniapp.module.content.mapper.AdminContentDetailRow;
@@ -13,7 +13,7 @@ import cn.jualn.miniapp.module.content.mapper.AdminContentListRow;
 import cn.jualn.miniapp.module.content.mapper.AdminContentMapper;
 import cn.jualn.miniapp.module.content.mapper.AdminContentSummaryRow;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
-import cn.jualn.miniapp.module.media.service.MediaQueries;
+import cn.jualn.miniapp.module.media.api.MediaQueries;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -28,30 +28,30 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class AdminContentQueries {
-    private final org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.media.service.MediaDeliveryUrls> deliveryUrls;
-    private final cn.jualn.miniapp.module.post.service.GrowthRecordAccess growthAccess;
-    private final cn.jualn.miniapp.module.post.service.GrowthRecordService growthRecords;
+    private final org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.media.service.delivery.MediaDeliveryUrls> deliveryUrls;
+    private final cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess growthAccess;
+    private final cn.jualn.miniapp.module.post.service.growth.GrowthRecordService growthRecords;
     private final GrowthManagementTargets growthTargets;
-    private final org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.post.service.MentorQuestions> mentorQuestions;
+    private final org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.post.service.mentor.MentorQuestions> mentorQuestions;
     private final cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
     private static final int DEFAULT_PAGE_SIZE = 20;
     private static final int MAX_PAGE_SIZE = 50;
 
     private final AdminContentMapper adminContentMapper;
-    private final cn.jualn.miniapp.module.post.service.PostManagementQueries community;
+    private final cn.jualn.miniapp.module.post.service.governance.PostManagementQueries community;
     private final CommentGovernanceService commentService;
     private final MediaQueries mediaService;
-    private final cn.jualn.miniapp.module.post.service.PostOrganizationService organization;
+    private final cn.jualn.miniapp.module.post.service.dictionary.PostOrganizationService organization;
     private final cn.jualn.miniapp.module.content.service.AdminQaContextReader qa;
 
-    private String previewUrl(String url){return url!=null && url.contains(cn.jualn.miniapp.module.media.service.MediaDeliveryUrls.PATH)?deliveryUrls.getObject().adminVariant(url):url;}
+    private String previewUrl(String url){return url!=null && url.contains(cn.jualn.miniapp.module.media.service.delivery.MediaDeliveryUrls.PATH)?deliveryUrls.getObject().adminVariant(url):url;}
 
     public AdminContentPageBO pageContents(AdminContentQueryBO query) {
         long actor=cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong();
         var decision=authorization.current(actor);
-        boolean growth=query!=null && cn.jualn.miniapp.module.post.service.GrowthRecordAccess.growthFilter(query.getGrowthType(),query.getGrowthOrganizationId());
+        boolean growth=query!=null && cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess.growthFilter(query.getGrowthType(),query.getGrowthOrganizationId());
         var growthOrganizations=growth?growthAccess.organizations(decision,"POST_MODERATE","content:read"):List.<String>of();
-        if(growth && (growthOrganizations.isEmpty() || query.getGrowthOrganizationId()!=null && !growthOrganizations.contains(query.getGrowthOrganizationId())))throw cn.jualn.miniapp.module.post.GrowthProblems.missing();
+        if(growth && (growthOrganizations.isEmpty() || query.getGrowthOrganizationId()!=null && !growthOrganizations.contains(query.getGrowthOrganizationId())))throw cn.jualn.miniapp.module.post.service.growth.GrowthProblems.missing();
         if(growth && query.getGrowthType()!=null && !java.util.Set.of("ALL","GROWTH","POLITICAL_BIRTHDAY").contains(query.getGrowthType()))throw cn.jualn.miniapp.module.post.PostProblems.invalid("growthType","INVALID_VALUE","Invalid growth type");
         java.util.List<String> namespaces=null;
         if(growth) namespaces=List.of("POST");
@@ -107,7 +107,7 @@ public class AdminContentQueries {
                 throw ContractProblemException.forbidden("无权限访问");
             var link = resolved.growth();
             if (growth != (link != null) || link != null && !growthOrganizations.contains(link.organizationId()))
-                throw cn.jualn.miniapp.module.post.GrowthProblems.missing();
+                throw cn.jualn.miniapp.module.post.service.growth.GrowthProblems.missing();
             item.setManagementTarget(resolved.target());
             item.setGrowthRecord(link);
         }
@@ -198,7 +198,7 @@ public class AdminContentQueries {
             String duty = reportEvidence ? "REPORT_HANDLE" : "POST_MODERATE";
             var state=growthRecords.management(growthLink.postId(),operator,duty,duty.equals("POST_MODERATE")?"content:read":"report:read");
             detail.setAttachments(List.of());detail.setEditableEtag(state.editableEtag());if(type==AdminContentType.POST)detail.setManagementHistory(state.managementHistory());
-            detail.setGrowthLifecycle(state.growthLifecycle());detail.setGrowthMedia(state.growthMedia().stream().map(f->new cn.jualn.miniapp.module.media.bo.GrowthMediaBO.File(f.mediaId(),f.kind(),f.originalName(),f.contentType(),f.sizeBytes(),f.safety(),deliveryUrls.getObject().adminVariant(f.contentUrl()),f.unboundExpiresAt())).toList());detail.setCommunityLifecycle(null);
+            detail.setGrowthLifecycle(state.growthLifecycle());detail.setGrowthMedia(state.growthMedia().stream().map(f->new cn.jualn.miniapp.module.media.api.growth.GrowthMedia.File(f.mediaId(),f.kind(),f.originalName(),f.contentType(),f.sizeBytes(),f.safety(),deliveryUrls.getObject().adminVariant(f.contentUrl()),f.unboundExpiresAt())).toList());detail.setCommunityLifecycle(null);
             var actions=new ArrayList<String>();
             String dispose=type==AdminContentType.POST?"post:dispose":"comment:dispose";
             if(!state.growthLifecycle().authorDeleted() && !reportEvidence && growthAccess.allowed(decision,growthLink,"POST_MODERATE","content:read",dispose)){

@@ -1,33 +1,52 @@
 package cn.jualn.miniapp.module.post;
 
+import cn.jualn.miniapp.module.authorization.model.RbacModels.*;
+
+import cn.jualn.miniapp.module.audit.api.AuditReservationService;
+import cn.jualn.miniapp.module.audit.service.safety.CommunitySafetyStates;
+import cn.jualn.miniapp.module.media.service.delivery.MediaDeliveryUrls;
+import cn.jualn.miniapp.module.media.service.growth.GrowthMediaService;
+import cn.jualn.miniapp.module.media.service.inspection.ManagedAttachmentInspector;
+import cn.jualn.miniapp.module.media.service.upload.MediaUploadRecordService;
+
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.post.bo.*;
-import cn.jualn.miniapp.module.post.mapper.*;
-import cn.jualn.miniapp.module.post.service.*;
-import cn.jualn.miniapp.module.media.service.*;
-import cn.jualn.miniapp.module.user.service.*;
-import cn.jualn.miniapp.module.audit.service.*;
-import cn.jualn.miniapp.module.audit.bo.AuditReserveResultBO;
-import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
-import cn.jualn.miniapp.module.authorization.model.RbacModels.*;
-import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
-import cn.jualn.miniapp.module.content.mapper.*;
+import cn.jualn.miniapp.module.audit.api.AuditReservationResult;
 import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
+import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
+import cn.jualn.miniapp.module.content.mapper.*;
+import cn.jualn.miniapp.module.post.api.GrowthQualification;
+import cn.jualn.miniapp.module.post.api.PostSafetyChecks;
+import cn.jualn.miniapp.module.post.mapper.GrowthRecordMapper;
+import cn.jualn.miniapp.module.post.mapper.PostCommunityMapper;
+import cn.jualn.miniapp.module.post.mapper.PostMapper;
+import cn.jualn.miniapp.module.post.mapper.PostPageFilter;
+import cn.jualn.miniapp.module.post.service.PostRepresentationTags;
+import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
+import cn.jualn.miniapp.module.post.service.community.CommunitySubmissions;
+import cn.jualn.miniapp.module.post.service.dictionary.PostOrganizationService;
+import cn.jualn.miniapp.module.post.service.governance.PostGovernanceService;
+import cn.jualn.miniapp.module.post.service.growth.GrowthProblems;
+import cn.jualn.miniapp.module.post.service.growth.GrowthRecord;
+import cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess;
+import cn.jualn.miniapp.module.post.service.growth.GrowthRecordService;
+import cn.jualn.miniapp.module.post.service.notification.PostCommunityNotifications;
 import cn.jualn.miniapp.module.report.mapper.ReportMapper;
-import org.junit.jupiter.api.*;
-import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.*;
-import org.springframework.transaction.support.TransactionTemplate;
-import org.mybatis.spring.SqlSessionTemplate;
+import cn.jualn.miniapp.module.user.service.*;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
-import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.mybatis.spring.SqlSessionTemplate;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.*;
+import org.springframework.transaction.support.TransactionTemplate;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -75,16 +94,16 @@ class GrowthRecordDatabaseTest {
         var files=mock(GrowthMediaService.class);when(files.prepare(any(),any())).thenReturn(List.of());when(files.current(anyLong(),anyString())).thenReturn(List.of());when(files.currentIds(anyLong())).thenReturn(List.of());
         var users=mock(UserService.class);when(users.getSimpleInfo(anyLong())).thenAnswer(i->cn.jualn.miniapp.module.user.bo.UserSimpleBO.builder().id(i.getArgument(0)).nickname("author").build());
         safety=mock(PostSafetyChecks.class);var states=mock(CommunitySafetyStates.class);when(states.current(anyInt(),anyLong(),any(),anyString())).thenAnswer(i->i.getArgument(3));var json=new ObjectMapper().findAndRegisterModules();
-        var receipt=new PostCommunityService(posts,sql.getMapper(PostCommunityMapper.class),mock(PostService.class),safety,mock(PostPublicAccess.class),organization,mock(PostCommentPermissions.class),mock(MediaQueries.class),mock(MediaService.class),users,mock(cn.jualn.miniapp.module.interact.service.InteractionLikeQueries.class),accounts,manager,json,states);
-        var audit=mock(AuditReservationService.class);when(audit.reserveAuditLogs(any())).thenReturn(AuditReserveResultBO.builder().mediaItems(List.of()).textAuditLogIds(List.of()).build());
+        var receipt=new CommunitySubmissions(sql.getMapper(PostCommunityMapper.class),accounts,json);
+        var audit=mock(AuditReservationService.class);when(audit.reserveAuditLogs(any())).thenReturn(AuditReservationResult.builder().mediaItems(List.of()).textAuditLogIds(List.of()).build());
         service=new GrowthRecordService(links,sql.getMapper(PostCommunityMapper.class),posts,receipt,access,qualification,files,organization,new PostRepresentationTags(json),safety,states,audit,accounts,users,manager);
     }
     @AfterEach void clear(){UserContext.clear();}
-    GrowthRecordBO.Create command(String value){return new GrowthRecordBO.Create("org-A","GROWTH",null,value,List.of(),null,List.of());}
+    GrowthRecord.Create command(String value){return new GrowthRecord.Create("org-A","GROWTH",null,value,List.of(),null,List.of());}
     long create(String key){return service.create(command("accepted"),key).link().postId();}
     @Test void createIsAtomicAndOrdinaryFeedNeverContainsGrowth() {
         long id=create("growth-create-key-0001");assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM post_growth_record WHERE post_id=?",Integer.class,id));
-        assertTrue(posts.pageOrganizedPosts(new PostFilterBO("ALL",null,null,null,null,2,null,LocalDateTime.now().minusMinutes(10),20,null)).isEmpty());
+        assertTrue(posts.pageOrganizedPosts(new PostPageFilter("ALL",null,null,null,null,2,null,LocalDateTime.now().minusMinutes(10),20,null)).isEmpty());
         assertEquals(id,create("growth-create-key-0001"));assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM post_growth_record",Integer.class));
         assertEquals("/problems/growth-idempotency-conflict",assertThrows(ContractProblemException.class,()->service.create(command("different"),"growth-create-key-0001")).getType());
     }
@@ -128,15 +147,15 @@ class GrowthRecordDatabaseTest {
         when(storage.generateExactUploadCredential(any())).thenAnswer(i->cn.jualn.miniapp.third.cos.dto.CosUploadCredentialDTO.builder().bucket("private-test").region("local").objectKeys(i.getArgument(0)).tmpSecretId("test").tmpSecretKey("test").sessionToken("test").expiredTime(Instant.now().plusSeconds(600).getEpochSecond()).build());
         var inspector=new ManagedAttachmentInspector(storage,new ObjectMapper());
         var lifecycle=new MediaUploadRecordService(records,storage,inspector);var files=new GrowthMediaService(contexts,records,attachments,lifecycle,urls,storage,manager,inspector);
-        var scope=new cn.jualn.miniapp.module.media.bo.GrowthMediaBO.Scope(99801,"person-A","org-A","GROWTH",null);
-        var declaration=new cn.jualn.miniapp.module.media.bo.GrowthMediaBO.Declaration("IMAGE","image.png","image/png",content.length);String key="growth-media-"+UUID.randomUUID();
+        var scope=new cn.jualn.miniapp.module.media.api.growth.GrowthMedia.Scope(99801,"person-A","org-A","GROWTH",null);
+        var declaration=new cn.jualn.miniapp.module.media.api.growth.GrowthMedia.Declaration("IMAGE","image.png","image/png",content.length);String key="growth-media-"+UUID.randomUUID();
         var allocation=files.upload(scope,List.of(declaration),()->{});assertNotNull(allocation.uploadId());
         var registered=files.register(scope,allocation.uploadId(),0,()->{});assertEquals("CHECKING",registered.safety());assertTrue(registered.unboundExpiresAt().isAfter(allocation.registrationExpiresAt()));assertEquals(registered.unboundExpiresAt(),files.register(scope,allocation.uploadId(),0,()->{}).unboundExpiresAt());assertTrue(registered.contentUrl().startsWith("https://backend.example.test/v1/media/files/"));assertTrue(files.reserved(allocation.credentials().objectKeys().get(0)));
-        assertThrows(ContractProblemException.class,()->files.prepare(new cn.jualn.miniapp.module.media.bo.GrowthMediaBO.Scope(99802,"person-B","org-A","GROWTH",null),List.of(registered.mediaId())));
+        assertThrows(ContractProblemException.class,()->files.prepare(new cn.jualn.miniapp.module.media.api.growth.GrowthMedia.Scope(99802,"person-B","org-A","GROWTH",null),List.of(registered.mediaId())));
         long post=create("growth-media-bind-001");new TransactionTemplate(manager).executeWithoutResult(tx->files.bind(scope,post,List.of(registered.mediaId())));
         assertTrue(files.retainedFor(registered.mediaId(),post));db.update("DELETE FROM media_attachment WHERE target_type=1 AND target_id=?",post);
         new TransactionTemplate(manager).executeWithoutResult(tx->lifecycle.requestDeletion(records.selectById(registered.mediaId()).getObjectKey(),cn.jualn.miniapp.common.enums.TargetType.POST,post));assertEquals(1,records.selectById(registered.mediaId()).getStatus());
-        var video=new cn.jualn.miniapp.module.media.bo.GrowthMediaBO.Declaration("VIDEO","video.mp4","video/mp4",100);
+        var video=new cn.jualn.miniapp.module.media.api.growth.GrowthMedia.Declaration("VIDEO","video.mp4","video/mp4",100);
         assertEquals("/problems/growth-media-unavailable",assertThrows(ContractProblemException.class,()->files.upload(scope,List.of(video),()->{})).getType());
     }
     @Test void managementPredicatesApplyBeforeSearchPaginationAndCounts() {

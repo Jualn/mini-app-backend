@@ -2,12 +2,12 @@ package cn.jualn.miniapp.module.activity.service.notification;
 
 import cn.jualn.miniapp.config.TimeConfig;
 
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityReminderSubjectStatus;
-import cn.jualn.miniapp.module.notify.bo.NotificationDeliveryBO;
+import cn.jualn.miniapp.module.notify.api.NotificationDeliveryContext;
 import cn.jualn.miniapp.module.notify.reminder.ReminderExecution;
-import cn.jualn.miniapp.module.notify.service.NotificationDeliveryEligibility;
+import cn.jualn.miniapp.module.notify.api.NotificationDeliveryEligibility;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -24,7 +24,7 @@ import java.util.Objects;
 public class ActivityDeliveryEligibility implements NotificationDeliveryEligibility {
     private final ActivityReminderSubjectStatus activityStatus;
 
-    public boolean isEligible(NotificationDeliveryBO notification, Map<String, Object> frozen) {
+    public boolean isEligible(NotificationDeliveryContext notification, Map<String, Object> frozen) {
         NotifyType type = NotifyType.fromCode(notification.type());
         boolean activityType = type == NotifyType.ACTIVITY_REMIND || type == NotifyType.ACTIVITY_START_REMINDER
                 || type == NotifyType.ACTIVITY_REGISTRATION_START_REMINDER || type == NotifyType.ACTIVITY_REGISTRATION_DEADLINE_REMINDER

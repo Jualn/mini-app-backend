@@ -8,8 +8,8 @@ import cn.jualn.miniapp.module.points.service.notification.ServiceProposalNotifi
 import cn.jualn.miniapp.module.points.service.plan.PointsPlanService;
 import cn.jualn.miniapp.module.points.service.receipt.PointsCommandReceipts;
 
-import cn.jualn.miniapp.module.media.bo.PointMaterialBO;
-import cn.jualn.miniapp.module.media.service.PointMaterialService;
+import cn.jualn.miniapp.module.media.api.points.PointMaterial;
+import cn.jualn.miniapp.module.media.service.points.PointMaterialService;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.points.mapper.CompetitionMapper;
 import cn.jualn.miniapp.module.points.mapper.CompetitionMapper.Claim;
@@ -261,7 +261,7 @@ public class CompetitionClaims {
         return row;
     }
 
-    public PointMaterialBO.Access fileAccess(long actor, String claimId, String file) {
+    public PointMaterial.Access fileAccess(long actor, String claimId, String file) {
         var decision = authorization.begin(actor);
         var claim = requireClaim(claimId, false);
         authorization.requireWrite(decision, claim.organization(), POINTS_COMPETITION_REVIEW);

@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
 import cn.jualn.miniapp.module.person.service.support.PersonnelValues;
 
 import org.springframework.transaction.annotation.Propagation;
-import cn.jualn.miniapp.module.post.service.MentorQualification;
+import cn.jualn.miniapp.module.post.api.MentorQualification;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 import cn.jualn.miniapp.module.person.mapper.QualificationMapper;
@@ -81,7 +81,7 @@ public class PersistentMentorQualification implements MentorQualification {
         String evidence=active?encode(java.util.Map.of("personId",binding.getPersonId(),"bindingId",binding.getId(),"qualificationId",row.getQualificationId(),"qualificationVersion",Long.toString(row.getRevision()))):null;
         if(!active)return new Decision(State.INELIGIBLE,null);
         if(row.getRealName()==null || row.getRealName().isBlank() || row.getPosition()==null || row.getPosition().isBlank() || row.getAffiliation()==null || row.getAffiliation().isBlank())return new Decision(State.UNAVAILABLE,null);
-        var proof=new cn.jualn.miniapp.module.post.bo.MentorQaBO.Proof(user,binding.getPersonId(),binding.getId(),row.getQualificationId(),Long.toString(row.getRevision()),at.atOffset(java.time.ZoneOffset.UTC),new cn.jualn.miniapp.module.post.bo.MentorQaBO.Profile(row.getRealName(),row.getPosition(),row.getAffiliation()));
+        var proof=new cn.jualn.miniapp.module.post.api.MentorQuestionFacts.Proof(user,binding.getPersonId(),binding.getId(),row.getQualificationId(),Long.toString(row.getRevision()),at.atOffset(java.time.ZoneOffset.UTC),new cn.jualn.miniapp.module.post.api.MentorQuestionFacts.Profile(row.getRealName(),row.getPosition(),row.getAffiliation()));
         return new Decision(State.VALID,evidence,proof);
     }
     static String status(QualificationRows.Mentor row,LocalDateTime at) {

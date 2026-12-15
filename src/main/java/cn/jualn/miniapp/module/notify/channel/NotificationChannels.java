@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.notify.channel;
 
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;

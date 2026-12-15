@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.search.web;
 
 import cn.jualn.miniapp.common.result.PageResult;
 import cn.jualn.miniapp.common.web.LegacySuccess;
-import cn.jualn.miniapp.module.post.bo.PostListBO;
+import cn.jualn.miniapp.module.post.model.PostSummary;
 import cn.jualn.miniapp.module.search.service.SearchPageQuery;
 import cn.jualn.miniapp.module.search.service.SearchResult;
 import cn.jualn.miniapp.module.search.service.SearchTabCount;
@@ -27,7 +27,7 @@ public class SearchController {
     private final SearchConverter searchConverter;
 
     @GetMapping("/posts")
-    public LegacySuccess<PageResult<PostListBO>> searchPosts(@Valid PostSearchRequest query) {
+    public LegacySuccess<PageResult<PostSummary>> searchPosts(@Valid PostSearchRequest query) {
         var criteria = new PostSearchQuery(query.getKeyword(), query.getLastId(), query.getPageSize());
         return LegacySuccess.of(searchService.searchPosts(criteria));
     }

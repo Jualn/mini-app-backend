@@ -2,8 +2,8 @@ package cn.jualn.miniapp.module.publicevent.web.management;
 
 import cn.jualn.miniapp.module.publicevent.service.PublicEventDraftService;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventAdminQueries;
-import cn.jualn.miniapp.module.media.converter.AttachmentConverter;
-import cn.jualn.miniapp.module.media.vo.AdminAttachmentQueryVO;
+import cn.jualn.miniapp.module.media.api.attachment.AttachmentConverter;
+import cn.jualn.miniapp.module.media.api.attachment.AdminAttachmentQueryResponse;
 
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.web.StrongEtag;
@@ -35,7 +35,7 @@ public class AdminPublicEventController {
     private final PublicEventDraftService publicEventDraftService;
     private final PublicEventAdminQueries publicEventAdminQueries;
     private final AdminPublicEventConverter converter;
-    private final cn.jualn.miniapp.module.media.service.MediaAccess media;
+    private final cn.jualn.miniapp.module.media.api.MediaAccess media;
     private final AttachmentConverter attachmentConverter;
 
     @GetMapping
@@ -84,7 +84,7 @@ public class AdminPublicEventController {
                         .thenComparing(link -> Long.valueOf(link.attachmentId())))
                 .map(link -> Long.valueOf(link.attachmentId())).distinct().toList();
         var items = media.readAdminAttachments(ids, AdminStpUtil.STP_LOGIC.getLoginIdAsLong());
-        return response.withAttachmentDetails(new AdminAttachmentQueryVO.Projection(
+        return response.withAttachmentDetails(new AdminAttachmentQueryResponse.Projection(
                 items.stream().map(attachmentConverter::toReadVO).toList()));
     }
 

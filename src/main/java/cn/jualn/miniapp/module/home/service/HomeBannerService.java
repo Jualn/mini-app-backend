@@ -1,14 +1,15 @@
 package cn.jualn.miniapp.module.home.service;
 
+import cn.jualn.miniapp.module.home.model.HomeContent.*;
+
 import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
-import cn.jualn.miniapp.module.article.service.ArticleService;
+import cn.jualn.miniapp.module.article.service.read.ArticleCards;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.home.mapper.HomeBannerMapper;
 import cn.jualn.miniapp.module.home.mapper.HomeBannerMapper.Row;
-import cn.jualn.miniapp.module.home.model.HomeContent.*;
-import cn.jualn.miniapp.module.media.service.PublicImageReuse;
+import cn.jualn.miniapp.module.media.service.delivery.PublicImageReuse;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -27,7 +28,7 @@ public class HomeBannerService {
 
     private final HomeBannerMapper banners;
     private final CurrentAuthorization authorization;
-    private final ArticleService articles;
+    private final ArticleCards articles;
     private final ActivityQueries activities;
     private final PublicImageReuse images;
 

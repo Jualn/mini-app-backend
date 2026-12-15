@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.wx.notice;
 
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.model.NotificationCategory;
 
 import java.util.List;

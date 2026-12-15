@@ -1,9 +1,9 @@
 package cn.jualn.miniapp.module.user.audit;
 
-import cn.jualn.miniapp.module.audit.annotation.AuditTarget;
-import cn.jualn.miniapp.module.audit.enums.AuditScene;
+import cn.jualn.miniapp.module.audit.api.AuditTarget;
+import cn.jualn.miniapp.module.audit.model.AuditScene;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

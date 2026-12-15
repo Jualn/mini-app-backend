@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.publicevent.service;
 import cn.jualn.miniapp.config.TimeConfig;
 
 import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.reminder.ReminderSpec;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import cn.jualn.miniapp.module.timeline.model.TimelineSemantic;

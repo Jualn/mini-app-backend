@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.wx.enums;
 
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 

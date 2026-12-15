@@ -15,8 +15,8 @@ import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.config.JacksonConfig;
 import cn.jualn.miniapp.module.article.mapper.ArticleMapper;
-import cn.jualn.miniapp.module.article.service.ArticleReferenceReadService;
-import cn.jualn.miniapp.module.article.service.impl.ArticleReferenceReadServiceImpl;
+import cn.jualn.miniapp.module.article.api.ArticleReferenceReadService;
+import cn.jualn.miniapp.module.article.service.read.ArticleReferences;
 import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
 import cn.jualn.miniapp.module.authorization.mapper.UnifiedMapper;
 import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
@@ -746,7 +746,7 @@ class LearningTaskDraftHttpTest {
             LearningAssignmentQueries.class,
             LearningAssignmentConverter.class,
             LearningTaskProblemAdvice.class,LearningTaskDraftConverter.class,
-            GlobalExceptionHandler.class,ArticleReferenceReadServiceImpl.class,JacksonConfig.class,LearningTaskVerticalTestBeans.class})
+            GlobalExceptionHandler.class,ArticleReferences.class,JacksonConfig.class,LearningTaskVerticalTestBeans.class})
     static class Config {
         @Bean TomcatServletWebServerFactory webServer() throws Exception {
             var factory=new TomcatServletWebServerFactory(0); factory.setAddress(InetAddress.getByName("127.0.0.1")); return factory;

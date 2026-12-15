@@ -5,16 +5,16 @@ import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.article.service.ArticleService;
-import cn.jualn.miniapp.module.comment.service.ArticleCommentNotifications;
-import cn.jualn.miniapp.module.comment.service.CommentNotificationFactsService;
-import cn.jualn.miniapp.module.comment.service.CommentTargetAccess;
+import cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions;
+import cn.jualn.miniapp.module.comment.service.article.ArticleCommentNotifications;
+import cn.jualn.miniapp.module.comment.api.CommentNotificationFactsService;
+import cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess;
 import cn.jualn.miniapp.module.interact.entity.*;
 import cn.jualn.miniapp.module.interact.mapper.*;
 import cn.jualn.miniapp.module.interact.service.impl.*;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
-import cn.jualn.miniapp.module.post.service.PostNotificationFactsService;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
+import cn.jualn.miniapp.module.post.api.PostNotificationFactsService;
 import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
 import cn.jualn.miniapp.module.user.service.UserAccountService;
 import cn.jualn.miniapp.module.user.service.UserService;
@@ -44,9 +44,9 @@ class InteractionCapabilitiesSpringTest {
             InteractionShares.class, InteractionViews.class, InteractionAccess.class,
             LikeCache.class, LikeNotifications.class})
     static class Config {
-        @Bean cn.jualn.miniapp.module.post.service.PostPublicAccess legacyPostAccess(){
-            var access=mock(cn.jualn.miniapp.module.post.service.PostPublicAccess.class);
-            when(access.require(anyLong(),anyBoolean())).thenReturn(new cn.jualn.miniapp.module.post.bo.PostCommentAccessBO(100L,"LEGACY"));
+        @Bean cn.jualn.miniapp.module.post.service.access.PostPublicAccess legacyPostAccess(){
+            var access=mock(cn.jualn.miniapp.module.post.service.access.PostPublicAccess.class);
+            when(access.require(anyLong(),anyBoolean())).thenReturn(new cn.jualn.miniapp.module.post.api.PostCommentAccess(100L,"LEGACY"));
             return access;
         }
 
@@ -61,7 +61,7 @@ class InteractionCapabilitiesSpringTest {
         }
         @Bean DataSourceTransactionManager transactions(DataSource source) { return new DataSourceTransactionManager(source); }
         @Bean cn.jualn.miniapp.module.interact.mapper.PostInteractionMapper postFacts(){return mock(cn.jualn.miniapp.module.interact.mapper.PostInteractionMapper.class);}
-        @Bean cn.jualn.miniapp.module.post.service.PostCommunityService community(){return mock(cn.jualn.miniapp.module.post.service.PostCommunityService.class);}
+        @Bean cn.jualn.miniapp.module.post.service.personal.SavedPosts community(){return mock(cn.jualn.miniapp.module.post.service.personal.SavedPosts.class);}
         @Bean LikeRecordMapper likes() { return mock(LikeRecordMapper.class); }
         @Bean ShareRecordMapper shares() { return mock(ShareRecordMapper.class); }
         @Bean ViewLogMapper views() { return mock(ViewLogMapper.class); }
@@ -72,7 +72,7 @@ class InteractionCapabilitiesSpringTest {
         @Bean UserService users() { return mock(UserService.class); }
         @Bean UserAccountService accounts() { return mock(UserAccountService.class); }
         @Bean NotifyService notifications() { return mock(NotifyService.class); }
-        @Bean ArticleService articles() { return mock(ArticleService.class); }
+        @Bean ArticleInteractions articles() { return mock(ArticleInteractions.class); }
         @Bean CommentTargetAccess access() { return mock(CommentTargetAccess.class); }
         @Bean ArticleCommentNotifications articleComments() { return mock(ArticleCommentNotifications.class); }
     }
@@ -180,7 +180,7 @@ class InteractionCapabilitiesSpringTest {
             verify(mapper).insert(record.capture());
             assertEquals(7L, record.getValue().getUserId());
             assertEquals(1, record.getValue().getPlatform());
-            verify(context.getBean(ArticleService.class)).rebuildStatistics(42L);
+            verify(context.getBean(ArticleInteractions.class)).rebuildStatistics(42L);
             verifyNoInteractions(context.getBean(LikeRecordMapper.class), context.getBean(NotifyService.class),
                     context.getBean(RedisService.class));
         }
@@ -197,7 +197,7 @@ class InteractionCapabilitiesSpringTest {
             verify(mapper, times(2)).insert(records.capture());
             assertTrue(records.getAllValues().stream().allMatch(row -> row.getUserId().equals(7L)
                     && row.getViewDay().equals(LocalDate.now(ZoneId.of("Asia/Shanghai")))));
-            verify(context.getBean(ArticleService.class)).rebuildStatistics(42L);
+            verify(context.getBean(ArticleInteractions.class)).rebuildStatistics(42L);
             var cache = context.getBean(RedisService.class);
             verifyNoInteractions(cache);
             when(cache.incrementAndRefresh(RedisKeyConstant.viewDelta("post", 43L), RedisKeyConstant.VIEW_DELTA_TTL))
@@ -229,8 +229,8 @@ class InteractionCapabilitiesSpringTest {
     void communityLikesDoNotCreateNotifications(String type) {
         try (var context = new AnnotationConfigApplicationContext(Config.class)) {
             notificationFacts(context);
-            when(context.getBean(cn.jualn.miniapp.module.post.service.PostPublicAccess.class).require(42L, false))
-                    .thenReturn(new cn.jualn.miniapp.module.post.bo.PostCommentAccessBO(8L, type));
+            when(context.getBean(cn.jualn.miniapp.module.post.service.access.PostPublicAccess.class).require(42L, false))
+                    .thenReturn(new cn.jualn.miniapp.module.post.api.PostCommentAccess(8L, type));
             when(context.getBean(LikeRecordMapper.class).insert(any(LikeRecord.class))).thenReturn(1);
             context.getBean(InteractionLikes.class).like(TargetType.POST, 42L);
             verify(context.getBean(LikeRecordMapper.class)).insert(any(LikeRecord.class));

@@ -1,14 +1,14 @@
 package cn.jualn.miniapp.module.notify.async;
 
 import cn.jualn.miniapp.infrastructure.async.job.JobHandler;
-import cn.jualn.miniapp.module.notify.service.NotificationDeliveryService;
+import cn.jualn.miniapp.module.notify.service.delivery.NotificationDispatch;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
 public class NotificationDeliveryJobHandler implements JobHandler<NotificationDeliveryJobPayload> {
-    private final NotificationDeliveryService deliveryService;
+    private final NotificationDispatch dispatch;
 
     @Override
     public String jobType() {
@@ -27,12 +27,12 @@ public class NotificationDeliveryJobHandler implements JobHandler<NotificationDe
 
     @Override
     public void handle(NotificationDeliveryJobPayload payload) {
-        deliveryService.execute(payload.deliveryId());
+        dispatch.execute(payload.deliveryId());
     }
 
     @Override
     public void handle(NotificationDeliveryJobPayload payload,
                        cn.jualn.miniapp.infrastructure.async.job.JobExecutionContext context) {
-        deliveryService.execute(payload.deliveryId(), context);
+        dispatch.execute(payload.deliveryId(), context);
     }
 }

@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.module.media.web.upload;
 
+import cn.jualn.miniapp.module.media.service.upload.MediaUploadCredentials;
 import cn.jualn.miniapp.common.web.HttpResponses;
 import org.springframework.http.ResponseEntity;
-import cn.jualn.miniapp.module.media.service.MediaService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class MediaController {
 
-    private final MediaService mediaService;
+    private final MediaUploadCredentials credentials;
 
     /**
      * 获取前端直传 COS 的 STS 上传凭证。
@@ -39,6 +39,6 @@ public class MediaController {
                     "/problems/forbidden", "Upload target unavailable to this Web session");
         }
         return HttpResponses.noStore(UploadCredentialResponse.from(
-                mediaService.generateUploadCredential(req.getTargetType(), req.getFileNames())));
+                credentials.generateUploadCredential(req.getTargetType(), req.getFileNames())));
     }
 }

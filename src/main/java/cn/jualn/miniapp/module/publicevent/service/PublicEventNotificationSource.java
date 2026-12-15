@@ -1,10 +1,12 @@
 package cn.jualn.miniapp.module.publicevent.service;
 
+import cn.jualn.miniapp.module.notify.api.NotificationSource;
+import cn.jualn.miniapp.module.notify.service.reminder.ReminderOccurrence;
+
 import cn.jualn.miniapp.common.enums.*;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
-import cn.jualn.miniapp.module.notify.bo.ReminderPlanBO;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
+import cn.jualn.miniapp.module.notify.api.ReminderPlanView;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
-import cn.jualn.miniapp.module.notify.service.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import java.util.*;
@@ -23,7 +25,7 @@ public class PublicEventNotificationSource implements NotificationSource {
         if (scope!=null && !"SUBSCRIBERS".equals(scope)) throw new IllegalArgumentException("Unsupported PublicEvent scope");
         return subscriptions.listSubscriberUserIds(id,after,upper,limit);
     }
-    public NotifyPayload reminder(long user,ReminderPlanBO plan) {
+    public NotifyPayload reminder(long user,ReminderPlanView plan) {
         return NotifyPayload.builder().receiverId(user).type(NotifyType.fromCode(plan.getNotifyType()))
             .title(plan.getTitle()).content(plan.getContent()).targetType(targetType()).targetId(plan.getSourceId())
             .sourceKey(ReminderOccurrence.sourceKey(plan,user)).reminderPlanId(plan.getId())

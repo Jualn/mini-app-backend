@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.wx.notice.builder;
 
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
 import org.springframework.stereotype.Component;
 

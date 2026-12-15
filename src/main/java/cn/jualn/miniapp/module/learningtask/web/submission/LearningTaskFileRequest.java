@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.learningtask.web.submission;
 
-import cn.jualn.miniapp.module.media.bo.PointMaterialBO.Declaration;
+import cn.jualn.miniapp.module.media.api.points.PointMaterial.Declaration;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;

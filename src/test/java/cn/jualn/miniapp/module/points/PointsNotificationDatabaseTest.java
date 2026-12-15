@@ -1,5 +1,10 @@
 package cn.jualn.miniapp.module.points;
 
+import cn.jualn.miniapp.module.notify.api.NotifyService;
+import cn.jualn.miniapp.module.notify.service.delivery.NotificationDeliveryService;
+import cn.jualn.miniapp.module.notify.service.inbox.NotificationStream;
+import cn.jualn.miniapp.module.notify.service.producer.NotificationProducer;
+
 import cn.jualn.miniapp.module.points.model.application.ApplicationStatus;
 import cn.jualn.miniapp.module.points.model.application.PointApplicationDetail;
 import cn.jualn.miniapp.module.points.model.ledger.LedgerCorrection;
@@ -9,8 +14,8 @@ import cn.jualn.miniapp.module.points.model.ledger.LedgerEntryKind;
 import cn.jualn.miniapp.module.points.service.notification.PointsResultNotificationHandler;
 import cn.jualn.miniapp.module.points.service.notification.PointsResultNotifications;
 import cn.jualn.miniapp.module.notify.service.inbox.PersonalNotificationInbox;
-import cn.jualn.miniapp.module.notify.converter.NotificationPersonalConverter;
-import cn.jualn.miniapp.module.notify.bo.NotificationInboxBO;
+import cn.jualn.miniapp.module.notify.web.personal.NotificationPersonalConverter;
+import cn.jualn.miniapp.module.notify.service.inbox.PersonalInbox;
 
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationStreamCursorCodec;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationSnapshotProjection;
@@ -30,11 +35,8 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.async.job.*;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
-import cn.jualn.miniapp.module.notify.bo.NotificationCenterBO;
-import cn.jualn.miniapp.module.notify.converter.NotifyConverter;
+import cn.jualn.miniapp.module.notify.service.inbox.LegacyInboxMapping;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
-import cn.jualn.miniapp.module.notify.service.*;
-import cn.jualn.miniapp.module.notify.service.impl.*;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
 import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
@@ -122,22 +124,22 @@ class PointsNotificationDatabaseTest {
         worker.poll();worker.poll();
         assertEquals(3,count("notification"));assertEquals(3,db.queryForObject("SELECT COUNT(*) FROM async_job WHERE status='SUCCEEDED'",Long.class));
         assertEquals(0,count("notification_delivery"));
-        var page=center.list(new NotificationCenterBO.Query(null,20,null,"SYSTEM",null));
+        var page=center.list(new NotificationStream.Query(null,20,null,"SYSTEM",null));
         assertEquals(3,page.items().size());
         for(var item:page.items()) {
             assertEquals("SYSTEM",item.category());assertTrue(item.type().startsWith("POINT_"));
             assertEquals("POINT_APPLICATION",item.subject().type());assertNull(item.target());
             String payload=db.queryForObject("SELECT content_payload FROM notification WHERE id=?",String.class,item.id());
             assertFalse(payload.contains("private"));
-            var legacy=Mappers.getMapper(NotifyConverter.class).toBO(notifications.selectOwned(Long.parseLong(item.id()),user));
+            var legacy=Mappers.getMapper(LegacyInboxMapping.class).toBO(notifications.selectOwned(Long.parseLong(item.id()),user));
             assertEquals(item.type(),legacy.getType().name());
             center.batchRead(List.of(item.id()));
             assertNotNull(center.get(item.id()).readAt());
-            assertTrue(Mappers.getMapper(NotifyConverter.class).toBO(notifications.selectOwned(Long.parseLong(item.id()),user)).getIsRead());
+            assertTrue(Mappers.getMapper(LegacyInboxMapping.class).toBO(notifications.selectOwned(Long.parseLong(item.id()),user)).getIsRead());
         }
         assertEquals(0,center.summary(null).unreadCount());
         var legacyService=new PersonalNotificationInbox(notifications,context.getBean(RedisService.class));
-        var legacyPage=new NotificationPersonalConverter().page(legacyService.list(new NotificationInboxBO.Query(null,20,null,null)));
+        var legacyPage=new NotificationPersonalConverter().page(legacyService.list(new PersonalInbox.Query(null,20,null,null)));
         assertEquals(3,legacyPage.items().size());
         for(var item:legacyPage.items()) {
             assertTrue(item.type().startsWith("POINT_"));assertNull(item.category());assertNull(item.target());assertTrue(item.isRead());
@@ -201,7 +203,7 @@ class PointsNotificationDatabaseTest {
         var correction=new LedgerCorrection("correction-301",301,"synthetic-person",501,902,"reason","basis",LocalDateTime.now(),reversal,replacement);
         tx.executeWithoutResult(s->{results.acceptCorrection(app,correction);results.acceptCorrection(app,correction);});
         worker.poll();assertEquals(1,count("notification"));assertEquals(1,count("async_job"));
-        assertEquals("POINT_GRANT_CORRECTED",center.list(new NotificationCenterBO.Query(null,20,null,"SYSTEM",null)).items().get(0).type());
+        assertEquals("POINT_GRANT_CORRECTED",center.list(new NotificationStream.Query(null,20,null,"SYSTEM",null)).items().get(0).type());
         accept(app(302,ApplicationStatus.APPROVED),null);
         when(persons().deliveryBinding(any())).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("ACTIVE",999L,"new-binding"));
         worker.poll();assertEquals(1,count("notification"));
@@ -270,11 +272,11 @@ class PointsNotificationDatabaseTest {
             return new JobWorker(claims,mapper,new JobHandlerRegistry(json,List.of(handler)),new JobFailureClassifier(),new RetrySchedule(),Runnable::run,meters);
         }
         @Bean NotifyService notifyService(NotificationMapper mapper,NotificationInboxService inbox,RedisService redis,JobService jobs,TransactionTemplate tx,ObjectMapper json,SimpleMeterRegistry meters) {
-            return new NotifyServiceImpl(
+            return new NotificationProducer(
                 mock(cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper.class),
                 java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class))),
                 jobs,
-                new cn.jualn.miniapp.module.notify.service.impl.NotificationCreationService(mapper,
+                new cn.jualn.miniapp.module.notify.service.creation.NotificationCreationService(mapper,
                 meters,
                 inbox,
                 mock(NotificationDeliveryService.class),
@@ -284,7 +286,7 @@ class PointsNotificationDatabaseTest {
                 mock(cn.jualn.miniapp.module.notify.mapper.NotificationPreferenceMapper.class),
                 new cn.jualn.miniapp.module.user.service.UserNotificationIdentityService(mock(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class)),
                 java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class)))),
-                mock(cn.jualn.miniapp.module.notify.reminder.ReminderReconcileService.class));
+                mock(cn.jualn.miniapp.module.notify.service.reminder.ReminderReconcileService.class));
         }
     }
 }

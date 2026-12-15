@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.interact.service;
 
 import cn.jualn.miniapp.module.interact.service.impl.InteractionAccess;
-import cn.jualn.miniapp.module.article.service.ArticleService;
+import cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions;
 import cn.jualn.miniapp.module.interact.service.InteractionSubjects;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.enums.TargetType;
@@ -27,7 +27,7 @@ public class InteractionCounts {
     private final ShareRecordMapper shareRecordMapper;
     private final RedisService redisService;
     private final InteractionSubjects subjects;
-    private final ArticleService articleService;
+    private final ArticleInteractions articleService;
     private final InteractionAccess access;
 
     /**

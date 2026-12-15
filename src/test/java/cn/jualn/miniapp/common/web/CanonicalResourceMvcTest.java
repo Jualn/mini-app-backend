@@ -26,9 +26,9 @@ import cn.jualn.miniapp.module.publicevent.web.PublicEventResourceConverter;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventQueries;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
-import cn.jualn.miniapp.module.media.controller.CanonicalAttachmentController;
-import cn.jualn.miniapp.module.media.converter.AttachmentConverter;
-import cn.jualn.miniapp.module.media.service.AttachmentReadService;
+import cn.jualn.miniapp.module.media.web.attachment.CanonicalAttachmentController;
+import cn.jualn.miniapp.module.media.api.attachment.AttachmentConverter;
+import cn.jualn.miniapp.module.media.service.attachment.AttachmentReadService;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -73,7 +73,7 @@ class CanonicalResourceMvcTest {
                 new CanonicalActivityController(activities, subscriptions, new ActivityResourceConverter(mapper)),
                 new CanonicalActivityRegistrationController(registrations, new PersonalRegistrationConverter()),
                 new CanonicalPublicEventController(events, eventSubscriptions, new PublicEventResourceConverter()),
-                new CanonicalAttachmentController(attachments, media, org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.AttachmentRegistrationService.class), new AttachmentConverter(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.AttachmentManagementService.class)))
+                new CanonicalAttachmentController(attachments, media, org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.attachment.AttachmentRegistrationService.class), new AttachmentConverter(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.attachment.AttachmentManagementService.class)))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setMessageConverters(new MappingJackson2HttpMessageConverter(mapper)).build();
     }

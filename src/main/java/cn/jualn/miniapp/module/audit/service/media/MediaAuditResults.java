@@ -1,15 +1,14 @@
 package cn.jualn.miniapp.module.audit.service.media;
 
-import cn.jualn.miniapp.module.audit.enums.AuditScene;
-import cn.jualn.miniapp.module.audit.enums.AuditStatus;
-import cn.jualn.miniapp.module.audit.service.impl.AuditResultPersistenceService;
+import cn.jualn.miniapp.module.audit.model.AuditScene;
+import cn.jualn.miniapp.module.audit.model.AuditStatus;
+import cn.jualn.miniapp.module.audit.service.completion.AuditResultPersistenceService;
+import java.util.EnumSet;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
-
-import java.util.EnumSet;
-import java.util.Set;
 
 /** Owns scene-specific interpretation and completion, never publication of the target. */
 @Slf4j

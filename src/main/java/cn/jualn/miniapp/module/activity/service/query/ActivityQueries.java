@@ -44,7 +44,7 @@ public class ActivityQueries {
     private final ActivityMapper activityMapper;
     private final ActivityReadModelMapper activityConverter;
     private final ActivityEnrollmentService activityEnrollmentService;
-    private final cn.jualn.miniapp.module.media.service.MediaQueries mediaQueries;
+    private final cn.jualn.miniapp.module.media.api.MediaQueries mediaQueries;
     private final UserService userService;
     private final TimelineService timelineService;
     private final RedisService redisService;

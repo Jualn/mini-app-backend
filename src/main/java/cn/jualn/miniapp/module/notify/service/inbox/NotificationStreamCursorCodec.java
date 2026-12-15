@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.notify.service.inbox;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.notify.bo.NotificationCenterBO;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -42,13 +41,13 @@ public class NotificationStreamCursorCodec {
 
     public String head(long userId, long boundary) { return encode(userId, "head", boundary, ""); }
     public long decodeHead(long userId, String token) { return decode(userId, token, "head", ""); }
-    public String page(long userId, long before, NotificationCenterBO.Query query) {
+    public String page(long userId, long before, NotificationStream.Query query) {
         return encode(userId, "page", before, filters(query));
     }
-    public Long decodePage(long userId, NotificationCenterBO.Query query) {
+    public Long decodePage(long userId, NotificationStream.Query query) {
         return query.cursor() == null ? null : decode(userId, query.cursor(), "page", filters(query));
     }
-    private String filters(NotificationCenterBO.Query query) {
+    private String filters(NotificationStream.Query query) {
         return "structured," + query.category() + "," + query.boxCategory() + "," + query.isRead();
     }
     private String encode(long userId, String purpose, long boundary, String filters) {

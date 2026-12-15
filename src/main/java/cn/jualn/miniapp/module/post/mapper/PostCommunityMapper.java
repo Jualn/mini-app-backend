@@ -1,9 +1,9 @@
 package cn.jualn.miniapp.module.post.mapper;
 
-import cn.jualn.miniapp.module.post.bo.PostCommunityBO.Management;
-import org.apache.ibatis.annotations.*;
+import cn.jualn.miniapp.module.post.service.community.CommunityPost.Management;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.apache.ibatis.annotations.*;
 
 public interface PostCommunityMapper {
     record Receipt(String fingerprint, Long targetId) { }

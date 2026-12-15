@@ -1,6 +1,8 @@
 package cn.jualn.miniapp.module.learningtask.web.draft;
 
-import cn.jualn.miniapp.module.article.converter.ArticleConverter;
+import cn.jualn.miniapp.common.time.PlatformTime;
+
+import cn.jualn.miniapp.common.web.ResourceLookupIds;
 import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskArticleOptions;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
@@ -22,7 +24,8 @@ public class LearningTaskArticleOptionsController {
  @GetMapping("/v1/admin/learning-task-article-options")
  public ResponseEntity<Page> list(@RequestParam(required=false) String taskId,@RequestParam(required=false) String targetType,@RequestParam(required=false) String organizationId,
     @RequestParam(required=false) String q,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int pageSize,@RequestParam(required=false) String categoryId,@RequestParam(defaultValue="-publishedAt") String sort) {
-  var value=options.list(ArticleConverter.optionalLookupId(taskId),targetType,organizationId,q,cursor,pageSize,ArticleConverter.optionalLookupId(categoryId),sort);
-  return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Page(value.items().stream().map(i->new Item(ArticleConverter.id(i.articleId()),i.title(),ArticleConverter.time(i.publishedAt()),i.publisherNameSnapshot(),i.publisher()==null?null:new Publisher(ArticleConverter.id(i.publisher().id()),i.publisher().displayName()),i.categoryId()==null?null:ArticleConverter.id(i.categoryId()))).toList(),value.nextCursor(),value.categoryOptions().stream().map(c->new Category(ArticleConverter.id(c.id()),c.displayName(),c.parentId()==null?null:ArticleConverter.id(c.parentId()))).toList()));
+  var value=options.list(ResourceLookupIds.optionalQuery(taskId),targetType,organizationId,q,cursor,pageSize,ResourceLookupIds.optionalQuery(categoryId),sort);
+  return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Page(value.items().stream().map(i->new Item(wireId(i.articleId()),i.title(),PlatformTime.formatBusinessIso(i.publishedAt()),i.publisherNameSnapshot(),i.publisher()==null?null:new Publisher(wireId(i.publisher().id()),i.publisher().displayName()),i.categoryId()==null?null:wireId(i.categoryId()))).toList(),value.nextCursor(),value.categoryOptions().stream().map(c->new Category(wireId(c.id()),c.displayName(),c.parentId()==null?null:wireId(c.parentId()))).toList()));
  }
+ private static String wireId(Long id) { return id==null?null:id.toString(); }
 }

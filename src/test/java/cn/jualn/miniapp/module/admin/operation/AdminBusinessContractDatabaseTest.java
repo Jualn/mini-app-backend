@@ -1,15 +1,16 @@
 package cn.jualn.miniapp.module.admin.operation;
 
+import cn.jualn.miniapp.module.admin.operation.bo.AdminAuditBO.*;
+import cn.jualn.miniapp.module.content.bo.AdminPostProjection.*;
+
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.cursor.RbacCursorCodec;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
 
-import cn.jualn.miniapp.module.admin.operation.bo.AdminAuditBO.*;
 import cn.jualn.miniapp.module.admin.operation.service.*;
 import cn.jualn.miniapp.module.admin.operation.mapper.AdminAuditMapper;
 import cn.jualn.miniapp.module.content.mapper.*;
-import cn.jualn.miniapp.module.content.bo.AdminPostProjection.*;
 import cn.jualn.miniapp.module.content.service.AdminQaContextReader;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.service.profile.SubmissionNameReader;
@@ -178,7 +179,7 @@ class AdminBusinessContractDatabaseTest {
         round.setState("pending");round.setSnapshotQaRelation(JSON.writeValueAsString(new Relation(1L,2L,3L)));mapper.save(round);
         assertEquals(new Relation(994L,995L,996L),JSON.readValue(mapper.find(task).getSnapshotQaRelation(),Relation.class));
         round.setSnapshotQaRelation(null);
-        var owner=new cn.jualn.miniapp.module.audit.service.ContentSafetyReviewService(mapper,JSON,context.getBean(AdminQaContextReader.class),null,null,null);
+        var owner=new cn.jualn.miniapp.module.audit.service.safety.ContentSafetyReviewService(mapper,JSON,context.getBean(AdminQaContextReader.class),null,null,null);
         assertNull(owner.qaContext(round));
     }
     Query query(String kind,String user,String operation,int size) {return new Query(kind,1,at.minusDays(1),at.plusDays(1),null,user,null,null,operation,null,null,null,size);}

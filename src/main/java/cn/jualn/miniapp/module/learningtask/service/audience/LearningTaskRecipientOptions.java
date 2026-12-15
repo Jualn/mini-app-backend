@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.learningtask.service.audience;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.article.service.ArticleCursor;
+import cn.jualn.miniapp.common.pagination.QueryBoundCursor;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentSubject;
 import cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.Dependency;
@@ -93,8 +93,8 @@ public class LearningTaskRecipientOptions {
         persons.requireDevelopmentStages(stages);
         if (completeOrganization) requireCompleteRoster(orgs.get(0));
         String authorityBinding = scopes.articleOptionsVersion(actor, task, targetType, org);
-        String context = ArticleCursor.fingerprint(Arrays.asList("learning-recipients-v1", type, q, orgs, stages, authorityBinding, selectableOnly, excluded, completeOrganization));
-        String after = ArticleCursor.decode(cursor, context);
+        String context = QueryBoundCursor.fingerprint(Arrays.asList("learning-recipients-v1", type, q, orgs, stages, authorityBinding, selectableOnly, excluded, completeOrganization));
+        String after = QueryBoundCursor.decode(cursor, context);
         List<Option> result = new ArrayList<>();
         String last = null;
         boolean more = false;
@@ -157,7 +157,7 @@ public class LearningTaskRecipientOptions {
         scopes.finish(actor, false);
         if (!Objects.equals(authorityBinding, scopes.articleOptionsVersion(actor, task, targetType, org)))
             throw missing();
-        return new Page(List.copyOf(result), more && last != null ? ArticleCursor.encode(last, context) : null);
+        return new Page(List.copyOf(result), more && last != null ? QueryBoundCursor.encode(last, context) : null);
     }
 
     private void validateIds(List<String> ids) {

@@ -4,7 +4,7 @@ import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.interact.bo.InteractionStatisticsBO;
 import cn.jualn.miniapp.module.interact.service.InteractionStatisticsService;
 import cn.jualn.miniapp.module.interact.mapper.InteractionStatisticsMapper;
-import cn.jualn.miniapp.module.comment.service.CommentStatisticsService;
+import cn.jualn.miniapp.module.comment.api.CommentStatisticsService;
 
 import java.util.*;
 

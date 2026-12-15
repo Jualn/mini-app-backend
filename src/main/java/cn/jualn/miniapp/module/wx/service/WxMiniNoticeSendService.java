@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.wx.service;
 
 import org.springframework.http.HttpStatus;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.notify.channel.DeliverySkippedException;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;

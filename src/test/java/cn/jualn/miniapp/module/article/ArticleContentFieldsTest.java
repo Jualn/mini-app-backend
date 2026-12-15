@@ -1,10 +1,13 @@
 package cn.jualn.miniapp.module.article;
+
 import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.module.article.service.content.ArticleContentFields;
 import cn.jualn.miniapp.module.article.web.management.*;
-import cn.jualn.miniapp.module.article.service.*;
+import cn.jualn.miniapp.module.article.web.management.ArticleSaveRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
+
 class ArticleContentFieldsTest {
  final ObjectMapper json=new ObjectMapper();
  String base="{\"title\":\"T\",\"summary\":\"\",\"categoryId\":null,\"publisherOrgId\":\"org\",\"body\":{\"format\":\"ARTICLE_RICH_TEXT\",\"version\":1,\"nodes\":[]}}";

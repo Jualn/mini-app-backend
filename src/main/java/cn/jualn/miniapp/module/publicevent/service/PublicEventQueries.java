@@ -31,7 +31,7 @@ public class PublicEventQueries {
     private final cn.jualn.miniapp.module.eventcontent.service.EventContentService eventContentService;
     private final PublicEventMapper examInfoMapper;
     private final PublicEventProjection examConverter;
-    private final cn.jualn.miniapp.module.media.service.MediaQueries mediaQueries;
+    private final cn.jualn.miniapp.module.media.api.MediaQueries mediaQueries;
     private final TimelineService timelineService;
     private final InteractionLikeQueries interactService;
     private final PublicEventSubscriptionService examSubscriptionService;

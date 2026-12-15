@@ -13,7 +13,7 @@ import cn.jualn.miniapp.module.publicevent.bo.PublicEventDetailBO;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventQueries;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionOptions;
 import cn.jualn.miniapp.module.notify.channel.NotificationChannels;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.model.NotificationCategory;
 import cn.jualn.miniapp.module.notify.model.NotificationSubscriptionScene;
 import cn.jualn.miniapp.module.notify.service.capability.NotificationCatalogQueries;

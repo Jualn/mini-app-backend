@@ -14,7 +14,7 @@ import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import cn.jualn.miniapp.module.points.model.PointsProblems.Dependency;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.observability.ObservabilityContext;
 import cn.jualn.miniapp.infrastructure.async.job.JobDefinition;
@@ -22,9 +22,9 @@ import cn.jualn.miniapp.infrastructure.async.job.JobExecutionContext;
 import cn.jualn.miniapp.infrastructure.async.job.JobService;
 
 import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
-import cn.jualn.miniapp.module.notify.bo.NotificationCenterBO;
+import cn.jualn.miniapp.module.notify.model.NotificationContent;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
 
 import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
 import org.springframework.stereotype.Service;
@@ -100,8 +100,8 @@ public class PointsResultNotifications {
         if(type!=NotifyType.POINT_APPLICATION_APPROVED && type!=NotifyType.POINT_APPLICATION_REJECTED && type!=NotifyType.POINT_GRANT_REVERSED && type!=NotifyType.POINT_GRANT_CORRECTED)
             throw new IllegalArgumentException("Unknown Points result type");
         // No material, signature, reviewer note or deep link in the frozen notification.
-        var snapshot=new NotificationCenterBO.Snapshot(new NotificationCenterBO.Presentation(type.getDesc(),"请查看积分申请与积分记录。",null,null,null),
-                null,new NotificationCenterBO.Subject("POINT_APPLICATION",Long.toString(result.applicationId())),null);
+        var snapshot=new NotificationContent.Snapshot(new NotificationContent.Presentation(type.getDesc(),"请查看积分申请与积分记录。",null,null,null),
+                null,new NotificationContent.Subject("POINT_APPLICATION",Long.toString(result.applicationId())),null);
         notifications.processNotificationPayload(NotifyPayload.builder().receiverId(result.userId()).type(type)
                 .title(type.getDesc()).content("请查看积分申请与积分记录。").sourceKey("points:"+result.occurrence())
                 .snapshot(snapshot).contentData((type==NotifyType.POINT_APPLICATION_APPROVED || type==NotifyType.POINT_APPLICATION_REJECTED) && result.reviewedAt()!=null

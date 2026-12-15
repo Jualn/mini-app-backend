@@ -1,9 +1,9 @@
 package cn.jualn.miniapp.module.article.web;
 
-import cn.jualn.miniapp.module.article.service.ArticleService;
-import cn.jualn.miniapp.module.article.service.ArticleTaxonomy;
-import cn.jualn.miniapp.module.article.converter.ArticleConverter;
-import cn.jualn.miniapp.module.article.vo.ArticleRepresentations.*;
+import cn.jualn.miniapp.module.article.web.ArticleRepresentations.*;
+
+import cn.jualn.miniapp.module.article.service.read.ArticleQueries;
+import cn.jualn.miniapp.module.article.service.taxonomy.ArticleTaxonomy;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
 import org.springframework.validation.annotation.Validated;
@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequiredArgsConstructor
 public class ArticleController {
-    private final ArticleService service;
+    private final ArticleQueries service;
     private final ArticleTaxonomy taxonomy;
     private final ArticleConverter converter;
 
@@ -35,7 +35,7 @@ public class ArticleController {
 
     @GetMapping("/v1/article-categories")
     public ResponseEntity<Categories> categories() {
-        return response(new Categories(taxonomy.categories(false).stream().map(converter::category).toList()));
+        return response(new Categories(taxonomy.publicCategories().stream().map(converter::category).toList()));
     }
 
     private <T> ResponseEntity<T> response(T value) {

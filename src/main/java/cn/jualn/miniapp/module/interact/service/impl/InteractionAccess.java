@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.interact.service.impl;
 
-import cn.jualn.miniapp.module.comment.service.CommentTargetAccess;
+import cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess;
 import cn.jualn.miniapp.module.user.service.UserAccountService;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;

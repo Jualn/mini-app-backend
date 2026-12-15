@@ -8,8 +8,8 @@ import cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization;
 import cn.jualn.miniapp.module.points.service.notification.ServiceProposalNotifications;
 
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
-import cn.jualn.miniapp.module.media.bo.PointMaterialBO;
-import cn.jualn.miniapp.module.media.service.PointMaterialService;
+import cn.jualn.miniapp.module.media.api.points.PointMaterial;
+import cn.jualn.miniapp.module.media.service.points.PointMaterialService;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
 import cn.jualn.miniapp.module.points.service.acceptance.PointsAcceptancePolicy;
@@ -260,7 +260,7 @@ public class ServiceHoursProposals {
                 "competitionClaimId", material.competitionClaimId());
     }
 
-    public PointMaterialBO.Access fileAccess(long actor, String file) {
+    public PointMaterial.Access fileAccess(long actor, String file) {
         String person = authorization.self(actor);
         var material = materials.proposalMaterial(file);
         authorizeMaterial(actor, person, material);
@@ -272,7 +272,7 @@ public class ServiceHoursProposals {
                 : materials.proposalAccess(actor, file, material.proposalId(), material.file().ownerUserId());
     }
 
-    public PointMaterialBO.Access reviewFile(long actor, String proposal, String file) {
+    public PointMaterial.Access reviewFile(long actor, String proposal, String file) {
         var scope = authorization.scope(authorization.begin(actor), SERVICE_PROPOSAL_REVIEW);
         var row = proposal(proposal, false);
         scope.require(row.organization());

@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.learningtask;
 
 import cn.jualn.miniapp.config.JacksonConfig;
-import cn.jualn.miniapp.module.article.service.ArticleReferenceReadService;
+import cn.jualn.miniapp.module.article.api.ArticleReferenceReadService;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
 import cn.jualn.miniapp.module.learningtask.entity.LearningAssignment;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;

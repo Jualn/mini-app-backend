@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.activity.model.management;
 
 import cn.jualn.miniapp.module.activity.model.ActivityCategory;
-import cn.jualn.miniapp.module.media.bo.AttachmentLinkBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentLink;
 import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
 import lombok.Builder;
 import lombok.Data;
@@ -37,5 +37,5 @@ public class ActivityDraftCommand {
     private ActivityCategory category;
     private String organizer;
     private List<TimelineItemBO> timelineItems;
-    private List<AttachmentLinkBO> attachmentLinks;
+    private List<AttachmentLink> attachmentLinks;
 }

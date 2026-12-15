@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.interact.service.impl;
 import cn.jualn.miniapp.module.interact.service.InteractionTestServices;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.module.notify.enums.NotifyType;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
@@ -11,11 +11,11 @@ import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
 import cn.jualn.miniapp.module.interact.mapper.LikeRecordMapper;
 import cn.jualn.miniapp.module.interact.mapper.ShareRecordMapper;
 import cn.jualn.miniapp.module.post.mapper.PostMapper;
-import cn.jualn.miniapp.module.post.service.PostNotificationFactsService;
-import cn.jualn.miniapp.module.comment.service.CommentNotificationFactsService;
+import cn.jualn.miniapp.module.post.api.PostNotificationFactsService;
+import cn.jualn.miniapp.module.comment.api.CommentNotificationFactsService;
 import cn.jualn.miniapp.module.user.service.UserService;
 import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -38,7 +38,7 @@ class LikeNotificationProducerTest {
     private final NotifyService notifications = mock(NotifyService.class);
     private InteractionTestServices service() {
         UserContext.setUserId(7L);
-        return new InteractionTestServices(likes, mock(ShareRecordMapper.class), mock(RedisService.class), mock(SubjectExistenceService.class), new cn.jualn.miniapp.module.interact.service.InteractionSubjects(java.util.List.of(new cn.jualn.miniapp.module.post.service.PostInteractionSubject(mock(PostMapper.class),mock(RedisService.class)),new cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject(mock(ActivityMapper.class),mock(RedisService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject(mock(PublicEventMapper.class)))), posts, comments, users, org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), notifications, org.mockito.Mockito.mock(cn.jualn.miniapp.module.article.service.ArticleService.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.service.CommentTargetAccess.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.interact.mapper.ViewLogMapper.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.service.ArticleCommentNotifications.class));
+        return new InteractionTestServices(likes, mock(ShareRecordMapper.class), mock(RedisService.class), mock(SubjectExistenceService.class), new cn.jualn.miniapp.module.interact.service.InteractionSubjects(java.util.List.of(new cn.jualn.miniapp.module.post.service.interaction.PostInteractionSubject(mock(PostMapper.class),mock(RedisService.class)),new cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject(mock(ActivityMapper.class),mock(RedisService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject(mock(PublicEventMapper.class)))), posts, comments, users, org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), notifications, org.mockito.Mockito.mock(cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.interact.mapper.ViewLogMapper.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.service.article.ArticleCommentNotifications.class));
     }
     @AfterEach void clear() { UserContext.clear(); }
     @Test void actualNewPostLikeFreezesActorAndUsesStableSourceWhileDuplicateInsertProducesNothing() {

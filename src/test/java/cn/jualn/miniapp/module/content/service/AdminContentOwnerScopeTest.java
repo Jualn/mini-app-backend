@@ -7,7 +7,7 @@ import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationRea
 
 import cn.dev33.satoken.SaManager;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
-import cn.jualn.miniapp.module.comment.service.CommentGovernanceService;
+import cn.jualn.miniapp.module.comment.service.governance.CommentGovernanceService;
 import cn.jualn.miniapp.module.content.mapper.AdminContentMapper;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import java.time.LocalDateTime;
@@ -19,13 +19,13 @@ import static org.mockito.Mockito.*;
 class AdminContentOwnerScopeTest {
     final RbacAuthorizationReader reader=mock(RbacAuthorizationReader.class);
     final AdminContentMapper mapper=mock(AdminContentMapper.class);
-    final cn.jualn.miniapp.module.post.service.PostOrganizationService organization=mock(cn.jualn.miniapp.module.post.service.PostOrganizationService.class);
+    final cn.jualn.miniapp.module.post.service.dictionary.PostOrganizationService organization=mock(cn.jualn.miniapp.module.post.service.dictionary.PostOrganizationService.class);
     final CommentGovernanceService comments = mock(CommentGovernanceService.class);
     final GrowthManagementTargets targets = mock(GrowthManagementTargets.class);
     final AdminContentQueries service = new AdminContentQueries(null,
-            mock(cn.jualn.miniapp.module.post.service.GrowthRecordAccess.class),
-            mock(cn.jualn.miniapp.module.post.service.GrowthRecordService.class), targets, null,
-            new CurrentAuthorization(reader), mapper, mock(cn.jualn.miniapp.module.post.service.PostManagementQueries.class),
+            mock(cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess.class),
+            mock(cn.jualn.miniapp.module.post.service.growth.GrowthRecordService.class), targets, null,
+            new CurrentAuthorization(reader), mapper, mock(cn.jualn.miniapp.module.post.service.governance.PostManagementQueries.class),
             comments, mock(TestMediaService.class), organization, mock(AdminQaContextReader.class));
     @BeforeEach void session() {
         when(comments.managementNamespace(anyLong())).thenReturn("POST");

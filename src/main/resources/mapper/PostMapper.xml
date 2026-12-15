@@ -46,7 +46,7 @@
         WHERE id=#{id} AND revision=#{revision} AND admin_hidden=FALSE AND deleted_at IS NULL
     </update>
 
-    <select id="selectPostListBatchByIds" resultType="cn.jualn.miniapp.module.post.bo.PostListBO">
+    <select id="selectPostListBatchByIds" resultType="cn.jualn.miniapp.module.post.model.PostSummary">
         SELECT id, title, content, like_count, comment_count, view_count, published_at
         FROM post
         WHERE NOT EXISTS(SELECT 1 FROM post_growth_record g WHERE g.post_id=post.id) AND status = 2 AND audit_status = 1 AND admin_hidden=FALSE AND deleted_at IS NULL AND id IN

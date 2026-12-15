@@ -1,8 +1,9 @@
 package cn.jualn.miniapp.module.notify.service;
+
+import cn.jualn.miniapp.module.notify.service.inbox.NotificationStream;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationStreamCursorCodec;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.notify.bo.NotificationCenterBO;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -15,14 +16,14 @@ class NotificationStreamCursorCodecTest {
     }
     @Test void wrongUserPurposeAndFiltersCannotExpandReadBoundary() {
         String head = codec.head(7, 123);
-        var query = new NotificationCenterBO.Query(null, 20, null, "ACTIVITY", null);
+        var query = new NotificationStream.Query(null, 20, null, "ACTIVITY", null);
         String page = codec.page(7, 123, query);
         assertThrows(ContractProblemException.class, () -> codec.decodeHead(8, head));
         assertThrows(ContractProblemException.class, () -> codec.decodeHead(7, page));
         assertThrows(ContractProblemException.class, () -> codec.decodePage(7,
-                new NotificationCenterBO.Query(head, 20, null, "ACTIVITY", null)));
+                new NotificationStream.Query(head, 20, null, "ACTIVITY", null)));
         assertThrows(ContractProblemException.class, () -> codec.decodePage(7,
-                new NotificationCenterBO.Query(page, 20, null, "SYSTEM", null)));
+                new NotificationStream.Query(page, 20, null, "SYSTEM", null)));
     }
     @Test void tamperAndRestartWithoutSharedKeyInvalidateTokens() {
         String token = codec.head(7, 12);

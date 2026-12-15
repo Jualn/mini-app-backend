@@ -5,14 +5,13 @@ import cn.jualn.miniapp.module.article.entity.ArticleCategory;
 import cn.jualn.miniapp.module.article.mapper.ArticleCategoryMapper;
 import cn.jualn.miniapp.module.article.mapper.ArticleMapper;
 import cn.jualn.miniapp.module.article.mapper.ArticlePublisherMapper;
-import cn.jualn.miniapp.module.article.service.impl.ArticleReferenceReadServiceImpl;
+import cn.jualn.miniapp.module.article.service.read.ArticleReferences;
 import java.time.LocalDateTime;
 import java.util.List;
-import org.junit.jupiter.api.Test;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.io.Resources;
 import org.apache.ibatis.session.Configuration;
-
+import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -53,7 +52,7 @@ class ArticleReferenceOptionsTest {
         var one = article(1L);
         var two = article(2L);
         when(articles.referencePage(eq(10L),any(),any(),anyInt(),any(),anyBoolean())).thenReturn(List.of(one,two));
-        var service = new ArticleReferenceReadServiceImpl(articles, mock(ArticlePublisherMapper.class), categories);
+        var service = new ArticleReferences(articles, mock(ArticlePublisherMapper.class), categories);
         var result = service.options("关键词", null, 1, "actor-scope", 10L, "publishedAt");
         verify(articles).referencePage(10L,null,null,2,"关键词",true);
         assertEquals(10L,result.items().get(0).categoryId());

@@ -1,58 +1,88 @@
 package cn.jualn.miniapp.module.article;
 
-import cn.jualn.miniapp.common.exception.ContractProblemException;
-import org.springframework.http.HttpStatus;
+import cn.jualn.miniapp.module.comment.api.CommentNotificationFactsService;
+import cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess;
+import cn.jualn.miniapp.module.comment.service.article.ArticleCommentNotifications;
+import cn.jualn.miniapp.module.comment.service.article.ArticleCommentWriter;
+import cn.jualn.miniapp.module.comment.service.article.ArticleComments;
+import cn.jualn.miniapp.module.comment.service.article.CreateArticleCommentCommand;
+import cn.jualn.miniapp.module.media.api.MediaQueries;
+import cn.jualn.miniapp.module.media.api.MediaService;
+import cn.jualn.miniapp.module.media.model.ArticleUploadFile;
+import cn.jualn.miniapp.module.media.service.article.ArticleMediaService;
+import cn.jualn.miniapp.module.media.service.article.ArticleMediaWriter;
+import cn.jualn.miniapp.module.media.service.attachment.AttachmentLifecycle;
+import cn.jualn.miniapp.module.media.service.attachment.AttachmentReadService;
+import cn.jualn.miniapp.module.media.service.attachment.AttachmentReads;
+import cn.jualn.miniapp.module.media.service.inspection.ManagedArticleMediaInspector;
+import cn.jualn.miniapp.module.media.service.upload.MediaUploadRecordService;
+
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.*;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
-import cn.jualn.miniapp.module.article.bo.*;
-import cn.jualn.miniapp.module.article.service.*;
+import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
+import cn.jualn.miniapp.module.article.api.ArticleSafetyChecks;
+import cn.jualn.miniapp.module.article.mapper.ArticleCategoryMapper;
+import cn.jualn.miniapp.module.article.mapper.ArticleMapper;
+import cn.jualn.miniapp.module.article.mapper.ArticlePublisherMapper;
+import cn.jualn.miniapp.module.article.model.ArticleDetail;
+import cn.jualn.miniapp.module.article.service.access.ArticleAuthorization;
+import cn.jualn.miniapp.module.article.service.access.ArticleOrganizationPolicy;
+import cn.jualn.miniapp.module.article.service.content.ArticleBodyCodec;
+import cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions;
+import cn.jualn.miniapp.module.article.service.management.ArticleAdminQueries;
+import cn.jualn.miniapp.module.article.service.management.ArticleManagement;
+import cn.jualn.miniapp.module.article.service.management.ArticleWriter;
+import cn.jualn.miniapp.module.article.service.management.SaveArticleCommand;
+import cn.jualn.miniapp.module.article.service.read.ArticleProjection;
+import cn.jualn.miniapp.module.article.service.read.ArticleQueries;
+import cn.jualn.miniapp.module.article.service.taxonomy.ArticleCategoryWriter;
+import cn.jualn.miniapp.module.article.service.taxonomy.ArticleTaxonomy;
+import cn.jualn.miniapp.module.article.service.taxonomy.SaveCategoryCommand;
 import cn.jualn.miniapp.module.article.web.*;
+import cn.jualn.miniapp.module.article.web.ArticleController;
+import cn.jualn.miniapp.module.article.web.ArticleConverter;
 import cn.jualn.miniapp.module.article.web.management.*;
-import cn.jualn.miniapp.module.article.converter.ArticleConverter;
-import cn.jualn.miniapp.module.article.mapper.*;
-import cn.jualn.miniapp.module.comment.bo.*;
+import cn.jualn.miniapp.module.article.web.management.AdminArticleController;
+import cn.jualn.miniapp.module.article.web.management.AdminArticleMediaController;
+import cn.jualn.miniapp.module.article.web.management.AdminArticleTaxonomyController;
 import cn.jualn.miniapp.module.comment.mapper.CommentMapper;
-import cn.jualn.miniapp.module.comment.service.*;
 import cn.jualn.miniapp.module.interact.controller.CanonicalInteractionController;
 import cn.jualn.miniapp.module.interact.mapper.*;
 import cn.jualn.miniapp.module.interact.service.*;
-
-import cn.jualn.miniapp.module.media.bo.*;
-import cn.jualn.miniapp.module.media.converter.MediaConverter;
+import cn.jualn.miniapp.module.media.service.attachment.AttachmentMapping;
 import cn.jualn.miniapp.module.media.mapper.*;
-import cn.jualn.miniapp.module.media.service.*;
-import cn.jualn.miniapp.module.media.service.impl.*;
-import cn.jualn.miniapp.module.notify.service.NotifyService;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.post.mapper.PostMapper;
-import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
+import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
 import cn.jualn.miniapp.module.user.service.UserService;
 import cn.jualn.miniapp.third.cos.service.CosService;
-import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.apache.ibatis.session.SqlSessionFactory;
-import org.mybatis.spring.mapper.MapperFactoryBean;
-import org.mapstruct.factory.Mappers;
-import org.springframework.context.annotation.*;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.*;
-import org.springframework.transaction.annotation.EnableTransactionManagement;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
-import javax.sql.DataSource;
 import java.util.*;
 import java.util.concurrent.*;
+import javax.sql.DataSource;
+import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.mapstruct.factory.Mappers;
+import org.mybatis.spring.mapper.MapperFactoryBean;
+import org.springframework.context.annotation.*;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.*;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -61,7 +91,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Real MySQL + Mapper + Spring transactions + MVC. Auth, safety providers, COS, notifications and Redis are doubles. */
 @EnabledIfSystemProperty(named="event.test.jdbcUrl",matches="jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/article_contract_test")
 class ArticleDatabaseTest {
- AnnotationConfigApplicationContext context; ArticleService articles; ArticleManagement articleAdmin; ArticleTaxonomy taxonomy; CanonicalCommentService comments; InteractionLikes interactionLikes; InteractionLikeQueries interactionLikeQueries; InteractionCounts interactionCounts; InteractionShares interactionShares; InteractionViews interactionViews;
+ AnnotationConfigApplicationContext context; ArticleQueries articles; ArticleInteractions interactions; ArticleAdminQueries adminQueries; ArticleManagement articleAdmin; ArticleTaxonomy taxonomy; ArticleComments comments; InteractionLikes interactionLikes; InteractionLikeQueries interactionLikeQueries; InteractionCounts interactionCounts; InteractionShares interactionShares; InteractionViews interactionViews;
  JdbcTemplate jdbc; MockMvc mvc; ArticleSafetyChecks safety; NotifyService notifications;
  Class<?> configuration() {return Config.class;}
  static void initializeIdentity() {
@@ -72,7 +102,7 @@ class ArticleDatabaseTest {
  }
  @BeforeEach void setup() {
   initializeIdentity();
-  context=new AnnotationConfigApplicationContext(configuration()); articles=context.getBean(ArticleService.class); articleAdmin=context.getBean(ArticleManagement.class); taxonomy=context.getBean(ArticleTaxonomy.class); comments=context.getBean(CanonicalCommentService.class);
+  context=new AnnotationConfigApplicationContext(configuration()); articles=context.getBean(ArticleQueries.class); interactions=context.getBean(ArticleInteractions.class); adminQueries=context.getBean(ArticleAdminQueries.class); articleAdmin=context.getBean(ArticleManagement.class); taxonomy=context.getBean(ArticleTaxonomy.class); comments=context.getBean(ArticleComments.class);
   interactionLikes=context.getBean(InteractionLikes.class); interactionLikeQueries=context.getBean(InteractionLikeQueries.class); interactionCounts=context.getBean(InteractionCounts.class); interactionShares=context.getBean(InteractionShares.class); interactionViews=context.getBean(InteractionViews.class); safety=context.getBean(ArticleSafetyChecks.class); notifications=context.getBean(NotifyService.class);
   jdbc=new JdbcTemplate(context.getBean(DataSource.class));
   jdbc.execute("DROP TRIGGER IF EXISTS article_test_fail_link");
@@ -91,69 +121,69 @@ class ArticleDatabaseTest {
   UserContext.setUserId(42L);
   var json=new ObjectMapper().addMixIn(org.springframework.http.ProblemDetail.class,org.springframework.http.converter.json.ProblemDetailJacksonMixin.class);
   var converter=new ArticleConverter();
-  mvc=MockMvcBuilders.standaloneSetup(new ArticleController(articles,taxonomy,converter),new AdminArticleController(articleAdmin,converter),
-   new AdminArticleTaxonomyController(taxonomy,converter),new AdminArticleMediaController(context.getBean(ArticleAuthorization.class),context.getBean(MediaService.class)),
-   new CanonicalInteractionController(interactionCounts, interactionLikeQueries, interactionLikes, interactionShares, interactionViews, articles, converter, comments, context.getBean(CommentTargetAccess.class)))
+  mvc=MockMvcBuilders.standaloneSetup(new ArticleController(articles,taxonomy,converter),new AdminArticleController(articleAdmin,adminQueries,converter),
+   new AdminArticleTaxonomyController(taxonomy,converter),new AdminArticleMediaController(context.getBean(ArticleAuthorization.class),context.getBean(ArticleMediaService.class)),
+   new CanonicalInteractionController(interactionCounts, interactionLikeQueries, interactionLikes, interactionShares, interactionViews, interactions, comments, context.getBean(CommentTargetAccess.class)))
    .setControllerAdvice(new GlobalExceptionHandler()).setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();
  }
  @AfterEach void close() { cn.dev33.satoken.SaManager.getSaTokenContext().clearContext();UserContext.clear(); if(jdbc!=null) jdbc.execute("DROP TRIGGER IF EXISTS article_test_fail_link"); if(context!=null) context.close(); }
- ArticleSaveBO command(Long category,Long cover,String text,Boolean enabled) {
+ SaveArticleCommand command(Long category,Long cover,String text,Boolean enabled) {
   var json=context.getBean(ObjectMapper.class); var body=json.createObjectNode().put("format","ARTICLE_RICH_TEXT").put("version",1);
   var nodes=body.putArray("nodes"); if(!text.isEmpty()) nodes.addObject().put("type","PARAGRAPH").putArray("runs").addObject().put("text",text);
-  return new ArticleSaveBO("党建资讯","摘要",category,1L,cover,body,enabled);
+  return new SaveArticleCommand("党建资讯","摘要",category,1L,cover,body,enabled);
  }
- long category(boolean enabled) { return taxonomy.createCategory(new ArticleCategorySaveBO("学习",0,enabled)).id(); }
- String etag(ArticleBO a) { return StrongEtag.of("article",a.id(),a.revision()); }
- ArticleBO published() { var draft=articleAdmin.create(command(category(true),null,"正文",null)); return articleAdmin.publish(draft.id(),etag(draft)); }
+ long category(boolean enabled) { return taxonomy.createCategory(new SaveCategoryCommand("学习",0,enabled)).id(); }
+ String etag(ArticleDetail a) { return StrongEtag.of("article",a.id(),a.revision()); }
+ ArticleDetail published() { var draft=articleAdmin.create(command(category(true),null,"正文",null)); return articleAdmin.publish(draft.id(),etag(draft)); }
 
  @Test void twoLevelsAreImmutableAndOldRequestsKeepTheirMeaning() throws Exception {
-  var root=taxonomy.createCategory(new ArticleCategorySaveBO("Root",7,true));
-  var child=taxonomy.createCategory(new ArticleCategorySaveBO("Child",2,true,root.id()));
+  var root=taxonomy.createCategory(new SaveCategoryCommand("Root",7,true));
+  var child=taxonomy.createCategory(new SaveCategoryCommand("Child",2,true,root.id()));
   assertNull(root.parentId()); assertEquals(root.id(),child.parentId());
   mvc.perform(get("/v1/admin/article-categories/"+child.id())).andExpect(status().isOk()).andExpect(jsonPath("$.parentId").value(root.id().toString()));
   mvc.perform(get("/v1/admin/article-categories/"+root.id())).andExpect(status().isOk()).andExpect(jsonPath("$.parentId").doesNotExist());
   for(long parent:new long[]{child.id(),999999L}) {
-   var error=assertThrows(ContractProblemException.class,()->taxonomy.createCategory(new ArticleCategorySaveBO("Invalid",0,true,parent)));
+   var error=assertThrows(ContractProblemException.class,()->taxonomy.createCategory(new SaveCategoryCommand("Invalid",0,true,parent)));
    assertEquals(400,error.getStatus().value()); assertEquals("#/parentId",error.getErrors().get(0).pointer());
   }
   for(long parent:new long[]{child.id(),root.id()}) {
-   assertEquals(400,assertThrows(ContractProblemException.class,()->taxonomy.replaceCategory(root.id(),new ArticleCategorySaveBO("Changed",0,true,parent),StrongEtag.of("article-category",root.id(),root.revision()))).getStatus().value());
+   assertEquals(400,assertThrows(ContractProblemException.class,()->taxonomy.replaceCategory(root.id(),new SaveCategoryCommand("Changed",0,true,parent),StrongEtag.of("article-category",root.id(),root.revision()))).getStatus().value());
   }
   assertEquals("Root",taxonomy.category(root.id()).name());
-  var changed=taxonomy.replaceCategory(child.id(),new ArticleCategorySaveBO("Renamed",33,false),StrongEtag.of("article-category",child.id(),child.revision()));
+  var changed=taxonomy.replaceCategory(child.id(),new SaveCategoryCommand("Renamed",33,false),StrongEtag.of("article-category",child.id(),child.revision()));
   assertEquals(root.id(),changed.parentId()); assertEquals(33,changed.displayOrder()); assertFalse(changed.enabled());
-  var same=taxonomy.replaceCategory(child.id(),new ArticleCategorySaveBO("Renamed",1,true,root.id()),StrongEtag.of("article-category",child.id(),changed.revision()));
+  var same=taxonomy.replaceCategory(child.id(),new SaveCategoryCommand("Renamed",1,true,root.id()),StrongEtag.of("article-category",child.id(),changed.revision()));
   assertTrue(same.enabled());
   mvc.perform(put("/v1/admin/article-categories/"+child.id()).header("If-Match",StrongEtag.of("article-category",child.id(),same.revision()))
    .contentType("application/json").content("{\"name\":\"Changed\",\"displayOrder\":0,\"enabled\":true,\"parentId\":null}"))
    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].pointer").value("#/parentId"));
   assertEquals("Renamed",taxonomy.category(child.id()).name());
-  assertEquals("/problems/category-name-conflict",assertThrows(ContractProblemException.class,()->taxonomy.createCategory(new ArticleCategorySaveBO(" Root ",0,true,root.id()))).getType());
+  assertEquals("/problems/category-name-conflict",assertThrows(ContractProblemException.class,()->taxonomy.createCategory(new SaveCategoryCommand(" Root ",0,true,root.id()))).getType());
  }
  @Test void parentDisableHidesNavigationButPreservesHistoryAndDraftEditing() throws Exception {
-  var root=taxonomy.createCategory(new ArticleCategorySaveBO("Root",0,true));
-  var child=taxonomy.createCategory(new ArticleCategorySaveBO("Child",0,true,root.id()));
+  var root=taxonomy.createCategory(new SaveCategoryCommand("Root",0,true));
+  var child=taxonomy.createCategory(new SaveCategoryCommand("Child",0,true,root.id()));
   var draft=articleAdmin.create(command(child.id(),null,"Historical child",null)); var live=articleAdmin.publish(draft.id(),etag(draft));
   var rootDraft=articleAdmin.create(command(root.id(),null,"Historical root",null)); var rootLive=articleAdmin.publish(rootDraft.id(),etag(rootDraft));
-  var disabled=taxonomy.replaceCategory(root.id(),new ArticleCategorySaveBO("Root disabled",1,false),StrongEtag.of("article-category",root.id(),root.revision()));
-  assertTrue(taxonomy.categories(false).stream().noneMatch(category -> category.sceneCodes().isEmpty())); assertEquals(2,taxonomy.categories(true).stream().filter(c -> c.sceneCodes().isEmpty()).count()); assertTrue(taxonomy.category(child.id()).enabled());
-  assertEquals(root.id(),articles.getPublic(live.id()).category().parentId()); assertEquals(live.revision(),articleAdmin.getAdmin(live.id()).revision());
+  var disabled=taxonomy.replaceCategory(root.id(),new SaveCategoryCommand("Root disabled",1,false),StrongEtag.of("article-category",root.id(),root.revision()));
+  assertTrue(taxonomy.publicCategories().stream().noneMatch(category -> category.sceneCodes().isEmpty())); assertEquals(2,taxonomy.managedCategories().stream().filter(c -> c.sceneCodes().isEmpty()).count()); assertTrue(taxonomy.category(child.id()).enabled());
+  assertEquals(root.id(),articles.getPublic(live.id()).category().parentId()); assertEquals(live.revision(),adminQueries.getAdmin(live.id()).revision());
   assertEquals(2,articles.listPublic(root.id(),true,null,20,"-publishedAt").items().size());
   assertEquals(409,assertThrows(ContractProblemException.class,()->articleAdmin.replace(live.id(),command(child.id(),null,"Changed",null),etag(live))).getStatus().value());
   var hidden=articleAdmin.unpublish(live.id(),etag(live)); var edited=articleAdmin.replace(hidden.id(),command(child.id(),null,"Draft allowed",null),etag(hidden));
   assertEquals(409,assertThrows(ContractProblemException.class,()->articleAdmin.publish(edited.id(),etag(edited))).getStatus().value());
   assertEquals("Historical root",articles.getPublic(rootLive.id()).plainText());
   // Disabled parents are legal directory parents, but never publication eligibility.
-  assertNotNull(taxonomy.createCategory(new ArticleCategorySaveBO("New disabled-parent child",0,true,root.id())).id());
-  taxonomy.replaceCategory(child.id(),new ArticleCategorySaveBO("Child",0,false),StrongEtag.of("article-category",child.id(),child.revision()));
-  taxonomy.replaceCategory(root.id(),new ArticleCategorySaveBO("Root restored",0,true),StrongEtag.of("article-category",root.id(),disabled.revision()));
-  assertFalse(taxonomy.categories(false).stream().anyMatch(c->c.id().equals(child.id())));
-  assertEquals("Draft allowed",articleAdmin.getAdmin(edited.id()).plainText());
+  assertNotNull(taxonomy.createCategory(new SaveCategoryCommand("New disabled-parent child",0,true,root.id())).id());
+  taxonomy.replaceCategory(child.id(),new SaveCategoryCommand("Child",0,false),StrongEtag.of("article-category",child.id(),child.revision()));
+  taxonomy.replaceCategory(root.id(),new SaveCategoryCommand("Root restored",0,true),StrongEtag.of("article-category",root.id(),disabled.revision()));
+  assertFalse(taxonomy.publicCategories().stream().anyMatch(c->c.id().equals(child.id())));
+  assertEquals("Draft allowed",adminQueries.getAdmin(edited.id()).plainText());
  }
  @Test void explicitChildrenFilterBindsCursorAndCountsBeforePagination() throws Exception {
-  var root=taxonomy.createCategory(new ArticleCategorySaveBO("Root",0,true));
-  var child=taxonomy.createCategory(new ArticleCategorySaveBO("Child",0,true,root.id()));
-  var other=taxonomy.createCategory(new ArticleCategorySaveBO("Other",0,true));
+  var root=taxonomy.createCategory(new SaveCategoryCommand("Root",0,true));
+  var child=taxonomy.createCategory(new SaveCategoryCommand("Child",0,true,root.id()));
+  var other=taxonomy.createCategory(new SaveCategoryCommand("Other",0,true));
   for(long category:new long[]{root.id(),root.id(),child.id(),child.id(),other.id()}) {
    var draft=articleAdmin.create(command(category,null,"Visible",null)); articleAdmin.publish(draft.id(),etag(draft));
   }
@@ -166,7 +196,7 @@ class ArticleDatabaseTest {
   assertNull(second.nextCursor()); var ids=new HashSet<Long>(); first.items().forEach(a->ids.add(a.id())); second.items().forEach(a->ids.add(a.id())); assertEquals(4,ids.size());
   assertEquals("/problems/invalid-cursor",assertThrows(ContractProblemException.class,()->articles.listPublic(root.id(),false,first.nextCursor(),2,"-publishedAt")).getType());
   var exact=articles.listPublic(root.id(),null,1,"-publishedAt"); assertEquals(1,articles.listPublic(root.id(),false,exact.nextCursor(),1,"-publishedAt").items().size());
-  var admin=articleAdmin.listAdmin(2,2,null,root.id(),true,null,null,"-updatedAt"); assertEquals(5,admin.totalItems()); assertEquals(2,admin.items().size());
+  var admin=adminQueries.listAdmin(2,2,null,root.id(),true,null,null,"-updatedAt"); assertEquals(5,admin.totalItems()); assertEquals(2,admin.items().size());
   mvc.perform(get("/v1/articles").param("categoryId",root.id().toString()).param("includeChildren","true")).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(4));
   mvc.perform(get("/v1/admin/articles").param("categoryId",root.id().toString()).param("includeChildren","true").param("publishStatus","PUBLISHED")).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(4));
   for(String path:List.of("/v1/articles","/v1/admin/articles")) {
@@ -176,35 +206,35 @@ class ArticleDatabaseTest {
   }
  }
  @Test void publicationRechecksParentAfterSafetyAndRollsBackOnlineEdit() {
-  var root=taxonomy.createCategory(new ArticleCategorySaveBO("Root",0,true));
-  var child=taxonomy.createCategory(new ArticleCategorySaveBO("Child",0,true,root.id()));
+  var root=taxonomy.createCategory(new SaveCategoryCommand("Root",0,true));
+  var child=taxonomy.createCategory(new SaveCategoryCommand("Child",0,true,root.id()));
   var draft=articleAdmin.create(command(child.id(),null,"Original",null));
-  doAnswer(call->{ taxonomy.replaceCategory(root.id(),new ArticleCategorySaveBO("Root",0,false),StrongEtag.of("article-category",root.id(),root.revision())); return null; }).when(safety).text(eq(9L),contains("Original"));
+  doAnswer(call->{ taxonomy.replaceCategory(root.id(),new SaveCategoryCommand("Root",0,false),StrongEtag.of("article-category",root.id(),root.revision())); return null; }).when(safety).text(eq(9L),contains("Original"));
   assertEquals("/problems/publish-validation-failed",assertThrows(ContractProblemException.class,()->articleAdmin.publish(draft.id(),etag(draft))).getType());
-  assertEquals("DRAFT",articleAdmin.getAdmin(draft.id()).publishStatus()); assertEquals(draft.revision(),articleAdmin.getAdmin(draft.id()).revision());
+  assertEquals("DRAFT",adminQueries.getAdmin(draft.id()).publishStatus()); assertEquals(draft.revision(),adminQueries.getAdmin(draft.id()).revision());
  }
  @Test void categoryEtagAndConcurrentCreatorsRemainSerialized() throws Exception {
-  var root=taxonomy.createCategory(new ArticleCategorySaveBO("Root",0,true));
+  var root=taxonomy.createCategory(new SaveCategoryCommand("Root",0,true));
   var pool=Executors.newFixedThreadPool(2); var start=new CountDownLatch(1);
   try {
    List<Future<Integer>> writes=new ArrayList<>();
-   for(int n=0;n<2;n++) writes.add(pool.submit(()->{ start.await(); try { taxonomy.replaceCategory(root.id(),new ArticleCategorySaveBO("Edited",9,false),StrongEtag.of("article-category",root.id(),root.revision())); return 200; } catch(ContractProblemException e) { return e.getStatus().value(); } }));
+   for(int n=0;n<2;n++) writes.add(pool.submit(()->{ start.await(); try { taxonomy.replaceCategory(root.id(),new SaveCategoryCommand("Edited",9,false),StrongEtag.of("article-category",root.id(),root.revision())); return 200; } catch(ContractProblemException e) { return e.getStatus().value(); } }));
    start.countDown(); var statuses=new ArrayList<Integer>(); for(var f:writes) statuses.add(f.get(10,TimeUnit.SECONDS)); Collections.sort(statuses); assertEquals(List.of(200,412),statuses);
    var createStart=new CountDownLatch(1); writes.clear();
-   for(int n=0;n<2;n++) writes.add(pool.submit(()->{ createStart.await(); try { taxonomy.createCategory(new ArticleCategorySaveBO("Concurrent child",0,true,root.id())); return 201; } catch(ContractProblemException e) { return e.getStatus().value(); } }));
+   for(int n=0;n<2;n++) writes.add(pool.submit(()->{ createStart.await(); try { taxonomy.createCategory(new SaveCategoryCommand("Concurrent child",0,true,root.id())); return 201; } catch(ContractProblemException e) { return e.getStatus().value(); } }));
    createStart.countDown(); statuses.clear(); for(var f:writes) statuses.add(f.get(10,TimeUnit.SECONDS)); Collections.sort(statuses); assertEquals(List.of(201,409),statuses);
    assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM article_category WHERE parent_id=?",Integer.class,root.id()));
   } finally { pool.shutdownNow(); }
  }
 
  @Test void concurrentChildCreationAndParentDisableKeepIndependentStates() throws Exception {
-  var root=taxonomy.createCategory(new ArticleCategorySaveBO("Root",0,true));
+  var root=taxonomy.createCategory(new SaveCategoryCommand("Root",0,true));
   var pool=Executors.newFixedThreadPool(2); var start=new CountDownLatch(1);
   try {
-   var create=pool.submit(()->{start.await(); return taxonomy.createCategory(new ArticleCategorySaveBO("Child",0,true,root.id()));});
-   var disable=pool.submit(()->{start.await(); return taxonomy.replaceCategory(root.id(),new ArticleCategorySaveBO("Root",0,false),StrongEtag.of("article-category",root.id(),root.revision()));});
+   var create=pool.submit(()->{start.await(); return taxonomy.createCategory(new SaveCategoryCommand("Child",0,true,root.id()));});
+   var disable=pool.submit(()->{start.await(); return taxonomy.replaceCategory(root.id(),new SaveCategoryCommand("Root",0,false),StrongEtag.of("article-category",root.id(),root.revision()));});
    start.countDown(); var child=create.get(10,TimeUnit.SECONDS); assertFalse(disable.get(10,TimeUnit.SECONDS).enabled());
-   assertTrue(taxonomy.category(child.id()).enabled()); assertTrue(taxonomy.categories(false).stream().noneMatch(category -> category.sceneCodes().isEmpty()));
+   assertTrue(taxonomy.category(child.id()).enabled()); assertTrue(taxonomy.publicCategories().stream().noneMatch(category -> category.sceneCodes().isEmpty()));
    var draft=articleAdmin.create(command(child.id(),null,"Blocked",null));
    assertEquals("/problems/publish-validation-failed",assertThrows(ContractProblemException.class,()->articleAdmin.publish(draft.id(),etag(draft))).getType());
   } finally {pool.shutdownNow();}
@@ -215,18 +245,18 @@ class ArticleDatabaseTest {
   var pool=Executors.newFixedThreadPool(2); var start=new CountDownLatch(1);
   try {
    List<Future<Integer>> attempts=new ArrayList<>();
-   for(String name:List.of("Last A","Last B")) attempts.add(pool.submit(()->{start.await(); try {taxonomy.createCategory(new ArticleCategorySaveBO(name,0,true,root)); return 201;} catch(ContractProblemException e) {assertEquals("/problems/category-limit-reached",e.getType()); return e.getStatus().value();}}));
+   for(String name:List.of("Last A","Last B")) attempts.add(pool.submit(()->{start.await(); try {taxonomy.createCategory(new SaveCategoryCommand(name,0,true,root)); return 201;} catch(ContractProblemException e) {assertEquals("/problems/category-limit-reached",e.getType()); return e.getStatus().value();}}));
    start.countDown(); var statuses=new ArrayList<Integer>(); for(var f:attempts) statuses.add(f.get(10,TimeUnit.SECONDS)); Collections.sort(statuses); assertEquals(List.of(201,409),statuses);
    assertEquals(100,jdbc.queryForObject("SELECT COUNT(*) FROM article_category",Integer.class));
   } finally {pool.shutdownNow();}
  }
  @Test void onlineEditRechecksDisabledParentAfterCandidateSafety() {
-  var root=taxonomy.createCategory(new ArticleCategorySaveBO("Root",0,true));
-  var child=taxonomy.createCategory(new ArticleCategorySaveBO("Child",0,true,root.id()));
+  var root=taxonomy.createCategory(new SaveCategoryCommand("Root",0,true));
+  var child=taxonomy.createCategory(new SaveCategoryCommand("Child",0,true,root.id()));
   var draft=articleAdmin.create(command(child.id(),null,"Original",null)); var live=articleAdmin.publish(draft.id(),etag(draft));
-  doAnswer(call->{taxonomy.replaceCategory(root.id(),new ArticleCategorySaveBO("Root",0,false),StrongEtag.of("article-category",root.id(),root.revision())); return null;}).when(safety).text(eq(9L),contains("Candidate edit"));
+  doAnswer(call->{taxonomy.replaceCategory(root.id(),new SaveCategoryCommand("Root",0,false),StrongEtag.of("article-category",root.id(),root.revision())); return null;}).when(safety).text(eq(9L),contains("Candidate edit"));
   assertEquals("/problems/publish-validation-failed",assertThrows(ContractProblemException.class,()->articleAdmin.replace(live.id(),command(child.id(),null,"Candidate edit",null),etag(live))).getType());
-  assertEquals("Original",articles.getPublic(live.id()).plainText()); assertEquals(live.revision(),articleAdmin.getAdmin(live.id()).revision());
+  assertEquals("Original",articles.getPublic(live.id()).plainText()); assertEquals(live.revision(),adminQueries.getAdmin(live.id()).revision());
  }
  @Test void hierarchyDoesNotBypassDirectoryAndArticlePermissions() throws Exception {
   var auth=context.getBean(ArticleAuthorization.class);
@@ -268,22 +298,22 @@ class ArticleDatabaseTest {
  }
  @Test void disablingCategoryRetainsHistoryButBlocksRepublishAndOnlineEdits() {
   var article=published(); var c=taxonomy.category(article.categoryId());
-  var disabled=taxonomy.replaceCategory(c.id(),new ArticleCategorySaveBO("学习更名",10,false),StrongEtag.of("article-category",c.id(),c.revision()));
-  assertFalse(disabled.enabled()); assertTrue(taxonomy.categories(false).stream().noneMatch(category -> category.sceneCodes().isEmpty())); assertEquals("学习更名",articles.getPublic(article.id()).category().name());
+  var disabled=taxonomy.replaceCategory(c.id(),new SaveCategoryCommand("学习更名",10,false),StrongEtag.of("article-category",c.id(),c.revision()));
+  assertFalse(disabled.enabled()); assertTrue(taxonomy.publicCategories().stream().noneMatch(category -> category.sceneCodes().isEmpty())); assertEquals("学习更名",articles.getPublic(article.id()).category().name());
   assertEquals(1,articles.listPublic(c.id(),null,20,"-publishedAt").items().size());
   assertEquals(409,assertThrows(ContractProblemException.class,()->articleAdmin.replace(article.id(),command(c.id(),null,"更新",null),etag(article))).getStatus().value());
   var hidden=articleAdmin.unpublish(article.id(),etag(article)); assertEquals(409,assertThrows(ContractProblemException.class,()->articleAdmin.publish(hidden.id(),etag(hidden))).getStatus().value());
-  assertEquals(409,assertThrows(ContractProblemException.class,()->taxonomy.createCategory(new ArticleCategorySaveBO(" 学习更名 ",0,true))).getStatus().value());
-  taxonomy.createCategory(new ArticleCategorySaveBO("A",0,true)); taxonomy.createCategory(new ArticleCategorySaveBO("a",0,true));
+  assertEquals(409,assertThrows(ContractProblemException.class,()->taxonomy.createCategory(new SaveCategoryCommand(" 学习更名 ",0,true))).getStatus().value());
+  taxonomy.createCategory(new SaveCategoryCommand("A",0,true)); taxonomy.createCategory(new SaveCategoryCommand("a",0,true));
  }
  @Test void safetyFailureAndDatabaseFailureLeaveTheOldRepresentationAndReferences() {
   long image=verifiedImage(); var article=articleAdmin.create(command(category(true),image,"正文",null));
   doThrow(ArticleSafetyChecks.unavailable()).when(safety).text(anyLong(),anyString());
   assertEquals(503,assertThrows(ContractProblemException.class,()->articleAdmin.publish(article.id(),etag(article))).getStatus().value());
-  assertEquals("DRAFT",articleAdmin.getAdmin(article.id()).publishStatus()); reset(safety);
+  assertEquals("DRAFT",adminQueries.getAdmin(article.id()).publishStatus()); reset(safety);
   jdbc.execute("CREATE TRIGGER article_test_fail_link BEFORE INSERT ON event_attachment_link FOR EACH ROW BEGIN IF NEW.target_type=8 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic Article link failure'; END IF; END");
   assertThrows(RuntimeException.class,()->articleAdmin.replace(article.id(),command(article.categoryId(),image,"不能生效",null),etag(article)));
-  assertEquals("正文",articleAdmin.getAdmin(article.id()).plainText()); assertEquals(article.revision(),articleAdmin.getAdmin(article.id()).revision());
+  assertEquals("正文",adminQueries.getAdmin(article.id()).plainText()); assertEquals(article.revision(),adminQueries.getAdmin(article.id()).revision());
   assertEquals(image,jdbc.queryForObject("SELECT attachment_id FROM event_attachment_link WHERE target_type=8 AND target_id=?",Long.class,article.id()));
   assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM media_attachment WHERE id=?",Integer.class,image));
  }
@@ -300,23 +330,23 @@ class ArticleDatabaseTest {
   assertThrows(ContractProblemException.class,()->articleAdmin.create(command(c,image,"错误资源",null)));
  }
  @Test void commentsToggleThreadsLikesAndDailyViewsUseIndependentFacts() {
-  var article=published(); var root=comments.create(article.id(),new ArticleCommentCreateBO("顶层",null,null));
+  var article=published(); var root=comments.create(article.id(),new CreateArticleCommentCommand("顶层",null,null));
   verifyNoInteractions(notifications);
-  UserContext.setUserId(43L); var reply=comments.create(article.id(),new ArticleCommentCreateBO("回复",root.id(),root.id()));
+  UserContext.setUserId(43L); var reply=comments.create(article.id(),new CreateArticleCommentCommand("回复",root.id(),root.id()));
   var capture=org.mockito.ArgumentCaptor.forClass(NotifyPayload.class); verify(notifications).processNotificationPayload(capture.capture());
-  assertEquals(42L,capture.getValue().getReceiverId()); assertEquals(cn.jualn.miniapp.module.notify.enums.NotifyType.COMMENT_REPLIED,capture.getValue().getType()); assertEquals("COMMENT",capture.getValue().getSnapshot().subject().type());
+  assertEquals(42L,capture.getValue().getReceiverId()); assertEquals(cn.jualn.miniapp.module.notify.model.NotifyType.COMMENT_REPLIED,capture.getValue().getType()); assertEquals("COMMENT",capture.getValue().getSnapshot().subject().type());
   assertEquals("ARTICLE_DETAIL",capture.getValue().getSnapshot().target().type());
-  interactionLikes.like(TargetType.ARTICLE,article.id()); interactionLikes.like(TargetType.ARTICLE,article.id()); assertEquals(1,articles.statistics(article.id()).likeCount());
+  interactionLikes.like(TargetType.ARTICLE,article.id()); interactionLikes.like(TargetType.ARTICLE,article.id()); assertEquals(1,interactions.statistics(article.id()).likeCount());
   assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM like_record WHERE target_type=8",Integer.class));
-  interactionViews.view(TargetType.ARTICLE,article.id()); interactionViews.view(TargetType.ARTICLE,article.id()); assertEquals(1,articles.statistics(article.id()).viewCount());
-  interactionShares.share(TargetType.ARTICLE,article.id(),1); assertEquals(1,articles.statistics(article.id()).shareCount());
-  assertEquals(2,articles.statistics(article.id()).commentCount());
+  interactionViews.view(TargetType.ARTICLE,article.id()); interactionViews.view(TargetType.ARTICLE,article.id()); assertEquals(1,interactions.statistics(article.id()).viewCount());
+  interactionShares.share(TargetType.ARTICLE,article.id(),1); assertEquals(1,interactions.statistics(article.id()).shareCount());
+  assertEquals(2,interactions.statistics(article.id()).commentCount());
   var disabled=articleAdmin.replace(article.id(),command(article.categoryId(),null,"正文",false),etag(article));
   assertEquals(1,comments.list(article.id(),null,null,20).items().size());
-  assertEquals(409,assertThrows(ContractProblemException.class,()->comments.create(article.id(),new ArticleCommentCreateBO("不能新增",root.id(),null))).getStatus().value());
+  assertEquals(409,assertThrows(ContractProblemException.class,()->comments.create(article.id(),new CreateArticleCommentCommand("不能新增",root.id(),null))).getStatus().value());
   interactionLikes.like(TargetType.COMMENT,root.id());
   UserContext.setUserId(42L); comments.delete(article.id(),root.id()); comments.delete(article.id(),root.id());
-  assertEquals(0,comments.list(article.id(),null,null,20).items().size()); assertEquals(0,articles.statistics(article.id()).commentCount());
+  assertEquals(0,comments.list(article.id(),null,null,20).items().size()); assertEquals(0,interactions.statistics(article.id()).commentCount());
   assertEquals(404,assertThrows(ContractProblemException.class,()->interactionLikes.like(TargetType.COMMENT,reply.id())).getStatus().value());
   var hidden=articleAdmin.unpublish(article.id(),etag(disabled));
   assertEquals(404,assertThrows(ContractProblemException.class,()->interactionViews.view(TargetType.ARTICLE,hidden.id())).getStatus().value());
@@ -324,12 +354,12 @@ class ArticleDatabaseTest {
   UserContext.setUserId(43L); comments.delete(hidden.id(),reply.id());
  }
  @Test void rejectCrossArticleRepliesAndRejectedCommentsWithoutFacts() {
-  var a=published(); var root=comments.create(a.id(),new ArticleCommentCreateBO("顶层",null,null));
+  var a=published(); var root=comments.create(a.id(),new CreateArticleCommentCommand("顶层",null,null));
   var draft=articleAdmin.create(command(a.categoryId(),null,"另一篇",null)); var b=articleAdmin.publish(draft.id(),etag(draft));
-  assertEquals(400,assertThrows(ContractProblemException.class,()->comments.create(b.id(),new ArticleCommentCreateBO("跨文章",root.id(),null))).getStatus().value());
+  assertEquals(400,assertThrows(ContractProblemException.class,()->comments.create(b.id(),new CreateArticleCommentCommand("跨文章",root.id(),null))).getStatus().value());
   doThrow(ContractProblemException.conflict("content-rejected","synthetic rejected")).when(safety).text(anyLong(),anyString());
-  assertEquals(400,assertThrows(ContractProblemException.class,()->comments.create(a.id(),new ArticleCommentCreateBO("拒绝",null,null))).getStatus().value());
-  assertEquals(1,articles.statistics(a.id()).commentCount());
+  assertEquals(400,assertThrows(ContractProblemException.class,()->comments.create(a.id(),new CreateArticleCommentCommand("拒绝",null,null))).getStatus().value());
+  assertEquals(1,interactions.statistics(a.id()).commentCount());
  }
  @Test void unauthorizedManagementIsDeniedAndMvcDraftRepresentationHasExplicitNullCategory() throws Exception {
   var draft=articleAdmin.create(command(null,null,"",null));
@@ -401,7 +431,7 @@ class ArticleDatabaseTest {
   var cos=context.getBean(CosService.class); var media=context.getBean(ArticleMediaService.class);
   when(cos.generateExactUploadCredential(anyList())).thenAnswer(i->cn.jualn.miniapp.third.cos.dto.CosUploadCredentialDTO.builder().objectKeys(i.getArgument(0))
    .tmpSecretId("synthetic").tmpSecretKey("synthetic").sessionToken("synthetic").expiredTime(java.time.Instant.now().getEpochSecond()+600).build());
-  var credential=media.upload(List.of(new ArticleUploadFileBO("图片.png","IMAGE","image/png",100)),9);
+  var credential=media.upload(List.of(new ArticleUploadFile("图片.png","IMAGE","image/png",100)),9);
   String source=credential.objectKeys().get(0); String url="https://cdn.example/"+source;
   when(cos.resolveManagedObjectKey(url)).thenReturn(source);
   doAnswer(i->{ assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM media_upload_record WHERE object_key=? AND status=0",Integer.class,(String)i.getArgument(1))); return null; }).when(cos).copyObject(anyString(),anyString());
@@ -424,9 +454,9 @@ class ArticleDatabaseTest {
  }
  @Test void videoRegistrationReservesAuditInSameTransactionAndRollsBackOnReservationFailure() {
   var cos=context.getBean(CosService.class); var media=context.getBean(ArticleMediaService.class);
-  var videoSafety=context.getBean(cn.jualn.miniapp.module.audit.service.VideoSafetyChecks.class);
+  var videoSafety=context.getBean(cn.jualn.miniapp.module.audit.api.VideoSafetyChecks.class);
   String source="article/upload/9/video.mp4",url="https://cdn.example/"+source;
-  context.getBean(ArticleMediaWriter.class).pending(List.of(source),List.of(new ArticleUploadFileBO("视频.mp4","VIDEO","video/mp4",100)),9);
+  context.getBean(ArticleMediaWriter.class).pending(List.of(source),List.of(new ArticleUploadFile("视频.mp4","VIDEO","video/mp4",100)),9);
   when(cos.resolveManagedObjectKey(url)).thenReturn(source);
   when(context.getBean(ManagedArticleMediaInspector.class).inspect(anyString(),eq("VIDEO"),eq("video/mp4"),eq(100L)))
    .thenReturn(new ManagedArticleMediaInspector.Metadata("video/mp4",100,640,480,30d));
@@ -448,7 +478,7 @@ class ArticleDatabaseTest {
  @Test void failedMediaRegistrationRollsBackBindingButKeepsDurableCleanupResponsibility() {
   var cos=context.getBean(CosService.class); var media=context.getBean(ArticleMediaService.class);
   String source="article/upload/9/failed.png"; String url="https://cdn.example/"+source;
-  context.getBean(ArticleMediaWriter.class).pending(List.of(source),List.of(new ArticleUploadFileBO("图片.png","IMAGE","image/png",100)),9);
+  context.getBean(ArticleMediaWriter.class).pending(List.of(source),List.of(new ArticleUploadFile("图片.png","IMAGE","image/png",100)),9);
   when(cos.resolveManagedObjectKey(url)).thenReturn(source);
   when(context.getBean(ManagedArticleMediaInspector.class).inspect(anyString(),eq("IMAGE"),eq("image/png"),eq(100L)))
    .thenReturn(new ManagedArticleMediaInspector.Metadata("image/png",100,2,2,null));
@@ -462,17 +492,17 @@ class ArticleDatabaseTest {
   long c=category(true);
   int existingCategories=jdbc.queryForObject("SELECT COUNT(*) FROM article_category",Integer.class);
   for(int n=existingCategories;n<100;n++) jdbc.update("INSERT INTO article_category(name,display_order,enabled,created_at,updated_at,created_by,updated_by) VALUES(?,0,1,NOW(6),NOW(6),9,9)","synthetic-"+n);
-  assertEquals("/problems/category-limit-reached",assertThrows(ContractProblemException.class,()->taxonomy.createCategory(new ArticleCategorySaveBO("第101项",0,true))).getType());
+  assertEquals("/problems/category-limit-reached",assertThrows(ContractProblemException.class,()->taxonomy.createCategory(new SaveCategoryCommand("第101项",0,true))).getType());
   var a=articleAdmin.create(command(c,null,"第一篇",null)); a=articleAdmin.publish(a.id(),etag(a));
   var b=articleAdmin.create(command(c,null,"第二篇",null)); b=articleAdmin.publish(b.id(),etag(b));
   var page=articles.listPublic(c,null,1,"-publishedAt"); assertNotNull(page.nextCursor());
   assertEquals(1,articles.listPublic(c,page.nextCursor(),1,"-publishedAt").items().size());
   UserContext.setUserId(43L); assertEquals("/problems/invalid-cursor",assertThrows(ContractProblemException.class,()->articles.listPublic(c,page.nextCursor(),1,"-publishedAt")).getType());
   jdbc.update("INSERT INTO view_log(user_id,target_type,target_id,view_day) VALUES(43,8,?,?)",a.id(),java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")).minusDays(1));
-  interactionViews.view(TargetType.ARTICLE,a.id()); interactionViews.view(TargetType.ARTICLE,a.id()); assertEquals(2,articles.statistics(a.id()).viewCount());
+  interactionViews.view(TargetType.ARTICLE,a.id()); interactionViews.view(TargetType.ARTICLE,a.id()); assertEquals(2,interactions.statistics(a.id()).viewCount());
  }
  @Test void oldAnonymousLikeCountAliasDoesNotCreateAnonymousArticleAccess() {
-  var article=published(); var root=comments.create(article.id(),new ArticleCommentCreateBO("历史评论",null,null));
+  var article=published(); var root=comments.create(article.id(),new CreateArticleCommentCommand("历史评论",null,null));
   UserContext.clear();
   assertThrows(ContractProblemException.class,()->interactionCounts.getLikeCount(TargetType.ARTICLE,article.id()));
   assertThrows(ContractProblemException.class,()->interactionCounts.getLikeCount(TargetType.COMMENT,root.id()));
@@ -486,9 +516,9 @@ class ArticleDatabaseTest {
   return jdbc.queryForObject("SELECT id FROM media_attachment WHERE object_key='article/retained/test/image'",Long.class);
  }
  @Configuration @EnableTransactionManagement
- @Import({cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,ArticleServiceImpl.class,ArticleProjection.class,ArticleManagement.class,ArticleTaxonomy.class,ArticleWriter.class,ArticleBodyCodec.class,ArticleMediaService.class,ArticleMediaWriter.class,
-  MediaUploadRecordService.class,CommentTargetAccess.class,CanonicalCommentService.class,ArticleCommentWriter.class,ArticleCommentNotifications.class,
-  cn.jualn.miniapp.module.interact.service.impl.InteractionStatisticsServiceImpl.class,cn.jualn.miniapp.module.comment.service.impl.CommentStatisticsServiceImpl.class})
+ @Import({cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,ArticleQueries.class, ArticleInteractions.class, ArticleAdminQueries.class, ArticleCategoryWriter.class,ArticleProjection.class,ArticleManagement.class,ArticleTaxonomy.class,ArticleWriter.class,ArticleBodyCodec.class,ArticleMediaService.class,ArticleMediaWriter.class,
+  MediaUploadRecordService.class,CommentTargetAccess.class,ArticleComments.class,ArticleCommentWriter.class,ArticleCommentNotifications.class,
+  cn.jualn.miniapp.module.interact.service.impl.InteractionStatisticsServiceImpl.class,cn.jualn.miniapp.module.comment.service.statistics.CommentStatistics.class})
  static class Config {
   @Bean ObjectMapper json() { return new ObjectMapper(); }
   @Bean DataSource source() { String url=System.getProperty("event.test.jdbcUrl"); if(url==null || !url.matches("jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/article_contract_test")) throw new IllegalArgumentException("Dedicated disposable Article DB required"); return new DriverManagerDataSource(url+"?sslMode=DISABLED&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai","root",""); }
@@ -519,13 +549,13 @@ class ArticleDatabaseTest {
    when(policy.begin(anyString())).thenAnswer(i->{String permission=i.getArgument(0);return auth.require(switch(permission){case "article:read"->ArticleAuthorization.Capability.READ;case "article:publish"->ArticleAuthorization.Capability.PUBLISH;case "article:unpublish"->ArticleAuthorization.Capability.UNPUBLISH;default->ArticleAuthorization.Capability.EDIT;});});
    when(policy.readable(anyLong())).thenReturn(List.of("synthetic-article-org"));
    when(policy.organizationRepresentation(any())).thenAnswer(i->((cn.jualn.miniapp.module.article.entity.Article)i.getArgument(0)).getPublisherOrgId()!=null);
-   when(policy.prepare(anyString(),any(),any(),anyBoolean())).thenAnswer(i->{Long id=i.getArgument(1);ArticleSaveBO command=i.getArgument(2);if(command!=null && Long.valueOf(0).equals(command.publisherId())) throw ArticleOrganizationPolicy.migration();var prior=id==null?null:mapper.selectById(id);boolean freeze=(Boolean)i.getArgument(3) && (prior==null || !"PUBLISHED".equals(prior.getPublishStatus()));return new ArticleOrganizationPolicy.Prepared(9,"synthetic-article-org","组织署名",freeze,List.of());});
+   when(policy.prepare(anyString(),any(),any(),anyBoolean())).thenAnswer(i->{Long id=i.getArgument(1);SaveArticleCommand command=i.getArgument(2);if(command!=null && Long.valueOf(0).equals(command.publisherId())) throw ArticleOrganizationPolicy.migration();var prior=id==null?null:mapper.selectById(id);boolean freeze=(Boolean)i.getArgument(3) && (prior==null || !"PUBLISHED".equals(prior.getPublishStatus()));return new ArticleOrganizationPolicy.Prepared(9,"synthetic-article-org","组织署名",freeze,List.of());});
    when(policy.check(anyLong(),anyString(),any(),any(),anyBoolean())).thenAnswer(i->{if((Boolean)i.getArgument(4)) auth.require(ArticleAuthorization.Capability.PUBLISH);cn.jualn.miniapp.module.article.entity.Article prior=i.getArgument(2);boolean freeze=(Boolean)i.getArgument(4) && (prior==null || !"PUBLISHED".equals(prior.getPublishStatus()));return new ArticleOrganizationPolicy.Prepared(9,"synthetic-article-org","组织署名",freeze,List.of());});
    doAnswer(i->{var after=(cn.jualn.miniapp.module.article.entity.Article)i.getArgument(1);var proof=(ArticleOrganizationPolicy.Prepared)i.getArgument(3);mapper.organizationAudit(UUID.randomUUID().toString(),after,null,null,proof.actor(),i.getArgument(2),"[{\"fixture\":\"ArticleDatabaseTest\"}]",java.time.LocalDateTime.now());return null;}).when(policy).audit(any(),any(),anyString(),any(),any());
    return policy;
   }
   @Bean ArticleSafetyChecks safety() { return mock(ArticleSafetyChecks.class); }
-  @Bean cn.jualn.miniapp.module.audit.service.VideoSafetyChecks videoSafety() { return mock(cn.jualn.miniapp.module.audit.service.VideoSafetyChecks.class); }
+  @Bean cn.jualn.miniapp.module.audit.api.VideoSafetyChecks videoSafety() { return mock(cn.jualn.miniapp.module.audit.api.VideoSafetyChecks.class); }
   @Bean ManagedArticleMediaInspector inspector() { return mock(ManagedArticleMediaInspector.class); }
   @Bean RedisService redis() { return mock(RedisService.class); }
   @Bean SubjectExistenceService targets() { return mock(SubjectExistenceService.class); }
@@ -534,12 +564,12 @@ class ArticleDatabaseTest {
   @Bean UserService users() { var users=mock(UserService.class); when(users.getSimpleInfo(anyLong())).thenAnswer(i->UserSimpleBO.builder().id(i.getArgument(0)).nickname("有效昵称").avatarUrl("https://example.org/avatar.png").build()); return users; }
   @Bean CosService cos() { var cos=mock(CosService.class); when(cos.buildPublicUrl(anyString())).thenAnswer(i->"https://cdn.example/"+i.getArgument(0)); return cos; }
   @Bean cn.jualn.miniapp.common.mapper.EnumConverter enums() { return new cn.jualn.miniapp.common.mapper.EnumConverter(); }
-  @Bean MediaConverter mediaConverter() { return Mappers.getMapper(MediaConverter.class); }
-  @Bean MediaService media(MediaConverter c,MediaAttachmentMapper a,SubjectExistenceService t,CosService cos,MediaUploadRecordService u,ArticleMediaService articleMedia) { return new MediaServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), c,a,t,cos,null,null,u,articleMedia); }
-  @Bean AttachmentReadService reads(cn.jualn.miniapp.module.media.service.MediaQueries m,cn.jualn.miniapp.module.media.service.MediaAccess access,ArticleService a) { return new AttachmentReadServiceImpl(m,access,org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.officialcontent.service.OfficialContentService.class),a,org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.PostPublicAccess.class)); }
+  @Bean AttachmentMapping mediaConverter() { return Mappers.getMapper(AttachmentMapping.class); }
+  @Bean MediaService media(AttachmentMapping c,MediaAttachmentMapper a,SubjectExistenceService t,CosService cos,MediaUploadRecordService u) { return new AttachmentLifecycle(c,a,t,cos,null,null,u); }
+  @Bean AttachmentReadService reads(cn.jualn.miniapp.module.media.api.MediaQueries m,cn.jualn.miniapp.module.media.api.MediaAccess access,ArticleInteractions a) { return new AttachmentReads(m,access,org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.officialcontent.service.OfficialContentService.class),a,org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.access.PostPublicAccess.class)); }
   @Bean cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper communityComments() {return mock(cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper.class);}
   @Bean CommentNotificationFactsService commentFacts(CommentMapper c) { return id->{var v=c.articleCommentIncludingDeleted(id); return v==null?null:new CommentNotificationFactsService.Fact(id,v.getUserId(),v.getTargetType(),v.getTargetId(),v.getContent());}; }
-  @Bean cn.jualn.miniapp.module.post.service.PostPublicAccess postAccess() {return mock(cn.jualn.miniapp.module.post.service.PostPublicAccess.class);}
+  @Bean cn.jualn.miniapp.module.post.service.access.PostPublicAccess postAccess() {return mock(cn.jualn.miniapp.module.post.service.access.PostPublicAccess.class);}
   @Bean cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess activityAccess() {return mock(cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess.class);}
   @Bean cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess eventAccess() {return mock(cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess.class);}
   @Bean InteractionLikes interactionLikes(InteractionTestServices bundle) { return bundle.likes(); }
@@ -547,21 +577,21 @@ class ArticleDatabaseTest {
   @Bean InteractionCounts interactionCounts(InteractionTestServices bundle) { return bundle.counts(); }
   @Bean InteractionShares interactionShares(InteractionTestServices bundle) { return bundle.shares(); }
   @Bean InteractionViews interactionViews(InteractionTestServices bundle) { return bundle.views(); }
-  @Bean InteractionTestServices interactionBundle(LikeRecordMapper l,ShareRecordMapper s,RedisService r,SubjectExistenceService t,CommentNotificationFactsService f,UserService u,NotifyService n,ArticleService a,CommentTargetAccess c,ViewLogMapper v,ArticleCommentNotifications notifications) {
-   return new InteractionTestServices(l, s, r, t, new cn.jualn.miniapp.module.interact.service.InteractionSubjects(java.util.List.of(new cn.jualn.miniapp.module.post.service.PostInteractionSubject(mock(PostMapper.class),r),new cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject(mock(ActivityMapper.class),r),new cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject(mock(PublicEventMapper.class)))), org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.PostNotificationFactsService.class), f, u, org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), n, a, c, v, notifications);
+  @Bean InteractionTestServices interactionBundle(LikeRecordMapper l,ShareRecordMapper s,RedisService r,SubjectExistenceService t,CommentNotificationFactsService f,UserService u,NotifyService n,ArticleInteractions a,CommentTargetAccess c,ViewLogMapper v,ArticleCommentNotifications notifications) {
+   return new InteractionTestServices(l, s, r, t, new cn.jualn.miniapp.module.interact.service.InteractionSubjects(java.util.List.of(new cn.jualn.miniapp.module.post.service.interaction.PostInteractionSubject(mock(PostMapper.class),r),new cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject(mock(ActivityMapper.class),r),new cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject(mock(PublicEventMapper.class)))), org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.api.PostNotificationFactsService.class), f, u, org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), n, a, c, v, notifications);
   }
-  @Bean cn.jualn.miniapp.module.media.service.MediaQueries mediaQueries(MediaConverter c,MediaAttachmentMapper a,
-      org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.media.service.ArticleMediaService> article) {
-    return new cn.jualn.miniapp.module.media.service.MediaQueriesService(c,a,
+  @Bean cn.jualn.miniapp.module.media.api.MediaQueries mediaQueries(AttachmentMapping c,MediaAttachmentMapper a,
+      org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.media.service.article.ArticleMediaService> article) {
+    return new cn.jualn.miniapp.module.media.service.attachment.MediaQueriesService(c,a,
       org.mockito.Mockito.mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class),
-      article.getIfAvailable(()->org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.ArticleMediaService.class)));
+      article.getIfAvailable(()->org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.article.ArticleMediaService.class)));
   }
-  @Bean cn.jualn.miniapp.module.media.service.MediaAccess mediaAccess(MediaAttachmentMapper a,
-      cn.jualn.miniapp.module.media.service.MediaQueries q,MediaUploadRecordService uploads,
+  @Bean cn.jualn.miniapp.module.media.api.MediaAccess mediaAccess(MediaAttachmentMapper a,
+      cn.jualn.miniapp.module.media.api.MediaQueries q,MediaUploadRecordService uploads,
       org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization> auth,
-      org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.media.service.ArticleMediaService> article) {
-    return new cn.jualn.miniapp.module.media.service.MediaAccessService(auth.getIfAvailable(()->org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class)),a,q,uploads,
-      article.getIfAvailable(()->org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.ArticleMediaService.class)));
+      org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.media.service.article.ArticleMediaService> article) {
+    return new cn.jualn.miniapp.module.media.service.attachment.MediaAccessService(auth.getIfAvailable(()->org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class)),a,q,uploads,
+      article.getIfAvailable(()->org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.article.ArticleMediaService.class)));
   }
 
  }
