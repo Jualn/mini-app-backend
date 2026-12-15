@@ -4,6 +4,10 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.*;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
+import cn.jualn.miniapp.module.authorization.model.RbacModels;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
+import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
+import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.module.officialcontent.bo.*;
 import cn.jualn.miniapp.module.officialcontent.enums.*;
@@ -58,7 +62,7 @@ class OfficialContentDatabaseTest {
     long image;
     long video;
     boolean allowed = true;
-    cn.dev33.satoken.stp.StpInterface previous;
+    AttachmentRegistrationService registration;
     final ObjectMapper json = new ObjectMapper().addMixIn(org.springframework.http.ProblemDetail.class,
             org.springframework.http.converter.json.ProblemDetailJacksonMixin.class);
 
@@ -68,18 +72,30 @@ class OfficialContentDatabaseTest {
         jdbc = new JdbcTemplate(context.getBean(DataSource.class));
         jdbc.update("DELETE FROM event_attachment_link WHERE target_type=7");
         jdbc.update("DELETE FROM official_content");
-        previous = cn.dev33.satoken.SaManager.getStpInterface();
-        cn.dev33.satoken.SaManager.setStpInterface(new cn.dev33.satoken.stp.StpInterface() {
-            public List<String> getPermissionList(Object id, String type) { return allowed && "admin".equals(type) ? List.of("content:read", "content:manage") : List.of(); }
-            public List<String> getRoleList(Object id, String type) { return List.of(); }
-        });
+        registration = context.getBean(AttachmentRegistrationService.class);
+        var reader = context.getBean(RbacAuthorizationReader.class);
+        var grant = new RbacModels.Grant("official", "fixture", "OFFICIAL_CONTENT", "GLOBAL",
+                List.of("official-content:read", "official-content:edit", "official-content:publish",
+                        "official-content:unpublish", "media:write"), null);
+        when(reader.read(9L)).thenAnswer(call -> new RbacModels.Decision(9L, RbacModels.Source.ASSIGNMENT,
+                "v", "c", LocalDateTime.now(java.time.ZoneOffset.UTC), true, allowed ? List.of(grant) : List.of()));
         identity();
-        image = media.registerAttachment("IMAGE", "党建图片", "https://outside.example/image.jpg", 9L).getId();
-        video = media.registerAttachment("LINK", "宣传视频", "https://outside.example/video.mp4", 9L).getId();
+        image = register("IMAGE", "党建图片", pendingUpload(".png")).getId();
+        video = register("LINK", "宣传视频", pendingUpload(".mp4")).getId();
         var converter = new OfficialContentConverter();
         mvc = MockMvcBuilders.standaloneSetup(new OfficialContentController(queries, converter), new AdminOfficialContentController(service, queries, converter))
                 .setControllerAdvice(new GlobalExceptionHandler()).setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();
     }
+    private String pendingUpload(String extension) {
+        String key = MediaObjectKeys.uploadPrefix(TargetType.OFFICIAL_CONTENT, 9) + UUID.randomUUID() + extension;
+        jdbc.update("INSERT INTO media_upload_record(user_id,target_type,object_key,status,cleanup_after) VALUES(9,7,?,0,DATE_ADD(NOW(),INTERVAL 1 HOUR))", key);
+        return key;
+    }
+
+    private MediaAttachmentBO register(String kind, String name, String key) {
+        return registration.register(9L, UUID.randomUUID().toString(), kind, name, "https://cdn.example/" + key);
+    }
+
     void identity() {
         var storage = mock(cn.dev33.satoken.context.model.SaStorage.class);
         Map<String,Object> values = new HashMap<>();
@@ -90,7 +106,7 @@ class OfficialContentDatabaseTest {
         AdminStpUtil.STP_LOGIC.switchTo(9L);
     }
     @AfterEach void cleanup() {
-        if (previous != null) { cn.dev33.satoken.SaManager.setStpInterface(previous); cn.dev33.satoken.SaManager.getSaTokenContext().clearContext(); }
+        cn.dev33.satoken.SaManager.getSaTokenContext().clearContext();
         if (context != null) context.close();
     }
     OfficialContentSaveBO command(OfficialContentStatus status) {
@@ -145,7 +161,8 @@ class OfficialContentDatabaseTest {
         mvc.perform(post("/v1/admin/official-contents").contentType("application/json").content(body(OfficialContentStatus.PUBLISHED))).andExpect(status().isBadRequest());
         allowed=false;
         mvc.perform(post("/v1/admin/official-contents").contentType("application/json").content(body(OfficialContentStatus.DRAFT))).andExpect(status().isForbidden());
-        assertThrows(cn.dev33.satoken.exception.NotPermissionException.class,() -> queries.list(null,null,null,20,true));
+        var denied = assertThrows(ContractProblemException.class, () -> queries.list(null, null, null, 20, true));
+        assertEquals(403, denied.getStatus().value());
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM official_content",Integer.class));
     }
     @Test void categoriesAreFilteredBeforePagingAndCursorsBindFilters() {
@@ -159,13 +176,26 @@ class OfficialContentDatabaseTest {
     }
     @Test void managedOfficialUploadBindsOnRegistrationAndRejectsOtherOperator() {
         assertThrows(ContractProblemException.class, () -> media.generateUploadCredential(TargetType.OFFICIAL_CONTENT, List.of("video.mp4")));
-        String key = "official-content/upload/9/"+UUID.randomUUID()+".mp4";
-        jdbc.update("INSERT INTO media_upload_record(user_id,target_type,object_key,status,cleanup_after) VALUES(9,7,?,0,DATE_ADD(NOW(),INTERVAL 1 HOUR))",key);
-        assertThrows(ContractProblemException.class,() -> media.registerAttachment("LINK","视频","https://cdn.example/"+key,10L));
-        var attachment = media.registerAttachment("LINK","视频","https://cdn.example/"+key,9L);
-        assertEquals(1,jdbc.queryForObject("SELECT status FROM media_upload_record WHERE object_key=?",Integer.class,key));
-        assertEquals(attachment.getId(),jdbc.queryForObject("SELECT bound_attachment_id FROM media_upload_record WHERE object_key=?",Long.class,key));
-        assertNull(jdbc.queryForObject("SELECT bound_target_id FROM media_upload_record WHERE object_key=?",Long.class,key));
+        String key = pendingUpload(".mp4");
+        assertThrows(ContractProblemException.class, () -> registration.register(10L, UUID.randomUUID().toString(),
+                "LINK", "视频", "https://cdn.example/" + key));
+        assertNull(jdbc.queryForObject("SELECT bound_attachment_id FROM media_upload_record WHERE object_key=?", Long.class, key));
+        var attachment = register("LINK", "视频", key);
+        assertEquals("CANDIDATE", attachment.getRetention());
+        assertEquals(attachment.getId(), jdbc.queryForObject("SELECT bound_attachment_id FROM media_upload_record WHERE object_key=?", Long.class, key));
+        assertNull(jdbc.queryForObject("SELECT bound_target_id FROM media_upload_record WHERE object_key=?", Long.class, key));
+        String snapshot = jdbc.queryForObject("SELECT object_key FROM media_attachment WHERE id=?", String.class, attachment.getId());
+        assertNotNull(snapshot);
+        assertTrue(snapshot.startsWith(MediaObjectKeys.retainedPrefix(TargetType.OFFICIAL_CONTENT, 9)));
+        // Since V74 registration only reserves a candidate. The first business link retains the immutable copy.
+        assertEquals(0, jdbc.queryForObject("SELECT status FROM media_upload_record WHERE object_key=?", Integer.class, snapshot));
+        var draft = service.create(new OfficialContentSaveBO("党建资讯", "摘要", "正文", "党支部",
+                OfficialContentCategory.NEWS, OfficialContentStatus.DRAFT, List.of(), attachment.getId()));
+        assertEquals(attachment.getId(), draft.video().getId());
+        assertEquals("FORMAL", draft.video().getRetention());
+        assertEquals(1, jdbc.queryForObject("SELECT status FROM media_upload_record WHERE object_key=?", Integer.class, snapshot));
+        assertEquals(attachment.getId(), jdbc.queryForObject("SELECT bound_attachment_id FROM media_upload_record WHERE object_key=?", Long.class, snapshot));
+        assertNull(jdbc.queryForObject("SELECT bound_target_id FROM media_upload_record WHERE object_key=?", Long.class, snapshot));
     }
     @Test void twoEditorsWithSameVersionHaveOneWinner() throws Exception {
         var entity=service.create(command(OfficialContentStatus.DRAFT));
@@ -203,27 +233,62 @@ class OfficialContentDatabaseTest {
         @Bean MapperFactoryBean<OfficialContentMapper> contents(SqlSessionFactory sessions) { var bean=new MapperFactoryBean<>(OfficialContentMapper.class);bean.setSqlSessionFactory(sessions);return bean; }
         @Bean MapperFactoryBean<MediaAttachmentMapper> attachments(SqlSessionFactory sessions) { var bean=new MapperFactoryBean<>(MediaAttachmentMapper.class);bean.setSqlSessionFactory(sessions);return bean; }
         @Bean MapperFactoryBean<MediaUploadRecordMapper> records(SqlSessionFactory sessions) { var bean=new MapperFactoryBean<>(MediaUploadRecordMapper.class);bean.setSqlSessionFactory(sessions);return bean; }
-        @Bean CosClient cos() { var cos=mock(CosClient.class); when(cos.buildPublicUrl(anyString())).thenAnswer(i -> "https://cdn.example/"+i.getArgument(0));return cos; }
-        @Bean CosService cosService(CosClient cos) { return new CosService(cos,new CosProperties("unused","unused","campus-123","ap-test","https://cdn.example",600,"cdn.example"),new ObjectMapper()); }
-        @Bean MediaUploadRecordService uploads(MediaUploadRecordMapper records,CosService cos) { return new MediaUploadRecordService(records, cos, new cn.jualn.miniapp.module.media.service.ManagedAttachmentInspector(cos, new ObjectMapper())); }
-        @Bean MediaService media(MediaAttachmentMapper attachments,CosService cos,MediaUploadRecordService uploads,MediaConverter converter) { return new MediaServiceImpl(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), converter,attachments,mock(SubjectExistenceService.class),cos,null,null,uploads,org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.ArticleMediaService.class)); }
-        @Bean OfficialContentQueries officialQueries(OfficialContentMapper mapper, MediaQueries queries, cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization auth) {
+        @Bean MapperFactoryBean<AttachmentRegistrationMapper> intents(SqlSessionFactory sessions) {
+            var bean = new MapperFactoryBean<>(AttachmentRegistrationMapper.class);
+            bean.setSqlSessionFactory(sessions);
+            return bean;
+        }
+        @Bean CosClient cos() {
+            var cos = mock(CosClient.class);
+            when(cos.buildPublicUrl(anyString())).thenAnswer(i -> "https://cdn.example/" + i.getArgument(0));
+            Map<String, String> copies = new ConcurrentHashMap<>();
+            doAnswer(i -> { copies.put(i.getArgument(1), i.getArgument(0)); return null; })
+                    .when(cos).copyObject(anyString(), anyString());
+            doAnswer(i -> {
+                var source = Objects.requireNonNull(copies.get(i.getArgument(0)));
+                java.nio.file.Path file = i.getArgument(1);
+                if (source.endsWith(".png")) {
+                    var image = new java.awt.image.BufferedImage(2, 2, java.awt.image.BufferedImage.TYPE_INT_RGB);
+                    assertTrue(javax.imageio.ImageIO.write(image, "png", file.toFile()));
+                } else {
+                    java.nio.file.Files.writeString(file, "synthetic LINK content");
+                }
+                return null;
+            }).when(cos).downloadObject(anyString(), any(java.nio.file.Path.class), anyLong());
+            return cos;
+        }
+        @Bean CosService cosService(CosClient cos) {
+            return new CosService(cos, new CosProperties("unused", "unused", "campus-123", "ap-test",
+                    "https://cdn.example", 600, "cdn.example"), new ObjectMapper());
+        }
+        @Bean RbacAuthorizationReader reader() { return mock(RbacAuthorizationReader.class); }
+        @Bean CurrentAuthorization authorization(RbacAuthorizationReader reader) { return new CurrentAuthorization(reader); }
+        @Bean ManagedAttachmentInspector inspector(CosService cos) { return new ManagedAttachmentInspector(cos, new ObjectMapper()); }
+        @Bean ArticleMediaService articleMedia() { return mock(ArticleMediaService.class); }
+        @Bean MediaUploadRecordService uploads(MediaUploadRecordMapper records, CosService cos, ManagedAttachmentInspector inspector) {
+            return new MediaUploadRecordService(records, cos, inspector);
+        }
+        @Bean AttachmentRegistrationService registration(AttachmentRegistrationMapper intents, MediaAttachmentMapper attachments,
+                MediaUploadRecordMapper records, MediaUploadRecordService uploads, ArticleMediaService article,
+                ManagedAttachmentInspector inspector, CurrentAuthorization auth, CosService cos, MediaConverter converter,
+                DataSourceTransactionManager tx) {
+            return new AttachmentRegistrationService(intents, attachments, records, uploads, article, inspector, auth, cos,
+                    converter, new ObjectMapper(), tx);
+        }
+        @Bean MediaService media(MediaAttachmentMapper attachments, CosService cos, MediaUploadRecordService uploads,
+                MediaConverter converter, CurrentAuthorization auth, ArticleMediaService article) {
+            return new MediaServiceImpl(auth, converter, attachments, mock(SubjectExistenceService.class), cos, null, null, uploads, article);
+        }
+        @Bean OfficialContentQueries officialQueries(OfficialContentMapper mapper, MediaQueries queries, CurrentAuthorization auth) {
             return new OfficialContentQueries(auth, mapper, queries);
         }
-        @Bean OfficialContentManagement officialContent(OfficialContentMapper mapper,MediaService media,cn.jualn.miniapp.module.media.service.MediaQueries queries) { return new OfficialContentManagement(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), mapper,media,queries,org.mockito.Mockito.mock(cn.jualn.miniapp.module.officialcontent.service.OfficialPublicationWriter.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.officialcontent.service.OfficialContentSafetyChecks.class)); }
-  @Bean cn.jualn.miniapp.module.media.service.MediaQueries mediaQueries(MediaConverter c,MediaAttachmentMapper a,
-      org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.media.service.ArticleMediaService> article) {
-    return new cn.jualn.miniapp.module.media.service.MediaQueriesService(c,a,
-      org.mockito.Mockito.mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class),
-      article.getIfAvailable(()->org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.ArticleMediaService.class)));
-  }
-  @Bean cn.jualn.miniapp.module.media.service.MediaAccess mediaAccess(MediaAttachmentMapper a,
-      cn.jualn.miniapp.module.media.service.MediaQueries q,MediaUploadRecordService uploads,
-      org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization> auth,
-      org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.media.service.ArticleMediaService> article) {
-    return new cn.jualn.miniapp.module.media.service.MediaAccessService(auth.getIfAvailable(()->org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class)),a,q,uploads,
-      article.getIfAvailable(()->org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.ArticleMediaService.class)));
-  }
-
+        @Bean OfficialContentManagement officialContent(OfficialContentMapper mapper, MediaService media,
+                MediaQueries queries, CurrentAuthorization auth) {
+            return new OfficialContentManagement(mock(AdminAuditJournal.class), auth, mapper, media, queries,
+                    mock(OfficialPublicationWriter.class), mock(OfficialContentSafetyChecks.class));
+        }
+        @Bean MediaQueries mediaQueries(MediaConverter c, MediaAttachmentMapper a, ArticleMediaService article) {
+            return new MediaQueriesService(c, a, mock(SubjectExistenceService.class), article);
+        }
     }
 }
