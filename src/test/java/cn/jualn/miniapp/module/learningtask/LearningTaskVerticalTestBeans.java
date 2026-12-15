@@ -19,7 +19,6 @@ import cn.jualn.miniapp.module.learningtask.service.draft.PublicTaskArticles;
 import cn.jualn.miniapp.module.learningtask.service.notification.DurableTaskNoticeAcceptance;
 import cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskNotifications;
 import cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskReminderHandler;
-import cn.jualn.miniapp.module.learningtask.service.review.LearningTaskSubmitterSummaryReader;
 import cn.jualn.miniapp.module.learningtask.service.submission.LearningTaskFiles;
 import cn.jualn.miniapp.module.learningtask.service.submission.PrivateTaskMaterials;
 import cn.jualn.miniapp.module.learningtask.service.submission.TrustedTaskTextScreening;
@@ -33,7 +32,6 @@ import cn.jualn.miniapp.module.notify.service.inbox.NotificationInboxService;
 import cn.jualn.miniapp.module.person.mapper.LearningRecipientMapper;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.service.access.LearningRecipientReader;
-import cn.jualn.miniapp.module.person.service.profile.SubmissionNameReader;
 import cn.jualn.miniapp.module.points.api.LearningCreditAccounting;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
 import cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService;
@@ -54,7 +52,6 @@ import static org.mockito.Mockito.mock;
 @TestConfiguration
 @Import({cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,LearningTaskScopePolicy.class,
         cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.class,cn.jualn.miniapp.module.person.service.facts.PersonCatalog.class,
-        LearningTaskSubmitterSummaryReader.class, SubmissionNameReader.class,
         LearningTaskRecipientDisplays.class, LearningRecipientReader.class,
         NotificationChannels.class, NotificationCatalogQueries.class,
         cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess.class,
