@@ -1,4 +1,6 @@
 package cn.jualn.miniapp.module.notify.service;
+import cn.jualn.miniapp.module.notify.service.inbox.LegacyNotificationInbox;
+import cn.jualn.miniapp.module.notify.service.fanout.NotificationFanOut;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationStreamCursorCodec;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationSnapshotProjection;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationInboxService;
@@ -100,7 +102,7 @@ class NotificationCenterDatabaseTest {
         assertEquals(0, mapper.countCanonicalUnread(user));
         assertEquals(row.getId(), mapper.selectLegacyInbox(user, null, 1, 1, 20).get(0).getId());
         assertEquals(row.getId(), mapper.selectCanonicalInbox(user, null, null, null, true, 20).get(0).getId());
-        context.getBean(NotifyService.class).markAsRead(row.getId());
+        context.getBean(LegacyNotificationInbox.class).markAsRead(row.getId());
         assertEquals(readAt, center.get(row.getId().toString()).readAt());
     }
     @Test void externalOnlyRecoveryAndReadDoNotContributeToBadgeOrStream() {
@@ -226,7 +228,7 @@ class NotificationCenterDatabaseTest {
                 .thenAnswer(call -> values.get(call.getArgument(0)));
         org.mockito.Mockito.when(cache.setCacheProjection(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(call -> { values.put(call.getArgument(0), call.getArgument(1)); return true; });
-        var notifications = context.getBean(NotifyService.class);
+        var notifications = context.getBean(LegacyNotificationInbox.class);
         Notification row = create(user, 8, true);
         assertEquals(1, notifications.countCurrentUnreadNotifications());
         String oldKey = "obsolete-unread-cache";
@@ -248,7 +250,7 @@ class NotificationCenterDatabaseTest {
                 .sendAt(java.time.LocalDateTime.of(2030, 1, 1, 14, 0)).build();
         org.mockito.Mockito.when(plans.selectById(org.mockito.ArgumentMatchers.anyLong())).thenAnswer(call -> plan);
         org.mockito.Mockito.when(enrollment.listEnrolledUserIds(42L, 0L, 100)).thenReturn(List.of(user));
-        var notifications = context.getBean(NotifyService.class);
+        var notifications = context.getBean(NotificationFanOut.class);
         notifications.broadcastPlanFanOut(51L);
         String firstId = center.list(query(null, 20)).items().get(0).id();
         plan.setId(52L); plan.setSendAt(plan.getSendAt().minusMinutes(30));
@@ -319,30 +321,19 @@ class NotificationCenterDatabaseTest {
         @Bean RedisService redisService() { return mock(RedisService.class); }
         @Bean cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper plans() { return mock(cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper.class); }
         @Bean cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService enrollment() { return mock(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class); }
-        @Bean NotifyService notifications(NotificationMapper mapper, RedisService redis, TransactionTemplate tx, NotificationInboxService inbox,
-                cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper plans,
+        @Bean LegacyNotificationInbox legacyInbox(NotificationMapper mapper, RedisService redis) {
+            return new LegacyNotificationInbox(mapper, redis, Mappers.getMapper(NotifyConverter.class));
+        }
+
+        private List<NotificationSource> sources(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService enrollment) {
+            return java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(enrollment,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class)));
+        }
+
+        @Bean NotificationAcceptance creation(NotificationMapper mapper, RedisService redis, NotificationInboxService inbox,
                 cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService enrollment, ObjectMapper json) {
             var validator = mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class);
             org.mockito.Mockito.when(validator.exists(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyLong())).thenReturn(true);
-            var status = mock(cn.jualn.miniapp.module.notify.reminder.ReminderSubjectStatus.class);
-            org.mockito.Mockito.when(status.sourceType()).thenReturn(1);
-            org.mockito.Mockito.when(status.isCurrentAndEligible(org.mockito.ArgumentMatchers.any(cn.jualn.miniapp.module.notify.reminder.ReminderExecution.class),org.mockito.ArgumentMatchers.any())).thenReturn(true);
-            org.mockito.Mockito.when(status.lockCurrentAndEligible(org.mockito.ArgumentMatchers.any(cn.jualn.miniapp.module.notify.reminder.ReminderExecution.class),org.mockito.ArgumentMatchers.any())).thenReturn(true);
-
-            org.mockito.Mockito.when(status.isCurrentAndEligible(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any())).thenReturn(true);
-            var settings = mock(cn.jualn.miniapp.module.setting.service.SettingService.class);
-            org.mockito.Mockito.when(settings.getSettingByUserId(org.mockito.ArgumentMatchers.anyLong()))
-                    .thenReturn(cn.jualn.miniapp.module.setting.bo.UserSettingBO.builder().notifyReply(false).build());
-            return new cn.jualn.miniapp.module.notify.service.impl.NotifyServiceImpl(mapper,
-                    new io.micrometer.core.instrument.simple.SimpleMeterRegistry(),
-                    plans,
-                    mock(cn.jualn.miniapp.module.user.service.UserService.class),
-                    java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(enrollment,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class))),
-                    redis,
-                    Mappers.getMapper(NotifyConverter.class),
-                    mock(cn.jualn.miniapp.infrastructure.async.job.JobService.class),
-                    tx,
-                    new cn.jualn.miniapp.module.notify.service.impl.NotificationCreationService(mapper,
+            return new cn.jualn.miniapp.module.notify.service.impl.NotificationCreationService(mapper,
                 new io.micrometer.core.instrument.simple.SimpleMeterRegistry(),
                 inbox,
                 mock(NotificationDeliveryService.class),
@@ -351,9 +342,39 @@ class NotificationCenterDatabaseTest {
                 json,
                 mock(cn.jualn.miniapp.module.notify.mapper.NotificationPreferenceMapper.class),
                 new cn.jualn.miniapp.module.user.service.UserNotificationIdentityService(mock(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class)),
-                java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(enrollment,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class)))),
-                    List.of(status),
-                    mock(cn.jualn.miniapp.module.notify.reminder.ReminderReconcileService.class));
+                sources(enrollment));
+        }
+
+        @Bean NotifyService notifications(cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper plans,
+                cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService enrollment,
+                NotificationAcceptance creation) {
+            return new cn.jualn.miniapp.module.notify.service.impl.NotifyServiceImpl(
+                plans,
+                sources(enrollment),
+                mock(cn.jualn.miniapp.infrastructure.async.job.JobService.class),
+                creation,
+                mock(cn.jualn.miniapp.module.notify.reminder.ReminderReconcileService.class));
+        }
+
+        @Bean NotificationFanOut fanOut(NotificationMapper mapper, TransactionTemplate tx,
+                cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper plans,
+                cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService enrollment,
+                NotificationAcceptance creation) {
+            var status = mock(cn.jualn.miniapp.module.notify.reminder.ReminderSubjectStatus.class);
+            org.mockito.Mockito.when(status.sourceType()).thenReturn(1);
+            org.mockito.Mockito.when(status.isCurrentAndEligible(org.mockito.ArgumentMatchers.any(cn.jualn.miniapp.module.notify.reminder.ReminderExecution.class),org.mockito.ArgumentMatchers.any())).thenReturn(true);
+            org.mockito.Mockito.when(status.lockCurrentAndEligible(org.mockito.ArgumentMatchers.any(cn.jualn.miniapp.module.notify.reminder.ReminderExecution.class),org.mockito.ArgumentMatchers.any())).thenReturn(true);
+
+            org.mockito.Mockito.when(status.isCurrentAndEligible(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any())).thenReturn(true);
+            return new NotificationFanOut(
+                mapper,
+                new io.micrometer.core.instrument.simple.SimpleMeterRegistry(),
+                plans,
+                mock(cn.jualn.miniapp.module.user.service.UserService.class),
+                sources(enrollment),
+                tx,
+                creation,
+                List.of(status));
         }
         @Bean NotificationContentAccess contentAccess() {
             return mock(NotificationContentAccess.class, invocation ->

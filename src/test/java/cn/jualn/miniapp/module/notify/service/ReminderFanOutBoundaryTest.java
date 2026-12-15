@@ -1,15 +1,14 @@
 package cn.jualn.miniapp.module.notify.service;
 
+import cn.jualn.miniapp.module.notify.service.fanout.NotificationFanOut;
 import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource;
-import cn.jualn.miniapp.module.notify.entity.Notification;
 import cn.jualn.miniapp.module.notify.entity.NotifyPlan;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
 import cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper;
 import cn.jualn.miniapp.module.notify.reminder.ReminderSubjectStatus;
-import cn.jualn.miniapp.module.notify.service.impl.NotifyServiceImpl;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -57,9 +56,15 @@ class ReminderFanOutBoundaryTest {
             }
             return null;
         }).when(acceptance).acceptBatch(anyList());
-        var service = new NotifyServiceImpl(notifications,new SimpleMeterRegistry(),plans,null,
-                List.of(new ActivityNotificationSource(enrollment,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class))),null,null,null,tx,acceptance,
-                List.of(status),null);
+        var service = new NotificationFanOut(
+                notifications,
+                new SimpleMeterRegistry(),
+                plans,
+                null,
+                List.of(new ActivityNotificationSource(enrollment,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class))),
+                tx,
+                acceptance,
+                List.of(status));
         service.broadcastPlanFanOut(20L);
         verify(acceptance).acceptBatch(anyList());
         verify(notifications).selectHistoricalStartOccurrence(7L,TargetType.ACTIVITY.getCode(),8L,

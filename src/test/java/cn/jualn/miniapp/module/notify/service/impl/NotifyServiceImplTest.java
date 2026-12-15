@@ -1,4 +1,6 @@
 package cn.jualn.miniapp.module.notify.service.impl;
+import cn.jualn.miniapp.module.notify.service.inbox.LegacyNotificationInbox;
+import cn.jualn.miniapp.module.notify.service.fanout.NotificationFanOut;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationInboxService;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
@@ -7,7 +9,6 @@ import cn.jualn.miniapp.module.notify.enums.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.infrastructure.async.job.JobService;
-import cn.jualn.miniapp.infrastructure.async.job.JobDefinition;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService;
@@ -24,11 +25,9 @@ import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
 import cn.jualn.miniapp.module.notify.service.NotificationDeliveryService;
 import cn.jualn.miniapp.module.notify.reminder.ReminderSubjectStatus;
 import cn.jualn.miniapp.module.notify.reminder.ReminderReconcileService;
-import cn.jualn.miniapp.module.setting.bo.UserSettingBO;
 import cn.jualn.miniapp.module.setting.service.SettingService;
 import cn.jualn.miniapp.module.user.service.UserService;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
-import cn.jualn.miniapp.module.notify.payload.data.CommentNoticeData;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
@@ -47,7 +46,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -116,7 +114,7 @@ class NotifyServiceImplTest {
     }
 
     private NotifyServiceImpl createService() {
-        return createService(List.of());
+        return new NotifyServiceImpl(notifyPlanMapper, sources(), jobService, creation(), reminderReconcileService);
     }
 
     @Test
@@ -130,17 +128,16 @@ class NotifyServiceImplTest {
         verifyNoInteractions(settingService,userService);
     }
 
-    private NotifyServiceImpl createService(List<ReminderSubjectStatus> statuses) {
-        return new NotifyServiceImpl(notificationMapper,
-                    meters,
-                    notifyPlanMapper,
-                    userService,
-                    java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(enrollmentService,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(examSubService)),
-                    redisService,
-                    notifyConverter,
-                    jobService,
-                    transactionTemplate,
-                    new cn.jualn.miniapp.module.notify.service.impl.NotificationCreationService(notificationMapper,
+    private LegacyNotificationInbox legacyInbox() {
+        return new LegacyNotificationInbox(notificationMapper, redisService, notifyConverter);
+    }
+
+    private List<cn.jualn.miniapp.module.notify.service.NotificationSource> sources() {
+        return java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(enrollmentService,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(examSubService));
+    }
+
+    private NotificationCreationService creation() {
+        return new cn.jualn.miniapp.module.notify.service.impl.NotificationCreationService(notificationMapper,
                 meters,
                 org.mockito.Mockito.mock(cn.jualn.miniapp.module.notify.service.inbox.NotificationInboxService.class),
                 deliveryService,
@@ -149,9 +146,19 @@ class NotifyServiceImplTest {
                 new ObjectMapper().findAndRegisterModules(),
                 preferenceMapper,
                 new cn.jualn.miniapp.module.user.service.UserNotificationIdentityService(userProfileMapper),
-                java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(enrollmentService,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(examSubService))),
-                    statuses,
-                    reminderReconcileService);
+                sources());
+    }
+
+    private NotificationFanOut fanOut(List<ReminderSubjectStatus> statuses) {
+        return new NotificationFanOut(
+                notificationMapper,
+                meters,
+                notifyPlanMapper,
+                userService,
+                sources(),
+                transactionTemplate,
+                creation(),
+                statuses);
     }
 
     @Test
@@ -186,7 +193,7 @@ class NotifyServiceImplTest {
     @Test
     void countCurrentUnreadNotifications_shouldReturnCachedValueClampedToZero() {
         UserContext.setUserId(3L);
-        NotifyServiceImpl service = createService();
+        var service = legacyInbox();
         when(notificationMapper.countCanonicalUnread(3L)).thenReturn(0L);
 
         Long count = service.countCurrentUnreadNotifications();
@@ -198,7 +205,7 @@ class NotifyServiceImplTest {
     @Test
     void markAsRead_shouldUpdateCanonicalSetAndInvalidateUnreadCount() {
         UserContext.setUserId(3L);
-        NotifyServiceImpl service = createService();
+        var service = legacyInbox();
         when(notificationMapper.selectCanonicalReadState(9L, 3L)).thenReturn(0);
 
         service.markAsRead(9L);
@@ -235,7 +242,7 @@ class NotifyServiceImplTest {
 
     @Test
     void notifyActivitySubscribers_shouldEnqueueEachActiveSubscriber() {
-        NotifyServiceImpl service = createService();
+        var service = fanOut(List.of());
         when(enrollmentService.listEnrolledUserIds(8L, 0L, 100)).thenReturn(List.of(3L, 4L));
 
         service.notifyActivitySubscribers(8L, "cancel:v2", "活动已取消", "活动变更说明");
@@ -258,7 +265,7 @@ class NotifyServiceImplTest {
                 .thenReturn(List.of(3L, 7L));
 
         when(transactionTemplate.execute(any())).thenReturn(true);
-        createService(List.of(status)).broadcastPlanFanOut(20L);
+        fanOut(List.of(status)).broadcastPlanFanOut(20L);
 
         verify(enrollmentService).listNotifyEnabledUnregisteredUserIds(8L, 0L, 100);
         verify(enrollmentService, never()).listEnrolledUserIds(8L, 0L, 100);
@@ -306,7 +313,7 @@ class NotifyServiceImplTest {
     @Test void failedCacheRebuildStillReturnsDurableUnreadAndUsesBoundedResultTag() {
         UserContext.setUserId(3L);
         when(notificationMapper.countCanonicalUnread(3L)).thenReturn(2L);
-        assertEquals(2L, createService().countCurrentUnreadNotifications());
+        assertEquals(2L, legacyInbox().countCurrentUnreadNotifications());
         verifyNoInteractions(redisService);
     }
 
