@@ -264,8 +264,8 @@ class ActivityRegistrationDatabaseTest {
                 service);
         return owner.transactions(transactions);
     }
-    cn.jualn.miniapp.module.activity.model.management.AdminActivitySaveBO command() {
-        return cn.jualn.miniapp.module.activity.model.management.AdminActivitySaveBO.builder()
+    cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand command() {
+        return cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand.builder()
                 .operatorId(user1).title("个人表单测试")
                 .summary("表单介绍").audienceSummary("全院学生").organizer("运维")
                 .category(cn.jualn.miniapp.module.activity.model.ActivityCategory.OTHER).audienceDepartmentIds("[]")

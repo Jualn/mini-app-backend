@@ -40,6 +40,7 @@ class PersonEntryRoutingTest {
         @Bean cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal audit() {return mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class);}
         @Bean AdminTokenService tokens() { return mock(AdminTokenService.class); }
         @Bean UserAccountService users() { return mock(UserAccountService.class); }
+        @Bean cn.jualn.miniapp.module.person.service.facts.PersonOrganizations organizations() { return mock(cn.jualn.miniapp.module.person.service.facts.PersonOrganizations.class); }
         @Bean PersonFoundationService people() { return mock(PersonFoundationService.class); }
         @Bean PersonAuthentication authentication() { return mock(PersonAuthentication.class); }
     }

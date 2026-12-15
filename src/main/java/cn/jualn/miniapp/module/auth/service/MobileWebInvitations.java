@@ -1,9 +1,9 @@
 package cn.jualn.miniapp.module.auth.service;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.person.service.roster.PartyRosterService;
+import cn.jualn.miniapp.module.person.service.binding.PartyIdentityClaims;
 import cn.jualn.miniapp.module.person.service.qualification.MentorManagementService;
-import cn.jualn.miniapp.module.person.bo.QualificationBO;
+import cn.jualn.miniapp.module.person.api.PartyIdentityClaim;
 import cn.jualn.miniapp.module.user.dto.inner.UserInfoDTO;
 import cn.jualn.miniapp.module.user.service.UserAccountService;
 import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
@@ -26,7 +26,7 @@ public class MobileWebInvitations {
     public static final String BIND = "/v1/auth/mobile-web/wechat-binding";
 
     private final JdbcTemplate jdbc;
-    private final PartyRosterService roster;
+    private final PartyIdentityClaims roster;
     private final MentorManagementService mentors;
     private final UserWechatIdentityService identities;
     private final UserAccountService accounts;
@@ -72,7 +72,7 @@ public class MobileWebInvitations {
         }
         if (!"PARTY_WEB".equals(invitation.purpose())) throw invalid();
         if (studentNumber == null || studentNumber.isBlank()) throw invalid();
-        var input = new QualificationBO.Apply(realName, studentNumber);
+        var input = new PartyIdentityClaim(realName, studentNumber);
         Long userId = roster.invitedAccount(invitation.person(), input);
         if (invitation.user() != null && !invitation.user().equals(userId)) throw invalid();
         if (userId == null) {

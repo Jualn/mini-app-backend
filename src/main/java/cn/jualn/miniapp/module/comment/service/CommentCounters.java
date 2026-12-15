@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.comment.service;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.comment.mapper.CommentMapper;
 import cn.jualn.miniapp.module.post.service.PostInteractionSubject;
-import cn.jualn.miniapp.module.activity.api.ActivityInteractionSubject;
+import cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject;
 import cn.jualn.miniapp.module.article.service.ArticleService;
 import lombok.RequiredArgsConstructor;

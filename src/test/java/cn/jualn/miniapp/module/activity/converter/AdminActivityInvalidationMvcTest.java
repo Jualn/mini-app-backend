@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.activity.converter;
 import cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationResourceConverter;
 
 import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
-import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionBO;
+import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionCondition;
 
 import org.springframework.http.HttpStatus;
 import cn.dev33.satoken.SaManager;
@@ -50,12 +50,12 @@ class AdminActivityInvalidationMvcTest {
     @Test void successUsesRegistrationEtagAndFirstDispositionProjection() throws Exception {
         var value=new ActivityRegistrationBO();value.setId(3L);value.setActivityId(7L);value.setUserId(11L);value.setStatus(2);value.setFormVersion("f1");value.setContractVersion(2L);value.setFormData(json.readTree("{\"name\":\"answer\"}"));
         var now=LocalDateTime.of(2026,11,3,10,0);value.setSubmittedAt(now);value.setUpdatedAt(now);value.setCancelledAt(now);value.setInvalidatedAt(now);value.setInvalidatedBy(9L);value.setInvalidReason("checked");
-        when(service.invalidateContract(7L,3L,"checked",new RegistrationVersionBO(3,1))).thenReturn(value);
+        when(service.invalidateContract(7L,3L,"checked",new RegistrationVersionCondition(3,1))).thenReturn(value);
         var result=mvc.perform(post(path).header("If-Match",tag).contentType("application/json").content("{\"reason\":\"checked\"}"))
             .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store")).andExpect(header().string("ETag","\"activity-registration-3-v2\""))
             .andExpect(jsonPath("$.registrationEtag").value("\"activity-registration-3-v2\""))
             .andExpect(jsonPath("$.status").value("CANCELLED")).andExpect(jsonPath("$.invalidation.operatorUserId").value("9")).andReturn();capture(result);
-        verify(service).invalidateContract(7L,3L,"checked",new RegistrationVersionBO(3,1));
+        verify(service).invalidateContract(7L,3L,"checked",new RegistrationVersionCondition(3,1));
     }
     @Test void activityEtagCannotBeUsedForARegistration() throws Exception {
         var result=mvc.perform(post(path).header("If-Match","\"activity-7-v1\"").contentType("application/json").content("{\"reason\":\"checked\"}"))

@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.points.service.hours;
 
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
-import cn.jualn.miniapp.module.activity.api.ActivityServiceAttendanceAccess;
+import cn.jualn.miniapp.module.activity.service.participation.ActivityServiceAttendanceAccess;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.*;
 
 import static cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization.Duty.*;

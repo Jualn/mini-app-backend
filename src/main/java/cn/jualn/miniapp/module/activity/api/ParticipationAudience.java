@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.activity.model;
+package cn.jualn.miniapp.module.activity.api;
 
 import java.util.List;
 

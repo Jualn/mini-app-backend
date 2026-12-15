@@ -10,8 +10,6 @@ import java.util.List;
 
 import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.AuthorityRow;
 import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.PreviewRow;
-import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.CommandRow;
-import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.CursorRow;
 
 @Mapper
 public interface UnifiedMapper {

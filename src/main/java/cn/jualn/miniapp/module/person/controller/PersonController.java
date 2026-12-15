@@ -4,10 +4,12 @@ import cn.jualn.miniapp.common.web.AdminNamesVO;
 import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.module.person.bo.PersonBO;
 import cn.jualn.miniapp.module.person.dto.PersonRequests;
+import cn.jualn.miniapp.module.person.vo.PersonVO;
 import cn.jualn.miniapp.module.person.converter.PersonConverter;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
 import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
 import cn.jualn.miniapp.module.person.service.facts.PersonFoundationService;
+import cn.jualn.miniapp.module.person.service.facts.PersonOrganizations;
 
 import java.util.function.Function;
 
@@ -32,6 +34,7 @@ import static cn.jualn.miniapp.module.person.PersonProblems.invalid;
 @RequiredArgsConstructor
 public class PersonController {
     private final PersonFoundationService service;
+    private final PersonOrganizations organizations;
     private final PersonAuthentication authentication;
 
     @ModelAttribute
@@ -96,15 +99,15 @@ public class PersonController {
     }
 
     @GetMapping("/v1/admin/organizations")
-    public ResponseEntity<?> organizations(@RequestParam(defaultValue = "1") String page, @RequestParam(defaultValue = "20") String pageSize, @RequestParam(required = false) String status) {
-        return ok(PersonConverter.page(service.organizations(authentication.actor(), page(page), size(pageSize), status), PersonConverter::organization));
+    public ResponseEntity<PersonVO.Page<PersonVO.Organization>> organizations(@RequestParam(defaultValue = "1") String page, @RequestParam(defaultValue = "20") String pageSize, @RequestParam(required = false) String status) {
+        return ok(PersonConverter.page(organizations.organizations(authentication.actor(), page(page), size(pageSize), status), PersonConverter::organization));
     }
 
     @GetMapping("/v1/admin/organizations/names")
     public ResponseEntity<AdminNamesVO.Organizations> names(jakarta.servlet.http.HttpServletRequest request) {
         var ids = AdminQuery.values(request, "organizationId", 100);
         var at = java.time.Instant.now();
-        var names = AdminQuery.read(() -> service.organizationNames(authentication.actor(), ids));
+        var names = AdminQuery.read(() -> organizations.organizationNames(authentication.actor(), ids));
         return ok(new AdminNamesVO.Organizations(at,
                 names.stream().map(AdminNamesVO::organization).toList()));
     }
@@ -132,18 +135,18 @@ public class PersonController {
     }
 
     @PostMapping("/v1/admin/organizations")
-    public ResponseEntity<?> createOrganization(@RequestBody PersonRequests.CreateOrganization body, @RequestHeader(value = "Idempotency-Key", required = false) String key) {
-        return resource(service.createOrganization(authentication.actor(), body.command(), key), PersonConverter::organization);
+    public ResponseEntity<PersonVO.Organization> createOrganization(@RequestBody PersonRequests.CreateOrganization body, @RequestHeader(value = "Idempotency-Key", required = false) String key) {
+        return resource(organizations.createOrganization(authentication.actor(), body.command(), key), PersonConverter::organization);
     }
 
     @GetMapping("/v1/admin/organizations/{organizationId}")
-    public ResponseEntity<?> organization(@PathVariable String organizationId) {
-        return resource(service.organization(authentication.actor(), organizationId), PersonConverter::organization);
+    public ResponseEntity<PersonVO.Organization> organization(@PathVariable String organizationId) {
+        return resource(organizations.organization(authentication.actor(), organizationId), PersonConverter::organization);
     }
 
     @PatchMapping("/v1/admin/organizations/{organizationId}")
-    public ResponseEntity<?> editOrganization(@PathVariable String organizationId, @RequestBody PersonRequests.EditOrganization body, @RequestHeader(value = "Idempotency-Key", required = false) String key, @RequestHeader(value = "If-Match", required = false) String match) {
-        return resource(service.updateOrganization(authentication.actor(), organizationId, body.command(), key, match), PersonConverter::organization);
+    public ResponseEntity<PersonVO.Organization> editOrganization(@PathVariable String organizationId, @RequestBody PersonRequests.EditOrganization body, @RequestHeader(value = "Idempotency-Key", required = false) String key, @RequestHeader(value = "If-Match", required = false) String match) {
+        return resource(organizations.updateOrganization(authentication.actor(), organizationId, body.command(), key, match), PersonConverter::organization);
     }
 
     @GetMapping("/v1/admin/person-management-scopes")

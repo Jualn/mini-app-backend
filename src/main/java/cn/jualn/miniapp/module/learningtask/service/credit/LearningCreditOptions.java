@@ -3,6 +3,7 @@ package cn.jualn.miniapp.module.learningtask.service.credit;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
+import cn.jualn.miniapp.module.points.api.LearningCreditAccounting.OptionsPage;
 import cn.jualn.miniapp.module.points.api.LearningCreditAccounting;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Isolation;
@@ -16,7 +17,7 @@ public class LearningCreditOptions {
     private final LearningCreditAccounting credits;
 
     @Transactional(isolation = Isolation.REPEATABLE_READ)
-    public java.util.Map<String, Object> options(String organizationId, int limit, String cursor) {
+    public OptionsPage options(String organizationId, int limit, String cursor) {
         long actor = authorization.authorize(TaskAction.PUBLISH, null);
         scopes.creditUse(actor, new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target(
                 "ORGANIZATION", null, organizationId), organizationId, false);

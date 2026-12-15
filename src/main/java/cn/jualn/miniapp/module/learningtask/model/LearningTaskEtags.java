@@ -25,11 +25,11 @@ public final class LearningTaskEtags {
         return StrongEtag.of("learning-submission", submission.submissionId(), submission.revision());
     }
 
-    public static String reviewResource(TaskWriteResult result) {
+    public static String reviewResource(SubmissionContext result) {
         return reviewResource(result, new SubmitterSummary("UNAVAILABLE", null));
     }
 
-    public static String reviewResource(TaskWriteResult result,
+    public static String reviewResource(SubmissionContext result,
                                         SubmitterSummary summary) {
         return reviewResource(result.task(), result.assignment(), summary);
     }
@@ -46,7 +46,7 @@ public final class LearningTaskEtags {
     }
 
 
-    public static String review(TaskWriteResult result,
+    public static String review(SubmissionContext result,
                                 SubmitterSummary summary) {
         return StrongEtag.of(reviewResource(result, summary), result.submission().submissionId(), result.submission().revision());
     }
@@ -56,7 +56,7 @@ public final class LearningTaskEtags {
         return StrongEtag.of(reviewResource(task, assignment, summary), submission.submissionId(), submission.revision());
     }
 
-    public static String review(TaskWriteResult result) {
+    public static String review(SubmissionContext result) {
         return StrongEtag.of(reviewResource(result), result.submission().submissionId(), result.submission().revision());
     }
 

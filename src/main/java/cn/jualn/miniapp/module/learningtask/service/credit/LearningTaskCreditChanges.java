@@ -10,7 +10,6 @@ import cn.jualn.miniapp.module.learningtask.mapper.LearningAssignmentMapper;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningSubmissionMapper;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
 import cn.jualn.miniapp.module.learningtask.model.TaskDetail;
-import cn.jualn.miniapp.module.learningtask.model.TaskWriteResult;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.receipt.LearningTaskReceipts;
@@ -21,6 +20,7 @@ import cn.jualn.miniapp.module.learningtask.service.state.LockedTaskState;
 import cn.jualn.miniapp.module.learningtask.service.state.TaskRules;
 import cn.jualn.miniapp.module.learningtask.service.state.TaskSnapshots;
 import cn.jualn.miniapp.module.learningtask.service.state.TaskVersions;
+import cn.jualn.miniapp.module.points.api.LearningCreditAccounting.CreditEntry;
 import java.math.BigInteger;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -94,17 +94,17 @@ public class LearningTaskCreditChanges {
             long pending = assignments.stream().filter(a -> "PENDING_REVIEW".equals(a.getProgress())).count();
             long rejected = assignments.stream().filter(a -> "REJECTED".equals(a.getProgress())).count();
             long credited = assignments.stream().filter(a -> "COMPLETED".equals(a.getProgress()) && storage.credit(task) != null
-                    && "COUNTED".equals(this.credits.creditResult(storage.credit(task), a.getId()).get("state"))).count();
-            return new CreditChangePreview(snapshot(task).task(), id,
+                    && "COUNTED".equals(this.credits.creditResult(storage.credit(task), a.getId()).state())).count();
+            return new CreditChangePreview(snapshots.taskDetail(task), id,
                     expires.atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime().toString(),
                     pending, rejected, credited, assignments.stream().filter(a -> a.getLatestSubmissionId() != null).count());
-        }, result -> snapshot(result.task()), CreditChangePreview::legacyDetails, CreditChangePreview::replay);
+        }, CreditChangePreview::task, CreditChangePreview::legacyDetails, CreditChangePreview::replay);
     }
 
-    public TaskWriteResult applyCredit(long taskId, String previewId, String tag, String key) {
+    public TaskDetail applyCredit(long taskId, String previewId, String tag, String key) {
         long actor = this.authority.authorize(TaskAction.CREDIT_MANAGE, taskId, null);
         var task = state.task(taskId);
-        return receipts.once(actor, false, "applyLearningTaskCreditChange", taskId, key, previewId, () -> {
+        return receipts.onceTask(actor, false, "applyLearningTaskCreditChange", taskId, key, previewId, () -> {
             versions.checkTask(tag, task);
             var preview = ledger.creditPreview(previewId);
             var assignments = ledger.assignments(taskId);
@@ -131,7 +131,7 @@ public class LearningTaskCreditChanges {
             task.setCreditSelection(change.credit() == null ? null : storage.write(change.credit()));
             task.setConfigurationVersion(TaskRules.configuration(task) + 1);
             state.saveTask(task, now);
-            return snapshots.result(task, null, null, null, now);
+            return snapshots.taskDetail(task);
         });
     }
 
@@ -143,7 +143,7 @@ public class LearningTaskCreditChanges {
             var old = storage.credit(task);
             if (old != null && !old.period().equals(command.credit().period()))
                 throw creditConflict("补算期间与任务已确认的业务期间不一致");
-            var entries = new ArrayList<java.util.Map<String, Object>>();
+            var entries = new ArrayList<CreditEntry>();
             var skipped = new ArrayList<SkippedAssignment>();
             for (long assignmentId : command.assignmentIds().stream().sorted().toList()) {
                 var row = assignments.lock(assignmentId);
@@ -155,7 +155,7 @@ public class LearningTaskCreditChanges {
                         || !"APPROVED".equals(outcomes.effectiveReview(row, submission = submissions.lock(row.getLatestSubmissionId()))))
                     reason = "NO_APPROVED_SUBMISSION";
                 else if (!creditFacts.eligibleForCredit(row)) reason = "NOT_ON_TIME";
-                else if ("COUNTED".equals(this.credits.creditResult(command.credit(), assignmentId).get("state")))
+                else if ("COUNTED".equals(this.credits.creditResult(command.credit(), assignmentId).state()))
                     reason = "ALREADY_COUNTED";
                 if (reason != null) {
                     skipped.add(new SkippedAssignment(Long.toString(assignmentId), reason));
@@ -167,8 +167,8 @@ public class LearningTaskCreditChanges {
                 ledger.audit(taskId, assignmentId, actor, "backfillLearningTaskCredit", command.reason(), "NOT_CONFIGURED",
                         command.credit().planId(), false, TaskRules.precision(PlatformTime.businessNow(clock)));
             }
-            return new CreditBackfillResult(snapshot(task).task(), entries, skipped);
-        }, result -> snapshot(result.task()), CreditBackfillResult::legacyDetails, CreditBackfillResult::replay);
+            return new CreditBackfillResult(snapshots.taskDetail(task), entries, skipped);
+        }, CreditBackfillResult::task, CreditBackfillResult::legacyDetails, (snapshot, details) -> CreditBackfillResult.replay(snapshot, details, storage));
     }
 
     private void validateCreditChange(long actor, LearningTask task, CreditChangeCommand change) {
@@ -190,14 +190,6 @@ public class LearningTaskCreditChanges {
         return TaskFingerprint.hash(rows.stream().map(a -> a.getId() + ":" + a.getRevision()).collect(java.util.stream.Collectors.joining(";")));
     }
 
-    private TaskWriteResult snapshot(LearningTask task) {
-        return snapshots.result(task, null, null, null, TaskRules.precision(PlatformTime.businessNow(clock)));
-    }
-
-    private static TaskWriteResult snapshot(TaskDetail task) {
-        return new TaskWriteResult(task, null, null, null, 0, 0);
-    }
-
     public record CreditChangePreview(TaskDetail task, String previewId, String expiresAt,
                                       long pendingCount, long rejectedCount, long creditedCount, long affectedCount) {
         Map<String, Object> legacyDetails() {
@@ -215,17 +207,16 @@ public class LearningTaskCreditChanges {
 
     public record SkippedAssignment(String assignmentId, String reason) {}
 
-    public record CreditBackfillResult(TaskDetail task, List<Map<String, Object>> entries, List<SkippedAssignment> skipped) {
+    public record CreditBackfillResult(TaskDetail task, List<CreditEntry> entries, List<SkippedAssignment> skipped) {
         Map<String, Object> legacyDetails() {
             return Map.of("entries", entries, "skipped",
                     skipped.stream().map(value -> Map.of("assignmentId", value.assignmentId(), "reason", value.reason())).toList());
         }
 
-        @SuppressWarnings("unchecked") // JSON from the original result: the Points entries are provider-owned.
-        static CreditBackfillResult replay(TaskDetail task, Map<String, Object> details) {
-            var skipped = (List<Map<String, String>>) details.get("skipped");
-            return new CreditBackfillResult(task, (List<Map<String, Object>>) details.get("entries"),
-                    skipped.stream().map(value -> new SkippedAssignment(value.get("assignmentId"), value.get("reason"))).toList());
+        static CreditBackfillResult replay(TaskDetail task, Map<String, Object> details, LearningTaskStorageJson storage) {
+            var entries = storage.convert(details.get("entries"), new com.fasterxml.jackson.core.type.TypeReference<List<CreditEntry>>() {});
+            var skipped = storage.convert(details.get("skipped"), new com.fasterxml.jackson.core.type.TypeReference<List<SkippedAssignment>>() {});
+            return new CreditBackfillResult(task, entries, skipped);
         }
     }
 

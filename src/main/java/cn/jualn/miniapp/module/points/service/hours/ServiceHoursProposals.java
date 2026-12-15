@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.points.service.hours;
 
+import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
+
 import static cn.jualn.miniapp.module.points.model.PointsPage.page;
 
 import cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization;
@@ -97,12 +99,12 @@ public class ServiceHoursProposals {
         });
     }
 
-    public Map<String,Object> list(long actor, boolean admin, String organization, String status, int limit, String cursor) {
+    public PageResult<Map<String,Object>> list(long actor, boolean admin, String organization, String status, int limit, String cursor) {
         if (status != null && !STATUSES.contains(status)) throw invalid("status");
         var scope = admin ? authorization.read(actor, SERVICE_PROPOSAL_REVIEW).filter(organization) : null;
         String person = admin ? null : authorization.self(actor);
         var page = page("service-proposals-" + admin, actor, limit, cursor, organization, status, person);
-        return page.result(store.proposals(scope, person, status, page.offset(), page.fetch()).stream()
+        return page.fromWindow(store.proposals(scope, person, status, page.offset(), page.fetch()).stream()
                 .map(this::view).toList());
     }
 

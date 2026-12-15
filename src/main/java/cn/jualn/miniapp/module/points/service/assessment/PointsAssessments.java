@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.points.service.assessment;
 
+import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
+
 import cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization;
 import cn.jualn.miniapp.module.points.service.receipt.PointsCommandReceipts;
 import cn.jualn.miniapp.module.points.service.report.PointsReports;
@@ -54,12 +56,12 @@ public class PointsAssessments {
         return store.reportRows(report, null, null).stream().map(this::read).toList();
     }
 
-    public Map<String,Object> list(long actor, String org, String status, int limit, String cursor) {
+    public PageResult<Map<String,Object>> list(long actor, String org, String status, int limit, String cursor) {
         auth.read(actor, POINTS_ASSESSMENT_MANAGE, POINTS_NOTICE_PUBLISH).require(org);
         var now = store.now();
         var rows = db.assessments(org).stream().map(row -> view(row, now))
                 .filter(row -> status == null || status.equals(row.get("status"))).toList();
-        return page("assessments", actor, limit, cursor, org, status).slice(rows);
+        return page("assessments", actor, limit, cursor, org, status).sliceResult(rows);
     }
 
     public Map<String,Object> get(long actor, String id) {
@@ -263,14 +265,14 @@ public class PointsAssessments {
         return data;
     }
 
-    public Map<String,Object> notices(long user, int limit, String cursor) {
+    public PageResult<Map<String,Object>> notices(long user, int limit, String cursor) {
         var person = auth.self(user);
         var now = store.now();
         var rows = db.active(now).stream().filter(n -> visible(n, person, now, false)).map(this::noticeView).toList();
-        return page("my-notices",user,limit,cursor,person).slice(rows);
+        return page("my-notices",user,limit,cursor,person).sliceResult(rows);
     }
 
-    public Map<String,Object> rows(long user, String id, int limit, String cursor) {
+    public PageResult<Map<String,Object>> rows(long user, String id, int limit, String cursor) {
         var person = auth.self(user);
         var notice = db.notice(id);
         if (!visible(notice, person, store.now(), false)) throw missing();
@@ -295,13 +297,13 @@ public class PointsAssessments {
             }
             items.add(item);
         }
-        var result = page("notice-rows",user,limit,cursor,id,person).slice(items);
+        var result = page("notice-rows",user,limit,cursor,id,person).sliceResult(items);
         result.put("notice",noticeView(notice));
         if (!visible(db.notice(id),person,store.now(),false)) throw missing();
         return result;
     }
 
-    public Map<String,Object> results(long user, int limit, String cursor) {
+    public PageResult<Map<String,Object>> results(long user, int limit, String cursor) {
         var person = auth.self(user);
         var rows = new ArrayList<Map<String,Object>>();
         for (var batch : db.results()) {
@@ -320,6 +322,6 @@ public class PointsAssessments {
             }
         }
         rows.sort(Comparator.comparing((Map<String,Object> row) -> java.time.Instant.parse((String)row.get("confirmedAt"))).reversed());
-        return page("my-assessments",user,limit,cursor,person).slice(rows);
+        return page("my-assessments",user,limit,cursor,person).sliceResult(rows);
     }
 }

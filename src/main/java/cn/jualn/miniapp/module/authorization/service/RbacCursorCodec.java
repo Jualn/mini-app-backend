@@ -2,13 +2,13 @@ package cn.jualn.miniapp.module.authorization.service;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import cn.jualn.miniapp.module.admin.auth.support.AdminAuthCrypto;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.util.Base64;
 
 /**
@@ -20,8 +20,14 @@ public class RbacCursorCodec {
                          String highTime, String highId, long highOrder, String lastTime, String lastId) {
     }
 
-    private final byte[] key = AdminAuthCrypto.randomUrlToken(32).getBytes(StandardCharsets.US_ASCII);
+    private final byte[] key = newSigningKey();
     private final ObjectMapper json = new ObjectMapper();
+
+    private static byte[] newSigningKey() {
+        byte[] random = new byte[32];
+        new SecureRandom().nextBytes(random);
+        return Base64.getUrlEncoder().withoutPadding().encode(random);
+    }
 
     public String encode(Anchor anchor) {
         try {

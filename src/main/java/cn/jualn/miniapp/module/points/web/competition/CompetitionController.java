@@ -1,5 +1,9 @@
 package cn.jualn.miniapp.module.points.web.competition;
 
+import java.util.Map;
+
+import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
+
 import cn.jualn.miniapp.module.points.service.competition.CompetitionClaims;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
@@ -18,25 +22,25 @@ public class CompetitionController {
     private final CompetitionClaims competition;
 
     @GetMapping(MY_POINTS + "/intake-options")
-    ResponseEntity<?> intake(@RequestParam String organizationId, @RequestParam(defaultValue = "50") int limit,
+    ResponseEntity<PageResult<Map<String,Object>>> intake(@RequestParam String organizationId, @RequestParam(defaultValue = "50") int limit,
                              @RequestParam(required = false) String cursor) {
         return ok(competition.intake(user(), organizationId, limit, cursor));
     }
 
     @GetMapping(MY_POINTS + "/competition-editions")
-    ResponseEntity<?> myEditions(@RequestParam String organizationId, @RequestParam(defaultValue = "50") int limit,
+    ResponseEntity<PageResult<Map<String,Object>>> myEditions(@RequestParam String organizationId, @RequestParam(defaultValue = "50") int limit,
                                  @RequestParam(required = false) String cursor) {
         return ok(competition.editions(user(), false, organizationId, null, limit, cursor));
     }
 
     @GetMapping(ADMIN_POINTS + "/competition-editions")
-    ResponseEntity<?> editions(@RequestParam String organizationId, @RequestParam(required = false) String keyword,
+    ResponseEntity<PageResult<Map<String,Object>>> editions(@RequestParam String organizationId, @RequestParam(required = false) String keyword,
                                @RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
         return ok(competition.editions(admin(), true, organizationId, keyword, limit, cursor));
     }
 
     @GetMapping(MY_CLAIMS)
-    ResponseEntity<?> myClaims(@RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
+    ResponseEntity<PageResult<Map<String,Object>>> myClaims(@RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
         return ok(competition.claims(user(), false, null, limit, cursor));
     }
 
@@ -57,7 +61,7 @@ public class CompetitionController {
     }
 
     @GetMapping(CLAIMS)
-    ResponseEntity<?> claims(@RequestParam(required = false) String organizationId, @RequestParam(defaultValue = "50") int limit,
+    ResponseEntity<PageResult<Map<String,Object>>> claims(@RequestParam(required = false) String organizationId, @RequestParam(defaultValue = "50") int limit,
                              @RequestParam(required = false) String cursor) {
         return ok(competition.claims(admin(), true, organizationId, limit, cursor));
     }
@@ -79,7 +83,7 @@ public class CompetitionController {
     }
 
     @GetMapping(RECORDS)
-    ResponseEntity<?> records(@RequestParam(required = false) String organizationId, @RequestParam(required = false) String personId,
+    ResponseEntity<PageResult<Map<String,Object>>> records(@RequestParam(required = false) String organizationId, @RequestParam(required = false) String personId,
                               @RequestParam(required = false) String editionId, @RequestParam(defaultValue = "50") int limit,
                               @RequestParam(required = false) String cursor) {
         return ok(competition.records(admin(), organizationId, personId, editionId, limit, cursor));

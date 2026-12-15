@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.search.service.impl;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.module.activity.api.ActivityVisibility;
-import cn.jualn.miniapp.module.activity.model.ParticipationAudience;
+import cn.jualn.miniapp.module.activity.api.ParticipationAudience;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.result.PageResult;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;

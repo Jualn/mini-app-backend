@@ -3,8 +3,7 @@ package cn.jualn.miniapp.module.learningtask.service.assignment;
 import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.module.learningtask.entity.LearningAssignment;
 import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
-import cn.jualn.miniapp.module.learningtask.model.AssignmentDetail;
-import cn.jualn.miniapp.module.learningtask.model.TaskDetail;
+import cn.jualn.miniapp.module.learningtask.model.AssignmentContext;
 import cn.jualn.miniapp.module.learningtask.service.access.AssignmentOwnership;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
@@ -40,23 +39,20 @@ public class LearningAssignmentReads {
         this.clock = clock;
     }
 
-    public AssignmentView adminAssignment(long taskId, long assignmentId) {
+    public AssignmentContext adminAssignment(long taskId, long assignmentId) {
         this.authority.authorize(TaskAction.ASSIGNMENT_READ, taskId, null);
         LearningTask t = state.task(taskId);
         LearningAssignment a = state.assignment(taskId, assignmentId);
         this.authority.authorize(TaskAction.ASSIGNMENT_READ, taskId, a.getUserId());
-        var fact = snapshots.result(t, a, null, null, TaskRules.precision(PlatformTime.businessNow(clock)));
-        return new AssignmentView(fact.task(), fact.assignment());
+        return snapshots.assignment(t, a, TaskRules.precision(PlatformTime.businessNow(clock)));
     }
 
-    public AssignmentView mine(long taskId, long assignmentId) {
+    public AssignmentContext mine(long taskId, long assignmentId) {
         this.authority.authorize(TaskAction.MY_READ, taskId, null);
         LearningTask t = state.task(taskId);
         LearningAssignment a = state.assignment(taskId, assignmentId);
         ownership.owner(TaskAction.MY_READ, taskId, a);
-        var fact = snapshots.result(t, a, null, null, TaskRules.precision(PlatformTime.businessNow(clock)));
-        return new AssignmentView(fact.task(), fact.assignment());
+        return snapshots.assignment(t, a, TaskRules.precision(PlatformTime.businessNow(clock)));
     }
 
-    public record AssignmentView(TaskDetail task, AssignmentDetail assignment) {}
 }

@@ -7,11 +7,11 @@ import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningSubmissionMapper;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
 import cn.jualn.miniapp.module.learningtask.model.AllocationStatus;
+import cn.jualn.miniapp.module.learningtask.model.AssignmentContext;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentDetail;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentProgress;
 import cn.jualn.miniapp.module.learningtask.model.SubmissionWindow;
 import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
-import cn.jualn.miniapp.module.learningtask.model.TaskWriteResult;
 import cn.jualn.miniapp.module.learningtask.service.access.AssignmentOwnership;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
@@ -83,13 +83,13 @@ public class LearningTaskAssignments {
         this.clock = clock;
     }
 
-    public TaskWriteResult window(long taskId, long assignmentId, SubmissionWindow command, String tag, String key) {
+    public AssignmentContext window(long taskId, long assignmentId, SubmissionWindow command, String tag, String key) {
         boolean first = "FIRST_SUBMISSION".equals(command.kind());
         TaskAction action = first ? TaskAction.FIRST_WINDOW : TaskAction.LATE_WINDOW;
         long actor = this.authority.authorize(action, taskId, null);
         var task = state.task(taskId);
         var assignment = state.assignment(taskId, assignmentId);
-        return receipts.once(actor, false, "changeLearningTaskAssignmentWindow", assignmentId, key, command, () -> {
+        return receipts.onceAssignment(actor, false, "changeLearningTaskAssignmentWindow", assignmentId, key, command, () -> {
             versions.checkAssignment(tag, task, assignment);
             var now = TaskRules.precision(PlatformTime.businessNow(clock));
             var endsAt = TaskRules.precision(LocalDateTime.ofInstant(command.endsAt().toInstant(), TimeConfig.BUSINESS_ZONE));
@@ -118,16 +118,16 @@ public class LearningTaskAssignments {
             state.saveAssignment(assignment);
             ledger.audit(taskId, assignmentId, actor, "changeLearningTaskAssignmentWindow", reason, previous, endsAt.toString(), false, now);
             this.acceptance.reconcile(taskId, now);
-            return snapshots.result(task, assignment, null, null, now);
+            return snapshots.assignment(task, assignment, now);
         });
     }
 
-    public TaskWriteResult revoke(long taskId, long assignmentId, RevokeAssignmentCommand c, String tag, String key) {
+    public AssignmentContext revoke(long taskId, long assignmentId, RevokeAssignmentCommand c, String tag, String key) {
         this.authority.authorize(TaskAction.REVOKE, taskId, null);
         LearningTask t = state.task(taskId);
         LearningAssignment a = state.assignment(taskId, assignmentId);
         long actor = this.authority.authorize(TaskAction.REVOKE, taskId, a.getUserId());
-        return receipts.once(actor, false, "revokeLearningTaskAssignment", assignmentId, key, c, () -> {
+        return receipts.onceAssignment(actor, false, "revokeLearningTaskAssignment", assignmentId, key, c, () -> {
             versions.checkAssignment(tag, t, a);
             TaskRules.published(t);
             TaskText.reason(c.reason());
@@ -146,16 +146,16 @@ public class LearningTaskAssignments {
             ledger.audit(taskId, assignmentId, actor, "revokeLearningTaskAssignment", c.reason(), "ACTIVE", "REVOKED", false, now);
             this.acceptance.accept(List.of(noticeFactory.notice(t, a, "ASSIGNMENT_REVOKED", assignmentId + ":REVOKED", null)));
             this.acceptance.reconcile(taskId, now);
-            return snapshots.result(t, a, null, null, now);
+            return snapshots.assignment(t, a, now);
         });
     }
 
-    public TaskWriteResult confirm(long taskId, long assignmentId, String tag, String key) {
+    public AssignmentContext confirm(long taskId, long assignmentId, String tag, String key) {
         this.authority.authorize(TaskAction.CONFIRM, taskId, null);
         LearningTask t = state.task(taskId);
         LearningAssignment a = state.assignment(taskId, assignmentId);
         long user = ownership.owner(TaskAction.CONFIRM, taskId, a);
-        return receipts.once(user, true, "confirmLearningTask", assignmentId, key, Boolean.TRUE, () -> {
+        return receipts.onceAssignment(user, true, "confirmLearningTask", assignmentId, key, Boolean.TRUE, () -> {
             LocalDateTime now = TaskRules.precision(PlatformTime.businessNow(clock));
             materials.checkMaterialWrite(tag, t, a, now);
             TaskRequirements r = storage.read(t.getRequirements(), TaskRequirements.class);
@@ -170,7 +170,7 @@ public class LearningTaskAssignments {
             a.setProgress(AssignmentProgress.COMPLETED.name());
             state.saveAssignment(a);
             this.acceptance.reconcile(taskId, now);
-            return snapshots.result(t, a, null, null, now);
+            return snapshots.assignment(t, a, now);
         });
     }
 }

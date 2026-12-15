@@ -6,7 +6,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public record AdminActivityRegistrationResourceVO(
+public record AdminActivityRegistrationResponse(
         String registrationId,
         String activityId,
         String userId,

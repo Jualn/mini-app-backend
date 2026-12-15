@@ -1,12 +1,14 @@
 package cn.jualn.miniapp.module.points.service.hours;
 
+import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
+
 import static cn.jualn.miniapp.module.points.model.PointsPage.page;
 
 import cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization;
 import cn.jualn.miniapp.module.points.service.receipt.PointsCommandReceipts;
 
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
-import cn.jualn.miniapp.module.activity.api.ActivityServiceAttendanceAccess;
+import cn.jualn.miniapp.module.activity.service.participation.ActivityServiceAttendanceAccess;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Decision;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization.Duty;
@@ -60,7 +62,9 @@ public class ServiceHoursService {
                 .map(row -> view(context.session(), row, now)).toList());
     }
 
-    public Map<String,Object> personOptions(long actor, String sessionId, String organization, String stage, String q,
+    public record PersonOption(String personId, String displayName) {}
+
+    public PageResult<PersonOption> personOptions(long actor, String sessionId, String organization, String stage, String q,
                                             int limit, String cursor) {
         var context = context(sessionId);
         authorization.read(actor, matching(ROSTER_READ,context.item().category())).require(context.item().organization());
@@ -76,10 +80,10 @@ public class ServiceHoursService {
                 .filter(person -> organization == null || organization.equals(owner)
                         || people.positiveOrganizations(person, now).contains(organization))
                 .filter(person -> stage == null || stage.equals(people.developmentStage(person, now)))
-                .map(person -> wire("personId", person, "displayName", personName(person)))
-                .filter(person -> q == null || person.get("displayName").toString().contains(q))
+                .map(person -> new PersonOption(person, personName(person)))
+                .filter(person -> q == null || person.displayName().contains(q))
                 .toList();
-        return page("service-person-options", actor, limit, cursor, sessionId, organization, stage, q).slice(candidates);
+        return page("service-person-options", actor, limit, cursor, sessionId, organization, stage, q).sliceResult(candidates);
     }
 
     public JsonNode addParticipants(long actor, String sessionId, String key, JsonNode body) {

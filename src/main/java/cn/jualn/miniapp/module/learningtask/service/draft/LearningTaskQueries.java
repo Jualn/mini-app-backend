@@ -1,13 +1,11 @@
 package cn.jualn.miniapp.module.learningtask.service.draft;
 
-import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper;
 import cn.jualn.miniapp.module.learningtask.model.TaskDetail;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.state.LockedTaskState;
-import cn.jualn.miniapp.module.learningtask.service.state.TaskRules;
 import cn.jualn.miniapp.module.learningtask.service.state.TaskSnapshots;
 import cn.jualn.miniapp.module.learningtask.service.state.TaskText;
 import java.time.Clock;
@@ -51,7 +49,7 @@ public class LearningTaskQueries {
     public TaskDetail get(long taskId) {
         this.authority.authorize(TaskAction.READ, taskId, null);
         LearningTask t = state.task(taskId);
-        return snapshots.result(t, null, null, null, TaskRules.precision(PlatformTime.businessNow(clock))).task();
+        return snapshots.taskDetail(t);
     }
 
     public AdminTaskPage listAdmin(AdminTaskQuery query) {

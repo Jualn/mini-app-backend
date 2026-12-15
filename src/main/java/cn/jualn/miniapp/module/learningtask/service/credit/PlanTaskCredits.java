@@ -2,14 +2,18 @@ package cn.jualn.miniapp.module.learningtask.service.credit;
 
 import cn.jualn.miniapp.module.learningtask.model.CreditSelection;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
+import cn.jualn.miniapp.module.points.api.LearningCreditAccounting.CreditEntry;
+import cn.jualn.miniapp.module.points.api.LearningCreditAccounting.CreditProjection;
+import cn.jualn.miniapp.module.points.api.LearningCreditAccounting.CreditUpdate;
+import cn.jualn.miniapp.module.points.api.LearningCreditAccounting;
 import org.springframework.stereotype.Component;
 
 @Component
 public class PlanTaskCredits implements TaskCreditAccess {
-    private final cn.jualn.miniapp.module.points.api.LearningCreditAccounting credits;
+    private final LearningCreditAccounting credits;
     private final LearningTaskScopePolicy scopes;
 
-    public PlanTaskCredits(cn.jualn.miniapp.module.points.api.LearningCreditAccounting credits, LearningTaskScopePolicy scopes) {
+    public PlanTaskCredits(LearningCreditAccounting credits, LearningTaskScopePolicy scopes) {
         this.credits = credits;
         this.scopes = scopes;
     }
@@ -35,19 +39,19 @@ public class PlanTaskCredits implements TaskCreditAccess {
     }
 
     @Override
-    public java.util.Map<String, Object> creditEntry(CreditSelection credit, long assignment) {
+    public CreditEntry creditEntry(CreditSelection credit, long assignment) {
         return credits.entry(credit.planId(), assignment);
     }
 
     @Override
     public void creditFact(CreditSelection credit, String person, long task,
                            long assignment, long submission, String review, boolean eligible, boolean extended) {
-        credits.update(credit.planId(), credit.revisionId(), person, task, assignment, submission,
-                credit.period().from(), credit.period().through(), review, eligible, credit.project(), credit.creditedOn(), extended);
+        credits.update(new CreditUpdate(credit.planId(), credit.revisionId(), person, task, assignment, submission,
+                credit.period().from(), credit.period().through(), review, eligible, credit.project(), credit.creditedOn(), extended));
     }
 
     @Override
-    public java.util.Map<String, Object> creditResult(CreditSelection credit, long assignment) {
+    public CreditProjection creditResult(CreditSelection credit, long assignment) {
         return credits.projection(credit.planId(), assignment);
     }
 }

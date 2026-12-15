@@ -477,9 +477,9 @@ class PostCommunityDatabaseTest {
         @Bean ContentSafetyInvalidation invalidation(){return mock(ContentSafetyInvalidation.class);}
         @Bean CanonicalCommentService canonical(){return mock(CanonicalCommentService.class);}
         @Bean cn.jualn.miniapp.module.article.service.ArticleService articles(){return mock(cn.jualn.miniapp.module.article.service.ArticleService.class);}
-        @Bean cn.jualn.miniapp.module.activity.api.ActivityPublicAccess activityAccess(){return mock(cn.jualn.miniapp.module.activity.api.ActivityPublicAccess.class);}
+        @Bean cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess activityAccess(){return mock(cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess.class);}
         @Bean cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess eventAccess(){return mock(cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess.class);}
-        @Bean cn.jualn.miniapp.module.activity.api.ActivityInteractionSubject activities(){return mock(cn.jualn.miniapp.module.activity.api.ActivityInteractionSubject.class);}
+        @Bean cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject activities(){return mock(cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject.class);}
         @Bean cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject events(){return mock(cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject.class);}
         @Bean InteractionSubjects subjects(PostInteractionSubject s){return new InteractionSubjects(List.of(s));}
         @Bean cn.jualn.miniapp.module.notify.service.NotifyService notifications(){return mock(cn.jualn.miniapp.module.notify.service.NotifyService.class);}

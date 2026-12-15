@@ -158,7 +158,7 @@ class ActivityServiceImplTest {
         when(activityMapper.selectForUpdate(102L)).thenReturn(previous, saved);
         when(activityMapper.update(org.mockito.ArgumentMatchers.<Activity>isNull(), any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(1);
         when(timelineService.listTimelinesByTarget(TargetType.ACTIVITY, 102L)).thenReturn(List.of(oldNode), List.of(oldNode), List.of(newNode));
-        service.drafts().updateAdminActivity(cn.jualn.miniapp.module.activity.model.management.AdminActivitySaveBO.builder()
+        service.drafts().updateAdminActivity(cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand.builder()
                 .id(102L).operatorId(9L).title("frozen title").location("new room").build());
         var snapshot = org.mockito.ArgumentCaptor.forClass(cn.jualn.miniapp.module.notify.bo.NotificationCenterBO.Snapshot.class);
         verify(notifyService).enqueueBusinessNotification(org.mockito.ArgumentMatchers.eq(TargetType.ACTIVITY), org.mockito.ArgumentMatchers.eq(102L),
@@ -213,7 +213,7 @@ class ActivityServiceImplTest {
 
     @Test
     void increaseCommentCount_shouldUpdateDbAndEvictDetailCache() {
-        var subject = new cn.jualn.miniapp.module.activity.api.ActivityInteractionSubject(activityMapper, redisService);
+        var subject = new cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject(activityMapper, redisService);
         subject.commentApproved(88L);
 
         verify(activityMapper).increaseCommentCount(88L);

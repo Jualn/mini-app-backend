@@ -10,7 +10,7 @@ import cn.jualn.miniapp.module.timeline.vo.TimelineScheduleVO;
 @Data
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @EqualsAndHashCode(callSuper = true)
-public class ActivityDetailResourceVO extends ActivitySummaryVO {
+public class ActivityDetailResponse extends ActivitySummaryVO {
     private com.fasterxml.jackson.databind.JsonNode participation;
     private List<TimelineNode> timeline;
     private List<Section> sections;

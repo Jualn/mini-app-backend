@@ -120,9 +120,27 @@ class LearningTaskTransactionReplayTest {
         assertEquals("a9d93d46d53554c90d5b996ef2eb6f637e4e3bf508ef70ba9b8113492edd157e", receipts.request(9, true, "submitLearningTask",
                 42, "key", new SubmitMaterialCommand("正文", List.of(88L), true)).getFingerprint());
         var storage = context.getBean(LearningTaskStorageJson.class);
-        assertEquals(RECEIPT, storage.writeReceipt(storage.readReceipt(RECEIPT)));
+        assertEquals(RECEIPT, storage.writeTaskReceipt(storage.readTaskReceipt(RECEIPT)));
         String previous = RECEIPT.replace("2026-10-17T08:00:00.123456", "2026-10-17 08:00:00");
-        assertEquals(DEADLINE.withNano(0), storage.readReceipt(previous).task().firstDeadline());
+        assertEquals(DEADLINE.withNano(0), storage.readTaskReceipt(previous).firstDeadline());
+    }
+
+    @Test
+    void historicalAssignmentCreditProjectionRetainsOnlyStoredFields() throws Exception {
+        var storage = context.getBean(LearningTaskStorageJson.class);
+        var json = context.getBean(ObjectMapper.class);
+        for (String historicalProjection : List.of(
+                """
+                {"state":"NOT_COUNTED","statusText":"尚未提交学习成果"}
+                """,
+                """
+                {"state":"COUNTED","statusText":"学习成果已通过","entryId":"entry-1","points":"1.50"}
+                """)) {
+            var assignment = "{\"assignmentId\":\"19\",\"taskId\":\"42\",\"creditResult\":" + historicalProjection.strip() + "}";
+            var receipt = RECEIPT.replace("\"assignment\":null", "\"assignment\":" + assignment);
+            var decoded = storage.readSubmissionReceipt(receipt).assignment().creditResult();
+            assertEquals(json.readTree(historicalProjection), json.readTree(storage.write(decoded)));
+        }
     }
 
     @Test
@@ -138,7 +156,7 @@ class LearningTaskTransactionReplayTest {
         when(tasks.lock(42L)).thenReturn(current);
         var drafts = context.getBean(LearningTaskDrafts.class);
         var replay = drafts.create(DRAFT, "key");
-        assertEquals(RECEIPT, context.getBean(LearningTaskStorageJson.class).write(replay));
+        assertEquals(RECEIPT, context.getBean(LearningTaskStorageJson.class).writeTaskReceipt(replay));
         verify(providers).authorize(TaskAction.CREATE, 42L, 17L);
         when(providers.authorize(TaskAction.CREATE, 42L, 17L)).thenThrow(new IllegalStateException("revoked"));
         assertThrows(IllegalStateException.class, () -> drafts.create(DRAFT, "key"));

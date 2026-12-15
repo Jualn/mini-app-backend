@@ -10,9 +10,9 @@ import cn.jualn.miniapp.module.learningtask.web.credit.CreditManagementRequest.B
 import cn.jualn.miniapp.module.learningtask.web.credit.CreditManagementRequest.Preview;
 import cn.jualn.miniapp.module.learningtask.web.draft.AdminTaskResponse;
 import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftConverter;
+import cn.jualn.miniapp.module.points.api.LearningCreditAccounting.CreditEntry;
 import java.math.BigInteger;
 import java.util.List;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -28,7 +28,7 @@ public class LearningTaskCreditController {
     public record PreviewResponse(String previewId, String expiresAt, BigInteger pendingCount, BigInteger rejectedCount,
                                   BigInteger creditedCount, BigInteger affectedCount) {}
     public record SkippedAssignmentResponse(String assignmentId, String reason) {}
-    public record BackfillResponse(List<Map<String, Object>> entries, List<SkippedAssignmentResponse> skipped) {}
+    public record BackfillResponse(List<CreditEntry> entries, List<SkippedAssignmentResponse> skipped) {}
 
     @PostMapping(TASK + "/credit-change-preview")
     ResponseEntity<PreviewResponse> preview(@PathVariable String taskId, @RequestBody Preview body,
@@ -44,7 +44,7 @@ public class LearningTaskCreditController {
     ResponseEntity<AdminTaskResponse> apply(@PathVariable String taskId, @RequestBody Apply body,
                                             @RequestHeader(value = "If-Match", required = false) String tag,
                                             @RequestHeader(value = "Idempotency-Key", required = false) String key) {
-        var task = tasks.applyCredit(TaskHttpValues.taskId(taskId), body.previewId(), tag, key).task();
+        var task = tasks.applyCredit(TaskHttpValues.taskId(taskId), body.previewId(), tag, key);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).eTag(LearningTaskEtags.task(task)).body(ids.detail(task));
     }
 

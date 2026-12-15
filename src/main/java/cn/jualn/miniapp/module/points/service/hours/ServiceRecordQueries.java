@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.points.service.hours;
 
+import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
+
 import static cn.jualn.miniapp.module.points.model.PointsPage.page;
 
 import cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization;
@@ -44,13 +46,13 @@ public class ServiceRecordQueries {
         return ServiceRecordHistory.history(store, row);
     }
 
-    public Map<String,Object> records(long actor, boolean admin, String organization, String person, String session,
+    public PageResult<Map<String,Object>> records(long actor, boolean admin, String organization, String person, String session,
                                      String category, LocalDate from, LocalDate through, String state,
                                      int limit, String cursor) {
         var filter = recordFilter(actor, admin, organization, person, session, category, from, through, state);
         var page = page("service-records-" + admin, actor, limit, cursor, organization, filter.person(), session,
                 category, from, through, state);
-        return page.result(store.records(filter, page.offset(), page.fetch()).stream().map(ServiceHoursService::view).toList());
+        return page.fromWindow(store.records(filter, page.offset(), page.fetch()).stream().map(ServiceHoursService::view).toList());
     }
 
     public byte[] exportRecords(long actor, String organization, String person, String session, String category,

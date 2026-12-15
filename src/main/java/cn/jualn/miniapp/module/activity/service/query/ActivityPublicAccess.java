@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.activity.api;
+package cn.jualn.miniapp.module.activity.service.query;
 
 import cn.jualn.miniapp.module.activity.service.query.PublishedActivity;
 import cn.jualn.miniapp.module.activity.entity.Activity;

@@ -10,7 +10,9 @@
 
 ## 当前管理员的界面授权
 
-`getMyAdminCapabilities` 在请求头 `X-Admin-Context: duties` 下由 UnifiedAuthorizationService 在同一读事务计算当前能力、完整有效职责码和本人受委派历史标志，使用所有来源中最早的刷新边界。省略偏好保持旧响应。UI 可复用到截止时间，业务读写必须使用当前服务端授权，不能要求调用方先查职责。新业务的对象动作随业务结果批量提供，人员或组织选项按用途分页，避免逐行查询或客户端自行拼装授权。跨端规则见 Contracts API Guidelines。
+界面配置查询独立于职责预览、提交与任命写用例。签名分页游标由授权模块自行生成进程内密钥，不依赖管理员登录实现；游标不提供授权。
+
+`getMyAdminCapabilities` 在请求头 `X-Admin-Context: duties` 下由 `DutyCapabilityQueries` 在同一读事务计算当前能力、完整有效职责码和本人受委派历史标志，使用所有来源中最早的刷新边界。省略偏好保持旧响应。UI 可复用到截止时间，业务读写必须使用当前服务端授权，不能要求调用方先查职责。新业务的对象动作随业务结果批量提供，人员或组织选项按用途分页，避免逐行查询或客户端自行拼装授权。跨端规则见 Contracts API Guidelines。
 
 在 R4 业务目录过渡期间，用 `node tools/pin-contracts.mjs <基础提交完整 SHA> --admin-context <授权契约完整 SHA>` 固定输入。仅叠加锁文件列出的三份授权文件。升级到已包含这些定义的统一版本后，去掉扩展参数重新固定并核对生成物。
 

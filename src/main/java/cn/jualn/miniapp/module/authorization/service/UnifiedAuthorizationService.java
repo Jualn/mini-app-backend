@@ -14,11 +14,8 @@ import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
 
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
 
-import cn.jualn.miniapp.common.web.AdminQuery;
-
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
-import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,14 +49,12 @@ import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.Authorit
 import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.Binding;
 import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.AuthorityRow;
 import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.PreviewRow;
-import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.CommandRow;
-import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.CursorRow;
+import cn.jualn.miniapp.module.authorization.mapper.CursorRow;
 
 /**
  * One MySQL owner transaction for existing RBAC effects, Person-owned scopes, provenance, audit and fixed receipts.
  */
 @Service
-@RequiredArgsConstructor
 @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.REPEATABLE_READ)
 public class UnifiedAuthorizationService {
 
@@ -72,6 +67,22 @@ public class UnifiedAuthorizationService {
     private final UnifiedDutyCatalog duties;
     private final UnifiedDutyReader reader;
     private final PersonBusinessScopes persons;
+    private final UnifiedCommandReceipts receipts;
+
+    public UnifiedAuthorizationService(AdminAuditJournal managementAudit, UnifiedMapper mapper, RbacMapper rbac,
+            RbacAuthorizationReader authorization, TransactionalAuthorization locks, RbacCatalog catalog,
+            UnifiedDutyCatalog duties, UnifiedDutyReader reader, PersonBusinessScopes persons) {
+        this.managementAudit = managementAudit;
+        this.mapper = mapper;
+        this.rbac = rbac;
+        this.authorization = authorization;
+        this.locks = locks;
+        this.catalog = catalog;
+        this.duties = duties;
+        this.reader = reader;
+        this.persons = persons;
+        this.receipts = new UnifiedCommandReceipts(mapper, reader, managementAudit);
+    }
 
     @org.springframework.beans.factory.annotation.Autowired
     private cn.jualn.miniapp.module.person.service.access.DutyCandidateDirectory candidates;
@@ -208,7 +219,7 @@ public class UnifiedAuthorizationService {
         if(q!=null && (q.isBlank() || q.length()>100)) throw RbacProblems.invalidQuery("q");
     }
     private String candidateBinding(CandidateSource s,Object request) {
-        return hash(java.util.Arrays.asList(request,s.context().epoch(),s.context().actor().authorizationVersion(),
+        return receipts.fingerprint(java.util.Arrays.asList(request,s.context().epoch(),s.context().actor().authorizationVersion(),
                 s.context().actor().catalogVersion(),s.authority(),s.ceilings(),rbac.candidateDirectoryVersion()));
     }
     private long candidateOffset(long actor,String binding,String cursor,LocalDateTime at) {
@@ -237,87 +248,6 @@ public class UnifiedAuthorizationService {
         return new EffectiveDuties(Long.toString(user), target.getVersion(), c.actor().catalogVersion(), RbacTime.wire(c.at()), p.items(), p.next());
     }
 
-    public record AdminContext(RbacQueryService.CapabilitiesBO capabilities,
-                               List<String> effectiveDutyCodes, boolean hasDelegationHistory) {}
-
-    // One gate, actor and evaluation instant for grants, scope boundaries and duty flags.
-    public AdminContext adminContext(long actor) {
-        persons.lock(false);
-        var at = rbac.now();
-        var decision = authorization.readCurrent(actor, at);
-        var base = RbacQueryService.projectCapabilities(decision);
-        if (!decision.canUseAdmin()) return new AdminContext(base, List.of(), false);
-        var codes = duties.templates().stream().map(template -> template.dutyCode()).distinct().toList();
-        var summary = evaluateDuties(decision, codes, persons.forUser(actor), at, base.refreshAfter());
-        var effective = summary.items().stream().filter(UnifiedModels.DutySummaryItem::effective)
-                .map(UnifiedModels.DutySummaryItem::dutyCode).toList();
-        boolean history = mapper.hasDelegationHistory(actor);
-        if (!summary.refreshAfter().isAfter(rbac.now())) throw AdminQuery.unavailable();
-        return new AdminContext(new RbacQueryService.CapabilitiesBO(decision, summary.refreshAfter()), effective, history);
-    }
-
-    private record EvaluatedDuties(LocalDateTime refreshAfter, List<UnifiedModels.DutySummaryItem> items) {}
-
-    private EvaluatedDuties evaluateDuties(RbacModels.Decision currentDecision, List<String> requested,
-            List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope> rows,
-            LocalDateTime at, LocalDateTime limit) {
-        var refresh = limit;
-        var items = new ArrayList<UnifiedModels.DutySummaryItem>();
-        var byDuty = rows.stream().filter(row -> row.dutyCode() != null).collect(java.util.stream.Collectors.groupingBy(
-                cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope::dutyCode));
-        for (var code : requested) {
-            boolean effective = reader.managementOwner(currentDecision, code) != null;
-            if (duties.supported(code)) {
-                for (var scope : byDuty.getOrDefault(code, List.of())) {
-                    // Evaluate every source even after finding a match.
-                    boolean current = "EFFECTIVE".equals(reader.reason(scope, at));
-                    effective = effective || current;
-                    refresh = reader.refreshBoundary(scope, at, refresh);
-                }
-            }
-            items.add(new UnifiedModels.DutySummaryItem(code, effective));
-        }
-        return new EvaluatedDuties(refresh, items);
-    }
-
-    public UnifiedModels.DutySummary dutySummary(long actor, List<String> requested) {
-        AdminQuery.validate(requested, "dutyCode", 32);
-        for (var code : requested) {
-            if (duties.templates().stream().noneMatch(template -> template.dutyCode().equals(code))) {
-                throw AdminQuery.invalid("dutyCode");
-            }
-        }
-        try {
-            // The gate, subject, directory versions and proofs all share this transaction snapshot.
-            persons.lock(false);
-            var at = rbac.now();
-            var subject = rbac.subject(actor);
-            if (subject == null || !RbacAuthorizationReader.accountEligible(subject, at)) {
-                throw new ContractProblemException(HttpStatus.UNAUTHORIZED, "/problems/admin-authentication-required", "Management session required");
-            }
-            if (subject.getSource() == null || !Set.of("ASSIGNMENT").contains(subject.getSource())) {
-                throw AdminQuery.unavailable();
-            }
-            var permissions = rbac.permissions();
-            var roles = rbac.roles();
-            catalog.verify(permissions, roles, rbac.members());
-            var version = reader.runtimeVersion(catalog.runtimeVersion(permissions, roles));
-            var rows = persons.forUser(actor);
-            var currentDecision = authorization.readCurrent(actor, at);
-            var summary = evaluateDuties(currentDecision, requested, rows, at, at.plusSeconds(60));
-            var refresh = summary.refreshAfter();
-            var items = summary.items();
-            if (subject.getVersion() == null || subject.getVersion().isBlank() || !refresh.isAfter(rbac.now())) {
-                throw AdminQuery.unavailable();
-            }
-            return new UnifiedModels.DutySummary(Long.toString(actor), subject.getVersion(), version,
-                    RbacTime.wire(at), RbacTime.wire(refresh), List.copyOf(items));
-        } catch (RuntimeException failure) {
-            AdminQuery.rethrowAuthentication(failure);
-            throw AdminQuery.unavailable();
-        }
-    }
-
     public AuthorityPage authorities(long actor, int size, String cursor) {
         var c = open(actor, false);
         boolean root = root(c.actor()) != null;
@@ -338,7 +268,7 @@ public class UnifiedAuthorizationService {
         target(user);
         managementAudit.confirmed(actor, "grantDelegationAuthority", "AUTHORIZATION", Long.toString(user));
         if (!reader.eligible(user, c.at())) throw forbidden();
-        var prior = replay(actor, "grantDelegationAuthority", Long.toString(user), key, request, Authority.class);
+        var prior = receipts.replay(actor, "grantDelegationAuthority", Long.toString(user), key, request, Authority.class);
         if (prior != null) return prior;
         var expires = expiry(request.expiresAt());
         future(expires, c.at());
@@ -370,7 +300,7 @@ public class UnifiedAuthorizationService {
         one(mapper.insertAuthority(a));
         var response = authorityWithoutProof(a, "ACTIVE");
         managementAudit.delegation(a, request.ceilings(), bindings, actor, a.getChangeId(), "GRANT", c.at());
-        saveCommand(a.getChangeId(), actor, "grantDelegationAuthority", Long.toString(user), key, request, response, a, c.at());
+        receipts.save(a.getChangeId(), actor, "grantDelegationAuthority", Long.toString(user), key, request, response, a, c.at());
         revise(user, c.at());
         persons.advance(c.epoch());
         var finalAt = rbac.now();
@@ -393,7 +323,7 @@ public class UnifiedAuthorizationService {
         intent = resolveDeadlines(intent, c.actor(), c.at());
         authorize(actor, c.actor(), intent, c.at(), true);
         String target = intentTarget(intent);
-        var prior = replay(actor, "previewDutyChange", target, key, intent, Preview.class);
+        var prior = receipts.replay(actor, "previewDutyChange", target, key, intent, Preview.class);
         if (prior != null) return prior;
         var row = new PreviewRow();
         row.setId(id());
@@ -406,7 +336,7 @@ public class UnifiedAuthorizationService {
         var impacts = impacts(intent, c.at());
         var first = page(actor, "preview:" + row.getId(), impacts, 20, null, c.at(), row.getSnapshotHash());
         var result = preview(row, c.actor(), first);
-        saveCommand(id(), actor, "previewDutyChange", target, key, intent, result, row, c.at());
+        receipts.save(id(), actor, "previewDutyChange", target, key, intent, result, row, c.at());
         return result;
     }
 
@@ -427,10 +357,10 @@ public class UnifiedAuthorizationService {
         var intent = resolveDeadlines(command.intent(), c.actor(), c.at());
         command = new Commit(command.previewId(), intent);
         authorize(actor, c.actor(), intent, c.at(), false);
-        var prior = replay(actor, "commitDutyChange", intentTarget(intent), key, command, Receipt.class);
+        var prior = receipts.replay(actor, "commitDutyChange", intentTarget(intent), key, command, Receipt.class);
         if (prior != null) return prior;
         var row = previewRow(actor, command.previewId());
-        if (!hash(intent).equals(hash(reader.decode(row.getIntentJson(), Intent.class)))) throw stale();
+        if (!receipts.fingerprint(intent).equals(receipts.fingerprint(reader.decode(row.getIntentJson(), Intent.class)))) throw stale();
         fresh(row, c.actor(), intent, c.at());
         authorize(actor, c.actor(), intent, c.at(), true);
         managementAudit.confirmed(actor, "commitDutyChange", "AUTHORIZATION", intentTarget(intent));
@@ -509,7 +439,7 @@ public class UnifiedAuthorizationService {
         }
         var version = target(changedUser).getVersion();
         var response = new Receipt(change, version, "ATOMIC", RbacTime.wire(c.at()), List.copyOf(assignments), List.copyOf(scopes));
-        saveCommand(change, actor, "commitDutyChange", intentTarget(intent), key, command, response, audit, c.at());
+        receipts.save(change, actor, "commitDutyChange", intentTarget(intent), key, command, response, audit, c.at());
         persons.advance(c.epoch());
         var finalAt = rbac.now();
         var current = authorization.readCurrent(actor, finalAt);
@@ -709,7 +639,7 @@ public class UnifiedAuthorizationService {
             state.add(impacts(intent, at));
             state.add(rbac.subject(sourceUser(intent)));
         }
-        return hash(state);
+        return receipts.fingerprint(state);
     }
 
     private long sourceUser(Intent intent) {
@@ -760,7 +690,7 @@ public class UnifiedAuthorizationService {
 
     private <T> Page<T> page(long actor, String resource, List<T> items, int size, String cursor, LocalDateTime at, String version) {
         if (size < 1 || size > 100) throw RbacProblems.invalidQuery("pageSize");
-        String binding = hash(List.of(resource, version, items));
+        String binding = receipts.fingerprint(List.of(resource, version, items));
         long offset = 0;
         if (cursor != null) {
             var c = mapper.cursor(cursor);
@@ -815,30 +745,6 @@ public class UnifiedAuthorizationService {
         return root;
     }
 
-    private <T> T replay(long actor, String op, String target, String key, Object request, Class<T> type) {
-        var c = mapper.command(actor, op, target, key);
-        if (c == null) return null;
-        if (!hash(request).equals(c.getFingerprint()))
-            throw problem(HttpStatus.CONFLICT, "unified-idempotency-conflict");
-        return reader.decode(c.getResultJson(), type);
-    }
-
-    private void saveCommand(String id, long actor, String op, String target, String key, Object request, Object result, Object audit, LocalDateTime now) {
-        var c = new CommandRow();
-        c.setId(id);
-        c.setActor(actor);
-        c.setOperation(op);
-        c.setTarget(target);
-        c.setCommandKey(key);
-        c.setFingerprint(hash(request));
-        c.setRequestJson(reader.encode(request));
-        c.setResultJson(reader.encode(result));
-        c.setAuditJson(reader.encode(audit));
-        c.setOccurredAt(now);
-        one(mapper.insertCommand(c));
-        if (!"previewDutyChange".equals(op)) managementAudit.operation(id, actor, op, "AUTHORIZATION", target, now);
-    }
-
     private void rbacAudit(long actor, RbacModels.Assignment a, RbacModels.Assignment before, String unified, LocalDateTime at) {
         String change = before == null ? a.getGrantChangeId() : a.getRevokeChangeId();
         var result = new RbacModels.Receipt(change, id(), before == null ? "GRANT" : "REVOKE", at, target(a.getUserId()).getVersion(), a);
@@ -850,7 +756,7 @@ public class UnifiedAuthorizationService {
         c.setAssignmentId(a.getId());
         c.setAction(result.action());
         c.setIdempotencyKey(id().getBytes(StandardCharsets.US_ASCII));
-        c.setRequestFingerprint(hash(List.of(unified, a.getId(), result.action())));
+        c.setRequestFingerprint(receipts.fingerprint(List.of(unified, a.getId(), result.action())));
         c.setReason("Unified duty change " + unified);
         c.setBeforeSnapshot(before == null ? null : reader.encode(before));
         c.setAfterSnapshot(reader.encode(a));
@@ -920,10 +826,6 @@ public class UnifiedAuthorizationService {
 
     private static String intentTarget(Intent i) {
         return "GRANT".equals(i.kind()) ? i.granteeUserId() : i.sourceType() + ":" + i.sourceId();
-    }
-
-    private String hash(Object value) {
-        return RbacCatalog.hash(reader.encode(value).getBytes(StandardCharsets.UTF_8));
     }
 
     private static long user(String value) {

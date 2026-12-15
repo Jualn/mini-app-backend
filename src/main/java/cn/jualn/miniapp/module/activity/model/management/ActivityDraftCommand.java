@@ -10,7 +10,7 @@ import java.util.List;
 
 @Data
 @Builder
-public class AdminActivitySaveBO {
+public class ActivityDraftCommand {
     private com.fasterxml.jackson.databind.JsonNode management;
     private com.fasterxml.jackson.databind.JsonNode participationPlan;
     private Boolean allowRegistrationAfterStart;

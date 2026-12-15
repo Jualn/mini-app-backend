@@ -8,8 +8,8 @@ import cn.jualn.miniapp.module.learningtask.mapper.LearningSubmissionMapper;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentProgress;
 import cn.jualn.miniapp.module.learningtask.model.ReviewStatus;
+import cn.jualn.miniapp.module.learningtask.model.SubmissionContext;
 import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
-import cn.jualn.miniapp.module.learningtask.model.TaskWriteResult;
 import cn.jualn.miniapp.module.learningtask.service.access.AssignmentOwnership;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
@@ -93,10 +93,10 @@ public class LearningTaskSubmissions {
     }
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public TaskWriteResult submit(long taskId, long assignmentId, SubmitMaterialCommand c, String tag, String key) {
+    public SubmissionContext submit(long taskId, long assignmentId, SubmitMaterialCommand c, String tag, String key) {
         long user = this.authority.authorize(TaskAction.SUBMIT, taskId, null);
         boolean manual = cn.jualn.miniapp.common.web.MobileWebRequest.active();
-        TaskWriteResult replay = writes.execute(status -> {
+        SubmissionContext replay = writes.execute(status -> {
             this.authority.authorize(TaskAction.SUBMIT, taskId, null);
             LearningTask t = state.task(taskId);
             LearningAssignment a = state.assignment(taskId, assignmentId);
@@ -109,7 +109,7 @@ public class LearningTaskSubmissions {
                     throw conflict("idempotency-conflict");
                 }
                 if (stored.getResult() != null) {
-                    return storage.readReceipt(stored.getResult());
+                    return storage.readSubmissionReceipt(stored.getResult());
                 }
             }
             checkConfiguration(t, c);
@@ -130,7 +130,7 @@ public class LearningTaskSubmissions {
             LearningTask t = state.task(taskId);
             LearningAssignment a = state.assignment(taskId, assignmentId);
             ownership.owner(TaskAction.SUBMIT, taskId, a);
-            return receipts.once(user, true, "submitLearningTask", assignmentId, key, c, () -> {
+            return receipts.onceSubmission(user, true, "submitLearningTask", assignmentId, key, c, () -> {
                 ownership.owner(TaskAction.SUBMIT, taskId, a);
                 LocalDateTime now = TaskRules.precision(PlatformTime.businessNow(clock));
                 checkConfiguration(t, c);
@@ -180,7 +180,7 @@ public class LearningTaskSubmissions {
                 state.saveAssignment(a);
                 creditFacts.updateCredit(t, a, s);
                 this.acceptance.reconcile(taskId, now);
-                return snapshots.result(t, a, s, null, now);
+                return snapshots.submission(t, a, s, now);
             });
         });
     }

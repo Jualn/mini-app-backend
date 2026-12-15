@@ -4,6 +4,7 @@ import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskSliceMapper;
 import cn.jualn.miniapp.module.learningtask.model.AllocationStatus;
+import cn.jualn.miniapp.module.learningtask.model.AssignmentContext;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentDetail;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentProgress;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentSubject;
@@ -14,7 +15,6 @@ import cn.jualn.miniapp.module.learningtask.model.TaskStatus;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentQueries;
-import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentReads.AssignmentView;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentReads;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskAssignments;
 import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientDisplays;
@@ -65,7 +65,7 @@ class LearningTaskRecipientDisplayTest {
         var display = new Display("张三", List.of(new Organization("org-1", "第一党支部")), null);
         when(providers.authorize(TaskAction.READ, 1L, null)).thenReturn(9L);
         when(mapper.page(1L, null, null, null, 0L, 20)).thenReturn(List.of(7L));
-        when(tasks.adminAssignment(1L, 7L)).thenReturn(new AssignmentView(null, assignment));
+        when(tasks.adminAssignment(1L, 7L)).thenReturn(new AssignmentContext(null, assignment));
         when(displays.assignments(9L, 1L, List.of(subject))).thenReturn(Map.of(subject.key(), display));
         var drafts = new LearningTaskDraftConverter();
         var queries = new LearningAssignmentQueries(tasks, providers, mapper, mock(LearningTaskLedgerMapper.class),
@@ -89,7 +89,7 @@ class LearningTaskRecipientDisplayTest {
         var displays = mock(LearningTaskRecipientDisplays.class);
         var subject = AssignmentSubject.person("person-1");
         var assignment = assignment(subject);
-        when(tasks.adminAssignment(1L, 7L)).thenReturn(new AssignmentView(task(), assignment));
+        when(tasks.adminAssignment(1L, 7L)).thenReturn(new AssignmentContext(task(), assignment));
         when(providers.authorize(any(), any(), any())).thenReturn(9L);
         when(displays.assignments(9L, 1L, List.of(subject)))
                 .thenReturn(Map.of(subject.key(), new Display("张三", List.of(new Organization("org-1", "第一党支部")), null)));

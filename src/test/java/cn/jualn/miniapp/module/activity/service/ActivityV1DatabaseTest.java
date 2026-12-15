@@ -17,8 +17,8 @@ import cn.jualn.miniapp.module.activity.service.notification.ActivityReminderCat
 
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.activity.mapper.ActivityRegistrationMapper;
-import cn.jualn.miniapp.module.activity.model.management.AdminActivitySaveBO;
-import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionBO;
+import cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand;
+import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionCondition;
 
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.constant.UserContext;
@@ -240,10 +240,10 @@ class ActivityV1DatabaseTest {
         var existing = registrations.submitContract(id, "f1", answers(), null).registration();
         when(people.trustedBoundPerson(42)).thenReturn(null);
         var cancelled = registrations.cancelMineContract(id,
-                new RegistrationVersionBO(existing.getId(), existing.getContractVersion()));
+                new RegistrationVersionCondition(existing.getId(), existing.getContractVersion()));
         assertEquals("/problems/activity-registration-ineligible", assertThrows(ContractProblemException.class,
                 () -> registrations.submitContract(id, "f1", answers(),
-                        new RegistrationVersionBO(cancelled.getId(), cancelled.getContractVersion()))).getType());
+                        new RegistrationVersionCondition(cancelled.getId(), cancelled.getContractVersion()))).getType());
         assertEquals(cancelled.getContractVersion(), records.selectById(existing.getId()).getContractVersion());
     }
 
@@ -284,13 +284,13 @@ class ActivityV1DatabaseTest {
     @Test void admissionCancellationAndRetryKeepHistoricalSubmittedFact() {
         var r = registrations.submitContract(id,"f1",answers(),null).registration();
         jdbc.update("UPDATE timeline SET start_time=NOW(3)-INTERVAL 1 SECOND WHERE target_id=? AND node_type='ACTIVITY_START'",id);
-        assertEquals("/problems/registration-cancellation-closed",assertThrows(ContractProblemException.class,()->registrations.cancelMineContract(id,new RegistrationVersionBO(r.getId(),r.getContractVersion()))).getType());
+        assertEquals("/problems/registration-cancellation-closed",assertThrows(ContractProblemException.class,()->registrations.cancelMineContract(id,new RegistrationVersionCondition(r.getId(),r.getContractVersion()))).getType());
         assertEquals(1,records.selectById(r.getId()).getStatus());
         jdbc.update("UPDATE activity SET allow_registration_after_start=1 WHERE id=?",id);
-        var cancelled=registrations.cancelMineContract(id,new RegistrationVersionBO(r.getId(),r.getContractVersion()));
+        var cancelled=registrations.cancelMineContract(id,new RegistrationVersionCondition(r.getId(),r.getContractVersion()));
         jdbc.update("UPDATE activity SET lifecycle_status=1 WHERE id=?",id);
-        assertEquals(cancelled.getContractVersion(),registrations.cancelMineContract(id,new RegistrationVersionBO(r.getId(),cancelled.getContractVersion())).getContractVersion());
-        assertEquals(412,assertThrows(ContractProblemException.class,()->registrations.cancelMineContract(id,new RegistrationVersionBO(r.getId(),r.getContractVersion()))).getStatus().value());
+        assertEquals(cancelled.getContractVersion(),registrations.cancelMineContract(id,new RegistrationVersionCondition(r.getId(),cancelled.getContractVersion())).getContractVersion());
+        assertEquals(412,assertThrows(ContractProblemException.class,()->registrations.cancelMineContract(id,new RegistrationVersionCondition(r.getId(),r.getContractVersion()))).getStatus().value());
     }
 
     @Test void hiddenHistoryUsesLastPublishedFactsAndCursorIsBoundToUserAndFilter() {
@@ -354,8 +354,8 @@ class ActivityV1DatabaseTest {
         assertEquals("ACTIVITY_START_REMINDER",payload.rule().notificationType().name());
     }
 
-    AdminActivitySaveBO command() {
-        return AdminActivitySaveBO.builder().id(id).operatorId(9L).canonicalFullReplacement(true)
+    ActivityDraftCommand command() {
+        return ActivityDraftCommand.builder().id(id).operatorId(9L).canonicalFullReplacement(true)
                 .title("public title").summary("summary").category(cn.jualn.miniapp.module.activity.model.ActivityCategory.ACADEMIC_SEMINAR)
                 .organizer("organizer").location("public room").audienceSummary("campus").audienceDepartmentIds("[]").contactsJson("[]")
                 .registrationMode(2).participantMode(1).formSchema(ActivityFormPolicy.parse(FORM))

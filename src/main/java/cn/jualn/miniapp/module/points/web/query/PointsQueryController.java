@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.points.web.query;
 
+import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
+
 import cn.jualn.miniapp.module.points.service.entry.PointsQueryService;
 import cn.jualn.miniapp.module.points.service.entry.PointsEntryClassification;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -20,7 +22,7 @@ public class PointsQueryController {
     private final PointsEntryClassification classification;
 
     @GetMapping(ME)
-    ResponseEntity<Map<String,Object>> plans(@RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
+    ResponseEntity<PageResult<Map<String,Object>>> plans(@RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
         return ok(points.myPlans(user(), limit, cursor));
     }
 
@@ -30,7 +32,7 @@ public class PointsQueryController {
     }
 
     @GetMapping(ME + "/{planId}/entries")
-    ResponseEntity<Map<String,Object>> entries(@PathVariable String planId, @RequestParam String from, @RequestParam String through,
+    ResponseEntity<PageResult<Map<String,Object>>> entries(@PathVariable String planId, @RequestParam String from, @RequestParam String through,
                                @RequestParam(required = false) String project, @RequestParam(defaultValue = "50") int limit,
                                @RequestParam(required = false) String cursor) {
         return ok(points.myEntries(user(), planId, date(from, "from"), date(through, "through"), project, limit, cursor));
@@ -42,7 +44,7 @@ public class PointsQueryController {
     }
 
     @GetMapping(ADMIN_POINTS + "/entries")
-    ResponseEntity<Map<String,Object>> adminEntries(@RequestParam String planId, @RequestParam String from, @RequestParam String through,
+    ResponseEntity<PageResult<Map<String,Object>>> adminEntries(@RequestParam String planId, @RequestParam String from, @RequestParam String through,
                                     @RequestParam(required = false) String state, @RequestParam(defaultValue = "50") int limit,
                                     @RequestParam(required = false) String cursor) {
         return ok(points.adminEntries(admin(), planId, date(from, "from"), date(through, "through"), state, limit, cursor));

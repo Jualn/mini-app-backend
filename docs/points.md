@@ -6,7 +6,7 @@
 
 - `web` 按业务入口放置 HTTP 请求、响应、转换与失败映射；服务按方案、明细归类、认定/学时、活动参与、竞赛、学习积分、报表、考核、异议和导入分责。历史积分申请的命令、查询和材料授权分别归 `PointsService`、`PointApplicationQueries` 和 `PointApplicationMaterials`。历史收据仍按原字段、操作键与 JSON 格式回放。
 - `ServiceSchedule` 防止事项、场次配置变更绕过权限，`ServiceHoursService` 承担安排、签到与认定写入，`ServiceRecordQueries` 承担读取及导出。相同认定历史投影用于写回执和读接口，活动 → 事项 → 场次锁顺序保持不变。
-- Activity 管理活动受众、源报名和活动与服务场次的关联；Points 经 `ActivityServiceParticipation` 在活动原事务内维护服务事项、场次与参与事实。Points 通过 Activity 的公开能力读取源报名，用 Person 的能力核对人员批次；报表的受控跨表读取使用 Points 自有投影，不直接引用 Activity 或 Person 的持久化类型。LearningTask 通过 `LearningCreditAccounting` 写入或读取计划内学分，保留原事务边界。
+- Activity 管理活动受众、源报名和活动与服务场次的关联；Points 经 `ActivityServiceParticipation` 在活动原事务内维护服务事项、场次与参与事实。Points 通过 Activity 的公开能力读取源报名，用 Person 的能力核对人员批次；报表的受控跨表读取使用 Points 自有投影，不直接引用 Activity 或 Person 的持久化类型。LearningTask 通过 `LearningCreditAccounting` 写入或读取计划内学分，保留原事务边界。 活动的关联服务事项在写入显式积分配置后才建立绑定；V130 允许的旧事项空配置不是活动的关闭标志。读取已绑定事项若缺少有效布尔值，则报告服务不可用，不把缺失证据解释为不开启。
 
 ## 方案、明细与报表
 

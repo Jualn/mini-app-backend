@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.activity.web.management;
 
 import cn.jualn.miniapp.module.activity.service.management.ActivityDraftService;
 import cn.jualn.miniapp.module.activity.service.management.ActivityAdminQueries;
-import cn.jualn.miniapp.module.activity.web.management.AdminActivityDraftResourceVO;
+import cn.jualn.miniapp.module.activity.web.management.AdminActivityDraftResponse;
 import cn.jualn.miniapp.module.media.converter.AttachmentConverter;
 import cn.jualn.miniapp.module.media.vo.AdminAttachmentQueryVO;
 
@@ -83,7 +83,7 @@ public class AdminActivityController {
         var response = converter.toDetailVO(value);
         var references = response.draft().getAttachments();
         var ids = references == null ? java.util.List.<Long>of() : references.stream()
-                .sorted(java.util.Comparator.comparingInt(AdminActivityDraftResourceVO.AttachmentLink::displayOrder)
+                .sorted(java.util.Comparator.comparingInt(AdminActivityDraftResponse.AttachmentLink::displayOrder)
                         .thenComparing(link -> Long.valueOf(link.attachmentId())))
                 .map(link -> Long.valueOf(link.attachmentId())).distinct().toList();
         var items = media.readAdminAttachments(ids, AdminStpUtil.STP_LOGIC.getLoginIdAsLong());

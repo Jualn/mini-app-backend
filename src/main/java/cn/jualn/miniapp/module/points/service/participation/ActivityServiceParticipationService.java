@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.points.service.participation;
 
-import cn.jualn.miniapp.module.points.service.hours.ServiceSessionArrangement;
+import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.Session;
 
 import cn.jualn.miniapp.module.points.service.hours.ServiceCreditChanges;
 
@@ -13,10 +13,10 @@ import cn.jualn.miniapp.module.points.api.ActivityServiceParticipation;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.Item;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.Participant;
-import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.MissingNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.List;
+import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -32,45 +32,40 @@ public class ActivityServiceParticipationService implements ActivityServiceParti
     private final ObjectMapper json;
 
     @Override
-    public void validatePlan(String org, String title, JsonNode plan) {
-        fields(plan,"category","allocation","responsiblePersonId","credit","sessions");
-        var allocation = choice(plan,"allocation",Set.of("AUTO_SINGLE","SELF_SELECT","ASSIGN"));
-        var category = choice(plan,"category",Set.of("VOLUNTEERING","SOCIAL_PRACTICE"));
-        var sessions = plan.path("sessions");
-        if (!sessions.isArray() || sessions.isEmpty() || sessions.size()>100
-                || "AUTO_SINGLE".equals(allocation) && sessions.size()!=1) throw invalid("sessions");
-        var seen = new HashSet<String>();
-        var item = new Item(id(),org,category,title,null,"ACTIVE",store.now());
-        var bindings = ServiceCreditChanges.selection(store,json,item,plan.path("credit"),true);
-        for (var session : sessions) {
-            fields(session,"sessionKey","arrangement","capacity");
-            if (!seen.add(text(session,"sessionKey",64))) throw invalid("sessionKey");
-            if (session.has("capacity")) minutes(session,"capacity");
-            var arrangement = ServiceSessionArrangement.decode(item.id(),session.path("arrangement"));
-            for (var binding : bindings)
-                if (store.creditRule(binding.revisionId()).effectiveFrom().isAfter(arrangement.from())) throw invalid("credit");
-        }
-        if (plan.has("responsiblePersonId")) {
-            var person = id(plan,"responsiblePersonId");
-            if (people.cycle(person,org,people.now()) == null) throw missing();
-            var binding = people.deliveryBinding(person);
-            if (binding == null || binding.userId()==null) throw missing();
-            if (!"ACTIVE".equals(binding.status())) throw missing();
-            scopes.scope(authorization.current(binding.userId()),ServiceHoursAuthorization.coordinator(category)).require(org);
-        }
+    public List<String> validateCredit(String org, String title, String category, String creditJson) {
+        var item = new Item(id(), org, category, title, null, "ACTIVE", store.now());
+        var credit = creditJson.isEmpty() ? MissingNode.getInstance() : ServiceCreditChanges.parse(json, creditJson);
+        return ServiceCreditChanges.selection(store, json, item, credit, true).stream()
+                .map(ServiceHoursMapper.CreditBinding::revisionId).toList();
     }
 
     @Override
-    public String createItem(String org, String title, long activityId, long actor, JsonNode plan) {
-        var item = new Item(id(), org, plan.path("category").asText(), title, activityId, "ACTIVE", store.now());
+    public void validateCreditDate(List<String> revisionIds, LocalDate date) {
+        for (var revisionId : revisionIds)
+            if (store.creditRule(revisionId).effectiveFrom().isAfter(date)) throw invalid("credit");
+    }
+
+    @Override
+    public void validateResponsible(String org, String category, String person) {
+        if (people.cycle(person, org, people.now()) == null) throw missing();
+        var binding = people.deliveryBinding(person);
+        if (binding == null || binding.userId() == null) throw missing();
+        if (!"ACTIVE".equals(binding.status())) throw missing();
+        scopes.scope(authorization.current(binding.userId()), ServiceHoursAuthorization.coordinator(category)).require(org);
+    }
+
+    @Override
+    public String createItem(String org, String title, long activityId, long actor, String category, String creditJson) {
+        var item = new Item(id(), org, category, title, activityId, "ACTIVE", store.now());
         store.insertItem(item, actor);
-        store.setCredit(item.id(), plan.path("credit").toString());
+        store.setCredit(item.id(), creditJson);
         return item.id();
     }
 
     @Override
-    public String createSession(String itemId, long actor, JsonNode arrangement) {
-        var session = ServiceSessionArrangement.decode(itemId, arrangement);
+    public String createSession(String itemId, long actor, SessionArrangement arrangement) {
+        var session = new Session(id(), itemId, arrangement.title(), arrangement.date(), arrangement.date(), null,
+                arrangement.mode(), arrangement.fixedMinutes(), arrangement.starts(), arrangement.ends(), "ACTIVE");
         store.insertSession(session, actor);
         return session.id();
     }
@@ -87,7 +82,11 @@ public class ActivityServiceParticipationService implements ActivityServiceParti
     @Override
     public boolean creditEnabled(String itemId) {
         var credit = store.credit(itemId);
-        return (credit == null ? null : ServiceCreditChanges.parse(json, credit)).path("enabled").asBoolean();
+        // Legacy items may have NULL credit, but linked Activity items have explicit credit before their binding is saved.
+        var configuration = credit == null ? MissingNode.getInstance() : ServiceCreditChanges.parse(json, credit);
+        var enabled = configuration.path("enabled");
+        if (!enabled.isBoolean()) throw ContractProblemException.serviceUnavailable("活动参与事项缺少有效的积分配置");
+        return enabled.booleanValue();
     }
 
     @Override

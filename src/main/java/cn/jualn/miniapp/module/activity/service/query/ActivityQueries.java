@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.activity.service.query;
 import cn.jualn.miniapp.module.activity.model.query.ActivityDetailBO;
 import cn.jualn.miniapp.module.activity.model.query.ActivityListBO;
 import cn.jualn.miniapp.module.activity.model.query.ActivityPageBO;
-import cn.jualn.miniapp.module.activity.model.query.ActivityResourcePageBO;
+import cn.jualn.miniapp.module.activity.model.query.ActivityDiscoveryPage;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
@@ -141,7 +141,7 @@ public class ActivityQueries {
         return result;
     }
 
-    public ActivityResourcePageBO pageActivityResources(ActivityPageBO query) {
+    public ActivityDiscoveryPage pageActivityResources(ActivityPageBO query) {
         if (cn.jualn.miniapp.web.PublicDisplay.isAnonymousRead()) {
             query.setAnonymousDisplay(true);
             if (query.getAudienceFilter() == null) query.setCampusAudienceOnly(false);
@@ -178,7 +178,7 @@ public class ActivityQueries {
         }
         String nextCursor = Boolean.TRUE.equals(page.getHasMore())
                 ? ActivityPublicCursorCodec.encode(query, page.getNextCursor()) : null;
-        return new ActivityResourcePageBO(page.getList(), nextCursor);
+        return new ActivityDiscoveryPage(page.getList(), nextCursor);
     }
 
     /**

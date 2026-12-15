@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.points.service.appeal;
 
+import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
+
 import cn.jualn.miniapp.module.points.service.hours.ServiceHoursService;
 
 import cn.jualn.miniapp.module.points.service.hours.ServiceCreditChanges;
@@ -57,9 +59,9 @@ public class PointsAppeals {
         return result;
     }
 
-    public Map<String,Object> mine(long user, int limit, String cursor) {
+    public PageResult<Map<String,Object>> mine(long user, int limit, String cursor) {
         var person = auth.self(user);
-        return page("my-appeals",user,limit,cursor,person).slice(db.mine(person).stream()
+        return page("my-appeals",user,limit,cursor,person).sliceResult(db.mine(person).stream()
                 .map(a -> personal(assessments.read(a.representation()))).toList());
     }
 
@@ -117,12 +119,12 @@ public class PointsAppeals {
         },true);
     }
 
-    public Map<String,Object> list(long actor, String org, String status, int limit, String cursor) {
+    public PageResult<Map<String,Object>> list(long actor, String org, String status, int limit, String cursor) {
         auth.read(actor,POINTS_APPEAL_REVIEW,POINTS_APPEAL_CONFIRM).require(org);
         var rows = db.appeals(org).stream().filter(a -> status == null || status.equals(a.status()))
                 .filter(a -> !people.historicallyBound(a.person(),actor))
                 .map(a -> assessments.read(a.representation())).toList();
-        return page("points-appeals",actor,limit,cursor,org,status).slice(rows);
+        return page("points-appeals",actor,limit,cursor,org,status).sliceResult(rows);
     }
 
     private Appeal authorized(long actor, String id) {

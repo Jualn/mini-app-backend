@@ -6,12 +6,14 @@ import static cn.jualn.miniapp.module.points.service.receipt.PointsCommandReceip
 import cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization;
 
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
-import cn.jualn.miniapp.module.activity.api.ActivityServiceAttendanceAccess;
+import cn.jualn.miniapp.module.activity.service.participation.ActivityServiceAttendanceAccess;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Decision;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization.Duty;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.*;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -42,7 +44,16 @@ public class ServiceSchedule {
     private final ActivityServiceAttendanceAccess activities;
     private final ObjectMapper json;
 
-    public Map<String,Object> items(long actor, String organization, String category, int limit, String cursor) {
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ItemDetail(String itemId, String organizationId, String category, String title,
+                             String activityId, String status, String createdAt, JsonNode credit) {}
+
+    private ItemDetail itemDetail(Item item) {
+        return new ItemDetail(item.id(), item.organization(), item.category(), item.title(), stringId(item.activityId()),
+                item.status(), wireTime(item.createdAt()), ServiceCreditChanges.current(store, json, item));
+    }
+
+    public PageResult<ItemDetail> items(long actor, String organization, String category, int limit, String cursor) {
         var decision = authorization.decision(actor);
         var page = page("service-items", actor, limit, cursor, organization, category);
         var results = new java.util.ArrayList<Item>();
@@ -55,14 +66,14 @@ public class ServiceSchedule {
         }
         if (!allowed) throw denied();
         results.sort(java.util.Comparator.comparing(Item::createdAt).thenComparing(Item::id).reversed());
-        return page.result(results.stream().skip(page.offset()).limit(page.fetch()).map(this::itemView).toList());
+        return page.fromWindow(results.stream().skip(page.offset()).limit(page.fetch()).map(this::itemDetail).toList());
     }
 
-    public Map<String,Object> item(long actor, String itemId) {
+    public ItemDetail item(long actor, String itemId) {
         var item = ServiceSessionFacts.item(store, itemId, false);
         var scope = authorization.read(actor, matching(ITEM_READ,item.category()));
         scope.require(item.organization());
-        return itemView(item);
+        return itemDetail(item);
     }
 
     private Map<String,Object> itemView(Item item) {

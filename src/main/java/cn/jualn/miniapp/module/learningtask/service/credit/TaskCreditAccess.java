@@ -3,6 +3,8 @@ package cn.jualn.miniapp.module.learningtask.service.credit;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
 import cn.jualn.miniapp.module.learningtask.model.CreditSelection;
 import cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems;
+import cn.jualn.miniapp.module.points.api.LearningCreditAccounting.CreditEntry;
+import cn.jualn.miniapp.module.points.api.LearningCreditAccounting.CreditProjection;
 
 /** LearningTask credit capability consumed by workflow owners. */
 public interface TaskCreditAccess {
@@ -14,7 +16,7 @@ public interface TaskCreditAccess {
         throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
     }
 
-    default java.util.Map<String, Object> creditEntry(CreditSelection credit, long assignment) {
+    default CreditEntry creditEntry(CreditSelection credit, long assignment) {
         throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
     }
 
@@ -32,7 +34,7 @@ public interface TaskCreditAccess {
         throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
     }
 
-    default java.util.Map<String, Object> creditResult(CreditSelection credit, long assignment) {
+    default CreditProjection creditResult(CreditSelection credit, long assignment) {
         throw LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.AUTHORIZATION);
     }
 }

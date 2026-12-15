@@ -1,12 +1,12 @@
 package cn.jualn.miniapp.module.learningtask.web.assignment;
 
+import cn.jualn.miniapp.module.learningtask.model.AssignmentContext;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentProgress;
 import cn.jualn.miniapp.module.learningtask.model.LearningTaskEtags;
 import cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentQueries;
-import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentReads.AssignmentView;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentReads;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskAssignments;
 import cn.jualn.miniapp.module.learningtask.service.assignment.RevokeAssignmentCommand;
@@ -69,7 +69,7 @@ public class LearningAssignmentController {
                                                                 @RequestHeader(value = "If-Match", required = false) String tag, @RequestHeader(value = "Idempotency-Key", required = false) String key) {
         long assignment = TaskHttpValues.taskId(assignmentId), task = queries.ownTask(assignment);
         var result = changes.confirm(task, assignment, tag, key);
-        return mineResponse(new AssignmentView(result.task(), result.assignment()));
+        return mineResponse(result);
     }
 
     @GetMapping("/v1/admin/learning-tasks/{taskId}/assignments")
@@ -110,7 +110,7 @@ public class LearningAssignmentController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).eTag(LearningTaskEtags.assignment(result.task(), result.assignment())).body(converter.assignment(result.assignment()));
     }
 
-    private ResponseEntity<MyAssignmentResponse> mineResponse(AssignmentView result) {
+    private ResponseEntity<MyAssignmentResponse> mineResponse(AssignmentContext result) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .eTag(LearningTaskEtags.assignment(result.task(), result.assignment()))
                 .body(converter.mine(result));

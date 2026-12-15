@@ -35,7 +35,6 @@ public final class QualificationBO {
     public record RosterReviewPage(List<MissingMember> missingMembers, long totalMissingMembers) {}
     public record Correction(String realName,String studentNumber,String majorClass,String expectedStageId,
                              String baselineStatus,String reason,String verificationReference) {}
-    public record Apply(String realName,String studentNumber) {}
     public record ProfileWrite(String position,String affiliation,String reason,String verificationReference) {}
     public record QualificationChange(String action,Instant validUntil,String reason,String verificationReference) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -95,9 +94,6 @@ public final class QualificationBO {
                         PersonBO.Identity personIdentity) {
         @com.fasterxml.jackson.annotation.JsonProperty public String sourceEffect() {return "TRACE_ONLY";}
     }
-    @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"organizationId"})
-    public record Application(String applicationId,String applicantUserId,String status,Instant submittedAt,
-                              String version,String verificationMethod,Instant decidedAt,String personId,String bindingId) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Mentor(String personId,String realName,String position,String affiliation,String personStatus,String bindingState,String accountAvailability,String qualificationStatus,String qualificationId,
                          Instant validFrom,Instant validUntil,Instant verifiedAt,String verifiedByUserId,String verificationReference,String version,Instant evaluatedAt,List<String> allowedOperations) {
@@ -115,9 +111,6 @@ public final class QualificationBO {
     public record PreviewPage(List<PreviewRow> items,int page,int pageSize,long totalItems,Instant evaluatedAt,String importId,String version,int sheetIndex,int headerRow,String planId,Instant planExpiresAt,RosterReviewPage review) {}
     public record Resource<T>(T value,String etag,String location,int status) {}
     public record EntryQuery(String organizationId,String linkState,String stageId,String baselineStatus,String q,String identityVerification) {}
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record MyIdentity(String userId,String identityVerification,String presence,PersonBO.IdentityRecord currentRecord,String effectiveStatus,
-                             Instant evaluatedAt,Instant verifiedAt,String verificationMethod,String personId,String bindingId) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record CreationRecovery(String state,String importId) {}
     public record UploadFingerprint(String organizationId,String sourceReference,String fileFingerprint) {}

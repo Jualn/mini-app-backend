@@ -102,7 +102,7 @@ public class ActivityTestServices {
         org.mockito.Mockito.lenient().when(visibility.visible(org.mockito.ArgumentMatchers.anyLong(),
                 org.mockito.ArgumentMatchers.nullable(Long.class))).thenReturn(true);
         org.mockito.Mockito.lenient().when(visibility.audience(org.mockito.ArgumentMatchers.nullable(Long.class)))
-                .thenReturn(new cn.jualn.miniapp.module.activity.model.ParticipationAudience(null, java.util.List.of()));
+                .thenReturn(new cn.jualn.miniapp.module.activity.api.ParticipationAudience(null, java.util.List.of()));
         return visibility;
     }
 }

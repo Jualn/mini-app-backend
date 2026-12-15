@@ -18,7 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Map;
 import java.util.Set;
 
 import static cn.jualn.miniapp.common.exception.ContractProblemException.conflict;
@@ -34,8 +33,8 @@ public class PointsLearningCredits implements LearningCreditAccounting {
     private final ServiceHoursMapper clock;
     private final PointsQueryService queries;
 
-    public Map<String,Object> options(long actor, String organization, int limit, String cursor) {
-        var options = new ArrayList<Map<String,Object>>();
+    public OptionsPage options(long actor, String organization, int limit, String cursor) {
+        var options = new ArrayList<PlanOption>();
         var today = shanghaiDate(clock.now());
         for (int offset = 0; ; offset += 100) {
             var page = plans.plans(Set.of(organization), offset, 100);
@@ -43,12 +42,17 @@ public class PointsLearningCredits implements LearningCreditAccounting {
                 if (!"ACTIVE".equals(plan.status())) continue;
                 var revisions = plans.effectiveThrough(plan.id(), today);
                 if (revisions.isEmpty()) continue;
-                var view = planService.view(plan, revisions.get(0));
-                if (learningRule(view, "*") != null) options.add(view);
+                var revision = revisions.get(0);
+                var policy = planService.policy(revision);
+                if (learningRule(policy, "*") != null)
+                    options.add(new PlanOption(plan.id(), revision.id(), plan.organization(), plan.name(),
+                            revision.effectiveFrom().toString(), policy.get("rules"), policy.get("classificationRules"),
+                            policy.get("settings"), policy.get("historyVisibility"), wireTime(revision.publishedAt())));
             }
             if (page.size() < 100) break;
         }
-        return page("learning-points-options", actor, limit, cursor, organization).slice(options);
+        var pagination = page("learning-points-options", actor, limit, cursor, organization);
+        return new OptionsPage(pagination.sliceItems(options), pagination.nextCursor(options.size()));
     }
 
     public String validateSelection(String planId, String revisionId) {
@@ -60,7 +64,7 @@ public class PointsLearningCredits implements LearningCreditAccounting {
         var today = shanghaiDate(clock.now());
         var revisions = plans.effectiveThrough(plan.id(), today);
         if (!"ACTIVE".equals(plan.status()) || revisions.isEmpty() || !revisionId.equals(revisions.get(0).id())
-                || learningRule(planService.view(plan, revisions.get(0)),project) == null)
+                || learningRule(planService.policy(revisions.get(0)),project) == null)
             throw conflict("points-policy-mismatch", "所选规则不是当前可用的学习任务规则");
         return plan.organization();
     }
@@ -71,12 +75,12 @@ public class PointsLearningCredits implements LearningCreditAccounting {
 
     public String historicalOrganization(String planId, String revisionId, String project) {
         var plan = planService.requirePlan(planId, false);
-        if (learningRule(planService.view(plan, planService.requireRevision(planId, revisionId)), project) == null)
+        if (learningRule(planService.policy(planService.requireRevision(planId, revisionId)), project) == null)
             throw conflict("points-policy-mismatch", "所选规则未启用学习任务积分");
         return plan.organization();
     }
 
-    public Map<String,Object> entry(String planId, long assignment) {
+    public CreditEntry entry(String planId, long assignment) {
         return queries.learningEntry(planId, assignment);
     }
 
@@ -84,21 +88,20 @@ public class PointsLearningCredits implements LearningCreditAccounting {
         store.revoke(planId, assignment, reason, clock.now());
     }
 
-    public void update(String planId, String revisionId, String person, long task, long assignment,
-                       long submission, LocalDate from, LocalDate through, String review, boolean eligible,
-                       String project, LocalDate creditedOn, boolean extended) {
-        var plan = planService.requirePlan(planId, false);
-        var revision = planService.requireRevision(planId,revisionId);
+    public void update(CreditUpdate update) {
+        boolean eligible = update.eligible();
+        var plan = planService.requirePlan(update.planId(), false);
+        var revision = planService.requireRevision(update.planId(),update.revisionId());
         var settings = planService.policy(revision).path("settings");
-        var day = creditedOn == null ? from : creditedOn;
-        if (extended && "ON_TIME_ONLY".equals(settings.path("learningDeadline").asText())) eligible = false;
-        String state = switch (review) {
+        var day = update.creditedOn() == null ? update.from() : update.creditedOn();
+        if (update.extended() && "ON_TIME_ONLY".equals(settings.path("learningDeadline").asText())) eligible = false;
+        String state = switch (update.review()) {
             case "APPROVED" -> eligible ? "COUNTED" : "NOT_COUNTED";
             case "REJECTED" -> "NOT_COUNTED";
             case "PENDING_REVIEW" -> "PENDING";
             default -> throw new IllegalArgumentException("Unsupported credit fact");
         };
-        String reason = switch (review) {
+        String reason = switch (update.review()) {
             case "APPROVED" -> eligible ? "COUNTED" : "LATE_NOT_ELIGIBLE";
             case "REJECTED" -> "REJECTED";
             default -> "PENDING_REVIEW";
@@ -115,20 +118,19 @@ public class PointsLearningCredits implements LearningCreditAccounting {
             text = "业务日期或人员资格不符合制度";
         }
         var now = clock.now();
-        store.update(new Entry(id(), planId, revisionId, plan.organization(), person, task, assignment, submission, from,
-                through, state, reason, text, "COUNTED".equals(state) ? now : null, now, 1, null, null, project == null ? "LEARNING_TASK" : project, creditedOn));
+        store.update(new Entry(id(), update.planId(), update.revisionId(), plan.organization(), update.person(), update.task(), update.assignment(), update.submission(), update.from(),
+                update.through(), state, reason, text, "COUNTED".equals(state) ? now : null, now, 1, null, null, update.project() == null ? "LEARNING_TASK" : update.project(), update.creditedOn()));
     }
 
-    public Map<String,Object> projection(String plan, long assignment) {
+    public CreditProjection projection(String plan, long assignment) {
         var found = store.facts(plan, null, null, null, assignment, null, null);
-        if (found.isEmpty()) return wire("state", "NOT_COUNTED", "statusText", "尚未提交学习成果");
+        if (found.isEmpty()) return new CreditProjection("NOT_COUNTED", "尚未提交学习成果", null, null);
         var view = queries.learningEntry(plan,assignment);
-        return wire("state",view.get("state"),"statusText",view.get("statusText"),
-                "entryId",view.get("entryId"),"points",view.get("points"));
+        return new CreditProjection(view.state(),view.statusText(),view.entryId(),view.points());
     }
 
-    private static JsonNode learningRule(Map<String,Object> view, String project) {
-        for (var rule : (JsonNode) view.get("rules")) {
+    private static JsonNode learningRule(JsonNode policy, String project) {
+        for (var rule : policy.path("rules")) {
             var code = rule.path("project").asText();
             if ("LEARNING_TASK".equals(rule.path("source").asText(code))
                     && ("*".equals(project) || code.equals(project == null ? "LEARNING_TASK" : project))) return rule;

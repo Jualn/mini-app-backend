@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.activity.web.management;
 
-import cn.jualn.miniapp.module.activity.web.query.ActivityDetailResourceVO;
+import cn.jualn.miniapp.module.activity.web.query.ActivityDetailResponse;
 import cn.jualn.miniapp.module.activity.web.query.ActivitySummaryVO;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.OffsetDateTime;
@@ -9,7 +9,7 @@ import lombok.Data;
 
 @Data
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class AdminActivityDraftResourceVO {
+public class AdminActivityDraftResponse {
     private com.fasterxml.jackson.databind.JsonNode management;
     private com.fasterxml.jackson.databind.JsonNode participationPlan;
     private Boolean allowRegistrationAfterStart;
@@ -26,11 +26,11 @@ public class AdminActivityDraftResourceVO {
     private String participantMode;
     private Integer capacity;
     private String capacityUnit;
-    private ActivityDetailResourceVO.RegistrationForm registrationForm;
-    private List<ActivityDetailResourceVO.TimelineNode> timeline;
-    private List<ActivityDetailResourceVO.Section> sections;
-    private List<ActivityDetailResourceVO.Action> actions;
-    private List<ActivityDetailResourceVO.Contact> contacts;
+    private ActivityDetailResponse.RegistrationForm registrationForm;
+    private List<ActivityDetailResponse.TimelineNode> timeline;
+    private List<ActivityDetailResponse.Section> sections;
+    private List<ActivityDetailResponse.Action> actions;
+    private List<ActivityDetailResponse.Contact> contacts;
     private List<AttachmentLink> attachments;
 
     public record AttachmentLink(String attachmentId, int displayOrder) {

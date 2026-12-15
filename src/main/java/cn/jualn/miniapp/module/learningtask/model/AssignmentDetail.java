@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.learningtask.model;
 
+import cn.jualn.miniapp.module.points.api.LearningCreditAccounting.CreditProjection;
 import java.time.LocalDateTime;
 
 public record AssignmentDetail(long assignmentId, long taskId, Long userId, AllocationStatus allocationStatus,
@@ -9,7 +10,7 @@ public record AssignmentDetail(long assignmentId, long taskId, Long userId, Allo
                                LocalDateTime completedAt, LocalDateTime revokedAt, Long revokedBy,
                                String revocationReason, AssignmentSubject subject, Long confirmedByUserId,
                                String confirmedBindingId, LocalDateTime effectiveFirstDeadline,
-                               java.util.Map<String, Object> creditResult, SubmissionWindow firstSubmissionWindow,
+                               CreditProjection creditResult, SubmissionWindow firstSubmissionWindow,
                                ReviewCorrectionEvidence latestReviewCorrection, Long carriedForwardFromAssignmentId) {
 
     public AssignmentDetail(long assignmentId, long taskId, Long userId, AllocationStatus allocationStatus, AssignmentProgress progress,
