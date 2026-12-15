@@ -10,7 +10,8 @@ import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
 import cn.jualn.miniapp.module.article.mapper.ArticleCategoryMapper;
 import cn.jualn.miniapp.module.article.mapper.ArticleMapper;
-import cn.jualn.miniapp.module.article.service.impl.ArticleServiceImpl;
+import cn.jualn.miniapp.module.article.service.ArticleServiceImpl;
+import cn.jualn.miniapp.module.article.service.ArticleProjection;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
 import cn.jualn.miniapp.module.audit.service.AttachmentHistoryReader;
@@ -117,8 +118,8 @@ class HomeV1DatabaseTest {
                 new ClassPathResource("mapper/ArticleMapper.xml"), new ClassPathResource("mapper/MediaAttachmentMapper.xml"));
         var sql = new SqlSessionTemplate(factory.getObject());
         var mapper = sql.getMapper(HomeBannerMapper.class);
-        var articles = new ArticleServiceImpl(sql.getMapper(ArticleMapper.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskArticleUsage.class), sql.getMapper(ArticleCategoryMapper.class),
-                null, null, null, null, null, null, null, null, json, null);
+        var articles = new ArticleServiceImpl(sql.getMapper(ArticleMapper.class), sql.getMapper(ArticleCategoryMapper.class),
+                new ArticleProjection(sql.getMapper(ArticleCategoryMapper.class), null, null, null, json, null));
         var timelines = mock(TimelineService.class);
         var now = LocalDateTime.now(ZoneId.of("Asia/Shanghai"));
         var ongoing = main(now.minusHours(1), now.plusHours(1), 2);
