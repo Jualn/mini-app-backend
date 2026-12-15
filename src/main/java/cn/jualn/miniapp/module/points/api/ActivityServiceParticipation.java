@@ -1,12 +1,20 @@
 package cn.jualn.miniapp.module.points.api;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
 
 /** Service item/session facts used by Activity inside its existing publication and registration transactions. */
 public interface ActivityServiceParticipation {
-    void validatePlan(String organizationId, String title, JsonNode plan);
-    String createItem(String organizationId, String title, long activityId, long actor, JsonNode plan);
-    String createSession(String itemId, long actor, JsonNode arrangement);
+    // The credit JSON is the original persisted evidence, owned and decoded by Points.
+    List<String> validateCredit(String organizationId, String title, String category, String creditJson);
+    void validateCreditDate(List<String> revisionIds, LocalDate date);
+    void validateResponsible(String organizationId, String category, String personId);
+    String createItem(String organizationId, String title, long activityId, long actor, String category, String creditJson);
+    String createSession(String itemId, long actor, SessionArrangement arrangement);
+
+    record SessionArrangement(String title, LocalDate date, String mode, Integer fixedMinutes,
+                              LocalDateTime starts, LocalDateTime ends) {}
     record AttendanceRule(String mode, Integer minutes, String startsAt, String endsAt) {}
 
     record SessionView(String sessionId, String title, String date, AttendanceRule attendanceRule,

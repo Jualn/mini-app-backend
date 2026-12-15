@@ -7,7 +7,7 @@ import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistratio
 import cn.jualn.miniapp.module.activity.service.ActivityTestServices;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.web.StrongEtag;
-import cn.jualn.miniapp.module.activity.model.management.AdminActivitySaveBO;
+import cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand;
 import cn.jualn.miniapp.module.activity.web.management.AdminActivityConverter;
 import cn.jualn.miniapp.module.activity.service.query.ActivityReadModelMapper;
 import cn.jualn.miniapp.module.activity.web.management.AdminActivitySaveRequest;
@@ -69,7 +69,7 @@ class ActivityParticipantModeDatabaseTest {
                 new ActivityParticipationPolicy(), mock(ActivityRegistrationService.class));
         service = implementation.transactions(new DataSourceTransactionManager(ds));
     }
-    AdminActivitySaveBO draft(Long id, String mode) {
+    ActivityDraftCommand draft(Long id, String mode) {
         var request = new AdminActivitySaveRequest();
         request.setTitle("participant regression"); request.setSummary("summary");
         request.setOrganizer("organizer"); request.setCategory("SPORTS");
@@ -80,7 +80,7 @@ class ActivityParticipantModeDatabaseTest {
         request.setContacts(List.of()); request.setAttachments(List.of());
         return converter.toSaveBO(request, id, 9L);
     }
-    void replace(AdminActivitySaveBO command) {
+    void replace(ActivityDraftCommand command) {
         var before = mapper.selectById(command.getId());
         service.drafts().replaceAdminActivity(command, StrongEtag.of("activity", command.getId(), before.getContractVersion()));
     }

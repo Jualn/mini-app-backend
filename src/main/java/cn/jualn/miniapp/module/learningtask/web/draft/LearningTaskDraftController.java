@@ -59,7 +59,7 @@ public class LearningTaskDraftController {
     @PostMapping(consumes = "application/json")
     public ResponseEntity<AdminTaskResponse> create(@RequestBody LearningTaskDraftRequest.Create request,
                                                              @RequestHeader(value = "Idempotency-Key", required = false) String key) {
-        var result = tasks.create(converter.create(request), key).task();
+        var result = tasks.create(converter.create(request), key);
         // Fixed mapping of the immutable result: replay preserves original 201, Location, ETag and body.
         return ResponseEntity.created(URI.create("/v1/admin/learning-tasks/" + result.taskId()))
                 .cacheControl(CacheControl.noStore()).eTag(LearningTaskEtags.task(result))
@@ -76,7 +76,7 @@ public class LearningTaskDraftController {
     @PatchMapping(value = "/{taskId}", consumes = "application/json")
     public ResponseEntity<AdminTaskResponse> edit(@PathVariable String taskId,
                                                            @RequestBody LearningTaskDraftRequest.Edit request, @RequestHeader(value = "If-Match", required = false) String ifMatch) {
-        var result = tasks.edit(TaskHttpValues.taskId(taskId), converter.edit(request), ifMatch).task();
+        var result = tasks.edit(TaskHttpValues.taskId(taskId), converter.edit(request), ifMatch);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .eTag(LearningTaskEtags.task(result)).body(converter.detail(result));
     }

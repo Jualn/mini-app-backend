@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.authorization.web;
 
 import cn.jualn.miniapp.module.authorization.support.RbacProblems;
 import cn.jualn.miniapp.module.authorization.service.RbacQueryService;
-import cn.jualn.miniapp.module.authorization.service.UnifiedAuthorizationService;
+import cn.jualn.miniapp.module.authorization.service.DutyCapabilityQueries;
 import cn.jualn.miniapp.module.authorization.support.RbacTime;
 
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
@@ -18,7 +18,7 @@ import static cn.jualn.miniapp.module.authorization.web.RbacHttpModels.*;
 public class RbacController {
     private final AdminTokenService tokens;
     private final RbacQueryService queries;
-    private final UnifiedAuthorizationService unified;
+    private final DutyCapabilityQueries dutyCapabilities;
     private final RbacHttpConverter converter;
 
     @GetMapping("/permissions") public ResponseEntity<PermissionCatalog> permissions() {return ok(converter.permissions(queries.catalog(actor())));}
@@ -47,7 +47,7 @@ public class RbacController {
     public ResponseEntity<Capabilities> capabilities(@RequestHeader(name="X-Admin-Context", required=false) String preference) {
         long actor = actor();
         if (!"duties".equals(preference)) return ok(converter.capabilities(queries.capabilities(actor)));
-        var context = unified.adminContext(actor);
+        var context = dutyCapabilities.adminContext(actor);
         return ok(converter.capabilities(context.capabilities(),
                 new DutyContext(context.effectiveDutyCodes(), context.hasDelegationHistory())));
     }

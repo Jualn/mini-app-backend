@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.learningtask.model.LearningTaskEtags;
 import cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems;
 import cn.jualn.miniapp.module.learningtask.model.PreviewMember;
 import cn.jualn.miniapp.module.learningtask.model.PublicationPurpose;
-import cn.jualn.miniapp.module.learningtask.model.TaskWriteResult;
+import cn.jualn.miniapp.module.learningtask.model.TaskDetail;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientDisplays;
@@ -90,7 +90,7 @@ public class LearningTaskPublicationController {
     @PostMapping("/v1/admin/learning-tasks/{taskId}/assignments")
     public ResponseEntity<AdminTaskResponse> add(@PathVariable String taskId, @RequestBody ApplyPreviewRequest request,
                                                           @RequestHeader(value = "If-Match", required = false) String tag, @RequestHeader(value = "Idempotency-Key", required = false) String key) {
-        return taskResponse(tasks.apply(TaskHttpValues.taskId(taskId), new ApplyPreviewCommand(TaskHttpValues.taskId(request.previewId()), request.reason(), TaskHttpValues.local(request.newAssignmentDeadline()), request.restoreUnstartedRevoked()), PublicationPurpose.ADD, tag, key));
+        return taskResponse(tasks.apply(TaskHttpValues.taskId(taskId), new ApplyPreviewCommand(TaskHttpValues.taskId(request.previewId()), request.reason(), TaskHttpValues.local(request.newAssignmentDeadline()), request.restoreUnstartedRevoked()), PublicationPurpose.ADD, tag, key).task());
     }
 
     @PostMapping("/v1/admin/learning-tasks/{taskId}:adjust-deadline")
@@ -117,8 +117,8 @@ public class LearningTaskPublicationController {
         return taskResponse(lifecycle.close(TaskHttpValues.taskId(taskId), tag, key));
     }
 
-    private ResponseEntity<AdminTaskResponse> taskResponse(TaskWriteResult result) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).eTag(LearningTaskEtags.task(result.task())).body(drafts.detail(result.task()));
+    private ResponseEntity<AdminTaskResponse> taskResponse(TaskDetail result) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).eTag(LearningTaskEtags.task(result)).body(drafts.detail(result));
     }
 
     private int number(String value, int maximum) {

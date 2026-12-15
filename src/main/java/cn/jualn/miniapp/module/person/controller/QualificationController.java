@@ -6,7 +6,8 @@ import cn.jualn.miniapp.module.person.service.qualification.MentorWorkflowServic
 import cn.jualn.miniapp.module.person.service.binding.ManagedPersonBindingService;
 import org.springframework.http.MediaType;
 import cn.dev33.satoken.stp.StpUtil;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.Apply;
+import cn.jualn.miniapp.module.person.dto.PartyIdentityClaimRequest;
+import cn.jualn.miniapp.module.person.vo.QualificationVO;
 import cn.jualn.miniapp.module.person.bo.QualificationBO.Commit;
 import cn.jualn.miniapp.module.person.bo.QualificationBO.Correction;
 import cn.jualn.miniapp.module.person.bo.QualificationBO.EntryQuery;
@@ -18,6 +19,7 @@ import cn.jualn.miniapp.module.person.bo.QualificationBO.Mapping;
 import cn.jualn.miniapp.module.person.converter.QualificationConverter;
 import cn.jualn.miniapp.module.person.service.qualification.MentorManagementService;
 import cn.jualn.miniapp.module.person.service.roster.PartyRosterService;
+import cn.jualn.miniapp.module.person.service.binding.PartyIdentityClaims;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
 import cn.jualn.miniapp.module.person.service.facts.PersonFoundationService;
 import cn.jualn.miniapp.module.person.service.support.PersonnelValues;
@@ -58,6 +60,7 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 public class QualificationController {
     private final PartyRosterService roster;
+    private final PartyIdentityClaims identityClaims;
     private final MentorManagementService mentors;
     private final MentorWorkflowService mentorWorkflow;
     private final ManagedPersonBindingService mentorBindings;
@@ -137,10 +140,10 @@ public class QualificationController {
     }
 
     @GetMapping("/v1/users/me/party-identity")
-    public ResponseEntity<?> myIdentity(HttpServletRequest request) {
+    public ResponseEntity<QualificationVO.MyIdentity> myIdentity(HttpServletRequest request) {
         long user = mini();
         query(request, Set.of());
-        return ok(QualificationConverter.myIdentity(roster.myIdentity(user)));
+        return ok(QualificationConverter.myIdentity(identityClaims.myIdentity(user)));
     }
 
     @PostMapping(value = "/v1/admin/party-roster-imports", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -216,15 +219,15 @@ public class QualificationController {
     }
 
     @PostMapping("/v1/users/me/party-identity-applications")
-    public ResponseEntity<?> apply(@RequestBody byte[] input, @RequestHeader(value = "Idempotency-Key", required = false) String key) {
+    public ResponseEntity<QualificationVO.Application> apply(@RequestBody byte[] input, @RequestHeader(value = "Idempotency-Key", required = false) String key) {
         long user = mini();
         throttle.require(user);
-        return resource(roster.apply(user, body(input, Apply.class), key), QualificationConverter::application);
+        return resource(identityClaims.apply(user, body(input, PartyIdentityClaimRequest.class).command(), key), QualificationConverter::application);
     }
 
     @GetMapping("/v1/users/me/party-identity-applications")
-    public ResponseEntity<?> applications(@RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int pageSize) {
-        return ok(QualificationConverter.page(roster.applications(mini(), page, pageSize), QualificationConverter::application));
+    public ResponseEntity<QualificationVO.Page<QualificationVO.Application>> applications(@RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int pageSize) {
+        return ok(QualificationConverter.page(identityClaims.applications(mini(), page, pageSize), QualificationConverter::application));
     }
 
     @GetMapping("/v1/admin/mentor-candidates")

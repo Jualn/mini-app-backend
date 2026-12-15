@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.module.person;
 
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
+import cn.jualn.miniapp.module.person.api.PartyIdentityClaim;
 import cn.jualn.miniapp.module.person.service.roster.PartyRosterService;
 import cn.jualn.miniapp.module.person.service.roster.RosterUploadCommands;
 import cn.jualn.miniapp.module.person.service.roster.RosterWorkbook;
@@ -64,16 +65,16 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
         assertNull(incomplete.currentMemberships());
         assertEquals(List.of(org),incomplete.knownMemberships().stream().map(cn.jualn.miniapp.module.person.bo.PersonBO.Member::organizationId).toList());
         assertEquals("REGISTERED_CURRENT_MEMBERS",incomplete.knownMembershipsCoverage());
-        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM party_identity_application WHERE applicant=?",Integer.class,user));var command=new Apply("student A",number);String requestKey=key();
-        var claimed=roster().apply(user,command,requestKey);assertEquals("APPROVED",claimed.value().status());
-        assertEquals(claimed,roster().apply(user,command,requestKey));problem("roster-state-conflict",()->roster().apply(user,command,key()));
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM party_identity_application WHERE applicant=?",Integer.class,user));var command=new PartyIdentityClaim("student A",number);String requestKey=key();
+        var claimed=identityClaims().apply(user,command,requestKey);assertEquals("APPROVED",claimed.value().status());
+        assertEquals(claimed,identityClaims().apply(user,command,requestKey));problem("roster-state-conflict",()->identityClaims().apply(user,command,key()));
         assertEquals("VERIFIED",db.queryForObject("SELECT identity_verification FROM person_fact_current WHERE user_id=?",String.class,user));
         assertEquals("UNKNOWN",db.queryForObject("SELECT membership_verification FROM person_fact_current WHERE user_id=?",String.class,user));
         assertEquals(1L,service.organizationMembers(1,org,1,20).totalItems());
         var readerEvidence=tx.execute(s->{assertEquals(0,mapper.corruptSource());assertEquals(0,mapper.corruptFacts());var c=readers.open(user);var identity=readers.identity(user,c);assertEquals("ROSTER_EXACT_MATCH",identity.source());return json.valueToTree(identity);});
         java.nio.file.Files.createDirectories(java.nio.file.Path.of("target/people-qualification"));
         json.writerWithDefaultPrettyPrinter().writeValue(java.nio.file.Path.of("target/people-qualification/reader.json").toFile(),readerEvidence);
-        assertEquals(1,roster().applications(user,1,20).items().size());
+        assertEquals(1,identityClaims().applications(user,1,20).items().size());
         var list=roster().entries(1,1,20,new EntryQuery(org,null,null,null,null,null));assertNotNull(list.items().get(0).personId());
         String entry=list.items().get(0).rosterEntryId();assertEquals(2,roster().history(1,entry,1,20).items().size());
         assertFalse(json.writeValueAsString(roster().getImport(1,baseline.value().importId())).contains(number));
@@ -95,16 +96,16 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
         String org=org(),number="000"+key();baseline(org,"student B",number);long a=user(),b=user();
         var start=new CountDownLatch(1);var pool=Executors.newFixedThreadPool(2);
         try {
-            var work=new ArrayList<Future<Boolean>>();for(long u:new long[]{a,b}) work.add(pool.submit(()->{start.await();try {roster().apply(u,new Apply("student B",number),key());return true;} catch(ContractProblemException e) {assertEquals("/problems/roster-state-conflict",e.getType());return false;}}));
+            var work=new ArrayList<Future<Boolean>>();for(long u:new long[]{a,b}) work.add(pool.submit(()->{start.await();try {identityClaims().apply(u,new PartyIdentityClaim("student B",number),key());return true;} catch(ContractProblemException e) {assertEquals("/problems/roster-state-conflict",e.getType());return false;}}));
             start.countDown();int wins=0;for(var f:work) if(f.get(20,TimeUnit.SECONDS)) wins++;assertEquals(1,wins);
         } finally {pool.shutdownNow();}
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM party_identity_application WHERE applicant IN (?,?)",Integer.class,a,b));
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM person_fact_current WHERE user_id IN (?,?)",Integer.class,a,b));
         String n2="000"+key();baseline(org,"student C",n2);long target=user();long events=count("person_foundation_event"),receipts=count("person_command_receipt");
-        tx.executeWithoutResult(s->{roster().apply(target,new Apply("student C",n2),key());s.setRollbackOnly();});
+        tx.executeWithoutResult(s->{identityClaims().apply(target,new PartyIdentityClaim("student C",n2),key());s.setRollbackOnly();});
         assertEquals(events,count("person_foundation_event"));assertEquals(receipts,count("person_command_receipt"));
         assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM person_fact_current WHERE user_id=?",Integer.class,target));
-        assertEquals("APPROVED",roster().apply(target,new Apply("student C",n2),key()).value().status());
+        assertEquals("APPROVED",identityClaims().apply(target,new PartyIdentityClaim("student C",n2),key()).value().status());
     }
     @Test void qualificationRejectsConflictingIdentityDuplicateWorkbookAndChangedKey() throws Exception {
         String org=org(),number="000"+key();var bytes=workbook("student D",number);catalog.confirmed=true;String uploadKey=key();
@@ -113,7 +114,7 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
         problem("people-idempotency-conflict",()->roster().upload(1,org,"different","t.xlsx",MIME,bytes,uploadKey));
         var mapped=roster().map(1,upload.value().importId(),mapping(),key(),upload.etag());roster().commit(1,upload.value().importId(),new Commit("reason","ref",true,plan(upload.value().importId())),key(),mapped.etag());
         long target=user();var identity=service.identity(1,subject(target));service.changeIdentity(1,subject(target),new IdentityChange(ChangeKind.VERIFY_NONE,null,null,null,"explicit none","evidence"),key(),identity.etag());
-        long before=count("person_foundation_event");problem("roster-state-conflict",()->roster().apply(target,new Apply("student D",number),key()));assertEquals(before,count("person_foundation_event"));
+        long before=count("person_foundation_event");problem("roster-state-conflict",()->identityClaims().apply(target,new PartyIdentityClaim("student D",number),key()));assertEquals(before,count("person_foundation_event"));
         var duplicate=roster().upload(1,org,"duplicate","t.xlsx",MIME,bytes,key());var preview=roster().map(1,duplicate.value().importId(),mapping(),key(),duplicate.etag());assertEquals(1,preview.value().invalidRowCount());
         problem("roster-import-invalid",()->roster().commit(1,duplicate.value().importId(),new Commit("reason","ref",true,plan(duplicate.value().importId())),key(),preview.etag()));
     }
@@ -189,7 +190,7 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
             stp.when(cn.dev33.satoken.stp.StpUtil::getLoginIdAsLong).thenReturn(applicant);
             var unknown=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/v1/users/me/party-identity")).andReturn().getResponse();assertEquals(200,unknown.getStatus());assertEquals("UNKNOWN",json.readTree(unknown.getContentAsString()).get("effectiveStatus").asText());
             record("GET","/v1/users/me/party-identity",200,"MyPartyIdentity",unknown.getContentAsString(),null,null,unknown.getHeader("Cache-Control"));
-            var result=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v1/users/me/party-identity-applications").contentType("application/json").header("Idempotency-Key",key()).content(json.writeValueAsBytes(new Apply("http student",number)))).andReturn().getResponse();
+            var result=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v1/users/me/party-identity-applications").contentType("application/json").header("Idempotency-Key",key()).content(json.writeValueAsBytes(new PartyIdentityClaim("http student",number)))).andReturn().getResponse();
             assertEquals(201,result.getStatus(),result.getContentAsString());assertEquals("ROSTER_EXACT_MATCH",json.readTree(result.getContentAsString()).get("verificationMethod").asText());
             record("POST","/v1/users/me/party-identity-applications",201,"PartyIdentityApplication",result.getContentAsString(),result.getHeader("ETag"),result.getHeader("Location"),result.getHeader("Cache-Control"));
             var mine=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/v1/users/me/party-identity-applications")).andReturn().getResponse();assertEquals(200,mine.getStatus());
@@ -249,7 +250,7 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
         String organization=org(),number="000"+key();baseline(organization,"existing student",number);long user=user();
         var before=service.identity(1,subject(user));var identity=service.changeIdentity(1,subject(user),new IdentityChange(ChangeKind.RECORD,STAGE,LocalDateTime.now(ZoneOffset.UTC).plusDays(1).withNano(0),null,"verified","ref"),key(),before.etag());
         var local=service.changeLocalMembership(1,subject(user),organization,new LocalMemberChange(LocalMemberKind.JOIN,"verified","ref"),key(),service.localMembership(1,subject(user),organization).etag());
-        roster().apply(user,new Apply("existing student",number),key());
+        identityClaims().apply(user,new PartyIdentityClaim("existing student",number),key());
         assertEquals(identity.value().currentRecord(),service.identity(1,subject(user)).value().currentRecord());assertEquals(local.value().membershipId(),service.localMembership(1,subject(user),organization).value().membershipId());
         var entry=roster().entries(1,1,20,new EntryQuery(organization,null,null,null,null,null)).items().get(0);
         problem("roster-state-conflict",()->roster().correct(1,entry.rosterEntryId(),new Correction("different name",number,"major class",STAGE,"SUSPENDED","correct","ref"),key(),"\""+entry.version()+"\""));
@@ -257,7 +258,7 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
         assertEquals(identity.value().currentRecord(),service.identity(1,subject(user)).value().currentRecord());assertEquals(1,service.organizationMembers(1,organization,1,20).totalItems());
         String n2="000"+key();baseline(organization,"suspended student",n2);var source=roster().entries(1,1,20,new EntryQuery(organization,"UNLINKED",null,null,null,null)).items().get(0);long applicant=user();
         roster().correct(1,source.rosterEntryId(),new Correction("suspended student",n2,"major class",STAGE,"SUSPENDED","stop source","ref"),key(),"\""+source.version()+"\"");
-        problem("roster-state-conflict",()->roster().apply(applicant,new Apply("suspended student",n2),key()));
+        problem("roster-state-conflict",()->identityClaims().apply(applicant,new PartyIdentityClaim("suspended student",n2),key()));
     }
     @Test void qualificationExpiryBeforeCommitRollsBackFormalAnswerAndUnknownSourceBlocks() throws Exception {
         enableMentors();long mentor=user();var profile=mentors().put(1,subject(mentor),new ProfileWrite("position","unit","verified","ref"),key(),null,"*");
@@ -290,14 +291,14 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
     }
     @Test void qualificationOwnIdentityUsesCurrentOriginalSourceAndHidesUnknownHistory() throws Exception {
         String organization=org(),number="000"+key();baseline(organization,"manual student",number);long person=user();
-        assertEquals("UNKNOWN",roster().myIdentity(person).effectiveStatus());
+        assertEquals("UNKNOWN",identityClaims().myIdentity(person).effectiveStatus());
         service.changeIdentity(1,subject(person),new IdentityChange(ChangeKind.RECORD,STAGE,LocalDateTime.now(ZoneOffset.UTC).plusDays(1).withNano(0),null,"verified","ref"),key(),service.identity(1,subject(person)).etag());
-        roster().apply(person,new Apply("manual student",number),key());assertEquals("ADMIN_MANUAL",roster().myIdentity(person).verificationMethod());
-        var identity=service.identity(1,subject(person));service.changeIdentity(1,subject(person),new IdentityChange(ChangeKind.REVOKE,null,null,null,"withdraw","ref"),key(),identity.etag());assertEquals("REVOKED",roster().myIdentity(person).effectiveStatus());
+        identityClaims().apply(person,new PartyIdentityClaim("manual student",number),key());assertEquals("ADMIN_MANUAL",identityClaims().myIdentity(person).verificationMethod());
+        var identity=service.identity(1,subject(person));service.changeIdentity(1,subject(person),new IdentityChange(ChangeKind.REVOKE,null,null,null,"withdraw","ref"),key(),identity.etag());assertEquals("REVOKED",identityClaims().myIdentity(person).effectiveStatus());
         service.changeIdentity(1,subject(person),new IdentityChange(ChangeKind.MARK_UNKNOWN,null,null,null,"unknown","ref"),key(),service.identity(1,subject(person)).etag());
-        assertNull(roster().myIdentity(person).currentRecord());assertNull(roster().myIdentity(person).verificationMethod());
-        service.changeIdentity(1,subject(person),new IdentityChange(ChangeKind.VERIFY_NONE,null,null,null,"none","ref"),key(),service.identity(1,subject(person)).etag());assertEquals("NONE",roster().myIdentity(person).effectiveStatus());
-        service.changeIdentity(1,subject(person),new IdentityChange(ChangeKind.MARK_DISPUTED,null,null,null,"disputed","ref"),key(),service.identity(1,subject(person)).etag());assertEquals("DISPUTED",roster().myIdentity(person).effectiveStatus());
+        assertNull(identityClaims().myIdentity(person).currentRecord());assertNull(identityClaims().myIdentity(person).verificationMethod());
+        service.changeIdentity(1,subject(person),new IdentityChange(ChangeKind.VERIFY_NONE,null,null,null,"none","ref"),key(),service.identity(1,subject(person)).etag());assertEquals("NONE",identityClaims().myIdentity(person).effectiveStatus());
+        service.changeIdentity(1,subject(person),new IdentityChange(ChangeKind.MARK_DISPUTED,null,null,null,"disputed","ref"),key(),service.identity(1,subject(person)).etag());assertEquals("DISPUTED",identityClaims().myIdentity(person).effectiveStatus());
     }
     @Test void qualificationWorkbookReadsAreOwnedVersionStableAndBoundToPreview() throws Exception {
         String organization=org();var bytes=workbook("verify student"," 000987 ");catalog.confirmed=true;
@@ -310,8 +311,8 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
         var remapped=roster().map(1,id,mapping(),key(),mapped.etag());
         assertThrows(ContractProblemException.class,()->roster().commit(1,id,new Commit("confirm","ref",true,plan(id)),key(),preview.etag()));
         roster().commit(1,id,new Commit("confirm","ref",true,plan(id)),key(),remapped.etag());
-        long user=user();roster().apply(user,new Apply("verify student","000987"),key());
-        assertEquals("ACTIVE",roster().myIdentity(user).effectiveStatus());
+        long user=user();identityClaims().apply(user,new PartyIdentityClaim("verify student","000987"),key());
+        assertEquals("ACTIVE",identityClaims().myIdentity(user).effectiveStatus());
         var entry=roster().entries(1,1,20,new EntryQuery(organization,null,null,null,null,null)).items().get(0);
         roster().correct(1,entry.rosterEntryId(),new Correction("verify student"," 000987 ","updated class",STAGE,"ACTIVE","correct class","ref"),key(),"\""+entry.version()+"\"");
     }
@@ -345,7 +346,7 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
         var upload=roster().upload(1,organization,"numeric source","n.xlsx",MIME,numeric,key());String id=upload.value().importId();
         var mapped=roster().map(1,id,mapping(),key(),upload.etag());assertEquals("2026123456",roster().rows(1,id,1,20).value().items().get(0).studentNumber());
         roster().commit(1,id,new Commit("verified","ref",true,plan(id)),key(),mapped.etag());long claimant=user();
-        roster().apply(claimant,new Apply("numeric student","2026123456"),key());assertEquals("ROSTER_EXACT_MATCH",roster().myIdentity(claimant).verificationMethod());
+        identityClaims().apply(claimant,new PartyIdentityClaim("numeric student","2026123456"),key());assertEquals("ROSTER_EXACT_MATCH",identityClaims().myIdentity(claimant).verificationMethod());
         var bad=roster().upload(1,organization,"formula source","f.xlsx",MIME,formula,key());
         var badMap=roster().map(1,bad.value().importId(),mapping(),key(),bad.etag());assertEquals(1,badMap.value().invalidRowCount());
         var preview=roster().rows(1,bad.value().importId(),1,20).value().items().get(0);

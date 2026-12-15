@@ -186,23 +186,6 @@ public final class UnifiedModels {
         private LocalDateTime expiresAt;
     }
 
-    @Data
-    public static class CommandRow {
-        private String id;
-        private long actor;
-        private String operation;
-        private String target;
-        private String commandKey;
-        private String fingerprint;
-        private String requestJson;
-        private String resultJson;
-        private String auditJson;
-        private LocalDateTime occurredAt;
-    }
-
-    public record CursorRow(String id, long actor, String binding, long itemOffset, LocalDateTime expiresAt) {
-    }
-
     static void closed(JsonNode n, String... allowed) {
         if (n == null || !n.isObject()) throw RbacProblems.invalid("body");
         Set<String> keys = Set.of(allowed);

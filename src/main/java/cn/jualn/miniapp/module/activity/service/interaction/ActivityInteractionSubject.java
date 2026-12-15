@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.activity.api;
+package cn.jualn.miniapp.module.activity.service.interaction;
 
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.activity.entity.Activity;

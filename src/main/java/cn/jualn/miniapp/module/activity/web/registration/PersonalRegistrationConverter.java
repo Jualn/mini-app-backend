@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.activity.web.registration;
 
 import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
-import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionBO;
+import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionCondition;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.web.registration.PersonalRegistrationVO;
 import java.time.LocalDateTime;
@@ -17,7 +17,7 @@ public class PersonalRegistrationConverter {
     private static final java.util.regex.Pattern ETAG = java.util.regex.Pattern.compile(
             "\"activity-registration-([1-9][0-9]*)-v([1-9][0-9]*)\"");
 
-    public RegistrationVersionBO versionCondition(String ifMatch) {
+    public RegistrationVersionCondition versionCondition(String ifMatch) {
         if (ifMatch == null || ifMatch.isBlank()) {
             return null;
         }
@@ -26,7 +26,7 @@ public class PersonalRegistrationConverter {
             throw ContractProblemException.preconditionFailed();
         }
         try {
-            return new RegistrationVersionBO(Long.parseLong(match.group(1)), Long.parseLong(match.group(2)));
+            return new RegistrationVersionCondition(Long.parseLong(match.group(1)), Long.parseLong(match.group(2)));
         } catch (NumberFormatException exception) {
             throw ContractProblemException.preconditionFailed();
         }

@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.comment.service.impl;
 
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.module.activity.api.ActivityInteractionSubject;
+import cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject;
 import cn.jualn.miniapp.module.audit.bo.AuditReserveResultBO;
 import cn.jualn.miniapp.module.audit.service.AuditReservationService;
 import cn.jualn.miniapp.module.comment.bo.CommentCreateBO;

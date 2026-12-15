@@ -1,5 +1,9 @@
 package cn.jualn.miniapp.module.points.web.hours;
 
+import java.util.Map;
+
+import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
+
 import cn.jualn.miniapp.module.points.service.hours.ServiceHoursProposals;
 import cn.jualn.miniapp.module.points.model.ServiceHoursProtocol;
 import cn.jualn.miniapp.module.media.bo.PointMaterialBO;
@@ -23,7 +27,7 @@ public class ServiceProposalController {
     private final PointMaterialService materials;
 
     @GetMapping(MINE)
-    ResponseEntity<?> mine(@RequestParam(required = false) String status, @RequestParam(defaultValue = "50") int limit,
+    ResponseEntity<PageResult<Map<String,Object>>> mine(@RequestParam(required = false) String status, @RequestParam(defaultValue = "50") int limit,
                            @RequestParam(required = false) String cursor) {
         return ok(proposals.list(user(), false, null, status, limit, cursor));
     }
@@ -46,7 +50,7 @@ public class ServiceProposalController {
     }
 
     @GetMapping(MANAGED)
-    ResponseEntity<?> managed(@RequestParam(required = false) String organizationId,
+    ResponseEntity<PageResult<Map<String,Object>>> managed(@RequestParam(required = false) String organizationId,
                               @RequestParam(required = false) String status, @RequestParam(defaultValue = "50") int limit,
                               @RequestParam(required = false) String cursor) {
         return ok(proposals.list(admin(), true, organizationId, status, limit, cursor));

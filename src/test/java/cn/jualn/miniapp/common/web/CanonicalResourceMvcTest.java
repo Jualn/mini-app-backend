@@ -6,10 +6,10 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.module.activity.model.query.ActivityDetailBO;
 import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
-import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionBO;
-import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationWriteBO;
+import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionCondition;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationWriteResult;
 import cn.jualn.miniapp.module.activity.model.notification.ActivitySubscriptionBO;
-import cn.jualn.miniapp.module.activity.model.query.ActivityResourcePageBO;
+import cn.jualn.miniapp.module.activity.model.query.ActivityDiscoveryPage;
 import cn.jualn.miniapp.module.activity.web.query.CanonicalActivityController;
 import cn.jualn.miniapp.module.activity.web.registration.CanonicalActivityRegistrationController;
 import cn.jualn.miniapp.module.activity.web.query.ActivityResourceConverter;
@@ -139,7 +139,7 @@ class CanonicalResourceMvcTest {
 
     @Test
     void discoveryBindsExplicitQueriesAndKeepsOmittedAudienceFallback() throws Exception {
-        when(activities.pageActivityResources(any())).thenReturn(new ActivityResourcePageBO(List.of(), null));
+        when(activities.pageActivityResources(any())).thenReturn(new ActivityDiscoveryPage(List.of(), null));
         mvc.perform(get("/v1/activities").param("audienceFilter", "DEPARTMENT")
                 .param("departmentId", "information").param("category", "COMPETITION")
                 .param("lifecycleStatus", "ACTIVE").param("q", "robot"))
@@ -227,9 +227,9 @@ class CanonicalResourceMvcTest {
     void submissionAndRestorationHaveDistinctStatusAndConditionalHeaders() throws Exception {
         ActivityRegistrationBO receipt = receipt();
         when(registrations.submitContract(eq(9L), eq("form-v1"), any(), isNull()))
-                .thenReturn(new ActivityRegistrationWriteBO(receipt, true));
-        when(registrations.submitContract(eq(9L), eq("form-v1"), any(), eq(new RegistrationVersionBO(3L, 2L))))
-                .thenReturn(new ActivityRegistrationWriteBO(receipt, false));
+                .thenReturn(new ActivityRegistrationWriteResult(receipt, true));
+        when(registrations.submitContract(eq(9L), eq("form-v1"), any(), eq(new RegistrationVersionCondition(3L, 2L))))
+                .thenReturn(new ActivityRegistrationWriteResult(receipt, false));
         String request = "{\"formVersion\":\"form-v1\",\"answers\":[{\"fieldKey\":\"name\",\"value\":\"Alice\"}]}";
         mvc.perform(post("/v1/activities/9/registrations").contentType("application/json").content(request))
                 .andExpect(status().isCreated()).andExpect(header().string("Location", "/v1/activities/9/registrations/me"))
@@ -240,7 +240,7 @@ class CanonicalResourceMvcTest {
                         .contentType("application/json").content(request))
                 .andExpect(status().isOk()).andExpect(header().doesNotExist("Location"))
                 .andExpect(jsonPath("$.registrationId").value("3"));
-        when(registrations.cancelMineContract(9L, new RegistrationVersionBO(3L, 1L)))
+        when(registrations.cancelMineContract(9L, new RegistrationVersionCondition(3L, 1L)))
                 .thenThrow(ContractProblemException.preconditionFailed());
         mvc.perform(post("/v1/activities/9/registrations/me:cancel").header("If-Match", "\"activity-registration-3-v1\""))
                 .andExpect(status().isPreconditionFailed()).andExpect(jsonPath("$.status").value(412))
@@ -253,7 +253,7 @@ class CanonicalResourceMvcTest {
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/v1/activities").param("sort", "id"))
                 .andExpect(status().isBadRequest());
-        when(activities.pageActivityResources(any())).thenReturn(new ActivityResourcePageBO(List.of(), null));
+        when(activities.pageActivityResources(any())).thenReturn(new ActivityDiscoveryPage(List.of(), null));
         mvc.perform(get("/v1/activities")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.items").isArray()).andExpect(jsonPath("$.nextCursor").doesNotExist());
         mvc.perform(post("/v1/activities/9/registrations/me:cancel")

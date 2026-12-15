@@ -1,9 +1,9 @@
 package cn.jualn.miniapp.module.learningtask.web.assignment;
 
 import cn.jualn.miniapp.config.TimeConfig;
+import cn.jualn.miniapp.module.learningtask.model.AssignmentContext;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentDetail;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentQueries;
-import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentReads.AssignmentView;
 import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientOptions;
 import cn.jualn.miniapp.module.learningtask.web.draft.LearningTaskDraftConverter;
 import java.time.LocalDateTime;
@@ -32,7 +32,7 @@ public class LearningAssignmentConverter {
                 s.historicalAssignments(), s.revokedAssignments(), s.historicalCompleted(), time(s.asOf()), s.completionRate());
     }
 
-    public MyAssignmentResponse mine(AssignmentView r) {
+    public MyAssignmentResponse mine(AssignmentContext r) {
         var t=drafts.detail(r.task());
         return new MyAssignmentResponse(new AssignedTaskResponse(t.taskId(),t.title(),t.description(),t.status(),t.article(),
                 t.requirements(),t.reviewRequired(),t.firstDeadline(),t.deadlineRevision(),t.createdAt(),t.updatedAt(),t.createdBy(),

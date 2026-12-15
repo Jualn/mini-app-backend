@@ -5,9 +5,6 @@ import cn.jualn.miniapp.module.person.service.profile.ManagedPersonService;
 import cn.jualn.miniapp.module.person.service.support.PersonnelJournal;
 import cn.jualn.miniapp.module.person.service.support.PersonnelValues;
 import org.springframework.transaction.annotation.Isolation;
-import cn.jualn.miniapp.common.web.AdminQuery;
-import cn.jualn.miniapp.common.web.NameReadBO;
-import cn.jualn.miniapp.common.web.NameRow;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.person.bo.PersonBO.Action;
 import cn.jualn.miniapp.module.person.bo.PersonBO.ActionSet;
@@ -24,8 +21,7 @@ import cn.jualn.miniapp.module.person.bo.PersonBO.Member;
 import cn.jualn.miniapp.module.person.bo.PersonBO.MemberInput;
 import cn.jualn.miniapp.module.person.bo.PersonBO.MembershipChange;
 import cn.jualn.miniapp.module.person.bo.PersonBO.Memberships;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Organization;
-import cn.jualn.miniapp.module.person.bo.PersonBO.OrganizationChange;
+import cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization;
 import cn.jualn.miniapp.module.person.bo.PersonBO.OrganizationMemberPage;
 import cn.jualn.miniapp.module.person.bo.PersonBO.Page;
 import cn.jualn.miniapp.module.person.bo.PersonBO.Reason;
@@ -37,9 +33,6 @@ import cn.jualn.miniapp.module.person.bo.PersonBO.Target;
 import cn.jualn.miniapp.module.person.bo.PersonBO.Verification;
 import cn.jualn.miniapp.module.person.entity.PersonRows;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -54,7 +47,6 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HexFormat;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -81,8 +73,6 @@ import static cn.jualn.miniapp.module.person.PersonProblems.unavailable;
 @RequiredArgsConstructor
 @Transactional(isolation = Isolation.REPEATABLE_READ)
 public class PersonFoundationService {
-    @org.springframework.beans.factory.annotation.Autowired
-    private cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal managementAudit;
 
     private final cn.jualn.miniapp.module.person.service.profile.ManagedPersonAccess profileAccess;
     @org.springframework.beans.factory.annotation.Autowired
@@ -96,7 +86,8 @@ public class PersonFoundationService {
     private final PersonCatalog catalog;
     private final PersonnelJournal qualificationJournal;
     private final cn.jualn.miniapp.module.person.mapper.QualificationMapper qualifications;
-    private final ObjectMapper json = new ObjectMapper().findAndRegisterModules().disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+    private final PersonFactJournal journal;
+    private final PersonOrganizations organizationFacts;
 
     public Result<RosterCompleteness> rosterCompleteness(long actor, String organization) {
         var c = readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE, actor);
@@ -115,7 +106,7 @@ public class PersonFoundationService {
         var now = c.evaluatedAt();
         localAccess(actor, organization, true, now);
         String op = "changeOrganizationRosterCompleteness";
-        var prior = receipt(actor, op, organization, key, command, RosterCompleteness.class);
+        var prior = journal.receipt(actor, op, organization, key, command, RosterCompleteness.class);
         if (prior != null) return prior;
         var before = currentRoster(actor, organization, now);
         if (match == null) throw cn.jualn.miniapp.common.exception.ContractProblemException.preconditionRequired();
@@ -126,7 +117,7 @@ public class PersonFoundationService {
             throw problem(HttpStatus.CONFLICT, "person-plan-stale");
         var row = business.completeness(organization);
         if ("CONFIRM".equals(command.action())) {
-            if (!"ACTIVE".equals(org(organization).getStatus())) throw conflict();
+            if (!"ACTIVE".equals(organizationFacts.org(organization).getStatus())) throw conflict();
             if (row == null) {
                 row = new PersonRows.RosterCompleteness();
                 row.setOrganizationId(organization);
@@ -144,7 +135,7 @@ public class PersonFoundationService {
         row.setLastChangeId(uuid());
         var after = rosterView(row, organization, before.membershipVersion(), now);
         var result = rosterResult(after);
-        persist(actor, op, organization, key, command, row.getLastChangeId(), "ROSTER_COMPLETE", row.getRevision(), command.action(), before, after,
+        journal.persist(actor, op, organization, key, command, row.getLastChangeId(), "ROSTER_COMPLETE", row.getRevision(), command.action(), before, after,
                 command.reason(), command.verificationReference(), "LOCAL_MANUAL", null, result, now);
         saveCompleteness(row);
         one(mapper.advanceEpoch(Long.parseLong(c.authorityVersion())));
@@ -164,7 +155,7 @@ public class PersonFoundationService {
         localAccess(actor, organization, false, c.evaluatedAt());
         currentRoster(actor, organization, c.evaluatedAt());
         var items = business.rosterHistory(organization, size, (long) (page - 1) * size).stream().map(e -> {
-            var value = decode(e.getAfterJson(), RosterCompleteness.class);
+            var value = journal.decode(e.getAfterJson(), RosterCompleteness.class);
             return new RosterEvent(e.getId(), organization, e.getOperation(), e.getRecordedAt().toInstant(ZoneOffset.UTC), value.membershipVersion(),
                     "INVALIDATE".equals(e.getOperation()) ? null : Long.toString(e.getOperatorUserId()), e.getReason(), "INVALIDATE".equals(e.getOperation()) ? null : e.getVerificationReference());
         }).toList();
@@ -175,13 +166,13 @@ public class PersonFoundationService {
         var row = business.completeness(organization);
         businessScopes.requireCompletenessEvidence(row);
         String version = businessScopes.membershipVersion(organization, at);
-        if (row != null && "COMPLETE".equals(row.getStatus()) && (!"ACTIVE".equals(org(organization).getStatus()) || !version.equals(row.getConfirmedMembershipVersion()))) {
+        if (row != null && "COMPLETE".equals(row.getStatus()) && (!"ACTIVE".equals(organizationFacts.org(organization).getStatus()) || !version.equals(row.getConfirmedMembershipVersion()))) {
             var before = rosterView(row, organization, version, at);
             row.setStatus("INVALIDATED");
             row.setRevision(row.getRevision() + 1);
             row.setLastChangeId(uuid());
             var after = rosterView(row, organization, version, at);
-            persist(actor, "invalidateOrganizationRosterCompleteness", organization, uuid(), version, row.getLastChangeId(), "ROSTER_COMPLETE", row.getRevision(), "INVALIDATE", before, after,
+            journal.persist(actor, "invalidateOrganizationRosterCompleteness", organization, uuid(), version, row.getLastChangeId(), "ROSTER_COMPLETE", row.getRevision(), "INVALIDATE", before, after,
                     "Membership lifecycle or organization availability changed", "Automatic lifecycle invalidation", "LOCAL_MANUAL", null, rosterResult(after), at);
             saveCompleteness(row);
         }
@@ -235,7 +226,7 @@ public class PersonFoundationService {
         row.setRevision(row.getRevision() + 1);
         row.setLastChangeId(uuid());
         var after = rosterView(row, organization, version, at);
-        persist(actor, "recordPartyRosterMembershipChange", organization, changeId, version,
+        journal.persist(actor, "recordPartyRosterMembershipChange", organization, changeId, version,
                 row.getLastChangeId(), "ROSTER_COMPLETE", row.getRevision(), action, before, after,
                 unresolved ? "Import left unresolved rows" : "Confirmed membership change",
                 changeId, "LOCAL_MANUAL", null, rosterResult(after), at);
@@ -252,21 +243,21 @@ public class PersonFoundationService {
         var c = readers.open(actor);
         capability(actor, Domain.IDENTITY, false, c.evaluatedAt());
         person(actor, person, Domain.IDENTITY, Action.READ, c, c.evaluatedAt());
-        return result(PersonProjection.identity(person, head(person)), 200, null);
+        return journal.result(PersonProjection.identity(person, head(person)), 200, null);
     }
 
     public Result<Memberships> memberships(long actor, String person) {
         var c = readers.open(actor);
         capability(actor, Domain.ORGANIZATION, false, c.evaluatedAt());
         person(actor, person, Domain.ORGANIZATION, Action.READ, c, c.evaluatedAt());
-        return result(PersonProjection.memberships(person, head(person), mapper.memberships(person), c.evaluatedAt()), 200, null);
+        return journal.result(PersonProjection.memberships(person, head(person), mapper.memberships(person), c.evaluatedAt()), 200, null);
     }
 
     public OrganizationMemberPage organizationMembers(long actor, String organization, int page, int size) {
         page(page, size);
         var c = readers.open(actor);
         localAccess(actor, organization, false, c.evaluatedAt());
-        if (!"ACTIVE".equals(org(organization).getStatus())) throw unavailable();
+        if (!"ACTIVE".equals(organizationFacts.org(organization).getStatus())) throw unavailable();
         var q = new PersonMapper.OrganizationMembers(organization, c.evaluatedAt(), size, (long) (page - 1) * size);
         try {
             if (mapper.corruptOrganizationMembers(q) != 0) throw unavailable();
@@ -280,7 +271,7 @@ public class PersonFoundationService {
     public Result<LocalMembership> localMembership(long actor, String person, String organization) {
         var c = readers.open(actor);
         localAccess(actor, organization, false, c.evaluatedAt());
-        return result(localProjection(person, organization, head(person), mapper.memberships(person), c.evaluatedAt()), 200, null);
+        return journal.result(localProjection(person, organization, head(person), mapper.memberships(person), c.evaluatedAt()), 200, null);
     }
 
     public Page<LocalHistory> localMembershipHistory(long actor, String person, String organization, int page, int size) {
@@ -288,8 +279,8 @@ public class PersonFoundationService {
         var c = readers.open(actor);
         localAccess(actor, organization, false, c.evaluatedAt());
         var items = mapper.localHistory(person, organization, size, (long) (page - 1) * size).stream().map(e ->
-                new LocalHistory(e.getId(), person, organization, decode(e.getLocalAfterJson(), LocalAudit.class).kind(),
-                        decode(e.getLocalBeforeJson(), LocalMembership.class), decode(e.getLocalAfterJson(), LocalAudit.class).fact(),
+                new LocalHistory(e.getId(), person, organization, journal.decode(e.getLocalAfterJson(), PersonFactJournal.LocalAudit.class).kind(),
+                        journal.decode(e.getLocalBeforeJson(), LocalMembership.class), journal.decode(e.getLocalAfterJson(), PersonFactJournal.LocalAudit.class).fact(),
                         Long.toString(e.getOperatorUserId()), e.getRecordedAt(), e.getReason(), e.getVerificationReference(), e.getSource())).toList();
         return new Page<>(items, page, size, mapper.localHistoryCount(person, organization));
     }
@@ -307,16 +298,16 @@ public class PersonFoundationService {
                 && hasVisiblePartyMembership(actor, person, organization, now);
         boolean generalWrite = !partyJoin && !(partyTarget && command.kind() == LocalMemberKind.REMOVE);
         if (generalWrite) requireGeneralLocalAccess(actor, organization, true, now);
-        var organizationRow = org(organization);
+        var organizationRow = organizationFacts.org(organization);
         if (!"ACTIVE".equals(organizationRow.getStatus()))
             throw problem(HttpStatus.CONFLICT, "person-organization-inactive");
         String target = person + ":" + organization, op = "changeOrganizationMemberFact";
-        var prior = receipt(actor, op, target, key, command, LocalMembership.class);
+        var prior = journal.receipt(actor, op, target, key, command, LocalMembership.class);
         if (prior != null) return prior;
         var h = head(person);
         var rows = new ArrayList<>(mapper.memberships(person));
         var before = localProjection(person, organization, h, rows, now);
-        etag(match, before);
+        journal.etag(match, before);
         final var evaluatedAt = now;
         var member = rows.stream().filter(m -> organization.equals(m.getOrganizationId()) && !m.getValidFrom().isAfter(evaluatedAt)
                 && (m.getValidUntil() == null || m.getValidUntil().isAfter(evaluatedAt))).findFirst().orElse(null);
@@ -403,8 +394,8 @@ public class PersonFoundationService {
         boolean present = command.kind() == LocalMemberKind.JOIN || command.kind() == LocalMemberKind.VERIFY_PRESENT;
         var after = new LocalMembership(person, organization, Verification.VERIFIED, present ? "PRESENT" : "ABSENT",
                 present ? member.getId() : null, present ? member.getValidFrom() : null, Long.toString(h.getRevision()), Long.toString(actor), now);
-        var result = result(after, 200, null);
-        persist(actor, op, target, key, command, event, "PERSON", h.getRevision(), "LOCAL_MEMBERSHIP_CHANGE", fullBefore, membershipEvidence(person, h, rows), command.reason(), command.verificationReference(), "LOCAL_MANUAL", null, result, now, before);
+        var result = journal.result(after, 200, null);
+        journal.persist(actor, op, target, key, command, event, "PERSON", h.getRevision(), "LOCAL_MEMBERSHIP_CHANGE", fullBefore, membershipEvidence(person, h, rows), command.reason(), command.verificationReference(), "LOCAL_MANUAL", null, result, now, before);
         for (var old : ended) one(mapper.endMembership(old.getId(), event));
         if (command.kind() == LocalMemberKind.JOIN) one(mapper.insertMembership(member));
         var local = new PersonRows.LocalMembership();
@@ -444,7 +435,7 @@ public class PersonFoundationService {
         row.setRevision(row.getRevision() + 1);
         row.setLastChangeId(uuid());
         var after = rosterView(row, organization, version, at);
-        persist(actor, "confirmReviewedPartyRoster", organization, changeId, version, row.getLastChangeId(),
+        journal.persist(actor, "confirmReviewedPartyRoster", organization, changeId, version, row.getLastChangeId(),
                 "ROSTER_COMPLETE", row.getRevision(), "CONFIRM", before, after, reason, reference,
                 "LOCAL_MANUAL", null, rosterResult(after), at);
         saveCompleteness(row);
@@ -463,8 +454,8 @@ public class PersonFoundationService {
         capability(actor, Domain.ORGANIZATION, false, now);
         if (write) capability(actor, Domain.ORGANIZATION, true, now);
         if (!readers.localOrganizationDuty(actor, organization, write, now))
-            organizationScope(actor, organization, write ? Action.MAINTAIN : Action.READ, now);
-        org(organization);
+            organizationFacts.organizationScope(actor, organization, write ? Action.MAINTAIN : Action.READ, now);
+        organizationFacts.org(organization);
     }
 
     private boolean hasVisiblePartyMembership(long actor, String person, String target, LocalDateTime at) {
@@ -488,9 +479,6 @@ public class PersonFoundationService {
                 rows.stream().sorted(Comparator.comparing(PersonRows.Membership::getOrganizationId)).map(m -> new Member(m.getId(), m.getOrganizationId(), m.getValidFrom(), m.getValidUntil())).toList(),
                 h == null ? "0" : Long.toString(h.getRevision()), h == null ? null : h.getLastChangeId(), h == null || h.getMembershipVerifiedBy() == null ? null : Long.toString(h.getMembershipVerifiedBy()), h == null ? null : h.getMembershipVerifiedAt(),
                 null, null);
-    }
-
-    private record LocalAudit(String kind, LocalMembership fact) {
     }
 
     public Page<Summary> persons(long actor, int page, int size, String organizationId) {
@@ -530,7 +518,7 @@ public class PersonFoundationService {
         var c = readers.open(actor);
         capability(actor, Domain.IDENTITY, false, c.evaluatedAt());
         person(actor, person, Domain.IDENTITY, Action.READ, c, c.evaluatedAt());
-        return new Page<>(mapper.history(person, true, size, (long) (page - 1) * size).stream().map(e -> history(e, Identity.class)).toList(), page, size, mapper.historyCount(person, true));
+        return new Page<>(mapper.history(person, true, size, (long) (page - 1) * size).stream().map(e -> journal.history(e, Identity.class)).toList(), page, size, mapper.historyCount(person, true));
     }
 
     public Page<History<Memberships>> membershipHistory(long actor, String person, int page, int size) {
@@ -538,7 +526,7 @@ public class PersonFoundationService {
         var c = readers.open(actor);
         capability(actor, Domain.ORGANIZATION, false, c.evaluatedAt());
         person(actor, person, Domain.ORGANIZATION, Action.READ, c, c.evaluatedAt());
-        return new Page<>(mapper.history(person, false, size, (long) (page - 1) * size).stream().map(e -> history(e, Memberships.class)).toList(), page, size, mapper.historyCount(person, false));
+        return new Page<>(mapper.history(person, false, size, (long) (page - 1) * size).stream().map(e -> journal.history(e, Memberships.class)).toList(), page, size, mapper.historyCount(person, false));
     }
 
     public Result<Identity> changeIdentity(long actor, String person, IdentityChange command, String key, String match) {
@@ -550,9 +538,9 @@ public class PersonFoundationService {
         self(actor, person);
         person(actor, person, Domain.IDENTITY, Action.MAINTAIN, c, now);
         String op = "changePersonIdentity", target = person;
-        var prior = receipt(actor, op, target, key, command, Identity.class);
+        var prior = journal.receipt(actor, op, target, key, command, Identity.class);
         if (prior != null) return prior;
-        etag(match, PersonProjection.identity(person, head(person)));
+        journal.etag(match, PersonProjection.identity(person, head(person)));
         var result = writeIdentity(actor, person, command, key, now, null);
         one(mapper.advanceEpoch(Long.parseLong(c.authorityVersion())));
         capability(actor, Domain.IDENTITY, true, mapper.now());
@@ -630,8 +618,8 @@ public class PersonFoundationService {
             h.setIdentityVerifiedAt(now);
         }
         var after = PersonProjection.identity(person, h);
-        var result = result(after, 200, null);
-        persist(actor, op, target, key, command, event, "PERSON", h.getRevision(), command.kind().name(), before, after, command.reason(), command.verificationReference(), "LOCAL_MANUAL", command.correctsChangeId(), result, now);
+        var result = journal.result(after, 200, null);
+        journal.persist(actor, op, target, key, command, event, "PERSON", h.getRevision(), command.kind().name(), before, after, command.reason(), command.verificationReference(), "LOCAL_MANUAL", command.correctsChangeId(), result, now);
         saveHead(h);
         var today = now.atOffset(java.time.ZoneOffset.UTC).atZoneSameInstant(java.time.ZoneId.of("Asia/Shanghai")).toLocalDate();
         var history = mapper.experiences(person);
@@ -660,7 +648,7 @@ public class PersonFoundationService {
         c.requirePerson(person);
         var now = c.evaluatedAt();
         var h = head(person);
-        if (stage != null && !catalog.confirmed(stage) || !"ACTIVE".equals(org(organization).getStatus()))
+        if (stage != null && !catalog.confirmed(stage) || !"ACTIVE".equals(organizationFacts.org(organization).getStatus()))
             throw PersonnelValues.conflict();
         var identity = PersonProjection.identity(person, h);
         if (newPerson && stage != null) {
@@ -714,7 +702,7 @@ public class PersonFoundationService {
         var fact = new LocalMembership(person, organization, Verification.VERIFIED, "PRESENT", member.getId(), member.getValidFrom(),
                 Long.toString(h.getRevision()), Long.toString(approver), now);
         qualificationJournal.append(operator, "ROSTER_MEMBERSHIP", person, key, source, event, "PERSON", h.getRevision(), before, membershipEvidence(person, h, rows),
-                "Verified roster import", source, "ROSTER_IMPORT", source, sourceVersion, approver, now, 200, null, organization, localBefore, new LocalAudit(added ? "JOIN" : "VERIFY_PRESENT", fact));
+                "Verified roster import", source, "ROSTER_IMPORT", source, sourceVersion, approver, now, 200, null, organization, localBefore, new PersonFactJournal.LocalAudit(added ? "JOIN" : "VERIFY_PRESENT", fact));
         for (var old : ended) one(mapper.endMembership(old.getId(), event));
         if (added) one(mapper.insertMembership(member));
         var positive = new PersonRows.LocalMembership();
@@ -744,11 +732,11 @@ public class PersonFoundationService {
         if (command.memberships() != null) command.memberships().forEach(m -> union.add(m.organizationId()));
         requireMemberUnion(actor, person, union, now);
         String op = "replacePersonMemberships", target = person;
-        var prior = receipt(actor, op, target, key, command, Memberships.class);
+        var prior = journal.receipt(actor, op, target, key, command, Memberships.class);
         if (prior != null) return prior;
         var h = head(person);
         var before = PersonProjection.memberships(person, h, old, now);
-        etag(match, before);
+        journal.etag(match, before);
         if (command.memberships() != null) for (var m : command.memberships()) {
             var org = mapper.organization(m.organizationId());
             if (org == null) throw missing();
@@ -787,8 +775,8 @@ public class PersonFoundationService {
         var all = new ArrayList<>(keep);
         all.addAll(added);
         var after = PersonProjection.memberships(person, h, all, now);
-        var result = result(after, 200, null);
-        persist(actor, op, target, key, command, event, "PERSON", h.getRevision(), "REPLACE_MEMBERSHIPS", before, after, command.reason(), command.verificationReference(), "LOCAL_MANUAL", null, result, now);
+        var result = journal.result(after, 200, null);
+        journal.persist(actor, op, target, key, command, event, "PERSON", h.getRevision(), "REPLACE_MEMBERSHIPS", before, after, command.reason(), command.verificationReference(), "LOCAL_MANUAL", null, result, now);
         mapper.clearLocalMemberships(person);
         for (var row : ended) one(mapper.endMembership(row.getId(), event));
         for (var row : added) one(mapper.insertMembership(row));
@@ -807,124 +795,6 @@ public class PersonFoundationService {
         return result;
     }
 
-    public Page<Organization> organizations(long actor, int page, int size, String status) {
-        page(page, size);
-        if (status != null && !Set.of("ACTIVE", "INACTIVE").contains(status)) throw invalid("status");
-        var c = readers.open(actor);
-        capability(actor, Domain.ORGANIZATION, false, c.evaluatedAt());
-        if (readers.localOrganizationDuties(actor, c.evaluatedAt()).isEmpty() && !readers.rootOwner(actor, c.evaluatedAt()) && (!readers.hasOperate(actor, Domain.ORGANIZATION, Action.READ, c.evaluatedAt()) || scopes(actor).stream().noneMatch(s -> "OPERATE".equals(s.getMode()) && "ORGANIZATION".equals(s.getDomain()) && "ORGANIZATION".equals(s.getTargetType()) && PersonFactReaders.actions(s).contains(Action.READ) && effective(s, c.evaluatedAt()))))
-            throw denied();
-        return new Page<>(mapper.organizationPage(readers.localOrganizationDuties(actor, c.evaluatedAt()), actor, readers.rootOwner(actor, c.evaluatedAt()), c.evaluatedAt(), status, size, (long) (page - 1) * size).stream().map(PersonProjection::organization).toList(), page, size, mapper.organizationCount(readers.localOrganizationDuties(actor, c.evaluatedAt()), actor, readers.rootOwner(actor, c.evaluatedAt()), c.evaluatedAt(), status));
-    }
-
-    public Result<Organization> organization(long actor, String id) {
-        var c = readers.open(actor);
-        capability(actor, Domain.ORGANIZATION, false, c.evaluatedAt());
-        organizationScope(actor, id, Action.READ, c.evaluatedAt());
-        return result(PersonProjection.organization(org(id)), 200, null);
-    }
-
-    public List<NameReadBO> organizationNames(long actor, List<String> ids) {
-        var c = readers.open(actor);
-        capability(actor, Domain.ORGANIZATION, false, c.evaluatedAt());
-        var local = readers.localOrganizationDuties(actor, c.evaluatedAt());
-        boolean root = readers.rootOwner(actor, c.evaluatedAt());
-        var sources = root ? List.<PersonRows.Scope>of() : scopes(actor);
-        var results = new LinkedHashMap<String, NameReadBO>();
-        var allowed = new ArrayList<String>();
-        for (var id : ids) {
-            try {
-                if (root || local.contains(id) || sources.stream().anyMatch(s -> "OPERATE".equals(s.getMode())
-                        && "ORGANIZATION".equals(s.getDomain()) && "ORGANIZATION".equals(s.getTargetType())
-                        && id.equals(s.getTargetId()) && PersonFactReaders.actions(s).contains(Action.READ) && effective(s, c.evaluatedAt()))) {
-                    allowed.add(id);
-                } else {
-                    results.put(id, new NameReadBO(id, "UNAVAILABLE", null, null));
-                }
-            } catch (RuntimeException failure) {
-                results.put(id, new NameReadBO(id, "ERROR", null, AdminQuery.problem(failure)));
-            }
-        }
-        if (!allowed.isEmpty()) {
-            try {
-                var names = mapper.organizationNames(allowed).stream().collect(java.util.stream.Collectors.toMap(
-                        NameRow::id, java.util.function.Function.identity()));
-                for (var id : allowed) {
-                    var row = names.get(id);
-                    results.put(id, new NameReadBO(id, row == null ? "UNAVAILABLE" : "READY", row == null ? null : row.name(), null));
-                }
-            } catch (RuntimeException failure) {
-                var problem = AdminQuery.problem(failure);
-                for (var id : allowed) {
-                    results.put(id, new NameReadBO(id, "ERROR", null, problem));
-                }
-            }
-        }
-        return ids.stream().map(results::get).toList();
-    }
-
-    public Result<Organization> createOrganization(long actor, OrganizationChange command, String key) {
-        validate(command, true);
-        key(key);
-        var c = readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE, actor);
-        var now = c.evaluatedAt();
-        capability(actor, Domain.ORGANIZATION, true, now);
-        directory(actor, now);
-        String op = "createPersonOrganization";
-        var prior = receipt(actor, op, "DIRECTORY", key, command, Organization.class);
-        if (prior != null) return prior;
-        var row = new PersonRows.Organization();
-        row.setId(uuid());
-        row.setName(command.name());
-        row.setType(command.type());
-        row.setDescription(command.description());
-        row.setStatus("ACTIVE");
-        row.setRevision(1);
-        row.setCreatedAt(now);
-        row.setUpdatedAt(now);
-        row.setLastChangeId(uuid());
-        var after = PersonProjection.organization(row);
-        var result = result(after, 201, "/v1/admin/organizations/" + row.getId());
-        persist(actor, op, "DIRECTORY", key, command, row.getLastChangeId(), "ORGANIZATION", 1, "CREATE", null, after, command.reason(), command.verificationReference(), "LOCAL_MANUAL", null, result, now);
-        one(mapper.insertOrganization(row));
-        one(mapper.advanceEpoch(Long.parseLong(c.authorityVersion())));
-        capability(actor, Domain.ORGANIZATION, true, mapper.now());
-        now = mapper.now();
-        directory(actor, now);
-        return result;
-    }
-
-    public Result<Organization> updateOrganization(long actor, String id, OrganizationChange command, String key, String match) {
-        validate(command, false);
-        key(key);
-        var c = readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE, actor);
-        var now = c.evaluatedAt();
-        capability(actor, Domain.ORGANIZATION, true, now);
-        organizationScope(actor, id, Action.MAINTAIN, now);
-        var row = org(id);
-        String op = "updatePersonOrganization";
-        var prior = receipt(actor, op, id, key, command, Organization.class);
-        if (prior != null) return prior;
-        var before = PersonProjection.organization(row);
-        etag(match, before);
-        if (command.type() != null) row.setType(command.type());
-        if (command.name() != null) row.setName(command.name());
-        if (command.description() != null) row.setDescription(command.description());
-        if (command.status() != null) row.setStatus(command.status());
-        row.setRevision(Math.addExact(row.getRevision(), 1));
-        row.setUpdatedAt(now);
-        row.setLastChangeId(uuid());
-        var after = PersonProjection.organization(row);
-        var result = result(after, 200, null);
-        persist(actor, op, id, key, command, row.getLastChangeId(), "ORGANIZATION", row.getRevision(), "EDIT", before, after, command.reason(), command.verificationReference(), "LOCAL_MANUAL", null, result, now);
-        one(mapper.updateOrganization(row));
-        one(mapper.advanceEpoch(Long.parseLong(c.authorityVersion())));
-        capability(actor, Domain.ORGANIZATION, true, mapper.now());
-        now = mapper.now();
-        organizationScope(actor, id, Action.MAINTAIN, now);
-        return result;
-    }
-
     public Page<Scope> scopes(long actor, int page, int size, Long grantee, Domain domain) {
         page(page, size);
         var c = readers.open(actor);
@@ -938,7 +808,7 @@ public class PersonFoundationService {
         scopeCapability(actor, false, c.evaluatedAt());
         var row = scopeRow(id);
         control(actor, row, c.evaluatedAt());
-        return result(PersonProjection.scope(row, c.evaluatedAt()), 200, null);
+        return journal.result(PersonProjection.scope(row, c.evaluatedAt()), 200, null);
     }
 
     public Result<Scope> revoke(long actor, String id, Reason command, String key, String match) {
@@ -951,10 +821,10 @@ public class PersonFoundationService {
         selfAccount(actor, row.getGranteeUserId());
         control(actor, row, now);
         String op = "revokePersonManagementScope";
-        var prior = receipt(actor, op, id, key, command, Scope.class);
+        var prior = journal.receipt(actor, op, id, key, command, Scope.class);
         if (prior != null) return prior;
         var before = PersonProjection.scope(row, now);
-        etag(match, before);
+        journal.etag(match, before);
         if (!PersonFactReaders.live(row, now)) throw conflict();
         row.setRevokedAt(now);
         row.setRevokedBy(actor);
@@ -963,8 +833,8 @@ public class PersonFoundationService {
         row.setLastEventId(uuid());
         row.setCurrentSlot(null);
         var after = PersonProjection.scope(row, now);
-        var result = result(after, 200, null);
-        persist(actor, op, id, key, command, row.getLastEventId(), "SCOPE", row.getRevision(), "REVOKE", before, after, command.reason(), command.verificationReference(), row.getSource(), null, result, now);
+        var result = journal.result(after, 200, null);
+        journal.persist(actor, op, id, key, command, row.getLastEventId(), "SCOPE", row.getRevision(), "REVOKE", before, after, command.reason(), command.verificationReference(), row.getSource(), null, result, now);
         one(mapper.revokeScope(row));
         one(mapper.advanceEpoch(Long.parseLong(c.authorityVersion())));
         scopeCapability(actor, true, mapper.now());
@@ -997,12 +867,6 @@ public class PersonFoundationService {
         return mapper.head(person);
     }
 
-    private PersonRows.Organization org(String id) {
-        var r = mapper.organization(id);
-        if (r == null) throw missing();
-        return r;
-    }
-
     private PersonRows.Scope scopeRow(String id) {
         var r = mapper.scope(id);
         if (r == null || !"OPERATE".equals(r.getMode())) throw missing();
@@ -1032,19 +896,6 @@ public class PersonFoundationService {
                 && organizations.stream().allMatch(id -> id.equals(s.getTargetId())))) throw missing();
     }
 
-    private void organizationScope(long actor, String organization, Action action, LocalDateTime now) {
-        if (action == Action.READ && readers.localOrganizationDuty(actor, organization, now)) return;
-        if (readers.rootOwner(actor, now)) return;
-        if (scopes(actor).stream().noneMatch(s -> "OPERATE".equals(s.getMode()) && "ORGANIZATION".equals(s.getDomain()) && "ORGANIZATION".equals(s.getTargetType()) && organization.equals(s.getTargetId()) && PersonFactReaders.actions(s).contains(action) && effective(s, now)))
-            throw missing();
-    }
-
-    private void directory(long actor, LocalDateTime now) {
-        if (readers.rootOwner(actor, now)) return;
-        if (scopes(actor).stream().noneMatch(s -> "ADMINISTER".equals(s.getMode()) && "ORGANIZATION".equals(s.getDomain()) && "DIRECTORY".equals(s.getTargetType()) && PersonFactReaders.actions(s).contains(Action.MAINTAIN) && PersonFactReaders.live(s, now)))
-            throw denied();
-    }
-
     private void controlPresent(long actor, LocalDateTime now) {
         if (readers.rootOwner(actor, now)) return;
         if (scopes(actor).stream().noneMatch(s -> "ADMINISTER".equals(s.getMode()) && PersonFactReaders.live(s, now)))
@@ -1060,107 +911,6 @@ public class PersonFoundationService {
 
     private static RuntimeException hidden() {
         return missing();
-    }
-
-    private <T> History<T> history(PersonRows.Event e, Class<T> type) {
-        return new History<>(e.getId(), e.getAggregateId(), e.getOperation(), decode(e.getBeforeJson(), type), decode(e.getAfterJson(), type), Long.toString(e.getOperatorUserId()), e.getRecordedAt(), e.getReason(), e.getVerificationReference(), e.getSource());
-    }
-
-    private <T> Result<T> receipt(long actor, String operation, String target, String key, Object command, Class<T> type) {
-        var r = mapper.receipt(actor, operation, target, key);
-        if (r == null) return null;
-        if (!fingerprint(command).equals(r.getFingerprint()))
-            throw problem(HttpStatus.CONFLICT, "person-idempotency-conflict");
-        var event = mapper.event(r.getEventId());
-        if (event == null || !r.getId().equals(event.getReceiptId())) throw unavailable();
-        return new Result<>(decode(r.getResultJson(), type), r.getEtag(), r.getLocation(), r.getStatus());
-    }
-
-    private void persist(long actor, String op, String target, String key, Object command, String eventId, String aggregate, long version, String operation, Object before, Object after, String reason, String reference, String source, String corrects, Result<?> result, LocalDateTime now) {
-        persist(actor, op, target, key, command, eventId, aggregate, version, operation, before, after, reason, reference, source, corrects, result, now, null);
-    }
-
-    private void persist(long actor, String op, String target, String key, Object command, String eventId, String aggregate, long version, String operation, Object before, Object after, String reason, String reference, String source, String corrects, Result<?> result, LocalDateTime now, LocalMembership localBefore) {
-        String receipt = uuid();
-        var e = new PersonRows.Event();
-        e.setId(eventId);
-        e.setAggregateType(aggregate);
-        e.setAggregateId("PERSON".equals(aggregate) ? target : aggregateId(after));
-        e.setAggregateVersion(version);
-        e.setOperation(operation);
-        e.setBeforeJson(before == null ? null : encode(before));
-        e.setAfterJson(encode(after));
-        e.setOperatorUserId(actor);
-        e.setRecordedAt(now);
-        e.setReason(reason);
-        e.setVerificationReference(reference);
-        e.setSource(source);
-        e.setCorrectsEventId(corrects);
-        e.setReceiptId(receipt);
-        e.setTraceId(org.slf4j.MDC.get("traceId"));
-        if (result.value() instanceof LocalMembership local) {
-            e.setAggregateId(local.personId());
-            e.setLocalOrganizationId(local.organizationId());
-            e.setLocalBeforeJson(encode(localBefore));
-            e.setLocalAfterJson(encode(new LocalAudit(((LocalMemberChange) command).kind().name(), local)));
-        }
-        if ("PERSON".equals(aggregate)) e.setPersonId(e.getAggregateId());
-        one(mapper.insertEvent(e));
-        var r = new PersonRows.Receipt();
-        r.setId(receipt);
-        r.setActor(actor);
-        r.setOperation(op);
-        r.setTarget(target);
-        r.setCommandKey(key);
-        r.setFingerprint(fingerprint(command));
-        r.setResultJson(encode(result.value()));
-        r.setEtag(result.etag());
-        r.setLocation(result.location());
-        r.setStatus(result.status());
-        r.setEventId(eventId);
-        r.setCreatedAt(now);
-        one(mapper.insertReceipt(r));
-        managementAudit.personFact(eventId, receipt, actor, op, aggregate, e.getAggregateId(), e.getPersonId(), e.getBeforeJson(), e.getAfterJson(), now);
-    }
-
-    private String aggregateId(Object after) {
-        if (after instanceof RosterCompleteness r) return r.organizationId();
-        if (after instanceof Organization o) return o.organizationId();
-        if (after instanceof Scope s) return s.scopeGrantId();
-        throw unavailable();
-    }
-
-    private String encode(Object value) {
-        try {
-            return json.writeValueAsString(value);
-        } catch (JsonProcessingException failure) {
-            throw unavailable();
-        }
-    }
-
-    private <T> T decode(String value, Class<T> type) {
-        if (value == null) return null;
-        try {
-            return json.readValue(value, type);
-        } catch (JsonProcessingException failure) {
-            throw unavailable();
-        }
-    }
-
-    private String fingerprint(Object value) {
-        return hash(encode(value));
-    }
-
-    private <T> Result<T> result(T value, int status, String location) {
-        return new Result<>(value, "\"" + fingerprint(value) + "\"", location, status);
-    }
-
-    private void etag(String supplied, Object value) {
-        if (supplied == null) throw problem(HttpStatus.PRECONDITION_REQUIRED, "precondition-required");
-        if (!supplied.matches("\"[^\"\\r\\n]+\""))
-            throw ContractProblemException.validation(new ContractProblemException.Violation("header", "If-Match", "INVALID_VALUE", "Use a single strong ETag"));
-        if (!result(value, 200, null).etag().equals(supplied))
-            throw problem(HttpStatus.PRECONDITION_FAILED, "precondition-failed");
     }
 
     public static String hash(String value) {
@@ -1247,7 +997,7 @@ public class PersonFoundationService {
             throw invalid("memberships");
     }
 
-    public static void validate(OrganizationChange c, boolean create) {
+    public static void validate(ChangePersonOrganization c, boolean create) {
         reason(c.reason(), c.verificationReference());
         if (c.name() != null || create) text(c.name(), 120, "name", false);
         if (c.description() != null || create) text(c.description(), 2000, "description", true);

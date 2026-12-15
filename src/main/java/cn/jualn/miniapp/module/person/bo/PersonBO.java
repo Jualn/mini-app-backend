@@ -34,7 +34,6 @@ public final class PersonBO {
     public record MembershipChange(Verification verification,List<MemberInput> memberships,String reason,String verificationReference) {
         public MembershipChange { if(memberships!=null) memberships=List.copyOf(memberships); }
     }
-    public record OrganizationChange(String name,String description,String status,String reason,String verificationReference,String type) {}
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Target(String type,String personId,String organizationId) {}
     public record ActionSet(Domain domain,List<Action> actions) { public ActionSet { actions=List.copyOf(actions); } }
@@ -50,7 +49,6 @@ public final class PersonBO {
             if(knownMemberships!=null) knownMemberships=List.copyOf(knownMemberships);
         }
     }
-    public record Organization(String organizationId,String name,String description,String status,String version,LocalDateTime createdAt,LocalDateTime updatedAt,String type) {}
     public record Scope(String scopeGrantId,String granteeUserId,String mode,Target target,ActionSet actionSet,String status,LocalDateTime validFrom,LocalDateTime validUntil,String grantedByUserId,String reason,String verificationReference,String source,String authorityGrantId,String version,LocalDateTime revokedAt,String revokedByUserId,String revokeReason) {}
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Summary(String personId,String realName,String status,Verification identityVerification,Verification membershipVerification,String disambiguation) {

@@ -7,14 +7,14 @@ import cn.jualn.miniapp.module.activity.model.management.AdminActivityDetailBO;
 import cn.jualn.miniapp.module.activity.model.management.AdminActivityListBO;
 import cn.jualn.miniapp.module.activity.model.management.AdminActivityPageBO;
 import cn.jualn.miniapp.module.activity.model.management.AdminActivityQueryBO;
-import cn.jualn.miniapp.module.activity.model.management.AdminActivitySaveBO;
+import cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand;
 import cn.jualn.miniapp.module.activity.web.management.AdminActivityPageQuery;
 import cn.jualn.miniapp.module.activity.web.management.AdminActivitySaveRequest;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityFormPolicy;
-import cn.jualn.miniapp.module.activity.web.query.ActivityDetailResourceVO;
+import cn.jualn.miniapp.module.activity.web.query.ActivityDetailResponse;
 import cn.jualn.miniapp.module.activity.web.query.ActivitySummaryVO;
 import cn.jualn.miniapp.module.activity.web.management.AdminActivityDetailResourceVO;
-import cn.jualn.miniapp.module.activity.web.management.AdminActivityDraftResourceVO;
+import cn.jualn.miniapp.module.activity.web.management.AdminActivityDraftResponse;
 import cn.jualn.miniapp.module.activity.web.management.AdminActivityListVO;
 import cn.jualn.miniapp.module.activity.web.management.AdminActivityPageVO;
 import cn.jualn.miniapp.module.eventcontent.bo.EventActionBO;
@@ -52,9 +52,9 @@ public class AdminActivityConverter {
                 .page(query.getPage()).pageSize(query.getPageSize()).build();
     }
 
-    public AdminActivitySaveBO toSaveBO(AdminActivitySaveRequest request, Long id, Long operatorId) {
+    public ActivityDraftCommand toSaveBO(AdminActivitySaveRequest request, Long id, Long operatorId) {
         validateDraft(request);
-        return AdminActivitySaveBO.builder().canonicalFullReplacement(true).management(request.getManagement()).participationPlan(request.getParticipationPlan()).id(id).operatorId(operatorId)
+        return ActivityDraftCommand.builder().canonicalFullReplacement(true).management(request.getManagement()).participationPlan(request.getParticipationPlan()).id(id).operatorId(operatorId)
                 .allowRegistrationAfterStart(Boolean.TRUE.equals(request.getAllowRegistrationAfterStart()))
                 .title(request.getTitle().trim()).summary(trim(request.getSummary()))
                 .category(category(request.getCategory())).organizer(trim(request.getOrganizer()))
@@ -80,7 +80,7 @@ public class AdminActivityConverter {
     }
 
     public AdminActivityDetailResourceVO toDetailVO(AdminActivityDetailBO value) {
-        var draft = new AdminActivityDraftResourceVO();
+        var draft = new AdminActivityDraftResponse();
         draft.setManagement(value.getManagement());
         draft.setParticipationPlan(value.getParticipationPlan());
         draft.setAllowRegistrationAfterStart(Boolean.TRUE.equals(value.getAllowRegistrationAfterStart()));
@@ -99,21 +99,21 @@ public class AdminActivityConverter {
         draft.setRegistrationForm(form(value.getFormSchema()));
         draft.setTimeline(safe(value.getTimeline()).stream().sorted(java.util.Comparator
                 .comparingInt(cn.jualn.miniapp.module.timeline.bo.TimelineFactBO::getSortOrder)
-                .thenComparing(cn.jualn.miniapp.module.timeline.bo.TimelineFactBO::getNodeKey)).map(item -> new ActivityDetailResourceVO.TimelineNode(
+                .thenComparing(cn.jualn.miniapp.module.timeline.bo.TimelineFactBO::getNodeKey)).map(item -> new ActivityDetailResponse.TimelineNode(
                 item.getNodeKey(), timelineType(item.getNodeType()), item.getLabel(), item.getDescription(),
                 TimelineSchedulePolicy.view(item), item.getLocation(), item.getSortOrder())).toList());
         draft.setSections(safe(value.getSections()).stream().sorted(java.util.Comparator
-                .comparingInt(EventSectionBO::getSortOrder).thenComparing(EventSectionBO::getSectionKey)).map(item -> new ActivityDetailResourceVO.Section(
+                .comparingInt(EventSectionBO::getSortOrder).thenComparing(EventSectionBO::getSectionKey)).map(item -> new ActivityDetailResponse.Section(
                 item.getSectionKey(), item.getTitle(), item.getContent(),
                 Integer.valueOf(1).equals(item.getContentFormat()) ? "MARKDOWN" : "PLAIN_TEXT", item.getSortOrder())).toList());
         draft.setActions(safe(value.getActions()).stream().sorted(java.util.Comparator
-                .comparingInt(EventActionBO::getSortOrder).thenComparing(EventActionBO::getActionKey)).map(item -> new ActivityDetailResourceVO.Action(
+                .comparingInt(EventActionBO::getSortOrder).thenComparing(EventActionBO::getActionKey)).map(item -> new ActivityDetailResponse.Action(
                 item.getActionKey(), actionType(item.getActionType()), item.getLabel(), item.getDescription(),
                 item.getTargetValue(), string(item.getAttachmentId()), item.getSortOrder())).toList());
-        draft.setContacts(contacts(value.getContactsJson(), null, null).stream().map(item -> new ActivityDetailResourceVO.Contact(
+        draft.setContacts(contacts(value.getContactsJson(), null, null).stream().map(item -> new ActivityDetailResponse.Contact(
                 item.contactKey(), item.name(), item.contact(), item.remark())).toList());
         draft.setAttachments(safe(value.getAttachments()).stream().map(item ->
-                new AdminActivityDraftResourceVO.AttachmentLink(item.getId().toString(), displayOrder(item.getSortOrder()))).toList());
+                new AdminActivityDraftResponse.AttachmentLink(item.getId().toString(), displayOrder(item.getSortOrder()))).toList());
         return new AdminActivityDetailResourceVO(value.getId().toString(), draft,
                 publication(value.getPublishStatus()), lifecycle(value.getLifecycleStatus()),
                 time(value.getCreatedAt()), time(value.getUpdatedAt()), time(value.getPublishedAt()), value.getFormVersion()).withParticipation(value.getServiceItemId(), value.getSessionBindings()).withDeletion(time(value.getDeletedAt()), string(value.getDeletedBy()));
@@ -186,27 +186,27 @@ public class AdminActivityConverter {
         if (value.getRegistrationForm() != null) ActivityFormPolicy.schema(JSON.valueToTree(value.getRegistrationForm()));
     }
 
-    private ActivityDetailResourceVO.RegistrationForm form(JsonNode schema) {
+    private ActivityDetailResponse.RegistrationForm form(JsonNode schema) {
         if (schema == null) return null;
-        List<ActivityDetailResourceVO.FormField> fields = new ArrayList<>();
+        List<ActivityDetailResponse.FormField> fields = new ArrayList<>();
         List<JsonNode> ordered = new ArrayList<>();
         schema.path("fields").forEach(ordered::add);
         ordered.sort(java.util.Comparator.comparingInt((JsonNode field) -> field.path("displayOrder").asInt())
                 .thenComparing(ActivityFormPolicy::fieldKey));
         for (JsonNode field : ordered) {
             String type = field.path("type").asText();
-            List<ActivityDetailResourceVO.FormOption> options = null;
+            List<ActivityDetailResponse.FormOption> options = null;
             if (!"TEXT".equals(type)) {
                 options = new ArrayList<>();
-                for (JsonNode option : field.path("options")) options.add(new ActivityDetailResourceVO.FormOption(
+                for (JsonNode option : field.path("options")) options.add(new ActivityDetailResponse.FormOption(
                         option.path("optionKey").asText(), option.path("label").asText()));
             }
-            fields.add(new ActivityDetailResourceVO.FormField(field.path("fieldKey").asText(), field.path("label").asText(),
+            fields.add(new ActivityDetailResponse.FormField(field.path("fieldKey").asText(), field.path("label").asText(),
                     field.path("purpose").asText(), type, field.path("required").asBoolean(),
                     field.path("displayOrder").asInt(), field.hasNonNull("helpText") ? field.get("helpText").asText() : null,
                     field.hasNonNull("maxLength") ? field.get("maxLength").asInt() : null, options));
         }
-        return new ActivityDetailResourceVO.RegistrationForm(fields, schema.path("allowModification").asBoolean());
+        return new ActivityDetailResponse.RegistrationForm(fields, schema.path("allowModification").asBoolean());
     }
 
     private List<EventContactBO> contacts(String value, String legacyName, String legacyContact) {

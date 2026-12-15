@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.auth;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.auth.service.MobileWebInvitations;
-import cn.jualn.miniapp.module.person.service.roster.PartyRosterService;
+import cn.jualn.miniapp.module.person.service.binding.PartyIdentityClaims;
 import cn.jualn.miniapp.module.person.service.qualification.MentorManagementService;
 import cn.jualn.miniapp.module.user.dto.inner.UserInfoDTO;
 import cn.jualn.miniapp.module.user.service.UserAccountService;
@@ -25,7 +25,7 @@ class MobileWebInvitationsTest {
     private static final String CODE = "sample-invitation-A2BCDE1234";
     private static final String PERSON = "person-id";
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
-    private final PartyRosterService roster = mock(PartyRosterService.class);
+    private final PartyIdentityClaims roster = mock(PartyIdentityClaims.class);
     private final MentorManagementService mentors = mock(MentorManagementService.class);
     private final UserWechatIdentityService identities = mock(UserWechatIdentityService.class);
     private final UserAccountService accounts = mock(UserAccountService.class);

@@ -6,9 +6,9 @@ import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
 import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper;
+import cn.jualn.miniapp.module.learningtask.model.TaskDetail;
 import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
 import cn.jualn.miniapp.module.learningtask.model.TaskStatus;
-import cn.jualn.miniapp.module.learningtask.model.TaskWriteResult;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.credit.TaskCreditAccess;
@@ -86,10 +86,10 @@ public class LearningTaskDrafts {
     }
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public TaskWriteResult create(SaveDraftCommand c, String key) {
+    public TaskDetail create(SaveDraftCommand c, String key) {
         long actor = this.authority.authorize(TaskAction.CREATE, null, null);
         var request = receipts.request(actor, false, "createLearningTask", 0, key, c);
-        TaskWriteResult replay = writes.execute(status -> {
+        TaskDetail replay = writes.execute(status -> {
             this.authority.authorize(TaskAction.CREATE, null, null);
             this.authority.creationTarget(actor, c.managementTarget());
             var stored = ledger.findRequest(request);
@@ -102,8 +102,8 @@ public class LearningTaskDrafts {
             if (stored.getResult() == null) {
                 return null;
             }
-            TaskWriteResult previous = storage.readReceipt(stored.getResult());
-            LearningTask current = state.task(previous.task().taskId());
+            TaskDetail previous = storage.readTaskReceipt(stored.getResult());
+            LearningTask current = state.task(previous.taskId());
             this.authority.authorize(TaskAction.CREATE, current.getId(), current.getCreatedBy());
             return previous;
         });
@@ -118,7 +118,7 @@ public class LearningTaskDrafts {
         this.screening.textSafety(actor, c.title() + "\n" + c.description());
         return writes.execute(status -> {
             this.authority.authorize(TaskAction.CREATE, null, null);
-            return receipts.once(actor, false, "createLearningTask", 0, key, c, () -> {
+            return receipts.onceTask(actor, false, "createLearningTask", 0, key, c, () -> {
                 this.authority.authorize(TaskAction.CREATE, null, null);
                 this.authority.creationTarget(actor, c.managementTarget());
                 LocalDateTime now = TaskRules.precision(PlatformTime.businessNow(clock));
@@ -151,13 +151,13 @@ public class LearningTaskDrafts {
                 t.setCreatedAt(now);
                 t.setUpdatedAt(now);
                 tasks.insert(t);
-                return snapshots.result(t, null, null, null, now);
+                return snapshots.taskDetail(t);
             });
         });
     }
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public TaskWriteResult edit(long taskId, EditTaskCommand c, String tag) {
+    public TaskDetail edit(long taskId, EditTaskCommand c, String tag) {
         this.authority.authorize(TaskAction.EDIT, taskId, null);
         LearningTask candidate = writes.execute(status -> edited(taskId, c, tag));
         if (c.requirements() != null) this.materials.preparePublicationCapabilities(c.requirements());
@@ -187,7 +187,7 @@ public class LearningTaskDrafts {
             LocalDateTime now = TaskRules.precision(PlatformTime.businessNow(clock));
             state.saveTask(current, now);
             managementAudit.operation(java.util.UUID.randomUUID().toString(), actor, "updateLearningTask", "LEARNING_TASK", Long.toString(taskId), cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.utcBusiness(now));
-            return snapshots.result(current, null, null, null, now);
+            return snapshots.taskDetail(current);
         });
     }
 

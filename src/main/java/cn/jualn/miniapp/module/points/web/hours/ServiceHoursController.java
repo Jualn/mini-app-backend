@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.points.web.hours;
 
+import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
+
 
 import cn.jualn.miniapp.module.points.service.hours.ServiceHoursService;
 import cn.jualn.miniapp.module.points.service.hours.ServiceSchedule;
@@ -34,7 +36,7 @@ public class ServiceHoursController {
     private final ServiceRecordQueries records;
 
     @GetMapping(ITEMS)
-    public ResponseEntity<Map<String,Object>> items(@RequestParam(required = false) String organizationId,
+    public ResponseEntity<cn.jualn.miniapp.module.points.model.PointsPage.PageResult<ServiceSchedule.ItemDetail>> items(@RequestParam(required = false) String organizationId,
                                    @RequestParam(required = false) String category,
                                    @RequestParam(defaultValue = "50") int limit,
                                    @RequestParam(required = false) String cursor) {
@@ -48,7 +50,7 @@ public class ServiceHoursController {
     }
 
     @GetMapping(ITEMS + "/{itemId}")
-    public ResponseEntity<Map<String,Object>> item(@PathVariable String itemId) {
+    public ResponseEntity<ServiceSchedule.ItemDetail> item(@PathVariable String itemId) {
         return ok(schedule.item(admin(), itemId));
     }
 
@@ -82,7 +84,7 @@ public class ServiceHoursController {
     }
 
     @GetMapping(SESSIONS + "/{sessionId}/person-options")
-    public ResponseEntity<Map<String,Object>> personOptions(@PathVariable String sessionId,
+    public ResponseEntity<PageResult<ServiceHoursService.PersonOption>> personOptions(@PathVariable String sessionId,
                                            @RequestParam(required = false) String organizationId,
                                            @RequestParam(required = false) String developmentStageId,
                                            @RequestParam(required = false) String keyword,
@@ -149,7 +151,7 @@ public class ServiceHoursController {
     }
 
     @GetMapping(ADMIN_POINTS + "/service-records")
-    public ResponseEntity<Map<String,Object>> adminRecords(@RequestParam(required = false) String organizationId,
+    public ResponseEntity<PageResult<Map<String,Object>>> adminRecords(@RequestParam(required = false) String organizationId,
                                           @RequestParam(required = false) String personId,
                                           @RequestParam(required = false) String sessionId,
                                           @RequestParam(required = false) String category,
@@ -184,7 +186,7 @@ public class ServiceHoursController {
     }
 
     @GetMapping(MY_POINTS + "/service-records")
-    public ResponseEntity<Map<String,Object>> myRecords(@RequestParam(required = false) String category,
+    public ResponseEntity<PageResult<Map<String,Object>>> myRecords(@RequestParam(required = false) String category,
                                        @RequestParam(required = false) String from,
                                        @RequestParam(required = false) String through,
                                        @RequestParam(defaultValue = "50") int limit,

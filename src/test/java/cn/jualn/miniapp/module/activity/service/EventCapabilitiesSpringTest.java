@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.activity.service;
 import cn.jualn.miniapp.module.activity.service.management.ActivityAdminQueries;
 import cn.jualn.miniapp.module.activity.service.management.ActivityDraftService;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
-import cn.jualn.miniapp.module.activity.api.ActivityInteractionSubject;
+import cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject;
 import cn.jualn.miniapp.module.activity.service.management.ActivityLifecycleService;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy;
 import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
@@ -17,7 +17,7 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.activity.model.management.AdminActivitySaveBO;
+import cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand;
 import cn.jualn.miniapp.module.activity.service.query.ActivityReadModelMapper;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
@@ -145,7 +145,7 @@ class EventCapabilitiesSpringTest {
                 return null;
             }).when(notify).reconcileReminders(eq(TargetType.ACTIVITY), eq(7L), anyLong(), anyList(), any());
 
-            var command = AdminActivitySaveBO.builder().id(7L).operatorId(9L).title("draft")
+            var command = ActivityDraftCommand.builder().id(7L).operatorId(9L).title("draft")
                     .registrationMode(1).participantMode(1).build();
             context.getBean(ActivityDraftService.class).replaceAdminActivity(command, StrongEtag.of("activity", 7L, 1L));
 
@@ -159,7 +159,7 @@ class EventCapabilitiesSpringTest {
         try (var context = new AnnotationConfigApplicationContext(Config.class)) {
             var mapper = context.getBean(ActivityMapper.class);
             when(mapper.selectForUpdate(7L)).thenReturn(Activity.builder().id(7L).contractVersion(2L).build());
-            var command = AdminActivitySaveBO.builder().id(7L).operatorId(9L).build();
+            var command = ActivityDraftCommand.builder().id(7L).operatorId(9L).build();
             var problem = assertThrows(ContractProblemException.class, () -> context.getBean(ActivityDraftService.class)
                     .replaceAdminActivity(command, StrongEtag.of("activity", 7L, 1L)));
             assertEquals(412, problem.getStatus().value());

@@ -42,7 +42,7 @@ public class TaskVersions {
     }
 
     public void checkAssignment(String tag, LearningTask task, LearningAssignment assignment) {
-        var current = snapshots.result(task, assignment, null, null, TaskRules.precision(PlatformTime.businessNow(clock)));
+        var current = snapshots.assignment(task, assignment, TaskRules.precision(PlatformTime.businessNow(clock)));
         StrongEtag.requireStrict(tag, LearningTaskEtags.assignmentResource(current.task(), current.assignment()), assignment.getId(), assignment.getRevision());
     }
 }

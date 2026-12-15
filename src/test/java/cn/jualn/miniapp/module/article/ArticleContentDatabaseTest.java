@@ -242,7 +242,7 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
    var creation=pool.submit(()->service.create(save,key));assertTrue(held.await(10,TimeUnit.SECONDS));
    var withdrawal=pool.submit(()->articles.unpublish(live.id(),etag(live)));Thread.sleep(100);assertFalse(withdrawal.isDone());
    release.countDown();var task=creation.get(10,TimeUnit.SECONDS);var hidden=withdrawal.get(10,TimeUnit.SECONDS);
-   assertEquals(live.id(),task.task().articleId());assertEquals("/problems/article-in-use",assertThrows(ContractProblemException.class,()->articles.delete(hidden.id(),etag(hidden))).getType());
+   assertEquals(live.id(),task.articleId());assertEquals("/problems/article-in-use",assertThrows(ContractProblemException.class,()->articles.delete(hidden.id(),etag(hidden))).getType());
   } finally {release.countDown();pool.shutdownNow();pool.awaitTermination(10,TimeUnit.SECONDS);jdbc.update("DELETE FROM learning_task_request WHERE request_key=?",key);jdbc.update("DELETE FROM learning_task WHERE article_id=?",live.id());}
  }
  @Test void canonicalWirePreservesNewFieldsAndReturnsMinimalFavoritesAndLifecycle() throws Exception {
@@ -270,12 +270,12 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   var save=new SaveDraftCommand("Task","Description",live.id(),new TaskRequirements(true,0,0,0,List.of()),false,java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).plusDays(1),null);
   Long task=null;String requestKey=UUID.randomUUID().toString();
   try {
-   var created=service.create(save,requestKey);task=created.task().taskId();assertEquals(live.id(),created.task().articleId());
+   var created=service.create(save,requestKey);task=created.taskId();assertEquals(live.id(),created.articleId());
    assertEquals(live.id(),jdbc.queryForObject("SELECT article_id FROM learning_task WHERE id=?",Long.class,task));
    var hidden=articles.unpublish(live.id(),etag(live));var current=context.getBean(LearningTaskQueries.class).get(task);
    assertEquals("UNAVAILABLE",current.articleAvailability());
    var edited=service.edit(task,new EditTaskCommand("Corrected",null,false,null,null,null,null,null),LearningTaskEtags.task(current));
-   assertEquals("Corrected",edited.task().title());assertEquals(live.id(),edited.task().articleId());
+   assertEquals("Corrected",edited.title());assertEquals(live.id(),edited.articleId());
    assertEquals("/problems/article-in-use",assertThrows(ContractProblemException.class,()->articles.delete(hidden.id(),etag(hidden))).getType());
    assertThrows(ContractProblemException.class,()->service.create(save,UUID.randomUUID().toString()));
   } finally {if(task!=null) {jdbc.update("DELETE FROM learning_task_request WHERE operation='createLearningTask' AND target_id=0 AND request_key=?",requestKey);jdbc.update("DELETE FROM learning_task WHERE id=?",task);}}

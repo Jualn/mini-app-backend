@@ -29,7 +29,7 @@ class ManagedPersonBoundaryTest {
 
     @Test void selfAssociationRequestRejectsOrganizationAndPersonInjection() throws Exception {
         var requests=new ObjectMapper().enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
-        var type=cn.jualn.miniapp.module.person.bo.QualificationBO.Apply.class;
+        var type=cn.jualn.miniapp.module.person.api.PartyIdentityClaim.class;
         assertEquals("Name",requests.readValue("{\"realName\":\"Name\",\"studentNumber\":\"001\"}",type).realName());
         assertThrows(com.fasterxml.jackson.databind.JsonMappingException.class,()->requests.readValue("{\"realName\":\"Name\",\"studentNumber\":\"001\",\"organizationId\":\"org\"}",type));
     }

@@ -8,7 +8,7 @@ import cn.jualn.miniapp.module.activity.model.query.ActivityListBO;
 import cn.jualn.miniapp.module.activity.model.query.ActivityPageBO;
 import cn.jualn.miniapp.module.activity.model.notification.ActivitySubscriptionBO;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityFormPolicy;
-import cn.jualn.miniapp.module.activity.web.query.ActivityDetailResourceVO;
+import cn.jualn.miniapp.module.activity.web.query.ActivityDetailResponse;
 import cn.jualn.miniapp.module.activity.web.query.ActivitySummaryVO;
 import cn.jualn.miniapp.module.activity.web.query.ActivitySubscriptionVO;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
@@ -123,8 +123,8 @@ public class ActivityResourceConverter {
         return result;
     }
 
-    public ActivityDetailResourceVO detail(ActivityDetailBO value) {
-        var result = new ActivityDetailResourceVO();
+    public ActivityDetailResponse detail(ActivityDetailBO value) {
+        var result = new ActivityDetailResponse();
         if (value.getUnits()!=null) {
             result.setHostNames(value.getUnits().get("hostNames"));
             result.setCoOrganizerNames(value.getUnits().get("coOrganizerNames"));
@@ -159,16 +159,16 @@ public class ActivityResourceConverter {
         if (value.getCardTimeline() != null) result.setCardTimeline(timeline(value.getCardTimeline()));
         result.setSections(value.getSections().stream()
                 .sorted(java.util.Comparator.comparing(cn.jualn.miniapp.module.eventcontent.bo.EventSectionBO::getSortOrder)
-                        .thenComparing(cn.jualn.miniapp.module.eventcontent.bo.EventSectionBO::getSectionKey)).map(item -> new ActivityDetailResourceVO.Section(
+                        .thenComparing(cn.jualn.miniapp.module.eventcontent.bo.EventSectionBO::getSectionKey)).map(item -> new ActivityDetailResponse.Section(
                 Objects.requireNonNull(item.getSectionKey(), "section key"), item.getTitle(), item.getContent(),
                 Integer.valueOf(1).equals(item.getContentFormat()) ? "MARKDOWN" : "PLAIN_TEXT", item.getSortOrder())).toList());
         result.setActions(value.getActions().stream()
                 .sorted(java.util.Comparator.comparing(cn.jualn.miniapp.module.eventcontent.bo.EventActionBO::getSortOrder)
-                        .thenComparing(cn.jualn.miniapp.module.eventcontent.bo.EventActionBO::getActionKey)).map(item -> new ActivityDetailResourceVO.Action(
+                        .thenComparing(cn.jualn.miniapp.module.eventcontent.bo.EventActionBO::getActionKey)).map(item -> new ActivityDetailResponse.Action(
                 Objects.requireNonNull(item.getActionKey(), "action key"), actionType(item.getActionType()),
                 item.getLabel(), item.getDescription(), item.getTargetValue(),
                 item.getAttachmentId() == null ? null : item.getAttachmentId().toString(), item.getSortOrder())).toList());
-        result.setContacts(value.getContacts().stream().map(item -> new ActivityDetailResourceVO.Contact(
+        result.setContacts(value.getContacts().stream().map(item -> new ActivityDetailResponse.Contact(
                 item.contactKey(), item.name(), item.contact(), item.remark())).toList());
         result.setAttachments(value.getAttachmentItems().stream().map(this::attachment).toList());
         value.getAttachmentItems().stream().filter(item -> item.getId().equals(value.getCoverAttachmentId()))
@@ -190,22 +190,22 @@ public class ActivityResourceConverter {
                 resource.retention(),resource.expiresAt());
     }
 
-    private ActivityDetailResourceVO.RegistrationForm form(JsonNode schema) {
+    private ActivityDetailResponse.RegistrationForm form(JsonNode schema) {
         Objects.requireNonNull(schema, "published form");
-        var fields = new ArrayList<ActivityDetailResourceVO.FormField>();
+        var fields = new ArrayList<ActivityDetailResponse.FormField>();
         int order = 0;
         for (JsonNode field : schema.path("fields")) {
             String type = ActivityFormPolicy.fieldType(field);
             boolean text = "text".equals(type);
-            List<ActivityDetailResourceVO.FormOption> options = null;
+            List<ActivityDetailResponse.FormOption> options = null;
             if (!text) {
                 options = new ArrayList<>();
                 for (JsonNode option : field.path("options")) {
-                    options.add(new ActivityDetailResourceVO.FormOption(
+                    options.add(new ActivityDetailResponse.FormOption(
                             ActivityFormPolicy.optionKey(option), option.path("label").asText()));
                 }
             }
-            fields.add(new ActivityDetailResourceVO.FormField(ActivityFormPolicy.fieldKey(field),
+            fields.add(new ActivityDetailResponse.FormField(ActivityFormPolicy.fieldKey(field),
                     field.path("label").asText(), field.path("purpose").asText(), switch (type) {
                         case "text" -> "TEXT";
                         case "single_select" -> "SINGLE_SELECT";
@@ -215,9 +215,9 @@ public class ActivityResourceConverter {
                     field.hasNonNull("helpText") ? field.get("helpText").asText() : null,
                     text ? field.path("maxLength").asInt() : null, options));
         }
-        fields.sort(java.util.Comparator.comparingInt(ActivityDetailResourceVO.FormField::displayOrder)
-                .thenComparing(ActivityDetailResourceVO.FormField::fieldKey));
-        return new ActivityDetailResourceVO.RegistrationForm(fields, schema.path("allowModification").asBoolean(true));
+        fields.sort(java.util.Comparator.comparingInt(ActivityDetailResponse.FormField::displayOrder)
+                .thenComparing(ActivityDetailResponse.FormField::fieldKey));
+        return new ActivityDetailResponse.RegistrationForm(fields, schema.path("allowModification").asBoolean(true));
     }
 
     private ActivitySummaryVO.AudienceScope audience(String departmentJson) {
@@ -265,8 +265,8 @@ public class ActivityResourceConverter {
         };
     }
 
-    private ActivityDetailResourceVO.TimelineNode timeline(cn.jualn.miniapp.module.timeline.bo.TimelineFactBO item) {
-        return new ActivityDetailResourceVO.TimelineNode(
+    private ActivityDetailResponse.TimelineNode timeline(cn.jualn.miniapp.module.timeline.bo.TimelineFactBO item) {
+        return new ActivityDetailResponse.TimelineNode(
                 Objects.requireNonNull(item.getNodeKey(), "timeline key"), timelineType(item.getNodeType()),
                 item.getLabel(), item.getDescription(), TimelineSchedulePolicy.view(item), item.getLocation(), item.getSortOrder());
     }

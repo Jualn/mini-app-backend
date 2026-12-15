@@ -7,6 +7,7 @@ import cn.jualn.miniapp.module.points.service.entry.PointsQueryService;
 import cn.jualn.miniapp.module.points.service.entry.PointsEntryClassification;
 import cn.jualn.miniapp.module.points.service.imports.ServiceHoursImports;
 import cn.jualn.miniapp.module.points.service.learning.PointsLearningCredits;
+import cn.jualn.miniapp.module.points.api.LearningCreditAccounting.CreditUpdate;
 import cn.jualn.miniapp.module.points.service.notification.ServiceProposalNotifications;
 import cn.jualn.miniapp.module.points.service.plan.PointsPlanService;
 import cn.jualn.miniapp.module.points.service.report.PointsReports;
@@ -14,7 +15,7 @@ import cn.jualn.miniapp.module.points.service.report.PointsReports;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.activity.api.ActivityServiceAttendanceAccess;
+import cn.jualn.miniapp.module.activity.service.participation.ActivityServiceAttendanceAccess;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
@@ -562,16 +563,16 @@ class ServiceHoursDatabaseTest {
                 VALUES (?, '积分学习任务', '', JSON_OBJECT(), TRUE, UTC_TIMESTAMP(), 'PUBLISHED', ?, UTC_TIMESTAMP(), UTC_TIMESTAMP(), UTC_TIMESTAMP())
                 """, task, ADMIN);
         var transactions = new org.springframework.transaction.support.TransactionTemplate(new DataSourceTransactionManager(data));
-        transactions.executeWithoutResult(status -> learning.update(planId, revisionId, PERSON, task, 700000002L,
-                700000003L, date, date, "PENDING_REVIEW", true, null, null, false));
+        transactions.executeWithoutResult(status -> learning.update(new CreditUpdate(planId, revisionId, PERSON, task, 700000002L,
+                700000003L, date, date, "PENDING_REVIEW", true, null, null, false)));
         var entry = transactions.execute(status -> learning.entry(planId, 700000002L));
-        assertEquals("PENDING", entry.get("state"));
-        transactions.executeWithoutResult(status -> learning.update(planId, revisionId, PERSON, task, 700000002L,
-                700000003L, date, date, "APPROVED", true, null, null, false));
+        assertEquals("PENDING", entry.state());
+        transactions.executeWithoutResult(status -> learning.update(new CreditUpdate(planId, revisionId, PERSON, task, 700000002L,
+                700000003L, date, date, "APPROVED", true, null, null, false)));
         assertEquals("1.00", points.summary(USER, planId, date, date).get("totalPoints"));
-        transactions.executeWithoutResult(status -> learning.update(planId, revisionId, PERSON, task, 700000002L,
-                700000004L, date, date, "APPROVED", true, null, null, false));
-        assertEquals(entry.get("entryId"), transactions.execute(status -> learning.entry(planId, 700000002L)).get("entryId"));
+        transactions.executeWithoutResult(status -> learning.update(new CreditUpdate(planId, revisionId, PERSON, task, 700000002L,
+                700000004L, date, date, "APPROVED", true, null, null, false)));
+        assertEquals(entry.entryId(), transactions.execute(status -> learning.entry(planId, 700000002L)).entryId());
         assertEquals("1.00", points.summary(USER, planId, date, date).get("totalPoints"));
         transactions.executeWithoutResult(status -> learning.revoke(planId, 700000002L, "复核撤回"));
         assertEquals("0.00", points.summary(USER, planId, date, date).get("totalPoints"));

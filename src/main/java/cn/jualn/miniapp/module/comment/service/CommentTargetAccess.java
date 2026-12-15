@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.comment.service;
 
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.activity.api.ActivityPublicAccess;
+import cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess;
 import cn.jualn.miniapp.module.article.service.*;
 import cn.jualn.miniapp.module.authorization.service.CurrentAuthorization;
 import cn.jualn.miniapp.module.comment.enums.CommentStatus;

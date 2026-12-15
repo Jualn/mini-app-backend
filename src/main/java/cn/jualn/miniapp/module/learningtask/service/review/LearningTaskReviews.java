@@ -9,12 +9,13 @@ import cn.jualn.miniapp.module.learningtask.entity.LearningSubmission;
 import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningSubmissionMapper;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
+import cn.jualn.miniapp.module.learningtask.model.AssignmentDetail;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentProgress;
 import cn.jualn.miniapp.module.learningtask.model.LearningTaskEtags;
 import cn.jualn.miniapp.module.learningtask.model.ReviewCorrectionEvidence;
 import cn.jualn.miniapp.module.learningtask.model.ReviewStatus;
+import cn.jualn.miniapp.module.learningtask.model.SubmissionContext;
 import cn.jualn.miniapp.module.learningtask.model.TaskStatus;
-import cn.jualn.miniapp.module.learningtask.model.TaskWriteResult;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.credit.LearningCreditFacts;
@@ -90,7 +91,7 @@ public class LearningTaskReviews {
         this.clock = clock;
     }
 
-    public TaskWriteResult correct(long taskId, long assignmentId, ReviewCorrectionCommand command, String tag, String key) {
+    public AssignmentDetail correct(long taskId, long assignmentId, ReviewCorrectionCommand command, String tag, String key) {
         long actor = this.authority.authorize(TaskAction.REVIEW_CORRECT, taskId, null);
         var task = state.task(taskId);
         var assignment = state.assignment(taskId, assignmentId);
@@ -98,13 +99,13 @@ public class LearningTaskReviews {
         if (submission == null || !submission.getAssignmentId().equals(assignmentId) || !submission.getTaskId().equals(taskId))
             throw missing();
         this.authority.requireIndependentCorrection(actor, submission.getSubmittedByUserId(), submission.getPersonId());
-        return receipts.once(actor, false, "correctLearningTaskReview", assignmentId, key, command, () -> {
+        return receipts.onceSubmission(actor, false, "correctLearningTaskReview", assignmentId, key, command, () -> {
             versions.checkAssignment(tag, task, assignment);
             return applyReviewedCorrection(actor, task, assignment, submission, command);
-        });
+        }).assignment();
     }
 
-    TaskWriteResult applyReviewedCorrection(long actor, LearningTask task, LearningAssignment assignment,
+    SubmissionContext applyReviewedCorrection(long actor, LearningTask task, LearningAssignment assignment,
                                            LearningSubmission submission, ReviewCorrectionCommand command) {
         if (!TaskRules.active(assignment) || !Objects.equals(assignment.getLatestSubmissionId(), submission.getId())
                 || !Set.of("APPROVED", "REJECTED").contains(outcomes.effectiveReview(assignment, submission))
@@ -117,7 +118,7 @@ public class LearningTaskReviews {
         state.saveAssignment(assignment);
         creditFacts.updateCredit(task, assignment, submission, effective);
         this.acceptance.reconcile(task.getId(), now);
-        return snapshots.result(task, assignment, submission, null, now);
+        return snapshots.submission(task, assignment, submission, now);
     }
 
     private String appendCorrection(long actor, LearningAssignment assignment, LearningSubmission submission,
@@ -151,7 +152,7 @@ public class LearningTaskReviews {
         }
     }
 
-    public TaskWriteResult review(long taskId, long assignmentId, long submissionId, ReviewSubmissionCommand c, String tag, String key) {
+    public SubmissionContext review(long taskId, long assignmentId, long submissionId, ReviewSubmissionCommand c, String tag, String key) {
         this.authority.authorize(TaskAction.REVIEW, taskId, null);
         LearningTask t = state.task(taskId);
         LearningAssignment a = state.assignment(taskId, assignmentId);
@@ -161,8 +162,8 @@ public class LearningTaskReviews {
         }
         long actor = this.authority.authorize(TaskAction.REVIEW, taskId, a.getUserId());
         this.authority.requireOtherReviewer(actor, s.getSubmittedByUserId(), s.getPersonId());
-        return receipts.once(actor, false, "reviewLearningTaskSubmission", submissionId, key, c, () -> {
-            StrongEtag.requireStrict(tag, LearningTaskEtags.reviewResource(snapshots.result(t, a, s, null, TaskRules.precision(PlatformTime.businessNow(clock))), summaries.read(snapshots.submissionDetail(s))), submissionId, s.getRevision());
+        return receipts.onceSubmission(actor, false, "reviewLearningTaskSubmission", submissionId, key, c, () -> {
+            StrongEtag.requireStrict(tag, LearningTaskEtags.reviewResource(snapshots.submission(t, a, s, TaskRules.precision(PlatformTime.businessNow(clock))), summaries.read(snapshots.submissionDetail(s))), submissionId, s.getRevision());
             if (!TaskStatus.PUBLISHED.name().equals(t.getStatus()) || !TaskRules.active(a) || !Objects.equals(a.getLatestSubmissionId(), submissionId) ||
                     !AssignmentProgress.PENDING_REVIEW.name().equals(a.getProgress()) || !ReviewStatus.PENDING_REVIEW.name().equals(outcomes.effectiveReview(a, s))) {
                 throw conflict("review-conflict");
@@ -184,7 +185,7 @@ public class LearningTaskReviews {
                 state.saveAssignment(a);
                 creditFacts.updateCredit(t, a, s, corrected);
                 this.acceptance.reconcile(taskId, now);
-                return snapshots.result(t, a, s, null, now);
+                return snapshots.submission(t, a, s, now);
             }
             s.setReviewStatus(approved ? ReviewStatus.APPROVED.name() : ReviewStatus.REJECTED.name());
             s.setReviewedAt(now);
@@ -206,7 +207,7 @@ public class LearningTaskReviews {
             this.acceptance.accept(List.of(noticeFactory.notice(t, a, approved ? "REVIEW_APPROVED" : "REVIEW_REJECTED",
                     submissionId + ":" + s.getReviewStatus(), null)));
             this.acceptance.reconcile(taskId, now);
-            return snapshots.result(t, a, s, null, now);
+            return snapshots.submission(t, a, s, now);
         });
     }
 }

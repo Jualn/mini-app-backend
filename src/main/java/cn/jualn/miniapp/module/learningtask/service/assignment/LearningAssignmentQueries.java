@@ -4,11 +4,11 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskSliceMapper;
+import cn.jualn.miniapp.module.learningtask.model.AssignmentContext;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentDetail;
 import cn.jualn.miniapp.module.learningtask.model.TaskStatus;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
-import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentReads.AssignmentView;
 import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientDisplays;
 import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientOptions;
 import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskQueries;
@@ -105,7 +105,7 @@ public class LearningAssignmentQueries {
         return new ContractProblemException(org.springframework.http.HttpStatus.BAD_REQUEST,"/problems/invalid-cursor","Cursor does not match current user and query");
     }
 
-    public record MyAssignments(List<AssignmentView> items, String nextCursor) {}
+    public record MyAssignments(List<AssignmentContext> items, String nextCursor) {}
     public record AssignmentRow(AssignmentDetail assignment, LearningTaskRecipientOptions.Display recipientDisplay) {}
     public record AssignmentPage(List<AssignmentRow> items, int page, int pageSize, int totalItems) {}
 

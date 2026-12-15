@@ -6,9 +6,8 @@ import cn.jualn.miniapp.module.learningtask.entity.LearningSubmission;
 import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningSubmissionMapper;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
-import cn.jualn.miniapp.module.learningtask.model.AssignmentDetail;
+import cn.jualn.miniapp.module.learningtask.model.SubmissionContext;
 import cn.jualn.miniapp.module.learningtask.model.SubmissionDetail;
-import cn.jualn.miniapp.module.learningtask.model.TaskDetail;
 import cn.jualn.miniapp.module.learningtask.service.access.AssignmentOwnership;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
@@ -62,7 +61,7 @@ public class LearningSubmissionReads {
         return ledger.history(assignmentId).stream().map(snapshots::submissionDetail).toList();
     }
 
-    public SubmissionView ownSubmission(long taskId, long assignmentId, long submissionId) {
+    public SubmissionContext ownSubmission(long taskId, long assignmentId, long submissionId) {
         this.authority.authorize(TaskAction.MY_READ, taskId, null);
         LearningTask t = state.task(taskId);
         LearningAssignment a = state.assignment(taskId, assignmentId);
@@ -71,11 +70,10 @@ public class LearningSubmissionReads {
         if (s == null || s.getTaskId() != taskId || s.getAssignmentId() != assignmentId) {
             throw missing();
         }
-        var fact = snapshots.result(t, a, s, null, TaskRules.precision(PlatformTime.businessNow(clock)));
-        return new SubmissionView(fact.task(), fact.assignment(), fact.submission());
+        return snapshots.submission(t, a, s, TaskRules.precision(PlatformTime.businessNow(clock)));
     }
 
-    public SubmissionView adminSubmission(long submissionId) {
+    public SubmissionContext adminSubmission(long submissionId) {
         this.authority.authorize(TaskAction.REVIEW_READ, null, null);
         LearningSubmission link = submissions.selectById(submissionId);
         if (link == null) {
@@ -88,9 +86,7 @@ public class LearningSubmissionReads {
         if (s == null || !Objects.equals(s.getTaskId(), t.getId()) || !Objects.equals(s.getAssignmentId(), a.getId())) {
             throw missing();
         }
-        var fact = snapshots.result(t, a, s, null, TaskRules.precision(PlatformTime.businessNow(clock)));
-        return new SubmissionView(fact.task(), fact.assignment(), fact.submission());
+        return snapshots.submission(t, a, s, TaskRules.precision(PlatformTime.businessNow(clock)));
     }
 
-    public record SubmissionView(TaskDetail task, AssignmentDetail assignment, SubmissionDetail submission) {}
 }

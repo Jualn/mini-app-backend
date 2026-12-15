@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.activity.web.query.ActivityResourceConverter;
 import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
 import cn.jualn.miniapp.module.activity.web.query.ActivitySummaryVO;
-import cn.jualn.miniapp.module.activity.web.query.ActivityDetailResourceVO;
+import cn.jualn.miniapp.module.activity.web.query.ActivityDetailResponse;
 import cn.jualn.miniapp.module.activity.web.query.ActivitySubscriptionVO;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -48,7 +48,7 @@ public class CanonicalActivityController {
     }
 
     @GetMapping("/{activityId}")
-    public ActivityDetailResourceVO detail(@PathVariable Long activityId) {
+    public ActivityDetailResponse detail(@PathVariable Long activityId) {
         return converter.detail(service.getActivityResource(activityId));
     }
 

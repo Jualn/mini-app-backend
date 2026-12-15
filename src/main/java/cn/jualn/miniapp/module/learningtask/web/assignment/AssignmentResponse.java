@@ -4,6 +4,7 @@ import cn.jualn.miniapp.module.learningtask.model.AssignmentSubject;
 import cn.jualn.miniapp.module.learningtask.model.ReviewCorrectionEvidence;
 import cn.jualn.miniapp.module.learningtask.model.SubmissionWindow;
 import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientOptions;
+import cn.jualn.miniapp.module.points.api.LearningCreditAccounting.CreditProjection;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -15,5 +16,5 @@ public record AssignmentResponse(String assignmentId, String taskId,
                          String latestSubmissionId, String supplementDeadline, String completedAt, String revokedAt,
                          String revokedBy, String revocationReason, String confirmedByUserId,
                          String confirmedBindingId, LearningTaskRecipientOptions.Display recipientDisplay,
-                         String effectiveFirstDeadline, java.util.Map<String,Object> creditResult, SubmissionWindow firstSubmissionWindow, ReviewCorrectionEvidence latestReviewCorrection, String carriedForwardFromAssignmentId) {
+                         String effectiveFirstDeadline, CreditProjection creditResult, SubmissionWindow firstSubmissionWindow, ReviewCorrectionEvidence latestReviewCorrection, String carriedForwardFromAssignmentId) {
 }

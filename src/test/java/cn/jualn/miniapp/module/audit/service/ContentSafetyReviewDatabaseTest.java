@@ -27,7 +27,7 @@ import cn.jualn.miniapp.module.comment.service.*;
 import cn.jualn.miniapp.module.comment.service.impl.*;
 import cn.jualn.miniapp.module.comment.mapper.CommentMapper;
 import cn.jualn.miniapp.module.comment.converter.CommentConverter;
-import cn.jualn.miniapp.module.activity.api.ActivityInteractionSubject;
+import cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
@@ -387,7 +387,7 @@ class ContentSafetyReviewDatabaseTest {
         @Bean CommentAuditCallback callback(CommentMapper comments,ContentAuditLogMapper logs,PostMapper posts,ActivityInteractionSubject activity,RedisService redis,OutboxService outbox) {
             var notifications=mock(NotifyService.class);
             doAnswer(i->{outbox.append("test.notification.accepted",1,null,"comment","test",Map.of("accepted",true));return null;}).when(notifications).processNotificationPayload(any());
-            return new CommentAuditCallback(comments, new cn.jualn.miniapp.module.audit.service.AuditLogService(logs), notifications, mock(UserService.class), new cn.jualn.miniapp.module.interact.service.InteractionSubjects(java.util.List.of(new cn.jualn.miniapp.module.post.service.PostInteractionSubject(posts,redis),new cn.jualn.miniapp.module.activity.api.ActivityInteractionSubject(mock(ActivityMapper.class),redis),new cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject(mock(PublicEventMapper.class)))), mock(cn.jualn.miniapp.module.comment.service.CommentTargetAccess.class), mock(cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper.class));
+            return new CommentAuditCallback(comments, new cn.jualn.miniapp.module.audit.service.AuditLogService(logs), notifications, mock(UserService.class), new cn.jualn.miniapp.module.interact.service.InteractionSubjects(java.util.List.of(new cn.jualn.miniapp.module.post.service.PostInteractionSubject(posts,redis),new cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject(mock(ActivityMapper.class),redis),new cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject(mock(PublicEventMapper.class)))), mock(cn.jualn.miniapp.module.comment.service.CommentTargetAccess.class), mock(cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper.class));
         }
         @Bean CommentService commentService(CurrentAuthorization auth,CommentMapper mapper,PostMapper posts,TestMediaService media,AuditReservationService reservations,cn.jualn.miniapp.module.comment.service.CommentCounters counters) {
             return new CommentServiceImpl(auth, mock(PostQaCommentPolicy.class), mapper, publicAccess(posts), mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), mock(CommentTargetAccess.class), reservations, media, mock(CanonicalCommentService.class), counters, mock(cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper.class));

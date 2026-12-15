@@ -1,6 +1,9 @@
 package cn.jualn.miniapp.module.points.service.entry;
 
+import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
+
 import cn.jualn.miniapp.module.points.service.hours.ServiceCreditChanges;
+import cn.jualn.miniapp.module.points.api.LearningCreditAccounting.*;
 
 import static cn.jualn.miniapp.module.points.model.PointsPage.page;
 
@@ -57,10 +60,10 @@ public class PointsQueryService {
     private final PersonBusinessScopes people;
     private final ObjectMapper json;
 
-    public Map<String,Object> myPlans(long user, int limit, String cursor) {
+    public PageResult<Map<String,Object>> myPlans(long user, int limit, String cursor) {
         String person = authorization.self(user);
         var options = visiblePlans(person).stream().map(PointsPlanService::view).toList();
-        return page("my-points-plans", user, limit, cursor, person).slice(options);
+        return page("my-points-plans", user, limit, cursor, person).sliceResult(options);
     }
 
     public Map<String,Object> summary(long user, String planId, LocalDate from, LocalDate through) {
@@ -74,7 +77,7 @@ public class PointsQueryService {
                 "personId", person, "evaluatedAt", wireTime(clock.now()), "totalPoints", score.total(), "projects", score.projects());
     }
 
-    public Map<String,Object> myEntries(long user, String planId, LocalDate from, LocalDate through,
+    public PageResult<Map<String,Object>> myEntries(long user, String planId, LocalDate from, LocalDate through,
                                        String project, int limit, String cursor) {
         checkRange(from, through);
         if (project != null && !PROJECTS.contains(project) && !project.matches("CUSTOM_[A-Z0-9_]{1,48}")) throw invalid("project");
@@ -84,7 +87,7 @@ public class PointsQueryService {
         var rows = combined(policies, entries.service(planId, Set.of(person), null, null, from, through), Set.of(person), null, from, through);
         var views = rows.stream().filter(r -> project == null || project.equals(r.fact().project()))
                 .map(r -> view(plan, r)).toList();
-        return page("my-points-entries", user, limit, cursor, person, planId, from, through, project).slice(views);
+        return page("my-points-entries", user, limit, cursor, person, planId, from, through, project).sliceResult(views);
     }
 
     public Map<String,Object> myEntry(long user, String planId, String id) {
@@ -110,7 +113,7 @@ public class PointsQueryService {
                 .findFirst().map(r -> view(plan, r)).orElseThrow(ServiceHoursProtocol::missing);
     }
 
-    public Map<String,Object> adminEntries(long actor, String planId, LocalDate from, LocalDate through,
+    public PageResult<Map<String,Object>> adminEntries(long actor, String planId, LocalDate from, LocalDate through,
                                           String state, int limit, String cursor) {
         checkRange(from, through);
         if (state != null && !Set.of("COUNTED", "PENDING", "NOT_COUNTED", "REVOKED").contains(state)) throw invalid("state");
@@ -128,7 +131,7 @@ public class PointsQueryService {
                 : resolve(policies, entries.classificationFacts(planId, plan.organization(), from, through), from, through);
         var views = rows.stream().filter(r -> all || PointsClassification.visible(r.fact(), r.reason()))
                 .filter(r -> state == null || state.equals(r.state())).map(r -> view(plan, r)).toList();
-        return page("admin-points-entries", actor, limit, cursor, planId, from, through, state).slice(views);
+        return page("admin-points-entries", actor, limit, cursor, planId, from, through, state).sliceResult(views);
     }
 
     record ClassificationEvidence(java.util.function.Function<String, JsonNode> policy,
@@ -313,13 +316,21 @@ public class PointsQueryService {
         };
     }
 
-    public Map<String,Object> learningEntry(String planId, long assignment) {
+    public CreditEntry learningEntry(String planId, long assignment) {
         var plan = planService.requirePlan(planId, false);
         var found = learning.facts(planId, null, null, null, assignment, null, null);
         if (found.isEmpty()) throw missing();
         var entry = found.get(0);
-        return view(plan, learningResult(new Policies(plan, entry.scopeFrom(), entry.scopeThrough()),
-                entry, entry.scopeFrom(), entry.scopeThrough()));
+        var result = learningResult(new Policies(plan, entry.scopeFrom(), entry.scopeThrough()),
+                entry, entry.scopeFrom(), entry.scopeThrough());
+        var row = result.fact();
+        boolean timeRule = "AGGREGATE_MINUTES".equals(result.rule().path("kind").asText());
+        return new CreditEntry(row.id(), row.personId(), row.organizationId(), new PlanRevision(plan.id(), row.revisionId()),
+                row.project(), row.from().equals(row.through()) ? row.from() : null, new CreditPeriod(row.from(), row.through()),
+                new LearningSource("LEARNING_TASK", Long.toString(entry.taskId()), Long.toString(entry.assignmentId()),
+                        Long.toString(entry.submissionId())), result.state(), result.reason(), row.title(), result.text(),
+                result.points() == null || timeRule ? null : result.points().wire(), row.minutes(),
+                wireTime(row.recognizedAt()), wireTime(row.changedAt()), wireVersion(row), null, row.changeReason());
     }
 
     private Result learningResult(Policies policies, PointsLearningMapper.Entry entry, LocalDate from, LocalDate through) {

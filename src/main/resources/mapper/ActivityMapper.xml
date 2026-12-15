@@ -307,7 +307,7 @@
             <if test="q != null">LOCATE(#{q}, title) &gt; 0</if>
         </where>
     </sql>
-    <select id="registrationCandidates" resultType="cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationCandidatePageBO$Item">
+    <select id="registrationCandidates" resultType="cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationCandidates$Item">
         SELECT id AS activity_id, title, publish_status, lifecycle_status
         FROM activity
         <include refid="registrationCandidateFilter"/>

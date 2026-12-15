@@ -1,5 +1,9 @@
 package cn.jualn.miniapp.module.points.web.assessment;
 
+import java.util.Map;
+
+import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
+
 import cn.jualn.miniapp.module.points.service.assessment.PointsAssessments;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
@@ -16,7 +20,7 @@ public class PointsAssessmentController {
     private final PointsAssessments assessments;
 
     @GetMapping(ASSESSMENTS)
-    ResponseEntity<?> list(@RequestParam String organizationId, @RequestParam(required = false) String status,
+    ResponseEntity<PageResult<Map<String,Object>>> list(@RequestParam String organizationId, @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
         return ok(assessments.list(admin(), organizationId, status, limit, cursor));
     }
@@ -38,18 +42,18 @@ public class PointsAssessmentController {
     }
 
     @GetMapping(MY_POINTS + "/notices")
-    ResponseEntity<?> notices(@RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
+    ResponseEntity<PageResult<Map<String,Object>>> notices(@RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
         return ok(assessments.notices(user(), limit, cursor));
     }
 
     @GetMapping(MY_POINTS + "/notices/{noticeId}/rows")
-    ResponseEntity<?> rows(@PathVariable String noticeId, @RequestParam(defaultValue = "50") int limit,
+    ResponseEntity<PageResult<Map<String,Object>>> rows(@PathVariable String noticeId, @RequestParam(defaultValue = "50") int limit,
                            @RequestParam(required = false) String cursor) {
         return ok(assessments.rows(user(), noticeId, limit, cursor));
     }
 
     @GetMapping(MY_POINTS + "/assessment-results")
-    ResponseEntity<?> results(@RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
+    ResponseEntity<PageResult<Map<String,Object>>> results(@RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
         return ok(assessments.results(user(), limit, cursor));
     }
 }

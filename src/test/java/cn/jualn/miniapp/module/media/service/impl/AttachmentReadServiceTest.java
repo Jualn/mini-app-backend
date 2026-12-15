@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.media.service.impl;
 
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.activity.api.ActivityPublicAccess;
+import cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess;
 import cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import cn.jualn.miniapp.module.media.bo.AttachmentTargetBO;

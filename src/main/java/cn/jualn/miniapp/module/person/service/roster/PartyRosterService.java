@@ -11,17 +11,13 @@ import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access;
 import cn.jualn.miniapp.module.person.service.profile.ManagedPersonService;
 import cn.jualn.miniapp.module.person.service.profile.ManagedPersonIdentifierService;
 import cn.jualn.miniapp.module.person.service.profile.ManagedPersonAccess;
-import cn.jualn.miniapp.module.person.service.binding.ManagedPersonBindingService;
 import cn.jualn.miniapp.module.person.service.support.PersonnelJournal;
-import cn.jualn.miniapp.module.person.service.support.PersonnelValues;
 import cn.jualn.miniapp.module.person.service.support.PersonPrivateData;
 
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import cn.jualn.miniapp.module.person.bo.PersonBO;
 import cn.jualn.miniapp.module.person.bo.QualificationBO;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.Application;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.Apply;
 import cn.jualn.miniapp.module.person.bo.QualificationBO.Audit;
 import cn.jualn.miniapp.module.person.bo.QualificationBO.Column;
 import cn.jualn.miniapp.module.person.bo.QualificationBO.Commit;
@@ -32,7 +28,6 @@ import cn.jualn.miniapp.module.person.bo.QualificationBO.EntryQuery;
 import cn.jualn.miniapp.module.person.bo.QualificationBO.HeaderColumns;
 import cn.jualn.miniapp.module.person.bo.QualificationBO.Import;
 import cn.jualn.miniapp.module.person.bo.QualificationBO.Mapping;
-import cn.jualn.miniapp.module.person.bo.QualificationBO.MyIdentity;
 import cn.jualn.miniapp.module.person.bo.QualificationBO.Page;
 import cn.jualn.miniapp.module.person.bo.QualificationBO.ParsedRow;
 import cn.jualn.miniapp.module.person.bo.QualificationBO.PreviewPage;
@@ -104,7 +99,6 @@ public class PartyRosterService {
     private final ManagedPersonMapper managed;
     private final ManagedPersonService profiles;
     private final ManagedPersonIdentifierService identifiers;
-    private final ManagedPersonBindingService bindings;
     private final ManagedPersonAccess personAccess;
 
     private final RosterUploadService uploads;
@@ -150,29 +144,6 @@ public class PartyRosterService {
         var result = decode(receipt.getResultJson(), Import.class);
         if (!organization.equals(result.organizationId())) throw unavailable();
         return new CreationRecovery("SUCCEEDED", result.importId());
-    }
-
-    public MyIdentity myIdentity(long user) {
-        var c=readers.open(user);readableAccount(user);var binding=managed.accountBinding(user);var at=c.evaluatedAt();
-        if (binding != null) cn.jualn.miniapp.module.person.service.binding.PersonBindingTrust.require(binding);
-        if(binding==null) return new MyIdentity(Long.toString(user),null,null,null,"UNBOUND",instant(at),null,null,null,null);
-        var profile=managed.profile(binding.getPersonId());if(profile==null) throw unavailable();
-        String person=binding.getPersonId();var h=facts.head(person);
-        if(!"ACTIVE".equals(profile.getStatus())) return new MyIdentity(Long.toString(user),null,null,null,"PERSON_UNAVAILABLE",instant(at),null,null,person,binding.getId());
-        if(h==null || "UNKNOWN".equals(h.getIdentityVerification())) return new MyIdentity(Long.toString(user),"UNKNOWN",null,null,"UNKNOWN",instant(at),null,null,person,binding.getId());
-        if("DISPUTED".equals(h.getIdentityVerification())) return new MyIdentity(Long.toString(user),"DISPUTED",null,null,"DISPUTED",instant(at),null,null,person,binding.getId());
-        if(!"VERIFIED".equals(h.getIdentityVerification()) || h.getIdentityChangeId()==null || h.getIdentityVerifiedAt()==null) throw unavailable();
-        var event=facts.event(h.getIdentityChangeId());if(event==null) throw unavailable();
-        String method=event.getVerificationMethod()==null?"ADMIN_MANUAL":event.getVerificationMethod();
-        var identity=PersonProjection.identity(person,h);String status;
-        if("NONE".equals(identity.presence())) status="NONE";
-        else {var r=identity.currentRecord();if(r==null || !catalog.confirmed(r.stageId()) || r.validFrom()==null) throw unavailable();status=r.status();
-            if(r.validFrom().isAfter(at)) status="NOT_YET_VALID";
-            else if("ACTIVE".equals(status) && r.validUntil()!=null && !r.validUntil().isAfter(at)) status="EXPIRED";}
-        return new MyIdentity(Long.toString(user),"VERIFIED",identity.presence(),identity.currentRecord(),status,instant(at),instant(h.getIdentityVerifiedAt()),method,person,binding.getId());
-    }
-    private void readableAccount(long user) {
-        if (!accounts.currentNow(user).accountEligible()) throw problem(HttpStatus.FORBIDDEN, "forbidden");
     }
 
     public Resource<Import> map(long actor, String id, Mapping command, String key, String match) {
@@ -895,76 +866,6 @@ public class PartyRosterService {
         return historyPage(mapper, "ROSTER_ENTRY", id, page, size, c.evaluatedAt());
     }
 
-    public Resource<Application> apply(long user,Apply input,String key) {
-        if(input==null) throw invalid("body");
-        PersonFoundationService.key(key);
-        var command=new Apply(text(input.realName(),100,"realName"),text(input.studentNumber(),100,"studentNumber"));
-        var c=readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE,user);
-        readableAccount(user);String target=Long.toString(user),op="createMyPartyIdentityApplication";
-        var replay=journal.replay(user,op,target,key,command,Application.class);if(replay!=null) return replay;
-        String person=matchRosterPerson(command);
-        var accountBinding=managed.accountBinding(user);var personBinding=managed.personBinding(person);
-        if(accountBinding!=null && !person.equals(accountBinding.getPersonId()) || personBinding!=null && personBinding.getUserId()!=user) throw conflict();
-        if(accountBinding!=null) {
-            if(personBinding==null || !accountBinding.getId().equals(personBinding.getId()) || !cn.jualn.miniapp.module.person.service.binding.PersonBindingTrust.trusted(accountBinding)) throw unavailable();
-            var existing=mapper.applicationForBinding(accountBinding.getId());
-            if(existing!=null) {
-                var result=journal.append(user,op,target,key,command,id(),"PARTY_APPLICATION",mapper.applicationEventVersion(existing.getId())+1,null,project(existing),
-                    "Existing current binding matched",existing.getId(),"ROSTER_EXACT_MATCH",existing.getId(),1L,user,c.evaluatedAt(),201,null);
-                ManagedPersonService.recheckBeforeCommit(()->readableAccount(user));return result;
-            }
-        }
-        String application=id();String bindingId=accountBinding==null?bindings.bindFromRoster(user,person,application,key,c).bindingId():accountBinding.getId();
-        var row=new QualificationRows.Application();row.setId(application);row.setApplicant(user);row.setPersonId(person);
-        row.setBindingId(bindingId);row.setSubmittedAt(c.evaluatedAt());row.setSourceVersion(1);row.setLastEventId(id());
-        var result=journal.append(user,op,target,key,command,row.getLastEventId(),"PARTY_APPLICATION",1,null,project(row),
-            "Exact verified identifier and profile name match",application,"ROSTER_EXACT_MATCH",application,1L,user,c.evaluatedAt(),201,null);
-        one(mapper.insertApplication(row));one(facts.advanceEpoch(Long.parseLong(c.authorityVersion())));
-        ManagedPersonService.recheckBeforeCommit(()->readableAccount(user));return result;
-    }
-
-    public Long invitedAccount(String invitedPerson, Apply input) {
-        var person = matchRosterPerson(new Apply(text(input.realName(), 100, "realName"),
-                text(input.studentNumber(), 100, "studentNumber")));
-        if (!invitedPerson.equals(person)) throw conflict();
-        var binding = managed.personBinding(person);
-        if (binding == null) return null;
-        var inverse = managed.accountBinding(binding.getUserId());
-        if (inverse == null || !binding.getId().equals(inverse.getId())
-                || !cn.jualn.miniapp.module.person.service.binding.PersonBindingTrust.trusted(binding)) throw conflict();
-        return binding.getUserId();
-    }
-
-    public void requireInvitedAccount(String person, long userId) {
-        readers.open(userId);
-        var profile = managed.profile(person);
-        var binding = managed.personBinding(person);
-        var inverse = managed.accountBinding(userId);
-        if (profile == null || !"ACTIVE".equals(profile.getStatus()) || binding == null || inverse == null
-                || binding.getUserId() != userId || !binding.getId().equals(inverse.getId())
-                || !cn.jualn.miniapp.module.person.service.binding.PersonBindingTrust.trusted(binding)) throw conflict();
-    }
-
-    private String matchRosterPerson(Apply command) {
-        String person;
-        try { person = identifiers.rosterPerson(command.studentNumber()); }
-        catch (cn.jualn.miniapp.common.exception.ContractProblemException failure) {
-            if (failure.getStatus() != HttpStatus.CONFLICT) throw failure;
-            throw conflict();
-        }
-        if (person == null) throw conflict();
-        var profile = managed.profile(person);
-        if (profile == null || !"ACTIVE".equals(profile.getStatus())
-                || !command.realName().equals(profile.getRealName())) throw conflict();
-        return person;
-    }
-    public Page<Application> applications(long user, int page, int size) {
-        page(page, size);
-        var c = readers.open(user);
-        if (!accounts.currentNow(user).accountEligible()) throw conflict();
-        return new Page<>(mapper.applications(user,size,(long)(page-1)*size).stream().map(PartyRosterService::project).toList(),page,size,mapper.applicationCount(user),instant(c.evaluatedAt()));
-    }
-
     private QualificationRows.Import owned(long actor, String id, boolean write, LocalDateTime at) {
         access.capabilities(actor, write, at);
         var row = mapper.rosterImport(id);
@@ -1079,10 +980,6 @@ public class PartyRosterService {
                 || q.baselineStatus() != null && !Set.of("ACTIVE", "SUSPENDED").contains(q.baselineStatus())
                 || q.identityVerification() != null && !Set.of("UNKNOWN", "VERIFIED", "DISPUTED").contains(q.identityVerification()))
             throw invalid("filter");
-    }
-
-    private static Application project(QualificationRows.Application row) {
-        return new Application(row.getId(), Long.toString(row.getApplicant()), "APPROVED", instant(row.getSubmittedAt()), "1", "ROSTER_EXACT_MATCH", instant(row.getSubmittedAt()),row.getPersonId(),row.getBindingId());
     }
 
     private static String safe(String s, int max) {

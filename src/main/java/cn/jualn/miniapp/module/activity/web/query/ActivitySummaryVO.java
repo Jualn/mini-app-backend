@@ -21,7 +21,7 @@ public class ActivitySummaryVO {
     private AudienceScope audienceScope;
     private String audienceSummary;
     private String primaryLocation;
-    private ActivityDetailResourceVO.TimelineNode cardTimeline;
+    private ActivityDetailResponse.TimelineNode cardTimeline;
     private String registrationMode;
     private String participantMode;
     private Integer capacity;

@@ -43,6 +43,7 @@ import cn.jualn.miniapp.module.person.service.support.PersonPrivateData;
 
 import cn.jualn.miniapp.common.exception.*;
 import cn.jualn.miniapp.config.JacksonConfig;
+import cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization;
 import cn.jualn.miniapp.module.person.bo.PersonBO.*;
 import cn.jualn.miniapp.module.person.bo.PersonBO.Scope;
 import cn.jualn.miniapp.module.person.controller.*;
@@ -81,6 +82,10 @@ import static org.junit.jupiter.api.Assertions.*;
 @EnabledIfSystemProperty(named="person.test.jdbcUrl",matches="jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/person_foundation_test_[a-z0-9]+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class PersonFoundationTestFixture {
+    cn.jualn.miniapp.module.person.service.facts.PersonOrganizations organizationFacts() { return context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonOrganizations.class); }
+
+    cn.jualn.miniapp.module.person.service.binding.PartyIdentityClaims identityClaims() { return context.getBean(cn.jualn.miniapp.module.person.service.binding.PartyIdentityClaims.class); }
+
     ConfigurableApplicationContext context;
     JdbcTemplate db;
     PersonFoundationService service;
@@ -164,7 +169,7 @@ class PersonFoundationTestFixture {
         return formalGrant(actor,new Target("PERSON",subject(target),null),domain,actions);
     }
     String org() throws Exception {
-        return service.createOrganization(1,new OrganizationChange("same allowed name","",null,"directory case","case-ref","PARTY_BRANCH"),key()).value().organizationId();
+        return organizationFacts().createOrganization(1,new ChangePersonOrganization("same allowed name","",null,"directory case","case-ref","PARTY_BRANCH"),key()).value().organizationId();
     }
     Scope orgGrant(long actor,String org,Domain domain,Action... actions) throws Exception {
         return formalGrant(actor,new Target("ORGANIZATION",null,org),domain,actions);
@@ -233,7 +238,7 @@ class PersonFoundationTestFixture {
     @Import({cn.jualn.miniapp.module.person.controller.PartyPersonnelController.class,cn.jualn.miniapp.module.person.service.roster.PartyPersonnelDirectory.class,cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.class,cn.jualn.miniapp.module.person.service.qualification.MentorOperationAccess.class,cn.jualn.miniapp.module.person.service.qualification.MentorWorkflowService.class,cn.jualn.miniapp.module.person.service.binding.PersonBindingTransitions.class,cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,ManagedPersonService.class,ManagedPersonIdentifierService.class,ManagedPersonBindingService.class,ManagedPersonAccess.class,ManagedPersonJournal.class,PersonIdentifierNamespaces.class,ManagedPersonController.class,PartyRosterService.class,RosterAccess.class,RosterWorkbook.class,PersistentMentorQualification.class,MentorManagementService.class,
             RosterUploadService.class,RosterUploadCommands.class,
             QualificationController.class,QualificationProblemAdvice.class,
-            PersonnelJournal.class,PersonPrivateData.class,PersonFoundationService.class,PersonFactReaders.class,TransactionalAuthorization.class,RbacAuthorizationReader.class,RbacCatalog.class,PersonController.class,PersonProblemAdvice.class,PersonNoStoreFilter.class,GlobalExceptionHandler.class,JacksonConfig.class,
+            PersonnelJournal.class,PersonPrivateData.class,PersonFoundationService.class,cn.jualn.miniapp.module.person.service.facts.PersonOrganizations.class,cn.jualn.miniapp.module.person.service.binding.PartyIdentityClaims.class,cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.class,PersonFactReaders.class,TransactionalAuthorization.class,RbacAuthorizationReader.class,RbacCatalog.class,cn.jualn.miniapp.module.authorization.service.DutyCapabilityQueries.class,PersonController.class,PersonProblemAdvice.class,PersonNoStoreFilter.class,GlobalExceptionHandler.class,JacksonConfig.class,
             PersonBusinessScopes.class,UnifiedDutyCatalog.class,UnifiedDutyReader.class,UnifiedAuthorizationService.class,UnifiedAuthorizationController.class,RbacExceptionHandler.class})
     @org.springframework.context.annotation.ComponentScan(basePackages="cn.jualn.miniapp.module.person.service.roster",useDefaultFilters=false,
             includeFilters=@org.springframework.context.annotation.ComponentScan.Filter(type=org.springframework.context.annotation.FilterType.REGEX,pattern=".*PartyPersonnelCorrections"))

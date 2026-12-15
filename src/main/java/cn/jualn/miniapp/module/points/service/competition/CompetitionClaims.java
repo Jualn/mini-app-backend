@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.points.service.competition;
 
+import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
+
 import cn.jualn.miniapp.module.points.service.hours.ServiceHoursProposals;
 import cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization;
 import cn.jualn.miniapp.module.points.service.notification.ServiceProposalNotifications;
@@ -56,7 +58,7 @@ public class CompetitionClaims {
     private final ServiceProposalNotifications notices;
     private final ObjectMapper json;
 
-    public Map<String,Object> intake(long user, String organization, int limit, String cursor) {
+    public PageResult<Map<String,Object>> intake(long user, String organization, int limit, String cursor) {
         eligible(user, organization);
         var options = new ArrayList<Map<String,Object>>();
         for (var view : currentPolicies(organization)) {
@@ -69,10 +71,10 @@ public class CompetitionClaims {
                         "evidenceRequirements", rule.get("evidenceRequirements"), "acceptedEventTypes", rule.get("acceptedEventTypes")));
             }
         }
-        return page("points-intake", user, limit, cursor, organization).slice(options);
+        return page("points-intake", user, limit, cursor, organization).sliceResult(options);
     }
 
-    public Map<String,Object> editions(long actor, boolean admin, String organization, String keyword, int limit, String cursor) {
+    public PageResult<Map<String,Object>> editions(long actor, boolean admin, String organization, String keyword, int limit, String cursor) {
         if (admin) authorization.read(actor, POINTS_COMPETITION_REVIEW).require(organization);
         else {
             eligible(actor, organization);
@@ -80,14 +82,14 @@ public class CompetitionClaims {
         }
         if (keyword != null && keyword.length() > 100) throw invalid("keyword");
         var page = page("competition-editions-" + admin, actor, limit, cursor, organization, keyword);
-        return page.result(store.editions(organization, keyword, page.offset(), page.fetch()).stream().map(this::map).toList());
+        return page.fromWindow(store.editions(organization, keyword, page.offset(), page.fetch()).stream().map(this::map).toList());
     }
 
-    public Map<String,Object> claims(long actor, boolean admin, String organization, int limit, String cursor) {
+    public PageResult<Map<String,Object>> claims(long actor, boolean admin, String organization, int limit, String cursor) {
         String person = admin ? null : authorization.self(actor);
         var scope = admin ? authorization.read(actor, POINTS_COMPETITION_REVIEW).filter(organization) : null;
         var page = page("competition-claims-" + admin, actor, limit, cursor, organization, person);
-        return page.result(store.claims(scope, person, page.offset(), page.fetch()).stream()
+        return page.fromWindow(store.claims(scope, person, page.offset(), page.fetch()).stream()
                 .map(row -> map(row.representation())).toList());
     }
 
@@ -241,10 +243,10 @@ public class CompetitionClaims {
         return numericId(evidence.path("submittedUserId").asText());
     }
 
-    public Map<String,Object> records(long actor, String organization, String person, String edition, int limit, String cursor) {
+    public PageResult<Map<String,Object>> records(long actor, String organization, String person, String edition, int limit, String cursor) {
         var scope = authorization.read(actor, POINTS_COMPETITION_REVIEW).filter(organization);
         var page = page("competition-records", actor, limit, cursor, organization, person, edition);
-        return page.result(store.records(scope, person, edition, page.offset(), page.fetch()).stream()
+        return page.fromWindow(store.records(scope, person, edition, page.offset(), page.fetch()).stream()
                 .map(row -> map(row.representation())).toList());
     }
 

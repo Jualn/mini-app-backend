@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.activity.service.participation;
 
 import cn.jualn.miniapp.module.activity.api.ActivityVisibility;
 import cn.jualn.miniapp.module.activity.mapper.ActivityParticipationMapper;
-import cn.jualn.miniapp.module.activity.model.ParticipationAudience;
+import cn.jualn.miniapp.module.activity.api.ParticipationAudience;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;

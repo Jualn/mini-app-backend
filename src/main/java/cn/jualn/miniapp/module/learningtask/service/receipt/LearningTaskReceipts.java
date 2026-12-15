@@ -4,11 +4,14 @@ import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
+import cn.jualn.miniapp.module.learningtask.model.AssignmentContext;
+import cn.jualn.miniapp.module.learningtask.model.AudiencePreview;
+import cn.jualn.miniapp.module.learningtask.model.SubmissionContext;
 import cn.jualn.miniapp.module.learningtask.model.TaskDetail;
-import cn.jualn.miniapp.module.learningtask.model.TaskWriteResult;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.publication.AudiencePreviewState;
+import cn.jualn.miniapp.module.learningtask.service.publication.PublicationResult;
 import cn.jualn.miniapp.module.learningtask.service.state.LockedTaskState;
 import cn.jualn.miniapp.module.learningtask.service.state.TaskRules;
 import cn.jualn.miniapp.module.learningtask.service.state.TaskSnapshots;
@@ -59,8 +62,31 @@ public class LearningTaskReceipts {
         };
     }
 
-    public TaskWriteResult once(long actor, boolean user, String operation, long target, String key, Object body, Supplier<TaskWriteResult> work) {
-        return execute(actor, user, operation, target, key, body, () -> TaskReceiptPayload.from(work.get(), null)).result();
+    public TaskDetail onceTask(long actor, boolean user, String operation, long target, String key, Object body, Supplier<TaskDetail> work) {
+        return execute(actor, user, operation, target, key, body, () -> TaskReceiptPayload.task(work.get(), null)).task();
+    }
+
+    public AssignmentContext onceAssignment(long actor, boolean user, String operation, long target, String key,
+                                         Object body, Supplier<AssignmentContext> work) {
+        return execute(actor, user, operation, target, key, body, () -> TaskReceiptPayload.assignment(work.get())).assignmentView();
+    }
+
+    public SubmissionContext onceSubmission(long actor, boolean user, String operation, long target, String key,
+                                         Object body, Supplier<SubmissionContext> work) {
+        return execute(actor, user, operation, target, key, body, () -> TaskReceiptPayload.submission(work.get())).submissionView();
+    }
+
+    public AudiencePreview oncePreview(long actor, long target, String key, Object body,
+                                       Supplier<AudiencePreview> work, Supplier<TaskDetail> task) {
+        return execute(actor, false, "previewLearningTaskAudience", target, key, body, () -> {
+            var preview = work.get();
+            return TaskReceiptPayload.preview(task.get(), preview);
+        }).preview();
+    }
+
+    public PublicationResult oncePublication(long actor, boolean user, String operation, long target, String key,
+                                             Object body, Supplier<PublicationResult> work) {
+        return execute(actor, user, operation, target, key, body, () -> TaskReceiptPayload.publication(work.get())).publicationResult();
     }
 
     /**
@@ -68,12 +94,12 @@ public class LearningTaskReceipts {
      * Ordinary workflow and read results do not expose the legacy member.
      */
     public <T> T onceWithCreditDetails(long actor, String operation, long target, String key, Object body,
-                                       Supplier<T> work, java.util.function.Function<T, TaskWriteResult> task,
+                                       Supplier<T> work, java.util.function.Function<T, TaskDetail> task,
                                        java.util.function.Function<T, java.util.Map<String, Object>> legacyDetails,
                                        java.util.function.BiFunction<TaskDetail, java.util.Map<String, Object>, T> replay) {
         var receipt = execute(actor, false, operation, target, key, body, () -> {
             var result = work.get();
-            return TaskReceiptPayload.from(task.apply(result), legacyDetails.apply(result));
+            return TaskReceiptPayload.task(task.apply(result), legacyDetails.apply(result));
         });
         return replay.apply(receipt.task(), receipt.details());
     }
@@ -95,7 +121,8 @@ public class LearningTaskReceipts {
             if ("previewLearningTaskAudience".equals(operation)) {
                 var current = state.task(target);
                 var preview = eligibility.readPreview(target, replay.preview().previewId(), actor);
-                return TaskReceiptPayload.from(snapshots.result(current, null, null, eligibility.previewDetail(preview), TaskRules.precision(PlatformTime.businessNow(clock))), null);
+                var result = eligibility.previewDetail(preview);
+                return TaskReceiptPayload.preview(snapshots.taskDetail(current), result);
             }
             if ("createLearningTask".equals(operation)) {
                 LearningTask current = state.task(replay.task().taskId());

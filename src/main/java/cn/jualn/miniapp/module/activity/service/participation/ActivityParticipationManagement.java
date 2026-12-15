@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.activity.service.participation;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.model.management.AdminActivityDetailBO;
-import cn.jualn.miniapp.module.activity.model.management.AdminActivitySaveBO;
+import cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityParticipationMapper;
 import cn.jualn.miniapp.module.activity.mapper.ActivityParticipationMapper.Management;
@@ -79,7 +79,7 @@ public class ActivityParticipationManagement {
     public record PreparedManagement(String organizationId, String visibility, String management,
                                      String participationPlan, String unitNames) {}
 
-    public PreparedManagement prepare(AdminActivitySaveBO command) {
+    public PreparedManagement prepare(ActivityDraftCommand command) {
         var management = command.getManagement();
         var plan = command.getParticipationPlan();
         var prior = command.getId() == null ? null : db.management(command.getId());
@@ -121,7 +121,7 @@ public class ActivityParticipationManagement {
         }
         var names = wire("hostNames",names(management.path("hosts")),
                 "coOrganizerNames",management.has("organizers") ? names(management.path("organizers")) : null);
-        if (plan != null) serviceHours.validatePlan(org,command.getTitle(),plan);
+        if (plan != null) ActivityParticipationPlan.validated(plan, org, command.getTitle(), serviceHours);
         return new PreparedManagement(org,visibility,management.toString(),plan == null ? null : plan.toString(),
                 json.valueToTree(names).toString());
     }
@@ -181,14 +181,14 @@ public class ActivityParticipationManagement {
     public void publish(Activity activity, long actor) {
         var row = db.management(activity.getId());
         if (row == null || row.participationPlan() == null || row.itemId() != null) return;
-        var plan = parse(json, row.participationPlan());
-        serviceHours.validatePlan(row.organizationId(),activity.getTitle(),plan);
-        var itemId = serviceHours.createItem(row.organizationId(),activity.getTitle(),activity.getId(),actor,plan);
-        if (db.bind(activity.getId(),itemId) != 1) throw ContractProblemException.preconditionFailed();
-        for (var def : plan.path("sessions")) {
-            var sessionId = serviceHours.createSession(itemId,actor,def.path("arrangement"));
-            db.bindSession(activity.getId(),def.path("sessionKey").asText(),sessionId,
-                    def.has("capacity") ? def.path("capacity").intValue() : null);
+        var plan = ActivityParticipationPlan.validated(parse(json, row.participationPlan()), row.organizationId(),
+                activity.getTitle(), serviceHours);
+        var itemId = serviceHours.createItem(row.organizationId(), activity.getTitle(), activity.getId(), actor,
+                plan.category(), plan.creditJson());
+        if (db.bind(activity.getId(), itemId) != 1) throw ContractProblemException.preconditionFailed();
+        for (var definition : plan.sessions()) {
+            var sessionId = serviceHours.createSession(itemId, actor, definition.arrangement());
+            db.bindSession(activity.getId(), definition.key(), sessionId, definition.capacity());
         }
     }
 

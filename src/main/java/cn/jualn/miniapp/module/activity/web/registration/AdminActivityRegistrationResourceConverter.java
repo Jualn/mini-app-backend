@@ -7,8 +7,8 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
 import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationContractPageBO;
 import cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationQuery;
-import cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationPageResourceVO;
-import cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationResourceVO;
+import cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationPageResponse;
+import cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationResponse;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -23,7 +23,7 @@ public class AdminActivityRegistrationResourceConverter {
     public record CandidatePage(List<Candidate> items, int page, int pageSize, long totalItems) { }
     public record Candidate(String activityId, String title, String publishStatus, String lifecycleStatus) { }
 
-    public CandidatePage candidates(cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationCandidatePageBO page) {
+    public CandidatePage candidates(cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationCandidates page) {
         var items = page.items().stream().map(item -> new Candidate(Long.toString(item.activityId()), item.title(),
                 AdminActivityConverter.publication(item.publishStatus()),
                 AdminActivityConverter.lifecycle(item.lifecycleStatus()))).toList();
@@ -43,24 +43,24 @@ public class AdminActivityRegistrationResourceConverter {
         };
     }
 
-    public AdminActivityRegistrationPageResourceVO page(ActivityRegistrationContractPageBO value) {
-        return new AdminActivityRegistrationPageResourceVO(value.items().stream().map(this::registration).toList(),
+    public AdminActivityRegistrationPageResponse page(ActivityRegistrationContractPageBO value) {
+        return new AdminActivityRegistrationPageResponse(value.items().stream().map(this::registration).toList(),
                 value.page(), value.pageSize(), value.totalItems());
     }
 
-    public AdminActivityRegistrationResourceVO registration(ActivityRegistrationBO value) {
+    public AdminActivityRegistrationResponse registration(ActivityRegistrationBO value) {
         var data = Objects.requireNonNull(value.getFormData(), "registration answers");
         if (!data.isObject()) throw new IllegalStateException("Stored registration answers must be an object");
-        List<AdminActivityRegistrationResourceVO.Answer> answers = new ArrayList<>();
+        List<AdminActivityRegistrationResponse.Answer> answers = new ArrayList<>();
         data.fields().forEachRemaining(entry -> answers.add(
-                new AdminActivityRegistrationResourceVO.Answer(entry.getKey(), entry.getValue())));
-        return new AdminActivityRegistrationResourceVO(value.getId().toString(), value.getActivityId().toString(),
+                new AdminActivityRegistrationResponse.Answer(entry.getKey(), entry.getValue())));
+        return new AdminActivityRegistrationResponse(value.getId().toString(), value.getActivityId().toString(),
                 value.getUserId().toString(), Integer.valueOf(2).equals(value.getStatus()) ? "CANCELLED" : "SUBMITTED",
                 Objects.requireNonNull(value.getFormVersion(), "registration form version"), answers,
                 time(Objects.requireNonNull(value.getSubmittedAt(), "submitted time")),
                 time(Objects.requireNonNull(value.getUpdatedAt(), "updated time")), time(value.getCancelledAt()), etag(value),
                 value.getInvalidatedAt() != null && value.getInvalidatedBy() != null && value.getInvalidReason() != null
-                    ? new AdminActivityRegistrationResourceVO.Invalidation(value.getInvalidatedBy().toString(), time(value.getInvalidatedAt()), value.getInvalidReason()) : null);
+                    ? new AdminActivityRegistrationResponse.Invalidation(value.getInvalidatedBy().toString(), time(value.getInvalidatedAt()), value.getInvalidReason()) : null);
     }
 
     public static String etag(ActivityRegistrationBO value) {

@@ -2,8 +2,8 @@ package cn.jualn.miniapp.module.learningtask.web.submission;
 
 import cn.jualn.miniapp.module.learningtask.model.LearningTaskEtags;
 import cn.jualn.miniapp.module.learningtask.model.ReviewStatus;
+import cn.jualn.miniapp.module.learningtask.model.SubmissionContext;
 import cn.jualn.miniapp.module.learningtask.model.SubmissionDetail;
-import cn.jualn.miniapp.module.learningtask.model.TaskWriteResult;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentQueries;
@@ -105,7 +105,7 @@ public class LearningTaskSubmissionController {
                 new ReviewSubmissionCommand(body.decision(), body.reason()), tag, key));
     }
 
-    private ResponseEntity<SubmissionResponse> submission(TaskWriteResult result) {
+    private ResponseEntity<SubmissionResponse> submission(SubmissionContext result) {
         return submission(result.submission());
     }
 

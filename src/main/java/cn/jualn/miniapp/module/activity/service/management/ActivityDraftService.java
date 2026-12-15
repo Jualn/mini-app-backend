@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.activity.service.management;
 
 import cn.jualn.miniapp.module.activity.model.management.AdminActivityDetailBO;
-import cn.jualn.miniapp.module.activity.model.management.AdminActivitySaveBO;
+import cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand;
 import cn.jualn.miniapp.module.activity.service.query.ActivityPublicHistory;
 import cn.jualn.miniapp.module.activity.service.query.ActivityStagePolicy;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityFormPolicy;
@@ -56,7 +56,7 @@ public class ActivityDraftService {
     private final AdminAuditJournal managementAudit;
 
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
-    public Long createAdminActivity(AdminActivitySaveBO command) {
+    public Long createAdminActivity(ActivityDraftCommand command) {
         var management = participation.prepare(command);
 
         validateAdminSave(command);
@@ -77,7 +77,7 @@ public class ActivityDraftService {
     }
 
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
-    public void updateAdminActivity(AdminActivitySaveBO command) {
+    public void updateAdminActivity(ActivityDraftCommand command) {
 
 
         validateAdminSave(command);
@@ -162,7 +162,7 @@ public class ActivityDraftService {
     }
 
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
-    public AdminActivityDetailBO replaceAdminActivity(AdminActivitySaveBO command, String ifMatch) {
+    public AdminActivityDetailBO replaceAdminActivity(ActivityDraftCommand command, String ifMatch) {
         if (command == null || command.getId() == null) throw ContractProblemException.badRequest("活动参数不合法");
         Activity current = activityMapper.selectForUpdate(command.getId());
         if (current == null) throw ContractProblemException.notFound("活动不存在");
@@ -171,7 +171,7 @@ public class ActivityDraftService {
         return adminQueries.getAdminActivityDetail(command.getId());
     }
 
-    private Activity toAdminEntity(AdminActivitySaveBO command) {
+    private Activity toAdminEntity(ActivityDraftCommand command) {
         return Activity.builder().allowRegistrationAfterStart(Boolean.TRUE.equals(command.getAllowRegistrationAfterStart()))
                 .formSchema(command.getFormSchema() == null || command.getFormSchema().isNull() ? null : command.getFormSchema().toString())
                 .title(command.getTitle())
@@ -186,7 +186,7 @@ public class ActivityDraftService {
                 .build();
     }
 
-    private void saveAdminChildren(Long activityId, AdminActivitySaveBO command) {
+    private void saveAdminChildren(Long activityId, ActivityDraftCommand command) {
         eventContentService.saveSections(TargetType.ACTIVITY, activityId, command.getSections());
         eventContentService.prepareActions(TargetType.ACTIVITY, activityId, command.getActions());
 
@@ -216,7 +216,7 @@ public class ActivityDraftService {
         if (rows != 1) throw ContractProblemException.conflict("conflict", "活动子资源保存失败");
     }
 
-    private void validateAdminSave(AdminActivitySaveBO command) {
+    private void validateAdminSave(ActivityDraftCommand command) {
         if (command == null || command.getOperatorId() == null) {
             throw ContractProblemException.unauthorized("未登录或Token已过期");
         }

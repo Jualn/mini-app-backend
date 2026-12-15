@@ -77,11 +77,11 @@ class ActivityRegistrationContractTest {
             org.junit.jupiter.api.Assertions.assertEquals("/problems/revision-required", missing.getType());
             var stale = org.junit.jupiter.api.Assertions.assertThrows(
                     cn.jualn.miniapp.common.exception.ContractProblemException.class,
-                    () -> service.cancelMineContract(2L, new cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionBO(3L, 1L)));
+                    () -> service.cancelMineContract(2L, new cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionCondition(3L, 1L)));
             org.junit.jupiter.api.Assertions.assertEquals(412, stale.getStatus().value());
             org.junit.jupiter.api.Assertions.assertEquals("/problems/revision-mismatch", stale.getType());
             org.junit.jupiter.api.Assertions.assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,
-                    () -> service.cancelMineContract(2L, new cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionBO(4L, 2L)));
+                    () -> service.cancelMineContract(2L, new cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionCondition(4L, 2L)));
         } finally {
             cn.jualn.miniapp.common.constant.UserContext.clear();
         }

@@ -16,7 +16,7 @@ import cn.jualn.miniapp.module.activity.model.ActivityCategory;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.activity.model.management.AdminActivitySaveBO;
+import cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand;
 import cn.jualn.miniapp.module.eventcontent.bo.EventActionBO;
 import cn.jualn.miniapp.module.activity.web.management.AdminActivityConverter;
 import cn.jualn.miniapp.module.activity.service.query.ActivityReadModelMapper;
@@ -282,9 +282,9 @@ class ActivityFormVersionServiceTest {
                 .description("按说明完成参与步骤").targetValue(url).sortOrder(0).build();
     }
 
-    private AdminActivitySaveBO command(int registrationMode) {
+    private ActivityDraftCommand command(int registrationMode) {
         boolean platform = registrationMode == 2 || registrationMode == 4;
-        return AdminActivitySaveBO.builder().canonicalFullReplacement(true).id(ACTIVITY_ID).operatorId(9L)
+        return ActivityDraftCommand.builder().canonicalFullReplacement(true).id(ACTIVITY_ID).operatorId(9L)
                 .title("活动").summary("活动摘要").organizer("运营").audienceSummary("全院")
                 .category(ActivityCategory.OTHER).audienceDepartmentIds("[]").registrationMode(registrationMode)
                 .participantMode(1).contactsJson("[]")

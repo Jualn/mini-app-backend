@@ -16,7 +16,6 @@ import cn.jualn.miniapp.module.learningtask.model.PublicationPurpose;
 import cn.jualn.miniapp.module.learningtask.model.TaskAudience;
 import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
 import cn.jualn.miniapp.module.learningtask.model.TaskStatus;
-import cn.jualn.miniapp.module.learningtask.model.TaskWriteResult;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.audience.AudienceRules;
@@ -115,7 +114,7 @@ public class LearningTaskPublication {
         this.authority.authorize(TaskAction.PREVIEW, taskId, null);
         LearningTask t = state.task(taskId);
         long actor = this.authority.authorize(TaskAction.PREVIEW, taskId, null);
-        return receipts.once(actor, false, "previewLearningTaskAudience", taskId, key, c, () -> {
+        return receipts.oncePreview(actor, taskId, key, c, () -> {
             versions.checkTask(tag, t);
             LocalDateTime now = TaskRules.precision(PlatformTime.businessNow(clock));
             var deadline = c.newAssignmentDeadline() == null ? null : TaskRules.precision(c.newAssignmentDeadline());
@@ -143,15 +142,18 @@ public class LearningTaskPublication {
             p.setExpiresAt(now.plusMinutes(5));
             previews.insert(p);
             ledger.assignments(taskId);
-            return snapshots.result(t, null, null, eligibility.previewDetail(p), now);
-        }).preview();
+            return eligibility.previewDetail(p);
+        }, () -> snapshots.taskDetail(t));
     }
 
     public AudiencePreview preview(long taskId, long previewId) {
         long actor = this.authority.authorize(TaskAction.PREVIEW, taskId, null);
         LearningTask t = state.task(taskId);
         LearningPreview p = eligibility.readPreview(taskId, previewId, actor);
-        return snapshots.result(t, null, null, eligibility.previewDetail(p), TaskRules.precision(PlatformTime.businessNow(clock))).preview();
+        var result = eligibility.previewDetail(p);
+        // Keep the existing dependency check on the task representation before returning the frozen preview.
+        snapshots.taskDetail(t);
+        return result;
     }
 
     public PreviewMemberPage previewMembers(long taskId, long previewId, int page, int size) {
@@ -166,8 +168,8 @@ public class LearningTaskPublication {
     }
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public TaskWriteResult apply(long taskId, ApplyPreviewCommand c, PublicationPurpose purpose, String tag, String key) {
-        TaskWriteResult replay = writes.execute(status -> {
+    public PublicationResult apply(long taskId, ApplyPreviewCommand c, PublicationPurpose purpose, String tag, String key) {
+        PublicationResult replay = writes.execute(status -> {
             long actor = this.authority.authorize(purpose == PublicationPurpose.PUBLISH ? TaskAction.PUBLISH : TaskAction.ADD, taskId, null);
             state.task(taskId);
             var stored = ledger.findRequest(receipts.request(actor, false, purpose == PublicationPurpose.PUBLISH ? "publishLearningTask" : "addLearningTaskAssignments", taskId, key, c));
@@ -183,13 +185,13 @@ public class LearningTaskPublication {
         return writes.execute(status -> applyWithin(taskId, c, purpose, tag, key));
     }
 
-    private TaskWriteResult applyWithin(long taskId, ApplyPreviewCommand c, PublicationPurpose purpose, String tag, String key) {
+    private PublicationResult applyWithin(long taskId, ApplyPreviewCommand c, PublicationPurpose purpose, String tag, String key) {
         TaskAction action = purpose == PublicationPurpose.PUBLISH ? TaskAction.PUBLISH : TaskAction.ADD;
         this.authority.authorize(action, taskId, null);
         LearningTask t = state.task(taskId);
         long actor = this.authority.authorize(action, taskId, null);
         String op = purpose == PublicationPurpose.PUBLISH ? "publishLearningTask" : "addLearningTaskAssignments";
-        return receipts.once(actor, false, op, taskId, key, c, () -> {
+        return receipts.oncePublication(actor, false, op, taskId, key, c, () -> {
             versions.checkTask(tag, t);
             LocalDateTime now = TaskRules.precision(PlatformTime.businessNow(clock));
             var deadline = c.newAssignmentDeadline() == null ? null : TaskRules.precision(c.newAssignmentDeadline());
@@ -285,8 +287,7 @@ public class LearningTaskPublication {
             ledger.audit(taskId, null, actor, op, c.reason(), purpose == PublicationPurpose.PUBLISH ? "DRAFT" : "PUBLISHED", "PUBLISHED", false, now);
             this.acceptance.accept(notices.stream().filter(Objects::nonNull).toList());
             this.acceptance.reconcile(taskId, now);
-            TaskWriteResult r = snapshots.result(t, null, null, null, now);
-            return new TaskWriteResult(r.task(), null, null, null, notices.size(), skipped);
+            return new PublicationResult(snapshots.taskDetail(t), notices.size(), skipped);
         });
     }
 

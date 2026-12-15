@@ -2,13 +2,13 @@ package cn.jualn.miniapp.module.activity.service.registration;
 
 import cn.jualn.miniapp.module.activity.model.registration.ActivityFormBO;
 import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
-import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationCandidatePageBO;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationCandidates;
 import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationContractPageBO;
 import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationCountBO;
 import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationPageBO;
-import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationWriteBO;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationWriteResult;
 import cn.jualn.miniapp.module.activity.model.registration.MyActivityRegistrationPageBO;
-import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionBO;
+import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionCondition;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityReminderCatchUp;
 import cn.jualn.miniapp.module.activity.service.query.ActivityPublicHistory;
 import cn.jualn.miniapp.module.activity.service.query.ActivityStagePolicy;
@@ -128,7 +128,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
 
     @Override
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
-    public ActivityRegistrationWriteBO submitContract(Long activityId, String formVersion, JsonNode answers, RegistrationVersionBO expectedVersion, String sessionId) {
+    public ActivityRegistrationWriteResult submitContract(Long activityId, String formVersion, JsonNode answers, RegistrationVersionCondition expectedVersion, String sessionId) {
         Long userId = user();
         Activity activity = lock(activityId);
         registrationConflict(activity.getFormVersion() != null && activity.getFormVersion().equals(formVersion),
@@ -169,12 +169,12 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
             registrationPolicy.requireEligible(userId,activity);
         });
         reminderCatchUp.joined(activity, userId, true);
-        return new ActivityRegistrationWriteBO(detail(mine(activityId, userId), schema, activity), created);
+        return new ActivityRegistrationWriteResult(detail(mine(activityId, userId), schema, activity), created);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public ActivityRegistrationBO replaceMineContract(Long activityId, String formVersion, JsonNode answers, RegistrationVersionBO expectedVersion, String sessionId) {
+    public ActivityRegistrationBO replaceMineContract(Long activityId, String formVersion, JsonNode answers, RegistrationVersionCondition expectedVersion, String sessionId) {
         Long userId = user();
         Activity activity = lock(activityId);
         registrationConflict(activity.getFormVersion() != null && activity.getFormVersion().equals(formVersion),
@@ -200,7 +200,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public ActivityRegistrationBO cancelMineContract(Long activityId, RegistrationVersionBO expectedVersion) {
+    public ActivityRegistrationBO cancelMineContract(Long activityId, RegistrationVersionCondition expectedVersion) {
         Long userId = user();
         Activity activity = lock(activityId);
         ActivityRegistration existing = mine(activityId, userId);
@@ -244,7 +244,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         return Objects.requireNonNull(registration.getContractVersion(), "registration version");
     }
 
-    private void requireVersion(RegistrationVersionBO expectedVersion, ActivityRegistration registration) {
+    private void requireVersion(RegistrationVersionCondition expectedVersion, ActivityRegistration registration) {
         if (expectedVersion == null) {
             throw ContractProblemException.preconditionRequired();
         }
@@ -320,7 +320,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
 
     @Override
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
-    public ActivityRegistrationCandidatePageBO pageCandidates(long operator, String q, int page, int pageSize) {
+    public ActivityRegistrationCandidates pageCandidates(long operator, String q, int page, int pageSize) {
         authorization.requireActivityRegistrationRead(operator);
         String keyword = q == null ? null : q.strip();
         if (q != null && (keyword.isEmpty() || q.codePointCount(0, q.length()) > 200)) {
@@ -331,7 +331,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
         // The current registration permission covers the explicit Activity platform as a whole.
         long total = activityMapper.countRegistrationCandidates(keyword);
         long offset = ((long) page - 1) * pageSize;
-        return new ActivityRegistrationCandidatePageBO(offset >= total ? List.of()
+        return new ActivityRegistrationCandidates(offset >= total ? List.of()
                 : activityMapper.registrationCandidates(keyword, offset, pageSize), page, pageSize, total);
     }
 
@@ -371,7 +371,7 @@ public class ActivityRegistrationServiceImpl implements ActivityRegistrationServ
     @Override
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public ActivityRegistrationBO invalidateContract(Long activityId, Long registrationId, String reason,
-                                                      RegistrationVersionBO expected) {
+                                                      RegistrationVersionCondition expected) {
         long actor = AdminStpUtil.STP_LOGIC.getLoginIdAsLong();
         authorization.requireWork(actor, "ACTIVITY_REGISTRATION_DISPOSE", "ACTIVITY",
                 "activity:registration:read", "activity:registration:dispose");

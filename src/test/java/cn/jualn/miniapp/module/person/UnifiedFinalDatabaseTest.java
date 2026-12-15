@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.person;
 
 import cn.jualn.miniapp.module.activity.service.ActivityTestServices;
 import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
-import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionBO;
+import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionCondition;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityReminderCatchUp;
 import cn.jualn.miniapp.module.activity.service.query.ActivityPublicHistory;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityFormPolicy;
@@ -100,7 +100,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         db.update("INSERT INTO activity(user_id,title,summary,registration_mode,participant_mode,publish_status,lifecycle_status,form_schema,form_version,capacity,capacity_unit) VALUES(?,'final registration','test',2,1,1,0,?,'f1',1,1)",applicant,"{\"fields\":[{\"fieldKey\":\"student\",\"purpose\":\"NAME\",\"displayOrder\":0,\"label\":\"Name\",\"type\":\"text\",\"required\":true,\"maxLength\":120}],\"allowModification\":true}");
         long activity=db.queryForObject("SELECT MAX(id) FROM activity",Long.class);
         db.update("INSERT INTO activity_registration(activity_id,user_id,form_data,status,form_version,submitted_at,created_at,updated_at) VALUES(?,?,'{\"student\":\"original\"}',1,'f1',NOW(),NOW(),NOW())",activity,applicant);
-        long id=db.queryForObject("SELECT MAX(id) FROM activity_registration",Long.class);var initial=new RegistrationVersionBO(id,1);
+        long id=db.queryForObject("SELECT MAX(id) FROM activity_registration",Long.class);var initial=new RegistrationVersionCondition(id,1);
         try {
             sessionActor(observer);assertThrows(ContractProblemException.class,()->service.invalidateContract(activity,id,"denied",initial));
             sessionActor(disposer);
@@ -110,7 +110,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
             assertEquals(1,results.stream().filter(ActivityRegistrationBO.class::isInstance).count(),results.toString());
             assertEquals(1,results.stream().filter(x->x instanceof ContractProblemException e && e.getStatus().value()==412).count());
             sessionActor(disposer);var row=registrations.selectById(id);assertEquals(2,row.getStatus());assertEquals(2,row.getContractVersion());
-            String firstReason=row.getInvalidReason();var currentVersion=new RegistrationVersionBO(id,2);
+            String firstReason=row.getInvalidReason();var currentVersion=new RegistrationVersionCondition(id,2);
             assertEquals(firstReason,service.invalidateContract(activity,id,"must not replace",currentVersion).getInvalidReason());
             assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM activity_registration WHERE activity_id=? AND status=1",Integer.class,activity));
             UserContext.setUserId(applicant);
@@ -120,7 +120,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
             assertEquals(0,registrations.restoreVersioned(id,2,"{}","f1",LocalDateTime.now()));
             assertEquals(firstReason,registrations.selectById(id).getInvalidReason());
             long other=user();db.update("INSERT INTO activity_registration(activity_id,user_id,form_data,status,form_version,submitted_at,created_at,updated_at) VALUES(?,?,'{\"student\":\"other\"}',1,'f1',NOW(),NOW(),NOW())",activity,other);
-            long competing=db.queryForObject("SELECT MAX(id) FROM activity_registration",Long.class);var observed=new RegistrationVersionBO(competing,1);
+            long competing=db.queryForObject("SELECT MAX(id) FROM activity_registration",Long.class);var observed=new RegistrationVersionCondition(competing,1);
             var competition=race(()->{sessionActor(disposer);return service.invalidateContract(activity,competing,"administrative race",observed);},()->{UserContext.setUserId(other);try{return service.cancelMineContract(activity,observed);}finally{UserContext.clear();}});
             assertEquals(1,competition.stream().filter(ActivityRegistrationBO.class::isInstance).count(),competition.toString());
             assertEquals(1,competition.stream().filter(x->x instanceof ContractProblemException e && e.getStatus().value()==412).count());
@@ -128,9 +128,9 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
             long unknownUser=user();db.update("INSERT INTO activity_registration(activity_id,user_id,form_data,status,form_version,submitted_at,created_at,updated_at) VALUES(?,?,'{}',1,'f1',NOW(),NOW(),NOW())",activity,unknownUser);
             long unknown=db.queryForObject("SELECT MAX(id) FROM activity_registration",Long.class);
             when(timeline.listTimelinesByTarget(any(),anyLong())).thenReturn(List.of(end));sessionActor(disposer);
-            assertEquals(409,assertThrows(ContractProblemException.class,()->service.invalidateContract(activity,unknown,"unknown main time",new RegistrationVersionBO(unknown,1))).getStatus().value());
+            assertEquals(409,assertThrows(ContractProblemException.class,()->service.invalidateContract(activity,unknown,"unknown main time",new RegistrationVersionCondition(unknown,1))).getStatus().value());
             main.setStartTime(LocalDateTime.now(ZoneId.of("Asia/Shanghai")).minusHours(1));when(timeline.listTimelinesByTarget(any(),anyLong())).thenReturn(List.of(end,main));
-            assertEquals(409,assertThrows(ContractProblemException.class,()->service.invalidateContract(activity,unknown,"already started",new RegistrationVersionBO(unknown,1))).getStatus().value());
+            assertEquals(409,assertThrows(ContractProblemException.class,()->service.invalidateContract(activity,unknown,"already started",new RegistrationVersionCondition(unknown,1))).getStatus().value());
             assertEquals(1,registrations.selectById(unknown).getContractVersion());
         } finally {UserContext.clear();cn.dev33.satoken.SaManager.getSaTokenContext().clearContext();}
     }
@@ -180,8 +180,8 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
     }
     @Test void unifiedFinalCandidateScopeFiltersBeforeSearchAndPinsMemberCycle() {
         var foundation=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonFoundationService.class);
-        var change=new cn.jualn.miniapp.module.person.bo.PersonBO.OrganizationChange("Same organization name","",null,"checked","synthetic","PARTY_BRANCH");
-        String org=foundation.createOrganization(1,change,key()).value().organizationId(),hidden=foundation.createOrganization(1,change,key()).value().organizationId();
+        var change=new cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization("Same organization name","",null,"checked","synthetic","PARTY_BRANCH");
+        String org=organizationFacts().createOrganization(1,change,key()).value().organizationId(),hidden=organizationFacts().createOrganization(1,change,key()).value().organizationId();
         long delegate=user(),staff=user(),outsider=user();var rootPerson=create("candidate root");var delegatePerson=create("candidate delegate");var staffPerson=create("inside scoped person");var hiddenPerson=create("outside secret person");
         for(var p:List.of(rootPerson,delegatePerson,staffPerson))foundation.changeLocalMembership(1,p.value().personId(),org,new cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange(cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind.JOIN,"checked","synthetic"),key(),foundation.localMembership(1,p.value().personId(),org).etag());
         foundation.changeLocalMembership(1,hiddenPerson.value().personId(),hidden,new cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange(cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind.JOIN,"checked","synthetic"),key(),foundation.localMembership(1,hiddenPerson.value().personId(),hidden).etag());
@@ -303,8 +303,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
     }
 
     String partyOrg(String name) {
-        return context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonFoundationService.class)
-                .createOrganization(1,new cn.jualn.miniapp.module.person.bo.PersonBO.OrganizationChange(name,"",null,"checked","source","PARTY_BRANCH"),key()).value().organizationId();
+        return organizationFacts().createOrganization(1,new cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization(name,"",null,"checked","source","PARTY_BRANCH"),key()).value().organizationId();
     }
     String partyRegister(long actor,String org,String name) {
         var plans=context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.class);

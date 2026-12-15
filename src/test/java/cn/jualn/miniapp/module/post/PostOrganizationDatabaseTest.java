@@ -416,10 +416,10 @@ class PostOrganizationDatabaseTest {
         @Bean InteractionLikeQueries interactions() {var i=mock(InteractionLikeQueries.class);when(i.batchIsLiked(any(),any())).thenReturn(Map.of());return i;}
         @Bean UserService users() {var u=mock(UserService.class);when(u.getSimpleInfo(anyLong())).thenAnswer(i->UserSimpleBO.builder().id(i.getArgument(0)).build());when(u.batchGetSimple(any())).thenAnswer(i->{Map<Long,UserSimpleBO> map=new HashMap<>();for(Long id:(Collection<Long>)i.getArgument(0)){ map.put(id,UserSimpleBO.builder().id(id).build()); }return map;});return u;}
         @Bean AuditReservationService reservations() {var r=mock(AuditReservationService.class);when(r.reserveAuditLogs(any())).thenReturn(AuditReserveResultBO.builder().textAuditLogId(99L).build());return r;}
-        @Bean cn.jualn.miniapp.module.activity.api.ActivityInteractionSubject activity() {return mock(cn.jualn.miniapp.module.activity.api.ActivityInteractionSubject.class);}
+        @Bean cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject activity() {return mock(cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject.class);}
         @Bean cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject exam() {return mock(cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject.class);}
         @Bean cn.jualn.miniapp.module.comment.service.CommentTargetAccess targetAccess(CommentMapper comments,cn.jualn.miniapp.module.article.service.ArticleService articles,cn.jualn.miniapp.module.post.service.PostPublicAccess posts,cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper community) {
-            return new cn.jualn.miniapp.module.comment.service.CommentTargetAccess(comments, articles, posts, mock(cn.jualn.miniapp.module.activity.api.ActivityPublicAccess.class), mock(cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess.class), community);
+            return new cn.jualn.miniapp.module.comment.service.CommentTargetAccess(comments, articles, posts, mock(cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess.class), mock(cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess.class), community);
         }
         @Bean CanonicalCommentService canonical() {return mock(CanonicalCommentService.class);}
         @Bean cn.jualn.miniapp.module.article.service.ArticleService article() {return mock(cn.jualn.miniapp.module.article.service.ArticleService.class);}

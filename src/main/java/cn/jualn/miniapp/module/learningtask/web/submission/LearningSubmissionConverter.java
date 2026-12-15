@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.module.learningtask.web.submission;
 
 import cn.jualn.miniapp.config.TimeConfig;
+import cn.jualn.miniapp.module.learningtask.model.AssignmentContext;
 import cn.jualn.miniapp.module.learningtask.model.SubmissionDetail;
-import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentReads.AssignmentView;
 import cn.jualn.miniapp.module.learningtask.service.submission.LearningTaskSubmissionQueries;
 import cn.jualn.miniapp.module.learningtask.web.assignment.LearningAssignmentConverter;
 import java.time.LocalDateTime;
@@ -27,7 +27,7 @@ public class LearningSubmissionConverter {
     }
 
     public ReviewDetailResponse review(LearningTaskSubmissionQueries.ReviewRead read) {
-        var detail = assignments.mine(new AssignmentView(read.facts().task(), read.facts().assignment()));
+        var detail = assignments.mine(new AssignmentContext(read.facts().task(), read.facts().assignment()));
         return new ReviewDetailResponse(detail.task(), detail.assignment(),
                 submission(read.facts().submission()), read.submitterSummary());
     }

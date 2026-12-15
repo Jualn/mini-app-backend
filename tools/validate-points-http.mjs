@@ -10,8 +10,10 @@ const bundle = JSON.parse(readFileSync(option('bundle') || '../contracts/.valida
 const revision = JSON.parse(readFileSync('tools/contracts.lock.json', 'utf8')).sourceRevision;
 const canonical = readContractInput('api/openapi.yaml');
 const sources = ['points', 'service-hours', 'points-program'];
-const paths = [...canonical.matchAll(/^  "?([^"\s]+)"?:\n    \$ref: "?\.\/paths\/([^/.]+)\.yaml#/gm)]
-    .filter(match => sources.includes(match[2])).map(match => match[1]);
+// Keep the canonical paths and source refs paired, including YAML and JSON-style quoting.
+const routeRef = /^ {2}(['"]?)(\/[^"'\s]+)\1:[ \t]*\r?\n {4}(['"]?)\$ref\3:[ \t]*(['"]?)\.\/paths\/([^/.]+)\.yaml#[^"'\s]+\4[ \t]*(?:#.*)?$/gm;
+const paths = [...canonical.matchAll(routeRef)]
+    .filter(match => sources.includes(match[5])).map(match => match[2]);
 assert.ok(paths.length > 0, 'No service hours and points paths found in the pinned OpenAPI');
 
 const controllerDir = 'src/main/java/cn/jualn/miniapp/module';

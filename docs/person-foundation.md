@@ -33,15 +33,15 @@ RR 用例在首个一致性读取前由 `PersonFactReaders.open` 建立联合锁
 | 目录 | 职责与入口 |
 |---|---|
 | `profile` | 档案、姓名、专业班级、标识与受控姓名读取；ManagedPersonService、ManagedPersonIdentifierService |
-| `binding` | 账号关联、解绑、重新关联及内部绑定状态转换；ManagedPersonBindingService、PersonBindingTransitions，归档复用相同结束绑定逻辑 |
-| `facts` | 身份、组织、成员、范围、事务上下文与完整性；PersonFoundationService、PersonFactReaders |
-| `roster` | 党建名单、上传登记/解析/完成、来源匹配与申请；PartyRosterService、RosterUploadCommands、RosterUploadService |
+| `binding` | 账号关联、解绑、重新关联及内部绑定状态转换；ManagedPersonBindingService、PersonBindingTransitions，归档复用相同结束绑定逻辑；PartyIdentityClaims 拥有本人名单精确匹配、申请及邀请账号证明，不依赖工作簿导入用例 |
+| `facts` | 身份、成员、范围、事务上下文与完整性由 PersonFoundationService、PersonFactReaders 负责；组织目录及读写独立归 PersonOrganizations；PersonFactJournal 负责共享的不可变事实事件、回执及其历史格式 |
+| `roster` | 党建名单、上传登记/解析/完成与名册溯源；PartyRosterService、RosterUploadCommands、RosterUploadService |
 | `qualification` | 导师资料、资格维护与当前资格；MentorManagementService、PersistentMentorQualification |
 | `access` | 身份接入、Person gate 和面向业务的事实/范围能力；PersonAuthentication、PersonAuthorityGate、PersonBusinessScopes |
 | `support` | Person 内部的加密、命令值、表示与事件/收据协作；PersonPrivateData、PersonnelValues、PersonnelReads、PersonnelJournal、ManagedPersonJournal |
 | `bootstrap` | 非应用 Bean 的离线 PersonInitialAuthority |
 
-HTTP、BO 与 Mapper 保持现有分层与协议。跨职责内部协作中的 Java public 可见性不构成跨模块 API；support 与 PersonBindingTransitions 仅供 Person 内部使用，由 ArchitectureBoundaryTest 约束。
+HTTP 与 Mapper 保持现有协议。精确匹配输入使用 PartyIdentityClaim，身份现况和申请结果有独立模型；历史回执的字段、顺序与兼容反序列化不随类型迁移改变。跨职责内部协作中的 Java public 可见性不构成跨模块 API；support 与 PersonBindingTransitions 仅供 Person 内部使用，由 ArchitectureBoundaryTest 约束。
 
 ## Person 事实与组织
 

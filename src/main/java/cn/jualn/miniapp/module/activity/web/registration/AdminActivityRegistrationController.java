@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrati
 import cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationQuery;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationReports;
-import cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationPageResourceVO;
+import cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationPageResponse;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
@@ -40,7 +40,7 @@ public class AdminActivityRegistrationController {
     }
 
     @GetMapping("/v1/admin/activities/{activityId}/registrations")
-    public ResponseEntity<AdminActivityRegistrationPageResourceVO> list(
+    public ResponseEntity<AdminActivityRegistrationPageResponse> list(
             @PathVariable @Positive Long activityId, @Valid AdminActivityRegistrationQuery query) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_REGISTRATION_READ);
         var value = service.pageAdminContract(activityId, converter.status(query),
@@ -49,7 +49,7 @@ public class AdminActivityRegistrationController {
     }
 
     @org.springframework.web.bind.annotation.PostMapping("/v1/admin/activities/{activityId}/registrations/{registrationId}:invalidate")
-    public ResponseEntity<cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationResourceVO> invalidate(
+    public ResponseEntity<cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationResponse> invalidate(
             @PathVariable @Positive Long activityId, @PathVariable @Positive Long registrationId,
             @org.springframework.web.bind.annotation.RequestHeader(value="If-Match", required=false) String match,
             @org.springframework.web.bind.annotation.RequestBody com.fasterxml.jackson.databind.JsonNode request) {

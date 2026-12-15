@@ -3,8 +3,8 @@ package cn.jualn.miniapp.module.learningtask.service.publication;
 import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
+import cn.jualn.miniapp.module.learningtask.model.TaskDetail;
 import cn.jualn.miniapp.module.learningtask.model.TaskStatus;
-import cn.jualn.miniapp.module.learningtask.model.TaskWriteResult;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.credit.TaskCreditAccess;
@@ -69,11 +69,11 @@ public class LearningTaskLifecycle {
         this.clock = clock;
     }
 
-    public TaskWriteResult deadline(long taskId, AdjustDeadlineCommand c, String tag, String key) {
+    public TaskDetail deadline(long taskId, AdjustDeadlineCommand c, String tag, String key) {
         this.authority.authorize(TaskAction.DEADLINE, taskId, null);
         LearningTask t = state.task(taskId);
         long actor = this.authority.authorize(TaskAction.DEADLINE, taskId, null);
-        return receipts.once(actor, false, "adjustLearningTaskDeadline", taskId, key, c, () -> {
+        return receipts.onceTask(actor, false, "adjustLearningTaskDeadline", taskId, key, c, () -> {
             versions.checkTask(tag, t);
             TaskRules.published(t);
             TaskText.reason(c.reason());
@@ -82,7 +82,7 @@ public class LearningTaskLifecycle {
                 throw invalid("firstDeadline");
             }
             if (TaskRules.precision(c.firstDeadline()).equals(t.getFirstDeadline())) {
-                return snapshots.result(t, null, null, null, now);
+                return snapshots.taskDetail(t);
             }
             LocalDateTime old = t.getFirstDeadline();
             t.setFirstDeadline(TaskRules.precision(c.firstDeadline()));
@@ -98,15 +98,15 @@ public class LearningTaskLifecycle {
             ledger.audit(taskId, null, actor, "adjustLearningTaskDeadline", c.reason(), old.toString(), c.firstDeadline().toString(), false, now);
             this.acceptance.accept(notices);
             this.acceptance.reconcile(taskId, now);
-            return snapshots.result(t, null, null, null, now);
+            return snapshots.taskDetail(t);
         });
     }
 
-    public TaskWriteResult cancel(long taskId, String why, String tag, String key) {
+    public TaskDetail cancel(long taskId, String why, String tag, String key) {
         this.authority.authorize(TaskAction.CANCEL, taskId, null);
         LearningTask t = state.task(taskId);
         long actor = this.authority.authorize(TaskAction.CANCEL, taskId, null);
-        return receipts.once(actor, false, "cancelLearningTask", taskId, key, why, () -> {
+        return receipts.onceTask(actor, false, "cancelLearningTask", taskId, key, why, () -> {
             versions.checkTask(tag, t);
             TaskRules.published(t);
             TaskText.reason(why);
@@ -128,15 +128,15 @@ public class LearningTaskLifecycle {
             ledger.audit(taskId, null, actor, "cancelLearningTask", why, "PUBLISHED", "CANCELLED", false, now);
             this.acceptance.accept(notices);
             this.acceptance.reconcile(taskId, now);
-            return snapshots.result(t, null, null, null, now);
+            return snapshots.taskDetail(t);
         });
     }
 
-    public TaskWriteResult close(long taskId, String tag, String key) {
+    public TaskDetail close(long taskId, String tag, String key) {
         this.authority.authorize(TaskAction.CLOSE, taskId, null);
         LearningTask t = state.task(taskId);
         long actor = this.authority.authorize(TaskAction.CLOSE, taskId, null);
-        return receipts.once(actor, false, "closeLearningTask", taskId, key, List.of(), () -> {
+        return receipts.onceTask(actor, false, "closeLearningTask", taskId, key, List.of(), () -> {
             versions.checkTask(tag, t);
             TaskRules.published(t);
             LocalDateTime now = TaskRules.precision(PlatformTime.businessNow(clock));
@@ -148,7 +148,7 @@ public class LearningTaskLifecycle {
             state.saveTask(t, now);
             ledger.audit(taskId, null, actor, "closeLearningTask", null, "PUBLISHED", "CLOSED", false, now);
             this.acceptance.reconcile(taskId, now);
-            return snapshots.result(t, null, null, null, now);
+            return snapshots.taskDetail(t);
         });
     }
 }

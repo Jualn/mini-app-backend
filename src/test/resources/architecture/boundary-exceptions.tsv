@@ -18,7 +18,6 @@ DEBT	responsibility	cn.jualn.miniapp.module.audit.service.impl.AuditServiceImpl 
 APPROVED	responsibility	cn.jualn.miniapp.module.auth.service.AuthService -> business service uses boundary representation cn.jualn.miniapp.module.auth.vo.LoginVO	认证入口适配返回现有登录表示；不扩展为普通业务查询约定。
 APPROVED	responsibility	cn.jualn.miniapp.module.auth.service.impl.AuthServiceImpl -> business service uses boundary representation cn.jualn.miniapp.module.auth.vo.LoginVO	认证入口适配实现，组装既有登录结果。
 APPROVED	responsibility	cn.jualn.miniapp.module.auth.service.impl.AuthServiceImpl -> business service uses boundary representation cn.jualn.miniapp.module.auth.vo.LoginVO$LoginVOBuilder	认证入口适配实现，组装既有登录结果。
-DEBT	responsibility	cn.jualn.miniapp.module.authorization.service.RbacCursorCodec -> cn.jualn.miniapp.module.admin.auth.support.AdminAuthCrypto	授权游标签名仍复用认证包的纯密码工具，技术能力归属尚需收口。
 DEBT	responsibility	cn.jualn.miniapp.module.search.service.SearchService -> business service uses boundary representation cn.jualn.miniapp.module.search.dto.request.SearchQuery	旧搜索入口仍接收 HTTP 查询对象；需在 Controller 转换业务条件。
 DEBT	responsibility	cn.jualn.miniapp.module.search.service.impl.SearchServiceImpl -> business service uses boundary representation cn.jualn.miniapp.module.search.dto.request.SearchQuery	旧搜索实现仍接收 HTTP 查询对象；随入口签名一起收口。
 APPROVED	responsibility	cn.jualn.miniapp.module.timeline.service.TimelineSchedulePolicy -> business service uses boundary representation cn.jualn.miniapp.module.timeline.dto.request.TimelineScheduleRequest	已共享的时间线纯校验与表示转换；不查询存储、不做资源授权。

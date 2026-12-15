@@ -1,13 +1,13 @@
 package cn.jualn.miniapp.module.learningtask.service.submission;
 
 import cn.jualn.miniapp.module.learningtask.model.AllocationStatus;
+import cn.jualn.miniapp.module.learningtask.model.AssignmentContext;
 import cn.jualn.miniapp.module.learningtask.model.TaskStatus;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentQueries;
-import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentReads.AssignmentView;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentReads;
 import cn.jualn.miniapp.module.media.bo.PointMaterialBO.*;
 import cn.jualn.miniapp.module.media.service.LearningMaterialService.Resource;
@@ -134,14 +134,14 @@ public class LearningTaskFiles {
         return row.ownerUserId() == actor && current.task().status() == TaskStatus.PUBLISHED && current.assignment().allocationStatus() == AllocationStatus.ACTIVE;
     }
 
-    private AssignmentView own(long actor, long assignment) {
+    private AssignmentContext own(long actor, long assignment) {
         long task = queries.ownTask(assignment);
         var result = assignments.mine(task, assignment);
         this.authority.finish(actor, true);
         return result;
     }
 
-    private AssignmentView writable(long actor, long assignment) {
+    private AssignmentContext writable(long actor, long assignment) {
         var result = own(actor, assignment);
         if (result.task().status() != TaskStatus.PUBLISHED || result.assignment().allocationStatus() != AllocationStatus.ACTIVE ||
                 !Set.of("NOT_STARTED", "RESUBMISSION_REQUIRED").contains(result.assignment().displayStatus()) || result.task().requirements().maximumFiles() == 0)

@@ -6,18 +6,18 @@ import cn.jualn.miniapp.module.learningtask.entity.LearningSubmission;
 import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningAssignmentMapper;
 import cn.jualn.miniapp.module.learningtask.model.AllocationStatus;
+import cn.jualn.miniapp.module.learningtask.model.AssignmentContext;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentDetail;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentProgress;
-import cn.jualn.miniapp.module.learningtask.model.AudiencePreview;
 import cn.jualn.miniapp.module.learningtask.model.ReviewCorrectionEvidence;
 import cn.jualn.miniapp.module.learningtask.model.ReviewStatus;
+import cn.jualn.miniapp.module.learningtask.model.SubmissionContext;
 import cn.jualn.miniapp.module.learningtask.model.SubmissionDetail;
 import cn.jualn.miniapp.module.learningtask.model.SubmissionWindow;
 import cn.jualn.miniapp.module.learningtask.model.TaskAudience;
 import cn.jualn.miniapp.module.learningtask.model.TaskDetail;
 import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
 import cn.jualn.miniapp.module.learningtask.model.TaskStatus;
-import cn.jualn.miniapp.module.learningtask.model.TaskWriteResult;
 import cn.jualn.miniapp.module.learningtask.service.credit.TaskCreditAccess;
 import cn.jualn.miniapp.module.learningtask.service.draft.SaveDraftCommand;
 import cn.jualn.miniapp.module.learningtask.service.draft.TaskArticles;
@@ -49,9 +49,17 @@ public class TaskSnapshots {
                 t.getCarriedAssignmentIds() == null ? null : storage.ids(t.getCarriedAssignmentIds()));
     }
 
-    public TaskWriteResult result(LearningTask t, LearningAssignment a, LearningSubmission s, AudiencePreview p, LocalDateTime now) {
-        Set<Long> visible = t.getArticleId() == null ? Set.of() : this.articles.publiclyVisibleArticles(Set.of(t.getArticleId()));
-        return new TaskWriteResult(taskDetail(t, visible), a == null ? null : assignmentDetail(t, a, now), s == null ? null : submissionDetail(s), p, 0, 0);
+    public TaskDetail taskDetail(LearningTask task) {
+        Set<Long> visible = task.getArticleId() == null ? Set.of() : articles.publiclyVisibleArticles(Set.of(task.getArticleId()));
+        return taskDetail(task, visible);
+    }
+
+    public AssignmentContext assignment(LearningTask task, LearningAssignment assignment, LocalDateTime now) {
+        return new AssignmentContext(taskDetail(task), assignmentDetail(task, assignment, now));
+    }
+
+    public SubmissionContext submission(LearningTask task, LearningAssignment assignment, LearningSubmission submission, LocalDateTime now) {
+        return new SubmissionContext(taskDetail(task), assignmentDetail(task, assignment, now), submissionDetail(submission));
     }
 
     public TaskDetail taskDetail(LearningTask t, Set<Long> visible) {

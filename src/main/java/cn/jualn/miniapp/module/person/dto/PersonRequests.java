@@ -9,7 +9,7 @@ import cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange;
 import cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind;
 import cn.jualn.miniapp.module.person.bo.PersonBO.MemberInput;
 import cn.jualn.miniapp.module.person.bo.PersonBO.MembershipChange;
-import cn.jualn.miniapp.module.person.bo.PersonBO.OrganizationChange;
+import cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization;
 import cn.jualn.miniapp.module.person.bo.PersonBO.Reason;
 import cn.jualn.miniapp.module.person.bo.PersonBO.ScopeChange;
 import cn.jualn.miniapp.module.person.bo.PersonBO.Target;
@@ -61,14 +61,14 @@ public final class PersonRequests {
             var command=new MembershipChange(enumeration(n,"verification",Verification.class),members,string(n,"reason",2000),manualReference(n));PersonFoundationService.validate(command);return new Memberships(command);
         }
     }
-    public record CreateOrganization(OrganizationChange command) {
+    public record CreateOrganization(ChangePersonOrganization command) {
         @JsonCreator(mode=JsonCreator.Mode.DELEGATING) public static CreateOrganization parse(JsonNode n) {
-            closed(n,"name","description","reason","verificationReference","type");var c=new OrganizationChange(string(n,"name",120),description(n),null,string(n,"reason",2000),string(n,"verificationReference",256),string(n,"type",32));PersonFoundationService.validate(c,true);return new CreateOrganization(c);
+            closed(n,"name","description","reason","verificationReference","type");var c=new ChangePersonOrganization(string(n,"name",120),description(n),null,string(n,"reason",2000),string(n,"verificationReference",256),string(n,"type",32));PersonFoundationService.validate(c,true);return new CreateOrganization(c);
         }
     }
-    public record EditOrganization(OrganizationChange command) {
+    public record EditOrganization(ChangePersonOrganization command) {
         @JsonCreator(mode=JsonCreator.Mode.DELEGATING) public static EditOrganization parse(JsonNode n) {
-            closed(n,"name","description","status","reason","verificationReference","type");var c=new OrganizationChange(optional(n,"name",120),n.has("description")?description(n):null,optional(n,"status",16),string(n,"reason",2000),string(n,"verificationReference",256),optional(n,"type",32));PersonFoundationService.validate(c,false);return new EditOrganization(c);
+            closed(n,"name","description","status","reason","verificationReference","type");var c=new ChangePersonOrganization(optional(n,"name",120),n.has("description")?description(n):null,optional(n,"status",16),string(n,"reason",2000),string(n,"verificationReference",256),optional(n,"type",32));PersonFoundationService.validate(c,false);return new EditOrganization(c);
         }
     }
     public record Grant(ScopeChange command) {

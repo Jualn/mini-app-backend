@@ -3,6 +3,7 @@ package cn.jualn.miniapp.module.authorization.web;
 import cn.jualn.miniapp.module.authorization.support.UnifiedProblems;
 import cn.jualn.miniapp.module.authorization.support.RbacProblems;
 import cn.jualn.miniapp.module.authorization.service.UnifiedAuthorizationService;
+import cn.jualn.miniapp.module.authorization.service.DutyCapabilityQueries;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
 import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
@@ -38,11 +39,12 @@ import static cn.jualn.miniapp.module.authorization.model.UnifiedModels.Authorit
 public class UnifiedAuthorizationController {
     private final AdminTokenService tokens;
     private final UnifiedAuthorizationService service;
+    private final DutyCapabilityQueries dutyCapabilities;
 
     @GetMapping("/me/duty-summary")
     public ResponseEntity<UnifiedModels.DutySummary> dutySummary(HttpServletRequest request) {
         long actor = AdminQuery.read(this::actor);
-        return ok(service.dutySummary(actor, AdminQuery.values(request, "dutyCode", 32)));
+        return ok(dutyCapabilities.dutySummary(actor, AdminQuery.values(request, "dutyCode", 32)));
     }
 
     @GetMapping("/me/duty-options")

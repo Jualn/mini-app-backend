@@ -6,6 +6,7 @@ import cn.jualn.miniapp.module.authorization.service.RbacCatalog;
 import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
 import cn.jualn.miniapp.module.authorization.service.TransactionalAuthorization;
 import cn.jualn.miniapp.module.authorization.service.UnifiedAuthorizationService;
+import cn.jualn.miniapp.module.authorization.service.DutyCapabilityQueries;
 import cn.jualn.miniapp.module.authorization.service.UnifiedDutyCatalog;
 import cn.jualn.miniapp.module.authorization.service.UnifiedDutyReader;
 import cn.jualn.miniapp.module.authorization.mapper.UnifiedMapper;
@@ -54,11 +55,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ArticleOrganizationDatabaseTest {
  static final List<Map<String,Object>> evidence=new ArrayList<>();
  static final AtomicLong ids=new AtomicLong(System.currentTimeMillis());
- AnnotationConfigApplicationContext context;JdbcTemplate db;ArticleService articles;UnifiedAuthorizationService unified;
+ AnnotationConfigApplicationContext context;JdbcTemplate db;ArticleService articles;UnifiedAuthorizationService unified;DutyCapabilityQueries dutyQueries;
  ArticleOrganizationPolicy policy;ArticleSafetyChecks safety;MockMvc mvc;long root,editor;String a,b,rootAssignment;long category;
  @BeforeEach void start() throws Exception {
   context=new AnnotationConfigApplicationContext(Config.class);db=new JdbcTemplate(context.getBean(DataSource.class));articles=context.getBean(ArticleService.class);
-  unified=context.getBean(UnifiedAuthorizationService.class);policy=context.getBean("realPolicy",ArticleOrganizationPolicy.class);safety=context.getBean(ArticleSafetyChecks.class);
+  unified=context.getBean(UnifiedAuthorizationService.class);dutyQueries=context.getBean(DutyCapabilityQueries.class);policy=context.getBean("realPolicy",ArticleOrganizationPolicy.class);safety=context.getBean(ArticleSafetyChecks.class);
 
 
   db.update("DELETE FROM article_publisher_migration_evidence");db.update("DELETE FROM article_organization_audit");db.update("DELETE FROM article_publisher_organization_mapping");db.update("DELETE FROM event_attachment_link WHERE target_type=8");db.update("DELETE FROM article");db.update("DELETE FROM article_category WHERE parent_id IS NOT NULL");db.update("DELETE FROM article_category WHERE scene_codes IS NULL OR JSON_LENGTH(scene_codes)=0"); db.update("UPDATE article_category SET enabled=TRUE");db.update("DELETE FROM article_publisher");
@@ -115,7 +116,7 @@ class ArticleOrganizationDatabaseTest {
   var available=new HashSet<String>();String next=null;
   do {var page=policy.candidates(50,next);page.items().forEach(c->available.add(c.organizationId()));next=page.nextCursor();}while(next!=null);
   assertTrue(available.contains(a));assertTrue(available.contains(b));
-  assertTrue(unified.dutySummary(root,List.of("ARTICLE_EDIT","ARTICLE_PUBLISH")).items().stream().allMatch(i->i.effective()));
+  assertTrue(dutyQueries.dutySummary(root,List.of("ARTICLE_EDIT","ARTICLE_PUBLISH")).items().stream().allMatch(i->i.effective()));
   assertTrue(unified.effective(root,root,50,null).items().isEmpty());
   var first=articles.create(command(a));var second=articles.create(command(b));
   assertEquals(2,articles.listAdmin(1,20,null,null,null,null,null,null,"-updatedAt").totalItems());
@@ -247,7 +248,7 @@ class ArticleOrganizationDatabaseTest {
  }
  @Test void mediaSingleBatchAndOwnListEnforceExactArticleOrganization() {
   grant(editor,"ARTICLE_EDIT",a);grant(editor,"ARTICLE_PUBLISH",a);var editB=grant(editor,"ARTICLE_EDIT",b);var publishB=grant(editor,"ARTICLE_PUBLISH",b);
-  assertTrue(unified.dutySummary(root,List.of("ARTICLE_EDIT","ARTICLE_PUBLISH")).items().stream().allMatch(i->i.effective()));
+  assertTrue(dutyQueries.dutySummary(root,List.of("ARTICLE_EDIT","ARTICLE_PUBLISH")).items().stream().allMatch(i->i.effective()));
   assertTrue(unified.effective(root,root,50,null).items().isEmpty());
   var first=articles.create(command(a));var second=articles.create(command(b));
   String object="article/retained/"+editor+"/"+key();
@@ -290,7 +291,7 @@ class ArticleOrganizationDatabaseTest {
   assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM article_organization_audit",Integer.class));
  }
 
- @Configuration @Import({cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,PersonBusinessScopes.class,PersonCatalog.class,TransactionalAuthorization.class,UnifiedDutyCatalog.class,UnifiedDutyReader.class,UnifiedAuthorizationService.class,
+ @Configuration @Import({cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,PersonBusinessScopes.class,PersonCatalog.class,TransactionalAuthorization.class,UnifiedDutyCatalog.class,UnifiedDutyReader.class,UnifiedAuthorizationService.class,DutyCapabilityQueries.class,
  cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskArticleOptions.class,cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy.class,cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy.class,cn.jualn.miniapp.module.article.service.impl.ArticleReferenceReadServiceImpl.class,cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess.class})
  static class Config extends ArticleDatabaseTest.Config {
   @Override @Bean SqlSessionFactory sessions(DataSource source)throws Exception {

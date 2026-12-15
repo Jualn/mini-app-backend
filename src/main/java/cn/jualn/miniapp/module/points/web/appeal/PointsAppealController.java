@@ -1,5 +1,9 @@
 package cn.jualn.miniapp.module.points.web.appeal;
 
+import java.util.Map;
+
+import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
+
 import cn.jualn.miniapp.module.points.service.appeal.PointsAppeals;
 import cn.jualn.miniapp.module.points.web.material.PointFileVO;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -16,7 +20,7 @@ public class PointsAppealController {
     private final PointsAppeals appeals;
 
     @GetMapping(MY_POINTS + "/appeals")
-    ResponseEntity<?> mine(@RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
+    ResponseEntity<PageResult<Map<String,Object>>> mine(@RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
         return ok(appeals.mine(user(), limit, cursor));
     }
 
@@ -32,7 +36,7 @@ public class PointsAppealController {
     }
 
     @GetMapping(ADMIN_POINTS + "/appeals")
-    ResponseEntity<?> list(@RequestParam String organizationId, @RequestParam(required = false) String status,
+    ResponseEntity<PageResult<Map<String,Object>>> list(@RequestParam String organizationId, @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
         return ok(appeals.list(admin(), organizationId, status, limit, cursor));
     }

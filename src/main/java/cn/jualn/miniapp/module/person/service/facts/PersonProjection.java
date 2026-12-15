@@ -9,7 +9,7 @@ import cn.jualn.miniapp.module.person.bo.PersonBO.IdentityRecord;
 import cn.jualn.miniapp.module.person.bo.PersonBO.LocalMembership;
 import cn.jualn.miniapp.module.person.bo.PersonBO.Member;
 import cn.jualn.miniapp.module.person.bo.PersonBO.Memberships;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Organization;
+import cn.jualn.miniapp.module.person.model.PersonOrganization;
 import cn.jualn.miniapp.module.person.bo.PersonBO.Scope;
 import cn.jualn.miniapp.module.person.bo.PersonBO.Target;
 import cn.jualn.miniapp.module.person.bo.PersonBO.Verification;
@@ -56,8 +56,8 @@ public final class PersonProjection {
                 current, "REGISTERED_CURRENT_MEMBERS");
     }
 
-    public static Organization organization(PersonRows.Organization r) {
-        return new Organization(r.getId(), r.getName(), r.getDescription(), r.getStatus(), Long.toString(r.getRevision()), r.getCreatedAt(), r.getUpdatedAt(), r.getType());
+    public static PersonOrganization organization(PersonRows.Organization r) {
+        return new PersonOrganization(r.getId(), r.getName(), r.getDescription(), r.getStatus(), Long.toString(r.getRevision()), r.getCreatedAt(), r.getUpdatedAt(), r.getType());
     }
 
     public static Scope scope(PersonRows.Scope r, LocalDateTime at) {

@@ -40,8 +40,8 @@ public class LearningTaskWindowController {
         var command = new ReviewCorrectionCommand(body.submissionId(), body.decision(), body.reason());
         var result = reviews.correct(TaskHttpValues.taskId(taskId), TaskHttpValues.taskId(assignmentId), command, tag, key);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(new CorrectionResponse(converter.assignment(result.assignment()),
-                        result.assignment().latestReviewCorrection()));
+                .body(new CorrectionResponse(converter.assignment(result),
+                        result.latestReviewCorrection()));
     }
 
 }

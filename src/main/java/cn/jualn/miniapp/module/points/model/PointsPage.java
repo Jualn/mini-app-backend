@@ -17,7 +17,30 @@ public record PointsPage(String group, int offset, int limit) {
         return new PointsPage(group, decoded == null ? 0 : decoded.intValue(), limit);
     }
 
+    public record PageResult<T>(List<T> items, @com.fasterxml.jackson.annotation.JsonInclude(
+            com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS) String nextCursor) {}
+
+    public <T> PageResult<T> fromWindow(List<T> rows) {
+        boolean more = rows.size() > limit;
+        return new PageResult<>(more ? rows.subList(0, limit) : rows,
+                more ? AdminIdCursorCodec.encode(group, (long) offset + limit) : null);
+    }
+
+    public <T> PageResult<T> sliceResult(List<T> rows) {
+        int start = Math.min(offset, rows.size());
+        return fromWindow(rows.subList(start, Math.min(start + fetch(), rows.size())));
+    }
+
     public int fetch() { return limit + 1; }
+
+    public <T> List<T> sliceItems(List<T> items) {
+        int start = Math.min(offset, items.size());
+        return items.subList(start, Math.min(start + limit, items.size()));
+    }
+
+    public String nextCursor(int total) {
+        return total - offset > limit ? AdminIdCursorCodec.encode(group, (long) offset + limit) : null;
+    }
 
     public Map<String,Object> slice(List<Map<String,Object>> all) {
         int start = Math.min(offset, all.size());

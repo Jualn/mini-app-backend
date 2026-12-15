@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.activity.api;
+package cn.jualn.miniapp.module.activity.service.participation;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;

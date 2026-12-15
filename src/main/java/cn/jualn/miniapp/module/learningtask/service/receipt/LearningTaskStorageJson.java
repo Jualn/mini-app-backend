@@ -4,6 +4,8 @@ import cn.jualn.miniapp.module.learningtask.entity.LearningPreview;
 import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.model.CreditSelection;
 import cn.jualn.miniapp.module.learningtask.model.PreviewMember;
+import cn.jualn.miniapp.module.learningtask.model.SubmissionContext;
+import cn.jualn.miniapp.module.learningtask.model.TaskDetail;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -87,12 +89,21 @@ public final class LearningTaskStorageJson {
         }
     }
 
-    public cn.jualn.miniapp.module.learningtask.model.TaskWriteResult readReceipt(String value) {
-        return read(value, TaskReceiptPayload.class).result();
+    public TaskDetail readTaskReceipt(String value) {
+        return read(value, TaskReceiptPayload.class).task();
     }
 
-    public String writeReceipt(cn.jualn.miniapp.module.learningtask.model.TaskWriteResult result) {
-        return write(TaskReceiptPayload.from(result, null));
+    public SubmissionContext readSubmissionReceipt(String value) {
+        return read(value, TaskReceiptPayload.class).submissionView();
+    }
+
+    public String writeTaskReceipt(TaskDetail task) {
+        return write(TaskReceiptPayload.task(task, null));
+    }
+
+    /** Decode the untyped optional details section of a legacy receipt with its storage mapper. */
+    public <T> T convert(Object value, TypeReference<T> type) {
+        return json.convertValue(value, type);
     }
 
     public List<Long> ids(String value) {

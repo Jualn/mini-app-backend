@@ -77,7 +77,7 @@ class ArchitectureBoundaryTest {
                 cn.jualn.miniapp.module.activity.service.management.ActivityReviewService.class,
                 cn.jualn.miniapp.module.activity.api.ActivityVisibility.class,
                 cn.jualn.miniapp.module.activity.api.ActivityParticipationOptions.class,
-                cn.jualn.miniapp.module.activity.api.ActivityServiceAttendanceAccess.class,
+                cn.jualn.miniapp.module.activity.service.participation.ActivityServiceAttendanceAccess.class,
                 cn.jualn.miniapp.module.points.api.ActivityServiceParticipation.class,
                 cn.jualn.miniapp.module.points.api.LearningCreditAccounting.class,
                 cn.jualn.miniapp.module.publicevent.service.PublicEventQueries.class,

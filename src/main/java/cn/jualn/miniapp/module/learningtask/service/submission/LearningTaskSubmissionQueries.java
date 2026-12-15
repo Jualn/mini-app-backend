@@ -4,6 +4,7 @@ import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskSliceMapper;
 import cn.jualn.miniapp.module.learningtask.model.AllocationStatus;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentProgress;
 import cn.jualn.miniapp.module.learningtask.model.ReviewStatus;
+import cn.jualn.miniapp.module.learningtask.model.SubmissionContext;
 import cn.jualn.miniapp.module.learningtask.model.SubmissionDetail;
 import cn.jualn.miniapp.module.learningtask.model.SubmitterSummary;
 import cn.jualn.miniapp.module.learningtask.model.TaskStatus;
@@ -12,7 +13,6 @@ import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentQueries;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentReads;
 import cn.jualn.miniapp.module.learningtask.service.review.LearningTaskSubmitterSummaryReader;
-import cn.jualn.miniapp.module.learningtask.service.submission.LearningSubmissionReads.SubmissionView;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,11 +54,11 @@ public class LearningTaskSubmissionQueries {
         return review(tasks.adminSubmission(id));
     }
 
-    private ReviewRead review(SubmissionView facts) {
+    private ReviewRead review(SubmissionContext facts) {
         return new ReviewRead(facts, summaries.read(facts.submission()));
     }
 
-    public record ReviewRead(SubmissionView facts, SubmitterSummary submitterSummary) {}
+    public record ReviewRead(SubmissionContext facts, SubmitterSummary submitterSummary) {}
     public record ReviewPage(java.util.List<ReviewRead> items, int page, int pageSize, int totalItems) {}
     public record SubmissionPage(java.util.List<SubmissionDetail> items, int page, int pageSize, int totalItems) {}
 }
