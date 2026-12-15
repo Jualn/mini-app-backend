@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.module.article;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.article.entity.Article;
 import cn.jualn.miniapp.module.article.entity.ArticleCategory;
 import cn.jualn.miniapp.module.article.mapper.ArticleCategoryMapper;
@@ -18,6 +19,7 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.*;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -42,6 +44,7 @@ class ArticleCapabilitiesSpringTest {
         @Bean ArticleMapper articles() { return mock(ArticleMapper.class); }
         @Bean ArticleCategoryMapper categories() { return mock(ArticleCategoryMapper.class); }
         @Bean ArticlePublisherMapper publishers() { return mock(ArticlePublisherMapper.class); }
+        @Bean AdminAuditJournal managementAudit() { return mock(AdminAuditJournal.class); }
         @Bean ArticleOrganizationPolicy organizations() { return mock(ArticleOrganizationPolicy.class); }
         @Bean MediaQueries media() { return mock(MediaQueries.class); }
         @Bean ObjectMapper json() { return new ObjectMapper(); }
@@ -57,7 +60,8 @@ class ArticleCapabilitiesSpringTest {
     @Test void adminDetailsStayScopedAndReadOnlyPublicCallsNeverAcquireManagementRights() {
         try (var context = new AnnotationConfigApplicationContext(Config.class)) {
             var rows = context.getBean(ArticleMapper.class);
-            var policy = context.getBean(ArticleOrganizationPolicy.class);
+            var policy = AopTestUtils.<ArticleOrganizationPolicy>getUltimateTargetObject(
+                    context.getBean(ArticleOrganizationPolicy.class));
             var article = new Article();
             article.setId(27L);
             article.setBody("{}");
