@@ -3,8 +3,49 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.jualn.miniapp.module.report.mapper.ReportMapper">
 
+    <!-- Both joins are to primary keys, so every report contributes at most once.
+         A missing comment cannot prove PLATFORM. Soft-deleted rows retain their original parent. -->
+    <sql id="caseOrigin">
+        SELECT r.id, r.target_type, r.target_id, r.reason, r.status, r.created_at, r.handled_at
+        FROM report r
+        LEFT JOIN comment c ON r.target_type = 4 AND c.id = r.target_id
+        LEFT JOIN post_growth_record g ON g.post_id =
+            CASE WHEN r.target_type = 1 THEN r.target_id
+                 WHEN c.target_type = 1 THEN c.target_id END
+        WHERE (r.target_type = 1 OR (r.target_type = 4 AND c.id IS NOT NULL))
+    </sql>
+
+    <sql id="platformCaseScope">
+        WITH scoped_reports AS (
+            <include refid="caseOrigin"/>
+            AND g.post_id IS NULL
+        )
+    </sql>
+
+    <sql id="growthCaseScope">
+        WITH scoped_reports AS (
+            <include refid="caseOrigin"/>
+            AND g.post_id IS NOT NULL
+            <choose>
+                <when test="growthOrganizations != null and !growthOrganizations.isEmpty()">
+                    AND CAST(g.organization_id AS BINARY) IN
+                    <foreach collection="growthOrganizations" item="org" open="(" separator="," close=")">
+                        CAST(#{org} AS BINARY)
+                    </foreach>
+                </when>
+                <otherwise>AND FALSE</otherwise>
+            </choose>
+            <if test="growthOrganizationId != null">
+                AND CAST(g.organization_id AS BINARY) = CAST(#{growthOrganizationId} AS BINARY)
+            </if>
+            <if test="growthType != 'ALL'">
+                AND CAST(g.record_type AS BINARY) = CAST(#{growthType} AS BINARY)
+            </if>
+        )
+    </sql>
+
     <sql id="adminCaseCte">
-        WITH case_base AS (
+        , case_base AS (
             SELECT r.target_type,
                    r.target_id,
                    MAX(r.id) AS latest_report_id,
@@ -17,8 +58,7 @@
                    SUM(r.status = 0) AS pending_count,
                    MIN(r.created_at) AS first_reported_at,
                    MAX(r.created_at) AS last_reported_at
-            FROM report r
-            WHERE r.target_type IN (1, 4)
+            FROM scoped_reports r
             GROUP BY r.target_type, r.target_id
         ),
         case_view AS (
@@ -56,8 +96,9 @@
         )
     </sql>
 
-    <sql id="adminCaseFilters">
-        <where>AND NOT EXISTS(SELECT 1 FROM post_growth_record g WHERE g.post_id=CASE WHEN case_view.target_type='post' THEN case_view.target_id ELSE (SELECT gc.target_id FROM comment gc WHERE gc.id=case_view.target_id AND gc.target_type=1) END)
+    <sql id="casePageFilters">
+        FROM case_view
+        <where>
             <if test="keyword != null">
                 AND (title LIKE CONCAT('%', #{keyword}, '%')
                     OR content_preview LIKE CONCAT('%', #{keyword}, '%')
@@ -73,74 +114,70 @@
             <if test="reason == 'other'">AND other_count &gt; 0</if>
             <if test="cursorId != null">AND latest_report_id &lt; #{cursorId}</if>
         </where>
+        ORDER BY latest_report_id DESC
+        LIMIT #{limit}
     </sql>
-    <sql id="growthCaseFilters">
-        <where>AND EXISTS(SELECT 1 FROM post_growth_record g WHERE g.post_id=CASE WHEN case_view.target_type='post' THEN case_view.target_id ELSE (SELECT gc.target_id FROM comment gc WHERE gc.id=case_view.target_id AND gc.target_type=1) END <if test="growthType != null and growthType != 'ALL'">AND g.record_type=#{growthType}</if><if test="growthOrganizationId != null">AND g.organization_id=#{growthOrganizationId}</if> AND g.organization_id IN <foreach collection="growthOrganizations" item="org" open="(" separator="," close=")">#{org}</foreach>)
-            <if test="keyword != null">
-                AND (title LIKE CONCAT('%', #{keyword}, '%')
-                    OR content_preview LIKE CONCAT('%', #{keyword}, '%')
-                    OR author_name LIKE CONCAT('%', #{keyword}, '%')
-                    OR CAST(target_id AS CHAR) = #{keyword})
-            </if>
-            <if test="status != null">AND status = #{status}</if>
-            <if test="targetType != null">AND target_type = #{targetType}</if>
-            <if test="reason == 'illegal'">AND illegal_count &gt; 0</if>
-            <if test="reason == 'porn'">AND porn_count &gt; 0</if>
-            <if test="reason == 'advertising'">AND advertising_count &gt; 0</if>
-            <if test="reason == 'false-info'">AND false_info_count &gt; 0</if>
-            <if test="reason == 'other'">AND other_count &gt; 0</if>
-            <if test="cursorId != null">AND latest_report_id &lt; #{cursorId}</if>
-        </where>
+
+    <sql id="caseColumns">
+        SELECT latest_report_id, target_type, target_id, title, content_preview,
+               author_id, author_name, report_count, illegal_count, porn_count,
+               advertising_count, false_info_count, other_count, status,
+               first_reported_at, last_reported_at, handler_id, handle_remark, handled_at
     </sql>
 
     <select id="selectAdminCasePage" resultType="cn.jualn.miniapp.module.report.mapper.AdminReportCaseRow">
+        <include refid="platformCaseScope"/>
         <include refid="adminCaseCte"/>
-        SELECT latest_report_id, target_type, target_id, title, content_preview,
-               author_id, author_name, report_count, illegal_count, porn_count,
-               advertising_count, false_info_count, other_count, status,
-               first_reported_at, last_reported_at, handler_id, handle_remark, handled_at
-        FROM case_view
-        <include refid="adminCaseFilters"/>
-        ORDER BY latest_report_id DESC
-        LIMIT #{limit}
+        <include refid="caseColumns"/>
+        <include refid="casePageFilters"/>
     </select>
+
     <select id="selectGrowthCasePage" resultType="cn.jualn.miniapp.module.report.mapper.AdminReportCaseRow">
+        <include refid="growthCaseScope"/>
         <include refid="adminCaseCte"/>
-        SELECT latest_report_id, target_type, target_id, title, content_preview,
-               author_id, author_name, report_count, illegal_count, porn_count,
-               advertising_count, false_info_count, other_count, status,
-               first_reported_at, last_reported_at, handler_id, handle_remark, handled_at
-        FROM case_view
-        <include refid="growthCaseFilters"/>
-        ORDER BY latest_report_id DESC
-        LIMIT #{limit}
+        <include refid="caseColumns"/>
+        <include refid="casePageFilters"/>
     </select>
 
     <select id="selectAdminCase" resultType="cn.jualn.miniapp.module.report.mapper.AdminReportCaseRow">
+        WITH scoped_reports AS (
+            SELECT id, target_type, target_id, reason, status, created_at
+            FROM report
+            WHERE target_id = #{targetId} AND target_type IN (1, 4)
+        )
         <include refid="adminCaseCte"/>
-        SELECT latest_report_id, target_type, target_id, title, content_preview,
-               author_id, author_name, report_count, illegal_count, porn_count,
-               advertising_count, false_info_count, other_count, status,
-               first_reported_at, last_reported_at, handler_id, handle_remark, handled_at
+        <include refid="caseColumns"/>
         FROM case_view
         WHERE target_type = #{targetType} AND target_id = #{targetId}
         LIMIT 1
     </select>
 
-    <select id="selectAdminCaseSummary" resultType="cn.jualn.miniapp.module.report.mapper.AdminReportCaseSummaryRow">
-        WITH case_base AS (
-            SELECT target_type, target_id, COUNT(*) AS report_count, SUM(status = 0) AS pending_count
-            FROM report
-            WHERE NOT EXISTS(SELECT 1 FROM post_growth_record g WHERE g.post_id=CASE WHEN report.target_type=1 THEN report.target_id ELSE (SELECT gc.target_id FROM comment gc WHERE report.target_type=4 AND gc.id=report.target_id AND gc.target_type=1) END) AND target_type IN (1, 4)
-            GROUP BY target_type, target_id
+    <!-- Group reports once: today's reports count rows; a handled target counts once, even if reopened. -->
+    <sql id="caseSummary">
+        , case_base AS (
+            SELECT r.target_type, r.target_id,
+                   COUNT(*) AS report_count,
+                   SUM(r.status = 0) AS pending_count,
+                   SUM(r.created_at &gt;= CURRENT_DATE) AS reported_today,
+                   MAX(CASE WHEN r.handled_at &gt;= CURRENT_DATE THEN 1 ELSE 0 END) AS handled_today
+            FROM scoped_reports r
+            GROUP BY r.target_type, r.target_id
         )
         SELECT COALESCE(SUM(pending_count &gt; 0), 0) AS pending_cases,
                COALESCE(SUM(pending_count &gt; 0 AND report_count &gt;= 4), 0) AS urgent_cases,
-               (SELECT COUNT(*) FROM report
-                WHERE NOT EXISTS(SELECT 1 FROM post_growth_record g WHERE g.post_id=CASE WHEN report.target_type=1 THEN report.target_id ELSE (SELECT gc.target_id FROM comment gc WHERE report.target_type=4 AND gc.id=report.target_id AND gc.target_type=1) END) AND target_type IN (1, 4) AND created_at &gt;= CURRENT_DATE) AS reports_today,
-               (SELECT COUNT(DISTINCT CONCAT(target_type, ':', target_id)) FROM report
-                WHERE NOT EXISTS(SELECT 1 FROM post_growth_record g WHERE g.post_id=CASE WHEN report.target_type=1 THEN report.target_id ELSE (SELECT gc.target_id FROM comment gc WHERE report.target_type=4 AND gc.id=report.target_id AND gc.target_type=1) END) AND target_type IN (1, 4) AND handled_at &gt;= CURRENT_DATE) AS completed_today
+               COALESCE(SUM(reported_today), 0) AS reports_today,
+               COALESCE(SUM(handled_today), 0) AS completed_today
         FROM case_base
+    </sql>
+
+    <select id="selectAdminCaseSummary" resultType="cn.jualn.miniapp.module.report.mapper.AdminReportCaseSummaryRow">
+        <include refid="platformCaseScope"/>
+        <include refid="caseSummary"/>
+    </select>
+
+    <select id="selectGrowthCaseSummary" resultType="cn.jualn.miniapp.module.report.mapper.AdminReportCaseSummaryRow">
+        <include refid="growthCaseScope"/>
+        <include refid="caseSummary"/>
     </select>
 
     <select id="selectAdminCaseEvidence" resultType="cn.jualn.miniapp.module.report.mapper.AdminReportEvidenceRow">

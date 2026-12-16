@@ -70,6 +70,12 @@ public class GrowthRecordAccess {
     public List<String> organizations(RbacModels.Decision d, String duty, String permission) {
         if (!d.accountEligible() || d.source() != RbacModels.Source.ASSIGNMENT) return List.of();
         if (d.managementOwner("REPORT_HANDLE".equals(duty)?"REPORT":"POST", permission) != null) return links.organizations(null).stream().sorted().toList();
-        return d.grants().stream().filter(g->DutyOperations.matches(duty,g.dutyCode()) && g.businessTarget()!=null && "ORGANIZATION".equals(g.businessTarget().type()) && g.permissionCodes().contains(permission)).map(g->g.businessTarget().organizationId()).distinct().sorted().toList();
+        return d.grants().stream()
+                .filter(g -> DutyOperations.matches(duty, g.dutyCode()) && g.businessTarget() != null
+                        && "ORGANIZATION".equals(g.businessTarget().type()) && g.permissionCodes().contains(permission))
+                .filter(g -> !"REPORT_HANDLE".equals(duty) || "REPORT".equals(g.namespace())
+                        && "GLOBAL".equals(g.scopeType()) && g.businessTarget().organizationId() != null
+                        && !g.businessTarget().organizationId().isBlank())
+                .map(g -> g.businessTarget().organizationId()).distinct().sorted().toList();
     }
 }

@@ -22,7 +22,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionException;
 
 @Service
 @RequiredArgsConstructor
@@ -39,6 +41,17 @@ public class ReportCaseQueries {
     private final AdminContentDetails contentDetails;
 
     public ReportCasePage pageCases(ReportCaseQuery query) {
+        try {
+            return readPage(query);
+        } catch (DataAccessException | TransactionException failure) {
+            throw ContractProblemException.serviceUnavailable("举报案件暂时无法查询", failure);
+        } catch (ContractProblemException failure) {
+            if (!"/problems/growth-source-unavailable".equals(failure.getType())) throw failure;
+            throw ContractProblemException.serviceUnavailable("举报案件归属暂时无法核验", failure);
+        }
+    }
+
+    private ReportCasePage readPage(ReportCaseQuery query) {
         boolean growthQuery = query != null
                 && GrowthRecordAccess.growthFilter(query.getGrowthType(), query.getGrowthOrganizationId());
         long actor = AdminStpUtil.STP_LOGIC.getLoginIdAsLong();
@@ -46,10 +59,10 @@ public class ReportCaseQueries {
                 ? growthAccess.organizations(actor, "REPORT_HANDLE", "report:read") : List.of();
         if (growthQuery && (growthOrgs.isEmpty()
                 || query.getGrowthOrganizationId() != null && !growthOrgs.contains(query.getGrowthOrganizationId()))) {
-            throw GrowthProblems.missing();
+            throw ContractProblemException.notFound("举报案件不存在");
         }
         if (!growthQuery) {
-            authorization.require(actor, "REPORT", "report:read");
+            authorization.requireWork(actor, "REPORT_HANDLE", "REPORT", "report:read");
         }
 
         ReportCaseQuery actual = query == null ? ReportCaseQuery.builder().build() : query;
@@ -72,16 +85,23 @@ public class ReportCaseQueries {
         }
         var items = rows.stream().map(this::toItem).toList();
         if (growthQuery && !rows.isEmpty()) {
-            attachGrowthLinks(rows, items, growthOrgs);
+            attachGrowthLinks(rows, items, growthOrgs, actual);
         }
-        AdminReportCaseSummaryRow summary = reportMapper.selectAdminCaseSummary();
+        // Scope is shared with the page; ordinary filters and pagination do not redefine the overview.
+        AdminReportCaseSummaryRow summary = growthQuery
+                ? reportMapper.selectGrowthCaseSummary(actual.getGrowthType(), actual.getGrowthOrganizationId(), growthOrgs)
+                : reportMapper.selectAdminCaseSummary();
+        if (summary == null || summary.getPendingCases() == null || summary.getUrgentCases() == null
+                || summary.getReportsToday() == null || summary.getCompletedToday() == null) {
+            throw ContractProblemException.serviceUnavailable("举报案件统计暂不可用");
+        }
         return ReportCasePage.builder()
                 .items(items)
                 .summary(ReportCasePage.Summary.builder()
-                        .pendingCases(value(summary == null ? null : summary.getPendingCases()))
-                        .urgentCases(value(summary == null ? null : summary.getUrgentCases()))
-                        .reportsToday(value(summary == null ? null : summary.getReportsToday()))
-                        .completedToday(value(summary == null ? null : summary.getCompletedToday()))
+                        .pendingCases(summary.getPendingCases())
+                        .urgentCases(summary.getUrgentCases())
+                        .reportsToday(summary.getReportsToday())
+                        .completedToday(summary.getCompletedToday())
                         .build())
                 .hasMore(hasMore)
                 .nextCursor(!hasMore || rows.isEmpty()
@@ -91,13 +111,16 @@ public class ReportCaseQueries {
                 .build();
     }
 
-    private void attachGrowthLinks(List<AdminReportCaseRow> rows, List<ReportCaseItem> items, List<String> growthOrgs) {
+    private void attachGrowthLinks(List<AdminReportCaseRow> rows, List<ReportCaseItem> items,
+                                   List<String> growthOrgs, ReportCaseQuery query) {
         var locations = growth.locations(rows.stream()
                 .map(row -> new ManagementTarget.Reference(row.getTargetType(), row.getTargetId())).toList());
         for (var item : items) {
             var link = locations.get(item.getTargetType() + ":" + item.getTargetId()).growth();
-            if (link == null || !growthOrgs.contains(link.organizationId())) {
-                throw GrowthProblems.missing();
+            if (link == null || !growthOrgs.contains(link.organizationId())
+                    || query.getGrowthOrganizationId() != null && !query.getGrowthOrganizationId().equals(link.organizationId())
+                    || !"ALL".equals(query.getGrowthType()) && !query.getGrowthType().equals(link.recordType())) {
+                throw GrowthProblems.source();
             }
             item.setGrowthRecord(link);
         }
@@ -106,7 +129,7 @@ public class ReportCaseQueries {
     public ReportCaseDetail getCaseDetail(String targetType, Long targetId) {
         long actor = AdminStpUtil.STP_LOGIC.getLoginIdAsLong();
         if (!growth.require(targetType, targetId, actor, "REPORT_HANDLE", "report:read")) {
-            authorization.require(actor, "REPORT", "report:read");
+            authorization.requireWork(actor, "REPORT_HANDLE", "REPORT", "report:read");
         }
         AdminReportCaseRow row = reportMapper.selectAdminCase(targetType, targetId);
         if (row == null) {

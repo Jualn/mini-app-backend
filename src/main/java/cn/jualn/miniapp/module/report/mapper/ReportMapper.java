@@ -24,13 +24,21 @@ public interface ReportMapper extends BaseMapper<Report> {
             @Param("targetType") String targetType,
             @Param("reason") String reason,
             @Param("cursorId") Long cursorId,
-            @Param("limit") int limit,@Param("growthType") String growthType,@Param("growthOrganizationId") String growthOrganizationId,@Param("growthOrganizations") List<String> growthOrganizations);
+            @Param("limit") int limit,
+            @Param("growthType") String growthType,
+            @Param("growthOrganizationId") String growthOrganizationId,
+            @Param("growthOrganizations") List<String> growthOrganizations);
 
     AdminReportCaseRow selectAdminCase(
             @Param("targetType") String targetType,
             @Param("targetId") Long targetId);
 
     AdminReportCaseSummaryRow selectAdminCaseSummary();
+
+    AdminReportCaseSummaryRow selectGrowthCaseSummary(
+            @Param("growthType") String growthType,
+            @Param("growthOrganizationId") String growthOrganizationId,
+            @Param("growthOrganizations") List<String> growthOrganizations);
 
     List<AdminReportEvidenceRow> selectAdminCaseEvidence(
             @Param("targetType") String targetType,
