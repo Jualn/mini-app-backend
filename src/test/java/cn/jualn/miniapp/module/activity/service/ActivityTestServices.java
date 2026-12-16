@@ -8,7 +8,7 @@ import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentS
 import cn.jualn.miniapp.module.activity.service.query.ActivityPublicHistory;
 import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy;
-import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationForms;
 
 import cn.jualn.miniapp.module.eventcontent.service.EventContactCodec;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
@@ -47,11 +47,11 @@ public class ActivityTestServices {
             NotifyService notifyService,
             EventContactCodec eventContactCodec,
             ActivityParticipationPolicy participationPolicy,
-            ActivityRegistrationService activityRegistrationService) {
-        queries = new ActivityQueries(publicVisibility(), publicParticipation(), eventContentService, activityMapper, activityConverter, activityEnrollmentService, mediaQueries, userService, timelineService, redisService, interactService, eventContactCodec, participationPolicy, activityRegistrationService);
+            ActivityRegistrationForms registrationForms) {
+        queries = new ActivityQueries(publicVisibility(), publicParticipation(), eventContentService, activityMapper, activityConverter, activityEnrollmentService, mediaQueries, userService, timelineService, redisService, interactService, eventContactCodec, participationPolicy, registrationForms);
         adminQueries = new ActivityAdminQueries(publicParticipation(), authorization, eventContentService, activityMapper, activityEnrollmentService, mediaQueries, timelineService);
         lifecycle = new ActivityLifecycleService(publicParticipation(), authorization, eventContentService, activityMapper, org.mockito.Mockito.mock(ActivityPublicHistory.class), timelineService, redisService, notifyService, participationPolicy, adminQueries);
-        drafts = new ActivityDraftService(publicParticipation(), authorization, eventContentService, activityMapper, org.mockito.Mockito.mock(ActivityPublicHistory.class), mediaService, timelineService, redisService, activityRegistrationService, lifecycle, adminQueries, org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
+        drafts = new ActivityDraftService(publicParticipation(), authorization, eventContentService, activityMapper, org.mockito.Mockito.mock(ActivityPublicHistory.class), mediaService, timelineService, redisService, registrationForms, lifecycle, adminQueries, org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
         reviews = new ActivityReviewService(authorization);
         legacy = new ActivityServiceImpl();
         managementAudit(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));

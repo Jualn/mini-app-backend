@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.activity.service;
 
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy;
-import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationForms;
 
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
@@ -101,7 +101,7 @@ class ActivityDiscoveryDatabaseTest {
         when(media.batchGetAttachments(any())).thenReturn(Map.of());
         var timelines = mock(TimelineService.class);
         when(timelines.listTimelinesByTargets(any(), any())).thenReturn(Map.of());
-        var registrations = mock(ActivityRegistrationService.class);
+        var registrations = mock(ActivityRegistrationForms.class);
         when(registrations.countSubmittedByActivityIds(any())).thenReturn(Map.of());
         var subscriptions = mock(ActivityEnrollmentService.class);
         var service = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), mock(EventContentService.class), mapper, converter,

@@ -1,16 +1,14 @@
 package cn.jualn.miniapp.module.activity.service.notification;
 
-import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
-import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
-
+import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.config.TimeConfig;
-
 import cn.jualn.miniapp.module.activity.entity.Activity;
+import cn.jualn.miniapp.module.activity.mapper.ActivityEnrollmentMapper;
+import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
 import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.model.NotificationSubscriptionScene;
 import cn.jualn.miniapp.module.notify.api.NotificationSubscriptionContext;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -20,7 +18,7 @@ import org.springframework.stereotype.Service;
 public class ActivitySubscriptionOptions implements NotificationSubscriptionContext {
     private final ActivityQueries queries;
     private final ActivityEnrollmentService subscriptions;
-    private final ActivityRegistrationService registrations;
+    private final ActivityEnrollmentMapper relations;
     public boolean supports(NotificationSubscriptionScene scene) {
         return scene == NotificationSubscriptionScene.ACTIVITY_FOLLOW || scene == NotificationSubscriptionScene.ACTIVITY_REGISTER;
     }
@@ -29,8 +27,7 @@ public class ActivitySubscriptionOptions implements NotificationSubscriptionCont
         var now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         if (!Integer.valueOf(1).equals(detail.getPublishStatus()) || !Integer.valueOf(0).equals(detail.getLifecycleStatus())
                 || "ENDED".equals(detail.getStageState()) || "CANCELLED".equals(detail.getStageState())) return List.of();
-        var mine = registrations.getMine(id);
-        boolean registered = mine != null && Integer.valueOf(1).equals(mine.getStatus());
+        boolean registered = relations.isSubmittedRegistrant(id, UserContext.requireUserId());
         boolean subscribed = subscriptions.getSubscriptionState(id).subscribed();
         var subject = new Activity();
         subject.setPublishStatus(detail.getPublishStatus()); subject.setLifecycleStatus(detail.getLifecycleStatus());

@@ -23,7 +23,8 @@ import cn.jualn.miniapp.module.authorization.service.governance.UnifiedAuthoriza
 import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
 import cn.jualn.miniapp.module.authorization.support.RbacTime;
 import cn.jualn.miniapp.module.activity.mapper.*;
-import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationServiceImpl;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationForms;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationRecords;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
@@ -108,9 +109,17 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         var main=new TimelineFactBO();main.setNodeType("ACTIVITY_START");main.setStartPrecision(2);main.setStartTime(LocalDateTime.now(ZoneId.of("Asia/Shanghai")).plusDays(2));
         when(timeline.listTimelinesByTarget(any(),anyLong())).thenReturn(List.of(end,main));
         var current=new CurrentAuthorization(reader());org.springframework.test.util.ReflectionTestUtils.setField(current,"lease",new BusinessAuthorizationLease(context.getBean(TransactionalAuthorization.class),reader()));
-        var target=new ActivityRegistrationServiceImpl(ActivityTestServices.publicVisibility(), ActivityTestServices.publicParticipation(), current,activities,registrations,new ActivityParticipationPolicy(),timeline,mock(ActivityPublicHistory.class),mock(ActivityReminderCatchUp.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationPolicyService.class));
-        var proxy=new org.springframework.aop.framework.ProxyFactory(target);proxy.addAdvice(new org.springframework.transaction.interceptor.TransactionInterceptor(context.getBean(DataSourceTransactionManager.class),new org.springframework.transaction.annotation.AnnotationTransactionAttributeSource()));
-        var service=(ActivityRegistrationService)proxy.getProxy();
+        var visibility = ActivityTestServices.publicVisibility();
+        var participation = ActivityTestServices.publicParticipation();
+        var forms = new ActivityRegistrationForms(visibility, activities, registrations, new ActivityParticipationPolicy(), timeline);
+        var personal = new ActivityRegistrationRecords(activities, registrations, forms, participation, mock(ActivityPublicHistory.class));
+        var target = new ActivityRegistrationService(visibility, participation, current, activities, registrations, forms, personal,
+                mock(ActivityReminderCatchUp.class), mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationPolicyService.class));
+        var proxy = new org.springframework.aop.framework.ProxyFactory(target);
+        proxy.setProxyTargetClass(true);
+        proxy.addAdvice(new org.springframework.transaction.interceptor.TransactionInterceptor(
+                context.getBean(DataSourceTransactionManager.class), new org.springframework.transaction.annotation.AnnotationTransactionAttributeSource()));
+        var service = (ActivityRegistrationService) proxy.getProxy();
         db.update("INSERT INTO activity(user_id,title,summary,registration_mode,participant_mode,publish_status,lifecycle_status,form_schema,form_version,capacity,capacity_unit) VALUES(?,'final registration','test',2,1,1,0,?,'f1',1,1)",applicant,"{\"fields\":[{\"fieldKey\":\"student\",\"purpose\":\"NAME\",\"displayOrder\":0,\"label\":\"Name\",\"type\":\"text\",\"required\":true,\"maxLength\":120}],\"allowModification\":true}");
         long activity=db.queryForObject("SELECT MAX(id) FROM activity",Long.class);
         db.update("INSERT INTO activity_registration(activity_id,user_id,form_data,status,form_version,submitted_at,created_at,updated_at) VALUES(?,?,'{\"student\":\"original\"}',1,'f1',NOW(),NOW(),NOW())",activity,applicant);
@@ -128,9 +137,9 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
             assertEquals(firstReason,service.invalidateContract(activity,id,"must not replace",currentVersion).getInvalidReason());
             assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM activity_registration WHERE activity_id=? AND status=1",Integer.class,activity));
             UserContext.setUserId(applicant);
-            var rejected=assertThrows(ContractProblemException.class,()->service.submitContract(activity,"f1",ActivityFormPolicy.parse("[{\"fieldKey\":\"student\",\"value\":\"original\"}]"),currentVersion));
+            var rejected=assertThrows(ContractProblemException.class,()->service.submitContract(activity,"f1",ActivityFormPolicy.parse("[{\"fieldKey\":\"student\",\"value\":\"original\"}]"),currentVersion,null));
             assertEquals("/problems/registration-invalidated",rejected.getType());
-            assertEquals(0,registrations.restore(id,"{}",LocalDateTime.now()));
+            assertEquals(0,registrations.restoreVersioned(id,1,"{}","f1",LocalDateTime.now()));
             assertEquals(0,registrations.restoreVersioned(id,2,"{}","f1",LocalDateTime.now()));
             assertEquals(firstReason,registrations.selectById(id).getInvalidReason());
             long other=user();db.update("INSERT INTO activity_registration(activity_id,user_id,form_data,status,form_version,submitted_at,created_at,updated_at) VALUES(?,?,'{\"student\":\"other\"}',1,'f1',NOW(),NOW(),NOW())",activity,other);

@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.activity.service.impl;
 
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy;
-import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationForms;
 
 import cn.jualn.miniapp.module.activity.service.ActivityTestServices;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -67,7 +67,7 @@ class ActivityParticipantModeDatabaseTest {
         var implementation = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), contents, mapper, mock(ActivityReadModelMapper.class),
                 mock(ActivityEnrollmentService.class), mock(TestMediaService.class), mock(TestMediaService.class), mock(PublicProfiles.class), timeline,
                 mock(RedisService.class), mock(InteractionLikeQueries.class), mock(NotifyService.class), new EventContactCodec(new ObjectMapper()),
-                new ActivityParticipationPolicy(), mock(ActivityRegistrationService.class));
+                new ActivityParticipationPolicy(), mock(ActivityRegistrationForms.class));
         service = implementation.transactions(new DataSourceTransactionManager(ds));
     }
     ActivityDraftCommand draft(Long id, String mode) {

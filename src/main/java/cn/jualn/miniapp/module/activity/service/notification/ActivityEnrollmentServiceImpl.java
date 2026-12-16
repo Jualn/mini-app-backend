@@ -26,11 +26,7 @@ import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * 活动订阅业务实现类。
- *
- * <p>实现用户对活动的报名、取消报名和通知开关管理，使用Redis缓存降低高频查询开销。</p>
- */
+/** 管理活动订阅与通知开关；正式报名仅用于通知接收人范围的只读投影。 */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -47,14 +43,7 @@ public class ActivityEnrollmentServiceImpl implements ActivityEnrollmentService 
     private final RedisService redisService;
     private final SubjectExistenceService targetValidator;
 
-    /**
-     * 报名活动。
-     *
-     * <p>如果存在历史报名记录则复用并恢复状态，避免重复插入；否则创建新记录。</p>
-     *
-     * @param activityId 活动id
-     * @throws ContractProblemException 当用户未登录、活动不存在或已报名时抛出
-     */
+    /** 先检查活动可见性；仅在没有订阅关系时校验当前发布状态。 */
     @Override
     public ActivitySubscriptionBO getSubscriptionState(Long activityId) {
         Long userId = requireUserId();
@@ -108,14 +97,7 @@ public class ActivityEnrollmentServiceImpl implements ActivityEnrollmentService 
         invalidateSubscriptionAfterCommit(activityId, userId);
     }
 
-    /**
-     * 取消报名活动。
-     *
-     * <p>采用状态变更（status=2）而不是删除记录，便于后续恢复报名。</p>
-     *
-     * @param activityId 活动ID
-     * @throws ContractProblemException 当用户未登录或报名记录不存在时抛出
-     */
+    /** 取消保留订阅记录，便于重新订阅。 */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void unEnrollActivity(Long activityId) {
@@ -128,12 +110,7 @@ public class ActivityEnrollmentServiceImpl implements ActivityEnrollmentService 
         invalidateSubscriptionAfterCommit(activityId, userId);
     }
 
-    /**
-     * 检查当前用户是否已报名。
-     *
-     * @param activityId 活动ID
-     * @return 已报名返回true，否则返回false
-     */
+    /** 以订阅状态缓存判断是否已订阅，不用于判断正式报名状态。 */
     @Override
     public boolean isEnrolled(Long activityId) {
         if (activityId == null) return false;
@@ -169,14 +146,7 @@ public class ActivityEnrollmentServiceImpl implements ActivityEnrollmentService 
         return false;
     }
 
-    /**
-     * 获取当前用户在指定活动上的报名记录。
-     *
-     * <p>先查缓存，未命中再查数据库并回填缓存。</p>
-     *
-     * @param activityId 活动ID
-     * @return 报名记录，不存在返回null
-     */
+    /** 读取本人订阅记录；缓存未命中时查询数据库并回填。 */
     private ActivityEnrollment getEnrollment(Long activityId) {
         Long userId = UserContext.getUserId();
         if (userId == null) {
@@ -199,12 +169,7 @@ public class ActivityEnrollmentServiceImpl implements ActivityEnrollmentService 
         return enrollment;
     }
 
-    /**
-     * 更新报名通知开关。
-     *
-     * @param command 通知更新参数
-     * @throws ContractProblemException 当用户未登录或报名记录不存在时抛出
-     */
+    /** 更新本人订阅的通知开关。 */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateNotifyEnable(ActivityEnrollBO command) {

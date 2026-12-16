@@ -28,7 +28,9 @@ import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.infrastructure.async.job.*;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.activity.entity.Activity;
-import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationServiceImpl;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationForms;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationRecords;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationReports;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
@@ -80,6 +82,9 @@ class ActivityV1DatabaseTest {
     ActivityMapper activities;
     ActivityRegistrationMapper records;
     ActivityRegistrationService registrations;
+    ActivityRegistrationForms registrationForms;
+    ActivityRegistrationRecords personalRecords;
+    ActivityRegistrationReports registrationReports;
     ActivityRegistrationPolicyService policies;
     PersonBusinessScopes people;
     ActivityLifecycleService lifecycle;
@@ -139,15 +144,21 @@ class ActivityV1DatabaseTest {
         catchUp = proxy(new ActivityReminderCatchUp(jobs,timeline));
         authorization = mock(CurrentAuthorization.class);
         people = mock(PersonBusinessScopes.class);
-        policies = proxy(new ActivityRegistrationPolicyService(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicVisibility(), cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), activities, people, JSON));
-        registrations = proxy(new ActivityRegistrationServiceImpl(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicVisibility(), cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), authorization,activities,records,new ActivityParticipationPolicy(),timeline,history,catchUp,policies));
+        var visibility = ActivityTestServices.publicVisibility();
+        var participation = ActivityTestServices.publicParticipation();
+        policies = proxy(new ActivityRegistrationPolicyService(visibility, participation, activities, people, JSON));
+        registrationForms = proxy(new ActivityRegistrationForms(visibility, activities, records, new ActivityParticipationPolicy(), timeline));
+        personalRecords = proxy(new ActivityRegistrationRecords(activities, records, registrationForms, participation, history));
+        registrationReports = proxy(new ActivityRegistrationReports(authorization, activities, records, registrationForms, personalRecords));
+        registrations = proxy(new ActivityRegistrationService(visibility, participation, authorization, activities, records,
+                registrationForms, personalRecords, catchUp, policies));
         content = mock(EventContentService.class);
         when(content.actions(eq(TargetType.ACTIVITY),anyLong())).thenReturn(List.of(cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction.builder().actionType(7).actionKey("external").label("external").targetValue("https://example.test/join").sortOrder(0).build()));
         adminQueries = new ActivityAdminQueries(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), authorization,content,activities,mock(ActivityEnrollmentService.class),mock(MediaQueries.class),timeline);
         var owner = new ActivityLifecycleService(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), authorization,content,activities,history,timeline,mock(RedisService.class),mock(NotifyService.class),new ActivityParticipationPolicy(),adminQueries);
         org.springframework.test.util.ReflectionTestUtils.setField(owner,"managementAudit",mock(AdminAuditJournal.class));
         lifecycle = proxy(owner);
-        drafts = proxy(new ActivityDraftService(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), authorization,content,activities,history,mock(cn.jualn.miniapp.module.media.api.MediaService.class),timeline,mock(RedisService.class),registrations,lifecycle,adminQueries,mock(AdminAuditJournal.class)));
+        drafts = proxy(new ActivityDraftService(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), authorization,content,activities,history,mock(cn.jualn.miniapp.module.media.api.MediaService.class),timeline,mock(RedisService.class),registrationForms,lifecycle,adminQueries,mock(AdminAuditJournal.class)));
         jdbc.update("INSERT IGNORE INTO user_profile(id,openid) VALUES(42,'activity-v1-user'),(43,'activity-v1-other')");
         jdbc.update("INSERT INTO activity(user_id,title,summary,category,organizer,location,audience_summary,audience_department_ids,registration_mode,participant_mode,publish_status,lifecycle_status,form_schema,form_version,frozen_form_fields) VALUES(42,'public title','summary',4,'organizer','public room','campus',JSON_ARRAY(),2,1,1,0,?,'f1',JSON_EXTRACT(?,'$.fields'))",FORM,FORM);
         id = jdbc.queryForObject("SELECT MAX(id) FROM activity",Long.class);
@@ -160,13 +171,13 @@ class ActivityV1DatabaseTest {
         jdbc.update("UPDATE activity SET title=? WHERE id=?", title, id);
         jdbc.update("INSERT INTO activity(user_id,title,publish_status,lifecycle_status) VALUES(42,?,2,1),(42,?,1,0)",
                 title, title.replace("_%", "xx"));
-        var first = registrations.pageCandidates(9, " " + title + " ", 1, 1);
+        var first = registrationReports.pageCandidates(9, " " + title + " ", 1, 1);
         assertEquals(2, first.totalItems());
         assertEquals(2, first.items().get(0).publishStatus());
         assertEquals(1, first.items().get(0).lifecycleStatus());
-        var second = registrations.pageCandidates(9, title, 2, 1);
+        var second = registrationReports.pageCandidates(9, title, 2, 1);
         assertEquals(id, second.items().get(0).activityId());
-        var empty = registrations.pageCandidates(9, title, Integer.MAX_VALUE, 100);
+        var empty = registrationReports.pageCandidates(9, title, Integer.MAX_VALUE, 100);
         assertTrue(empty.items().isEmpty());
         assertEquals(2, empty.totalItems());
 
@@ -183,7 +194,7 @@ class ActivityV1DatabaseTest {
             var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(
                     new cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationController(
                             registrations, new cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationResourceConverter(),
-                            new cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationReports(authorization, activities, records, ActivityTestServices.publicVisibility())),
+                            registrationReports),
                     new cn.jualn.miniapp.module.activity.web.management.ActivityStatisticsController(new ActivityStatisticsQueries(authorization, activities)))
                     .setControllerAdvice(new cn.jualn.miniapp.common.exception.GlobalExceptionHandler()).build();
             String base = "/v1/admin/activities";
@@ -235,17 +246,17 @@ class ActivityV1DatabaseTest {
                 () -> policies.replace(9, id, stored.etag(), restricted)).getType());
         assertEquals("PERSON_BINDING_REQUIRED", policies.eligibility(42, id).reason());
         assertEquals("/problems/activity-registration-ineligible", assertThrows(ContractProblemException.class,
-                () -> registrations.submitContract(id, "f1", answers(), null)).getType());
+                () -> registrations.submitContract(id, "f1", answers(), null, null)).getType());
 
         when(people.trustedBoundPerson(42)).thenReturn("person-42");
         assertEquals("ALLOWED", policies.eligibility(42, id).status());
-        var existing = registrations.submitContract(id, "f1", answers(), null).registration();
+        var existing = registrations.submitContract(id, "f1", answers(), null, null).registration();
         when(people.trustedBoundPerson(42)).thenReturn(null);
         var cancelled = registrations.cancelMineContract(id,
                 new RegistrationVersionCondition(existing.getId(), existing.getContractVersion()));
         assertEquals("/problems/activity-registration-ineligible", assertThrows(ContractProblemException.class,
                 () -> registrations.submitContract(id, "f1", answers(),
-                        new RegistrationVersionCondition(cancelled.getId(), cancelled.getContractVersion()))).getType());
+                        new RegistrationVersionCondition(cancelled.getId(), cancelled.getContractVersion()), null)).getType());
         assertEquals(cancelled.getContractVersion(), records.selectById(existing.getId()).getContractVersion());
     }
 
@@ -284,7 +295,7 @@ class ActivityV1DatabaseTest {
     }
 
     @Test void admissionCancellationAndRetryKeepHistoricalSubmittedFact() {
-        var r = registrations.submitContract(id,"f1",answers(),null).registration();
+        var r = registrations.submitContract(id,"f1",answers(),null, null).registration();
         jdbc.update("UPDATE timeline SET start_time=NOW(3)-INTERVAL 1 SECOND WHERE target_id=? AND node_type='ACTIVITY_START'",id);
         assertEquals("/problems/registration-cancellation-closed",assertThrows(ContractProblemException.class,()->registrations.cancelMineContract(id,new RegistrationVersionCondition(r.getId(),r.getContractVersion()))).getType());
         assertEquals(1,records.selectById(r.getId()).getStatus());
@@ -297,23 +308,23 @@ class ActivityV1DatabaseTest {
 
     @Test void hiddenHistoryUsesLastPublishedFactsAndCursorIsBoundToUserAndFilter() {
         tx.executeWithoutResult(s->history.remember(activities.selectRegistrationActivity(id)));
-        var r=registrations.submitContract(id,"f1",answers(),null).registration();
+        var r=registrations.submitContract(id,"f1",answers(),null, null).registration();
         jdbc.update("UPDATE activity SET publish_status=2,title='private edit',location='secret room' WHERE id=?",id);
-        var page=registrations.pageMine(null,null,1);
+        var page=personalRecords.pageMine(null,null,1);
         assertEquals("public title",page.items().get(0).activity().title());
         assertEquals("public room",page.items().get(0).activity().primaryLocation());
         assertEquals("UNAVAILABLE",page.items().get(0).activity().publicAccess());
         assertTrue(page.items().get(0).registration().getCanCancel());
-        assertEquals(r.getId(),registrations.getMine(id).getId());
+        assertEquals(r.getId(),personalRecords.getMine(id).getId());
         var cursor=ActivityRegistrationCursor.encode(42,null,records.selectById(r.getId()));
-        assertThrows(ContractProblemException.class,()->registrations.pageMine(cursor,2,1));
+        assertThrows(ContractProblemException.class,()->personalRecords.pageMine(cursor,2,1));
         UserContext.setUserId(43L);
-        assertTrue(registrations.pageMine(null,null,100).items().stream().noneMatch(item->item.activity().activityId()==id));
-        assertThrows(ContractProblemException.class,()->registrations.pageMine(cursor,null,20));
+        assertTrue(personalRecords.pageMine(null,null,100).items().stream().noneMatch(item->item.activity().activityId()==id));
+        assertThrows(ContractProblemException.class,()->personalRecords.pageMine(cursor,null,20));
     }
 
     @Test void deletionHistoryGuardIncludesCancelledAndLegacyRowsAndRestorePreservesLifecycle() {
-        var r=registrations.submitContract(id,"f1",answers(),null).registration();
+        var r=registrations.submitContract(id,"f1",answers(),null, null).registration();
         jdbc.update("UPDATE activity SET publish_status=2 WHERE id=?",id);
         for(int state:List.of(1,2,3)) {
             jdbc.update("UPDATE activity_registration SET status=?,cancelled_at=IF(?=2,NOW(3),NULL),invalidated_at=IF(?=3,NOW(3),NULL),invalidated_by=9,invalid_reason='historical fixture' WHERE id=?",state,state,state,r.getId());
@@ -330,13 +341,13 @@ class ActivityV1DatabaseTest {
     }
 
     @Test void legacyMappingAndStatisticsDoNotDropRowsOrInventTimes() {
-        var r=registrations.submitContract(id,"f1",answers(),null).registration();
+        var r=registrations.submitContract(id,"f1",answers(),null, null).registration();
         var at=LocalDateTime.of(2026,1,2,3,4,5);
         jdbc.update("UPDATE activity_registration SET status=3,invalidated_at=?,invalidated_by=9,invalid_reason='historical fixture' WHERE id=?",at,r.getId());
         var row=records.pageContract(id,2,0,100).get(0);
         assertEquals(2,row.getStatus());assertEquals(at,row.getCancelledAt());
         assertEquals(1,records.countContract(id,2));assertEquals(1,records.exportContract(id,2).size());
-        assertEquals(at,registrations.getMine(id).getCancelledAt());
+        assertEquals(at,personalRecords.getMine(id).getCancelledAt());
         var queries=new ActivityStatisticsQueries(authorization,activities);
         var stats=queries.read(id,9);
         assertEquals(0,stats.submittedCount());assertEquals(1,stats.cancelledCount());assertEquals(1,stats.registrationTotal());
@@ -346,10 +357,10 @@ class ActivityV1DatabaseTest {
 
     @Test void relationshipAndCatchUpJobRollbackTogether() throws Exception {
         jdbc.update("UPDATE timeline SET start_time=NOW(3)+INTERVAL 30 MINUTE WHERE target_id=? AND node_type='ACTIVITY_START'",id);
-        tx.executeWithoutResult(s->{registrations.submitContract(id,"f1",answers(),null);s.setRollbackOnly();});
+        tx.executeWithoutResult(s->{registrations.submitContract(id,"f1",answers(),null, null);s.setRollbackOnly();});
         assertEquals(0,records.countContract(id,null));
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM async_job WHERE job_type='notification.reminder.catch-up' AND subject_id=?",Integer.class,Long.toString(id)));
-        registrations.submitContract(id,"f1",answers(),null);
+        registrations.submitContract(id,"f1",answers(),null, null);
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM async_job WHERE job_type='notification.reminder.catch-up' AND subject_id=?",Integer.class,Long.toString(id)));
         var payload=JSON.readValue(jdbc.queryForObject("SELECT payload FROM async_job WHERE job_type='notification.reminder.catch-up' AND subject_id=?",String.class,Long.toString(id)),cn.jualn.miniapp.module.notify.async.ReminderCatchUpPayload.class);
         assertEquals(id,payload.activityId());assertEquals(42L,payload.userId());
@@ -421,7 +432,7 @@ class ActivityV1DatabaseTest {
                 Mappers.getMapper(TimelineNodeMapping.class), subjects));
         var writer = proxy(new ActivityDraftService(ActivityTestServices.publicParticipation(), authorization,
                 content, activities, history, mock(cn.jualn.miniapp.module.media.api.MediaService.class), nodes,
-                mock(RedisService.class), registrations, lifecycle, adminQueries, mock(AdminAuditJournal.class)));
+                mock(RedisService.class), registrationForms, lifecycle, adminQueries, mock(AdminAuditJournal.class)));
         var input = command();
         input.setId(null);
         input.setOperatorId(42L);
@@ -456,7 +467,7 @@ class ActivityV1DatabaseTest {
         var current=activities.selectRegistrationActivity(id);
         assertFalse(current.getAllowRegistrationAfterStart());assertEquals(version,current.getFormVersion());
         assertFalse(ActivityFormPolicy.parse(current.getFormSchema()).path("allowModification").asBoolean());
-        registrations.submitContract(id,version,answers(),null);
+        registrations.submitContract(id,version,answers(),null, null);
         modification.setRegistrationMode(4);drafts.updateAdminActivity(modification);
         assertEquals(4,activities.selectRegistrationActivity(id).getRegistrationMode());
         modification.setRegistrationMode(3);modification.setFormSchema(null);
@@ -489,8 +500,8 @@ class ActivityV1DatabaseTest {
         assertEquals("/problems/publish-validation-failed",window.getType());assertEquals("/timeline",window.getErrors().get(0).pointer());
         jdbc.update("UPDATE timeline SET start_precision=2,time_description=NULL,start_time=NOW(3)+INTERVAL 2 DAY WHERE target_id=? AND node_type='REGISTRATION_END'",id);
         lifecycle.publishAdminActivity(id,9L);
-        registrations.submitContract(id,"f1",answers(),null);
-        UserContext.setUserId(43L);registrations.submitContract(id,"f1",answers(),null);UserContext.setUserId(42L);
+        registrations.submitContract(id,"f1",answers(),null, null);
+        UserContext.setUserId(43L);registrations.submitContract(id,"f1",answers(),null, null);UserContext.setUserId(42L);
         var command=command();command.setCapacity(1);command.setCapacityUnit(1);
         assertEquals("/problems/registration-configuration-conflict",assertThrows(ContractProblemException.class,()->drafts.updateAdminActivity(command)).getType());
         assertNull(activities.selectRegistrationActivity(id).getCapacity());
@@ -498,10 +509,10 @@ class ActivityV1DatabaseTest {
 
     @Test void personalHistoryHttpKeepsPrivacyNoStoreAndPerRecordEtag() throws Exception {
         tx.executeWithoutResult(s->history.remember(activities.selectRegistrationActivity(id)));
-        registrations.submitContract(id,"f1",answers(),null);
+        registrations.submitContract(id,"f1",answers(),null, null);
         jdbc.update("UPDATE activity SET publish_status=2,title='private edit',location='secret room' WHERE id=?",id);
         var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(
-                new cn.jualn.miniapp.module.activity.web.registration.MyActivityRegistrationsController(registrations,new cn.jualn.miniapp.module.activity.web.registration.PersonalRegistrationConverter()))
+                new cn.jualn.miniapp.module.activity.web.registration.MyActivityRegistrationsController(personalRecords,new cn.jualn.miniapp.module.activity.web.registration.PersonalRegistrationConverter()))
                 .setControllerAdvice(new cn.jualn.miniapp.common.exception.GlobalExceptionHandler()).build();
         var response=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/v1/users/me/activity-registrations").accept(org.springframework.http.MediaType.APPLICATION_JSON))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
@@ -554,14 +565,14 @@ class ActivityV1DatabaseTest {
     @Test void historyCursorCarriesTheFrozenOrderingTupleInsteadOfRereadingItsAnchor() {
         jdbc.update("INSERT IGNORE INTO user_profile(id,openid) VALUES(55,'cursor-test-user')");
         UserContext.setUserId(55L);
-        registrations.submitContract(id,"f1",answers(),null);
+        registrations.submitContract(id,"f1",answers(),null, null);
         jdbc.update("UPDATE activity_registration SET submitted_at='2098-01-01 10:00:00.000' WHERE activity_id=?",id);
         jdbc.update("INSERT INTO activity(user_id,title,publish_status,form_schema,form_version) VALUES(42,'second activity',1,?,'f1')",FORM);
         long second=jdbc.queryForObject("SELECT MAX(id) FROM activity",Long.class);
         jdbc.update("INSERT INTO activity_registration(activity_id,user_id,form_data,form_version,status,submitted_at) VALUES(?,55,?,'f1',1,'2098-01-01 09:00:00.000')",second,"{\"name\":\"001\"}");
-        var first=registrations.pageMine(null,null,1);assertEquals(id,first.items().get(0).activity().activityId());assertNotNull(first.nextCursor());
+        var first=personalRecords.pageMine(null,null,1);assertEquals(id,first.items().get(0).activity().activityId());assertNotNull(first.nextCursor());
         jdbc.update("UPDATE activity_registration SET submitted_at='2098-01-01 08:00:00.000' WHERE activity_id=?",id);
-        var next=registrations.pageMine(first.nextCursor(),null,1);
+        var next=personalRecords.pageMine(first.nextCursor(),null,1);
         assertEquals(second,next.items().get(0).activity().activityId());
     }
 
@@ -570,7 +581,7 @@ class ActivityV1DatabaseTest {
         try {
             var deleting=pool.submit(()->tx.execute(s->{activities.lockRegistrationActivity(id);locked.countDown();try{assertTrue(release.await(5,TimeUnit.SECONDS));}catch(InterruptedException e){throw new IllegalStateException(e);}activities.recycle(id,9L,false);return null;}));
             assertTrue(locked.await(5,TimeUnit.SECONDS));
-            var submitting=pool.submit(()->{UserContext.setUserId(43L);try{return assertThrows(ContractProblemException.class,()->registrations.submitContract(id,"f1",answers(),null)).getType();}finally{UserContext.clear();}});
+            var submitting=pool.submit(()->{UserContext.setUserId(43L);try{return assertThrows(ContractProblemException.class,()->registrations.submitContract(id,"f1",answers(),null, null)).getType();}finally{UserContext.clear();}});
             assertThrows(TimeoutException.class,()->submitting.get(150,TimeUnit.MILLISECONDS));
             release.countDown();deleting.get(5,TimeUnit.SECONDS);
             assertEquals("/problems/registration-not-open",submitting.get(5,TimeUnit.SECONDS));

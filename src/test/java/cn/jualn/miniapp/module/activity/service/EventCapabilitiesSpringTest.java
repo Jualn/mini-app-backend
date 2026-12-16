@@ -7,7 +7,7 @@ import cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionS
 import cn.jualn.miniapp.module.activity.service.management.ActivityLifecycleService;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy;
 import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
-import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationForms;
 import cn.jualn.miniapp.module.activity.service.management.ActivityReviewService;
 
 import cn.dev33.satoken.context.mock.SaTokenContextMockUtil;
@@ -97,7 +97,7 @@ class EventCapabilitiesSpringTest {
         @Bean ActivityReadModelMapper activityConverter() { return Mappers.getMapper(ActivityReadModelMapper.class); }
         @Bean PublicEventProjection eventConverter() { return Mappers.getMapper(PublicEventProjection.class); }
         @Bean ActivityEnrollmentService enrollment() { return mock(ActivityEnrollmentService.class); }
-        @Bean ActivityRegistrationService registration() { return mock(ActivityRegistrationService.class); }
+        @Bean ActivityRegistrationForms registration() { return mock(ActivityRegistrationForms.class); }
         @Bean PublicEventSubscriptionService subscriptions() { return mock(PublicEventSubscriptionService.class); }
         @Bean TestMediaService media() { return mock(TestMediaService.class); }
         @Bean PublicProfiles users() { return mock(PublicProfiles.class); }

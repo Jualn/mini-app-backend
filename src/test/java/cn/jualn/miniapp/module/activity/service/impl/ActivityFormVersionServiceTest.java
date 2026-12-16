@@ -24,7 +24,7 @@ import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy;
-import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationForms;
 import cn.jualn.miniapp.module.eventcontent.service.EventContactCodec;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
 import cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries;
@@ -58,7 +58,7 @@ class ActivityFormVersionServiceTest {
     private ActivityMapper activities;
     private TimelineService timelines;
     private EventContentService content;
-    private ActivityRegistrationService registrations;
+    private ActivityRegistrationForms registrations;
     private ActivityTestServices service;
 
     @BeforeAll
@@ -73,7 +73,7 @@ class ActivityFormVersionServiceTest {
         activities = mock(ActivityMapper.class);
         timelines = mock(TimelineService.class);
         content = mock(EventContentService.class);
-        registrations = mock(ActivityRegistrationService.class);
+        registrations = mock(ActivityRegistrationForms.class);
 
         service = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), content, activities, mock(ActivityReadModelMapper.class),
                 mock(ActivityEnrollmentService.class), mock(TestMediaService.class), mock(TestMediaService.class), mock(PublicProfiles.class), timelines,

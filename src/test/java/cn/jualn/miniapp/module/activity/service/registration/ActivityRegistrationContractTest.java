@@ -2,7 +2,11 @@ package cn.jualn.miniapp.module.activity.service.registration;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.entity.ActivityRegistration;
-import cn.jualn.miniapp.module.activity.service.registration.ActivityFormPolicy;
+import cn.jualn.miniapp.module.activity.service.ActivityTestServices;
+import cn.jualn.miniapp.module.activity.service.notification.ActivityReminderCatchUp;
+import cn.jualn.miniapp.module.activity.service.query.ActivityPublicHistory;
+import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
+import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -18,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 
 class ActivityRegistrationContractTest {
     private static final String FORM = """
@@ -42,8 +47,8 @@ class ActivityRegistrationContractTest {
         var registrations = org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.mapper.ActivityRegistrationMapper.class);
         var timeline = org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class);
 
-        var service = new ActivityRegistrationServiceImpl(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicVisibility(), cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), activities, registrations,
-                new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), timeline, org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.query.ActivityPublicHistory.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.notification.ActivityReminderCatchUp.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationPolicyService.class));
+        var service = new ActivityRegistrationForms(ActivityTestServices.publicVisibility(),
+                activities, registrations, new ActivityParticipationPolicy(), timeline);
         org.mockito.Mockito.when(timeline.listTimelinesByTarget(
                 cn.jualn.miniapp.common.enums.TargetType.ACTIVITY, 2L)).thenReturn(List.of());
         org.mockito.Mockito.when(activities.selectRegistrationActivity(2L)).thenReturn(
@@ -59,9 +64,13 @@ class ActivityRegistrationContractTest {
         var activities = org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.mapper.ActivityMapper.class);
         var registrations = org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.mapper.ActivityRegistrationMapper.class);
 
-        var service = new ActivityRegistrationServiceImpl(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicVisibility(), cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), activities, registrations,
-                new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(),
-                org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.query.ActivityPublicHistory.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.notification.ActivityReminderCatchUp.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationPolicyService.class));
+        var visibility = ActivityTestServices.publicVisibility();
+        var participation = ActivityTestServices.publicParticipation();
+        var forms = new ActivityRegistrationForms(visibility, activities, registrations, new ActivityParticipationPolicy(),
+                mock(TimelineService.class));
+        var personal = new ActivityRegistrationRecords(activities, registrations, forms, participation, mock(ActivityPublicHistory.class));
+        var service = new ActivityRegistrationService(visibility, participation, mock(CurrentAuthorization.class), activities,
+                registrations, forms, personal, mock(ActivityReminderCatchUp.class), mock(ActivityRegistrationPolicyService.class));
         org.mockito.Mockito.when(activities.lockRegistrationActivity(2L)).thenReturn(
                 cn.jualn.miniapp.module.activity.entity.Activity.builder().id(2L).formSchema(FORM).build());
         ActivityRegistration row = new ActivityRegistration();

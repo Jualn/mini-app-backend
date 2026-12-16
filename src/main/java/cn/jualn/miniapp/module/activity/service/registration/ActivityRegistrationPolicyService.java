@@ -74,7 +74,7 @@ public class ActivityRegistrationPolicyService {
         return evaluate(user, activity);
     }
 
-    public void requireEligible(long user, Activity activity) {
+    void requireEligible(long user, Activity activity) {
         if ("DENIED".equals(evaluate(user, activity).status())) {
             throw new ContractProblemException(HttpStatus.FORBIDDEN,
                     "/problems/activity-registration-ineligible", "当前账号不符合活动报名资格");

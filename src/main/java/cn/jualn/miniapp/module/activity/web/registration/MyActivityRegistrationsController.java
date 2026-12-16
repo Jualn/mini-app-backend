@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.activity.web.registration;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationRecords;
 import cn.jualn.miniapp.module.activity.web.registration.PersonalRegistrationConverter;
 import cn.jualn.miniapp.module.activity.web.registration.MyActivityRegistrationItemVO;
 import cn.jualn.miniapp.module.activity.web.query.ActivitySummaryVO;
@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequiredArgsConstructor
 public class MyActivityRegistrationsController {
-    private final ActivityRegistrationService service;
+    private final ActivityRegistrationRecords records;
     private final PersonalRegistrationConverter converter;
     @GetMapping("/v1/users/me/activity-registrations")
     public ResponseEntity<CursorPageVO<MyActivityRegistrationItemVO>> list(
@@ -25,7 +25,7 @@ public class MyActivityRegistrationsController {
             case "SUBMITTED" -> 1; case "CANCELLED" -> 2;
             default -> throw ContractProblemException.badRequest("请求参数错误");
         };
-        var page = service.pageMine(cursor, filter, pageSize);
+        var page = records.pageMine(cursor, filter, pageSize);
         var items = page.items().stream().map(item -> {
             var a = item.activity();
             String category = a.category() == null ? null : switch (a.category()) {

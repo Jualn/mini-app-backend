@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand;
 import cn.jualn.miniapp.module.activity.service.query.ActivityPublicHistory;
 import cn.jualn.miniapp.module.activity.service.query.ActivityStagePolicy;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityFormPolicy;
-import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationForms;
 
 import cn.jualn.miniapp.config.TimeConfig;
 
@@ -50,7 +50,7 @@ public class ActivityDraftService {
     private final MediaService mediaService;
     private final TimelineService timelineService;
     private final RedisService redisService;
-    private final ActivityRegistrationService activityRegistrationService;
+    private final ActivityRegistrationForms registrationForms;
     private final ActivityLifecycleService lifecycle;
     private final ActivityAdminQueries adminQueries;
     private final AdminAuditJournal managementAudit;
@@ -117,7 +117,7 @@ public class ActivityDraftService {
             throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict(
                     "registration-configuration-conflict", "受限报名资格仅适用于纯平台报名");
         }
-        activityRegistrationService.validateFormChange(current.getId(), current.getFormSchema(), nextSchema, nextCapacity,
+        registrationForms.validateFormChange(current.getId(), current.getFormSchema(), nextSchema, nextCapacity,
                 current.getRegistrationMode(), nextRegistrationMode,
                 command.getParticipantMode() == null ? current.getParticipantMode() : command.getParticipantMode());
         if (current.getCapacityUnit() != null && current.getCapacityUnit() == 2 && command.getCapacityUnit() == null)

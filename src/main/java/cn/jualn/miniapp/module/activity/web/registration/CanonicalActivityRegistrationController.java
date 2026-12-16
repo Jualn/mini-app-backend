@@ -4,6 +4,7 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationRecords;
 import cn.jualn.miniapp.module.activity.web.registration.PersonalRegistrationConverter;
 import cn.jualn.miniapp.module.activity.web.registration.WriteRegistrationRequest;
 import cn.jualn.miniapp.module.activity.web.registration.PersonalRegistrationVO;
@@ -33,6 +34,7 @@ import java.util.Objects;
 @RequestMapping("/v1/activities/{activityId}/registrations")
 public class CanonicalActivityRegistrationController {
     private final ActivityRegistrationService service;
+    private final ActivityRegistrationRecords records;
     private final PersonalRegistrationConverter converter;
 
     @PostMapping
@@ -48,7 +50,7 @@ public class CanonicalActivityRegistrationController {
 
     @GetMapping("/me")
     public ResponseEntity<PersonalRegistrationVO> mine(@PathVariable Long activityId) {
-        ActivityRegistrationBO value = service.getMine(activityId);
+        ActivityRegistrationBO value = records.getMine(activityId);
         if (value == null) {
             throw ContractProblemException.notFound("registration not found");
         }

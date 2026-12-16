@@ -143,7 +143,7 @@ class ActivityServiceImplTest {
     void publishedUpdateFreezesTimeAndLocationBeforeLaterSubjectChanges() {
         ActivityTestServices service = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.eventcontent.service.EventContentService.class), activityMapper, activityConverter, activityEnrollmentService,
                 mediaService,
-                mediaService, userService, timelineService, redisService, interactService, notifyService, new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()), new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService.class));
+                mediaService, userService, timelineService, redisService, interactService, notifyService, new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()), new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationForms.class));
         service.managementAudit(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
         var previous = Activity.builder().id(102L).publishStatus(1).lifecycleStatus(0).participantMode(1).location("old room").build();
         var saved = Activity.builder().id(102L).publishStatus(1).lifecycleStatus(0).contractVersion(2L)
@@ -178,7 +178,7 @@ class ActivityServiceImplTest {
     void createActivity_shouldRejectLegacyWrite() {
         ActivityTestServices service = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.eventcontent.service.EventContentService.class), activityMapper, activityConverter, activityEnrollmentService,
                 mediaService,
-                mediaService, userService, timelineService, redisService, interactService, notifyService, new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()), new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService.class));
+                mediaService, userService, timelineService, redisService, interactService, notifyService, new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()), new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationForms.class));
         service.managementAudit(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
         assertThrows(ContractProblemException.class, () -> service.legacy().createActivity(null));
         org.mockito.Mockito.verifyNoInteractions(activityMapper, mediaService, notifyService);
@@ -188,7 +188,7 @@ class ActivityServiceImplTest {
     void getActivityDetail_shouldLoadAndEnrichWhenCacheMiss() {
         ActivityTestServices service = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.eventcontent.service.EventContentService.class), activityMapper, activityConverter, activityEnrollmentService,
                 mediaService,
-                mediaService, userService, timelineService, redisService, interactService, notifyService, new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()), new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService.class));
+                mediaService, userService, timelineService, redisService, interactService, notifyService, new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()), new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationForms.class));
         service.managementAudit(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
         Activity activity = Activity.builder().id(5L).userId(11L).publishStatus(1).lifecycleStatus(0).build();
         ActivityDetailBO detailBO = ActivityDetailBO.builder().id(5L).userId(11L).build();
@@ -227,7 +227,7 @@ class ActivityServiceImplTest {
     void updateActivity_shouldRejectLegacyOwnerWrite() {
         ActivityTestServices service = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.eventcontent.service.EventContentService.class), activityMapper, activityConverter, activityEnrollmentService,
                 mediaService,
-                mediaService, userService, timelineService, redisService, interactService, notifyService, new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()), new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService.class));
+                mediaService, userService, timelineService, redisService, interactService, notifyService, new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()), new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationForms.class));
         service.managementAudit(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
         assertThrows(ContractProblemException.class, () -> service.legacy().updateActivity(null));
         org.mockito.Mockito.verifyNoInteractions(activityMapper, mediaService, notifyService);
@@ -237,7 +237,7 @@ class ActivityServiceImplTest {
     void updateActivity_shouldThrowWhenUserIsNotOwner() {
         ActivityTestServices service = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.eventcontent.service.EventContentService.class), activityMapper, activityConverter, activityEnrollmentService,
                 mediaService,
-                mediaService, userService, timelineService, redisService, interactService, notifyService, new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()), new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService.class));
+                mediaService, userService, timelineService, redisService, interactService, notifyService, new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()), new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationForms.class));
         service.managementAudit(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
         assertThrows(ContractProblemException.class, () -> service.legacy().updateActivity(null));
         org.mockito.Mockito.verifyNoInteractions(activityMapper, mediaService, notifyService);
@@ -247,7 +247,7 @@ class ActivityServiceImplTest {
     void removeActivity_shouldRejectLegacyAdminWrite() {
         ActivityTestServices service = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.eventcontent.service.EventContentService.class), activityMapper, activityConverter, activityEnrollmentService,
                 mediaService,
-                mediaService, userService, timelineService, redisService, interactService, notifyService, new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()), new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService.class));
+                mediaService, userService, timelineService, redisService, interactService, notifyService, new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()), new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationForms.class));
         service.managementAudit(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
         assertThrows(ContractProblemException.class, () -> service.legacy().removeActivity(1L));
         org.mockito.Mockito.verifyNoInteractions(activityMapper, mediaService, notifyService);
@@ -257,7 +257,7 @@ class ActivityServiceImplTest {
     void removeActivity_shouldThrowWhenUserIsNotOwner() {
         ActivityTestServices service = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.eventcontent.service.EventContentService.class), activityMapper, activityConverter, activityEnrollmentService,
                 mediaService,
-                mediaService, userService, timelineService, redisService, interactService, notifyService, new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()), new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService.class));
+                mediaService, userService, timelineService, redisService, interactService, notifyService, new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()), new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationForms.class));
         service.managementAudit(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
         assertThrows(ContractProblemException.class, () -> service.legacy().removeActivity(1L));
         org.mockito.Mockito.verifyNoInteractions(activityMapper, mediaService, notifyService);
@@ -268,7 +268,7 @@ class ActivityServiceImplTest {
         cn.jualn.miniapp.security.AdminContextFixture.open(9L);
         ActivityTestServices service = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.eventcontent.service.EventContentService.class), activityMapper, activityConverter, activityEnrollmentService,
                 mediaService,
-                mediaService, userService, timelineService, redisService, interactService, notifyService, new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()), new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService.class));
+                mediaService, userService, timelineService, redisService, interactService, notifyService, new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()), new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationForms.class));
         service.managementAudit(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
         AdminActivityListRow row = new AdminActivityListRow();
         row.setId(101L);
@@ -299,7 +299,7 @@ class ActivityServiceImplTest {
     void submitAdminActivityReview_shouldRejectRetiredReview() {
         ActivityTestServices service = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.eventcontent.service.EventContentService.class), activityMapper, activityConverter, activityEnrollmentService,
                 mediaService,
-                mediaService, userService, timelineService, redisService, interactService, notifyService, new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()), new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService.class));
+                mediaService, userService, timelineService, redisService, interactService, notifyService, new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()), new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationForms.class));
         service.managementAudit(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
         assertThrows(ContractProblemException.class, () -> service.reviews().submitAdminActivityReview(1L, 9L));
         org.mockito.Mockito.verifyNoInteractions(activityMapper, mediaService, notifyService);
@@ -309,7 +309,7 @@ class ActivityServiceImplTest {
     void cancelAdminActivity_shouldCancelPendingNotificationPlans() {
         ActivityTestServices service = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.eventcontent.service.EventContentService.class), activityMapper, activityConverter, activityEnrollmentService,
                 mediaService,
-                mediaService, userService, timelineService, redisService, interactService, notifyService, new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()), new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService.class));
+                mediaService, userService, timelineService, redisService, interactService, notifyService, new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()), new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationForms.class));
         service.managementAudit(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
         when(activityMapper.selectForUpdate(102L)).thenReturn(Activity.builder()
                 .id(102L)

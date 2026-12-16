@@ -3,11 +3,10 @@ package cn.jualn.miniapp.module.wx.notice;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.model.query.ActivityDetailBO;
-import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
 import cn.jualn.miniapp.module.activity.model.notification.ActivitySubscriptionBO;
 import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
-import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
+import cn.jualn.miniapp.module.activity.mapper.ActivityEnrollmentMapper;
 import cn.jualn.miniapp.module.activity.service.notification.ActivitySubscriptionOptions;
 import cn.jualn.miniapp.module.publicevent.model.PublicEventDetail;
 import cn.jualn.miniapp.module.publicevent.service.query.PublicEventQueries;
@@ -69,17 +68,20 @@ class NotificationSubscriptionScenesTest {
         return TimelineFactBO.builder().id((long)days).nodeType(type).startPrecision(2).startTime(LocalDateTime.now(ZoneId.of("Asia/Shanghai")).plusDays(days)).build();
     }
     @Test void activityOwnerUsesCurrentRelationsAndExistingReminderRules() {
-        var reads=mock(ActivityQueries.class); var follows=mock(ActivityEnrollmentService.class); var registrations=mock(ActivityRegistrationService.class);
-        var owner=new ActivitySubscriptionOptions(reads,follows,registrations);
+        var reads=mock(ActivityQueries.class); var follows=mock(ActivityEnrollmentService.class); var relations=mock(ActivityEnrollmentMapper.class);
+        var owner=new ActivitySubscriptionOptions(reads,follows,relations);
         var detail=ActivityDetailBO.builder().publishStatus(1).lifecycleStatus(0).stageState("NOT_STARTED").registrationMode(2)
                 .participationState("OPEN").timelineItems(List.of(node("REGISTRATION_START",1),node("REGISTRATION_END",2),node("ACTIVITY_START",3))).build();
         when(reads.getActivityResource(42L)).thenReturn(detail); when(follows.getSubscriptionState(42L)).thenReturn(new ActivitySubscriptionBO(false,null));
+        assertEquals(401, assertThrows(ContractProblemException.class,
+                () -> owner.types(NotificationSubscriptionScene.ACTIVITY_FOLLOW, 42)).getStatus().value());
+        UserContext.setUserId(2L);
         assertEquals(List.of(NotifyType.ACTIVITY_REGISTRATION_START_REMINDER,NotifyType.ACTIVITY_REGISTRATION_DEADLINE_REMINDER),owner.types(NotificationSubscriptionScene.ACTIVITY_FOLLOW,42));
         assertEquals(List.of(NotifyType.ACTIVITY_CANCELLED,NotifyType.ACTIVITY_TIME_CHANGED,NotifyType.ACTIVITY_LOCATION_CHANGED,NotifyType.ACTIVITY_START_REMINDER),owner.types(NotificationSubscriptionScene.ACTIVITY_REGISTER,42));
         detail.setParticipationState("CLOSED"); assertTrue(owner.types(NotificationSubscriptionScene.ACTIVITY_REGISTER,42).isEmpty());
-        var mine=new ActivityRegistrationBO(); mine.setStatus(1); when(registrations.getMine(42L)).thenReturn(mine);
+        when(relations.isSubmittedRegistrant(42L,2L)).thenReturn(true);
         assertTrue(owner.types(NotificationSubscriptionScene.ACTIVITY_FOLLOW,42).isEmpty());
-        when(registrations.getMine(42L)).thenReturn(null); when(follows.getSubscriptionState(42L)).thenReturn(new ActivitySubscriptionBO(true,null));
+        when(relations.isSubmittedRegistrant(42L,2L)).thenReturn(false); when(follows.getSubscriptionState(42L)).thenReturn(new ActivitySubscriptionBO(true,null));
         assertTrue(owner.types(NotificationSubscriptionScene.ACTIVITY_FOLLOW,42).isEmpty());
         when(follows.getSubscriptionState(42L)).thenReturn(new ActivitySubscriptionBO(false,null));
         detail.setTimelineItems(List.of(node("REGISTRATION_START",1)));

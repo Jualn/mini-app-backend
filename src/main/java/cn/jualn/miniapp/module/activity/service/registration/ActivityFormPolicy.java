@@ -70,7 +70,7 @@ public final class ActivityFormPolicy {
         }
     }
 
-    public static void answers(JsonNode schema, JsonNode data) {
+    static void answers(JsonNode schema, JsonNode data) {
         schema(schema);
         size(data);
         require(data.isObject(), "答案必须是对象");
@@ -109,7 +109,7 @@ public final class ActivityFormPolicy {
         data.fieldNames().forEachRemaining(key -> require(known.contains(key), "未定义字段: " + key));
     }
 
-    public static String display(JsonNode field, JsonNode value) {
+    static String display(JsonNode field, JsonNode value) {
         if (value == null || value.isNull()) return "";
         String type = fieldType(field);
         if (type.equals("checkbox")) return value.asBoolean() ? "是" : "否";
@@ -126,7 +126,7 @@ public final class ActivityFormPolicy {
         return value.asText();
     }
 
-    public static JsonNode normalizedAnswers(JsonNode schema, JsonNode data) {
+    static JsonNode normalizedAnswers(JsonNode schema, JsonNode data) {
         answers(schema, data);
         var normalized = JSON.createObjectNode();
         for (JsonNode field : schema.get("fields")) {
@@ -174,24 +174,20 @@ public final class ActivityFormPolicy {
         };
     }
 
-    public static String keyOf(JsonNode field) {
-        return fieldKey(field);
-    }
-
-    public static String typeOf(JsonNode field) {
-        return fieldType(field);
-    }
-
     private static void keys(JsonNode node, Set<String> allowed) {
         require(node != null && node.isObject(), "表单定义必须为对象");
         node.fieldNames().forEachRemaining(k -> require(allowed.contains(k), "表单定义包含未知属性: " + k));
     }
 
-    public static void require(boolean valid, String message) {
+    static void registrationConflict(boolean valid, String type, String detail) {
+        if (!valid) throw ContractProblemException.conflict(type, detail);
+    }
+
+    static void require(boolean valid, String message) {
         if (!valid) throw invalid(message);
     }
 
-    public static ContractProblemException invalid(String message) {
+    static ContractProblemException invalid(String message) {
         return ContractProblemException.badRequest(message);
     }
 }

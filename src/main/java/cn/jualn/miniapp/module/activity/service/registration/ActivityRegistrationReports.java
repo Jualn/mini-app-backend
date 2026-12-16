@@ -1,7 +1,9 @@
 package cn.jualn.miniapp.module.activity.service.registration;
 
 import cn.jualn.miniapp.common.security.AdminStpUtil;
-import cn.jualn.miniapp.module.activity.api.ActivityVisibility;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationCandidates;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationContractPageBO;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.entity.ActivityRegistration;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
@@ -11,28 +13,64 @@ import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 import static cn.jualn.miniapp.module.activity.service.registration.ActivityFormPolicy.parse;
+import static cn.jualn.miniapp.module.activity.service.registration.ActivityFormPolicy.require;
 
-/** Authorized exports of a registration snapshot and its frozen form. */
+/** Authorized admin reads: candidate activities, applicant pages and locked exports. */
 @Service
 @RequiredArgsConstructor
 public class ActivityRegistrationReports {
     private final CurrentAuthorization authorization;
     private final ActivityMapper activityMapper;
     private final ActivityRegistrationMapper registrationMapper;
-    private final ActivityVisibility visibility;
+    private final ActivityRegistrationForms forms;
+    private final ActivityRegistrationRecords records;
 
-    @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ActivityRegistrationCandidates pageCandidates(long operator, String q, int page, int pageSize) {
+        authorization.requireActivityRegistrationRead(operator);
+        String keyword = q == null ? null : q.strip();
+        if (q != null && (keyword.isEmpty() || q.codePointCount(0, q.length()) > 200)) {
+            throw cn.jualn.miniapp.common.web.AdminQuery.invalid("q");
+        }
+        if (page < 1) throw cn.jualn.miniapp.common.web.AdminQuery.invalid("page");
+        if (pageSize < 1 || pageSize > 100) throw cn.jualn.miniapp.common.web.AdminQuery.invalid("pageSize");
+        // The current registration permission covers the explicit Activity platform as a whole.
+        long total = activityMapper.countRegistrationCandidates(keyword);
+        long offset = ((long) page - 1) * pageSize;
+        return new ActivityRegistrationCandidates(offset >= total ? List.of()
+                : activityMapper.registrationCandidates(keyword, offset, pageSize), page, pageSize, total);
+    }
+
+    public ActivityRegistrationContractPageBO pageAdminContract(Long activityId, Integer status, int page, int pageSize) {
+        authorization.requireActivityRegistrationRead(AdminStpUtil.STP_LOGIC.getLoginIdAsLong());
+
+        ActivityRegistrationRecords.validateStatus(status);
+        require(page >= 1 && pageSize >= 1 && pageSize <= 100, "分页参数不合法");
+        Activity activity = activityMapper.selectRegistrationActivity(activityId);
+        require(activity != null, "活动不存在");
+        if (!forms.hasPlatformForm(activity)) {
+            return new ActivityRegistrationContractPageBO(List.of(), page, pageSize, 0);
+        }
+        long offset = Math.multiplyExact((long) page - 1L, pageSize);
+        List<ActivityRegistrationBO> items = registrationMapper.pageContract(activityId, status, offset, pageSize)
+                .stream().map(row -> records.detail(row, parse(activity.getFormSchema()))).toList();
+        return new ActivityRegistrationContractPageBO(items, page, pageSize,
+                registrationMapper.countContract(activityId, status));
+    }
+
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public byte[] exportXlsx(Long activityId, Integer status) {
         authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "ACTIVITY", AuthorizationPermissions.ACTIVITY_REGISTRATION_EXPORT);
 
-        ActivityRegistrationServiceImpl.filterContract(status);
+        ActivityRegistrationRecords.validateStatus(status);
         // Registration writes and form edits take the same activity lock, so schema and rows form one snapshot.
-        Activity activity = ActivityRegistrationServiceImpl.lockRegistration(activityMapper, visibility, activityId);
+        Activity activity = forms.lockVisible(activityId);
         long rowCount = registrationMapper.countContract(activityId, status);
         if (rowCount > ActivityRegistrationExport.MAX_DATA_ROWS) {
             throw new IllegalStateException(
@@ -47,13 +85,13 @@ public class ActivityRegistrationReports {
         return ActivityRegistrationExport.xlsx(activity.getFormVersion(), parseFrozenSchema(activity), rows);
     }
 
-    @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public byte[] exportCsv(Long activityId, Integer status) {
         authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "ACTIVITY", AuthorizationPermissions.ACTIVITY_REGISTRATION_EXPORT);
 
-        ActivityRegistrationServiceImpl.filterContract(status);
-        Activity activity = ActivityRegistrationServiceImpl.lockRegistration(activityMapper, visibility, activityId);
-        if (!ActivityRegistrationServiceImpl.platform(activity.getRegistrationMode()) || activity.getFormSchema() == null) {
+        ActivityRegistrationRecords.validateStatus(status);
+        Activity activity = forms.lockVisible(activityId);
+        if (!forms.hasPlatformForm(activity)) {
             return ActivityRegistrationExport.csv(null, List.of());
         }
         return ActivityRegistrationExport.csv(parse(activity.getFormSchema()),

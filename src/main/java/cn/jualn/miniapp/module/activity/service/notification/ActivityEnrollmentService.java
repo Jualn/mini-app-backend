@@ -7,107 +7,42 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 活动报名业务接口。
- *
- * <p>该接口管理用户对活动的报名状态。支持的操作包括报名、取消报名、状态查询和通知设置。
- * 用户只能管理自己的报名记录，权限检查由实现类通过UserContext获取当前用户ID后进行。</p>
- *
- * <p><b>报名状态说明</b>：</p>
- * <ul>
- *   <li>1 - 已报名（正常状态）</li>
- *   <li>2 - 已取消报名（可重新报名，记录不删除）</li>
- * </ul>
- *
- * <p><b>缓存机制</b>：报名状态会被缓存到Redis，支持快速的报名检查。已取消的报名记录可以
- * 通过再次报名来恢复，实现了"软取消"模式。</p>
- *
- * @author miniapp
- * @since 2026-04-28
+ * 活动订阅及通知接收人查询。历史 Enroll 名称指 activity_enrollment 的订阅关系，
+ * 不写入正式报名记录，也不占用报名名额。
  */
 public interface ActivityEnrollmentService {
-    /** Read the caller's persisted relationship even when its subject is no longer public. */
+    /** 按当前可见范围读取本人订阅关系；已存在的关系不要求活动仍处于发布状态。 */
     cn.jualn.miniapp.module.activity.model.notification.ActivitySubscriptionBO getSubscriptionState(Long activityId);
 
     cn.jualn.miniapp.module.activity.model.notification.ActivitySubscriptionBO subscribeWithState(Long activityId);
 
-
     /**
-     * 报名活动。
-     *
-     * <p>该方法将当前用户报名到指定活动。如果用户已取消报名过该活动，则将状态改为已报名。
-     * 如果用户已经报名，则保持现状不做操作。</p>
-     *
-     * <p><b>参数说明</b>：报名类型（type）用于区分正式报名还是订阅，可扩展支持不同的报名流程。</p>
-     *
-     * @param activityId 报名业务对象，包含活动ID、报名类型等信息
-     *
-     * @throws ContractProblemException 当用户未登录时抛出 UNAUTHORIZED
-     * @throws ContractProblemException 当活动不存在时抛出 NOT_FOUND
+     * 订阅活动或恢复已取消的订阅。重复订阅不新增记录。
+     * @throws ContractProblemException 当前用户未登录或活动不可订阅
      */
     void enrollActivity(Long activityId);
 
-    /**
-     * 取消报名活动。
-     *
-     * <p>该方法将用户的报名状态设置为已取消。取消的报名记录不会从数据库删除，
-     * 用户可以再次报名来恢复。</p>
-     *
-     * <p><b>软删除说明</b>：不会真正删除数据，只是修改状态字段。这样可以保留用户的
-     * 操作历史，并且能够实现"恢复报名"功能。</p>
-     *
-     * @param activityId 包含要取消报名的活动ID
-     *
-     * @throws ContractProblemException 当用户未登录时抛出 UNAUTHORIZED
-     * @throws ContractProblemException 当活动不存在时抛出 NOT_FOUND
-     */
+    /** 取消本人订阅；即使活动下架也可以取消。不会取消正式报名。 */
     void unEnrollActivity(Long activityId);
 
-    /**
-     * 检查当前用户是否已报名活动。
-     *
-     * <p>该方法执行快速检查，返回布尔值。结果会被缓存到Redis以支持高频查询。
-     * 该方法通常被其他模块调用来判断用户的报名状态。</p>
-     *
-     * @param activityId 活动ID
-     * @return 当前用户已报名该活动则返回true，否则返回false；未登录用户返回false
-     */
+    /** 查询当前用户是否已订阅活动；使用订阅缓存。 */
     boolean isEnrolled(Long activityId);
 
-    /**
-     * 更新报名的通知开启状态。
-     *
-     * <p>该方法允许用户在报名后修改是否接收相关通知。通知标志只对已报名的记录有效。</p>
-     *
-     * @param command 包含活动ID和通知标志的业务对象
-     *
-     * @throws cn.jualn.miniapp.common.exception.ContractProblemException 当用户未登录时抛出 UNAUTHORIZED
-     * @throws cn.jualn.miniapp.common.exception.ContractProblemException 当报名记录不存在时抛出 NOT_FOUND
-     */
+    /** 更新本人订阅记录的通知开关。 */
     void updateNotifyEnable(ActivityEnrollBO command);
 
-    /**
-     * 分页获取指定活动的已报名用户 ID 列表（用于广播）。
-     *
-     * @param activityId 活动 ID
-     * @param lastId 游标 lastId（大于该 id）
-     * @param limit 分页大小
-     * @return 用户 ID 列表（按 id 升序）
-     */
+    /** 按用户 ID 升序列出当前开启通知的订阅者，游标不含 lastId。 */
     List<Long> listEnrolledUserIds(Long activityId, long lastId, int limit);
 
-    /** Current notify-enabled subscribers minus current submitted platform registrations. */
+    /** 列出当前开启通知且没有有效平台报名的订阅者。 */
     List<Long> listNotifyEnabledUnregisteredUserIds(Long activityId, long lastId, int limit);
 
+    /** 读取订阅者与正式报名者的合并接收人范围。 */
     List<Long> listSubscriberOrRegisteredUserIds(Long activityId, long lastId, long upperUserId, int limit);
 
     long subscriberOrRegisteredUpperBound(Long activityId);
 
-    /**
-     * 批量获取当前用户在给定活动列表中的已报名活动 ID。
-     *
-     * @param activityIds 活动 ID 列表
-     * @return 已报名活动 ID 集合
-     */
+    /** 批量读取当前用户已订阅的活动 ID。 */
     Set<Long> listEnrolledActivityIds(List<Long> activityIds);
 
     long countActiveSubscribers(Long activityId);

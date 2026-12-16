@@ -16,6 +16,7 @@ import cn.jualn.miniapp.module.activity.web.query.ActivityResourceConverter;
 import cn.jualn.miniapp.module.activity.web.registration.PersonalRegistrationConverter;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationRecords;
 import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
 import cn.jualn.miniapp.module.eventcontent.model.EventContact;
 import cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction;
@@ -71,7 +72,7 @@ class CanonicalResourceMvcTest {
     void setup() {
         mvc = MockMvcBuilders.standaloneSetup(
                 new CanonicalActivityController(activities, subscriptions, new ActivityResourceConverter(mapper)),
-                new CanonicalActivityRegistrationController(registrations, new PersonalRegistrationConverter()),
+                new CanonicalActivityRegistrationController(registrations, mock(ActivityRegistrationRecords.class), new PersonalRegistrationConverter()),
                 new CanonicalPublicEventController(events, eventSubscriptions, new PublicEventResourceConverter()),
                 new CanonicalAttachmentController(attachments, media, org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.attachment.AttachmentRegistrationService.class), new AttachmentConverter(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.media.service.attachment.AttachmentManagementService.class)))
                 .setControllerAdvice(new GlobalExceptionHandler())

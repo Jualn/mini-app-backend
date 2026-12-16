@@ -6,7 +6,7 @@ import cn.jualn.miniapp.module.activity.model.query.ActivityPageBO;
 import cn.jualn.miniapp.module.activity.model.query.ActivityDiscoveryPage;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy;
-import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
+import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationForms;
 
 import cn.jualn.miniapp.config.TimeConfig;
 
@@ -51,7 +51,7 @@ public class ActivityQueries {
     private final InteractionLikeQueries interactService;
     private final EventContactCodec eventContactCodec;
     private final ActivityParticipationPolicy participationPolicy;
-    private final ActivityRegistrationService activityRegistrationService;
+    private final ActivityRegistrationForms registrationForms;
 
     /**
      * 获取活动详情。
@@ -132,7 +132,7 @@ public class ActivityQueries {
         LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         result.setCardTimeline(CardTimelinePolicy.select(result.getTimelineItems(), now));
         if (participationPolicy.platform(result.getRegistrationMode())) {
-            var form = activityRegistrationService.getForm(id);
+            var form = registrationForms.getForm(id);
             result.setRegistrationForm(form);
             result.setSubmittedCount(form.submittedCount());
         }
@@ -157,7 +157,7 @@ public class ActivityQueries {
         Map<Long, MediaAttachmentBO> covers = mediaQueries.batchGetAttachments(coverIds);
         var ids = page.getList().stream().filter(item -> participationPolicy.platform(item.getRegistrationMode()))
                 .map(ActivityListBO::getId).toList();
-        Map<Long, Long> counts = activityRegistrationService.countSubmittedByActivityIds(ids);
+        Map<Long, Long> counts = registrationForms.countSubmittedByActivityIds(ids);
         Map<Long, List<cn.jualn.miniapp.module.timeline.bo.TimelineFactBO>> timelines =
                 timelineService.listTimelinesByTargets(TargetType.ACTIVITY,
                         page.getList().stream().map(ActivityListBO::getId).toList());

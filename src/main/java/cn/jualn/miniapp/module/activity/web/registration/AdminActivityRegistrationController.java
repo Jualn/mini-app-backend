@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Read-only operations over applicants' personal registration data. */
+/** Registration management: authorized reads, export and versioned invalidation. */
 @RestController
 @Validated
 @RequiredArgsConstructor
@@ -35,7 +35,7 @@ public class AdminActivityRegistrationController {
             @RequestParam(defaultValue = "20") int pageSize) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_REGISTRATION_READ);
         var result = cn.jualn.miniapp.common.web.AdminQuery.read(() ->
-                service.pageCandidates(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), q, page, pageSize));
+                reports.pageCandidates(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), q, page, pageSize));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(converter.candidates(result));
     }
 
@@ -43,7 +43,7 @@ public class AdminActivityRegistrationController {
     public ResponseEntity<AdminActivityRegistrationPageResponse> list(
             @PathVariable @Positive Long activityId, @Valid AdminActivityRegistrationQuery query) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_REGISTRATION_READ);
-        var value = service.pageAdminContract(activityId, converter.status(query),
+        var value = reports.pageAdminContract(activityId, converter.status(query),
                 query.getPage(), query.getPageSize());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(converter.page(value));
     }
