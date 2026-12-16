@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.report.service.casework;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.content.service.query.AdminContentDetail;
@@ -117,6 +118,20 @@ class ReportCaseDecisionsSpringTest {
             verify(connection, never()).commit();
             verify(content, never()).executeAction(any());
             verify(journal, never()).operation(anyString(), anyLong(), anyString(), anyString(), anyString(), any());
+        }
+    }
+
+    @Test void invalidDecisionRemarksAreRejectedBeforeTargetOrReportWrites() {
+        try (var context = new AnnotationConfigApplicationContext(Config.class)) {
+            var service = context.getBean(ReportCaseDecisions.class);
+            for (String text : List.of("😀😀😀", "😀".repeat(501), "    ", "核实情况\uDC00")) {
+                var decision = ResolveReportCommand.builder().operatorId(7L).targetType("post").targetId(41L)
+                        .decision(ReportStatus.NORMAL_HANDLED).remark(text).build();
+                assertEquals("/problems/conflict", assertThrows(ContractProblemException.class,
+                        () -> service.resolveCase(decision)).getType());
+            }
+            verifyNoInteractions(context.getBean(ContentModeration.class), context.getBean(ReportMapper.class),
+                    context.getBean(ReportResolutionMapper.class), context.getBean(NotifyService.class));
         }
     }
 }

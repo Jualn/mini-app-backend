@@ -70,6 +70,21 @@ import cn.jualn.miniapp.module.post.service.personal.SavedPosts;
 import cn.jualn.miniapp.module.post.service.query.PostFeedQuery;
 import cn.jualn.miniapp.module.post.service.query.PostProjectionMapper;
 import cn.jualn.miniapp.module.post.service.query.PostQueries;
+import cn.jualn.miniapp.module.notify.api.NotifyService;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
+import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
+import cn.jualn.miniapp.module.content.model.AdminContentType;
+import cn.jualn.miniapp.module.content.service.governance.ContentModeration;
+import cn.jualn.miniapp.module.content.service.query.AdminContentDetail;
+import cn.jualn.miniapp.module.content.service.query.AdminContentDetails;
+import cn.jualn.miniapp.module.report.api.ReportTargetAuthorization;
+import cn.jualn.miniapp.module.report.model.ReportReason;
+import cn.jualn.miniapp.module.report.model.ReportStatus;
+import cn.jualn.miniapp.module.report.service.casework.ReportCaseDecisions;
+import cn.jualn.miniapp.module.report.service.casework.ReportResolutionFacts;
+import cn.jualn.miniapp.module.report.service.casework.ResolveReportCommand;
+import cn.jualn.miniapp.module.report.service.personal.CreateReportCommand;
+import cn.jualn.miniapp.module.report.service.personal.PersonalReports;
 import cn.jualn.miniapp.module.search.mapper.SearchDocMapper;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
@@ -113,7 +128,16 @@ class PostCommunityDatabaseTest {
         db.update("DELETE FROM post WHERE user_id=99101");
         db.update("INSERT IGNORE INTO user_profile(id,openid,nickname) VALUES(99101,'community-actor','actor'),(99102,'community-other','other')");
     }
-    @AfterAll static void close() throws Exception { if(context!=null) {java.nio.file.Files.writeString(java.nio.file.Path.of("target/post-community/responses.json"),context.getBean(com.fasterxml.jackson.databind.ObjectMapper.class).writeValueAsString(captures));context.close();} }
+    @AfterAll static void close() throws Exception {
+        if (context == null) return;
+        try {
+            var directory = java.nio.file.Files.createDirectories(java.nio.file.Path.of("target/post-community"));
+            java.nio.file.Files.writeString(directory.resolve("responses.json"),
+                    context.getBean(com.fasterxml.jackson.databind.ObjectMapper.class).writeValueAsString(captures));
+        } finally {
+            context.close();
+        }
+    }
     @BeforeEach void actor() {UserContext.setUserId(99101L);community=context.getBean(PostCommunityService.class);}
     @AfterEach void clear() {UserContext.clear();}
     CreatePostCommand command(String text) {return CreatePostCommand.builder().postType(PostType.NORMAL).content(text).build();}
@@ -224,6 +248,129 @@ class PostCommunityDatabaseTest {
         try {assertThrows(IllegalStateException.class,()->resolver.resolveCase(decision));assertFalse(context.getBean(PostMapper.class).selectById(id).getAdminHidden());assertEquals(0,db.queryForObject("SELECT status FROM report WHERE id=?",Integer.class,later));}finally{reset(notifications);}
         resolver.resolveCase(decision);assertTrue(context.getBean(PostMapper.class).selectById(id).getAdminHidden());assertEquals("UPHELD_HIDDEN",db.queryForObject("SELECT outcome FROM report WHERE id=?",String.class,later));assertEquals(2,context.getBean(cn.jualn.miniapp.module.report.service.casework.ReportResolutionFacts.class).history("post",id).size());
     }
+    private List<Long> pendingReports(TargetType type, long targetId) {
+        var reports = context.getBean(PersonalReports.class);
+        var request = new CreateReportCommand();
+        request.setReason(ReportReason.OTHER);
+        request.setTargetType(type);
+        request.setTargetId(targetId);
+        request.setRemark("举报人说明");
+        UserContext.setUserId(99101L);
+        Long first = reports.createReport(request).getId();
+        UserContext.setUserId(99102L);
+        Long second = reports.createReport(request).getId();
+        UserContext.setUserId(99101L);
+        return List.of(first, second);
+    }
+
+    @Test void fullDecisionRemarkIsStoredForEveryLockedReportAndTheImmutableHistoryOnly() {
+        var decisions = context.getBean(ReportCaseDecisions.class);
+        var facts = context.getBean(ReportResolutionFacts.class);
+        for (int size : List.of(4, 255, 256, 500)) {
+            for (ReportStatus status : List.of(ReportStatus.NORMAL_HANDLED, ReportStatus.VIOLATION_HANDLED)) {
+                long post = create("case " + size + status);
+                passed(post);
+                List<Long> ids = pendingReports(TargetType.POST, post);
+                String text = "核实" + "😀".repeat(size - 2);
+                var decision = ResolveReportCommand.builder().operatorId(99102L).targetType("post").targetId(post)
+                        .decision(status).contentAction(status == ReportStatus.NORMAL_HANDLED ? null : "NONE")
+                        .remark(text).build();
+                decisions.resolveCase(decision);
+                assertEquals(List.of(text, text), db.queryForList(
+                        "SELECT handle_remark FROM report WHERE target_type=1 AND target_id=? ORDER BY id", String.class, post));
+                assertEquals(List.of(status.getCode(), status.getCode()), db.queryForList(
+                        "SELECT status FROM report WHERE target_type=1 AND target_id=? ORDER BY id", Integer.class, post));
+                assertEquals("举报人说明", context.getBean(PersonalReports.class).getMyReport(ids.get(0)).getRemark());
+                var history = facts.history("post", post);
+                assertEquals(1, history.size());
+                assertEquals(ids.stream().map(String::valueOf).toList(), history.get(0).reportIds());
+                assertEquals(text, history.get(0).remark());
+                assertEquals("NONE", history.get(0).contentAction());
+                assertEquals(status == ReportStatus.NORMAL_HANDLED ? "NOT_UPHELD" : "UPHELD_RETAINED", history.get(0).outcome());
+                assertFalse(context.getBean(PostMapper.class).selectById(post).getAdminHidden());
+                assertTrue(context.getBean(PostCommunityMapper.class).historyFor(post).isEmpty());
+            }
+        }
+    }
+
+    private void requireUntouchedCase(TargetType type, long id) {
+        assertEquals(2, db.queryForObject("""
+                SELECT COUNT(*) FROM report WHERE target_type=? AND target_id=?
+                  AND status=0 AND handle_remark IS NULL AND outcome IS NULL
+                """, Integer.class, type.getCode(), id));
+        boolean isPost = type == TargetType.POST;
+        assertTrue(context.getBean(ReportResolutionFacts.class).history(isPost ? "post" : "comment", id).isEmpty());
+        if (isPost) {
+            assertFalse(context.getBean(PostMapper.class).selectById(id).getAdminHidden());
+            assertTrue(context.getBean(PostCommunityMapper.class).historyFor(id).isEmpty());
+        } else {
+            assertEquals(1, db.queryForObject("SELECT status FROM comment WHERE id=?", Integer.class, id));
+            assertTrue(context.getBean(CommunityCommentMapper.class).historyFor(id).isEmpty());
+        }
+    }
+
+    @Test void linkedTakedownsKeepTheFullReasonOrRejectWithoutClosingAnyReport() {
+        var decisions = context.getBean(ReportCaseDecisions.class);
+        var permissions = context.getBean(ReportTargetAuthorization.class);
+        var facts = context.getBean(ReportResolutionFacts.class);
+        for (TargetType type : List.of(TargetType.POST, TargetType.COMMENT)) {
+            for (boolean reportGrant : List.of(true, false)) {
+                long post = create("linked " + type + reportGrant);
+                passed(post);
+                boolean isPost = type == TargetType.POST;
+                String target = isPost ? "post" : "comment";
+                long id = isPost ? post : context.getBean(CommentService.class)
+                        .createComment(comment(post, null, null, "reported comment"));
+                if (!isPost) publish(id);
+                List<Long> ids = pendingReports(type, id);
+                when(permissions.mayDispose(target, id, 99102L)).thenReturn(reportGrant);
+                var command = ResolveReportCommand.builder().operatorId(99102L).targetType(target).targetId(id)
+                        .decision(ReportStatus.VIOLATION_HANDLED).contentAction(reportGrant ? "TAKE_DOWN" : null).build();
+                // The fixed management-history schema only supports 255; no partial or silent NONE.
+                for (int size : List.of(256, 500)) {
+                    command.setRemark("中".repeat(size));
+                    var denied = assertThrows(ContractProblemException.class, () -> decisions.resolveCase(command));
+                    assertEquals("/problems/conflict", denied.getType());
+                    assertEquals("下架原因不能超过255个字符", denied.getMessage());
+                    requireUntouchedCase(type, id);
+                }
+                String text = "核实" + "😀".repeat(253);
+                command.setRemark(text);
+                // Fail after the owner has changed content and inserted its history, not just on validation.
+                var notifications = context.getBean(NotifyService.class);
+                var failure = new IllegalStateException("content notification failed");
+                doAnswer(call -> {
+                    NotifyPayload payload = call.getArgument(0);
+                    if (payload.getType() == NotifyType.POST_CONTENT_HANDLED) throw failure;
+                    return null;
+                }).when(notifications).processNotificationPayload(any());
+                try {
+                    assertSame(failure, assertThrows(IllegalStateException.class, () -> decisions.resolveCase(command)));
+                    requireUntouchedCase(type, id);
+                } finally {
+                    reset(notifications);
+                }
+                decisions.resolveCase(command);
+                var history = isPost ? context.getBean(PostCommunityMapper.class).historyFor(id)
+                        : context.getBean(CommunityCommentMapper.class).historyFor(id);
+                assertEquals(1, history.size());
+                assertEquals("TAKE_DOWN", history.get(0).action());
+                assertEquals(text, history.get(0).reason());
+                var resolution = facts.history(target, id).get(0);
+                assertEquals(text, resolution.remark());
+                assertEquals(ids.stream().map(String::valueOf).toList(), resolution.reportIds());
+                assertEquals("UPHELD_HIDDEN", resolution.outcome());
+                assertEquals(List.of(text, text), db.queryForList(
+                        "SELECT handle_remark FROM report WHERE target_type=? AND target_id=? ORDER BY id",
+                        String.class, type.getCode(), id));
+                if (isPost) assertTrue(context.getBean(PostMapper.class).selectById(id).getAdminHidden());
+                else assertEquals(4, db.queryForObject("SELECT status FROM comment WHERE id=?", Integer.class, id));
+                if (reportGrant) verify(permissions, atLeastOnce()).requireDisposal(target, id, 99102L);
+                else verify(permissions, never()).requireDisposal(target, id, 99102L);
+            }
+        }
+    }
+
     @Test void likesAndObservableSharesDeduplicateWithoutProducingOrdinaryLikeNotifications() {
         long id=create("interactions");passed(id);UserContext.setUserId(99102L);
         var notifications=context.getBean(cn.jualn.miniapp.module.notify.api.NotifyService.class);clearInvocations(notifications);
@@ -497,7 +644,7 @@ class PostCommunityDatabaseTest {
     }
 
     @Configuration @EnableTransactionManagement
-    @Import({cn.jualn.miniapp.config.TimeConfig.class,cn.jualn.miniapp.module.media.service.delivery.MediaContentService.class,PostMediaContentPolicy.class,CommentMediaContentPolicy.class,PostQueries.class,PostCursorCodec.class,MentorQuestions.class,MentorAnswers.class,CommentGovernanceService.class,PostCommunityService.class,CommunitySubmissions.class,SavedPosts.class,cn.jualn.miniapp.module.post.service.personal.PersonalPostDetails.class,PostServiceImpl.class,PostPublicAccess.class,PostEditingService.class,PostRepresentationTags.class,
+    @Import({ContentModeration.class, cn.jualn.miniapp.config.TimeConfig.class,cn.jualn.miniapp.module.media.service.delivery.MediaContentService.class,PostMediaContentPolicy.class,CommentMediaContentPolicy.class,PostQueries.class,PostCursorCodec.class,MentorQuestions.class,MentorAnswers.class,CommentGovernanceService.class,PostCommunityService.class,CommunitySubmissions.class,SavedPosts.class,cn.jualn.miniapp.module.post.service.personal.PersonalPostDetails.class,PostServiceImpl.class,PostPublicAccess.class,PostEditingService.class,PostRepresentationTags.class,
         CommunityCommentService.class,cn.jualn.miniapp.module.comment.service.community.CommunityVisibility.class,cn.jualn.miniapp.module.comment.service.community.CommentThreads.class,CommentServiceImpl.class,CommentTargetAccess.class,PostQaCommentPolicy.class,PostCommentPermissions.class,
         CommentCounters.class,CommentAuditCallback.class,PostInteractionSubject.class,CommunitySafetyStates.class,AutomaticAuditHistory.class,InteractionViews.class,InteractionAccess.class,InteractionCounts.class,InteractionLikeQueries.class,InteractionLikes.class,InteractionShares.class,cn.jualn.miniapp.module.interact.service.like.LikeCache.class,cn.jualn.miniapp.module.interact.service.like.LikeNotifications.class,cn.jualn.miniapp.module.post.service.notification.PublishedPostFacts.class,cn.jualn.miniapp.module.comment.service.notification.PublishedCommentFacts.class,PostGovernanceService.class,PostCommunityNotifications.class,PostCategoryMaintenance.class,cn.jualn.miniapp.module.report.service.casework.ReportCaseDecisions.class,cn.jualn.miniapp.module.report.service.personal.PersonalReports.class,cn.jualn.miniapp.module.report.service.casework.ReportResolutionFacts.class})
     @cn.jualn.miniapp.module.post.OrdinaryGrowthTestConfiguration.Fixture
@@ -541,19 +688,23 @@ class PostCommunityDatabaseTest {
         @Bean MapperFactoryBean<cn.jualn.miniapp.module.report.mapper.ReportResolutionMapper> resolutions(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.report.mapper.ReportResolutionMapper.class,s);}
         @Bean cn.jualn.miniapp.common.mapper.EnumConverter enums(){return new cn.jualn.miniapp.common.mapper.EnumConverter();}
         @Bean cn.jualn.miniapp.module.subject.service.SubjectExistenceService existence(){return mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class);}
-        // This fixture exercises the legacy content-authorized disposal path, not REPORT_RESOLVE.
-        @Bean cn.jualn.miniapp.module.report.api.ReportTargetAuthorization reportTargets() {
-            return mock(cn.jualn.miniapp.module.report.api.ReportTargetAuthorization.class);
+        @Bean ReportTargetAuthorization reportTargets() {
+            return mock(ReportTargetAuthorization.class);
         }
-        @Bean cn.jualn.miniapp.module.content.service.query.AdminContentDetails managedContentDetails(){
-            var details=mock(cn.jualn.miniapp.module.content.service.query.AdminContentDetails.class);
-            when(details.getContentDetailForReport(any(),anyLong())).thenAnswer(i->{long id=i.getArgument(1);var p=db.queryForMap("SELECT admin_hidden FROM post WHERE id=?",id);var d=new cn.jualn.miniapp.module.content.service.query.AdminContentDetail();boolean hidden=p.get("admin_hidden") instanceof Boolean flag?flag:((Number)p.get("admin_hidden")).intValue()==1;d.setStatus(hidden?"removed":"published");d.setAvailableActions(hidden?List.of():List.of("take-down"));return d;});
+        @Bean AdminContentDetails managedContentDetails() {
+            var details = mock(AdminContentDetails.class);
+            when(details.getContentDetailForReport(any(), anyLong())).thenAnswer(call -> {
+                long id = call.getArgument(1);
+                String sql = call.getArgument(0) == AdminContentType.POST
+                        ? "SELECT admin_hidden FROM post WHERE id=?"
+                        : "SELECT status=4 FROM comment WHERE id=?";
+                boolean hidden = Boolean.TRUE.equals(db.queryForObject(sql, Boolean.class, id));
+                var detail = new AdminContentDetail();
+                detail.setStatus(hidden ? "removed" : "published");
+                detail.setAvailableActions(hidden ? List.of() : List.of("take-down"));
+                return detail;
+            });
             return details;
-        }
-        @Bean cn.jualn.miniapp.module.content.service.governance.ContentModeration managedContent(PostGovernanceService governance){
-            var service=mock(cn.jualn.miniapp.module.content.service.governance.ContentModeration.class);
-            doAnswer(i->{governance.lockForReport(i.getArgument(1));return null;}).when(service).lockReportTarget(any(),anyLong());
-            doAnswer(i->{cn.jualn.miniapp.module.content.service.governance.ModerateContentCommand c=i.getArgument(0);governance.takeDownPost(PostModerationCommand.builder().postId(c.getContentId()).operatorId(c.getOperatorId()).reason(c.getReason()).build());return null;}).when(service).executeAction(any());return service;
         }
         @Bean MapperFactoryBean<LikeRecordMapper> likeRecords(SqlSessionFactory s){return mapper(LikeRecordMapper.class,s);}
         @Bean MapperFactoryBean<ShareRecordMapper> shareRecords(SqlSessionFactory s){return mapper(ShareRecordMapper.class,s);}

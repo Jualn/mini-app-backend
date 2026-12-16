@@ -7,6 +7,7 @@ import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.audit.service.safety.ContentSafetyInvalidation;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.report.api.ReportTargetAuthorization;
+import cn.jualn.miniapp.module.post.api.PostManagementRecord;
 import cn.jualn.miniapp.module.post.entity.Post;
 import cn.jualn.miniapp.module.post.mapper.AdminPostStateRow;
 import cn.jualn.miniapp.module.post.mapper.PostMapper;
@@ -77,7 +78,8 @@ public class PostGovernanceService {
     }
 
     private void hidePost(PostModerationCommand command) {
-        validateAdminAction(command, true);
+        validateAdminTarget(command);
+        PostManagementRecord.requireTakeDownReason(command.getReason());
         var post=postMapper.lockPost(command.getPostId());
         if(post==null) throw ContractProblemException.notFound("帖子不存在");
         if(Boolean.TRUE.equals(post.getAdminHidden())) throw ContractProblemException.conflict("conflict","数据状态冲突");
@@ -94,7 +96,10 @@ public class PostGovernanceService {
 
     @Transactional(rollbackFor=Exception.class,isolation=Isolation.READ_COMMITTED)
     public void restorePost(PostModerationCommand command) {
-        validateAdminAction(command,true);
+        validateAdminTarget(command);
+        if (!StringUtils.hasText(command.getReason()) || command.getReason().length() > 255) {
+            throw ContractProblemException.conflict("conflict", "操作原因不能为空");
+        }
         requireGrowthOrPlatform(command.getPostId(),command.getOperatorId(),"post:dispose");
         var post=postMapper.lockPost(command.getPostId());
         if(post==null) throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict("post-legacy-unresolved","Deleted content has no restorable live version");
@@ -157,7 +162,7 @@ public class PostGovernanceService {
     private void updatePostFlag(PostModerationCommand command, boolean pinnedFlag, boolean enabled) {
         requireGrowthOrPlatform(command.getPostId(),command.getOperatorId(),"post:curate");
 
-        validateAdminAction(command, false);
+        validateAdminTarget(command);
         LambdaUpdateWrapper<Post> update = new LambdaUpdateWrapper<Post>()
                 .eq(Post::getId, command.getPostId())
                 .eq(Post::getStatus, PostStatus.PUBLISHED.getCode())
@@ -180,12 +185,9 @@ public class PostGovernanceService {
         if(growth.link(post)!=null)growth.requireAdmin(post,actor,"POST_MODERATE","content:read",permission);
         else authorization.require(actor, "POST",permission);
     }
-    private void validateAdminAction(PostModerationCommand command, boolean reasonRequired) {
+    private void validateAdminTarget(PostModerationCommand command) {
         if (command == null || command.getOperatorId() == null || command.getPostId() == null) {
             throw ContractProblemException.conflict("conflict", "管理操作参数不能为空");
-        }
-        if (reasonRequired && (!StringUtils.hasText(command.getReason()) || command.getReason().length()>255)) {
-            throw ContractProblemException.conflict("conflict", "操作原因不能为空");
         }
     }
 

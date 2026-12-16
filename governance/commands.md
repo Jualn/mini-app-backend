@@ -612,6 +612,19 @@ node tools/validate-post-contract.mjs target/post-community/responses.json
 
 真实 MySQL / MyBatis / Spring 事务及 MVC、Redis 是机制；当前账号授权、微信/COS、安全预约和通知受理适配器为显式替身。该验证不证明真实微信、COS、完整登录或客户端部署。响应与目标摘要留在 `target/post-community/`；保留证据后按资源所有权停止任务容器，不操作共享实例。
 
+### 举报案件范围与结案备注
+
+`ReportCaseScopeDatabaseTest` 使用已建成且没有表的 `report_scope_test_<小写字母数字后缀>` schema，先核对独占 MySQL 8.4 实例 UUID 与北京时间会话，再完整重放迁移。验证普通及成长职责范围、聚合和失效证据；不替代真实管理会话验收。
+
+`ReportRemarkMigrationTest` 要求 `report_remark_test_<新后缀>` 和同名带 `_upgrade` 的 schema 均不存在。核对专用实例后由测试创建，分别重放至 V134 和从 V133 带数据升级。两组均仅使用独占 loopback MySQL 8.4、合成 root/空密码，不复用已有数据，不自动删库。
+
+```powershell
+.\mvnw.cmd -B -ntp '-Dtest=ReportCaseScopeDatabaseTest' '-Dreport.scope.test.jdbcUrl=jdbc:mysql://127.0.0.1:<专用端口>/report_scope_test_<fresh-suffix>' '-Dreport.scope.test.serverUuid=<已核对的独占实例UUID>' test
+.\mvnw.cmd -B -ntp '-Dtest=ReportRemarkMigrationTest' '-Dreport.remark.test.jdbcUrl=jdbc:mysql://127.0.0.1:<专用端口>/report_remark_test_<fresh-suffix>' '-Dreport.remark.test.serverUuid=<已核对的独占实例UUID>' test
+```
+
+接口边界和事务另选 `ReportCaseRepresentationTest,ReportCaseDecisionsSpringTest,PostCommunityDatabaseTest`，真实 PostCommunity 前提沿本节。缺少合格测试资源须报告 NOT RUN、SKIPPED 或 BLOCKED，不得用静态核对代替。
+
 ### Mentor QA focused validation
 
 方案 A 的聚焦回归为 `MentorAnswersTest` 及 `ManagedPersonDatabaseHttpTest#mentorPlanA*+mentorQaProof*+v66Mentor*`；沿下述独占实例及全新 schema 前提执行。前者校验新旧原始归属、冲突拒绝和换绑候选，后者验证同组合自助绑定由管理员原子确认、普通 Person 业务保留、三状态响应、姓名/职务/单位与绑定交集筛选、原作者过滤以及真实来源锁竞争。`PostCommunityDatabaseTest#qa*` 覆盖评论受理、首次公开、改题、历史恢复及回答状态筛选；HTTP 原始响应再按当前 canonical schema 校验。历史证据的只读盘点使用 `src/main/resources/db/validation/mentor_answer_preflight.sql`，仅适用 V82+；线上执行须另获目标授权：按仅旧、仅新、双字段一致/冲突和缺失来源分组，禁止从当前绑定补齐历史快照。

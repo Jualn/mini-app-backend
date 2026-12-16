@@ -84,7 +84,8 @@ public class CommentGovernanceService {
     }
 
     private void hideComment(ModerateCommentCommand command) {
-        validateAdminAction(command);
+        validateAdminTarget(command);
+        PostManagementRecord.requireTakeDownReason(command.getReason());
         targets.lockForRemoval(command.getCommentId());
         AdminCommentStateRow state = commentMapper.selectAdminStateById(command.getCommentId());
         if (state == null) {
@@ -117,7 +118,10 @@ public class CommentGovernanceService {
     public void restoreComment(ModerateCommentCommand command) {
         requireGrowthOrPlatform(command.getCommentId(),command.getOperatorId(),"comment:dispose");
 
-        validateAdminAction(command);
+        validateAdminTarget(command);
+        if (!StringUtils.hasText(command.getReason()) || command.getReason().length() > 255) {
+            throw ContractProblemException.conflict("conflict", "操作原因不能为空");
+        }
         targets.lockForRemoval(command.getCommentId());
         AdminCommentStateRow state = commentMapper.selectAdminStateById(command.getCommentId());
         if (state == null) {
@@ -204,12 +208,9 @@ public class CommentGovernanceService {
         }
     }
 
-    private void validateAdminAction(ModerateCommentCommand command) {
+    private void validateAdminTarget(ModerateCommentCommand command) {
         if (command == null || command.getOperatorId() == null || command.getCommentId() == null) {
             throw ContractProblemException.conflict("conflict", "管理操作参数不能为空");
-        }
-        if (!StringUtils.hasText(command.getReason()) || command.getReason().length()>255) {
-            throw ContractProblemException.conflict("conflict", "操作原因不能为空");
         }
     }
 

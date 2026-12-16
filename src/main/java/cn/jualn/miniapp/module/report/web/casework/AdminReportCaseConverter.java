@@ -129,9 +129,15 @@ public class AdminReportCaseConverter {
         if (handling == null) return List.of();
         String remark = detail.item().getHandleRemark();
         boolean violation = "violation".equals(detail.item().getStatus());
-        return List.of(new ReportCaseDetailResponse.AuditItem(
-                violation ? "举报案件结论：内容违规" : "举报案件结论：内容正常",
-                "管理员 #" + handling.handlerId() + " · " + (remark == null ? "未填写备注" : remark),
+        String title = violation ? "举报案件结论：内容违规" : "举报案件结论：内容正常";
+        String actor = "管理员 #" + handling.handlerId();
+        String description = actor + " · " + (remark == null ? "未填写备注" : remark);
+        // Keep both compatibility fields within 512 code points without shortening the evidence.
+        if (description.codePointCount(0, description.length()) > 512) {
+            title += " · " + actor;
+            description = remark;
+        }
+        return List.of(new ReportCaseDetailResponse.AuditItem(title, description,
                 handling.handledAt(), violation ? "danger" : "success"));
     }
 }

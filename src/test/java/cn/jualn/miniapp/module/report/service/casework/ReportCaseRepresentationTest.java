@@ -1,9 +1,13 @@
 package cn.jualn.miniapp.module.report.service.casework;
 
 import cn.jualn.miniapp.config.JacksonConfig;
+import cn.jualn.miniapp.module.content.web.AdminContentActionRequest;
 import cn.jualn.miniapp.module.report.model.ReportReason;
 import cn.jualn.miniapp.module.report.web.casework.AdminReportCaseConverter;
+import cn.jualn.miniapp.module.report.web.casework.AdminReportCaseDecisionRequest;
+import cn.jualn.miniapp.module.report.web.personal.ReportCreateRequest;
 import com.fasterxml.jackson.databind.JsonNode;
+import jakarta.validation.Validation;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -44,5 +48,59 @@ class ReportCaseRepresentationTest {
         assertFalse(response.has("growthMedia"));
         assertFalse(response.has("handleRemark"));
         assertFalse(response.has("latestReportId"));
+    }
+
+    @Test
+    void decisionLimitsCountUnicodeCodePointsWithoutExpandingOtherRequestFields() {
+        try (var factory = Validation.buildDefaultValidatorFactory()) {
+            var validator = factory.getValidator();
+            var request = new AdminReportCaseDecisionRequest();
+            request.setDecision("normal");
+            for (int size : List.of(4, 255, 256, 500)) {
+                String text = "核实" + "😀".repeat(size - 2);
+                request.setRemark(text);
+                assertTrue(validator.validate(request).isEmpty());
+                assertEquals(text, new AdminReportCaseConverter().toCommand(8L, "post", 2L, request).getRemark());
+            }
+            for (String text : List.of("😀😀😀", "中".repeat(501), "😀".repeat(501), "    ", "核实情况\uD800")) {
+                request.setRemark(text);
+                assertFalse(validator.validateProperty(request, "remark").isEmpty());
+            }
+            var action = new AdminContentActionRequest();
+            var personal = new ReportCreateRequest();
+            for (int size : List.of(255, 256)) {
+                action.setReason("中".repeat(size));
+                personal.setRemark("中".repeat(size));
+                assertEquals(size == 255, validator.validateProperty(action, "reason").isEmpty());
+                assertEquals(size == 255, validator.validateProperty(personal, "remark").isEmpty());
+            }
+        }
+    }
+
+    @Test
+    void fiveHundredCodePointsAndActorSurviveTheBoundedLegacyAuditProjection() {
+        LocalDateTime time = LocalDateTime.of(2026, 11, 7, 10, 5);
+        String remark = "核实" + "😀".repeat(498);
+        var item = new ReportCaseItem();
+        item.setTargetType("post");
+        item.setTargetId(41L);
+        item.setReasons(List.of());
+        item.setStatus("normal");
+        item.setHandleRemark(remark);
+        var entry = new ResolutionHistoryEntry(51L, Long.MAX_VALUE, time, "normal", "NONE",
+                "NOT_UPHELD", remark, List.of("3", "5"));
+        var detail = new ReportCaseDetail(item, "证据", null,
+                new ReportCaseDetail.Author("作者", "作", "正常", time, 3L, 0L),
+                List.of(), List.of(), List.of(entry), new ReportCaseDetail.PreviousHandling(Long.MAX_VALUE, time));
+
+        var response = new AdminReportCaseConverter().toDetail(detail);
+        assertEquals(remark, response.getResolutions().get(0).remark());
+        assertEquals("最近结论：内容正常 · " + remark, response.getPreviousAuditLabel());
+        var audit = response.getRelatedAudit().get(0);
+        assertEquals("举报案件结论：内容正常 · 管理员 #" + Long.MAX_VALUE, audit.title());
+        assertEquals(remark, audit.detail());
+        for (String value : List.of(response.getPreviousAuditLabel(), audit.title(), audit.detail())) {
+            assertTrue(value.codePointCount(0, value.length()) <= 512);
+        }
     }
 }

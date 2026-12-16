@@ -92,8 +92,12 @@ public class ReportCaseDecisions {
 
     private String requireRemark(String value) {
         String remark = value == null || value.isBlank() ? null : value.trim();
-        if (remark == null || remark.length() < 4 || remark.length() > 500) {
+        int length = remark == null ? 0 : remark.codePointCount(0, remark.length());
+        if (length < 4 || length > 500) {
             throw ContractProblemException.conflict("conflict", "结案备注长度必须在4到500个字符之间");
+        }
+        if (remark.codePoints().anyMatch(c -> Character.getType(c) == Character.SURROGATE)) {
+            throw ContractProblemException.conflict("conflict", "结案备注包含无效字符");
         }
         return remark;
     }
