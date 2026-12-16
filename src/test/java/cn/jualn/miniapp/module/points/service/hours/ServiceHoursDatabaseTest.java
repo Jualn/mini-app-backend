@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.points.service.hours;
 
+import cn.jualn.miniapp.module.admin.auth.service.AdminRequestAccess;
 import cn.jualn.miniapp.module.person.api.AccountBinding;
 import cn.jualn.miniapp.module.person.api.DeliveryBinding;
 import cn.jualn.miniapp.module.person.api.HistoricalMemberOption;
@@ -40,6 +41,7 @@ import cn.jualn.miniapp.module.points.web.hours.ServiceHoursController;
 import cn.jualn.miniapp.module.points.web.hours.ServiceProposalController;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
@@ -87,6 +89,7 @@ class ServiceHoursDatabaseTest {
     private PersonBusinessScopes people;
     private ServiceHoursService core;
     private ServiceSchedule schedule;
+    private ServiceCreditChanges credits;
     private ServiceRecordQueries recordQueries;
     private PointsReports reports;
     private PointsPlanService plans;
@@ -128,6 +131,29 @@ class ServiceHoursDatabaseTest {
         migration.validate();
         assertEquals(0, migration.info().pending().length);
         assertEquals(0, migration.migrate().migrationsExecuted);
+        seedCreditMemberships(new JdbcTemplate(data));
+    }
+
+    private static void seedCreditMemberships(JdbcTemplate db) {
+        // Scoring reads membership facts through SQL, independently of the mocked request-time scopes.
+        db.update("INSERT INTO user_profile(id, openid, status) VALUES (?, 'service-hours-actor', 1)", ADMIN);
+        db.update("""
+                INSERT INTO person_foundation_event(id, aggregate_type, aggregate_id, aggregate_version, operation,
+                    after_json, operator_user_id, recorded_at, reason, verification_reference, source, receipt_id)
+                VALUES ('service-member-event', 'PROFILE', ?, 1, 'fixture', JSON_OBJECT(),
+                    ?, UTC_TIMESTAMP(6), 'fixture', 'fixture', 'LOCAL_MANUAL', 'service-member-receipt')
+                """, PERSON, ADMIN);
+        db.update("""
+                INSERT INTO person_profile(id, real_name, status, revision, created_at, updated_at, last_change_id)
+                VALUES (?, '人员', 'ACTIVE', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP(), 'service-member-event')
+                """, PERSON);
+        for (String organization : List.of(ORG, "org-discovery-classification")) {
+            cn.jualn.miniapp.module.points.PointApplicationFixture.organization(db, ADMIN, organization);
+            db.update("""
+                    INSERT INTO person_membership(id, person_id, organization_id, valid_from, created_event_id)
+                    VALUES (?, ?, ?, UTC_TIMESTAMP(6) - INTERVAL 1 YEAR, 'service-member-event')
+                    """, id(), PERSON, organization);
+        }
     }
 
     private static DriverManagerDataSource source(String url) {
@@ -183,6 +209,7 @@ class ServiceHoursDatabaseTest {
         var activityAccess = mock(ActivityServiceAttendanceAccess.class);
         core = proxy(new ServiceHoursService(store, authorization, people, activityAccess, JSON));
         schedule = proxy(new ServiceSchedule(store, authorization, people, activityAccess, JSON));
+        credits = proxy(new ServiceCreditChanges(store, authorization, JSON));
         recordQueries = proxy(new ServiceRecordQueries(store, authorization));
         var planMapper = session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsPlanMapper.class);
         var entryMapper = session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsEntryMapper.class);
@@ -198,7 +225,7 @@ class ServiceHoursDatabaseTest {
         planId = truth(plans.create(ADMIN, id(), body("""
                 {"organizationId":"org-service","name":"验证计分方案"}
                 """)), "planId");
-        revisionId = truth(plans.publish(ADMIN, planId, id(), body("""
+        revisionId = truth(plans.publish(ADMIN, planId, id(), planRevision("""
                 {"expectedVersion":"1","effectiveFrom":"%s","historyVisibility":"MEMBERSHIP_PERIOD_ONLY",
                  "rules":[{"project":"VOLUNTEERING","kind":"AGGREGATE_MINUTES","minutesPerPoint":120},
                           {"project":"DUTY_SERVICE","kind":"AGGREGATE_MINUTES","minutesPerPoint":180},
@@ -279,9 +306,16 @@ class ServiceHoursDatabaseTest {
     @Test
     void previewsAndCommitsAStandardWorkbookThenFindsOriginalSource() throws Exception {
         LocalDate date = day.minusDays(10);
+        String duty = item("DUTY_SERVICE", "scheduled-duty");
+        String session = truth(schedule.createSession(ADMIN, duty, "duty-session", body("""
+                {"title":"值班","date":"%s","attendanceRule":{"mode":"MANUAL"}}
+                """.formatted(date))), "sessionId");
+        core.addParticipants(ADMIN, session, "duty-roster", body("""
+                {"source":"PERSON_SELECTION","personIds":["person-service"]}
+                """));
         byte[] book = standardBook(date);
-        var preview = imports.preview(ADMIN, "spreadsheet", book, "STANDARD", ORG, null, null);
-        assertEquals(preview, imports.preview(ADMIN, "spreadsheet", book, "STANDARD", ORG, null, null));
+        var preview = imports.preview(ADMIN, "spreadsheet", book, "STANDARD", ORG, null, session);
+        assertEquals(preview, imports.preview(ADMIN, "spreadsheet", book, "STANDARD", ORG, null, session));
         assertEquals("0.00", JSON.valueToTree(PointsSummaryResponse.from(points.summary(USER, planId, date, date))).at("/totalPoints").asText());
         String importId = truth(preview, "importId");
         var row = JSON.valueToTree(imports.rows(ADMIN, importId, 50, null)).at("/items/0");
@@ -292,6 +326,7 @@ class ServiceHoursDatabaseTest {
         var committed = imports.commit(ADMIN, importId, "commit", selection);
         assertEquals(committed, imports.commit(ADMIN, importId, "commit", selection));
         assertEquals("IMPORT", committed.at("/records/0/source").asText());
+        assertEquals(session, committed.at("/records/0/sessionId").asText());
         assertEquals("1.00", JSON.valueToTree(PointsSummaryResponse.from(points.summary(USER, planId, date, date))).at("/totalPoints").asText());
         var duplicate = imports.preview(ADMIN, "spreadsheet-repeat", book, "STANDARD", ORG, null, null);
         assertEquals("EXISTS", JSON.valueToTree(imports.rows(ADMIN, truth(duplicate, "importId"), 50, null))
@@ -364,7 +399,14 @@ class ServiceHoursDatabaseTest {
         assertEquals(PERSON, committed.at("/records/0/personId").asText());
         assertEquals(rowId, db.queryForObject("SELECT row_id FROM service_import_source WHERE import_id = ?",
                 String.class, importId));
-        assertEquals("1.00", JSON.valueToTree(PointsSummaryResponse.from(points.summary(USER, planId, date, date))).at("/totalPoints").asText());
+        // Verified names and student numbers recognize service, not a membership or a scheduled duty.
+        assertEquals(180, committed.at("/records/0/minutes").asInt());
+        var item = committed.at("/records/0/itemId").asText();
+        var previewCredit = creditPreview(item);
+        assertFalse(previewCredit.has("previewId"));
+        assertFalse(previewCredit.required("conflicts").isEmpty());
+        assertTrue(store.bindings(item).isEmpty());
+        assertEquals("0.00", points.summary(USER, planId, date, date).totalPoints());
     }
 
     @Test
@@ -386,6 +428,7 @@ class ServiceHoursDatabaseTest {
         assertEquals(approved, proposals.review(ADMIN, id, "approve", approval));
         assertEquals("APPROVED", truth(approved, "status"));
         verify(notifications).enqueue(eq(id), eq(PERSON), eq("APPROVED"), any());
+        creditOffline(store.record(approved.at("/resolution/recordId").asText()).itemId());
         assertEquals("0.50", JSON.valueToTree(PointsSummaryResponse.from(points.summary(USER, planId, date, date))).at("/totalPoints").asText());
         assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM service_record_revision WHERE proposal_id = ?", Integer.class, id));
     }
@@ -462,7 +505,6 @@ class ServiceHoursDatabaseTest {
     void candidateQueryUsesHistoricalMembershipAndExcludesPriorOperatorBinding() {
         var from = start(day.minusDays(50));
         var until = from.plusDays(1);
-        db.update("INSERT INTO user_profile(id, openid, status) VALUES (?, 'import-scope-actor', 1)", ADMIN);
         db.update("""
                 INSERT INTO person_foundation_event(id, aggregate_type, aggregate_id, aggregate_version, operation,
                     after_json, operator_user_id, recorded_at, reason, verification_reference, source, receipt_id)
@@ -542,6 +584,7 @@ class ServiceHoursDatabaseTest {
                  "title":"社会实践","date":"%s","reason":"签到表确认"}
                 """.formatted(date)));
         assertFalse(record.has("minutes"));
+        creditOffline(truth(record, "itemId"));
         assertEquals("1.00", points.summary(USER, planId, date, date).totalPoints());
         core.changeRecord(ADMIN, truth(record, "recordId"), "social-practice-correction", body("""
                 {"action":"CORRECT","expectedVersion":"1","minutes":150,"reason":"补充确认时长"}
@@ -646,9 +689,10 @@ class ServiceHoursDatabaseTest {
         String hidden = discoveryPlan(origin, "规则已自动处理", true);
         plans.create(ADMIN, id(), JSON.createObjectNode().put("organizationId", origin).put("name", "未启用方案"));
         for (String category : List.of("VOLUNTEERING", "SOCIAL_PRACTICE")) {
-            String item = truth(schedule.createItem(ADMIN, id(), body("""
-                    {"organizationId":"%s","category":"%s","title":"同源活动","activityId":"313"}
-                    """.formatted(origin, category))), "itemId");
+            var request = JSON.createObjectNode().put("organizationId", origin).put("category", category)
+                    .put("title", "同源活动").put("activityId", "313");
+            request.set("credit", credit(first, second, hidden));
+            String item = truth(schedule.createItem(ADMIN, id(), request), "itemId");
             String session = truth(schedule.createSession(ADMIN, item, id(), body("""
                     {"title":"同源场次","date":"%s","attendanceRule":{"mode":"MANUAL"}}
                     """.formatted(day))), "sessionId");
@@ -686,9 +730,20 @@ class ServiceHoursDatabaseTest {
                 () -> plans.get(classificationOnly, first)).getStatus().value());
     }
 
+    private static ObjectNode planRevision(String json) throws Exception {
+        var revision = (ObjectNode) body(json);
+        revision.putObject("settings")
+                .put("volunteerEvidence", "VERIFIED_ATTENDANCE")
+                .put("dutyEvidence", "SCHEDULE_AND_ATTENDANCE")
+                .put("recognitionWorkdays", 3)
+                .put("awardPeriod", "PARTICIPATION_DATE")
+                .put("learningDeadline", "ON_TIME_ONLY");
+        return revision;
+    }
+
     private String discoveryPlan(String organization, String name, boolean automatic) throws Exception {
         String plan = truth(plans.create(ADMIN, id(), JSON.createObjectNode().put("organizationId", organization).put("name", name)), "planId");
-        var rules = (com.fasterxml.jackson.databind.node.ObjectNode) body("""
+        var rules = planRevision("""
                 {"expectedVersion":"1","effectiveFrom":"%s","historyVisibility":"MEMBERSHIP_PERIOD_ONLY",
                  "rules":[{"project":"VOLUNTEERING","kind":"AGGREGATE_MINUTES","minutesPerPoint":120},
                           {"project":"SOCIAL_PRACTICE","kind":"PER_OCCURRENCE","basePoints":"1.00",
@@ -735,7 +790,7 @@ class ServiceHoursDatabaseTest {
         var evidence = new ArrayList<Map<String,Object>>();
         String resource = "/v1/admin/points/service-records";
         UserContext.setUserId(ADMIN);
-        var creation = mvc.perform(post(resource).header("Idempotency-Key", "mvc-standalone")
+        var creation = mvc.perform(post(resource).with(adminRequest()).header("Idempotency-Key", "mvc-standalone")
                         .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content("""
                                 {"organizationId":"org-service","personId":"person-service","category":"VOLUNTEERING",
                                  "title":"现场服务","date":"%s","minutes":120,"reason":"核对确认"}
@@ -743,6 +798,7 @@ class ServiceHoursDatabaseTest {
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.minutes").value(120)).andReturn();
         evidence.add(responseEvidence(creation));
+        creditOffline(truth(JSON.readTree(creation.getResponse().getContentAsByteArray()), "itemId"));
 
         UserContext.setUserId(USER);
         var summary = mvc.perform(get("/v1/users/me/points/plans/" + planId + "/summary").param("from", date.toString())
@@ -779,7 +835,7 @@ class ServiceHoursDatabaseTest {
                 """;
         UserContext.setUserId(ADMIN);
         if (!attendanceOnly) {
-            var invalid = mvc.perform(post(path + "/decisions").header("Idempotency-Key", reviewKey)
+            var invalid = mvc.perform(post(path + "/decisions").with(adminRequest()).header("Idempotency-Key", reviewKey)
                             .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(decision))
                     .andExpect(status().isBadRequest()).andReturn();
             evidence.add(responseEvidence(invalid));
@@ -788,7 +844,7 @@ class ServiceHoursDatabaseTest {
                     .put("minutes", 90).toString();
         }
 
-        var result = mvc.perform(post(path + "/decisions").header("Idempotency-Key", reviewKey)
+        var result = mvc.perform(post(path + "/decisions").with(adminRequest()).header("Idempotency-Key", reviewKey)
                         .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(decision))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.status").value("APPROVED"))
@@ -828,9 +884,40 @@ class ServiceHoursDatabaseTest {
     }
 
     private String item(String category, String key) throws Exception {
-        return truth(schedule.createItem(ADMIN, key, body("""
-                {"organizationId":"org-service","category":"%s","title":"服务事项"}
-                """.formatted(category))), "itemId");
+        var request = JSON.createObjectNode().put("organizationId", ORG).put("category", category).put("title", "服务事项");
+        request.set("credit", credit(planId));
+        return truth(schedule.createItem(ADMIN, key, request), "itemId");
+    }
+
+    private ObjectNode credit(String... ids) {
+        var credit = JSON.createObjectNode().put("enabled", true);
+        var revisions = credit.putArray("revisions");
+        for (String plan : ids) {
+            revisions.addObject().put("planId", plan).put("revisionId", plans.requirePlan(plan, false).latestRevisionId());
+        }
+        return credit;
+    }
+
+    private JsonNode creditPreview(String item) {
+        var request = JSON.createObjectNode().put("reason", "核对线下签到及适用制度");
+        request.set("credit", credit(planId));
+        return credits.change(ADMIN, item, id(), request, false);
+    }
+
+    private void creditOffline(String item) {
+        assertTrue(store.bindings(item).isEmpty());
+        var preview = creditPreview(item);
+        assertTrue(preview.required("conflicts").isEmpty());
+        var apply = JSON.createObjectNode().put("previewId", truth(preview, "previewId"));
+        credits.change(ADMIN, item, id(), apply, true);
+        assertEquals(1, store.bindings(item).size());
+    }
+
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor adminRequest() {
+        return request -> {
+            AdminRequestAccess.authenticated(request, ADMIN);
+            return request;
+        };
     }
 
     private static JsonNode body(String json) throws Exception { return JSON.readTree(json); }
