@@ -4,6 +4,7 @@ import cn.jualn.miniapp.module.activity.entity.Activity;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 import java.util.Collection;
@@ -19,6 +20,10 @@ import java.util.List;
  */
 @Mapper
 public interface ActivityMapper extends BaseMapper<Activity> {
+    /** 已授权详情的只读统计投影，不参与资格判断。 */
+    @Select("SELECT COUNT(*) FROM like_record WHERE target_type=2 AND target_id=#{id}")
+    int countLikes(@Param("id") long id);
+
     @Update("""
             UPDATE activity
             SET registration_audience = #{audience,jdbcType=VARCHAR},

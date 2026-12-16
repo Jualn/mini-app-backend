@@ -35,7 +35,6 @@
                p.is_featured AS featured,
                COALESCE(reports.report_count, 0) AS report_count,
                COALESCE(p.view_count, 0) AS view_count,
-               CASE WHEN p.post_type IN('NORMAL','MENTOR_QA') THEN (SELECT COUNT(*) FROM like_record lr WHERE lr.target_type=1 AND lr.target_id=p.id) ELSE COALESCE(p.like_count,0) END AS like_count,
                CASE WHEN p.post_type IN('NORMAL','MENTOR_QA') THEN (SELECT COUNT(*) FROM comment n WHERE n.target_type=1 AND n.target_id=p.id AND n.status=1 AND n.deleted_at IS NULL AND (n.parent_id IS NULL OR EXISTS(SELECT 1 FROM comment root WHERE root.id=n.parent_id AND root.parent_id IS NULL AND root.target_id=n.target_id AND root.target_type=1 AND ((root.status=1 AND root.deleted_at IS NULL) OR (root.status IN(3,4) AND n.community_thread=TRUE))))) ELSE COALESCE(p.comment_count,0) END AS comment_count,
                COALESCE(p.share_count, 0) AS share_count,
                p.published_at,
@@ -66,7 +65,6 @@
                NULL AS featured,
                COALESCE(reports.report_count, 0) AS report_count,
                NULL AS view_count,
-               COALESCE(c.like_count, 0) AS like_count,
                COALESCE(c.reply_count, 0) AS comment_count,
                NULL AS share_count,
                c.created_at AS published_at,
@@ -83,7 +81,8 @@
         ) reports ON reports.target_id = c.id
     </sql>
 
-    <select id="selectPage" resultType="cn.jualn.miniapp.module.content.mapper.AdminContentListRow">
+    <!-- The inner page applies existing authorization, filters and cursor before reading like facts. -->
+    <sql id="pageWithLikes">
         SELECT content.post_type,content.category_id,content.id,
                content.type,
                content.title,
@@ -96,13 +95,36 @@
                content.featured,
                content.report_count,
                content.view_count,
-               content.like_count,
+               (SELECT COUNT(*) FROM like_record lr
+                WHERE lr.target_type=CASE content.type WHEN 'post' THEN 1 WHEN 'comment' THEN 4 END
+                  AND lr.target_id=content.id) AS like_count,
                content.comment_count,
                content.share_count,
                content.published_at,
                content.updated_at,
                content.deleted_at,
                content.raw_status
+    </sql>
+    <sql id="pageOrder">
+        <choose>
+            <when test="sort == 'most-viewed'">
+                ORDER BY COALESCE(content.view_count, 0) DESC,
+                         content.updated_at DESC, content.type ASC, content.id DESC
+            </when>
+            <when test="sort == 'most-reported'">
+                ORDER BY content.report_count DESC,
+                         content.updated_at DESC, content.type ASC, content.id DESC
+            </when>
+            <otherwise>
+                ORDER BY content.updated_at DESC, content.type ASC, content.id DESC
+            </otherwise>
+        </choose>
+    </sql>
+
+    <select id="selectPage" resultType="cn.jualn.miniapp.module.content.mapper.AdminContentListRow">
+        <include refid="pageWithLikes"/>
+        FROM (
+        SELECT content.*
         FROM (<include refid="contentListUnion"/>) content
         WHERE 1 = 1 AND NOT EXISTS(SELECT 1 FROM post_growth_record g WHERE g.post_id=CASE WHEN content.type='post' THEN content.id ELSE (SELECT c.target_id FROM comment c WHERE c.id=content.id AND c.target_type=1) END)
         <if test="namespaces != null">
@@ -168,41 +190,15 @@
                     AND content.id &lt; #{cursorId})
             )
         </if>
-        <choose>
-            <when test="sort == 'most-viewed'">
-                ORDER BY COALESCE(content.view_count, 0) DESC,
-                         content.updated_at DESC, content.type ASC, content.id DESC
-            </when>
-            <when test="sort == 'most-reported'">
-                ORDER BY content.report_count DESC,
-                         content.updated_at DESC, content.type ASC, content.id DESC
-            </when>
-            <otherwise>
-                ORDER BY content.updated_at DESC, content.type ASC, content.id DESC
-            </otherwise>
-        </choose>
+        <include refid="pageOrder"/>
         LIMIT #{limit}
+        ) content
+        <include refid="pageOrder"/>
     </select>
     <select id="selectGrowthPage" resultType="cn.jualn.miniapp.module.content.mapper.AdminContentListRow">
-        SELECT content.post_type,content.category_id,content.id,
-               content.type,
-               content.title,
-               content.content_preview,
-               content.author_id,
-               content.author_name,
-               content.status,
-               content.audit_status,
-               content.pinned,
-               content.featured,
-               content.report_count,
-               content.view_count,
-               content.like_count,
-               content.comment_count,
-               content.share_count,
-               content.published_at,
-               content.updated_at,
-               content.deleted_at,
-               content.raw_status
+        <include refid="pageWithLikes"/>
+        FROM (
+        SELECT content.*
         FROM (<include refid="contentListUnion"/>) content
         WHERE EXISTS(SELECT 1 FROM post_growth_record g WHERE g.post_id=CASE WHEN content.type='post' THEN content.id ELSE (SELECT c.target_id FROM comment c WHERE c.id=content.id AND c.target_type=1) END
         <if test="growthType != null and growthType != 'ALL'">AND g.record_type=#{growthType}</if>
@@ -271,20 +267,10 @@
                     AND content.id &lt; #{cursorId})
             )
         </if>
-        <choose>
-            <when test="sort == 'most-viewed'">
-                ORDER BY COALESCE(content.view_count, 0) DESC,
-                         content.updated_at DESC, content.type ASC, content.id DESC
-            </when>
-            <when test="sort == 'most-reported'">
-                ORDER BY content.report_count DESC,
-                         content.updated_at DESC, content.type ASC, content.id DESC
-            </when>
-            <otherwise>
-                ORDER BY content.updated_at DESC, content.type ASC, content.id DESC
-            </otherwise>
-        </choose>
+        <include refid="pageOrder"/>
         LIMIT #{limit}
+        ) content
+        <include refid="pageOrder"/>
     </select>
 
     <sql id="summaryQuery">
@@ -369,7 +355,7 @@
                (SELECT COUNT(*) FROM report r
                 WHERE r.target_type = 1 AND r.target_id = p.id AND r.status = 0) AS report_count,
                COALESCE(p.view_count, 0) AS view_count,
-               CASE WHEN p.post_type IN('NORMAL','MENTOR_QA') THEN (SELECT COUNT(*) FROM like_record lr WHERE lr.target_type=1 AND lr.target_id=p.id) ELSE COALESCE(p.like_count,0) END AS like_count,
+               (SELECT COUNT(*) FROM like_record lr WHERE lr.target_type=1 AND lr.target_id=p.id) AS like_count,
                CASE WHEN p.post_type IN('NORMAL','MENTOR_QA') THEN (SELECT COUNT(*) FROM comment n WHERE n.target_type=1 AND n.target_id=p.id AND n.status=1 AND n.deleted_at IS NULL AND (n.parent_id IS NULL OR EXISTS(SELECT 1 FROM comment root WHERE root.id=n.parent_id AND root.parent_id IS NULL AND root.target_id=n.target_id AND root.target_type=1 AND ((root.status=1 AND root.deleted_at IS NULL) OR (root.status IN(3,4) AND n.community_thread=TRUE))))) ELSE COALESCE(p.comment_count,0) END AS comment_count,
                COALESCE(p.share_count, 0) AS share_count,
                p.published_at,
@@ -402,7 +388,7 @@
                (SELECT COUNT(*) FROM report r
                 WHERE r.target_type = 4 AND r.target_id = c.id AND r.status = 0) AS report_count,
                NULL AS view_count,
-               COALESCE(c.like_count, 0) AS like_count,
+               (SELECT COUNT(*) FROM like_record lr WHERE lr.target_type=4 AND lr.target_id=c.id) AS like_count,
                COALESCE(c.reply_count, 0) AS comment_count,
                NULL AS share_count,
                c.created_at AS published_at,

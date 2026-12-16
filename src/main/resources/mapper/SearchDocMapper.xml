@@ -24,6 +24,12 @@
     </delete>
 
     <select id="selectSearchResults" resultType="cn.jualn.miniapp.module.search.mapper.SearchDocMapper$HitRow">
+        SELECT hits.targetType, hits.targetId, hits.title, hits.summary,
+               (SELECT COUNT(*) FROM like_record lr
+                 WHERE lr.target_type=CASE hits.targetType WHEN 'POST' THEN 1 WHEN 'ACTIVITY' THEN 2 END
+                   AND lr.target_id=hits.targetId) AS likeCount,
+               hits.commentCount, hits.viewCount, hits.publishedAt
+        FROM (
         <choose>
             <when test="targetType != null and targetType == 1">
                 SELECT
@@ -32,7 +38,6 @@
                 COALESCE(NULLIF(p.title, ''), LEFT(p.content, 40)) AS title,
                 IF(CHAR_LENGTH(p.content) &gt; 120, CONCAT(LEFT(p.content, 120), '...'),
                 p.content) AS summary,
-                IFNULL(p.like_count, 0) AS likeCount,
                 IFNULL(p.comment_count, 0) AS commentCount,
                 IFNULL(p.view_count, 0) AS viewCount,
                 sd.published_at AS publishedAt
@@ -58,7 +63,6 @@
                 a.title AS title,
                 IF(CHAR_LENGTH(CONCAT_WS(' ', a.location, a.summary)) &gt; 120, CONCAT(LEFT(CONCAT_WS(' ', a.location,
                 a.summary), 120), '...'), CONCAT_WS(' ', a.location, a.summary)) AS summary,
-                IFNULL(a.like_count, 0) AS likeCount,
                 IFNULL(a.comment_count, 0) AS commentCount,
                 IFNULL(a.view_count, 0) AS viewCount,
                 sd.published_at AS publishedAt
@@ -85,7 +89,6 @@
                 sd.target_id AS targetId,
                 COALESCE(NULLIF(p.title, ''), LEFT(p.content, 40)) AS title,
                 IF(CHAR_LENGTH(p.content) &gt; 120, CONCAT(LEFT(p.content, 120), '...'), p.content) AS summary,
-                IFNULL(p.like_count, 0) AS likeCount,
                 IFNULL(p.comment_count, 0) AS commentCount,
                 IFNULL(p.view_count, 0) AS viewCount,
                 sd.published_at AS publishedAt
@@ -104,7 +107,6 @@
                 a.title AS title,
                 IF(CHAR_LENGTH(CONCAT_WS(' ', a.location, a.summary)) &gt; 120, CONCAT(LEFT(CONCAT_WS(' ',
                 a.location, a.summary), 120), '...'), CONCAT_WS(' ', a.location, a.summary)) AS summary,
-                IFNULL(a.like_count, 0) AS likeCount,
                 IFNULL(a.comment_count, 0) AS commentCount,
                 IFNULL(a.view_count, 0) AS viewCount,
                 sd.published_at AS publishedAt
@@ -125,6 +127,8 @@
                 LIMIT #{limit}
             </otherwise>
         </choose>
+        ) hits
+        ORDER BY hits.publishedAt DESC, hits.targetId DESC
     </select>
 
     <select id="selectTabCounts" resultType="cn.jualn.miniapp.module.search.mapper.SearchDocMapper$CountRow">

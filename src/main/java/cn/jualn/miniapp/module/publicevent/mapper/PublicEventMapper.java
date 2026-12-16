@@ -8,6 +8,7 @@ import java.util.Collection;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 /**
@@ -20,6 +21,10 @@ import org.apache.ibatis.annotations.Update;
  */
 @Mapper
 public interface PublicEventMapper extends BaseMapper<PublicEvent> {
+    /** 已授权详情的只读统计投影，不参与资格判断。 */
+    @Select("SELECT COUNT(*) FROM like_record WHERE target_type=3 AND target_id=#{id}")
+    int countLikes(@Param("id") long id);
+
     @org.apache.ibatis.annotations.Select("SELECT id, publish_status, lifecycle_status, contract_version " +
             "FROM public_event WHERE id = #{id} AND deleted_at IS NULL")
     PublicEvent selectReminderStatus(@Param("id") Long id);

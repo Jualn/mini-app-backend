@@ -250,7 +250,7 @@ ActivityQueries / PublicEventQueries 负责公开详情和列表，ActivityAdmin
 
 Activity 的管理配置、可见范围、报名记录与服务场次绑定仍由 Activity 所有。Points 为活动提供积分与服务时长能力，只操作自己拥有的事项、场次和参与事实；活动发布、报名和取消在原事务中衔接这两侧的操作，不通过跨模块 Mapper 代写。Points 的报名候选查询使用 Activity 公开的报名事实，受控跨表条件使用调用方自己的投影；Person 的批次事实通过其权威读取或报表投影获取。
 
-InteractionLikes、InteractionShares、InteractionViews 分别拥有点赞、分享和浏览写用例，InteractionLikeQueries 提供当前用户点赞状态及可见历史，InteractionCounts 提供计数查询；调用方只依赖实际能力，不保留 InteractService 转发总入口。InteractionAccess 复用主体 owner 的当前可见性/写入锁定检查，并保留 Article 及其评论的条件登录与当前账号资格复核。LikeNotifications 冻结实际新增点赞的通知快照和既有 sourceKey，仍在点赞事务中创建通知意图；LikeCache 仅负责提交后的点赞状态与计数缓存同步。普通浏览仍写 Redis 增量，Article 仍写按用户/上海业务日期去重的浏览记录并重建统计；既有 InteractCountSyncTask 继续负责普通计数回写，本次不改变回写或恢复协议。
+InteractionLikes、InteractionShares、InteractionViews 分别拥有点赞、分享和浏览写用例，InteractionLikeQueries 提供当前用户点赞状态及可见历史，InteractionCounts 提供计数查询；调用方只依赖实际能力，不保留 InteractService 转发总入口。InteractionAccess 复用主体 owner 的当前可见性/写入锁定检查，并保留 Article 及其评论的条件登录与当前账号资格复核。LikeNotifications 冻结实际新增点赞的通知快照和既有 sourceKey，仍在点赞事务中创建通知意图；点赞关系及展示计数以持久化 `like_record` 为准，正常详情、列表和搜索的计数不依赖旧 Redis 键或主体表旧冗余字段；列表只聚合已授权的当前页目标。LikeCache 仅提交后使旧键失效，InteractCountSyncTask 不再用 Redis 绝对值覆盖点赞计数。普通浏览保留 Redis 近似增量：原子累加并登记，任务有界取走增量和登记，成功写入后不再删登记。明确未写入时可将增量原子加回，提交结果未知不重放；已取走但崩溃、Redis 故障、到期及存量登记缺失仍可能丢数。普通浏览投影不提供持久事件或恰好一次保证；Post 社区及 Article 按用户/上海业务日期去重的持久写入不变。
 
 PublicEventDetails 依据已经授权或锁定的主体组装详情，不调用个人互动查询；PublicEventNotifications 承接原事务内的提醒和通知协作。PublicEvent 的订阅接口只返回业务状态或接收者 ID，不输出持久化 Entity。通知 fan-out 通过订阅 owner 的有上界查询同时应用 after / upper / limit；不能先取无上界页再在内存截掉超界账号。浏览计数的 Mapper 投影归 PublicEvent，不引用 Interact 的持久化 DTO。媒体与 Timeline 的读写仍通过所属能力；共享 HTTP 表示/纯 Converter 复用不等于跨模块状态所有权。上述源码边界不替代真实数据库事务、通知恢复或客户端联调验收。
 

@@ -102,6 +102,8 @@ public class ActivityQueries {
             redisService.set(cacheKey, detailBO, RedisKeyConstant.ACTIVITY_DETAIL_TTL);
         }
 
+        // 即使主体详情命中旧缓存，赞数仍读取当前关系。
+        detailBO.setLikeCount(activityMapper.countLikes(id));
         detailBO.setParticipation(participation.publicPlan(id));
         detailBO.setUnits(participation.units(id));
         detailBO.setPublishStatus(visibleActivity.getPublishStatus());
@@ -120,6 +122,7 @@ public class ActivityQueries {
     public ActivityDetailBO getActivityResource(Long id) {
         Activity activity = getVisibleActivityOrThrow(id);
         ActivityDetailBO result = activityConverter.toDetailBO(activity);
+        result.setLikeCount(activityMapper.countLikes(id));
         result.setAttachmentItems(mediaQueries.listAttachments(TargetType.ACTIVITY, id));
         result.setTimelineItems(timelineService.listTimelinesByTarget(TargetType.ACTIVITY, id));
         result.setSections(eventContentService.sections(TargetType.ACTIVITY, id));

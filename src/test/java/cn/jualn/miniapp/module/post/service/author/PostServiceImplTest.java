@@ -127,7 +127,8 @@ class PostServiceImplTest {
         when(projections.toDetail(post)).thenReturn(detailBO);
         when(interactService.isLiked(TargetType.POST, 88L)).thenReturn(false);
 
-        service.getPostDetail(88L);
+        when(postMapper.communityLikeCount(88L)).thenReturn(5);
+        assertEquals(5, service.getPostDetail(88L).getLikeCount());
 
         org.mockito.Mockito.verifyNoInteractions(redisService);
     }

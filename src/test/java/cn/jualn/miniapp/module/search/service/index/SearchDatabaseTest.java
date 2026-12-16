@@ -67,6 +67,28 @@ class SearchDatabaseTest {
     }
 
     @Test
+    void pagedSearchUsesCurrentRelationsPerTypeEvenWhenLegacyTotalsAndIdsOverlap() {
+        String keyword = "清泉研习";
+        db.update("INSERT INTO post(id,user_id,content,status,audit_status,published_at,like_count) "
+                + "VALUES(8101,42,?,2,1,?,89)", keyword, PUBLISHED);
+        db.update("INSERT INTO activity(id,user_id,title,publish_status,published_at,like_count) "
+                + "VALUES(8101,42,?,1,?,99)", keyword, PUBLISHED.plusSeconds(1));
+        search.upsert(1, 8101L, keyword, 1, PUBLISHED);
+        search.upsert(2, 8101L, keyword, 1, PUBLISHED.plusSeconds(1));
+        db.update("INSERT INTO like_record(user_id,target_type,target_id) "
+                + "VALUES(11,1,8101),(11,2,8101),(12,2,8101),(11,4,8101)");
+
+        var hits = search.selectSearchResults(keyword, null, null, null, 20, ANONYMOUS);
+        assertEquals(List.of(TargetType.ACTIVITY, TargetType.POST),
+                hits.stream().map(SearchDocMapper.HitRow::targetType).toList());
+        assertEquals(List.of(2, 1), hits.stream().map(SearchDocMapper.HitRow::likeCount).toList());
+        assertEquals(2, activities.countLikes(8101L));
+        assertEquals(1, db.update("DELETE FROM like_record WHERE target_type=1 AND target_id=8101"));
+        assertEquals(0, search.selectSearchResults(keyword, 1, null, null, 1, ANONYMOUS).get(0).likeCount());
+        assertEquals(2, search.selectSearchResults(keyword, 2, null, null, 1, ANONYMOUS).get(0).likeCount());
+    }
+
+    @Test
     void indexedActivitiesRequirePositiveCurrentAudienceEvidenceForListAndCount() {
         db.update("INSERT INTO activity(id,user_id,title,publish_status,published_at) VALUES(4101,42,?,1,?)", TOPIC, PUBLISHED);
         search.upsert(2, 4101L, TOPIC, 1, PUBLISHED);

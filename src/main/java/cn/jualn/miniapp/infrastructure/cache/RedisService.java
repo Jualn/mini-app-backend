@@ -419,8 +419,7 @@ public class RedisService {
     /**
      * 计数器按指定步长增减，同时刷新 TTL。
      *
-     * <p>用于 view_delta 同步失败回补：如果已经 GETDEL 取出 delta，
-     * 但 DB 更新失败，需要把 delta 加回 Redis，并刷新 TTL。</p>
+     * <p>只更新独立计数器。需要同时登记待处理增量时使用 addPendingDelta。</p>
      *
      * @param key   计数器 key
      * @param delta 增量，可正可负
@@ -492,8 +491,7 @@ public class RedisService {
     /**
      * 原子获取并删除 Long 计数器。
      *
-     * <p>用于 view_delta 刷库：取出未同步增量后立即删除 Redis key。
-     * 若 DB 更新失败，调用方需要用 incrementByAndRefresh 把 delta 加回去。</p>
+     * 不涉及关联集合；需要同时移除待处理标记时使用 takePendingDelta。
      *
      * @param key Redis key
      * @return 删除前的 Long 值；key 不存在或异常返回 null
@@ -741,25 +739,82 @@ public class RedisService {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // Set 操作（脏数据集合：LIKE_DIRTY_SET / VIEW_DIRTY_SET）
+    // 近似增量与扫描索引。脚本只串行化同一 Redis 内的竞争，不跨 MySQL 保证提交。
+    // 脚本依赖单实例或同槽；现有两类 key 不保证在 Redis Cluster 内同槽。
+    // 集合成员沿用现有模板的值序列化；KEYS 是原始字符串，两个字节序列不可混用。
+    private static final DefaultRedisScript<String> ADD_PENDING = new DefaultRedisScript<>("""
+            redis.call('SADD', KEYS[2], ARGV[1])
+            redis.call('INCRBY', KEYS[1], ARGV[2])
+            redis.call('PEXPIRE', KEYS[1], ARGV[3])
+            return 'OK'
+            """, String.class);
+
+    private static final DefaultRedisScript<String> TAKE_PENDING = new DefaultRedisScript<>("""
+            if redis.call('SISMEMBER', KEYS[2], ARGV[1]) == 0 then return '0' end
+            local value = redis.call('GET', KEYS[1])
+            if value and (not string.match(value, '^%d+$') or #value > 19 or
+                          (#value == 19 and value > '9223372036854775807')) then
+                return redis.error_reply('Invalid pending counter')
+            end
+            redis.call('SREM', KEYS[2], ARGV[1])
+            if not value then return '0' end
+            redis.call('DEL', KEYS[1])
+            return value
+            """, String.class);
+
+    /** Register first: a failed INCR may leave an empty marker, never a new unmarked increment. */
+    public boolean addPendingDelta(String key, String index, long delta, Duration ttl) {
+        if (delta <= 0 || ttl.toMillis() <= 0) throw new IllegalArgumentException("Positive delta and TTL required");
+        try {
+            return "OK".equals(redisTemplate.execute(ADD_PENDING, RedisSerializer.byteArray(),
+                    redisTemplate.getStringSerializer(), List.of(key, index), setMember(key),
+                    Long.toString(delta).getBytes(StandardCharsets.US_ASCII),
+                    Long.toString(ttl.toMillis()).getBytes(StandardCharsets.US_ASCII)));
+        } catch (RuntimeException failure) {
+            logFailure("addPendingDelta", failure);
+            return false;
+        }
+    }
+
+    /** 0 means expired/already taken. Null means unknown outcome: don't delete again or issue a DB write. */
+    public Long takePendingDelta(String key, String index) {
+        try {
+            String value = redisTemplate.execute(TAKE_PENDING, RedisSerializer.byteArray(),
+                    redisTemplate.getStringSerializer(), List.of(key, index), setMember(key));
+            return value == null ? null : Long.valueOf(value);
+        } catch (RuntimeException failure) {
+            logFailure("takePendingDelta", failure);
+            return null;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private byte[] setMember(String key) {
+        var serializer = (RedisSerializer<Object>) redisTemplate.getValueSerializer();
+        return Objects.requireNonNull(serializer.serialize(key));
+    }
+
+    /** Non-destructive sample. Multiple scanners may receive the same key; only the atomic take grants a delta. */
+    public Set<String> sampleMembers(String index, int limit) {
+        if (limit <= 0) throw new IllegalArgumentException("Positive sample size required");
+        try {
+            Set<Object> sample = redisTemplate.opsForSet().distinctRandomMembers(index, limit);
+            if (sample == null || sample.isEmpty()) return Set.of();
+            Set<String> result = new HashSet<>();
+            for (Object member : sample) {
+                if (member instanceof String key) result.add(key);
+            }
+            return result;
+        } catch (RuntimeException failure) {
+            logFailure("sampleMembers", failure);
+            return Set.of();
+        }
+    }
+
+    // Set 操作
     // ─────────────────────────────────────────────────────────────────────────
 
-    /**
-     * 向集合添加一个或多个成员（SADD）。
-     *
-     * <p><b>适用场景</b>：写时登记脏 key，如点赞/浏览计数发生变更时，
-     * 将对应的 count key 记入待同步集合，供定时任务按需消费，
-     * 替代全量 SCAN 扫描 keyspace。</p>
-     *
-     * <pre>{@code
-     * // 计数写入后登记脏 key，O(1)，不影响主链路
-     * redisService.sAdd(RedisKeyConstant.LIKE_DIRTY_SET, countKey);
-     * }</pre>
-     *
-     * @param key     集合 key
-     * @param members 要添加的成员（可变参数，支持批量登记）
-     * @return 实际新增的成员数量（已存在的不计入）；异常返回 0
-     */
+    /** 添加集合成员。单独的 SADD 不保证与之前写入的原子性。 */
     public long sAdd(String key, String... members) {
         if (!StringUtils.hasText(key) || members == null || members.length == 0) {
             return 0L;
@@ -773,25 +828,7 @@ public class RedisService {
         }
     }
 
-    /**
-     * 获取集合中的所有成员（sMEMBERS）。
-     *
-     * <p><b>适用场景</b>：定时同步任务取出全部待处理的脏 key，
-     * 配合 {@link #delete} 先摘除集合再逐条处理，
-     * 确保处理期间新增的脏 key 进入下一轮，不会被遗漏也不会被重复处理。</p>
-     *
-     * <pre>{@code
-     * Set<String> dirtyKeys = redisService.sMembers(RedisKeyConstant.LIKE_DIRTY_SET);
-     * if (dirtyKeys.isEmpty()) return 0;
-     * redisService.delete(RedisKeyConstant.LIKE_DIRTY_SET); // 先摘，再处理
-     * for (String key : dirtyKeys) { ... }
-     * }</pre>
-     *
-     * <p>注意：集合元素量较大时（万级以上），建议改用 SSCAN 分批处理，
-     * 当前计数器场景 key 量有限，sMEMBERS 一次性返回即可。</p>
-     *
-     * @return 集合所有成员；key 不存在或异常返回空集合，不返回 null
-     */
+    /** 只用于规模受限的小集合；SMEMBERS 和 DEL 不能组合为原子认领。 */
     public Set<String> sMembers(String key) {
         if (!StringUtils.hasText(key)) {
             return Set.of();
@@ -819,7 +856,7 @@ public class RedisService {
     /**
      * 从集合中移除一个或多个成员（SREM）。
      *
-     * <p>用于定时任务处理完成后，从 VIEW_DIRTY_SET 中移除已同步的 delta key。</p>
+     * 不用于增量提交后的清理，提交期间可能已有新成员。
      *
      * @param key     集合 key
      * @param members 要移除的成员

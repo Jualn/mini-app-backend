@@ -105,7 +105,7 @@ public class ActivityAdminQueries {
                 .organizer(activity.getOrganizer())
                 .officialCapacity(activity.getCapacity())
                 .commentCount(activity.getCommentCount())
-                .likeCount(activity.getLikeCount())
+                .likeCount(activityMapper.countLikes(id))
                 .viewCount(activity.getViewCount())
                 .subscriberCount(activityEnrollmentService.countActiveSubscribers(id))
                 .notifyEnabledSubscriberCount(activityEnrollmentService.countNotifyEnabledSubscribers(id))

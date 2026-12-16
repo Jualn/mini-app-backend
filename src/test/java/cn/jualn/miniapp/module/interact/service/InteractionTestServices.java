@@ -50,7 +50,7 @@ public class InteractionTestServices {
         var notifications = new LikeNotifications(postNotificationFacts, commentNotificationFacts, userService, notifyService, articleService, commentTargetAccess, articleCommentNotifications, publicPosts);
         var cache = new LikeCache(redisService);
         likes = new InteractionLikes(likeRecordMapper, articleService, access, notifications, cache);
-        likeQueries = new InteractionLikeQueries(likeRecordMapper, redisService, access);
+        likeQueries = new InteractionLikeQueries(likeRecordMapper, access);
         counts = new InteractionCounts(likeRecordMapper, shareRecordMapper, redisService, subjects, articleService, access);
         shares = new InteractionShares(shareRecordMapper, articleService, access, org.mockito.Mockito.mock(cn.jualn.miniapp.module.interact.mapper.PostInteractionMapper.class));
         views = new InteractionViews(redisService, articleService, viewLogMapper, access, org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.personal.SavedPosts.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.interact.mapper.PostInteractionMapper.class));

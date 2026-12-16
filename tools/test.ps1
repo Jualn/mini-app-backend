@@ -9,10 +9,12 @@ $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot -Parent
 $sessionEntry=[IO.Path]::GetFullPath((Join-Path $repo '../Operations/scripts/local/test-session.ps1'))
 if (-not (Test-Path -LiteralPath $sessionEntry)) {throw 'The project Operations test session entry is required.'}
-$classes=@{AdminAudit='AdminBusinessContractDatabaseTest';Async='AsyncInfrastructureIntegrationTest';AdminQr='AdminQrLoginRedisTest'}
-$selectedClass=$classes[$Suite]
-if (-not $TestSelector) {$TestSelector=$selectedClass}
-if ($TestSelector -notmatch ('^'+$selectedClass+'(#[A-Za-z0-9_*]+)?$')) {throw 'Selector must stay within the selected managed suite.'}
+$classes=@{AdminAudit=@('AdminBusinessContractDatabaseTest');Async=@('AsyncInfrastructureIntegrationTest','PendingDeltaRedisTest');AdminQr=@('AdminQrLoginRedisTest')}
+$allowedClasses=$classes[$Suite]
+if (-not $TestSelector) {$TestSelector=$allowedClasses[0]}
+if ($TestSelector -match '^([A-Za-z0-9]+)(#[A-Za-z0-9_*]+)?$' -and $Matches[1] -in $allowedClasses) {
+    $selectedClass=$Matches[1]
+} else {throw 'Selector must stay within the selected managed suite.'}
 & $sessionEntry -Suite $Suite -KeepFailedResources:$KeepFailedResources -Run {
         param($resource)
         $properties=@{'jualn.project.test'='true'}

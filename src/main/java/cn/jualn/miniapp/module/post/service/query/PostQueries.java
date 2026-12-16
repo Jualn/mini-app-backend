@@ -159,6 +159,7 @@ public class PostQueries {
         detailBO.setTopics(projection.topics().getOrDefault(postId, List.of()));
         detailBO.setCommentPermission(permissions.answer(UserContext.getUserId(), post.getPostType()));
         if("MENTOR_QA".equals(post.getPostType()))detailBO.setQaSummary(mentorQuestions.getObject().summary(postId));
+        detailBO.setLikeCount(postMapper.communityLikeCount(postId));
         detailBO.setLiked(interactionLikeQueries.isLiked(TargetType.POST, postId));
         if("NORMAL".equals(post.getPostType())) detailBO.setCommentCount(postMapper.communityCommentCounts(List.of(postId)).stream().findFirst().map(PostDiscussionCount::count).orElse(0));
         return detailBO;

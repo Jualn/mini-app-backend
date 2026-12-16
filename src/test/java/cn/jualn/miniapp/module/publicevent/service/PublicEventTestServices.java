@@ -40,7 +40,7 @@ public class PublicEventTestServices {
             PublicEventSubscriptionService examSubscriptionService,
             NotifyService notifyService,
             EventContactCodec eventContactCodec) {
-        var details = new PublicEventDetails(eventContentService, examConverter, mediaQueries, timelineService);
+        var details = new PublicEventDetails(eventContentService, examConverter, mediaQueries, timelineService, examInfoMapper);
         var notifications = new PublicEventNotifications(timelineService, notifyService);
         queries = new PublicEventQueries(details, examInfoMapper, examConverter, timelineService, interactService,
                 examSubscriptionService, eventContactCodec);

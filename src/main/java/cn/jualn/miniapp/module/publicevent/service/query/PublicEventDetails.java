@@ -5,6 +5,7 @@ import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
 import cn.jualn.miniapp.module.media.api.MediaQueries;
 import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
+import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
 import cn.jualn.miniapp.module.publicevent.model.PublicEventDetail;
 import cn.jualn.miniapp.module.publicevent.service.projection.PublicEventProjection;
 import cn.jualn.miniapp.module.timeline.service.CardTimelinePolicy;
@@ -21,9 +22,11 @@ public class PublicEventDetails {
     private final PublicEventProjection examConverter;
     private final MediaQueries mediaQueries;
     private final TimelineService timelineService;
+    private final PublicEventMapper events;
 
     public PublicEventDetail load(PublicEvent exam) {
         PublicEventDetail detail = examConverter.toDetail(exam);
+        detail.setLikeCount(events.countLikes(exam.getId()));
         detail.setAttachmentItems(mediaQueries.listAttachments(TargetType.EXAM, exam.getId()));
         detail.setTimelineItems(timelineService.listTimelinesByTarget(TargetType.EXAM, exam.getId()));
         detail.setCardTimeline(CardTimelinePolicy.select(detail.getTimelineItems(),

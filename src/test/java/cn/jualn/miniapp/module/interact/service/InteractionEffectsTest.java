@@ -50,31 +50,29 @@ class InteractionEffectsTest {
     }
 
     @Test
-    void like_shouldInsertAndUpdateCache() {
+    void like_shouldInsertAndInvalidateLegacyEntriesEvenWhenCold() {
         UserContext.setUserId(8L);
         when(likeRecordMapper.insert(any(LikeRecord.class))).thenReturn(1);
-        when(redisService.getLong(RedisKeyConstant.likeCount(TargetType.POST.getKey(), 100L))).thenReturn(5L);
 
         service.likes().like(TargetType.POST, 100L);
 
         verify(likeRecordMapper).insert(any(LikeRecord.class));
-        verify(redisService).set(RedisKeyConstant.likeStatus(8L, TargetType.POST.getKey(), 100L), "1", RedisKeyConstant.LIKE_STATUS_TTL);
-        verify(redisService).incrementAndRefresh(RedisKeyConstant.likeCount(TargetType.POST.getKey(), 100L), RedisKeyConstant.LIKE_COUNT_TTL);
-        verify(redisService).sAdd(RedisKeyConstant.LIKE_DIRTY_SET, RedisKeyConstant.likeCount(TargetType.POST.getKey(), 100L));
+        verify(redisService).delete(RedisKeyConstant.likeStatus(8L, "post", 100L));
+        verify(redisService).delete(RedisKeyConstant.likeCount("post", 100L));
+        org.mockito.Mockito.verifyNoMoreInteractions(redisService);
     }
 
     @Test
-    void unlike_shouldDeleteAndUpdateCache() {
+    void unlike_shouldDeleteAndInvalidateLegacyEntriesEvenWhenCold() {
         UserContext.setUserId(8L);
         when(likeRecordMapper.delete(any())).thenReturn(1);
-        when(redisService.getLong(RedisKeyConstant.likeCount(TargetType.POST.getKey(), 100L))).thenReturn(5L);
 
         service.likes().unlike(TargetType.POST, 100L);
 
         verify(likeRecordMapper).delete(any());
-        verify(redisService).setNullPlaceholder(RedisKeyConstant.likeStatus(8L, TargetType.POST.getKey(), 100L), RedisKeyConstant.LIKE_STATUS_TTL);
-        verify(redisService).decrementAndRefresh(RedisKeyConstant.likeCount(TargetType.POST.getKey(), 100L), RedisKeyConstant.LIKE_COUNT_TTL);
-        verify(redisService).sAdd(RedisKeyConstant.LIKE_DIRTY_SET, RedisKeyConstant.likeCount(TargetType.POST.getKey(), 100L));
+        verify(redisService).delete(RedisKeyConstant.likeStatus(8L, "post", 100L));
+        verify(redisService).delete(RedisKeyConstant.likeCount("post", 100L));
+        org.mockito.Mockito.verifyNoMoreInteractions(redisService);
     }
 
     @Test

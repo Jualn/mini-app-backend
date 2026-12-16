@@ -47,7 +47,9 @@
     </update>
 
     <select id="selectPostListBatchByIds" resultType="cn.jualn.miniapp.module.post.model.PostSummary">
-        SELECT id, title, content, like_count, comment_count, view_count, published_at
+        SELECT id, title, content,
+               (SELECT COUNT(*) FROM like_record lr WHERE lr.target_type=1 AND lr.target_id=post.id) AS like_count,
+               comment_count, view_count, published_at
         FROM post
         WHERE NOT EXISTS(SELECT 1 FROM post_growth_record g WHERE g.post_id=post.id) AND status = 2 AND audit_status = 1 AND admin_hidden=FALSE AND deleted_at IS NULL AND id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">

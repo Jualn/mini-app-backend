@@ -39,8 +39,7 @@ public class InteractionViews {
         }
 
         String deltaKey = RedisKeyConstant.viewDelta(targetType.getKey(), targetId);
-        redisService.incrementAndRefresh(deltaKey, RedisKeyConstant.VIEW_DELTA_TTL);
-        redisService.sAdd(RedisKeyConstant.VIEW_DIRTY_SET, deltaKey);
+        redisService.addPendingDelta(deltaKey, RedisKeyConstant.VIEW_DIRTY_SET, 1L, RedisKeyConstant.VIEW_DELTA_TTL);
     }
 
     /** 最近浏览每次更新；只有当天首次打开才由 Post 递增计数。 */

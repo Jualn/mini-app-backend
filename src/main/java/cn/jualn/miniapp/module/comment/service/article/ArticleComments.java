@@ -88,7 +88,13 @@ public class ArticleComments {
             var last = page.get(page.size() - 1);
             next = QueryBoundCursor.encode(last.getCreatedAt() + "|" + last.getId(), context);
         }
-        return new ArticleCommentPage(page.stream().map(this::result).toList(), next);
+        if (page.isEmpty()) return new ArticleCommentPage(List.of(), next);
+        var ids = page.stream().map(Comment::getId).toList();
+        var counts = interactionCounts.batchGetLikeCount(TargetType.COMMENT, ids);
+        var liked = interactionLikeQueries.batchIsLiked(TargetType.COMMENT, ids);
+        return new ArticleCommentPage(page.stream()
+                .map(row -> result(row, counts.get(row.getId()), liked.get(row.getId())))
+                .toList(), next);
     }
 
     public void delete(long articleId, long commentId) {
@@ -96,9 +102,14 @@ public class ArticleComments {
     }
 
     private ArticleCommentDetail result(Comment c) {
+        return result(c, interactionCounts.getLikeCount(TargetType.COMMENT, c.getId()),
+                interactionLikeQueries.isLiked(TargetType.COMMENT, c.getId()));
+    }
+
+    private ArticleCommentDetail result(Comment c, long likeCount, boolean liked) {
         var author = users.getSimpleInfo(c.getUserId());
         if (author == null) throw new IllegalStateException("Effective comment author projection is missing");
         return new ArticleCommentDetail(c.getId(), c.getTargetId(), c.getContent(), author, c.getCreatedAt(), c.getParentId(), c.getReplyToCommentId(),
-                interactionCounts.getLikeCount(TargetType.COMMENT, c.getId()), interactionLikeQueries.isLiked(TargetType.COMMENT, c.getId()), c.getParentId() == null ? comments.articleReplyCount(c.getId()) : 0);
+                likeCount, liked, c.getParentId() == null ? comments.articleReplyCount(c.getId()) : 0);
     }
 }

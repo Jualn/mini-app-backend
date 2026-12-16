@@ -16,9 +16,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
-/** 互动计数查询和既有缓存回源；普通浏览使用主体基准值加 Redis 未同步增量。 */
+/** 点赞按关系事实聚合；普通浏览使用主体基准值加 Redis 未同步增量。 */
 @Service
 @RequiredArgsConstructor
 public class InteractionCounts {
@@ -29,104 +28,23 @@ public class InteractionCounts {
     private final ArticleInteractions articleService;
     private final InteractionAccess access;
 
-    /**
-     * 查询目标点赞总数。
-     *
-     * <p>读路径：Redis 计数器（永久 key）→ 缓存 Miss 时查 DB 并写入 Redis。
-     * 使用分布式锁防止缓存 Miss 时大量请求同时打到 DB（缓存击穿）。
-     *
-     * @param targetType 目标类型
-     * @param targetId   目标 ID
-     * @return 点赞数，无记录时返回 0
-     */
+    /** 关系是唯一事实，不让旧缓存、迟到回填或计数器缺失改变结果。 */
     public long getLikeCount(TargetType targetType, Long targetId) {
         access.guardPublic(targetType, targetId, false);
-        if (targetType == TargetType.ARTICLE || access.isCommunityTarget(targetType, targetId)) {
-            return countLikeFromDB(targetType.getCode(), targetId);
-        }
-
-        String countKey = RedisKeyConstant.likeCount(targetType.getKey(), targetId);
-
-        // 第一次读缓存
-        Long cached = redisService.getLong(countKey);
-        if (cached != null) return cached;
-
-        // 缓存 Miss：加锁，防止击穿
-        String lockKey = RedisKeyConstant.likeCountLock(targetType.getKey(), targetId);
-        if (redisService.setIfAbsent(lockKey, "1", RedisKeyConstant.LIKE_COUNT_LOCK_TTL)) {
-            try {
-                // Double-Check：拿到锁后再读一次，防止上一轮已回填
-                Long afterLock = redisService.getLong(countKey);
-                if (afterLock != null) return afterLock;
-
-                long dbCount = countLikeFromDB(targetType.getCode(), targetId);
-
-                redisService.set(countKey, dbCount, RedisKeyConstant.LIKE_COUNT_TTL);
-                return dbCount;
-            } finally {
-                redisService.delete(lockKey);
-            }
-        }
-
-        // 未抢到锁：等待回填后再读一次，兜底查 DB
-        Long retry = redisService.getLong(countKey);
-        return retry != null ? retry : countLikeFromDB(targetType.getCode(), targetId);
+        return countLikeFromDB(targetType.getCode(), targetId);
     }
 
-    /**
-     * 批量查询目标点赞总数。
-     *
-     * <p>读路径：MGET 一次取全部缓存 → 未命中部分一次 IN 查 DB → 批量回写 Redis。
-     * <p>与单条不同，批量场景请求本身已聚合，击穿风险极低，无需逐 key 加锁。
-     *
-     * @param targetType 目标类型
-     * @param targetIds  目标 ID 集合
-     * @return targetId → 点赞数，无记录时为 0
-     */
+    /** 只聚合本页已核验的主体。无点赞关系的主体没有聚合行，显式补全每个请求 ID。 */
     public Map<Long, Integer> batchGetLikeCount(TargetType targetType, Collection<Long> targetIds) {
-        List<Long> distinctIds = targetIds.stream().distinct().toList();
-        distinctIds.forEach(id -> access.guardPublic(targetType, id, false));
-
-        if (!distinctIds.isEmpty() && distinctIds.stream().allMatch(id -> access.isCommunityTarget(targetType, id))) {
-            return batchCountLikeFromDB(targetType.getCode(), distinctIds);
+        List<Long> ids = targetIds.stream().distinct().toList();
+        if (ids.isEmpty()) return Map.of();
+        ids.forEach(id -> access.guardPublic(targetType, id, false));
+        Map<Long, Integer> counts = new HashMap<>();
+        ids.forEach(id -> counts.put(id, 0));
+        for (LikeCountRow row : likeRecordMapper.selectLikeCountBatch(targetType.getCode(), ids)) {
+            counts.replace(row.getTargetId(), row.getCount());
         }
-
-        // 1. 构建 key 列表
-        List<String> keys = distinctIds.stream()
-                .map(id -> RedisKeyConstant.likeCount(targetType.getKey(), id))
-                .toList();
-
-        // 2. 一次 mGET 取全部缓存
-        Map<String, Integer> cachedValues = redisService.multiGet(keys, Integer.class);
-
-        Map<Long, Integer> result = new HashMap<>(distinctIds.size());
-        List<Long> cacheMissIds = new ArrayList<>();
-
-        for (int i = 0; i < distinctIds.size(); i++) {
-            Long targetId = distinctIds.get(i);
-            Integer cached = cachedValues.get(keys.get(i));
-            if (cached != null) {
-                result.put(targetId, cached);
-            } else {
-                cacheMissIds.add(targetId);
-            }
-        }
-
-        // 3. 全部命中缓存，直接返回
-        if (cacheMissIds.isEmpty()) return result;
-
-        // 4. 批量查 DB（一次 GROUP BY IN 查询）
-        Map<Long, Integer> dbCounts = batchCountLikeFromDB(targetType.getCode(), cacheMissIds);
-
-        // 5. 填充结果 + 批量回写缓存（无 TTL，与单条保持一致）
-        Map<String, Object> toCache = new HashMap<>(cacheMissIds.size());
-        for (Long targetId : cacheMissIds) {
-            int count = dbCounts.getOrDefault(targetId, 0);
-            result.put(targetId, count);
-            toCache.put(RedisKeyConstant.likeCount(targetType.getKey(), targetId), count);
-        }
-        redisService.multiSet(toCache, RedisKeyConstant.LIKE_COUNT_TTL);
-        return result;
+        return counts;
     }
 
     public long getShareCount(TargetType targetType, Long targetId) {
@@ -232,12 +150,6 @@ public class InteractionCounts {
                 .eq(LikeRecord::getTargetType, targetTypeCode)
                 .eq(LikeRecord::getTargetId, targetId));
         return count == null ? 0L : count;
-    }
-
-    private Map<Long, Integer> batchCountLikeFromDB(Integer targetTypeCode, List<Long> targetIds) {
-        List<LikeCountRow> rows = likeRecordMapper.selectLikeCountBatch(targetTypeCode, targetIds);
-        return rows.stream()
-                .collect(Collectors.toMap(LikeCountRow::getTargetId, LikeCountRow::getCount));
     }
 
     /**

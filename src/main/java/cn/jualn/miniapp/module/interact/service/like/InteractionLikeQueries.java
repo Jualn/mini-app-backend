@@ -3,9 +3,7 @@ package cn.jualn.miniapp.module.interact.service.like;
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.interact.service.access.InteractionAccess;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.interact.entity.LikeRecord;
 import cn.jualn.miniapp.module.interact.mapper.LikeRecordMapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -21,7 +19,6 @@ public class InteractionLikeQueries {
     private static final int DEFAULT_PAGE_SIZE = 20;
     private static final int MAX_PAGE_SIZE = 50;
     private final LikeRecordMapper likeRecordMapper;
-    private final RedisService redisService;
     private final InteractionAccess access;
 
     /** 仅供 Post 组装已确认有权查看的个人详情；不解析主体，不授予读取资格。 */
@@ -38,103 +35,23 @@ public class InteractionLikeQueries {
                 .eq(LikeRecord::getTargetId, targetId));
     }
 
-    /** 先复核可见性；社区关系查当前事实，其他主体保留三态缓存和回源。 */
+    /** 资格按当前主体检查；正、负缓存均不能覆盖已经提交的关系。 */
     public boolean isLiked(TargetType targetType, Long targetId) {
         Long userId = access.requireLogin();
         access.assertLikeAllowed(targetType);
         access.guardPublic(targetType, targetId, false);
-
-        if (access.isCommunityTarget(targetType, targetId)) return hasLike(userId, targetType, targetId);
-        String statusKey = RedisKeyConstant.likeStatus(userId, targetType.getKey(), targetId);
-        String cached = redisService.getString(statusKey);
-
-        if ("1".equals(cached)) return true;
-        if (redisService.isNullPlaceholder(cached)) return false;
-
-        // 缓存未命中，查 DB
-        boolean liked = hasLike(userId, targetType, targetId);
-
-        // 回写缓存（两种结果都缓存，防止反复穿透 DB）
-        if (liked) {
-            redisService.set(statusKey, "1", RedisKeyConstant.LIKE_STATUS_TTL);
-        } else {
-            redisService.setNullPlaceholder(statusKey, RedisKeyConstant.LIKE_STATUS_TTL);
-        }
-        return liked;
+        return hasLike(userId, targetType, targetId);
     }
 
-    /**
-     * 批量查询当前登录用户对多个目标的点赞状态。
-     * <p>流程：
-     * <ol>
-     *  <li>multiGet 一次拿所有命中的缓存</li>
-     *  <li>找出未命中的 targetId，批量查 DB</li>
-     *  <li>DB 结果 multiset 批量回写缓存</li>
-     *  <li>合并返回完整 Map</li>
-     * </ol>
-     *
-     * @param targetType 目标类型
-     * @param targetIds  目标 IDs
-     * @return targetId → Boolean 的 Map；对于每个 targetId，true=已点赞，false=未点赞（包括未命中和确认未点赞两种情况）
-     */
     public Map<Long, Boolean> batchIsLiked(TargetType targetType, Collection<Long> targetIds) {
         Long userId = access.requireLogin();
-        List<Long> distinctIds = targetIds.stream().distinct().toList();
         access.assertLikeAllowed(targetType);
-        distinctIds.forEach(id -> access.guardPublic(targetType, id, false));
-
-        if (!distinctIds.isEmpty() && distinctIds.stream().allMatch(id -> access.isCommunityTarget(targetType, id))) {
-            var liked = likeRecordMapper.selectLikedTargetIds(userId, targetType.getCode(), distinctIds);
-            var result = new HashMap<Long, Boolean>();
-            for (long id : distinctIds) result.put(id, liked.contains(id));
-            return result;
-        }
-        // 1. 构建 key 列表，multiGet 一次取缓存
-        List<String> keys = distinctIds.stream()
-                .map(targetId -> RedisKeyConstant.likeStatus(userId, targetType.getKey(), targetId))
-                .toList();
-
-        Map<String, String> cachedValues = redisService.multiGet(keys, String.class);
-
-        Map<Long, Boolean> result = new HashMap<>(distinctIds.size());
-        List<Long> cacheMissIds = new ArrayList<>();
-
-        for (int i = 0; i < keys.size(); i++) {
-            Long targetId = distinctIds.get(i);
-            String cached = cachedValues.get(keys.get(i));
-            if ("1".equals(cached)) {
-                // 缓存命中：存在，跳过
-                result.put(targetId, true);
-            } else if (redisService.isNullPlaceholder(cached)) {
-                // 缓存命中：确认不存在
-                result.put(targetId, false);
-            } else {
-                // 缓存未命中：需要查 DB
-                cacheMissIds.add(targetId);
-            }
-        }
-
-        // 2. 全部命中缓存，直接返回
-        if (cacheMissIds.isEmpty()) return result;
-
-        // 3. 批量查 DB：返回"已点赞"的 targetId 集合
-        Set<Long> likedIds = likeRecordMapper.selectLikedTargetIds(
-                userId, targetType.getCode(), cacheMissIds);
-
-        // 4. 填充结果 + 批量回写缓存
-        Map<String, Object> toCache = new HashMap<>(cacheMissIds.size());
-        for (Long targetId : cacheMissIds) {
-            boolean liked = likedIds.contains(targetId);
-            result.put(targetId, liked);
-
-            String key = RedisKeyConstant.likeStatus(userId, targetType.getKey(), targetId);
-            if (liked) {
-                toCache.put(key, "1");
-            } else {
-                toCache.put(key, RedisService.NULL_VALUE);
-            }
-        }
-        redisService.multiSet(toCache, RedisKeyConstant.LIKE_STATUS_TTL);
+        List<Long> ids = targetIds.stream().distinct().toList();
+        if (ids.isEmpty()) return Map.of();
+        ids.forEach(id -> access.guardPublic(targetType, id, false));
+        Set<Long> liked = likeRecordMapper.selectLikedTargetIds(userId, targetType.getCode(), ids);
+        Map<Long, Boolean> result = new HashMap<>();
+        for (Long id : ids) result.put(id, liked.contains(id));
         return result;
     }
 

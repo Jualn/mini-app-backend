@@ -200,6 +200,7 @@ class ActivityServiceImplTest {
         when(mediaService.listAttachments(TargetType.ACTIVITY, 5L)).thenReturn(List.of());
         when(timelineService.listTimelinesByTarget(TargetType.ACTIVITY, 5L)).thenReturn(List.of());
         when(interactService.isLiked(TargetType.ACTIVITY, 5L)).thenReturn(true);
+        when(activityMapper.countLikes(5L)).thenReturn(6, 7);
         when(activityEnrollmentService.isEnrolled(5L)).thenReturn(false);
 
         ActivityDetailBO result = service.queries().getActivityDetail(5L);
@@ -207,6 +208,10 @@ class ActivityServiceImplTest {
         assertTrue(result.getLiked());
         assertFalse(result.getEnrolled());
         verify(redisService).set(RedisKeyConstant.activityDetail(5L), detailBO, RedisKeyConstant.ACTIVITY_DETAIL_TTL);
+        assertEquals(6, result.getLikeCount());
+        when(redisService.get(RedisKeyConstant.activityDetail(5L), ActivityDetailBO.class))
+                .thenReturn(ActivityDetailBO.builder().id(5L).likeCount(99).build());
+        assertEquals(7, service.queries().getActivityDetail(5L).getLikeCount());
     }
 
     @Test

@@ -163,11 +163,13 @@ class PublicEventServiceImplTest {
         when(mediaService.listAttachments(TargetType.EXAM, 88L)).thenReturn(List.of());
         when(timelineService.listTimelinesByTarget(TargetType.EXAM, 88L)).thenReturn(List.of());
         when(interactService.isLiked(TargetType.EXAM, 88L)).thenReturn(false);
+        when(examInfoMapper.countLikes(88L)).thenReturn(3);
         when(examSubscriptionService.isSubscribed(88L)).thenReturn(false);
 
         PublicEventDetail result = service.queries().getExamDetail(88L);
 
         assertEquals(detailBO, result);
+        assertEquals(3, result.getLikeCount());
         verify(mediaService).listAttachments(TargetType.EXAM, 88L);
         verify(timelineService).listTimelinesByTarget(TargetType.EXAM, 88L);
     }

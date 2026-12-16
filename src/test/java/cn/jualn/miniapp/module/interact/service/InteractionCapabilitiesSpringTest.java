@@ -30,6 +30,9 @@ import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import java.sql.Connection;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.*;
@@ -101,7 +104,7 @@ class InteractionCapabilitiesSpringTest {
                 .thenReturn(UserSimpleBO.builder().id(7L).nickname("actor").build());
     }
 
-    @Test void newLikeFreezesNotificationInTheWriteTransactionAndUpdatesCacheAfterCommit() {
+    @Test void newLikeFreezesNotificationInTheWriteTransactionAndInvalidatesLegacyCacheAfterCommit() {
         try (var context = new AnnotationConfigApplicationContext(Config.class)) {
             notificationFacts(context);
             var source = context.getBean(DataSource.class);
@@ -114,7 +117,10 @@ class InteractionCapabilitiesSpringTest {
                 held.set(TransactionSynchronizationManager.getResource(source));
                 return 1;
             });
-            when(cache.getLong(RedisKeyConstant.likeCount("post", 42L))).thenReturn(2L);
+            when(cache.delete(RedisKeyConstant.likeCount("post", 42L))).thenAnswer(invocation -> {
+                verify(((ConnectionHolder) held.get()).getConnection()).commit();
+                return true;
+            });
             doAnswer(invocation -> {
                 assertSame(held.get(), TransactionSynchronizationManager.getResource(source));
                 verifyNoInteractions(cache);
@@ -127,9 +133,9 @@ class InteractionCapabilitiesSpringTest {
             verify(notifications).processNotificationPayload(payload.capture());
             assertEquals("like:POST:42:actor:7:recipient:8", payload.getValue().getSourceKey());
             assertEquals("post quote", payload.getValue().getSnapshot().presentation().quote());
-            verify(cache).set(RedisKeyConstant.likeStatus(7L, "post", 42L), "1", RedisKeyConstant.LIKE_STATUS_TTL);
-            verify(cache).incrementAndRefresh(RedisKeyConstant.likeCount("post", 42L), RedisKeyConstant.LIKE_COUNT_TTL);
-            verify(cache).sAdd(RedisKeyConstant.LIKE_DIRTY_SET, RedisKeyConstant.likeCount("post", 42L));
+            verify(cache).delete(RedisKeyConstant.likeStatus(7L, "post", 42L));
+            verify(cache).delete(RedisKeyConstant.likeCount("post", 42L));
+            verifyNoMoreInteractions(cache);
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
         }
     }
@@ -155,23 +161,23 @@ class InteractionCapabilitiesSpringTest {
         }
     }
 
-    @Test void duplicateLikeRefreshesStatusWithoutAnotherNotificationOrCounterChange() {
+    @Test void duplicateLikeInvalidatesStatusWithoutAnotherNotificationOrCounterChange() {
         try (var context = new AnnotationConfigApplicationContext(Config.class)) {
             when(context.getBean(LikeRecordMapper.class).insert(any(LikeRecord.class)))
                     .thenThrow(new DuplicateKeyException("synthetic duplicate"));
             context.getBean(InteractionLikes.class).like(TargetType.POST, 42L);
             var cache = context.getBean(RedisService.class);
-            verify(cache).set(RedisKeyConstant.likeStatus(7L, "post", 42L), "1", RedisKeyConstant.LIKE_STATUS_TTL);
+            verify(cache).delete(RedisKeyConstant.likeStatus(7L, "post", 42L));
             verifyNoMoreInteractions(cache);
             verifyNoInteractions(context.getBean(NotifyService.class), context.getBean(PostNotificationFactsService.class));
         }
     }
 
-    @Test void missingLikeDeletionRefreshesNegativeStatusWithoutDecrementingCount() {
+    @Test void missingLikeDeletionInvalidatesStatusWithoutDecrementingCount() {
         try (var context = new AnnotationConfigApplicationContext(Config.class)) {
             context.getBean(InteractionLikes.class).unlike(TargetType.POST, 42L);
             var cache = context.getBean(RedisService.class);
-            verify(cache).setNullPlaceholder(RedisKeyConstant.likeStatus(7L, "post", 42L), RedisKeyConstant.LIKE_STATUS_TTL);
+            verify(cache).delete(RedisKeyConstant.likeStatus(7L, "post", 42L));
             verifyNoMoreInteractions(cache);
             verifyNoInteractions(context.getBean(NotifyService.class));
         }
@@ -209,14 +215,67 @@ class InteractionCapabilitiesSpringTest {
             verify(context.getBean(ArticleInteractions.class)).rebuildStatistics(42L);
             var cache = context.getBean(RedisService.class);
             verifyNoInteractions(cache);
-            when(cache.incrementAndRefresh(RedisKeyConstant.viewDelta("post", 43L), RedisKeyConstant.VIEW_DELTA_TTL))
+            var delta = RedisKeyConstant.viewDelta("post", 43L);
+            when(cache.addPendingDelta(delta, RedisKeyConstant.VIEW_DIRTY_SET, 1L, RedisKeyConstant.VIEW_DELTA_TTL))
                     .thenAnswer(invocation -> {
                         assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
-                        return 1L;
+                        return true;
                     });
             views.view(TargetType.POST, 43L);
-            verify(cache).sAdd(RedisKeyConstant.VIEW_DIRTY_SET, RedisKeyConstant.viewDelta("post", 43L));
+            verify(cache).addPendingDelta(delta, RedisKeyConstant.VIEW_DIRTY_SET, 1L, RedisKeyConstant.VIEW_DELTA_TTL);
+            verifyNoMoreInteractions(cache);
             verifyNoInteractions(context.getBean(NotifyService.class), context.getBean(LikeRecordMapper.class));
+        }
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = TargetType.class,
+            names = {"POST", "ACTIVITY", "EXAM", "COMMENT", "ARTICLE"})
+    void currentLikeFactsWinRegardlessOfHotOrColdKeysAndBatchesIncludeZeros(TargetType type) {
+        try (var context = new AnnotationConfigApplicationContext(Config.class)) {
+            var counts = context.getBean(InteractionCounts.class);
+            var likes = context.getBean(InteractionLikeQueries.class);
+            var mapper = context.getBean(LikeRecordMapper.class);
+            var cache = context.getBean(RedisService.class);
+            when(cache.getLong(RedisKeyConstant.likeCount(type.getKey(), 42L))).thenReturn(900L);
+            when(cache.getString(RedisKeyConstant.likeStatus(7L, type.getKey(), 42L))).thenReturn(RedisService.NULL_VALUE);
+            when(mapper.selectCount(any())).thenReturn(3L, 0L);
+            when(mapper.exists(any())).thenReturn(true, false);
+            var row = new LikeCountRow();
+            row.setTargetId(42L);
+            row.setCount(3);
+            var ids = List.of(42L, 43L);
+            when(mapper.selectLikeCountBatch(type.getCode(), ids)).thenReturn(List.of(row));
+            when(mapper.selectLikedTargetIds(7L, type.getCode(), ids)).thenReturn(Set.of(42L));
+
+            assertEquals(3L, counts.getLikeCount(type, 42L));
+            assertEquals(0L, counts.getLikeCount(type, 43L));
+            assertTrue(likes.isLiked(type, 42L));
+            assertFalse(likes.isLiked(type, 43L));
+            var page = List.of(42L, 43L, 42L);
+            assertEquals(Map.of(42L, 3, 43L, 0), counts.batchGetLikeCount(type, page));
+            assertEquals(Map.of(42L, true, 43L, false), likes.batchIsLiked(type, page));
+            assertTrue(counts.batchGetLikeCount(type, List.of()).isEmpty());
+            assertTrue(likes.batchIsLiked(type, List.of()).isEmpty());
+            verify(mapper, times(2)).selectCount(any());
+            verify(mapper, times(2)).exists(any());
+            verify(mapper).selectLikeCountBatch(type.getCode(), ids);
+            verify(mapper).selectLikedTargetIds(7L, type.getCode(), ids);
+            verifyNoMoreInteractions(mapper);
+            verifyNoInteractions(cache);
+        }
+    }
+
+    @Test void oneWithdrawnSubjectAbortsTheWholeBatchBeforeReadingAnyLikes() {
+        try (var context = new AnnotationConfigApplicationContext(Config.class)) {
+            doThrow(ContractProblemException.notFound("hidden")).when(context.getBean(CommentTargetAccess.class))
+                    .requireSubject(TargetType.ACTIVITY, 43L, false);
+            var page = List.of(42L, 43L);
+            assertThrows(ContractProblemException.class, () -> context.getBean(InteractionCounts.class)
+                    .batchGetLikeCount(TargetType.ACTIVITY, page));
+            assertThrows(ContractProblemException.class, () -> context.getBean(InteractionLikeQueries.class)
+                    .batchIsLiked(TargetType.ACTIVITY, page));
+            verifyNoInteractions(context.getBean(LikeRecordMapper.class), context.getBean(RedisService.class));
         }
     }
 

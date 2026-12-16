@@ -13,7 +13,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 点赞与取消点赞；记录、统计重建与通知意图保留在调用事务内，缓存提交后同步。 */
+/** 点赞与取消点赞；记录、统计重建与通知意图保留在调用事务内，旧缓存提交后失效。 */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -33,7 +33,7 @@ public class InteractionLikes {
      *   <li>类型校验（沿既有允许集合）</li>
      *   <li>由主体 owner 检查当前公开资格，写操作在事务中锁定主体</li>
      *   <li>写 like_record，重复点赞幂等处理</li>
-     *   <li>事务提交后同步 Redis 计数与状态缓存</li>
+     *   <li>事务提交后使旧 Redis 缓存失效，不用缓存推算总数</li>
      * </ol>
      *
      * @param targetType 目标类型
@@ -60,7 +60,7 @@ public class InteractionLikes {
         }
 
         if (targetType == TargetType.ARTICLE && inserted) articleService.rebuildStatistics(targetId);
-        cache.afterChange(userId, targetType, targetId, true, inserted);
+        cache.afterChange(userId, targetType, targetId, inserted);
 
         if (inserted) {
             notifications.notifyLike(userId, targetType, targetId);
@@ -86,7 +86,7 @@ public class InteractionLikes {
                 .eq(LikeRecord::getTargetType, targetType.getCode())
                 .eq(LikeRecord::getTargetId, targetId));
 
-        cache.afterChange(userId, targetType, targetId, false, deleted > 0);
+        cache.afterChange(userId, targetType, targetId, deleted > 0);
         if (targetType == TargetType.ARTICLE && deleted > 0) articleService.rebuildStatistics(targetId);
     }
 }

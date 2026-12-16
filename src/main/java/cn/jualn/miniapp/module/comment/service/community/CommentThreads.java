@@ -38,7 +38,15 @@ public class CommentThreads {
         var rows = comments.roots(post, after, size + 1);
         boolean more = rows.size() > size;
         var page = more ? rows.subList(0, size) : rows;
-        return PageResult.of(page.stream().map(this::root).toList(), more,
+        var previews = new HashMap<Long, List<Comment>>();
+        var nodes = new ArrayList<>(page);
+        for (var root : page) {
+            var replies = comments.replies(post, root.getId(), null, 2);
+            previews.put(root.getId(), replies);
+            nodes.addAll(replies);
+        }
+        var reactions = reactions(nodes);
+        return PageResult.of(page.stream().map(c -> root(c, previews.get(c.getId()), reactions)).toList(), more,
                 more ? page.get(page.size() - 1).getId() : null);
     }
 
@@ -57,7 +65,8 @@ public class CommentThreads {
         var rows = comments.replies(post, root, after, size + 1);
         boolean more = rows.size() > size;
         var page = more ? rows.subList(0, size) : rows;
-        return PageResult.of(page.stream().map(this::reply).toList(), more,
+        var reactions = reactions(page);
+        return PageResult.of(page.stream().map(c -> reply(c, reactions)).toList(), more,
                 more ? page.get(page.size() - 1).getId() : null);
     }
 
@@ -68,32 +77,48 @@ public class CommentThreads {
                 || !visibility.visible(node)) return new Context(post, "UNAVAILABLE", null, null, null);
         var root = node.getParentId() == null ? node : comments.get(node.getParentId());
         if (root == null) return new Context(post, "UNAVAILABLE", null, null, null);
-        return new Context(post, "AVAILABLE", root(root), node.getParentId() == null ? null : reply(node),
+        var preview = comments.replies(post, root.getId(), null, 2);
+        var nodes = new ArrayList<>(preview);
+        nodes.add(root);
+        nodes.add(node);
+        var reactions = reactions(nodes);
+        return new Context(post, "AVAILABLE", root(root, preview, reactions),
+                node.getParentId() == null ? null : reply(node, reactions),
                 node.getParentId() == null ? null
                         : QueryBoundCursor.encode(node.getId().toString(), "thread/" + post + "/" + root.getId()));
     }
 
-    private Root root(Comment c) {
+    private record Reactions(Map<Long, Integer> counts, Map<Long, Boolean> liked) {}
+
+    /** Deleted root placeholders are not interaction targets. Every other node still passes the owner guards. */
+    private Reactions reactions(List<Comment> nodes) {
+        var ids = nodes.stream()
+                .filter(c -> c.getParentId() != null || (c.getDeletedAt() == null && c.getStatus() == 1))
+                .map(Comment::getId).distinct().toList();
+        if (ids.isEmpty()) return new Reactions(Map.of(), Map.of());
+        return new Reactions(counts.batchGetLikeCount(TargetType.COMMENT, ids),
+                likes.batchIsLiked(TargetType.COMMENT, ids));
+    }
+
+    private Root root(Comment c, List<Comment> replies, Reactions reactions) {
         int count = Math.toIntExact(comments.replyCount(c.getTargetId(), c.getId()));
-        var preview = comments.replies(c.getTargetId(), c.getId(), null, 2).stream().map(this::reply).toList();
+        var preview = replies.stream().map(r -> reply(r, reactions)).toList();
         if (c.getDeletedAt() != null || c.getStatus() != 1)
             return new PlaceholderRoot(c.getId(), c.getStatus() == 3 ? "AUTHOR_DELETED" : "ADMIN_HIDDEN",
                     c.getCreatedAt(), count, preview, PostWritePermission.denied("NOT_AUTHORIZED"));
         return new VisibleRoot(c.getId(), Objects.toString(c.getContent(), ""), c.getImageUrl(),
                 users.getSimpleInfo(c.getUserId()), c.getCreatedAt(),
-                Math.toIntExact(counts.getLikeCount(TargetType.COMMENT, c.getId())),
-                likes.isLiked(TargetType.COMMENT, c.getId()), count, preview, replyPermission(),
+                reactions.counts().getOrDefault(c.getId(), 0), reactions.liked().getOrDefault(c.getId(), false), count, preview, replyPermission(),
                 "VISIBLE", visibility.kind(c), visibility.formal(c) ? mentorAnswers.getObject().attribution(c.getId()) : null);
     }
 
-    private Reply reply(Comment c) {
+    private Reply reply(Comment c, Reactions reactions) {
         var target = comments.get(c.getReplyToCommentId() == null ? c.getParentId() : c.getReplyToCommentId());
         var replyTo = target != null && target.getStatus() == 1 && target.getDeletedAt() == null
                 ? users.getSimpleInfo(target.getUserId()) : null;
         return new Reply(c.getId(), c.getParentId(), Objects.toString(c.getContent(), ""),
                 users.getSimpleInfo(c.getUserId()), replyTo, c.getReplyToCommentId(), c.getCreatedAt(),
-                Math.toIntExact(counts.getLikeCount(TargetType.COMMENT, c.getId())),
-                likes.isLiked(TargetType.COMMENT, c.getId()), replyPermission(), visibility.kind(c));
+                reactions.counts().getOrDefault(c.getId(), 0), reactions.liked().getOrDefault(c.getId(), false), replyPermission(), visibility.kind(c));
     }
 
     private PostWritePermission replyPermission() {

@@ -27,6 +27,16 @@ Java 17 下执行 `.\mvnw.cmd -B -ntp '-Dtest=ArchitectureBoundaryTest,BoundaryG
 
 现有 `tools/validate-event-information.ps1` 也可用于隔离编译已选测试：`-TestNames` 指定需要编译的测试及其夹具，`-TestSelector` 可进一步选择方法（如 `UnifiedFinalDatabaseTest#businessAuthorization*`），`-SystemProperties` 传递专项测试要求的 JDBC URL、实例 UUID 等非秘密参数。身份和密码仍按专项约定通过环境变量提供；该工具不改变数据库所有权、全新 schema 或实例身份前提，也不代表默认全量测试通过。
 
+## 互动计数验证
+
+`InteractionCapabilitiesSpringTest,InteractionEffectsTest,InteractCountSyncTaskTest` 覆盖点赞关系、提交后旧缓存失效和浏览同步任务分支。验证真实 Redis 脚本、序列化和并发认领时，使用受管理的 Async 测试会话，保留隔离实例标识和运行前缀：
+
+```powershell
+.\tools\test.ps1 -Suite Async -TestSelector PendingDeltaRedisTest
+```
+
+不要直接向现有 Redis 开启集成测试属性。既有浏览增量键和登记键需要位于同一 Redis 实例（脚本的两个键同 slot），不支持直接切到不同 Redis Cluster slot。切换应用前停止旧的普通浏览写入和同步任务，不与旧的非原子扫描混跑；本路径仍是近似计数。测试用真实 Redis 不表示 MySQL 提交、跨实例故障或线上部署已经验证。
+
 ## HTTP Foundation 契约验证
 
 按 [HTTP 契约锁](../tools/http-foundation-contract.lock.json) 检出 Contracts，并在该检出目录运行 `npm ci` 和 `npm run validate:openapi`。使用 Java 17 在 Backend 运行以下命令，参数指向同一检出目录及其产物。
