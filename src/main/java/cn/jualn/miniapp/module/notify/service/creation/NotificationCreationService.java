@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiPredicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -64,22 +65,31 @@ public class NotificationCreationService implements NotificationAcceptance {
             throw new IllegalArgumentException("Notification identity, recipient, type and title are required");
         }
         PlanningSnapshot planning=planningSnapshot(List.of(payload.getReceiverId()));
-        return processNotificationPayload(payload, planning);
+        return processNotificationPayload(payload, planning, targetValidator::exists);
     }
 
     @Transactional(rollbackFor = Exception.class)
     public void accept(NotifyPayload payload) {
         if (payload == null) return;
-        processNotificationPayload(payload, planningSnapshot(java.util.Collections.singletonList(payload.getReceiverId())));
+        processNotificationPayload(payload, planningSnapshot(java.util.Collections.singletonList(payload.getReceiverId())),
+                targetValidator::exists);
     }
 
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void acceptBatch(List<NotifyPayload> payloads) {
         PlanningSnapshot planning = planningSnapshot(payloads.stream().map(NotifyPayload::getReceiverId).toList());
-        for (NotifyPayload payload : payloads) processNotificationPayload(payload, planning);
+        // One bounded fan-out batch, one transaction-visible existence read per event.
+        // Never cache recipient eligibility or require a live target before receipt replay.
+        Map<EventTarget, Boolean> events = new HashMap<>();
+        BiPredicate<TargetType, Long> exists = (type, id) -> {
+            if (type != TargetType.ACTIVITY && type != TargetType.EXAM) return targetValidator.exists(type, id);
+            return events.computeIfAbsent(new EventTarget(type, id), key -> targetValidator.exists(key.type(), key.id()));
+        };
+        for (NotifyPayload payload : payloads) processNotificationPayload(payload, planning, exists);
     }
 
-    private Result processNotificationPayload(NotifyPayload payload, PlanningSnapshot planning) {
+    private Result processNotificationPayload(NotifyPayload payload, PlanningSnapshot planning,
+                                              BiPredicate<TargetType, Long> targetExists) {
         if (payload == null || payload.getReceiverId() == null || payload.getType() == null) {
             log.warn("[Notify] payload 非法，缺少 receiverId 或 type");
             return new Result(Outcome.SKIPPED, null);
@@ -123,7 +133,7 @@ public class NotificationCreationService implements NotificationAcceptance {
             return new Result(Outcome.SKIPPED, null);
         }
         if (shouldValidateTarget(payload)
-                && !targetValidator.exists(payload.getTargetType(), payload.getTargetId())) {
+                && !targetExists.test(payload.getTargetType(), payload.getTargetId())) {
             log.debug("[Notify] target 不存在，跳过，targetType={}, targetId={}",
                     payload.getTargetType(), payload.getTargetId());
             return new Result(Outcome.SKIPPED, null);
@@ -249,6 +259,7 @@ public class NotificationCreationService implements NotificationAcceptance {
         try {var body=(com.fasterxml.jackson.databind.node.ObjectNode)objectMapper.readTree(frozen);body.remove("eventTime");return body.toString();}
         catch(com.fasterxml.jackson.core.JsonProcessingException invalid){throw new IllegalStateException("Invalid notification snapshot");}
     }
+    private record EventTarget(TargetType type, long id) { }
     private record PreferenceKey(Long userId, NotificationCategory category) { }
     private record PlanningSnapshot(Map<PreferenceKey, Set<NotificationChannel>> enabledChannels, Set<Long> miniProgramUsers) { }
 }

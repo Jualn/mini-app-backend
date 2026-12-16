@@ -205,7 +205,7 @@ LearningTask 私有成果由 Media 的 LearningMaterialService 拥有专用 allo
 
 Service 实现身份相关权限、归属、状态和唯一性等业务判断。Bean Validation 通过不代表业务可执行。
 
-普通互动的公开资格分别由 PostPublicAccess、ActivityPublicAccess、PublicEventPublicAccess 读取本模块当前数据库事实；它们只依赖各自 Mapper，不反向依赖互动编排。CommentTargetAccess 仅分派已支持主体及核对评论/根线程，Article 使用 ArticleInteractions 的资格和锁定复核。写用例在其事务中锁定主体后检查，读取/历史点赞列表及计数也先检查当前可见性；SubjectExistenceService 的存在性缓存不是访问授权。普通认证入口在 Sa 校验后调用 UserAccountService.assertLoginAllowed，以当前数据库事实检查有效封禁；getUserAuthInfo 不读取正向账号资格缓存。
+普通互动的公开资格分别由 PostPublicAccess、ActivityPublicAccess、PublicEventPublicAccess 读取本模块当前数据库事实；它们只依赖各自 Mapper，不反向依赖互动编排。CommentTargetAccess 仅分派已支持主体及核对评论/根线程，Article 使用 ArticleInteractions 的资格和锁定复核。写用例在其事务中锁定主体后检查，读取/历史点赞列表及计数也先检查当前可见性；SubjectExistenceService 的存在性缓存不是访问授权。 兼容缓存只用于事务外提示；真实事务内的存在性投影读取同一事务可见的事实，不读取或回填 Redis。通知创建不因缓存命中而跳过对象核对；已完成回执仍优先重放。普通认证入口在 Sa 校验后调用 UserAccountService.assertLoginAllowed，以当前数据库事实检查有效封禁；getUserAuthInfo 不读取正向账号资格缓存。
 
 旧 like-count 路由保留匿名兼容，但 Article/Article Comment 的条件登录在 InteractionAccess 内同样复核当前账号资格；不能因路由白名单跳过封禁。ContextInterceptor 只在管理路由采用 admin 登录主体，不将 admin Token 填为普通路由的用户身份；匿名公开数据与需要普通登录的计数继续分开。
 HTTP 请求与响应、跨模块操作的参数与返回值遵循同一类型原则：固定字段组合使用具名类型，简单值直接使用语义明确的标量，列表和分页保留具体元素类型。嵌套的固定结构也应表达字段类型，避免调用双方通过字符串键约定字段名和必填性。

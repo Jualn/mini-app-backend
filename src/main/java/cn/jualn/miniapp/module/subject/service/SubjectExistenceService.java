@@ -9,6 +9,7 @@ import cn.jualn.miniapp.module.comment.service.access.CommentSubjectVisibility;
 import cn.jualn.miniapp.module.subject.mapper.SubjectExistenceMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.CollectionUtils;
 
 import java.time.Duration;
@@ -19,7 +20,8 @@ import java.util.Set;
 
 /**
  * 兼容存在性投影，不授予访问或操作权限。资格、锁和相关缓存失效仍由主体所有者负责。
- * Article 及其评论直接查询所有者；其他受支持的投影允许短期缓存。
+ * Article 及其评论直接查询所有者。其他兼容投影只在事务外短期缓存：
+ * 提交后失效不能阻止更早的读请求迟到回填，因此事务中的关联写入和通知裁决均不采用这些提示。
  */
 @Component
 @RequiredArgsConstructor
@@ -36,12 +38,18 @@ public class SubjectExistenceService {
     }
 
     public void assertExists(TargetType targetType, Long targetId) {
-        if (!exists(targetType, targetId)) {
+        // 明细组装可能紧随新建/恢复提交，不能被旧负缓存直接截断。
+        if (!lookup(targetType, targetId, false)) {
             throw ContractProblemException.notFound(targetType.getDesc() + "不存在");
         }
     }
 
+    /** 事务外可返回陈旧的正、负提示；在调用方事务内读取该事务可见的事实。 */
     public boolean exists(TargetType targetType, Long targetId) {
+        return lookup(targetType, targetId, true);
+    }
+
+    private boolean lookup(TargetType targetType, Long targetId, boolean acceptNegativeHint) {
         if (targetType == TargetType.ARTICLE) return articleVisibility.exists(targetId);
         if (targetType == TargetType.COMMENT) {
             Boolean visible = comments.articleVisibility(targetId);
@@ -49,10 +57,14 @@ public class SubjectExistenceService {
         }
 
         int projectionType = requireProjectionCode(targetType);
+        // 同一事务可以看到自己刚插入的主体；回滚时不能留下外部正缓存，也不发布事务快照中的缺失。
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            return subjects.exists(projectionType, targetId);
+        }
         String key = RedisKeyConstant.targetExists(targetType.getKey(), targetId);
         String cached = redisService.getString(key);
         if ("1".equals(cached)) return true;
-        if (redisService.isNullPlaceholder(cached)) return false;
+        if (acceptNegativeHint && redisService.isNullPlaceholder(cached)) return false;
 
         boolean exists = subjects.exists(projectionType, targetId);
         cacheResult(key, exists);
@@ -74,6 +86,10 @@ public class SubjectExistenceService {
         }
 
         int projectionType = requireProjectionCode(targetType);
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            Set<Long> existing = subjects.existingIds(projectionType, targetIds);
+            return targetIds.stream().filter(id -> !existing.contains(id)).toList();
+        }
         List<String> keys = targetIds.stream()
                 .map(id -> RedisKeyConstant.targetExists(targetType.getKey(), id))
                 .toList();

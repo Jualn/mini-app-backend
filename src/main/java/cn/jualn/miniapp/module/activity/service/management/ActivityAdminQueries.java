@@ -84,6 +84,9 @@ public class ActivityAdminQueries {
         if (activity == null) {
             throw ContractProblemException.notFound("活动不存在");
         }
+        // The caller has already authorized this management target. A recycled activity
+        // keeps its linked facts, but must not pass the live-subject check used by public reads.
+        boolean recycled = activity.getDeletedAt() != null;
         var detail = AdminActivityDetailBO.builder()
                 .deletedAt(activity.getDeletedAt()).deletedBy(activity.getDeletedBy())
                 .allowRegistrationAfterStart(activity.getAllowRegistrationAfterStart())
@@ -112,8 +115,10 @@ public class ActivityAdminQueries {
                 .publishedAt(activity.getPublishedAt())
                 .createdAt(activity.getCreatedAt())
                 .updatedAt(activity.getUpdatedAt())
-                .attachments(mediaQueries.listAttachments(TargetType.ACTIVITY, id))
-                .timeline(timelineService.listTimelinesByTarget(TargetType.ACTIVITY, id))
+                .attachments(recycled ? mediaQueries.listLinkedAttachments(TargetType.ACTIVITY, id)
+                        : mediaQueries.listAttachments(TargetType.ACTIVITY, id))
+                .timeline(recycled ? timelineService.listTimelinesByTargets(TargetType.ACTIVITY, List.of(id))
+                        .getOrDefault(id, List.of()) : timelineService.listTimelinesByTarget(TargetType.ACTIVITY, id))
                 .build();
         participation.detail(detail);
         return detail;

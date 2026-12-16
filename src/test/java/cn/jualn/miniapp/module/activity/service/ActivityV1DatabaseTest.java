@@ -33,8 +33,10 @@ import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
 import cn.jualn.miniapp.module.media.api.MediaQueries;
+import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
+import cn.jualn.miniapp.module.subject.mapper.SubjectExistenceMapper;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.timeline.service.TimelineNodeMapping;
 import cn.jualn.miniapp.module.timeline.mapper.TimelineMapper;
@@ -74,6 +76,7 @@ class ActivityV1DatabaseTest {
     JdbcTemplate jdbc;
     DataSourceTransactionManager manager;
     TransactionTemplate tx;
+    SqlSessionTemplate session;
     ActivityMapper activities;
     ActivityRegistrationMapper records;
     ActivityRegistrationService registrations;
@@ -126,7 +129,7 @@ class ActivityV1DatabaseTest {
                 .setDbConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig.DbConfig().setLogicNotDeleteValue("NULL").setLogicDeleteValue("NOW()"))
                 .setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC())));
         factory.setMapperLocations(new PathMatchingResourcePatternResolver().getResources("classpath*:mapper/*.xml"));
-        var session = new SqlSessionTemplate(factory.getObject());
+        session = new SqlSessionTemplate(factory.getObject());
         if (!config.hasMapper(TimelineMapper.class)) config.addMapper(TimelineMapper.class);
         if (!config.hasMapper(AsyncJobMapper.class)) config.addMapper(AsyncJobMapper.class);
         activities = session.getMapper(ActivityMapper.class); records = session.getMapper(ActivityRegistrationMapper.class);
@@ -362,6 +365,81 @@ class ActivityV1DatabaseTest {
                 .timelineItems(timeline.listTimelinesByTarget(TargetType.ACTIVITY,id).stream().map(n->cn.jualn.miniapp.module.timeline.model.TimelineNodeDraft.builder()
                         .nodeKey(n.getNodeKey()).nodeType(n.getNodeType()).label(n.getLabel()).startTime(n.getStartTime()).endTime(n.getEndTime())
                         .startPrecision(n.getStartPrecision()).endPrecision(n.getEndPrecision()).sortOrder(n.getSortOrder()).build()).toList()).build();
+    }
+
+    private SubjectExistenceService subjectProjection(RedisService hints) {
+        return new SubjectExistenceService(hints, session.getMapper(SubjectExistenceMapper.class),
+                mock(cn.jualn.miniapp.module.comment.service.access.CommentSubjectVisibility.class),
+                mock(cn.jualn.miniapp.module.article.service.read.ArticleVisibility.class));
+    }
+
+    @Test void recycleReadsRetainedFactsWithoutMakingTheDeletedActivityALiveTarget() {
+        jdbc.update("UPDATE activity SET publish_status=2 WHERE id=?", id);
+        var hints = mock(RedisService.class);
+        var subjects = subjectProjection(hints);
+        var nodes = proxy(new TimelineService(session.getMapper(TimelineMapper.class),
+                Mappers.getMapper(TimelineNodeMapping.class), subjects));
+        var media = mock(MediaQueries.class);
+        var retained = List.of(MediaAttachmentBO.builder().id(73L).targetId(id).build());
+        when(media.listLinkedAttachments(TargetType.ACTIVITY, id)).thenReturn(retained);
+        var scope = ActivityTestServices.publicParticipation();
+        var queries = new ActivityAdminQueries(scope, authorization, content, activities,
+                mock(ActivityEnrollmentService.class), media, nodes);
+        var owner = new ActivityLifecycleService(scope, authorization, content, activities, history, nodes,
+                hints, mock(NotifyService.class), new ActivityParticipationPolicy(), queries);
+        org.springframework.test.util.ReflectionTestUtils.setField(owner, "managementAudit", mock(AdminAuditJournal.class));
+        var service = proxy(owner);
+
+        var deleted = service.recycle(id, 9L, etag(), false);
+        assertNotNull(deleted.getDeletedAt());
+        assertEquals(retained, deleted.getAttachments());
+        assertEquals(2, deleted.getTimeline().size());
+        assertFalse(subjects.exists(TargetType.ACTIVITY, id));
+        assertEquals("/problems/not-found", assertThrows(ContractProblemException.class,
+                () -> nodes.listTimelinesByTarget(TargetType.ACTIVITY, id)).getType());
+        var repeated = service.recycle(id, 9L, etag(), false);
+        assertEquals(deleted.getContractVersion(), repeated.getContractVersion());
+        assertEquals(retained, repeated.getAttachments());
+        verify(media, never()).listAttachments(TargetType.ACTIVITY, id);
+
+        when(media.listAttachments(TargetType.ACTIVITY, id)).thenReturn(retained);
+        var restored = service.recycle(id, 9L, etag(), true);
+        assertNull(restored.getDeletedAt());
+        assertEquals(retained, restored.getAttachments());
+        verify(media).listAttachments(TargetType.ACTIVITY, id);
+        assertEquals(2, restored.getTimeline().size());
+        assertTrue(subjects.exists(TargetType.ACTIVITY, id));
+        verify(hints, times(2)).delete(cn.jualn.miniapp.common.constant.RedisKeyConstant.targetExists("activity", id));
+    }
+
+    @Test void draftAndTimelineSeeTheSameUncommittedActivityWithoutPublishingExistenceOnRollback() {
+        var hints = mock(RedisService.class);
+        when(hints.getString(anyString())).thenReturn(RedisService.NULL_VALUE);
+        when(hints.isNullPlaceholder(RedisService.NULL_VALUE)).thenReturn(true);
+        var subjects = subjectProjection(hints);
+        var nodes = proxy(new TimelineService(session.getMapper(TimelineMapper.class),
+                Mappers.getMapper(TimelineNodeMapping.class), subjects));
+        var writer = proxy(new ActivityDraftService(ActivityTestServices.publicParticipation(), authorization,
+                content, activities, history, mock(cn.jualn.miniapp.module.media.api.MediaService.class), nodes,
+                mock(RedisService.class), registrations, lifecycle, adminQueries, mock(AdminAuditJournal.class)));
+        var input = command();
+        input.setId(null);
+        input.setOperatorId(42L);
+        var unit = new TransactionTemplate(manager);
+        unit.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_READ_COMMITTED);
+        Long rolledBack = unit.execute(status -> {
+            Long created = writer.createAdminActivity(input);
+            assertNotEquals(id, created.longValue());
+            subjects.assertAllExist(TargetType.ACTIVITY, List.of(id, created));
+            assertEquals(2, nodes.listTimelinesByTarget(TargetType.ACTIVITY, created).size());
+            status.setRollbackOnly();
+            return created;
+        });
+        assertNotNull(rolledBack);
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM activity WHERE id=?", Integer.class, rolledBack));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM timeline WHERE target_type=2 AND target_id=?",
+                Integer.class, rolledBack));
+        verifyNoInteractions(hints);
     }
 
     @Test void completeSavePersistsContinuityAndFirstPublicationFreezesOnlyFields() {
