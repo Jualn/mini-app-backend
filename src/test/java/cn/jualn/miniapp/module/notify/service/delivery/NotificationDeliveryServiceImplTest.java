@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.notify.service.delivery;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.module.notify.async.NotificationDeliveryJobPayload;
 import cn.jualn.miniapp.module.notify.channel.DeliverySkippedException;
 import cn.jualn.miniapp.module.notify.channel.NotificationChannelAdapter;
 import cn.jualn.miniapp.module.notify.channel.NotificationChannels;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.argThat;
 import static org.mockito.Mockito.anyLong;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.isNull;
@@ -59,6 +61,33 @@ class NotificationDeliveryServiceImplTest {
     @Test void incompletePreviousAttemptBecomesUnknownWithoutResending(){when(deliveries.selectDelivery(41L)).thenReturn(NotificationDelivery.builder().id(41L).status("PROCESSING").build());service.execute(41L);verify(deliveries).markTerminal(eq(41L),eq("UNKNOWN"),any(),any(),any());verify(adapter,never()).deliver(any(),any(),any(),any());}
     @Test void currentPersonalChoiceIsCheckedAgain(){when(preferences.selectEnabled(2L,"COMMENT","WECHAT_MINI_PROGRAM")).thenReturn(false);service.execute(41L);verify(deliveries).markTerminal(eq(41L),eq("SKIPPED"),eq("validation"),eq("channel_disabled"),any());verify(deliveries,never()).startProviderAttempt(anyLong(),any());}
     @Test void businessEligibilityLostImmediatelyBeforeClaimDoesNotSend(){when(eligibility.isEligible(any(),any())).thenReturn(true,false);result(NotificationSendResult.Outcome.ACCEPTED);service.execute(41L);verify(deliveries).markTerminal(eq(41L),eq("SKIPPED"),eq("validation"),eq("business_ineligible"),any());verify(deliveries,never()).startProviderAttempt(anyLong(),any());}
+    @Test
+    void plansV2DeliveryByIdWithoutCallingWechat() {
+        var type = NotifyType.POST_COMMENTED;
+        when(adapter.isDeliveryAvailable(type)).thenReturn(true);
+        when(adapter.prepare(eq(type), any())).thenReturn(json.createObjectNode().put("schemaVersion", 1));
+        when(deliveries.insert(any(NotificationDelivery.class))).thenAnswer(call -> {
+            call.<NotificationDelivery>getArgument(0).setId(41L);
+            return 1;
+        });
+
+        planning.planCanonicalDeliveries(
+                Notification.builder().id(7L).userId(2L).type(type.getCode()).build(),
+                type, Set.of(NotificationChannel.WECHAT_MINI_PROGRAM));
+
+        verify(deliveries).insert(argThat((NotificationDelivery delivery) ->
+                Long.valueOf(41L).equals(delivery.getId())
+                        && "PENDING".equals(delivery.getStatus())
+                        && Integer.valueOf(1).equals(delivery.getTemplateSnapshotVersion())
+                        && "{\"schemaVersion\":1}".equals(delivery.getTemplateSnapshot())));
+        verify(jobs).create(argThat(job ->
+                "notification.wechat-deliver".equals(job.jobType())
+                        && job.schemaVersion() == 2
+                        && "delivery:41".equals(job.dedupeKey())
+                        && new NotificationDeliveryJobPayload(41L).equals(job.payload())));
+        verify(adapter, never()).deliver(any(), any(), any(), any());
+    }
+
     @Test void unavailableTemplateDoesNotCreateAnIntentOrJob(){planning.planCanonicalDeliveries(Notification.builder().id(7L).type(19).build(),NotifyType.POST_COMMENTED,Set.of(NotificationChannel.WECHAT_MINI_PROGRAM));verify(deliveries,never()).insert(any(NotificationDelivery.class));verifyNoInteractions(jobs);}
     @Test void disabledProductSkipsBeforeReadingPayload(){when(adapter.isEnabled()).thenReturn(false);service.execute(41L);verify(deliveries).markTerminal(eq(41L),eq("SKIPPED"),eq("validation"),eq("channel_unavailable"),any());verify(notifications,never()).selectById(any());}
 

@@ -10,7 +10,7 @@
 
 渠道边界由 Notify 的 `NotificationChannelAdapter`、`NotificationChannels` 与 `NotificationSendResult` 定义，微信应用适配器负责 provider 映射、快照解码和结果分类转换。Delivery 的冻结 JSON、所有权、状态、幂等和恢复规则保持既有协议。
 
-业务内容记录与键归 `notify/payload/data`，`NotifyPayload.contentData` 提供渠道无关事实。持久 JSON 保留原 `wxData` 字段名；新内容使用 COMMENT、REPLY、AUDIT_RESULT、ACTIVITY_REMINDER、BROADCAST 类型标识，解码器同时只接受这五种已知记录原先的 `cn.jualn.miniapp.module.wx.notice.data.*` Java 类型名，不动态加载任意类。v1 Job 的 noticeType 仅保留为历史字符串，原 Handler 继续 UNKNOWN 收尾，不据此重发。上述类型表示为内部载荷兼容规则，公开通知响应与已冻结 Delivery V1 JSON 不变。
+业务内容记录与键归 `notify/payload/data`，`NotifyPayload.contentData` 提供渠道无关事实。持久 JSON 保留原 `wxData` 字段名；新内容使用 COMMENT、REPLY、AUDIT_RESULT、ACTIVITY_REMINDER、BROADCAST 类型标识，解码器同时只接受这五种已知记录原先的 `cn.jualn.miniapp.module.wx.notice.data.*` Java 类型名，不动态加载任意类。上述类型表示为内部载荷兼容规则，公开通知响应与已冻结 Delivery V1 JSON 不变。
 
 
 LearningTask V1 的来源事实和固定 T-24h 规则由 LearningTask owner 持有，不能套用 Activity 的订阅人群。`LearningTaskNotifications` 在原业务事务调用既有 `NotifyService.processNotificationPayload`，写入 Notification 和 inbox sequence；九种 LearningTask 类型使用 LEARNING_TASK 偏好，站内受理后的小程序投递范围见[微信模板使用位置](wechat-integration.md#168-模板使用位置)。历史 sourceKey 去重与统一已读保持；这证明本地收件箱受理，不表示真人收到或微信送达。未来提醒复用 `learning-task.reminder` Job 和通用 Worker；Job 是任务/分配事实的执行投影，执行时重新锁定来源并检查资格、deadlineRevision/固定补交窗口。完成/撤销/取消/关闭使候选失效，RUNNING 候选也必须重验；写收件箱与 Job ownership fence 同事务。已合法计划但延迟的候选在截止前可恢复，T-24h 已过才创建的任务不即时补发。实现和隔离/真实环境证据分别见 [LearningTask](learning-task.md)，不扩大本文的发布声明。
@@ -251,7 +251,7 @@ summary 在单个一致性快照内读取 head、V unread 与新增数量；没�
 
 评论、回复、点赞、审核与处理结果、学习任务、积分及活动/公共事项各 producer 保持既有业务触发与稳定来源；统一使用 NotificationCategory 的九类映射和27组合偏好。本人行为抑制、业务接收账号和事务边界仍由业务 owner 负责，模板不能扩大接收范围。旧粗粒度类型 1–5 不进入正式目录，不依据旧互动/审核设置决定渠道。
 
-`activity.business-notification.fanout`（schema 1）和其 `ACTIVITY_REMIND`（4）发送路径已退役，不注册旧任务的解码器或 Handler，不迁移或补发旧任务，不撤回已产生的消息。正式业务事件走 `business-notification.fanout`，定时与临近补发分别走 `notification.plan.fanout` 和 `notification.reminder.catch-up`。旧微信投递 `notification.wechat-deliver` schema 1 是独立协议，按其原有 UNKNOWN 规则处理。
+`activity.business-notification.fanout`（schema 1）和其 `ACTIVITY_REMIND`（4）发送路径已退役，不注册旧任务的解码器或 Handler，不迁移或补发旧任务，不撤回已产生的消息。正式业务事件走 `business-notification.fanout`，定时与临近补发分别走 `notification.plan.fanout` 和 `notification.reminder.catch-up`。旧微信投递 `notification.wechat-deliver` schema 1 也已独立退役；现行微信投递仅执行 v2。
 
 ## 7. NotificationDelivery
 
@@ -406,7 +406,7 @@ Activity V1 临近补发：ActivityReminderCatchUp 在关系变更事务内写 `
 | 主动时间通知 | ActivityTimelineChanges.timeChanges；ActivityLifecycleService.enqueueActivityActionableChanges | 三种重要 semantic 的 TEXT/不存在→精确、精确变化、精确→TEXT/删除；同类型聚合，冻结纯文本 changes。日期确定/变化/撤回和主范围终点变化适用；重复语义、普通 OTHER 和展示文字变化不猜测。PublicEvent detector 原行为保持。 |
 | 主动地点/生命周期 | ActivityLifecycleService；ActivityReminderSubjectStatus.lockBusinessEventEligible | 有效地点之间及未知↔有效地点、取消、显式提前结束沿既有类型与事件版本去重。时间/地点快照不因随后结束而替换或撤销；取消/提前结束校验对应事实，不套 ACTIVE。 |
 | 外部发送复核 | ActivityDeliveryEligibility；NotificationDispatch.execute | 新通知内部保存 reminderPlanId，公共 projection 不暴露。旧 plan:user key 读原 Plan；旧冻结 startTime 可验证当前 start occurrence，不能从 sendAt/文案猜。Plan 已取消、锚点变化、关系丢失、过节点或渠道失效时 SKIPPED，不删除 Notification。provider callback 在身份/模板渲染后、调用前再次复核，实际调用前才增加 attempt。 |
-| D1 / 旧消息 / UNKNOWN | 原 inbox reader、LegacyNotificationDeliveryJobHandler、Delivery 状态机 | 既有站内消息及 readAt 不撤销，不制造历史 Delivery，不补发；旧微信投递 Job（`notification.wechat-deliver` schema 1）缺发送历史仍 UNKNOWN/待人工处理。PROCESSING crash 保守 UNKNOWN，权威 -1 才持久重试；类型扩展不改变恢复规则。 |
+| D1 / 旧消息 / UNKNOWN | 原 inbox reader、Delivery 状态机 | 既有站内消息及 readAt 不撤销，不制造历史 Delivery，不补发；旧微信投递 Job（`notification.wechat-deliver` schema 1）不再注册 Handler；若发现历史记录，保留证据并单独核对，不据此重发。PROCESSING crash 保守 UNKNOWN，权威 -1 才持久重试；类型扩展不改变恢复规则。 |
 | 类别 / 偏好 / 跳转 / 能力 | NotifyType；NotificationPreferences；NotificationCapabilityQueries；NotificationCenterServiceImpl；NotificationSnapshotProjection；NotificationMapper | 新类型属于 ACTIVITY，沿27组合偏好、稳定 ACTIVITY_DETAIL、原列表/恢复/已读边界。按 §7.2 返回完整能力；小程序须按类型核对模板与资格，不以某个模板可用推断其他类型可用。 |
 
 V33 是 expand：Timeline label 120、description 2000、time_description 500，Plan/Notification title 200 保持合法 Activity 标题；新增 nullable 扫描上界，不回填通知、不迁移旧开关、不改变业务关系。迁移前必须停止旧 fan-out/writer 并盘点旧任务；新 Mapper 依赖 V33，旧 JAR 不理解 V1 接收规则及 code 23，不能将恢复旧 JAR当作语义回滚。真实环境资格、旧 false 数据盘点及旧 Job 分布仍需部署前只读证据。

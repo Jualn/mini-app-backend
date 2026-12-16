@@ -404,7 +404,7 @@ Stream entry 可以把 envelope 字段展开为固定 field，`payload` 为 JSON
 | `broadcast.plan` | 历史 sourceType=3 兼容期仍由 `notification.plan.fanout` 消费；新系统广播 producer 尚未迁到独立直接 fan-out Job，不能继续把 ReminderPlan 当目标语义 |
 | 自动推导的 notify topic | 明确事件 handler 创建 notification；外部 delivery 为 Job |
 
-`notification.wechat-deliver` 的 v1 payload 仍携带旧收件人/类型/数据且不补写虚构 Delivery；v2 payload 只携带 `deliveryId`，执行时重读 `NotificationDelivery + Notification` 冻结快照。v1 缺逐次 Delivery 历史，按 UnknownOutcome 停止普通 retry，保持 reader 并由受控处置决定终局，不随 v2 或模板配置恢复自动重发。适用规则见 [WeChat §17](wechat-integration.md#17-服务号订阅通知适用范围)。确认 v1 backlog 为零或有明确终局后才能删除旧 decoder/handler。
+`notification.wechat-deliver` 只注册 v2，载荷仅携带 `deliveryId`，执行时重读 `NotificationDelivery + Notification` 冻结快照。曾携带旧收件人、类型和数据的 v1 解码器及 Handler 已退役；不删旧 Job 证据、不补写虚构 Delivery，也不把旧任务转换为 v2 重发。发现残留记录时独立核对，不回退启用旧发送链。
 
 ### 8.3 Stream / group
 
