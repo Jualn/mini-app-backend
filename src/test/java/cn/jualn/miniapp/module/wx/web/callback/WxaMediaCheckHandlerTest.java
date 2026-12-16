@@ -17,6 +17,7 @@ import com.fasterxml.jackson.dataformat.xml.XmlMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -41,13 +42,26 @@ class WxaMediaCheckHandlerTest {
             json, new WxProperties(null, new WxProperties.Ma("ma-app", null, null, null)));
     private final WxEventDispatcher router = new WxEventDispatcher(xml, Map.of("ma:event:wxa_media_check", handler));
 
+    private ContentAuditLog row(AuditScene scene, AuditStatus status) {
+        return ContentAuditLog.builder().id(3L).targetId(7L).targetType(scene.getCode())
+                .wxTraceId("trace-1").finalResult(status.getCode()).build();
+    }
+
     @Test void rejectsWrongAccountAndTypeBeforeAuditLookup() {
         assertThrows(IllegalArgumentException.class, () -> handler.handle(new WxBaseMessage()));
         assertThrows(IllegalArgumentException.class,
                 () -> router.handle(WxAccountType.MA, XML.replace("ma-app", "another-app")));
         assertEquals("success", router.handle(WxAccountType.MP, XML));
-        assertEquals("success", router.handle(WxAccountType.MA, XML.replace("trace-1", " ")));
+        assertThrows(IllegalArgumentException.class,
+                () -> router.handle(WxAccountType.MA, XML.replace("trace-1", " ")));
         verifyNoInteractions(logs, redis, persistence);
+    }
+
+    @Test void missingMediaHandlerIsNotAnUnrecognizedEvent() {
+        var unconfigured = new WxEventDispatcher(xml, Map.of());
+        assertThrows(IllegalStateException.class, () -> unconfigured.handle(WxAccountType.MA, XML));
+        assertEquals("success", unconfigured.handle(WxAccountType.MA, XML.replace("wxa_media_check", "other")));
+        assertEquals("success", unconfigured.handle(WxAccountType.MP, XML));
     }
 
     @Test void oldTraceAndExactSerializedEvidenceSurviveTheNewBoundary() throws Exception {
@@ -57,6 +71,8 @@ class WxaMediaCheckHandlerTest {
         verify(redis).set(KEY, historical, RedisKeyConstant.WX_AUDIT_TRACE_TTL);
         when(redis.getString(KEY)).thenReturn(historical, (String) null);
         var decoded = xml.readValue(XML, WxaMediaCheckMessage.class);
+        when(persistence.completeMedia(3, AuditScene.LEARNING_TASK_MATERIAL, 7, "trace-1",
+                AuditStatus.PASS, json.writeValueAsString(decoded), null)).thenReturn(true);
         assertEquals(2, decoded.getDetail().size());
         assertEquals(1727191111L, decoded.getCreateTime());
         assertEquals("success", router.handle(WxAccountType.MA, XML));
@@ -64,17 +80,24 @@ class WxaMediaCheckHandlerTest {
                 AuditStatus.PASS, json.writeValueAsString(decoded), null);
         verify(redis).delete(KEY);
         // The conditionally completed row is no longer pending on redelivery.
+        verifyNoInteractions(logs);
+        when(logs.selectWechatTraceCandidates("trace-1"))
+                .thenReturn(List.of(row(AuditScene.LEARNING_TASK_MATERIAL, AuditStatus.PASS)));
         assertEquals("success", router.handle(WxAccountType.MA, XML));
-        verify(logs).selectOne(any());
+        verify(logs).selectWechatTraceCandidates("trace-1");
         verifyNoMoreInteractions(persistence);
     }
 
     @Test void invalidDetailsKeepTheTraceForACompleteLaterDecision() {
+        when(logs.selectWechatTraceCandidates("trace-1"))
+                .thenReturn(List.of(row(AuditScene.POST_EDIT, AuditStatus.PENDING)));
         when(redis.getString(KEY)).thenReturn("{\"auditLogId\":3,\"auditScene\":\"POST_EDIT\",\"targetId\":7}");
         router.handle(WxAccountType.MA, XML.replace("<errcode>0</errcode><prob>", "<errcode>1</errcode><prob>"));
         router.handle(WxAccountType.MA, XML.replace("pass", "PASS"));
         verifyNoInteractions(persistence);
         verify(redis, never()).delete(KEY);
+        when(persistence.completeMedia(eq(3L), eq(AuditScene.POST_EDIT), eq(7L), eq("trace-1"),
+                eq(AuditStatus.REJECT), anyString(), anyString())).thenReturn(true);
         router.handle(WxAccountType.MA, XML.replace("<result><suggest>pass", "<result><suggest>reject"));
         verify(persistence).completeMedia(eq(3L), eq(AuditScene.POST_EDIT), eq(7L), eq("trace-1"),
                 eq(AuditStatus.REJECT), anyString(), eq("微信审核拒绝：suggest=reject, label=100"));
@@ -82,8 +105,8 @@ class WxaMediaCheckHandlerTest {
     }
 
     @Test void legacySceneRetainsDetailFallbackAndDoesNotConsumeTraceOnFailure() {
-        when(logs.selectOne(any())).thenReturn(ContentAuditLog.builder().id(3L).targetId(7L)
-                .targetType(AuditScene.COMMENT.getCode()).build());
+        when(logs.selectWechatTraceCandidates("trace-1"))
+                .thenReturn(List.of(row(AuditScene.COMMENT, AuditStatus.PENDING)));
         String partial = XML.replace("<result><suggest>pass</suggest></result>", "");
         when(persistence.completeMedia(eq(3L), eq(AuditScene.COMMENT), eq(7L), eq("trace-1"),
                 eq(AuditStatus.PASS), anyString(), isNull())).thenThrow(new IllegalStateException("retry")).thenReturn(true);

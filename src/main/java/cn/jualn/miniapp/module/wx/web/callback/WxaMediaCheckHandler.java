@@ -5,11 +5,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
-@Slf4j
 @RequiredArgsConstructor
 @Component("ma:event:wxa_media_check")
 public class WxaMediaCheckHandler implements WxEventHandler {
@@ -27,7 +25,9 @@ public class WxaMediaCheckHandler implements WxEventHandler {
                 || !mediaCheckMessage.getAppId().equals(wxProperties.getMa().getAppId())) {
             throw new IllegalArgumentException("wxa_media_check 回调账号不匹配");
         }
-        results.accept(observation(mediaCheckMessage));
+        if (results.accept(observation(mediaCheckMessage)) == MediaAuditResults.Outcome.UNRESOLVED) {
+            throw new IllegalStateException("无法确认微信媒体审核回调归属或处理结果");
+        }
     }
 
     private MediaAuditResults.Observation observation(WxaMediaCheckMessage message) {
@@ -60,8 +60,7 @@ public class WxaMediaCheckHandler implements WxEventHandler {
         try {
             return json.writeValueAsString(message);
         } catch (JsonProcessingException failure) {
-            log.warn("微信审核回调存证序列化失败", failure);
-            return "{}";
+            throw new IllegalStateException("微信审核回调存证序列化失败", failure);
         }
     }
 }

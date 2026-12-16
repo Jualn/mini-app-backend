@@ -21,7 +21,9 @@ class ProfileMediaCallbackTest {
             new MediaAuditResults(new MediaAuditTraces(logs, mock(RedisService.class), new ObjectMapper()), persistence),
             new ObjectMapper(), new WxProperties(null, new WxProperties.Ma("synthetic", null, null, null)));
     private WxaMediaCheckMessage callback(String suggest, Integer error) {
-        when(logs.selectOne(any())).thenReturn(ContentAuditLog.builder().id(3L).targetId(7L).targetType(AuditScene.USER_AVATAR.getCode()).build());
+        when(logs.selectWechatTraceCandidates("synthetic-trace")).thenReturn(java.util.List.of(
+                ContentAuditLog.builder().id(3L).targetId(7L).targetType(AuditScene.USER_AVATAR.getCode())
+                        .wxTraceId("synthetic-trace").finalResult(AuditStatus.PENDING.getCode()).build()));
         var message = new WxaMediaCheckMessage(); message.setAppId("synthetic"); message.setTraceId("synthetic-trace"); message.setErrCode(error);
         if (suggest != null) { var result = new WxaMediaCheckMessage.Result(); result.setSuggest(suggest); message.setResult(result); }
         return message;
@@ -32,6 +34,8 @@ class ProfileMediaCallbackTest {
         verifyNoInteractions(persistence);
     }
     @Test void authoritativeResultUsesExistingAuditPersistenceAndOutboxBoundary() {
+        when(persistence.completeMedia(eq(3L), eq(AuditScene.USER_AVATAR), eq(7L), eq("synthetic-trace"),
+                any(AuditStatus.class), anyString(), nullable(String.class))).thenReturn(true);
         handler.handle(callback("pass", 0));
         verify(persistence).completeMedia(eq(3L), eq(AuditScene.USER_AVATAR), eq(7L), eq("synthetic-trace"), eq(AuditStatus.PASS), anyString(), isNull());
         handler.handle(callback("risky", 0));

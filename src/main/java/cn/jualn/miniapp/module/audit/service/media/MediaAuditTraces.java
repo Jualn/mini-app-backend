@@ -3,13 +3,12 @@ package cn.jualn.miniapp.module.audit.service.media;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.audit.entity.ContentAuditLog;
 import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
 import cn.jualn.miniapp.module.audit.model.AuditScene;
 import cn.jualn.miniapp.module.audit.model.AuditStatus;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -25,50 +24,66 @@ public class MediaAuditTraces {
     private final ObjectMapper json;
 
     // Preserve the Redis representation of existing in-flight submissions.
-    record Binding(Long auditLogId, AuditScene auditScene, Long targetId) {}
+    record Binding(Long auditLogId, AuditScene auditScene, Long targetId) {
+        boolean complete() {
+            return auditLogId != null && auditScene != null && targetId != null;
+        }
+    }
+
+    /** A cache hit is a routing hint, never evidence of completion. */
+    record Match(Binding binding, boolean finished) {}
+
+    /** The authoritative content_audit_log.wx_trace_id is VARCHAR(64); never truncate an opaque ID. */
+    public static boolean representable(String traceId) {
+        return StringUtils.hasText(traceId) && traceId.codePointCount(0, traceId.length()) <= 64;
+    }
 
     public void bind(String traceId, Long auditLogId, AuditScene scene, Long targetId) {
-        if (!StringUtils.hasText(traceId)) {
-            throw ContractProblemException.externalServiceUnavailable("微信多媒体审核未返回 traceId");
+        if (!representable(traceId)) {
+            throw ContractProblemException.externalServiceUnavailable("微信多媒体审核未返回有效 traceId");
         }
         String value;
         try {
             value = json.writeValueAsString(new Binding(auditLogId, scene, targetId));
         } catch (JsonProcessingException failure) {
-            log.warn("审核目标绑定序列化失败，traceId={}", traceId, failure);
-            value = "{}";
+            log.warn("审核目标绑定序列化失败，回调将从数据库恢复，auditLogId={}", auditLogId);
+            return;
         }
         redis.set(RedisKeyConstant.wxAuditTrace(traceId), value, RedisKeyConstant.WX_AUDIT_TRACE_TTL);
     }
 
-    Binding resolve(String traceId) {
+    Optional<Match> resolve(String traceId) {
         String raw = redis.getString(RedisKeyConstant.wxAuditTrace(traceId));
         if (StringUtils.hasText(raw)) {
             try {
                 Binding binding = json.readValue(raw, Binding.class);
-                if (binding != null && binding.auditLogId() != null) return binding;
+                if (binding != null && binding.complete()) return Optional.of(new Match(binding, false));
             } catch (JsonProcessingException failure) {
-                log.warn("解析审核目标绑定失败，traceId={}", traceId, failure);
-                remove(traceId);
+                log.warn("解析审核目标绑定失败，回退数据库");
             }
+            remove(traceId);
         }
-        try {
-            ContentAuditLog row = logs.selectOne(new LambdaQueryWrapper<ContentAuditLog>()
-                    .eq(ContentAuditLog::getWxTraceId, traceId)
-                    .eq(ContentAuditLog::getFinalResult, AuditStatus.PENDING.getCode())
-                    .last("LIMIT 1"));
-            if (row == null) return null;
-            AuditScene scene = AuditScene.fromCode(row.getTargetType());
-            if (scene == null) {
-                log.warn("未识别的 auditSceneCode={}, traceId={}", row.getTargetType(), traceId);
-                return null;
-            }
-            log.debug("从db恢复trace绑定，traceId={}, auditScene={}, targetId={}", traceId, scene, row.getTargetId());
-            return new Binding(row.getId(), scene, row.getTargetId());
-        } catch (Exception failure) {
-            log.warn("从DB查询审核目标绑定失败，traceId={}", traceId, failure);
-            return null;
+        return lookup(traceId);
+    }
+
+    /** Absence can mean an early callback. Read errors must reach the callback protocol as failures. */
+    Optional<Match> lookup(String traceId) {
+        var rows = logs.selectWechatTraceCandidates(traceId);
+        if (rows.isEmpty()) return Optional.empty();
+        if (rows.size() != 1) throw new IllegalStateException("微信审核 trace 归属不唯一");
+        var row = rows.get(0);
+        var binding = new Binding(row.getId(), AuditScene.fromCode(row.getTargetType()), row.getTargetId());
+        // The database collation may compare opaque provider IDs less strictly than String.equals.
+        if (!traceId.equals(row.getWxTraceId()) || !binding.complete()) {
+            throw new IllegalStateException("微信审核 trace 归属无效");
         }
+        Integer status = row.getFinalResult();
+        boolean finished = Integer.valueOf(AuditStatus.PASS.getCode()).equals(status)
+                || Integer.valueOf(AuditStatus.REJECT.getCode()).equals(status);
+        if (!finished && !Integer.valueOf(AuditStatus.PENDING.getCode()).equals(status)) {
+            throw new IllegalStateException("微信审核记录状态无效");
+        }
+        return Optional.of(new Match(binding, finished));
     }
 
     void remove(String traceId) {

@@ -44,13 +44,15 @@ public class WxEventDispatcher {
             return "success";
         }
 
+        boolean mediaCheck = accountType == WxAccountType.MA && "ma:event:wxa_media_check".equals(handlerKey);
         WxEventHandler handler = handlers.get(handlerKey);
         if (handler == null) {
+            if (mediaCheck) throw new IllegalStateException("微信媒体审核回调处理器不可用");
             log.debug("未找到微信事件处理器，accountType={}", accountType);
             return "success";
         }
 
-        if (accountType == WxAccountType.MA && "ma:event:wxa_media_check".equals(handlerKey)) {
+        if (mediaCheck) {
             try {
                 message = xmlMapper.readValue(xmlBody, WxaMediaCheckMessage.class);
             } catch (Exception e) {

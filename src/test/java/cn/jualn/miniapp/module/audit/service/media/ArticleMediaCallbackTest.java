@@ -22,7 +22,9 @@ class ArticleMediaCallbackTest {
             new MediaAuditResults(new MediaAuditTraces(logs, mock(RedisService.class), new ObjectMapper()), persistence),
             new ObjectMapper(), new WxProperties(null, new WxProperties.Ma("synthetic", null, null, null)));
  WxaMediaCheckMessage callback(String suggest,Integer error) {
-  when(logs.selectOne(any())).thenReturn(ContentAuditLog.builder().id(3L).targetId(7L).targetType(AuditScene.ARTICLE.getCode()).build());
+  when(logs.selectWechatTraceCandidates("synthetic-article-trace")).thenReturn(java.util.List.of(
+          ContentAuditLog.builder().id(3L).targetId(7L).targetType(AuditScene.ARTICLE.getCode())
+                  .wxTraceId("synthetic-article-trace").finalResult(AuditStatus.PENDING.getCode()).build()));
   var message=new WxaMediaCheckMessage(); message.setAppId("synthetic"); message.setTraceId("synthetic-article-trace"); message.setErrCode(error);
   if(suggest!=null) { var result=new WxaMediaCheckMessage.Result(); result.setSuggest(suggest); message.setResult(result); }
   return message;
@@ -34,6 +36,8 @@ class ArticleMediaCallbackTest {
   verifyNoInteractions(persistence);
  }
  @Test void definitiveResultIsPersistedButCandidateCallbackHasNoPublishingAuthority() {
+  when(persistence.completeMedia(eq(3L),eq(AuditScene.ARTICLE),eq(7L),eq("synthetic-article-trace"),
+          eq(AuditStatus.PASS),anyString(),isNull())).thenReturn(true);
   handler.handle(callback("pass",0));
   verify(persistence).completeMedia(eq(3L),eq(AuditScene.ARTICLE),eq(7L),eq("synthetic-article-trace"),eq(AuditStatus.PASS),anyString(),isNull());
   var candidate=new ArticleCandidateAuditCallback();

@@ -19,6 +19,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -32,7 +33,9 @@ class PointMaterialCallbackTest {
             new ObjectMapper(), new WxProperties(null, new WxProperties.Ma("synthetic", null, null, null)));
 
     WxaMediaCheckMessage callback(String suggest, Integer error) {
-        when(logs.selectOne(any())).thenReturn(ContentAuditLog.builder().id(3L).targetId(7L).targetType(12).build());
+        when(logs.selectWechatTraceCandidates("synthetic-points-trace")).thenReturn(List.of(
+                ContentAuditLog.builder().id(3L).targetId(7L).targetType(AuditScene.POINTS_MATERIAL.getCode())
+                        .wxTraceId("synthetic-points-trace").finalResult(AuditStatus.PENDING.getCode()).build()));
         var message = new WxaMediaCheckMessage(); message.setAppId("synthetic");
         message.setTraceId("synthetic-points-trace");
         message.setErrCode(error);
@@ -53,6 +56,8 @@ class PointMaterialCallbackTest {
     }
 
     @Test void explicitPassAndRejectionUseThePrivatePointsScene() {
+        when(persistence.completeMedia(eq(3L), eq(AuditScene.POINTS_MATERIAL), eq(7L), eq("synthetic-points-trace"),
+                any(AuditStatus.class), anyString(), nullable(String.class))).thenReturn(true);
         handler.handle(callback("pass", 0));
         verify(persistence).completeMedia(eq(3L), eq(AuditScene.POINTS_MATERIAL), eq(7L), eq("synthetic-points-trace"), eq(AuditStatus.PASS), anyString(), isNull());
         handler.handle(callback("risky", 0));

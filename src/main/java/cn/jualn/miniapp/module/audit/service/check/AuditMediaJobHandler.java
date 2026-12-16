@@ -44,9 +44,16 @@ public class AuditMediaJobHandler implements JobHandler<AuditMediaJobPayload> {
                     .mediaUrl(providerUrl).mediaType(payload.mediaType()).scene(payload.scene())
                     .openid(openid)
                     .build());
-        } catch (ContractProblemException | WebClientException uncertain) {
-            if(execution!=null) execution.unknown(logId);
-            throw new UnknownOutcomeException("Media audit submission outcome is unknown", uncertain);
+        } catch (ContractProblemException | WebClientException | UnknownOutcomeException uncertain) {
+            var unknown = uncertain instanceof UnknownOutcomeException existing
+                    ? existing : new UnknownOutcomeException("Media audit submission outcome is unknown", uncertain);
+            try {
+                if (execution != null) execution.unknown(logId);
+            } catch (RuntimeException recordFailure) {
+                // A second database failure must not turn a remote unknown into a retryable submission.
+                unknown.addSuppressed(recordFailure);
+            }
+            throw unknown;
         }
     }
 }

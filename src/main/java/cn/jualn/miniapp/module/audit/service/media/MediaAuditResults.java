@@ -33,19 +33,28 @@ public class MediaAuditResults {
         }
     }
 
-    public void accept(Observation observation) {
-        if (observation == null || !StringUtils.hasText(observation.traceId())) {
-            log.warn("traceId 为空，忽略回调");
-            return;
+    // A recorded observation can still leave a versioned safety check pending.
+    public enum Outcome { RECORDED, ALREADY_FINISHED, INCOMPLETE, UNRESOLVED }
+
+    public Outcome accept(Observation observation) {
+        if (observation == null || !MediaAuditTraces.representable(observation.traceId())) {
+            throw new IllegalArgumentException("微信媒体审核回调缺少有效 traceId");
         }
         String traceId = observation.traceId();
-        var binding = traces.resolve(traceId);
-        if (binding == null) {
-            log.warn("trace 未绑定目标（redis+db 都未找到），traceId={}", traceId);
-            return;
+        // A partial decision may not reach the conditional write. Never acknowledge it on cache evidence alone.
+        boolean definitive = observation.definitive();
+        var match = definitive ? traces.resolve(traceId) : traces.lookup(traceId);
+        if (match.isEmpty()) return Outcome.UNRESOLVED;
+        if (match.get().finished()) {
+            traces.remove(traceId);
+            return Outcome.ALREADY_FINISHED;
         }
+        var binding = match.get().binding();
         // Partial evidence must leave candidates pending, including their binding for a later decision.
-        if (REQUIRE_DEFINITIVE_RESULT.contains(binding.auditScene()) && !observation.definitive()) return;
+        if (REQUIRE_DEFINITIVE_RESULT.contains(binding.auditScene()) && !definitive) {
+            log.debug("审核证据不完整，保留待审记录，auditLogId={}", binding.auditLogId());
+            return Outcome.INCOMPLETE;
+        }
         String suggestion = StringUtils.hasText(observation.overallSuggestion())
                 ? observation.overallSuggestion() : observation.firstDetailSuggestion();
         AuditStatus status = "pass".equalsIgnoreCase(suggestion) ? AuditStatus.PASS : AuditStatus.REJECT;
@@ -54,12 +63,21 @@ public class MediaAuditResults {
                         observation.label() == null ? "unknown" : observation.label());
         boolean completed = persistence.completeMedia(binding.auditLogId(), binding.auditScene(), binding.targetId(),
                 traceId, status, observation.evidenceJson(), reason);
-        traces.remove(traceId);
         if (!completed) {
-            log.debug("重复或过期回调，auditLogId={}, traceId={}", binding.auditLogId(), traceId);
-            return;
+            // Concurrent completion is safe only when the same binding is provably terminal.
+            var current = traces.lookup(traceId);
+            if (current.isEmpty()) return Outcome.UNRESOLVED;
+            if (!current.get().binding().equals(binding)) {
+                // Discard the disproved hint, but never redirect this observation to another target.
+                traces.remove(traceId);
+                return Outcome.UNRESOLVED;
+            }
+            if (!current.get().finished()) return Outcome.UNRESOLVED;
+            traces.remove(traceId);
+            return Outcome.ALREADY_FINISHED;
         }
-        log.info("回调处理完成，auditLogId={}, traceId={}, auditScene={}, targetId={}, result={}",
-                binding.auditLogId(), traceId, binding.auditScene(), binding.targetId(), status.getDesc());
+        traces.remove(traceId);
+        log.debug("微信媒体审核观察已记录，auditLogId={}, auditScene={}", binding.auditLogId(), binding.auditScene());
+        return Outcome.RECORDED;
     }
 }

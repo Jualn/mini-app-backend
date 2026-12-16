@@ -4,6 +4,7 @@ import cn.jualn.miniapp.infrastructure.async.outbox.OutboxService;
 import cn.jualn.miniapp.module.audit.entity.ContentAuditLog;
 import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
 import cn.jualn.miniapp.module.audit.model.AuditScene;
+import cn.jualn.miniapp.module.audit.model.AuditSource;
 import cn.jualn.miniapp.module.audit.model.AuditStatus;
 import cn.jualn.miniapp.module.audit.service.safety.ContentSafetyReviewService;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -34,6 +35,7 @@ public class AuditResultPersistenceService {
     public boolean completeMedia(long auditLogId, AuditScene scene, long targetId, String wxTraceId,
                                  AuditStatus result, String wxDetail, String reason) {
         LambdaUpdateWrapper<ContentAuditLog> condition = baseCondition(auditLogId, scene, targetId)
+                .eq(ContentAuditLog::getAuditSource, AuditSource.WX_AUTO.getCode())
                 .eq(ContentAuditLog::getWxTraceId, wxTraceId);
         return updateAndAppend(condition, auditLogId, scene, targetId, wxTraceId, result, wxDetail, reason);
     }

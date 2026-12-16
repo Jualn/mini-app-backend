@@ -1,12 +1,14 @@
 package cn.jualn.miniapp.module.audit.service.check;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.infrastructure.async.job.UnknownOutcomeException;
 import cn.jualn.miniapp.module.audit.api.AuditCheckResult;
 import cn.jualn.miniapp.module.audit.api.CheckMediaCommand;
 import cn.jualn.miniapp.module.audit.api.MediaAuditChecks;
 import cn.jualn.miniapp.module.audit.entity.ContentAuditLog;
 import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
 import cn.jualn.miniapp.module.audit.model.AuditScene;
+import cn.jualn.miniapp.module.audit.model.AuditSource;
 import cn.jualn.miniapp.module.audit.model.AuditStatus;
 import cn.jualn.miniapp.module.audit.service.completion.AuditResultPersistenceService;
 import cn.jualn.miniapp.module.audit.service.media.MediaAuditTraces;
@@ -132,9 +134,15 @@ public class WechatAuditChecks implements MediaAuditChecks {
             throw ContractProblemException.badRequest("mediaUrl 不能为空");
         }
 
-        ContentAuditLog existing = contentAuditLogMapper.selectById(command.getAuditLogId());
-        if (existing != null && StringUtils.hasText(existing.getWxTraceId())) {
+        ContentAuditLog existing = mediaReservation(command);
+        if (existing == null) {
+            throw new IllegalArgumentException("微信媒体审核预约与目标不匹配");
+        }
+        if (StringUtils.hasText(existing.getWxTraceId())) {
             return AuditCheckResult.builder().pending(true).traceId(existing.getWxTraceId()).build();
+        }
+        if (!Integer.valueOf(AuditStatus.PENDING.getCode()).equals(existing.getFinalResult())) {
+            throw new IllegalArgumentException("微信媒体审核预约不再待审");
         }
 
         WxMediaCheckAsyncRequest wxRequest = WxMediaCheckAsyncRequest.builder()
@@ -146,32 +154,42 @@ public class WechatAuditChecks implements MediaAuditChecks {
                 .build();
 
         WxMediaCheckAsyncResponse wxResponse = wxClient.mediaCheckAsync(wxRequest);
-
-        int rows = contentAuditLogMapper.update(
-                ContentAuditLog.builder()
-                        .wxTraceId(wxResponse.getTraceId())
-                        .build(),
-                new LambdaUpdateWrapper<ContentAuditLog>()
-                        .eq(ContentAuditLog::getId, command.getAuditLogId())
-                        .eq(ContentAuditLog::getTargetType, command.getAuditScene().getCode())
-                        .eq(ContentAuditLog::getTargetId, command.getTargetId())
-                        .eq(ContentAuditLog::getFinalResult, AuditStatus.PENDING.getCode())
-        );
-
-        if (rows <= 0) {
-            log.warn("[AuditService.doMediaCheck] 媒体审核记录未绑定 traceId，可能已处理或记录不存在，auditLogId={}, auditScene={}, targetId={}, traceId={}",
-                    command.getAuditLogId(), command.getAuditScene(), command.getTargetId(), wxResponse.getTraceId());
+        String traceId = wxResponse.getTraceId();
+        if (!MediaAuditTraces.representable(traceId)) {
+            throw ContractProblemException.externalServiceUnavailable("微信多媒体审核未返回有效 traceId");
         }
+        if (recordSubmission(command, existing.getWxTraceId(), traceId)) {
+            traces.bind(traceId, command.getAuditLogId(), command.getAuditScene(), command.getTargetId());
+        }
+        return AuditCheckResult.builder().pending(true).traceId(traceId).build();
+    }
 
-        traces.bind(wxResponse.getTraceId(), command.getAuditLogId(), command.getAuditScene(), command.getTargetId());
+    private ContentAuditLog mediaReservation(CheckMediaCommand command) {
+        return contentAuditLogMapper.selectWechatReservation(command.getAuditLogId(),
+                command.getAuditScene().getCode(), command.getTargetId());
+    }
 
-        return AuditCheckResult.builder()
-                .passed(null)
-                .pending(true)
-                .traceId(wxResponse.getTraceId())
-                .suggest(null)
-                .label(null)
-                .build();
+    /** The provider has already accepted work. A local failure must not cause another remote write. */
+    private boolean recordSubmission(CheckMediaCommand command, String priorTrace, String traceId) {
+        try {
+            int rows = contentAuditLogMapper.update(ContentAuditLog.builder().wxTraceId(traceId).build(),
+                    new LambdaUpdateWrapper<ContentAuditLog>()
+                            .eq(ContentAuditLog::getId, command.getAuditLogId())
+                            .eq(ContentAuditLog::getTargetType, command.getAuditScene().getCode())
+                            .eq(ContentAuditLog::getTargetId, command.getTargetId())
+                            .eq(ContentAuditLog::getAuditSource, AuditSource.WX_AUTO.getCode())
+                            .eq(ContentAuditLog::getFinalResult, AuditStatus.PENDING.getCode())
+                            .isNull(priorTrace == null, ContentAuditLog::getWxTraceId)
+                            .eq(priorTrace != null, ContentAuditLog::getWxTraceId, priorTrace));
+            if (rows == 1) return true;
+            if (rows == 0) {
+                var current = mediaReservation(command);
+                if (current != null && traceId.equals(current.getWxTraceId())) return false;
+            }
+        } catch (RuntimeException failure) {
+            throw new UnknownOutcomeException("微信媒体审核提交后无法确认 trace 绑定", failure);
+        }
+        throw new UnknownOutcomeException("微信媒体审核提交后预约已变化，不能覆盖原绑定", null);
     }
 
     /**
