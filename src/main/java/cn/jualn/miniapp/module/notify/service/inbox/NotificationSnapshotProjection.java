@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.notify.service.inbox;
 
+import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.notify.model.NotificationContent;
@@ -10,6 +11,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Set;
 
@@ -111,5 +114,20 @@ public class NotificationSnapshotProjection {
         String title = row.getTitle() == null || row.getTitle().isBlank() ? "通知" : row.getTitle();
         return new NotificationContent.Snapshot(new NotificationContent.Presentation(title, row.getContent(), null, null, null),
                 null, subject, target);
+    }
+
+    private static String category(Integer code) {
+        if (code != null && (code == 1 || code == 2 || code == 3 || code >= 19 && code <= 22)) {
+            return "INTERACTION";
+        }
+        if (code != null && (code == 4 || code == 5 || code == 23 || code >= 8 && code <= 18)) {
+            return "ACTIVITY";
+        }
+        return "SYSTEM";
+    }
+
+    private String time(LocalDateTime value) {
+        return value == null ? null : value.atZone(TimeConfig.BUSINESS_ZONE)
+                .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
     }
 }

@@ -37,7 +37,6 @@ import cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess;
 import cn.jualn.miniapp.module.post.service.growth.GrowthRecordService;
 import cn.jualn.miniapp.module.post.service.notification.PostCommunityNotifications;
 import cn.jualn.miniapp.module.report.mapper.ReportMapper;
-import cn.jualn.miniapp.module.user.service.*;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.fasterxml.jackson.databind.ObjectMapper;

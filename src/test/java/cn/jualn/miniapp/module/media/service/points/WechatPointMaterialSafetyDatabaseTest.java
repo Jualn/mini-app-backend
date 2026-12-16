@@ -88,7 +88,7 @@ class WechatPointMaterialSafetyDatabaseTest {
         var sessions = new SqlSessionTemplate(Objects.requireNonNull(factory.getObject()));
         logs = sessions.getMapper(ContentAuditLogMapper.class);
         safety = new WechatPointMaterialSafety(sessions.getMapper(PointMaterialSafetyMapper.class),
-                new cn.jualn.miniapp.module.audit.service.history.AutomaticAuditHistory(logs), audits, users, cos,
+                new cn.jualn.miniapp.module.audit.service.history.PrivateMaterialAudits(logs), audits, users, cos,
                 new DataSourceTransactionManager(source), "synthetic-private-1250000000", 0);
         var provider = mock(PointMaterialProvider.class);
         doAnswer(invocation -> {

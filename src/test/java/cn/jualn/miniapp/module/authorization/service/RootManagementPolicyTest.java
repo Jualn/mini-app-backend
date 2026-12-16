@@ -22,7 +22,6 @@ import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.points.mapper.*;
 import cn.jualn.miniapp.module.points.service.acceptance.PointsAcceptancePolicy;
-import cn.jualn.miniapp.module.user.service.*;
 import java.time.LocalDateTime;
 import java.util.*;
 import org.junit.jupiter.api.Test;
