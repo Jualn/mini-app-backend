@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.activity.model.management;
 
 import cn.jualn.miniapp.module.activity.model.ActivityCategory;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentLink;
-import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineNodeDraft;
 import lombok.Builder;
 import lombok.Data;
 
@@ -36,6 +36,6 @@ public class ActivityDraftCommand {
     private String location;
     private ActivityCategory category;
     private String organizer;
-    private List<TimelineItemBO> timelineItems;
+    private List<TimelineNodeDraft> timelineItems;
     private List<AttachmentLink> attachmentLinks;
 }

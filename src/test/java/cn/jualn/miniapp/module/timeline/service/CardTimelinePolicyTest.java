@@ -3,6 +3,7 @@ package cn.jualn.miniapp.module.timeline.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import cn.jualn.miniapp.module.timeline.api.schedule.TimelineScheduleConverter;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -59,7 +60,7 @@ class CardTimelinePolicyTest {
     @Test
     void zeroLengthExactRangeRemainsRangeAndIsCurrentOnlyAtItsBoundary() {
         var range = exact("range", "OTHER", "", NOW, NOW, 0);
-        assertEquals("EXACT_RANGE", TimelineSchedulePolicy.view(range).kind());
+        assertEquals("EXACT_RANGE", TimelineScheduleConverter.view(range).kind());
         assertEquals("range", CardTimelinePolicy.select(List.of(range), NOW).getNodeKey());
         assertNull(CardTimelinePolicy.select(List.of(range), NOW.plusNanos(1)));
     }

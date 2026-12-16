@@ -24,7 +24,7 @@ import java.util.Objects;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import cn.jualn.miniapp.module.timeline.service.TimelineSchedulePolicy;
+import cn.jualn.miniapp.module.timeline.api.schedule.TimelineScheduleConverter;
 
 /** Representation conversion only; eligibility and count snapshots come from ActivityQueries. */
 @Component
@@ -268,7 +268,7 @@ public class ActivityResourceConverter {
     private ActivityDetailResponse.TimelineNode timeline(cn.jualn.miniapp.module.timeline.bo.TimelineFactBO item) {
         return new ActivityDetailResponse.TimelineNode(
                 Objects.requireNonNull(item.getNodeKey(), "timeline key"), timelineType(item.getNodeType()),
-                item.getLabel(), item.getDescription(), TimelineSchedulePolicy.view(item), item.getLocation(), item.getSortOrder());
+                item.getLabel(), item.getDescription(), TimelineScheduleConverter.view(item), item.getLocation(), item.getSortOrder());
     }
     private String participantMode(Integer value, Long activityId) {
         return switch (Objects.requireNonNull(value, "participant mode")) {

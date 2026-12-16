@@ -10,7 +10,7 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
-import cn.jualn.miniapp.module.timeline.dto.request.TimelineScheduleRequest;
+import cn.jualn.miniapp.module.timeline.api.schedule.TimelineScheduleRequest;
 import cn.jualn.miniapp.module.timeline.model.TimelineSemantic;
 
 import lombok.Data;

@@ -449,7 +449,7 @@ Environment: 使用仓库 Wrapper / 已配置 Java 17 环境；未额外探测
 
 ### Activity Reminder V1 focused validation
 
-使用 `tools/validate-event-information.ps1` 指定 `ActivityReminderPolicyTest,ActivityReminderSubjectStatusTest,ReminderReconcileServiceTest,ReminderOccurrenceTest,ActionableTimelineChangeDetectorTest,NotificationFirstReleaseTest,NotifyServiceImplTest,NotificationDeliveryServiceImplTest,ActivityDeliveryEligibilityTest,ActivityReminderDatabaseTest`，并选择 Java 17。相关回归可加入 Activity/Registration、PublicEventPolicy、TimelineIdentity、Notification MVC 和 Async Job 测试，不从无关全仓 testCompile 失败扩大修复。
+使用 `tools/validate-event-information.ps1` 指定 `ActivityReminderPolicyTest,ActivityReminderSubjectStatusTest,ReminderReconcileServiceTest,ReminderOccurrenceTest,ActionableTimelineChangeDetectorTest,ActivityTimelineChangesTest,NotificationFirstReleaseTest,NotifyServiceImplTest,NotificationDeliveryServiceImplTest,ActivityDeliveryEligibilityTest,ActivityReminderDatabaseTest`，并选择 Java 17。相关回归可加入 Activity/Registration、PublicEventPolicy、TimelineIdentity、Notification MVC 和 Async Job 测试，不从无关全仓 testCompile 失败扩大修复。
 
 `ActivityReminderDatabaseTest` 仅接受 `jdbc:mysql://127.0.0.1:<port>/activity_reminder_test<可选数字>` 的一次性 MySQL 8.4、root/空密码，要求完整 V1–V84。它不读取 application.yaml，使用 synthetic fixture、真实 Mapper/Spring 事务和微信/Redis替身；无 JdbcUrl 时跳过，不可报告 DB PASS。空库完整 Flyway replay、带旧数据 V32→V33 升级和旧字段不变分别验证。测试不得改为业务库；结束后清理本次创建的专用容器。
 

@@ -22,7 +22,7 @@ $tests = @(
     'EventHandlerRegistryTest', 'EventConsumptionServiceTest', 'EventStreamConsumerTest', 'OutboxPublisherTest', 'AuditCompletedEventHandlerTest', 'AuditResultPersistenceServiceTest',
     'CommentServiceImplTest', 'PostServiceImplTest', 'PostAuditCallbackTest', 'NotifyServiceImplTest',
     'NotificationDeliveryServiceImplTest', 'NotificationDeliveryMapperSqlTest', 'ActivityReminderPolicyTest', 'ActivityReminderSubjectStatusTest', 'PublicEventReminderPolicyTest',
-    'ReminderReconcileServiceTest', 'ActionableTimelineChangeDetectorTest'
+    'ReminderReconcileServiceTest', 'ActionableTimelineChangeDetectorTest', 'ActivityTimelineChangesTest'
 )
 if ($IncludeIntegration) { $tests += 'AsyncInfrastructureIntegrationTest' }
 $previousJavaHome = $env:JAVA_HOME

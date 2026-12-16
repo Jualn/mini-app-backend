@@ -401,7 +401,7 @@ Activity V1 临近补发：ActivityReminderCatchUp 在关系变更事务内写 `
 | 旧 scope 切换 | ReminderReconcileService.sameIntent | 未来 S→并集 / S−R→S 取消旧计划并建 V1。当前 Activity 在锚点前按现行 scope 协调，scope 不匹配时取消旧意图并建立当前补发；保留可证明的原 occurrence 去重证据。 |
 | generation | ReminderReconcileService；NotifyPlanMapper.maxGeneration | 新意图代次在同一业务写锁下单调分配，避免同主体版本下旧 Plan 已取消后插入撞唯一键。主体标题版本变化不导致旧意图失效。 |
 | 有界遍历 / 重放 | NotificationFanOut.broadcastPlanFanOut；V33 | 每批最多 100，首次冻结 receiver userId 上界并持久保存；恢复从头查询当前资格并由业务 occurrence 唯一键吸收已生成效果。零人完成；批次资格失效取消，不冒充完成。 |
-| 主动时间通知 | ActionableTimelineChangeDetector.activityTimeChanges；ActivityLifecycleService.enqueueActivityActionableChanges | 三种重要 semantic 的 TEXT/不存在→精确、精确变化、精确→TEXT/删除；同类型聚合，冻结纯文本 changes。日期确定/变化/撤回和主范围终点变化适用；重复语义、普通 OTHER 和展示文字变化不猜测。PublicEvent detector 原行为保持。 |
+| 主动时间通知 | ActivityTimelineChanges.timeChanges；ActivityLifecycleService.enqueueActivityActionableChanges | 三种重要 semantic 的 TEXT/不存在→精确、精确变化、精确→TEXT/删除；同类型聚合，冻结纯文本 changes。日期确定/变化/撤回和主范围终点变化适用；重复语义、普通 OTHER 和展示文字变化不猜测。PublicEvent detector 原行为保持。 |
 | 主动地点/生命周期 | ActivityLifecycleService；ActivityReminderSubjectStatus.lockBusinessEventEligible | 有效地点之间及未知↔有效地点、取消、显式提前结束沿既有类型与事件版本去重。时间/地点快照不因随后结束而替换或撤销；取消/提前结束校验对应事实，不套 ACTIVE。 |
 | 外部发送复核 | ActivityDeliveryEligibility；NotificationDispatch.execute | 新通知内部保存 reminderPlanId，公共 projection 不暴露。旧 plan:user key 读原 Plan；旧冻结 startTime 可验证当前 start occurrence，不能从 sendAt/文案猜。Plan 已取消、锚点变化、关系丢失、过节点或渠道失效时 SKIPPED，不删除 Notification。provider callback 在身份/模板渲染后、调用前再次复核，实际调用前才增加 attempt。 |
 | D1 / 旧消息 / UNKNOWN | 原 inbox reader、LegacyNotificationDeliveryJobHandler、Delivery 状态机 | 既有站内消息及 readAt 不撤销，不制造历史 Delivery，不补发；旧 v1 Job 缺发送历史仍 UNKNOWN/待人工处理。PROCESSING crash 保守 UNKNOWN，权威 -1 才持久重试；类型扩展不改变恢复规则。 |

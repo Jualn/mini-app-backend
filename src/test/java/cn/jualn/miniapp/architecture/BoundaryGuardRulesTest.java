@@ -38,6 +38,18 @@ class BoundaryGuardRulesTest {
                 model.responsibilityViolations());
     }
 
+    @Test void sharedTimelineScheduleRepresentationDoesNotBecomeAServiceContract() {
+        var model = new ModuleBoundaryModel();
+        String shared = "cn.jualn.miniapp.module.timeline.api.schedule.TimelineScheduleResponse";
+        String http = "cn.jualn.miniapp.module.fixture.web.Entry";
+        String service = "cn.jualn.miniapp.module.fixture.service.UseCase";
+        model.dependencies.put(http, Set.of(shared));
+        model.dependencies.put(service, Set.of(shared));
+        assertTrue(ModuleBoundaryModel.representation(shared));
+        assertEquals(List.of(service + " -> business service uses boundary representation " + shared),
+                model.responsibilityViolations());
+    }
+
     @Test void signaturesIncludeInheritedMethodsNestedGenericsBoundsArraysAndExceptions() throws Exception {
         String base="cn.jualn.miniapp.module.guardfixture.";
         var sources=Map.of(

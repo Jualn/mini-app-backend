@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.publicevent.service.management;
 import cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction;
 import cn.jualn.miniapp.module.eventcontent.model.EventContentSection;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentLink;
-import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineNodeDraft;
 import java.util.List;
 import lombok.Builder;
 import lombok.Data;
@@ -25,5 +25,5 @@ public class SavePublicEventDraftCommand {
     private List<EventContentSection> sections;
     private List<EventParticipationAction> actions;
     private List<AttachmentLink> attachmentLinks;
-    private List<TimelineItemBO> timeline;
+    private List<TimelineNodeDraft> timeline;
 }

@@ -1,11 +1,9 @@
-package cn.jualn.miniapp.module.timeline.service.impl;
+package cn.jualn.miniapp.module.timeline.service;
 
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
-import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
-import cn.jualn.miniapp.module.timeline.bo.TimelineSaveBO;
-import cn.jualn.miniapp.module.timeline.converter.TimelineConverter;
+import cn.jualn.miniapp.module.timeline.model.TimelineNodeDraft;
 import cn.jualn.miniapp.module.timeline.entity.Timeline;
 import cn.jualn.miniapp.module.timeline.mapper.TimelineMapper;
 import org.junit.jupiter.api.Test;
@@ -21,22 +19,22 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class TimelineServiceImplTest {
+class TimelineServiceTest {
 
     @Mock
     private TimelineMapper timelineMapper;
     @Mock
-    private TimelineConverter timelineConverter;
+    private TimelineNodeMapping timelineConverter;
     @Mock
     private SubjectExistenceService targetValidator;
 
     @Test
     void replaceTimelines_shouldInsertNewNodesWithoutDeletingOtherTargets() {
-        TimelineServiceImpl service = new TimelineServiceImpl(timelineMapper, timelineConverter, targetValidator);
-        TimelineSaveBO saveBO = TimelineSaveBO.builder()
+        TimelineService service = new TimelineService(timelineMapper, timelineConverter, targetValidator);
+        ReplaceTimelineCommand saveBO = ReplaceTimelineCommand.builder()
                 .targetType(TargetType.ACTIVITY)
                 .targetId(11L)
-                .timelines(List.of(TimelineItemBO.builder().label("L1").sortOrder(1).build()))
+                .timelines(List.of(TimelineNodeDraft.builder().label("L1").sortOrder(1).build()))
                 .build();
         when(timelineConverter.toTimelineList(saveBO)).thenReturn(List.of(Timeline.builder().label("L1").sortOrder(1).build()));
 
@@ -50,7 +48,7 @@ class TimelineServiceImplTest {
 
     @Test
     void listTimelinesByTarget_shouldMapResults() {
-        TimelineServiceImpl service = new TimelineServiceImpl(timelineMapper, timelineConverter, targetValidator);
+        TimelineService service = new TimelineService(timelineMapper, timelineConverter, targetValidator);
         when(timelineMapper.selectList(any())).thenReturn(List.of(Timeline.builder().id(1L).build()));
         when(timelineConverter.toFactBOList(any())).thenReturn(List.of(TimelineFactBO.builder().label("L1").build()));
 

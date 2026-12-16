@@ -36,10 +36,9 @@ import cn.jualn.miniapp.module.media.api.MediaQueries;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
-import cn.jualn.miniapp.module.timeline.converter.TimelineConverter;
+import cn.jualn.miniapp.module.timeline.service.TimelineNodeMapping;
 import cn.jualn.miniapp.module.timeline.mapper.TimelineMapper;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
-import cn.jualn.miniapp.module.timeline.service.impl.TimelineServiceImpl;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -131,7 +130,7 @@ class ActivityV1DatabaseTest {
         if (!config.hasMapper(TimelineMapper.class)) config.addMapper(TimelineMapper.class);
         if (!config.hasMapper(AsyncJobMapper.class)) config.addMapper(AsyncJobMapper.class);
         activities = session.getMapper(ActivityMapper.class); records = session.getMapper(ActivityRegistrationMapper.class);
-        timeline = proxy(new TimelineServiceImpl(session.getMapper(TimelineMapper.class), Mappers.getMapper(TimelineConverter.class), mock(SubjectExistenceService.class)));
+        timeline = proxy(new TimelineService(session.getMapper(TimelineMapper.class), Mappers.getMapper(TimelineNodeMapping.class), mock(SubjectExistenceService.class)));
         history = proxy(new ActivityPublicHistory(activities,timeline,JSON));
         var jobs = proxy(new JobService(session.getMapper(AsyncJobMapper.class),JSON));
         catchUp = proxy(new ActivityReminderCatchUp(jobs,timeline));
@@ -360,7 +359,7 @@ class ActivityV1DatabaseTest {
                 .organizer("organizer").location("public room").audienceSummary("campus").audienceDepartmentIds("[]").contactsJson("[]")
                 .registrationMode(2).participantMode(1).formSchema(ActivityFormPolicy.parse(FORM))
                 .sections(List.of()).actions(List.of()).attachmentLinks(List.of())
-                .timelineItems(timeline.listTimelinesByTarget(TargetType.ACTIVITY,id).stream().map(n->cn.jualn.miniapp.module.timeline.bo.TimelineItemBO.builder()
+                .timelineItems(timeline.listTimelinesByTarget(TargetType.ACTIVITY,id).stream().map(n->cn.jualn.miniapp.module.timeline.model.TimelineNodeDraft.builder()
                         .nodeKey(n.getNodeKey()).nodeType(n.getNodeType()).label(n.getLabel()).startTime(n.getStartTime()).endTime(n.getEndTime())
                         .startPrecision(n.getStartPrecision()).endPrecision(n.getEndPrecision()).sortOrder(n.getSortOrder()).build()).toList()).build();
     }

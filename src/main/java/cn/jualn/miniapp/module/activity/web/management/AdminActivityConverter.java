@@ -15,9 +15,9 @@ import cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction;
 import cn.jualn.miniapp.module.eventcontent.model.EventContact;
 import cn.jualn.miniapp.module.eventcontent.model.EventContentSection;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentLink;
-import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineNodeDraft;
 import cn.jualn.miniapp.module.timeline.model.TimelineSemantic;
-import cn.jualn.miniapp.module.timeline.service.TimelineSchedulePolicy;
+import cn.jualn.miniapp.module.timeline.api.schedule.TimelineScheduleConverter;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -97,7 +97,7 @@ public class AdminActivityConverter {
                 .comparingInt(cn.jualn.miniapp.module.timeline.bo.TimelineFactBO::getSortOrder)
                 .thenComparing(cn.jualn.miniapp.module.timeline.bo.TimelineFactBO::getNodeKey)).map(item -> new ActivityDetailResponse.TimelineNode(
                 item.getNodeKey(), timelineType(item.getNodeType()), item.getLabel(), item.getDescription(),
-                TimelineSchedulePolicy.view(item), item.getLocation(), item.getSortOrder())).toList());
+                TimelineScheduleConverter.view(item), item.getLocation(), item.getSortOrder())).toList());
         draft.setSections(safe(value.getSections()).stream().sorted(java.util.Comparator
                 .comparingInt(EventContentSection::getSortOrder).thenComparing(EventContentSection::getSectionKey)).map(item -> new ActivityDetailResponse.Section(
                 item.getSectionKey(), item.getTitle(), item.getContent(),
@@ -122,12 +122,12 @@ public class AdminActivityConverter {
                 .updatedAt(time(value.getUpdatedAt())).build();
     }
 
-    private TimelineItemBO timeline(AdminActivitySaveRequest.TimelineNode value) {
-        var builder = TimelineItemBO.builder().nodeKey(value.getNodeKey()).nodeType(value.getType())
+    private TimelineNodeDraft timeline(AdminActivitySaveRequest.TimelineNode value) {
+        var builder = TimelineNodeDraft.builder().nodeKey(value.getNodeKey()).nodeType(value.getType())
                 .label(value.getTitle().trim()).description(trim(value.getDescription()))
                 .location(trim(value.getLocation())).sortOrder(value.getDisplayOrder());
         try {
-            TimelineSchedulePolicy.apply(value.getSchedule(), builder);
+            TimelineScheduleConverter.apply(value.getSchedule(), builder);
         } catch (IllegalArgumentException exception) {
             throw contractInvalid("/timeline", "INVALID_TIME_RANGE".equals(exception.getMessage())
                     ? "INVALID_TIME_RANGE" : "INVALID_SCHEDULE", exception.getMessage());

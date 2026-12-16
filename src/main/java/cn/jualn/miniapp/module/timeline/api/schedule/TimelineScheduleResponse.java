@@ -1,11 +1,11 @@
-package cn.jualn.miniapp.module.timeline.vo;
+package cn.jualn.miniapp.module.timeline.api.schedule;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public record TimelineScheduleVO(
+public record TimelineScheduleResponse(
         String kind,
         OffsetDateTime time,
         OffsetDateTime startTime,

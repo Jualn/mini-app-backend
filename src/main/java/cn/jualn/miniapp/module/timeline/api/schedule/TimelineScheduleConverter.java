@@ -1,21 +1,18 @@
-package cn.jualn.miniapp.module.timeline.service;
+package cn.jualn.miniapp.module.timeline.api.schedule;
 
 import cn.jualn.miniapp.config.TimeConfig;
 
-import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineNodeDraft;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
-import cn.jualn.miniapp.module.timeline.dto.request.TimelineScheduleRequest;
-import cn.jualn.miniapp.module.timeline.vo.TimelineScheduleVO;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 
 /** Canonical schedule validation and mapping over the legacy precision-aware storage shape. */
-public final class TimelineSchedulePolicy {
+public final class TimelineScheduleConverter {
 
-    private TimelineSchedulePolicy() {
+    private TimelineScheduleConverter() {
     }
 
-    public static void apply(TimelineScheduleRequest schedule, TimelineItemBO.TimelineItemBOBuilder target) {
+    public static void apply(TimelineScheduleRequest schedule, TimelineNodeDraft.TimelineNodeDraftBuilder target) {
         if (schedule == null || schedule.getKind() == null) {
             throw new IllegalArgumentException("schedule.kind is required");
         }
@@ -63,28 +60,28 @@ public final class TimelineSchedulePolicy {
         }
     }
 
-    public static TimelineScheduleVO view(TimelineFactBO item) {
+    public static TimelineScheduleResponse view(TimelineFactBO item) {
         return view(item.getStartTime(), item.getEndTime(), item.getStartPrecision(), item.getEndPrecision(), item.getTimeDescription());
     }
 
-    public static TimelineScheduleVO view(TimelineItemBO item) {
+    static TimelineScheduleResponse view(TimelineNodeDraft item) {
         return view(item.getStartTime(), item.getEndTime(), item.getStartPrecision(), item.getEndPrecision(), item.getTimeDescription());
     }
 
-    private static TimelineScheduleVO view(LocalDateTime start, LocalDateTime end, Integer startPrecision,
+    private static TimelineScheduleResponse view(LocalDateTime start, LocalDateTime end, Integer startPrecision,
             Integer endPrecision, String description) {
         if (Integer.valueOf(2).equals(startPrecision) && start != null) {
             if (end != null && !Integer.valueOf(2).equals(endPrecision)) throw new IllegalStateException("Invalid stored exact-precision schedule");
-            if (end == null) return new TimelineScheduleVO("EXACT_POINT", offset(start), null, null, null, null, null, null);
-            return new TimelineScheduleVO("EXACT_RANGE", null, offset(start), offset(end), null, null, null, null);
+            if (end == null) return new TimelineScheduleResponse("EXACT_POINT", offset(start), null, null, null, null, null, null);
+            return new TimelineScheduleResponse("EXACT_RANGE", null, offset(start), offset(end), null, null, null, null);
         }
         if (Integer.valueOf(1).equals(startPrecision) && start != null) {
             if (end != null && !Integer.valueOf(1).equals(endPrecision)) throw new IllegalStateException("Invalid stored date-precision schedule");
-            if (end == null) return new TimelineScheduleVO("DATE_POINT", null, null, null, start.toLocalDate(), null, null, null);
-            return new TimelineScheduleVO("DATE_RANGE", null, null, null, null, start.toLocalDate(), end.toLocalDate(), null);
+            if (end == null) return new TimelineScheduleResponse("DATE_POINT", null, null, null, start.toLocalDate(), null, null, null);
+            return new TimelineScheduleResponse("DATE_RANGE", null, null, null, null, start.toLocalDate(), end.toLocalDate(), null);
         }
         if (start == null && end == null && !blank(description)) {
-            return new TimelineScheduleVO("TEXT", null, null, null, null, null, null, description);
+            return new TimelineScheduleResponse("TEXT", null, null, null, null, null, null, description);
         }
         throw new IllegalStateException("Timeline node has no canonical schedule");
     }

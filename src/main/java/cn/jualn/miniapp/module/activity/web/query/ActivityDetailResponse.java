@@ -5,7 +5,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-import cn.jualn.miniapp.module.timeline.vo.TimelineScheduleVO;
+import cn.jualn.miniapp.module.timeline.api.schedule.TimelineScheduleResponse;
 
 @Data
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -21,7 +21,7 @@ public class ActivityDetailResponse extends ActivitySummaryVO {
     private String formVersion;
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record TimelineNode(String nodeKey, String type, String title, String description,
-            TimelineScheduleVO schedule, String location, int displayOrder) {
+            TimelineScheduleResponse schedule, String location, int displayOrder) {
     }
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Section(String sectionKey, String title, String content, String format, int displayOrder) {

@@ -13,7 +13,7 @@ import cn.jualn.miniapp.module.publicevent.service.subscription.SubscriptionStat
 import cn.jualn.miniapp.module.publicevent.web.PublicEventDetailResponse;
 import cn.jualn.miniapp.module.publicevent.web.PublicEventSummaryResponse;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
-import cn.jualn.miniapp.module.timeline.service.TimelineSchedulePolicy;
+import cn.jualn.miniapp.module.timeline.api.schedule.TimelineScheduleConverter;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.Comparator;
@@ -116,7 +116,7 @@ public class PublicEventResourceConverter {
     private PublicEventDetailResponse.TimelineNode timeline(TimelineFactBO item) {
         return new PublicEventDetailResponse.TimelineNode(
                 Objects.requireNonNull(item.getNodeKey(), "timeline key"), timelineType(item.getNodeType()),
-                item.getLabel(), item.getDescription(), TimelineSchedulePolicy.view(item), item.getLocation(), item.getSortOrder());
+                item.getLabel(), item.getDescription(), TimelineScheduleConverter.view(item), item.getLocation(), item.getSortOrder());
     }
 
     private String publication(Integer value) {

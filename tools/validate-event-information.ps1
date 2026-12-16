@@ -16,7 +16,7 @@ $projectDirectory = Split-Path $PSScriptRoot -Parent
 if (-not $Maven) { $Maven = Join-Path $projectDirectory 'mvnw.cmd' }
 $temporaryPom = Join-Path $projectDirectory (".event-validation-" + [guid]::NewGuid().ToString('N') + ".pom.xml")
 $tests = @('ActivityFormPolicyTest','ActivityRegistrationDatabaseTest','EventContentServiceTest','MediaAttachmentIdentityTest','TimelineIdentityTest',
-    'AdminActivityConverterTest','MediaServiceImplTest','TimelineServiceImplTest',
+    'AdminActivityConverterTest','MediaServiceImplTest','TimelineServiceTest',
     'EventTimePolicyTest','EventInformationDatabaseTest','OperationsPublishingTest','OperationsRequestContractTest','OperationsReminderTest','ActivityAuditCallbackTest','OperationsEventDatabaseTest',
     'ActivityServiceImplTest','PublicEventServiceImplTest','ActivityEnrollmentServiceImplTest','PublicEventSubscriptionServiceImplTest')
 if ($TestNames.Count -gt 0) {

@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.timeline.dto.request;
+package cn.jualn.miniapp.module.timeline.api.schedule;
 
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;

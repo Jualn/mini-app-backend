@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistratio
 import cn.jualn.miniapp.module.activity.web.registration.PersonalRegistrationConverter;
 import cn.jualn.miniapp.module.activity.web.registration.MyActivityRegistrationItemVO;
 import cn.jualn.miniapp.module.activity.web.query.ActivitySummaryVO;
-import cn.jualn.miniapp.module.timeline.service.TimelineSchedulePolicy;
+import cn.jualn.miniapp.module.timeline.api.schedule.TimelineScheduleConverter;
 import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.common.web.*;
 import lombok.RequiredArgsConstructor;
@@ -33,7 +33,7 @@ public class MyActivityRegistrationsController {
                 case 2 -> "VOLUNTEERING"; case 3 -> "THEMED"; default -> "OTHER";
             };
             var activity = new MyActivityRegistrationItemVO.RegisteredActivitySummary(a.activityId().toString(), a.title(),
-                    category, a.organizer(), a.primaryLocation(), a.mainSchedule() == null ? null : TimelineSchedulePolicy.view(a.mainSchedule()),
+                    category, a.organizer(), a.primaryLocation(), a.mainSchedule() == null ? null : TimelineScheduleConverter.view(a.mainSchedule()),
                     a.publishStatus() == 1 ? "PUBLISHED" : a.publishStatus() == 2 ? "UNPUBLISHED" : "DRAFT",
                     a.lifecycleStatus() == 1 ? "ENDED" : a.lifecycleStatus() == 2 ? "CANCELLED" : "ACTIVE", a.publicAccess(),
                     new ActivitySummaryVO.Availability(a.stageState(), PlatformTime.toApi(a.evaluatedAt())));

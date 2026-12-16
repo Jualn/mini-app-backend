@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.timeline.bo;
+package cn.jualn.miniapp.module.timeline.model;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class TimelineItemBO {
+public class TimelineNodeDraft {
     private String nodeKey;
     private String nodeType;
     private String location;
@@ -19,7 +19,6 @@ public class TimelineItemBO {
     private Integer endPrecision;
     private String timeDescription;
     private Long id;
-
 
     private String label;
     private String description;

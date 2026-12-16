@@ -2,9 +2,5 @@
 # APPROVED = specific existing adapter/shared capability; DEBT = known unresolved violation.
 # No wildcards. Additions require an explicit architecture decision; do not regenerate this file.
 # The guard fails for new violations and for exceptions whose matching violation has disappeared.
-APPROVED	signature	cn.jualn.miniapp.module.timeline.service.TimelineSchedulePolicy#apply(Lcn/jualn/miniapp/module/timeline/dto/request/TimelineScheduleRequest;Lcn/jualn/miniapp/module/timeline/bo/TimelineItemBO$TimelineItemBOBuilder;)V -> cn.jualn.miniapp.module.timeline.dto.request.TimelineScheduleRequest	已共享的时间线纯校验与表示转换；不查询存储、不做资源授权。
-APPROVED	signature	cn.jualn.miniapp.module.timeline.service.TimelineSchedulePolicy#view(Lcn/jualn/miniapp/module/timeline/bo/TimelineFactBO;)Lcn/jualn/miniapp/module/timeline/vo/TimelineScheduleVO; -> cn.jualn.miniapp.module.timeline.vo.TimelineScheduleVO	已共享的时间线纯校验与表示转换；不查询存储、不做资源授权。
 APPROVED	responsibility	cn.jualn.miniapp.module.admin.auth.web.AdminQrLoginCacheFilter -> cn.jualn.miniapp.module.authorization.web.RbacHttpAccess	现有 HTTP 适配器复用公开的管理身份/访问入口，仅允许这个调用方。
 APPROVED	responsibility	cn.jualn.miniapp.module.admin.operation.web.AdminAuditHttpAccess -> cn.jualn.miniapp.module.authorization.web.RbacHttpAccess	现有 HTTP 适配器复用公开的管理身份/访问入口，仅允许这个调用方。
-APPROVED	responsibility	cn.jualn.miniapp.module.timeline.service.TimelineSchedulePolicy -> business service uses boundary representation cn.jualn.miniapp.module.timeline.dto.request.TimelineScheduleRequest	已共享的时间线纯校验与表示转换；不查询存储、不做资源授权。
-APPROVED	responsibility	cn.jualn.miniapp.module.timeline.service.TimelineSchedulePolicy -> business service uses boundary representation cn.jualn.miniapp.module.timeline.vo.TimelineScheduleVO	已共享的时间线纯校验与表示转换；不查询存储、不做资源授权。

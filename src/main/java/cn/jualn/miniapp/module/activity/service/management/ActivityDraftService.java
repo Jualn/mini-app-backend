@@ -21,7 +21,7 @@ import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.media.api.MediaService;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
-import cn.jualn.miniapp.module.timeline.bo.TimelineSaveBO;
+import cn.jualn.miniapp.module.timeline.service.ReplaceTimelineCommand;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import lombok.RequiredArgsConstructor;
@@ -190,7 +190,7 @@ public class ActivityDraftService {
         eventContentService.saveSections(TargetType.ACTIVITY, activityId, command.getSections());
         eventContentService.prepareActions(TargetType.ACTIVITY, activityId, command.getActions());
 
-        timelineService.replaceTimelines(TimelineSaveBO.builder()
+        timelineService.replaceTimelines(ReplaceTimelineCommand.builder()
                 .targetType(TargetType.ACTIVITY)
                 .targetId(activityId)
                 .timelines(command.getTimelineItems())

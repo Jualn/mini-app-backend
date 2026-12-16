@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.publicevent.service.compatibility;
 import cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction;
 import cn.jualn.miniapp.module.eventcontent.model.EventContentSection;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
-import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineNodeDraft;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -43,6 +43,6 @@ public class LegacyEventUpdate {
     private LocalDate examDateEnd;
     private String officialUrl;
 
-    private List<TimelineItemBO> timelineItems;
+    private List<TimelineNodeDraft> timelineItems;
     private List<AttachmentDeclaration> attachmentItems;
 }

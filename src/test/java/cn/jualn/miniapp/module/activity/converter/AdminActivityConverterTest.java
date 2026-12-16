@@ -12,7 +12,7 @@ import cn.jualn.miniapp.module.activity.web.management.AdminActivitySaveRequest;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.OffsetDateTime;
-import cn.jualn.miniapp.module.timeline.dto.request.TimelineScheduleRequest;
+import cn.jualn.miniapp.module.timeline.api.schedule.TimelineScheduleRequest;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 

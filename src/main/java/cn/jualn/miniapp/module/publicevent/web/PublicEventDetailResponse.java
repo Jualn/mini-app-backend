@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.publicevent.web;
 
-import cn.jualn.miniapp.module.timeline.vo.TimelineScheduleVO;
+import cn.jualn.miniapp.module.timeline.api.schedule.TimelineScheduleResponse;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 import lombok.Data;
@@ -17,7 +17,7 @@ public class PublicEventDetailResponse extends PublicEventSummaryResponse {
     private List<Attachment> attachments;
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record TimelineNode(String nodeKey, String type, String title, String description,
-            TimelineScheduleVO schedule, String location, int displayOrder) {
+            TimelineScheduleResponse schedule, String location, int displayOrder) {
     }
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Section(String sectionKey, String title, String content, String format, int displayOrder) {

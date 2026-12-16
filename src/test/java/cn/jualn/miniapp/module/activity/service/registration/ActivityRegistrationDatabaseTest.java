@@ -243,7 +243,7 @@ class ActivityRegistrationDatabaseTest {
         var timeline = mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class);
         var savedTimeline = new java.util.concurrent.atomic.AtomicReference<List<cn.jualn.miniapp.module.timeline.bo.TimelineFactBO>>(List.of());
         doAnswer(invocation -> {
-            cn.jualn.miniapp.module.timeline.bo.TimelineSaveBO value = invocation.getArgument(0);
+            cn.jualn.miniapp.module.timeline.service.ReplaceTimelineCommand value = invocation.getArgument(0);
             savedTimeline.set(value.getTimelines().stream().map(item -> cn.jualn.miniapp.module.timeline.bo.TimelineFactBO.builder()
                     .nodeKey(item.getNodeKey()).nodeType(item.getNodeType()).label(item.getLabel())
                     .description(item.getDescription()).location(item.getLocation())
@@ -274,7 +274,7 @@ class ActivityRegistrationDatabaseTest {
                 .sections(List.of(cn.jualn.miniapp.module.eventcontent.model.EventContentSection.builder()
                         .sectionKey("intro").title("介绍").content("表单介绍").contentFormat(0).sortOrder(0).build()))
                 .actions(List.of())
-                .timelineItems(List.of(cn.jualn.miniapp.module.timeline.bo.TimelineItemBO.builder()
+                .timelineItems(List.of(cn.jualn.miniapp.module.timeline.model.TimelineNodeDraft.builder()
                         .nodeKey("registration-end").nodeType("REGISTRATION_END").label("报名截止")
                         .startTime(java.time.LocalDateTime.now().plusDays(1)).startPrecision(2)
                         .endPrecision(0).sortOrder(0).build()))
@@ -386,7 +386,7 @@ class ActivityRegistrationDatabaseTest {
         assertNull(activityMapper.selectForUpdate(id).getFormVersion());
 
         command.setCanonicalFullReplacement(true); command.setRegistrationMode(2); command.setFormSchema(parse(schema));
-        command.setTimelineItems(List.of(cn.jualn.miniapp.module.timeline.bo.TimelineItemBO.builder()
+        command.setTimelineItems(List.of(cn.jualn.miniapp.module.timeline.model.TimelineNodeDraft.builder()
                 .nodeKey("registration-end").nodeType("REGISTRATION_END").label("报名截止")
                 .startTime(java.time.LocalDateTime.now().plusDays(1)).startPrecision(2).endPrecision(0).sortOrder(0).build()));
         var before = activityMapper.selectForUpdate(id);
@@ -428,7 +428,7 @@ class ActivityRegistrationDatabaseTest {
         assertThrows(ContractProblemException.class,
                 () -> owner.drafts().updateAdminActivity(command));
         command.setParticipantMode(1); command.setTimelineItems(List.of(
-                cn.jualn.miniapp.module.timeline.bo.TimelineItemBO.builder()
+                cn.jualn.miniapp.module.timeline.model.TimelineNodeDraft.builder()
                         .nodeKey("registration-end").nodeType("REGISTRATION_END").label("报名截止")
                         .startTime(java.time.LocalDateTime.now().plusDays(1).toLocalDate().atStartOfDay())
                         .startPrecision(1).endPrecision(0).sortOrder(0).build()));

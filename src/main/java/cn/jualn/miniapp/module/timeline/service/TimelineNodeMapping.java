@@ -1,8 +1,8 @@
-package cn.jualn.miniapp.module.timeline.converter;
+package cn.jualn.miniapp.module.timeline.service;
 
+import cn.jualn.miniapp.common.mapper.EnumConverter;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
-import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
-import cn.jualn.miniapp.module.timeline.bo.TimelineSaveBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineNodeDraft;
 import cn.jualn.miniapp.module.timeline.entity.Timeline;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -10,10 +10,8 @@ import org.mapstruct.Mapping;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import cn.jualn.miniapp.common.mapper.EnumConverter;
-
 @Mapper(componentModel = "spring", uses = EnumConverter.class)
-public interface TimelineConverter {
+public interface TimelineNodeMapping {
 
     TimelineFactBO toFactBO(Timeline entity);
 
@@ -21,16 +19,16 @@ public interface TimelineConverter {
 
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
-    Timeline toTimeline(TimelineItemBO item, Integer targetType, Long targetId);
+    Timeline toTimeline(TimelineNodeDraft item, Integer targetType, Long targetId);
 
     // Integer<->Enum mappings delegated to EnumConverter
 
-    default List<Timeline> toTimelineList(TimelineSaveBO saveBO){
-        if (saveBO == null || saveBO.getTimelines() == null) {
+    default List<Timeline> toTimelineList(ReplaceTimelineCommand command) {
+        if (command == null || command.getTimelines() == null) {
             return null;
         }
-        List<Timeline> entities = saveBO.getTimelines().stream()
-                .map(item -> toTimeline(item, saveBO.getTargetType().getCode(), saveBO.getTargetId()))
+        List<Timeline> entities = command.getTimelines().stream()
+                .map(item -> toTimeline(item, command.getTargetType().getCode(), command.getTargetId()))
                 .collect(Collectors.toList());
 
         // 如果order为空，按照入参顺序设置

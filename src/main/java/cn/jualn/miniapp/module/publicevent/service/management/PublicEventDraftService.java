@@ -13,7 +13,7 @@ import cn.jualn.miniapp.module.publicevent.model.PublicEventDetail;
 import cn.jualn.miniapp.module.publicevent.service.projection.PublicEventProjection;
 import cn.jualn.miniapp.module.publicevent.service.query.PublicEventDetails;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
-import cn.jualn.miniapp.module.timeline.bo.TimelineSaveBO;
+import cn.jualn.miniapp.module.timeline.service.ReplaceTimelineCommand;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -89,7 +89,7 @@ public class PublicEventDraftService {
         Long id = exam.getId();
         eventContentService.saveSections(TargetType.EXAM, id, command.getSections());
         eventContentService.prepareActions(TargetType.EXAM, id, command.getActions());
-        timelineService.replaceTimelines(TimelineSaveBO.builder()
+        timelineService.replaceTimelines(ReplaceTimelineCommand.builder()
                 .targetType(TargetType.EXAM).targetId(id).timelines(command.getTimeline()).build());
         mediaService.replaceAttachmentLinks(TargetType.EXAM, id, command.getAttachmentLinks());
         eventContentService.saveActions(TargetType.EXAM, id, command.getActions());

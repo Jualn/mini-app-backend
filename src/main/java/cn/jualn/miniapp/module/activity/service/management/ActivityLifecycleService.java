@@ -322,8 +322,7 @@ public class ActivityLifecycleService {
             List<TimelineFactBO> previousTimeline,
             List<TimelineFactBO> currentTimeline) {
         long version = saved.getContractVersion() == null ? 1L : saved.getContractVersion();
-        var timeChanges = ActionableTimelineChangeDetector
-                .activityTimeChanges(previousTimeline, currentTimeline);
+        var timeChanges = ActivityTimelineChanges.timeChanges(previousTimeline, currentTimeline);
         if (!timeChanges.isEmpty()) {
             notifyService.enqueueBusinessNotification(TargetType.ACTIVITY, saved.getId(),
                     "activity:" + saved.getId() + ":time:v" + version, NotifyType.ACTIVITY_TIME_CHANGED,
@@ -340,7 +339,8 @@ public class ActivityLifecycleService {
                     "activity:" + saved.getId() + ":location:v" + version,
                     NotifyType.ACTIVITY_LOCATION_CHANGED, "SUBSCRIBERS_OR_REGISTERED_USERS", "活动地点已变更",
                     "活动「" + saved.getTitle() + "」的行动地点已变更",
-                    changeSnapshot(saved, "活动地点已变更", activityLocationChanges(previousLocation, saved.getLocation(), previousTimeline, currentTimeline)));
+                    changeSnapshot(saved, "活动地点已变更",
+                            ActivityTimelineChanges.locationChanges(previousLocation, saved.getLocation(), previousTimeline, currentTimeline)));
         }
     }
 
@@ -409,30 +409,6 @@ public class ActivityLifecycleService {
 
     private long nextVersion(Activity activity) {
         return (activity.getContractVersion() == null ? 1L : activity.getContractVersion()) + 1L;
-    }
-
-    private List<ActionableTimelineChangeDetector.Change> activityLocationChanges(
-            String before, String after, List<TimelineFactBO> previous,
-            List<TimelineFactBO> current) {
-        var changes = new ArrayList<ActionableTimelineChangeDetector.Change>();
-        var oldMain = uniqueMain(previous);
-        var newMain = uniqueMain(current);
-        addLocationChange(changes, "活动节点地点", oldMain == null ? null : oldMain.getLocation(), newMain == null ? null : newMain.getLocation());
-        addLocationChange(changes, "活动地点", before, after);
-        return List.copyOf(changes);
-    }
-
-    private TimelineFactBO uniqueMain(List<TimelineFactBO> timeline) {
-        var nodes = timeline.stream().filter(node -> "ACTIVITY_START".equals(node.getNodeType())).toList();
-        return nodes.size() == 1 ? nodes.get(0) : null;
-    }
-
-    private void addLocationChange(List<ActionableTimelineChangeDetector.Change> changes, String label, String before, String after) {
-        if (!ActionableTimelineChangeDetector.activityLocationChanged(before, after)) return;
-        String oldValue = ActionableTimelineChangeDetector.locationValue(before);
-        String newValue = ActionableTimelineChangeDetector.locationValue(after);
-        changes.add(new ActionableTimelineChangeDetector.Change(label, oldValue == null ? "原待定" : oldValue,
-                newValue == null ? "已撤回" : newValue));
     }
 
     private NotificationContent.Snapshot changeSnapshot(Activity activity, String title,

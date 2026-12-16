@@ -30,7 +30,7 @@ import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
 import cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
-import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineNodeDraft;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
@@ -289,7 +289,7 @@ class ActivityFormVersionServiceTest {
                 .category(ActivityCategory.OTHER).audienceDepartmentIds("[]").registrationMode(registrationMode)
                 .participantMode(1).contactsJson("[]")
                 .formSchema(platform ? formSchema(true) : null)
-                .timelineItems(platform ? List.of(TimelineItemBO.builder().nodeKey("end")
+                .timelineItems(platform ? List.of(TimelineNodeDraft.builder().nodeKey("end")
                         .nodeType("REGISTRATION_END").label("报名截止")
                         .startTime(LocalDateTime.of(2027, 1, 1, 12, 0)).startPrecision(2).endPrecision(0)
                         .sortOrder(0).build()) : List.of())

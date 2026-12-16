@@ -12,9 +12,9 @@ import cn.jualn.miniapp.module.publicevent.service.management.AdminPublicEventQu
 import cn.jualn.miniapp.module.publicevent.service.management.SavePublicEventDraftCommand;
 import cn.jualn.miniapp.module.publicevent.web.PublicEventDetailResponse;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
-import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineNodeDraft;
 import cn.jualn.miniapp.module.timeline.model.TimelineSemantic;
-import cn.jualn.miniapp.module.timeline.service.TimelineSchedulePolicy;
+import cn.jualn.miniapp.module.timeline.api.schedule.TimelineScheduleConverter;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -76,7 +76,7 @@ public class AdminPublicEventConverter {
                 .comparingInt(TimelineFactBO::getSortOrder)
                 .thenComparing(TimelineFactBO::getNodeKey)).map(item ->
                 new PublicEventDetailResponse.TimelineNode(item.getNodeKey(), timelineType(item.getNodeType()), item.getLabel(),
-                        item.getDescription(), TimelineSchedulePolicy.view(item), item.getLocation(), item.getSortOrder())).toList());
+                        item.getDescription(), TimelineScheduleConverter.view(item), item.getLocation(), item.getSortOrder())).toList());
         draft.setSections(safe(value.getSections()).stream().sorted(Comparator
                 .comparingInt(EventContentSection::getSortOrder).thenComparing(EventContentSection::getSectionKey)).map(item ->
                 new PublicEventDetailResponse.Section(item.getSectionKey(), item.getTitle(), item.getContent(),
@@ -94,11 +94,11 @@ public class AdminPublicEventConverter {
                 time(value.getCreatedAt()), time(value.getUpdatedAt()), time(value.getPublishedAt()));
     }
 
-    private TimelineItemBO timeline(AdminPublicEventSaveRequest.TimelineNode value) {
-        var builder = TimelineItemBO.builder().nodeKey(value.getNodeKey()).nodeType(value.getType())
+    private TimelineNodeDraft timeline(AdminPublicEventSaveRequest.TimelineNode value) {
+        var builder = TimelineNodeDraft.builder().nodeKey(value.getNodeKey()).nodeType(value.getType())
                 .label(value.getTitle().trim()).description(trim(value.getDescription()))
                 .location(trim(value.getLocation())).sortOrder(value.getDisplayOrder());
-        try { TimelineSchedulePolicy.apply(value.getSchedule(), builder); }
+        try { TimelineScheduleConverter.apply(value.getSchedule(), builder); }
         catch (IllegalArgumentException exception) { throw invalid("/timeline", "INVALID_SCHEDULE", exception.getMessage()); }
         return builder.build();
     }

@@ -67,7 +67,8 @@ HTTP 入口可以组合多个业务能力，两侧子包无需一一对应。多
 | comment | comment、comment_management_history；线程节点公开资格和评论私有读取由 Comment owner 维护 |
 | interact | like_record、share_record、view_count_cache、view_log、post_view_day、post_share_event；NORMAL 每日浏览事实与 Post owner 计数/最近历史在同事务提交 |
 | media | media_attachment、media_upload_record、event_attachment_link；附件登记、引用持久化、媒体绑定与清理；独立 POINTS 私有上传/留存/绑定/访问审计由 PointMaterialService 维护；media_learning_upload/file/receipt 及 LearningMaterialService 拥有学习任务私有候选与正式历史，两者均不创建公开 Attachment |
-| timeline | timeline |
+| timeline | timeline；保存时间节点事实，Activity、PublicEvent 在各自主体事务中替换节点并协调相应提醒；兼容独立写入口不开放写入 |
+| home | home_banner、home_banner_configuration；拥有首页 Banner 配置和版本，首页摘要只聚合各业务 owner 的公开查询结果 |
 | audit | content_audit_log、content_safety_review/check、media_video_audit；内容安全单拥有不可变提交快照/检查/轮次，业务效果归 Post/Comment owner；后者保留 Article 不可变视频资源的 COS 检查事实。见[内容安全审核](content-safety-review.md) |
 | search | search_doc |
 | notify | Reminder reconcile/plan、notification、notification_delivery；渠道无关通知编排 |
@@ -87,7 +88,7 @@ HTTP 入口可以组合多个业务能力，两侧子包无需一一对应。多
 | 事实与资格读取 | 使用 owner 提供的 Reader、Policy 或业务查询结果；同事务能力明确传播、读取时点及锁要求 |
 | 审批、列表与统计投影 | 专用 Mapper 可以读取明确的跨表投影，返回本模块的 Row；锁定投影保留既有锁顺序，不取得被读模块的业务写权限 |
 | 扩展与回调 | 提供方定义稳定上下文，业务实现返回业务事实；通知扩展不暴露 NotifyPlan/Notification Entity |
-| HTTP 表示 | 默认在 HTTP 边界转换；明确共享的附件/时间线表示及纯转换可复用，不借 Converter 查询数据库、判断权限或编排业务 |
+| HTTP 表示 | 默认在 HTTP 边界转换；附件和时间线 schedule（`timeline.api.schedule`）的共享表示及纯转换供 HTTP 适配层复用，不是 Service 参数或结果，不借 Converter 查询数据库、判断权限或编排业务 |
 
 职责明确的具体 Service、Reader 或 Policy 可在所属 `service/` 包直接公开指定操作，无需为分包补建接口或转发层。扩展点由提供方定义协作接口。外部调用限于明确公开的操作。
 
@@ -122,7 +123,7 @@ Search 的页面条件与 HTTP 请求分离。搜索列表和标签统计使用�
 
 Report 的个人受理、管理案件查询、处分与结案证据分责；处分通过 Content 调用目标 owner，结案与证据在原事务中提交。Subject 的存在性读取不授予查看、互动或处分资格。
 
-content/audit/subject 的跨表 Mapper 仅承担各自受控读取或锁定投影；任何目标写入仍委托数据所有者 Service，不因聚合查询例外扩大跨模块写权限。Content 的 `AdminContentPages` 处理授权分页与汇总，`AdminContentDetails` 负责管理详情及举报证据投影，`ContentModeration` 收口目标锁、处分授权及操作分派。举报案件本身的授权证明由 Report 的 `ReportTargetAuthorization` 提供。OfficialContent 的 `OfficialContentQueries` 管理公开与管理读取，`OfficialContentManagement` 组织编辑和发布准备，`OfficialPublicationWriter` 在原短事务内复核并提交。
+content/audit/subject 的跨表 Mapper 仅承担各自受控读取或锁定投影；任何目标写入仍委托数据所有者 Service，不因聚合查询例外扩大跨模块写权限。Content 的 `AdminContentPages` 处理授权分页与汇总，`AdminContentDetails` 负责管理详情及举报证据投影，`ContentModeration` 收口目标锁、处分授权及操作分派。举报案件本身的授权证明由 Report 的 `ReportTargetAuthorization` 提供。OfficialContent 的 `OfficialContentQueries` 区分公开与管理授权读取，向 Media 仅提供 `OfficialContentVisibility`；`OfficialContentManagement` 持有草稿创建和全量替换事务，`OfficialPublication` 在事务外准备仅状态发布或撤下，`OfficialPublicationWriter` 在原短事务内复核并提交。
 authorization 的 RbacMapper仅投影当前User ID、账号状态、旧角色与限制期限以判断资格，不写user_profile；限制时间使用User owner的北京时间语义，RBAC事实独立UTC。User限制/恢复/旧role修改在显式READ_COMMITTED事务、业务User锁之前调用统一ROOT guard；新User与无 Grant 的ASSIGNMENT Authority同事务建立。历史Authority显式初始化、整批切为ASSIGNMENT并建立唯一ROOT后才可启动强制Reader的新二进制，启动门禁拒绝缺失/损坏/LEGACY来源。当前没有通用账号删除或公共source切换入口；首次迁移owner见下文，其余未来写路径须遵守同一锁顺序。Sa粗权限候选不等于资源授权；Service检查真实namespace/动作及既有业务规则。
 
 ROOT 的首次初始化、计划交接及应急恢复由非应用 Bean 的 `RbacRootOperations` 执行，使用固定运维计划及审计回执。历史 LEGACY 首次来源迁移保留 `RbacInitialMigration`。当前普通业务授权统一由 Duty 提交生成关联任命。详见[运维手册](operations/runbook.md#root-运维与旧任命退出)。

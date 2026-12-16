@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.publicevent.web.management;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import cn.jualn.miniapp.module.publicevent.model.PublicEventDetail;
-import cn.jualn.miniapp.module.timeline.dto.request.TimelineScheduleRequest;
+import cn.jualn.miniapp.module.timeline.api.schedule.TimelineScheduleRequest;
 import java.time.OffsetDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;

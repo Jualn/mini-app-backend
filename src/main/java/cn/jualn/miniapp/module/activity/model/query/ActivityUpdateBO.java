@@ -2,8 +2,7 @@ package cn.jualn.miniapp.module.activity.model.query;
 
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
 import cn.jualn.miniapp.module.media.model.attachment.ReplaceAttachments;
-import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
-import cn.jualn.miniapp.module.timeline.bo.TimelineSaveBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineNodeDraft;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -47,5 +46,5 @@ public class ActivityUpdateBO {
     private Integer maxParticipants;
 
     private List<AttachmentDeclaration> attachmentItems;
-    private List<TimelineItemBO> timelineItems;
+    private List<TimelineNodeDraft> timelineItems;
 }
