@@ -14,7 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
-/** A trace cache accelerates routing; only the conditional audit-log write can finalize a result. */
+/** Only the audit log establishes ownership. A cached hint can never select a record to write. */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -30,7 +30,7 @@ public class MediaAuditTraces {
         }
     }
 
-    /** A cache hit is a routing hint, never evidence of completion. */
+    /** A single exact, automatic database candidate, including terminal redeliveries. */
     record Match(Binding binding, boolean finished) {}
 
     /** The authoritative content_audit_log.wx_trace_id is VARCHAR(64); never truncate an opaque ID. */
@@ -53,17 +53,30 @@ public class MediaAuditTraces {
     }
 
     Optional<Match> resolve(String traceId) {
+        var hint = cachedBinding(traceId);
+        var match = lookup(traceId);
+        if (hint.isPresent() && match.isPresent() && !hint.get().equals(match.get().binding())) {
+            // A conflicting hint is disposable, but do not redirect this delivery to another target.
+            remove(traceId);
+            throw new IllegalStateException("微信审核 trace 缓存与登记不一致");
+        }
+        return match;
+    }
+
+    private Optional<Binding> cachedBinding(String traceId) {
         String raw = redis.getString(RedisKeyConstant.wxAuditTrace(traceId));
         if (StringUtils.hasText(raw)) {
             try {
                 Binding binding = json.readValue(raw, Binding.class);
-                if (binding != null && binding.complete()) return Optional.of(new Match(binding, false));
+                if (binding != null && binding.complete()) {
+                    return Optional.of(binding);
+                }
             } catch (JsonProcessingException failure) {
-                log.warn("解析审核目标绑定失败，回退数据库");
+                log.warn("解析审核目标绑定失败，忽略缓存提示");
             }
             remove(traceId);
         }
-        return lookup(traceId);
+        return Optional.empty();
     }
 
     /** Absence can mean an early callback. Read errors must reach the callback protocol as failures. */

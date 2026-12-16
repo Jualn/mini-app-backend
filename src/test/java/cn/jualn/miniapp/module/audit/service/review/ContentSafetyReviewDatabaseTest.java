@@ -14,6 +14,7 @@ import cn.jualn.miniapp.module.post.service.dictionary.PostOrganizationService;
 import cn.jualn.miniapp.module.post.service.mentor.PostCommentPermissions;
 
 import cn.dev33.satoken.SaManager;
+import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.*;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
@@ -31,6 +32,8 @@ import cn.jualn.miniapp.module.audit.mapper.ContentSafetyReviewMapper;
 import cn.jualn.miniapp.module.audit.model.AuditScene;
 import cn.jualn.miniapp.module.audit.model.AuditStatus;
 import cn.jualn.miniapp.module.audit.service.completion.AuditResultPersistenceService;
+import cn.jualn.miniapp.module.audit.service.media.MediaAuditResults;
+import cn.jualn.miniapp.module.audit.service.media.MediaAuditTraces;
 import cn.jualn.miniapp.module.audit.service.reservation.AuditReservations;
 import cn.jualn.miniapp.module.audit.service.safety.ContentSafetyCheckExecution;
 import cn.jualn.miniapp.module.audit.service.safety.ContentSafetyInvalidation;
@@ -138,6 +141,82 @@ class ContentSafetyReviewDatabaseTest {
     }
     long pending() {long post=post();var r=reserve(post,false);complete(r.getTextAuditLogId(),post,"risky");return r.getTextAuditLogId();}
     DecideReviewCommand command(long task,long actor,String key) {return DecideReviewCommand.builder().taskId(task).operatorId(actor).action("approve").idempotencyKey(key).build();}
+
+    private MediaAuditResults callbackWithHint(ContentAuditLogMapper reader, String trace, long log, long target) {
+        var cache = mock(RedisService.class);
+        when(cache.getString(RedisKeyConstant.wxAuditTrace(trace))).thenReturn("""
+                {"auditLogId":"%d","auditScene":"POST","targetId":"%d"}""".formatted(log, target));
+        return new MediaAuditResults(new MediaAuditTraces(reader, cache, context.getBean(ObjectMapper.class)), results);
+    }
+
+    private MediaAuditResults.Observation passedMedia(String trace) {
+        return new MediaAuditResults.Observation(trace, "pass", "pass", 100, true, true, true, raw("pass"));
+    }
+
+    @Test void mediaTraceLookupAndWriteBothRequireExactAutomaticIdentity() {
+        long target = post();
+        long log = reserve(target, true).getMediaItems().get(0).getAuditLogId();
+        String trace = "opaque-A";
+        assertEquals(1, jdbc.update("UPDATE content_audit_log SET wx_trace_id=? WHERE id=?", trace, log));
+        String add = "INSERT INTO content_audit_log(target_type,target_id,audit_source,wx_trace_id,final_result) "
+                + "VALUES(1,?,?,?,?)";
+        jdbc.update(add, target, 2, trace, 1);
+        for (String variant : List.of("opaque-a", "opaque-A ")) {
+            jdbc.update(add, target, 1, variant, 0);
+            assertFalse(results.completeMedia(log, AuditScene.POST, target, variant, AuditStatus.PASS, raw("pass"), null));
+        }
+        var unique = logs.selectWechatTraceCandidates(trace);
+        assertEquals(1, unique.size());
+        assertEquals(log, unique.get(0).getId());
+        assertEquals(trace, unique.get(0).getWxTraceId());
+
+        jdbc.update(add, target, 1, trace, 2);
+        assertEquals(2, logs.selectWechatTraceCandidates(trace).size());
+        var callbacks = callbackWithHint(logs, trace, log, target);
+        assertThrows(IllegalStateException.class, () -> callbacks.accept(passedMedia(trace)));
+        assertEquals(AuditStatus.PENDING.getCode(), logs.selectById(log).getFinalResult());
+        assertNull(rows.check(log).getProviderFacts());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM outbox_event WHERE topic='audit.completed'", Integer.class));
+    }
+
+    @Test void twoCallbacksReadingTheSamePendingMediaCommitOneResultAndOneEvent() throws Exception {
+        long target = post();
+        var reservation = reserve(target, true);
+        long log = reservation.getMediaItems().get(0).getAuditLogId();
+        String trace = "concurrent-media";
+        assertEquals(1, jdbc.update("UPDATE content_audit_log SET wx_trace_id=? WHERE id=?", trace, log));
+        // Coordinate after each real initial read. The loser must query MySQL again after the zero-row CAS.
+        var readGate = new CyclicBarrier(2);
+        var reader = mock(ContentAuditLogMapper.class);
+        when(reader.selectWechatTraceCandidates(trace)).thenAnswer(invocation -> {
+            var candidates = logs.selectWechatTraceCandidates(trace);
+            if (candidates.size() == 1 && candidates.get(0).getFinalResult() == AuditStatus.PENDING.getCode()) {
+                readGate.await(10, TimeUnit.SECONDS);
+            }
+            return candidates;
+        });
+        var callbacks = callbackWithHint(reader, trace, log, target);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var first = pool.submit(() -> callbacks.accept(passedMedia(trace)));
+            var second = pool.submit(() -> callbacks.accept(passedMedia(trace)));
+            var outcomes = List.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS));
+            assertEquals(Set.of(MediaAuditResults.Outcome.RECORDED, MediaAuditResults.Outcome.ALREADY_FINISHED),
+                    new HashSet<>(outcomes));
+        } finally {
+            pool.shutdownNow();
+            assertTrue(pool.awaitTermination(5, TimeUnit.SECONDS));
+        }
+        verify(reader, times(3)).selectWechatTraceCandidates(trace);
+        var saved = logs.selectById(log);
+        assertEquals(AuditStatus.PASS.getCode(), saved.getFinalResult());
+        assertEquals(reservation.getTextAuditLogId(), saved.getReviewTaskId());
+        assertEquals("pass", rows.check(log).getResult());
+        assertNotNull(rows.check(log).getProviderFacts());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM outbox_event WHERE topic='audit.completed' "
+                + "AND aggregate_id=?", Integer.class, Long.toString(log)));
+    }
+
     @Test void completeEvidenceOutOfOrderAndDuplicateCallbacks() {
         long post=post();var r=reserve(post,true);long media=r.getMediaItems().get(0).getAuditLogId();
         complete(media,post,"pass");assertEquals("checking",rounds.find(r.getTextAuditLogId()).getState());

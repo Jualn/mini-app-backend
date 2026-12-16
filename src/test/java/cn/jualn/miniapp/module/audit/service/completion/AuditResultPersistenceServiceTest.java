@@ -8,8 +8,8 @@ import cn.jualn.miniapp.module.audit.model.AuditScene;
 import cn.jualn.miniapp.module.audit.model.AuditStatus;
 import cn.jualn.miniapp.module.audit.service.safety.ContentSafetyReviewService;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
-import com.baomidou.mybatisplus.core.conditions.Wrapper;
-import java.util.Map;
+import java.io.IOException;
+import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -26,30 +26,41 @@ import static org.mockito.Mockito.when;
 
 class AuditResultPersistenceServiceTest {
     @Test
-    void versionedUnknownMediaStillRecordsEvidenceUnderTheFullGuardWithoutBecomingTerminal() {
+    void versionedUnknownMediaStillRecordsEvidenceUnderTheFullGuardWithoutBecomingTerminal() throws IOException {
         var sql = new MybatisConfiguration();
-        sql.addMapper(ContentAuditLogMapper.class);
+        String resource = "mapper/ContentAuditLogMapper.xml";
+        try (var xml = getClass().getClassLoader().getResourceAsStream(resource)) {
+            new XMLMapperBuilder(xml, sql, resource, sql.getSqlFragments()).parse();
+        }
         var mapper = mock(ContentAuditLogMapper.class);
         var outbox = mock(OutboxService.class);
         var reviews = mock(ContentSafetyReviewService.class);
         var service = new AuditResultPersistenceService(mapper, outbox);
         ReflectionTestUtils.setField(service, "reviews", reviews);
         when(reviews.forCheck(10L)).thenReturn(new ContentSafetyReview());
-        when(mapper.update(any(ContentAuditLog.class), any())).thenReturn(1);
+        when(mapper.completeWechatMedia(any())).thenReturn(1);
         String observation = "{\"errCode\":1,\"result\":{\"suggest\":\"pass\"}}";
         assertTrue(service.completeMedia(10L, AuditScene.COMMENT, 20L, "trace",
                 AuditStatus.PASS, observation, null));
 
         ArgumentCaptor<ContentAuditLog> update = ArgumentCaptor.captor();
-        ArgumentCaptor<Wrapper<ContentAuditLog>> guard = ArgumentCaptor.captor();
-        verify(mapper).update(update.capture(), guard.capture());
+        verify(mapper).completeWechatMedia(update.capture());
+        assertEquals(10L, update.getValue().getId());
+        assertEquals(AuditScene.COMMENT.getCode(), update.getValue().getTargetType());
+        assertEquals(20L, update.getValue().getTargetId());
+        assertEquals("trace", update.getValue().getWxTraceId());
         assertEquals(AuditStatus.PENDING.getCode(), update.getValue().getFinalResult());
         assertEquals(observation, update.getValue().getWxDetail());
-        var updateSql = sql.getMappedStatement(ContentAuditLogMapper.class.getName() + ".update")
-                .getBoundSql(Map.of("et", update.getValue(), "ew", guard.getValue()))
+        var updateSql = sql.getMappedStatement(ContentAuditLogMapper.class.getName() + ".completeWechatMedia")
+                .getBoundSql(update.getValue())
                 .getSql().replaceAll("\\s+", " ");
-        assertTrue(updateSql.contains("id = ? AND target_type = ? AND target_id = ? AND final_result = ? "
-                + "AND audit_source = ? AND wx_trace_id = ?"), updateSql);
+        assertTrue(updateSql.contains("SET wx_result = ?, wx_detail = ?, final_result = ? "
+                + "WHERE id = ? AND target_type = ? AND target_id = ? AND final_result = 0 "
+                + "AND audit_source = 1 AND wx_trace_id = ? "
+                + "AND CAST(wx_trace_id AS BINARY) = CAST(? AS BINARY)"), updateSql);
+        var noDetailSql = sql.getMappedStatement(ContentAuditLogMapper.class.getName() + ".completeWechatMedia")
+                .getBoundSql(ContentAuditLog.builder().build()).getSql();
+        assertFalse(noDetailSql.contains("wx_detail"), noDetailSql);
         verify(reviews).observe(10L, observation);
         verify(outbox).append(eq("audit.completed"), eq(1), nullable(String.class), eq("audit-log"), eq("10"),
                 any(AuditCompletedEventPayload.class));

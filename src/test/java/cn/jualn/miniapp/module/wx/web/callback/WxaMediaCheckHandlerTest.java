@@ -70,22 +70,25 @@ class WxaMediaCheckHandlerTest {
         traces.bind("trace-1", 3L, AuditScene.LEARNING_TASK_MATERIAL, 7L);
         verify(redis).set(KEY, historical, RedisKeyConstant.WX_AUDIT_TRACE_TTL);
         when(redis.getString(KEY)).thenReturn(historical, (String) null);
+        when(logs.selectWechatTraceCandidates("trace-1"))
+                .thenReturn(List.of(row(AuditScene.LEARNING_TASK_MATERIAL, AuditStatus.PENDING)))
+                .thenReturn(List.of(row(AuditScene.LEARNING_TASK_MATERIAL, AuditStatus.PASS)));
         var decoded = xml.readValue(XML, WxaMediaCheckMessage.class);
         when(persistence.completeMedia(3, AuditScene.LEARNING_TASK_MATERIAL, 7, "trace-1",
                 AuditStatus.PASS, json.writeValueAsString(decoded), null)).thenReturn(true);
         assertEquals(2, decoded.getDetail().size());
         assertEquals(1727191111L, decoded.getCreateTime());
         assertEquals("success", router.handle(WxAccountType.MA, XML));
-        verify(persistence).completeMedia(3, AuditScene.LEARNING_TASK_MATERIAL, 7, "trace-1",
+        var order = inOrder(logs, persistence);
+        order.verify(logs).selectWechatTraceCandidates("trace-1");
+        order.verify(persistence).completeMedia(3, AuditScene.LEARNING_TASK_MATERIAL, 7, "trace-1",
                 AuditStatus.PASS, json.writeValueAsString(decoded), null);
         verify(redis).delete(KEY);
         // The conditionally completed row is no longer pending on redelivery.
-        verifyNoInteractions(logs);
-        when(logs.selectWechatTraceCandidates("trace-1"))
-                .thenReturn(List.of(row(AuditScene.LEARNING_TASK_MATERIAL, AuditStatus.PASS)));
+        verifyNoMoreInteractions(logs);
         assertEquals("success", router.handle(WxAccountType.MA, XML));
-        verify(logs).selectWechatTraceCandidates("trace-1");
-        verifyNoMoreInteractions(persistence);
+        order.verify(logs).selectWechatTraceCandidates("trace-1");
+        verifyNoMoreInteractions(logs, persistence);
     }
 
     @Test void invalidDetailsKeepTheTraceForACompleteLaterDecision() {

@@ -3,6 +3,31 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper">
 
+    <!-- V1 inherits the schema collation. Keep an indexable equality, but compare opaque IDs
+         byte-for-byte before limiting candidates and again on the pending-row transition. -->
+    <sql id="ExactWechatTrace">
+        audit_source = 1 AND wx_trace_id = #{wxTraceId}
+        AND CAST(wx_trace_id AS BINARY) = CAST(#{wxTraceId} AS BINARY)
+    </sql>
+
+    <select id="selectWechatTraceCandidates"
+            resultType="cn.jualn.miniapp.module.audit.entity.ContentAuditLog"
+            flushCache="true" useCache="false">
+        SELECT id, target_type, target_id, wx_trace_id, final_result
+        FROM content_audit_log
+        WHERE <include refid="ExactWechatTrace"/>
+        LIMIT 2
+    </select>
+
+    <update id="completeWechatMedia">
+        UPDATE content_audit_log
+        SET wx_result = #{wxResult},
+            <if test="wxDetail != null">wx_detail = #{wxDetail},</if>
+            final_result = #{finalResult}
+        WHERE id = #{id} AND target_type = #{targetType} AND target_id = #{targetId}
+          AND final_result = 0 AND <include refid="ExactWechatTrace"/>
+    </update>
+
     <!-- A publication wait has no transaction, but Spring may retain the same MyBatis session across polls. -->
     <select id="selectPublicationAuditStates"
             resultType="cn.jualn.miniapp.module.audit.entity.ContentAuditLog"

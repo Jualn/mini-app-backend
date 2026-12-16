@@ -4,7 +4,6 @@ import cn.jualn.miniapp.infrastructure.async.outbox.OutboxService;
 import cn.jualn.miniapp.module.audit.entity.ContentAuditLog;
 import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
 import cn.jualn.miniapp.module.audit.model.AuditScene;
-import cn.jualn.miniapp.module.audit.model.AuditSource;
 import cn.jualn.miniapp.module.audit.model.AuditStatus;
 import cn.jualn.miniapp.module.audit.service.safety.ContentSafetyReviewService;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -18,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuditResultPersistenceService {
     private static final int WX_RESULT_NORMAL = 0;
     private static final int WX_RESULT_RISK = 1;
+    private enum Check { TEXT, MEDIA }
 
     private final ContentAuditLogMapper auditLogMapper;
     private final OutboxService outboxService;
@@ -27,20 +27,16 @@ public class AuditResultPersistenceService {
     @Transactional(rollbackFor = Exception.class)
     public boolean completeText(long auditLogId, AuditScene scene, long targetId, String wxTraceId,
                                 AuditStatus result, String wxDetail, String reason) {
-        LambdaUpdateWrapper<ContentAuditLog> condition = baseCondition(auditLogId, scene, targetId);
-        return updateAndAppend(condition, auditLogId, scene, targetId, wxTraceId, result, wxDetail, reason);
+        return updateAndAppend(Check.TEXT, auditLogId, scene, targetId, wxTraceId, result, wxDetail, reason);
     }
 
     @Transactional(rollbackFor = Exception.class)
     public boolean completeMedia(long auditLogId, AuditScene scene, long targetId, String wxTraceId,
                                  AuditStatus result, String wxDetail, String reason) {
-        LambdaUpdateWrapper<ContentAuditLog> condition = baseCondition(auditLogId, scene, targetId)
-                .eq(ContentAuditLog::getAuditSource, AuditSource.WX_AUTO.getCode())
-                .eq(ContentAuditLog::getWxTraceId, wxTraceId);
-        return updateAndAppend(condition, auditLogId, scene, targetId, wxTraceId, result, wxDetail, reason);
+        return updateAndAppend(Check.MEDIA, auditLogId, scene, targetId, wxTraceId, result, wxDetail, reason);
     }
 
-    private LambdaUpdateWrapper<ContentAuditLog> baseCondition(long auditLogId, AuditScene scene, long targetId) {
+    private LambdaUpdateWrapper<ContentAuditLog> textCondition(long auditLogId, AuditScene scene, long targetId) {
         return new LambdaUpdateWrapper<ContentAuditLog>()
                 .eq(ContentAuditLog::getId, auditLogId)
                 .eq(ContentAuditLog::getTargetType, scene.getCode())
@@ -48,18 +44,22 @@ public class AuditResultPersistenceService {
                 .eq(ContentAuditLog::getFinalResult, AuditStatus.PENDING.getCode());
     }
 
-    private boolean updateAndAppend(LambdaUpdateWrapper<ContentAuditLog> condition, long auditLogId,
+    private boolean updateAndAppend(Check check, long auditLogId,
                                     AuditScene scene, long targetId, String wxTraceId,
                                     AuditStatus result, String wxDetail, String reason) {
         boolean versioned = reviews != null && reviews.forCheck(auditLogId) != null;
         var observation = versioned ? cn.jualn.miniapp.module.audit.service.safety.ContentSafetyResults.interpret(new com.fasterxml.jackson.databind.ObjectMapper(),wxDetail) : null;
-        ContentAuditLog update = ContentAuditLog.builder()
+        var update = ContentAuditLog.builder()
                 .wxTraceId(wxTraceId)
                 .wxResult(result == AuditStatus.PASS ? WX_RESULT_NORMAL : WX_RESULT_RISK)
                 .wxDetail(wxDetail)
-                .finalResult(versioned && "unknown".equals(observation.result()) ? AuditStatus.PENDING.getCode() : result.getCode())
-                .build();
-        if (auditLogMapper.update(update, condition) != 1) {
+                .finalResult(versioned && "unknown".equals(observation.result()) ? AuditStatus.PENDING.getCode() : result.getCode());
+        int affected = switch (check) {
+            case TEXT -> auditLogMapper.update(update.build(), textCondition(auditLogId, scene, targetId));
+            case MEDIA -> auditLogMapper.completeWechatMedia(update.id(auditLogId)
+                    .targetType(scene.getCode()).targetId(targetId).build());
+        };
+        if (affected != 1) {
             return false;
         }
         if (versioned) reviews.observe(auditLogId,wxDetail);

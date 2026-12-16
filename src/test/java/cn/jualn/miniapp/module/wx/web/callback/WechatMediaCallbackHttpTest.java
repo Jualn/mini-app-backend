@@ -103,6 +103,12 @@ class WechatMediaCallbackHttpTest {
                 .wxTraceId("trace-1").finalResult(status.getCode()).build();
     }
 
+    private void verifyNoCompletion() {
+        verify(logs, never()).completeWechatMedia(any());
+        verify(logs, never()).update(any(ContentAuditLog.class), any());
+        verifyNoInteractions(outbox);
+    }
+
     @Test void invalidAccountMissingTraceOrBadSignatureNeverReachAudit() throws Exception {
         postCallback(XML.replace("ma-app", "other"), "FAIL");
         postCallback(XML.replace("trace-1", " "), "FAIL");
@@ -120,24 +126,31 @@ class WechatMediaCallbackHttpTest {
         String partial = XML.replace("pass", "review");
         postCallback(partial, "FAIL");
         postCallback(partial, "success");
-        verify(logs, never()).update(any(ContentAuditLog.class), any());
+        verify(logs, times(2)).selectWechatTraceCandidates("trace-1");
         verify(redis, never()).delete(KEY);
-        verifyNoInteractions(outbox);
+        verifyNoCompletion();
     }
 
-    @Test void lookupOutageAndEarlyArrivalAreNotCompletionButLaterDeliveryCanWin() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void lookupOutageAndEarlyArrivalAreNotCompletionButLaterDeliveryCanWin(boolean cached) throws Exception {
+        if (cached) {
+            when(values.get(KEY)).thenReturn(CACHE);
+        }
         when(logs.selectWechatTraceCandidates("trace-1"))
                 .thenThrow(new DataAccessResourceFailureException("synthetic outage"))
                 .thenReturn(List.of()).thenReturn(List.of(row(AuditStatus.PENDING)))
                 .thenReturn(List.of(row(AuditStatus.PASS)));
+        when(logs.completeWechatMedia(any())).thenReturn(1);
         postCallback(XML, "FAIL");
         postCallback(XML, "FAIL");
-        verify(logs, never()).update(any(ContentAuditLog.class), any());
-        verifyNoInteractions(outbox);
-        when(logs.update(any(ContentAuditLog.class), any())).thenReturn(1);
+        verifyNoCompletion();
+        verify(redis, never()).delete(KEY);
         postCallback(XML, "success");
         postCallback(XML, "success");
-        verify(logs).update(any(ContentAuditLog.class), any());
+        verify(logs, times(4)).selectWechatTraceCandidates("trace-1");
+        verify(logs).completeWechatMedia(any());
+        verify(connection).commit();
         ArgumentCaptor<OutboxEvent> event = ArgumentCaptor.captor();
         verify(outbox).insert(event.capture());
         assertEquals("audit.completed", event.getValue().getTopic());
@@ -149,21 +162,49 @@ class WechatMediaCallbackHttpTest {
         verifyNoMoreInteractions(outbox);
     }
 
-    @Test void ambiguousCaseFoldedAndUnrecognizedRecordsAreNeverSelectedArbitrarily() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void ambiguousCaseFoldedAndUnrecognizedRecordsAreNeverSelectedArbitrarily(boolean cached) throws Exception {
+        if (cached) {
+            when(values.get(KEY)).thenReturn(CACHE);
+        }
         var pending = row(AuditStatus.PENDING);
         var other = row(AuditStatus.REJECT);
         other.setId(4L);
+        var otherPending = row(AuditStatus.PENDING);
+        otherPending.setId(5L);
         var wrongCase = row(AuditStatus.PASS);
         wrongCase.setWxTraceId("TRACE-1");
+        var wrongSpace = row(AuditStatus.PENDING);
+        wrongSpace.setWxTraceId("trace-1 ");
         var badScene = row(AuditStatus.PENDING);
         badScene.setTargetType(99);
         var badStatus = row(AuditStatus.PENDING);
         badStatus.setFinalResult(99);
         when(logs.selectWechatTraceCandidates("trace-1")).thenReturn(List.of(pending, other))
+                .thenReturn(List.of(pending, otherPending)).thenReturn(List.of(wrongSpace))
                 .thenReturn(List.of(wrongCase)).thenReturn(List.of(badScene)).thenReturn(List.of(badStatus));
-        for (int i = 0; i < 4; i++) postCallback(XML, "FAIL");
-        verify(logs, never()).update(any(ContentAuditLog.class), any());
-        verifyNoInteractions(outbox);
+        for (int i = 0; i < 6; i++) {
+            postCallback(XML, "FAIL");
+        }
+        verify(logs, times(6)).selectWechatTraceCandidates("trace-1");
+        verifyNoCompletion();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"auditLogId\":4,\"auditScene\":\"ARTICLE\",\"targetId\":7}",
+            "{\"auditLogId\":3,\"auditScene\":\"POST\",\"targetId\":7}",
+            "{\"auditLogId\":3,\"auditScene\":\"ARTICLE\",\"targetId\":8}"
+    })
+    void conflictingHintIsEvictedBeforeAnyWriteAndNeverRedirectsThisDelivery(String stale) throws Exception {
+        when(values.get(KEY)).thenReturn(stale);
+        when(logs.selectWechatTraceCandidates("trace-1")).thenReturn(List.of(row(AuditStatus.PENDING)));
+        postCallback(XML, "FAIL");
+        postCallback(XML.replace("pass", "review"), "FAIL");
+        verify(logs, times(2)).selectWechatTraceCandidates("trace-1");
+        verify(redis, times(2)).delete(KEY);
+        verifyNoCompletion();
     }
 
     @ParameterizedTest
@@ -171,36 +212,58 @@ class WechatMediaCallbackHttpTest {
     void malformedOrIncompleteCacheCannotOverrideTheDatabase(String value) throws Exception {
         when(values.get(KEY)).thenReturn(value);
         when(logs.selectWechatTraceCandidates("trace-1")).thenReturn(List.of(row(AuditStatus.PENDING)));
-        when(logs.update(any(ContentAuditLog.class), any())).thenReturn(1);
+        when(logs.completeWechatMedia(any())).thenReturn(1);
         postCallback(XML, "success");
         verify(logs).selectWechatTraceCandidates("trace-1");
         verify(connection).commit();
+        verify(outbox).insert(any());
     }
 
     @Test void cacheOutageCannotEraseACommittedObservation() throws Exception {
         when(values.get(KEY)).thenThrow(new IllegalStateException("read unavailable"));
         when(redis.delete(KEY)).thenThrow(new IllegalStateException("delete unavailable"));
         when(logs.selectWechatTraceCandidates("trace-1")).thenReturn(List.of(row(AuditStatus.PENDING)));
-        when(logs.update(any(ContentAuditLog.class), any())).thenReturn(1);
+        when(logs.completeWechatMedia(any())).thenReturn(1);
         postCallback(XML, "success");
         var order = inOrder(logs, outbox, connection, redis);
-        order.verify(logs).update(any(ContentAuditLog.class), any());
+        order.verify(logs).selectWechatTraceCandidates("trace-1");
+        order.verify(logs).completeWechatMedia(any());
         order.verify(outbox).insert(any());
         order.verify(connection).commit();
         order.verify(redis).delete(KEY);
     }
 
-    @Test void staleCacheCannotRouteToAnotherTargetOrMaskAnUnresolvedWrite() throws Exception {
+    @Test void zeroRowsCannotRedirectToAnotherTargetOrMaskAnUnresolvedWrite() throws Exception {
         when(values.get(KEY)).thenReturn(CACHE);
-        var other = row(AuditStatus.PENDING);
+        var pending = List.of(row(AuditStatus.PENDING));
+        var other = row(AuditStatus.PASS);
         other.setTargetId(8L);
-        when(logs.selectWechatTraceCandidates("trace-1")).thenReturn(List.of())
-                .thenReturn(List.of(row(AuditStatus.PENDING))).thenReturn(List.of(other));
+        when(logs.selectWechatTraceCandidates("trace-1"))
+                .thenReturn(pending).thenReturn(List.of())
+                .thenReturn(pending).thenReturn(pending)
+                .thenReturn(pending).thenReturn(List.of(other));
         postCallback(XML, "FAIL");
         postCallback(XML, "FAIL");
         postCallback(XML, "FAIL");
-        verify(logs, times(3)).update(any(ContentAuditLog.class), any());
+        verify(logs, times(6)).selectWechatTraceCandidates("trace-1");
+        verify(logs, times(3)).completeWechatMedia(any());
         verify(redis).delete(KEY);
+        verifyNoInteractions(outbox);
+    }
+
+    @Test void recheckOutageOrAmbiguousTerminalRowsCannotProveADuplicate() throws Exception {
+        when(values.get(KEY)).thenReturn(CACHE);
+        var pending = List.of(row(AuditStatus.PENDING));
+        var other = row(AuditStatus.PASS);
+        other.setId(4L);
+        when(logs.selectWechatTraceCandidates("trace-1"))
+                .thenReturn(pending).thenThrow(new DataAccessResourceFailureException("recheck unavailable"))
+                .thenReturn(pending).thenReturn(List.of(row(AuditStatus.PASS), other));
+        postCallback(XML, "FAIL");
+        postCallback(XML, "FAIL");
+        verify(logs, times(4)).selectWechatTraceCandidates("trace-1");
+        verify(logs, times(2)).completeWechatMedia(any());
+        verify(redis, never()).delete(KEY);
         verifyNoInteractions(outbox);
     }
 
@@ -209,14 +272,18 @@ class WechatMediaCallbackHttpTest {
                 .replace("<xml>", "<xml><ToUserName>synthetic</ToUserName>");
         var signature = new WebClientConfig().xmlMapper().readTree(envelope).path("MsgSignature").asText();
         when(values.get(KEY)).thenReturn(CACHE);
-        when(logs.selectWechatTraceCandidates("trace-1")).thenReturn(List.of(row(AuditStatus.REJECT)));
+        when(logs.selectWechatTraceCandidates("trace-1")).thenReturn(List.of(row(AuditStatus.PENDING)))
+                .thenReturn(List.of(row(AuditStatus.REJECT)));
         mvc.perform(post(PATH).param("encrypt_type", "aes").param("msg_signature", signature)
                         .param("timestamp", "1").param("nonce", "nonce")
                         .contentType(MediaType.APPLICATION_XML).content(envelope))
                 .andExpect(status().isOk()).andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_PLAIN))
                 .andExpect(content().string("success"));
-        verify(logs).update(any(ContentAuditLog.class), any());
-        verify(logs).selectWechatTraceCandidates("trace-1");
+        var order = inOrder(logs, redis);
+        order.verify(logs).selectWechatTraceCandidates("trace-1");
+        order.verify(logs).completeWechatMedia(any());
+        order.verify(logs).selectWechatTraceCandidates("trace-1");
+        order.verify(redis).delete(KEY);
         verifyNoInteractions(outbox);
     }
 
@@ -228,7 +295,8 @@ class WechatMediaCallbackHttpTest {
 
     @Test void failedOutboxRequestsRollbackAndKeepsTheBinding() throws Exception {
         when(values.get(KEY)).thenReturn(CACHE);
-        when(logs.update(any(ContentAuditLog.class), any())).thenReturn(1);
+        when(logs.selectWechatTraceCandidates("trace-1")).thenReturn(List.of(row(AuditStatus.PENDING)));
+        when(logs.completeWechatMedia(any())).thenReturn(1);
         when(outbox.insert(any())).thenThrow(new DataAccessResourceFailureException("outbox unavailable"));
         postCallback(XML, "FAIL");
         verify(connection).rollback();
@@ -238,7 +306,8 @@ class WechatMediaCallbackHttpTest {
 
     @Test void failedConditionalWriteCannotBeAcknowledgedOrEvictTheBinding() throws Exception {
         when(values.get(KEY)).thenReturn(CACHE);
-        when(logs.update(any(ContentAuditLog.class), any()))
+        when(logs.selectWechatTraceCandidates("trace-1")).thenReturn(List.of(row(AuditStatus.PENDING)));
+        when(logs.completeWechatMedia(any()))
                 .thenThrow(new DataAccessResourceFailureException("write unavailable"));
         postCallback(XML, "FAIL");
         verify(connection).rollback();
@@ -248,7 +317,8 @@ class WechatMediaCallbackHttpTest {
 
     @Test void uncertainCommitDoesNotRemoveTheTrace() throws Exception {
         when(values.get(KEY)).thenReturn(CACHE);
-        when(logs.update(any(ContentAuditLog.class), any())).thenReturn(1);
+        when(logs.selectWechatTraceCandidates("trace-1")).thenReturn(List.of(row(AuditStatus.PENDING)));
+        when(logs.completeWechatMedia(any())).thenReturn(1);
         doThrow(new SQLException("synthetic lost commit response")).when(connection).commit();
         postCallback(XML, "FAIL");
         verify(connection).commit();

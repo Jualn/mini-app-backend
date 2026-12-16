@@ -41,9 +41,8 @@ public class MediaAuditResults {
             throw new IllegalArgumentException("微信媒体审核回调缺少有效 traceId");
         }
         String traceId = observation.traceId();
-        // A partial decision may not reach the conditional write. Never acknowledge it on cache evidence alone.
-        boolean definitive = observation.definitive();
-        var match = definitive ? traces.resolve(traceId) : traces.lookup(traceId);
+        // Resolve ownership before either interpreting evidence or acknowledging a duplicate.
+        var match = traces.resolve(traceId);
         if (match.isEmpty()) return Outcome.UNRESOLVED;
         if (match.get().finished()) {
             traces.remove(traceId);
@@ -51,7 +50,7 @@ public class MediaAuditResults {
         }
         var binding = match.get().binding();
         // Partial evidence must leave candidates pending, including their binding for a later decision.
-        if (REQUIRE_DEFINITIVE_RESULT.contains(binding.auditScene()) && !definitive) {
+        if (REQUIRE_DEFINITIVE_RESULT.contains(binding.auditScene()) && !observation.definitive()) {
             log.debug("审核证据不完整，保留待审记录，auditLogId={}", binding.auditLogId());
             return Outcome.INCOMPLETE;
         }
@@ -68,7 +67,7 @@ public class MediaAuditResults {
             var current = traces.lookup(traceId);
             if (current.isEmpty()) return Outcome.UNRESOLVED;
             if (!current.get().binding().equals(binding)) {
-                // Discard the disproved hint, but never redirect this observation to another target.
+                // The authoritative binding changed between lookup and write. Never retarget.
                 traces.remove(traceId);
                 return Outcome.UNRESOLVED;
             }

@@ -17,7 +17,9 @@ import cn.jualn.miniapp.third.wx.dto.WxMediaCheckAsyncResponse;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
 import java.util.Map;
+import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,8 +45,12 @@ class WechatMediaSubmissionTest {
     private final CheckMediaCommand command = CheckMediaCommand.builder().auditLogId(3L).auditScene(SCENE)
             .targetId(7L).mediaUrl(URL).build();
 
-    @BeforeAll static void mappings() {
+    @BeforeAll static void mappings() throws IOException {
         SQL.addMapper(ContentAuditLogMapper.class);
+        String resource = "mapper/ContentAuditLogMapper.xml";
+        try (var xml = WechatMediaSubmissionTest.class.getClassLoader().getResourceAsStream(resource)) {
+            new XMLMapperBuilder(xml, SQL, resource, SQL.getSqlFragments()).parse();
+        }
     }
 
     @BeforeEach void fixture() {
@@ -135,9 +141,10 @@ class WechatMediaSubmissionTest {
         verifyNoInteractions(traces);
     }
 
-    @Test void fallbackReadsBothPendingAndTerminalAutomaticRowsWithoutChoosingAnArbitraryWinner() {
-        var lookup = sql("selectWechatTraceCandidates", Map.of("traceId", "opaque"));
-        assertTrue(lookup.contains("WHERE audit_source = 1 AND wx_trace_id = ? LIMIT 2"), lookup);
+    @Test void lookupCountsExactAutomaticRowsAcrossPendingAndTerminalStatesBeforeLimiting() {
+        var lookup = sql("selectWechatTraceCandidates", Map.of("wxTraceId", "opaque"));
+        assertTrue(lookup.contains("WHERE audit_source = 1 AND wx_trace_id = ? "
+                + "AND CAST(wx_trace_id AS BINARY) = CAST(? AS BINARY) LIMIT 2"), lookup);
         assertTrue(lookup.contains("target_type, target_id, wx_trace_id, final_result"), lookup);
         var reservation = sql("selectWechatReservation", Map.of("id", 3L, "scene", 9, "target", 7L));
         assertTrue(reservation.contains("WHERE id = ? AND audit_source = 1 AND target_type = ? AND target_id = ?"),

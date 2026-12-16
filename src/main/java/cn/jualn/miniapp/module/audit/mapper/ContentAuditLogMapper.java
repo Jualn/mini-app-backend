@@ -18,13 +18,9 @@ public interface ContentAuditLogMapper extends BaseMapper<ContentAuditLog> {
                                              @Param("target") long target);
 
     // The provider trace has no uniqueness constraint. Two candidates already make routing ambiguous.
-    @Select("""
-            SELECT id, target_type, target_id, wx_trace_id, final_result
-              FROM content_audit_log
-             WHERE audit_source = 1 AND wx_trace_id = #{traceId}
-             LIMIT 2
-            """)
-    List<ContentAuditLog> selectWechatTraceCandidates(@Param("traceId") String traceId);
+    List<ContentAuditLog> selectWechatTraceCandidates(@Param("wxTraceId") String traceId);
+
+    int completeWechatMedia(ContentAuditLog observation);
 
     List<ContentAuditLog> selectPublicationAuditStates(@Param("ids") List<Long> ids);
 
