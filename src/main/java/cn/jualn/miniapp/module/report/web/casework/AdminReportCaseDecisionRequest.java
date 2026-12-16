@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.report.web.casework;
 
+import cn.jualn.miniapp.module.report.service.casework.ResolveReportCommand;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import lombok.Data;
@@ -12,7 +13,8 @@ public class AdminReportCaseDecisionRequest {
     private String decision;
 
     @NotBlank(message = "结案备注不能为空")
-    @CodePointLength(min = 4, max = 500, message = "结案备注长度必须在4到500个字符之间")
+    @CodePointLength(min = ResolveReportCommand.MIN_REMARK_CODE_POINTS,
+            max = ResolveReportCommand.MAX_REMARK_CODE_POINTS, message = ResolveReportCommand.REMARK_LENGTH_MESSAGE)
     @Pattern(regexp = "[^\\p{Cs}]*", message = "结案备注包含无效字符")
     private String remark;
     @jakarta.validation.constraints.Pattern(regexp="NONE|TAKE_DOWN")

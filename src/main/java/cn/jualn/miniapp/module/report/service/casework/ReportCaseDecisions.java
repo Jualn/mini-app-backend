@@ -91,10 +91,12 @@ public class ReportCaseDecisions {
     }
 
     private String requireRemark(String value) {
+        int inputLength = value == null ? 0 : value.codePointCount(0, value.length());
         String remark = value == null || value.isBlank() ? null : value.trim();
         int length = remark == null ? 0 : remark.codePointCount(0, remark.length());
-        if (length < 4 || length > 500) {
-            throw ContractProblemException.conflict("conflict", "结案备注长度必须在4到500个字符之间");
+        if (length < ResolveReportCommand.MIN_REMARK_CODE_POINTS
+                || inputLength > ResolveReportCommand.MAX_REMARK_CODE_POINTS) {
+            throw ContractProblemException.conflict("conflict", ResolveReportCommand.REMARK_LENGTH_MESSAGE);
         }
         if (remark.codePoints().anyMatch(c -> Character.getType(c) == Character.SURROGATE)) {
             throw ContractProblemException.conflict("conflict", "结案备注包含无效字符");

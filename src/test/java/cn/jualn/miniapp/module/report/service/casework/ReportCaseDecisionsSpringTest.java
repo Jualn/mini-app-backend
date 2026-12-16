@@ -124,14 +124,33 @@ class ReportCaseDecisionsSpringTest {
     @Test void invalidDecisionRemarksAreRejectedBeforeTargetOrReportWrites() {
         try (var context = new AnnotationConfigApplicationContext(Config.class)) {
             var service = context.getBean(ReportCaseDecisions.class);
-            for (String text : List.of("😀😀😀", "😀".repeat(501), "    ", "核实情况\uDC00")) {
+            for (String text : List.of("😀😀😀", "    ", "  中   ", "核实情况\uDC00")) {
                 var decision = ResolveReportCommand.builder().operatorId(7L).targetType("post").targetId(41L)
                         .decision(ReportStatus.NORMAL_HANDLED).remark(text).build();
                 assertEquals("/problems/conflict", assertThrows(ContractProblemException.class,
                         () -> service.resolveCase(decision)).getType());
             }
+            var ordinary = ResolveReportCommand.builder().operatorId(7L).targetType("post").targetId(41L)
+                    .decision(ReportStatus.NORMAL_HANDLED).remark("中".repeat(256)).build();
+            var violation = ResolveReportCommand.builder().operatorId(7L).targetType("post").targetId(41L)
+                    .decision(ReportStatus.VIOLATION_HANDLED).remark("😀".repeat(256)).build();
+            assertTooLong(service, ordinary);
+            ordinary.setRemark(" " + "中".repeat(255));
+            assertTooLong(service, ordinary);
+            assertTooLong(service, violation);
+            for (String action : List.of("NONE", "TAKE_DOWN")) {
+                violation.setContentAction(action);
+                assertTooLong(service, violation);
+            }
+            AdminAuditJournal journal = AopTestUtils.getUltimateTargetObject(context.getBean(AdminAuditJournal.class));
             verifyNoInteractions(context.getBean(ContentModeration.class), context.getBean(ReportMapper.class),
-                    context.getBean(ReportResolutionMapper.class), context.getBean(NotifyService.class));
+                    context.getBean(ReportResolutionMapper.class), context.getBean(NotifyService.class), journal);
         }
+    }
+
+    private static void assertTooLong(ReportCaseDecisions service, ResolveReportCommand decision) {
+        var denied = assertThrows(ContractProblemException.class, () -> service.resolveCase(decision));
+        assertEquals("/problems/conflict", denied.getType());
+        assertEquals("结案备注长度必须在4到255个字符之间", denied.getMessage());
     }
 }

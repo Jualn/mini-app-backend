@@ -266,7 +266,7 @@ class PostCommunityDatabaseTest {
     @Test void fullDecisionRemarkIsStoredForEveryLockedReportAndTheImmutableHistoryOnly() {
         var decisions = context.getBean(ReportCaseDecisions.class);
         var facts = context.getBean(ReportResolutionFacts.class);
-        for (int size : List.of(4, 255, 256, 500)) {
+        for (int size : List.of(4, 255)) {
             for (ReportStatus status : List.of(ReportStatus.NORMAL_HANDLED, ReportStatus.VIOLATION_HANDLED)) {
                 long post = create("case " + size + status);
                 passed(post);
@@ -274,7 +274,10 @@ class PostCommunityDatabaseTest {
                 String text = "核实" + "😀".repeat(size - 2);
                 var decision = ResolveReportCommand.builder().operatorId(99102L).targetType("post").targetId(post)
                         .decision(status).contentAction(status == ReportStatus.NORMAL_HANDLED ? null : "NONE")
-                        .remark(text).build();
+                        .remark("核实" + "😀".repeat(254)).build();
+                assertOversizedRemarkRejected(decisions, decision);
+                requireUntouchedCase(TargetType.POST, post);
+                decision.setRemark(text);
                 decisions.resolveCase(decision);
                 assertEquals(List.of(text, text), db.queryForList(
                         "SELECT handle_remark FROM report WHERE target_type=1 AND target_id=? ORDER BY id", String.class, post));
@@ -291,6 +294,12 @@ class PostCommunityDatabaseTest {
                 assertTrue(context.getBean(PostCommunityMapper.class).historyFor(post).isEmpty());
             }
         }
+    }
+
+    private static void assertOversizedRemarkRejected(ReportCaseDecisions decisions, ResolveReportCommand command) {
+        var denied = assertThrows(ContractProblemException.class, () -> decisions.resolveCase(command));
+        assertEquals("/problems/conflict", denied.getType());
+        assertEquals("结案备注长度必须在4到255个字符之间", denied.getMessage());
     }
 
     private void requireUntouchedCase(TargetType type, long id) {
@@ -326,14 +335,9 @@ class PostCommunityDatabaseTest {
                 when(permissions.mayDispose(target, id, 99102L)).thenReturn(reportGrant);
                 var command = ResolveReportCommand.builder().operatorId(99102L).targetType(target).targetId(id)
                         .decision(ReportStatus.VIOLATION_HANDLED).contentAction(reportGrant ? "TAKE_DOWN" : null).build();
-                // The fixed management-history schema only supports 255; no partial or silent NONE.
-                for (int size : List.of(256, 500)) {
-                    command.setRemark("中".repeat(size));
-                    var denied = assertThrows(ContractProblemException.class, () -> decisions.resolveCase(command));
-                    assertEquals("/problems/conflict", denied.getType());
-                    assertEquals("下架原因不能超过255个字符", denied.getMessage());
-                    requireUntouchedCase(type, id);
-                }
+                command.setRemark("中".repeat(256));
+                assertOversizedRemarkRejected(decisions, command);
+                requireUntouchedCase(type, id);
                 String text = "核实" + "😀".repeat(253);
                 command.setRemark(text);
                 // Fail after the owner has changed content and inserted its history, not just on validation.

@@ -626,11 +626,8 @@ node tools/validate-post-contract.mjs target/post-community/responses.json
 
 `ReportCaseScopeDatabaseTest` 使用已建成且没有表的 `report_scope_test_<小写字母数字后缀>` schema，先核对独占 MySQL 8.4 实例 UUID 与北京时间会话，再完整重放迁移。验证普通及成长职责范围、聚合和失效证据；不替代真实管理会话验收。
 
-`ReportRemarkMigrationTest` 要求 `report_remark_test_<新后缀>` 和同名带 `_upgrade` 的 schema 均不存在。核对专用实例后由测试创建，分别重放至 V134 和从 V133 带数据升级。两组均仅使用独占 loopback MySQL 8.4、合成 root/空密码，不复用已有数据，不自动删库。
-
 ```powershell
 .\mvnw.cmd -B -ntp '-Dtest=ReportCaseScopeDatabaseTest' '-Dreport.scope.test.jdbcUrl=jdbc:mysql://127.0.0.1:<专用端口>/report_scope_test_<fresh-suffix>' '-Dreport.scope.test.serverUuid=<已核对的独占实例UUID>' test
-.\mvnw.cmd -B -ntp '-Dtest=ReportRemarkMigrationTest' '-Dreport.remark.test.jdbcUrl=jdbc:mysql://127.0.0.1:<专用端口>/report_remark_test_<fresh-suffix>' '-Dreport.remark.test.serverUuid=<已核对的独占实例UUID>' test
 ```
 
 接口边界和事务另选 `ReportCaseRepresentationTest,ReportCaseDecisionsSpringTest,PostCommunityDatabaseTest`，真实 PostCommunity 前提沿本节。缺少合格测试资源须报告 NOT RUN、SKIPPED 或 BLOCKED，不得用静态核对代替。

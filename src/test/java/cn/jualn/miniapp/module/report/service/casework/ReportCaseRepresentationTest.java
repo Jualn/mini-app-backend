@@ -56,16 +56,20 @@ class ReportCaseRepresentationTest {
             var validator = factory.getValidator();
             var request = new AdminReportCaseDecisionRequest();
             request.setDecision("normal");
-            for (int size : List.of(4, 255, 256, 500)) {
+            for (int size : List.of(4, 255)) {
                 String text = "核实" + "😀".repeat(size - 2);
                 request.setRemark(text);
                 assertTrue(validator.validate(request).isEmpty());
                 assertEquals(text, new AdminReportCaseConverter().toCommand(8L, "post", 2L, request).getRemark());
             }
-            for (String text : List.of("😀😀😀", "中".repeat(501), "😀".repeat(501), "    ", "核实情况\uD800")) {
+            for (String text : List.of("😀😀😀", "中".repeat(256), "😀".repeat(256), "中".repeat(500),
+                    " " + "中".repeat(255), "    ", "核实情况\uD800")) {
                 request.setRemark(text);
                 assertFalse(validator.validateProperty(request, "remark").isEmpty());
             }
+            request.setRemark("  中   ");
+            assertTrue(validator.validate(request).isEmpty());
+            assertEquals("中", new AdminReportCaseConverter().toCommand(8L, "post", 2L, request).getRemark());
             var action = new AdminContentActionRequest();
             var personal = new ReportCreateRequest();
             for (int size : List.of(255, 256)) {
@@ -78,27 +82,28 @@ class ReportCaseRepresentationTest {
     }
 
     @Test
-    void fiveHundredCodePointsAndActorSurviveTheBoundedLegacyAuditProjection() {
+    void historicalResolutionStillReturnsFiveHundredCodePointsUnchanged() {
         LocalDateTime time = LocalDateTime.of(2026, 11, 7, 10, 5);
-        String remark = "核实" + "😀".repeat(498);
+        String historicalRemark = "核实" + "😀".repeat(498);
+        String caseRemark = "核实" + "😀".repeat(253);
         var item = new ReportCaseItem();
         item.setTargetType("post");
         item.setTargetId(41L);
         item.setReasons(List.of());
         item.setStatus("normal");
-        item.setHandleRemark(remark);
+        item.setHandleRemark(caseRemark);
         var entry = new ResolutionHistoryEntry(51L, Long.MAX_VALUE, time, "normal", "NONE",
-                "NOT_UPHELD", remark, List.of("3", "5"));
+                "NOT_UPHELD", historicalRemark, List.of("3", "5"));
         var detail = new ReportCaseDetail(item, "证据", null,
                 new ReportCaseDetail.Author("作者", "作", "正常", time, 3L, 0L),
                 List.of(), List.of(), List.of(entry), new ReportCaseDetail.PreviousHandling(Long.MAX_VALUE, time));
 
         var response = new AdminReportCaseConverter().toDetail(detail);
-        assertEquals(remark, response.getResolutions().get(0).remark());
-        assertEquals("最近结论：内容正常 · " + remark, response.getPreviousAuditLabel());
+        assertEquals(historicalRemark, response.getResolutions().get(0).remark());
+        assertEquals("最近结论：内容正常 · " + caseRemark, response.getPreviousAuditLabel());
         var audit = response.getRelatedAudit().get(0);
-        assertEquals("举报案件结论：内容正常 · 管理员 #" + Long.MAX_VALUE, audit.title());
-        assertEquals(remark, audit.detail());
+        assertEquals("举报案件结论：内容正常", audit.title());
+        assertEquals("管理员 #" + Long.MAX_VALUE + " · " + caseRemark, audit.detail());
         for (String value : List.of(response.getPreviousAuditLabel(), audit.title(), audit.detail())) {
             assertTrue(value.codePointCount(0, value.length()) <= 512);
         }

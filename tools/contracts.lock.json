@@ -1,5 +1,5 @@
 {
-  "sourceRevision": "29e154e1bad5cde7419ddfe826d6c06471209fd6",
+  "sourceRevision": "80fc0c7c267971f5d17bc39f6bbfb903e69cb69b",
   "candidate": false,
   "catalogs": {
     "rbac": "authorization-v1-r5",
@@ -17,7 +17,7 @@
     "api/paths/admin-audit.yaml": "848cfc90bcae3afb1effbaab441e8f676592c2d0038360134bd59f9c805f439b",
     "api/paths/admin-qr-login.yaml": "c76334ef6457e74c28da58ec06304315816ed6967bdf335dd0ddcec6e500a142",
     "api/paths/admin-query.yaml": "8b9e452bcccbc6cc2731ccfe0e55894e40481aaa8da840e085e711ddb18849b3",
-    "api/paths/admin-work.yaml": "0684152f103c462725583dee1e8921c1f393ab397b6063f55ed362c99ff11fe5",
+    "api/paths/admin-work.yaml": "d84eed0618c91b64e6374e89929badc6eaa762fcd38eca1bde74d3acab6810b6",
     "api/paths/admin.yaml": "c9c399fd6da1d9aca31a89ac381b52e82e0f329db11bb06e0df016569ac89f5b",
     "api/paths/article.yaml": "96f64307a93ab54204c6d219c27a40e37891d92c3621cd10f664d4031b221a48",
     "api/paths/growth-record.yaml": "c91ab72e856b0b26502a1d55c4b2edc13ed4e888ec1496a2aff841f8a4b92909",
@@ -45,7 +45,7 @@
     "api/schemas/admin-audit.yaml": "28b680d6753f27614630f4301c96f93865b674c0e33791683f4832989e5d761d",
     "api/schemas/admin-qr-login.yaml": "c910c5a613000622fad14c2adb89ac29fd444556c6e4a5024d7a57a3f2797b05",
     "api/schemas/admin-query.yaml": "15ea5e2308a8aa2ba1af9ef267a545b21e21f43ebe807c79fefd5b861bb7bf2b",
-    "api/schemas/admin-work.yaml": "82c13e02fb673e851ba4542b873c685046591157c34242460584ae0460ddfb6b",
+    "api/schemas/admin-work.yaml": "524b9357b030689c840252554737c80a47bf27fe799753b06ab7ab8b246033cb",
     "api/schemas/article.yaml": "4a431876b940e231e23d9977b45c2898c09f588fb93321a7a95f33b2e2afbe59",
     "api/schemas/attachment.yaml": "14d7d5a25db57622f81ee985eef8614801baf79ae7f2945824aa97a51983864b",
     "api/schemas/content.yaml": "0ab9ae708d8c5c017e4d60b9217372485d1c18f21c4240605ec01411f98f89c6",
