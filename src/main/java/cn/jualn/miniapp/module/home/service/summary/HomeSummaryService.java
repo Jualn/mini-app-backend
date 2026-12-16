@@ -1,11 +1,10 @@
-package cn.jualn.miniapp.module.home.service;
+package cn.jualn.miniapp.module.home.service.summary;
 
 import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.common.async.ContextCopyDecorator;
 import cn.jualn.miniapp.common.web.AdminQuery;
-import cn.jualn.miniapp.module.home.model.HomeContent.Module;
-import cn.jualn.miniapp.module.home.model.HomeContent.Status;
-import cn.jualn.miniapp.module.home.model.HomeContent.Summary;
+import cn.jualn.miniapp.module.home.service.summary.HomeSummary.Section;
+import cn.jualn.miniapp.module.home.service.summary.HomeSummary.Status;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.concurrent.CustomizableThreadFactory;
@@ -13,7 +12,6 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.concurrent.*;
 import java.util.function.Supplier;
@@ -34,25 +32,24 @@ public class HomeSummaryService {
         this.queries = queries;
     }
 
-    public Summary get(long requestStarted) {
+    public HomeSummary get(long requestStarted, boolean display) {
         var at = OffsetDateTime.now(TimeConfig.BUSINESS_ZONE);
         long deadline = Math.min(deadline(requestStarted), System.nanoTime() + MODULE_BUDGET);
         if (System.nanoTime() >= deadline) throw AdminQuery.unavailable();
 
-        boolean display = cn.jualn.miniapp.web.PublicDisplay.isAnonymousRead();
-        var bannerTask = submit(banners, "banners", () -> display ? queries.banners(true) : queries.banners());
+        var bannerTask = submit(banners, "banners", () -> queries.banners(display));
         var articleTask = submit(articles, "latestArticles", () -> queries.latestArticles(at));
         var activityTask = submit(activities, "upcomingActivities",
-                () -> display ? queries.upcomingActivities(at, true) : queries.upcomingActivities(at));
+                () -> queries.upcomingActivities(at, display));
         var bannerResult = await(bannerTask, deadline);
         var articleResult = await(articleTask, deadline);
         var activityResult = await(activityTask, deadline);
         if (bannerResult.status() == Status.UNAVAILABLE && articleResult.status() == Status.UNAVAILABLE
                 && activityResult.status() == Status.UNAVAILABLE) throw AdminQuery.unavailable();
-        return new Summary(at, bannerResult, articleResult, activityResult);
+        return new HomeSummary(at, bannerResult, articleResult, activityResult);
     }
 
-    private record Completed<T>(Module<T> module, long completedAt) {
+    private record Completed<T>(Section<T> module, long completedAt) {
     }
 
     private record Query<T>(String name, FutureTask<Completed<T>> task) {
@@ -61,10 +58,10 @@ public class HomeSummaryService {
     private <T> Query<T> submit(ExecutorService executor, String name, Supplier<List<T>> query) {
         FutureTask<Completed<T>> task = new FutureTask<>(() -> {
             try {
-                return new Completed<>(Module.of(query.get()), System.nanoTime());
+                return new Completed<>(Section.of(query.get()), System.nanoTime());
             } catch (RuntimeException failure) {
                 log.warn("result=failure module={} exceptionType={}", name, failure.getClass().getSimpleName());
-                return new Completed<>(Module.unavailable(), System.nanoTime());
+                return new Completed<>(Section.unavailable(), System.nanoTime());
             }
         });
         try {
@@ -76,10 +73,10 @@ public class HomeSummaryService {
         return new Query<>(name, task);
     }
 
-    private <T> Module<T> await(Query<T> query, long deadline) {
+    private <T> Section<T> await(Query<T> query, long deadline) {
         try {
             var completed = query.task().get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
-            return completed.completedAt() <= deadline ? completed.module() : Module.unavailable();
+            return completed.completedAt() <= deadline ? completed.module() : Section.unavailable();
         } catch (TimeoutException e) {
             log.warn("result=failure module={} exceptionType={}", query.name(), e.getClass().getSimpleName());
         } catch (InterruptedException e) {
@@ -89,7 +86,7 @@ public class HomeSummaryService {
         } finally {
             query.task().cancel(true);
         }
-        return Module.unavailable();
+        return Section.unavailable();
     }
 
     static long deadline(long started) {

@@ -1,6 +1,4 @@
-package cn.jualn.miniapp.module.home.service;
-
-import cn.jualn.miniapp.module.home.model.HomeContent.*;
+package cn.jualn.miniapp.module.home.service.banner;
 
 import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.common.web.StrongEtag;
@@ -9,8 +7,10 @@ import cn.jualn.miniapp.module.article.service.read.ArticleCards;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.home.mapper.HomeBannerMapper;
 import cn.jualn.miniapp.module.home.mapper.HomeBannerMapper.Row;
+import cn.jualn.miniapp.module.home.model.BannerTarget;
+import cn.jualn.miniapp.module.home.model.BannerTarget.Type;
+import cn.jualn.miniapp.module.home.service.banner.BannerOptionPage.Option;
 import cn.jualn.miniapp.module.media.service.delivery.PublicImageReuse;
-import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.function.Supplier;
 
 @Service
 @RequiredArgsConstructor
@@ -32,7 +33,7 @@ public class HomeBannerService {
     private final ActivityQueries activities;
     private final PublicImageReuse images;
 
-    public record Versioned(Configuration configuration, String etag) {}
+    public record Versioned(HomeBannerConfiguration configuration, String etag) {}
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, timeout = 5)
     public Versioned get(long actor) {
@@ -42,24 +43,24 @@ public class HomeBannerService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED, timeout = 5)
-    public Versioned replace(long actor, String ifMatch, Supplier<ReplaceHomeBanners> command) {
+    public Versioned replace(long actor, String ifMatch, Supplier<HomeBannerConfiguration> command) {
         authorize(actor);
         long revision = requireRevision(banners.lockRevision());
         StrongEtag.requireStrict(ifMatch, RESOURCE, 1, revision);
         // Resolve the strict input only after authorization, lock and revision checks.
         var requested = command.get().items().stream()
-                .map(item -> new Row(item.targetType(), item.targetId(), item.enabled(),
+                .map(item -> new Row(item.target().type(), item.target().id(), item.enabled(),
                         item.titleOverride(), item.coverAttachmentId())).toList();
         var current = banners.items();
 
-        var existing = new HashMap<Target, Row>();
-        current.forEach(row -> existing.put(target(row.targetType(), row.targetId()), row));
+        var existing = new HashMap<BannerTarget, Row>();
+        current.forEach(row -> existing.put(target(row), row));
         var newCovers = new TreeMap<Long, Integer>();
         for (int index = 0; index < requested.size(); index++) {
             Row row = requested.get(index);
-            Row previous = existing.get(target(row.targetType(), row.targetId()));
+            Row previous = existing.get(target(row));
             if ((previous == null || !previous.enabled() && row.enabled()) && !eligible(row))
-                throw ReplaceHomeBanners.invalid("#/items/" + index + "/target", "INVALID_REFERENCE");
+                throw HomeBannerConfiguration.invalid("#/items/" + index + "/target", "INVALID_REFERENCE");
             if (row.coverAttachmentId() != null
                     && (previous == null || !Objects.equals(previous.coverAttachmentId(), row.coverAttachmentId())))
                 newCovers.putIfAbsent(row.coverAttachmentId(), index);
@@ -67,7 +68,7 @@ public class HomeBannerService {
 
         newCovers.forEach((id, index) -> {
             if (!images.lockReusable(id, actor))
-                throw ReplaceHomeBanners.invalid("#/items/" + index + "/coverAttachmentId", "INVALID_REFERENCE");
+                throw HomeBannerConfiguration.invalid("#/items/" + index + "/coverAttachmentId", "INVALID_REFERENCE");
         });
 
         if (current.equals(requested)) return versioned(current, revision);
@@ -78,7 +79,7 @@ public class HomeBannerService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, timeout = 5)
-    public OptionPage options(long actor, Type type, String query, String exactId, int page, int size) {
+    public BannerOptionPage options(long actor, Type type, String query, String exactId, int page, int size) {
         authorize(actor);
         if (query != null && exactId != null) throw AdminQuery.invalid("q");
         String q = query == null ? null : query.strip();
@@ -88,17 +89,17 @@ public class HomeBannerService {
         if (exactId != null && (exactId.isEmpty() || exactId.codePointCount(0, exactId.length()) > 128))
             throw AdminQuery.invalid("targetId");
         Long id = exactId == null ? null : AdminQuery.storedId(exactId);
-        if (exactId != null && id == null) return new OptionPage(List.of(), page, size, 0);
+        if (exactId != null && id == null) return new BannerOptionPage(List.of(), page, size, 0);
         long offset = (page - 1L) * size;
         return switch (type) {
             case ARTICLE -> {
                 var result = articles.publicOptions(id, q, offset, size);
-                yield new OptionPage(result.items().stream().map(row -> option(type, row.id(), row.title())).toList(),
+                yield new BannerOptionPage(result.items().stream().map(row -> option(type, row.id(), row.title())).toList(),
                         page, size, result.totalItems());
             }
             case ACTIVITY -> {
                 var result = activities.publicOptions(id, q, offset, size);
-                yield new OptionPage(result.items().stream().map(row -> option(type, row.id(), row.title())).toList(),
+                yield new BannerOptionPage(result.items().stream().map(row -> option(type, row.id(), row.title())).toList(),
                         page, size, result.totalItems());
             }
         };
@@ -121,16 +122,16 @@ public class HomeBannerService {
     }
 
     private static Versioned versioned(List<Row> rows, long revision) {
-        var settings = rows.stream().map(row -> new BannerSetting(target(row.targetType(), row.targetId()), row.enabled(), row.titleOverride(),
-                row.coverAttachmentId() == null ? null : row.coverAttachmentId().toString())).toList();
-        return new Versioned(new Configuration(settings), StrongEtag.of(RESOURCE, 1, revision));
+        var settings = rows.stream().map(row -> new HomeBannerConfiguration.Item(
+                target(row), row.enabled(), row.titleOverride(), row.coverAttachmentId())).toList();
+        return new Versioned(new HomeBannerConfiguration(settings), StrongEtag.of(RESOURCE, 1, revision));
     }
 
-    static Target target(Type type, long id) {
-        return new Target(type, Long.toString(id));
+    private static BannerTarget target(Row row) {
+        return new BannerTarget(row.targetType(), row.targetId());
     }
 
     private static Option option(Type type, long id, String title) {
-        return new Option(new Target(type, Long.toString(id)), title);
+        return new Option(new BannerTarget(type, id), title);
     }
 }

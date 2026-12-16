@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.home.mapper;
 
-import cn.jualn.miniapp.module.home.model.HomeContent.Type;
+import cn.jualn.miniapp.module.home.model.BannerTarget.Type;
 import org.apache.ibatis.annotations.*;
 
 import java.util.List;

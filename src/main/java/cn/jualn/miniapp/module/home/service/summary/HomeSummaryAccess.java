@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.home.service;
+package cn.jualn.miniapp.module.home.service.summary;
 
 import cn.dev33.satoken.jwt.exception.SaJwtException;
 import cn.dev33.satoken.stp.StpUtil;

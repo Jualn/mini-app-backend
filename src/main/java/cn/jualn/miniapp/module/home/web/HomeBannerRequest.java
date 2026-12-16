@@ -1,27 +1,54 @@
 package cn.jualn.miniapp.module.home.web;
 
-import static cn.jualn.miniapp.module.home.service.ReplaceHomeBanners.invalid;
 import cn.jualn.miniapp.common.web.AdminQuery;
-import cn.jualn.miniapp.module.home.service.ReplaceHomeBanners;
-import cn.jualn.miniapp.module.home.service.ReplaceHomeBanners.Item;
-import cn.jualn.miniapp.module.home.model.HomeContent.Type;
+import cn.jualn.miniapp.module.home.model.BannerTarget;
+import cn.jualn.miniapp.module.home.model.BannerTarget.Type;
+import cn.jualn.miniapp.module.home.service.banner.HomeBannerConfiguration;
+import cn.jualn.miniapp.module.home.service.banner.HomeBannerConfiguration.Item;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JsonDeserializer;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.fasterxml.jackson.databind.node.NullNode;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import static cn.jualn.miniapp.module.home.service.banner.HomeBannerConfiguration.invalid;
+
+/**
+ * Capture the JSON syntax at the HTTP boundary, including an explicit null.
+ * Strict fields and references are resolved only after authorization, lock and If-Match.
+ */
+@JsonDeserialize(using = HomeBannerRequest.Json.class)
 public final class HomeBannerRequest {
-    private HomeBannerRequest() {}
+    private final JsonNode body;
 
-    private record Key(Type type, long id) {}
+    private HomeBannerRequest(JsonNode body) {
+        this.body = body;
+    }
 
-    public static ReplaceHomeBanners parse(JsonNode body) {
+    public static final class Json extends JsonDeserializer<HomeBannerRequest> {
+        @Override
+        public HomeBannerRequest getNullValue(DeserializationContext context) {
+            return new HomeBannerRequest(NullNode.getInstance());
+        }
+
+        @Override
+        public HomeBannerRequest deserialize(JsonParser parser, DeserializationContext context) throws IOException {
+            return new HomeBannerRequest(parser.getCodec().readTree(parser));
+        }
+    }
+
+    public HomeBannerConfiguration configuration() {
         if (!fields(body, Set.of("items")) || !body.path("items").isArray() || body.path("items").size() > 3)
             throw invalid("#/items", "INVALID_VALUE");
         List<Item> rows = new ArrayList<>();
-        Set<Key> seen = new HashSet<>();
+        Set<BannerTarget> seen = new HashSet<>();
         for (var item : body.path("items")) {
             String path = "#/items/" + rows.size();
             if (!fields(item, Set.of("target", "enabled", "titleOverride", "coverAttachmentId"))
@@ -36,13 +63,14 @@ public final class HomeBannerRequest {
                 throw invalid(path + "/target/targetType", "INVALID_VALUE");
             }
             long id = reference(target.path("targetId"), path + "/target/targetId");
-            if (!seen.add(new Key(type, id))) throw invalid(path + "/target", "DUPLICATE_KEY");
+            var bannerTarget = new BannerTarget(type, id);
+            if (!seen.add(bannerTarget)) throw invalid(path + "/target", "DUPLICATE_KEY");
             String title = item.has("titleOverride") ? text(item.path("titleOverride"), path + "/titleOverride", 200) : null;
             if (title != null && title.isBlank()) throw invalid(path + "/titleOverride", "INVALID_VALUE");
             Long cover = item.has("coverAttachmentId") ? reference(item.path("coverAttachmentId"), path + "/coverAttachmentId") : null;
-            rows.add(new Item(type, id, item.path("enabled").booleanValue(), title, cover));
+            rows.add(new Item(bannerTarget, item.path("enabled").booleanValue(), title, cover));
         }
-        return new ReplaceHomeBanners(rows);
+        return new HomeBannerConfiguration(rows);
     }
 
     private static boolean fields(JsonNode node, Set<String> allowed) {

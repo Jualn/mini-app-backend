@@ -1,16 +1,16 @@
-package cn.jualn.miniapp.module.home.service;
-
-import cn.jualn.miniapp.module.home.model.HomeContent.*;
-
-import cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions;
+package cn.jualn.miniapp.module.home.service.summary;
 
 import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
+import cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions;
 import cn.jualn.miniapp.module.article.service.read.ArticleCards;
 import cn.jualn.miniapp.module.home.mapper.HomeBannerMapper;
 import cn.jualn.miniapp.module.home.mapper.HomeBannerMapper.Row;
+import cn.jualn.miniapp.module.home.model.BannerTarget;
+import cn.jualn.miniapp.module.home.service.summary.HomeSummary.Activity;
+import cn.jualn.miniapp.module.home.service.summary.HomeSummary.Article;
+import cn.jualn.miniapp.module.home.service.summary.HomeSummary.Banner;
 import cn.jualn.miniapp.module.media.service.delivery.PublicImageReuse;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -29,10 +29,6 @@ public class HomeSummaryQueries {
     private final ArticleInteractions articleInteractions;
     private final ActivityQueries activities;
     private final PublicImageReuse images;
-
-    public List<Banner> banners() {
-        return banners(false);
-    }
 
     public List<Banner> banners(boolean display) {
         if (banners.revision() == null) throw AdminQuery.unavailable();
@@ -57,35 +53,24 @@ public class HomeSummaryQueries {
 
     public List<Article> latestArticles(OffsetDateTime at) {
         return articles.recentPublicCards("PARTY_NEWS", 5).stream()
-                .map(card -> new Article(Long.toString(card.id()), card.title(), card.summary(),
-                        card.publishedAt().atOffset(at.getOffset()), cover(images.publicUrl(card.coverAttachmentId()))))
+                .map(card -> new Article(card.id(), card.title(), card.summary(),
+                        card.publishedAt().atOffset(at.getOffset()), images.publicUrl(card.coverAttachmentId())))
                 .toList();
-    }
-
-    public List<Activity> upcomingActivities(OffsetDateTime at) {
-        return upcomingActivities(at, false);
     }
 
     public List<Activity> upcomingActivities(OffsetDateTime at, boolean display) {
         return activities.upcomingPublicCards(at.toLocalDateTime(), 2, display).stream()
-                .map(row -> new Activity(Long.toString(row.card().id()), row.card().title(), new Stage(row.state(), at),
-                        schedule(row.main(), at), cover(images.publicUrl(row.card().coverAttachmentId()))))
+                .map(row -> new Activity(row.card().id(), row.card().title(), row.state(),
+                        row.main().getStartTime().atOffset(at.getOffset()),
+                        row.main().getEndTime() == null ? null : row.main().getEndTime().atOffset(at.getOffset()),
+                        images.publicUrl(row.card().coverAttachmentId())))
                 .toList();
     }
 
     private Banner banner(Row row, String title, Long targetCover, boolean useOverride) {
         String configured = useOverride && row.coverAttachmentId() != null ? images.reusableUrl(row.coverAttachmentId()) : null;
-        return new Banner(HomeBannerService.target(row.targetType(), row.targetId()), !useOverride || row.titleOverride() == null ? title : row.titleOverride(),
-                cover(configured == null ? images.publicUrl(targetCover) : configured));
-    }
-
-    private static Schedule schedule(TimelineFactBO node, OffsetDateTime evaluatedAt) {
-        var start = node.getStartTime().atOffset(evaluatedAt.getOffset());
-        return node.getEndTime() == null ? new Schedule("EXACT_POINT", start, null, null)
-                : new Schedule("EXACT_RANGE", null, start, node.getEndTime().atOffset(evaluatedAt.getOffset()));
-    }
-
-    private static Cover cover(String url) {
-        return url == null ? null : new Cover(url);
+        return new Banner(new BannerTarget(row.targetType(), row.targetId()),
+                !useOverride || row.titleOverride() == null ? title : row.titleOverride(),
+                configured == null ? images.publicUrl(targetCover) : configured);
     }
 }

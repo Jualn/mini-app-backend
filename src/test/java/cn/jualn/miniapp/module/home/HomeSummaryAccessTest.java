@@ -7,9 +7,9 @@ import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.config.WebMvcConfig;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
 import cn.jualn.miniapp.module.home.web.HomeController;
-import cn.jualn.miniapp.module.home.service.HomeSummaryAccess;
-import cn.jualn.miniapp.module.home.service.HomeSummaryQueries;
-import cn.jualn.miniapp.module.home.service.HomeSummaryService;
+import cn.jualn.miniapp.module.home.service.summary.HomeSummaryAccess;
+import cn.jualn.miniapp.module.home.service.summary.HomeSummaryQueries;
+import cn.jualn.miniapp.module.home.service.summary.HomeSummaryService;
 import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import cn.jualn.miniapp.web.ContextInterceptor;
 import cn.jualn.miniapp.web.PublicDisplay;
@@ -83,12 +83,12 @@ class HomeSummaryAccessTest {
             verifyNoInteractions(queries);
 
             doReturn("7").when(logic).getLoginIdByToken("current");
-            when(queries.banners()).thenAnswer(call -> {
+            when(queries.banners(false)).thenAnswer(call -> {
                 org.junit.jupiter.api.Assertions.assertEquals(7L, cn.jualn.miniapp.common.constant.UserContext.getUserId());
                 return List.of();
             });
             when(queries.latestArticles(any())).thenReturn(List.of());
-            when(queries.upcomingActivities(any())).thenReturn(List.of());
+            when(queries.upcomingActivities(any(), eq(false))).thenReturn(List.of());
             mvc.perform(get(HomeController.SUMMARY).accept(org.springframework.http.MediaType.APPLICATION_JSON)).andExpect(status().isOk())
                     .andExpect(jsonPath("$.banners.status").value("EMPTY"));
         } finally {

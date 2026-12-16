@@ -5,8 +5,8 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.home.mapper.HomeBannerMapper;
-import cn.jualn.miniapp.module.home.model.HomeContent.Type;
-import cn.jualn.miniapp.module.home.service.HomeBannerService;
+import cn.jualn.miniapp.module.home.model.BannerTarget.Type;
+import cn.jualn.miniapp.module.home.service.banner.HomeBannerService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -49,6 +49,18 @@ class HomeBannerBoundaryTest {
                 .andExpect(status().isPreconditionFailed());
         mvc.perform(put(HomeController.BANNERS).header("If-Match", CURRENT)
                         .contentType("application/json").content(invalid))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].code").value("INVALID_VALUE"));
+        verify(banners, never()).items();
+    }
+
+    @Test
+    void explicitJsonNullStillWaitsForTheVersionCheck() throws Exception {
+        UserContext.setUserId(7L);
+        when(banners.lockRevision()).thenReturn(3L);
+        mvc.perform(put(HomeController.BANNERS).contentType(MediaType.APPLICATION_JSON).content("null"))
+                .andExpect(status().is(428));
+        mvc.perform(put(HomeController.BANNERS).header("If-Match", CURRENT)
+                        .contentType(MediaType.APPLICATION_JSON).content("null"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].code").value("INVALID_VALUE"));
         verify(banners, never()).items();
     }

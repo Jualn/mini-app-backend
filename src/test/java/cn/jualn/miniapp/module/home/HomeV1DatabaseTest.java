@@ -22,9 +22,9 @@ import cn.jualn.miniapp.module.content.mapper.AttachmentReferenceMapper;
 import cn.jualn.miniapp.module.home.web.HomeController;
 import cn.jualn.miniapp.module.home.web.HomeBannerRequest;
 import cn.jualn.miniapp.module.home.mapper.HomeBannerMapper;
-import cn.jualn.miniapp.module.home.service.HomeBannerService;
-import cn.jualn.miniapp.module.home.service.HomeSummaryQueries;
-import cn.jualn.miniapp.module.home.service.HomeSummaryService;
+import cn.jualn.miniapp.module.home.service.banner.HomeBannerService;
+import cn.jualn.miniapp.module.home.service.summary.HomeSummaryQueries;
+import cn.jualn.miniapp.module.home.service.summary.HomeSummaryService;
 import cn.jualn.miniapp.module.media.service.attachment.AttachmentMapping;
 import cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper;
 import cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper;
@@ -219,7 +219,12 @@ class HomeV1DatabaseTest {
                         .andExpect(jsonPath("$.latestArticles.items.length()").value(2))
                         .andExpect(jsonPath("$.upcomingActivities.items[0].activityId").value("31"))
                         .andExpect(jsonPath("$.upcomingActivities.items[0].schedule.kind").value("EXACT_RANGE"))
-                        .andExpect(jsonPath("$.upcomingActivities.items[1].activityId").value("33"));
+                        .andExpect(jsonPath("$.upcomingActivities.items[0].schedule.time").doesNotHaveJsonPath())
+                        .andExpect(jsonPath("$.upcomingActivities.items[1].activityId").value("33"))
+                        .andExpect(jsonPath("$.upcomingActivities.items[1].schedule.kind").value("EXACT_POINT"))
+                        .andExpect(jsonPath("$.upcomingActivities.items[1].schedule.time").isString())
+                        .andExpect(jsonPath("$.upcomingActivities.items[1].schedule.startTime").doesNotHaveJsonPath())
+                        .andExpect(jsonPath("$.upcomingActivities.items[1].schedule.endTime").doesNotHaveJsonPath());
 
                 db.update("UPDATE article SET publish_status='UNPUBLISHED' WHERE id=21");
                 mvc.perform(get(HomeController.BANNERS)).andExpect(header().string("ETag", saved))
@@ -227,16 +232,16 @@ class HomeV1DatabaseTest {
                 mvc.perform(get(HomeController.SUMMARY)).andExpect(jsonPath("$.banners.status").value("EMPTY"));
                 var pool = Executors.newFixedThreadPool(2);
                 try {
-                    var first = pool.submit(() -> replace(service, saved, json.readTree(items(article))));
-                    var second = pool.submit(() -> replace(service, saved, json.readTree(items(department))));
+                    var first = pool.submit(() -> replace(service, saved, json.readValue(items(article), HomeBannerRequest.class)));
+                    var second = pool.submit(() -> replace(service, saved, json.readValue(items(department), HomeBannerRequest.class)));
                     assertEquals(List.of(200, 412), List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS))
                             .stream().sorted().toList());
                 } finally {
                     pool.shutdownNow();
                 }
                 var current = service.get(7);
-                var empty = json.readTree(items());
-                service.replace(7, current.etag(), () -> HomeBannerRequest.parse(empty));
+                var empty = json.readValue(items(), HomeBannerRequest.class);
+                service.replace(7, current.etag(), empty::configuration);
                 assertFalse(references.inUse(201));
                 attachmentManagement.delete(7, 201);
                 assertTrue(db.queryForObject("SELECT deleted FROM media_attachment WHERE id=201", Boolean.class));
@@ -313,9 +318,9 @@ class HomeV1DatabaseTest {
         return "{\"items\":[" + String.join(",", items) + "]}";
     }
 
-    private static int replace(HomeBannerService service, String etag, com.fasterxml.jackson.databind.JsonNode body) {
+    private static int replace(HomeBannerService service, String etag, HomeBannerRequest body) {
         try {
-            service.replace(7, etag, () -> HomeBannerRequest.parse(body));
+            service.replace(7, etag, body::configuration);
             return 200;
         } catch (cn.jualn.miniapp.common.exception.ContractProblemException e) {
             return e.getStatus().value();
