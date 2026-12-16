@@ -74,17 +74,27 @@ class ActivityDiscoveryDatabaseTest {
                   publish_status INT DEFAULT 1, lifecycle_status INT DEFAULT 0, deleted_at DATETIME,
                   contract_version BIGINT DEFAULT 1, form_version VARCHAR(100), form_schema JSON,
                   cancelled_at DATETIME, cancel_reason VARCHAR(100), audience_summary VARCHAR(200),
+                  allow_registration_after_start BOOLEAN DEFAULT FALSE,
                   registration_mode INT DEFAULT 1, participant_mode INT DEFAULT 1, capacity INT,
                   capacity_unit INT, cover_attachment_id BIGINT, location VARCHAR(100)
                 )
                 """);
         createdTable = true;
+        // The current projection joins V131 even for legacy public rows. Keep this synthetic
+        // relation scoped to this fixture's single connection; only V31 is under migration test.
+        jdbc.execute("""
+                CREATE TEMPORARY TABLE activity_management (
+                  activity_id BIGINT PRIMARY KEY, organization_id CHAR(36), visibility VARCHAR(16) NOT NULL,
+                  management JSON NOT NULL
+                ) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin
+                """);
         var configuration = new MybatisConfiguration();
         configuration.setMapUnderscoreToCamelCase(true);
         var factory = new MybatisSqlSessionFactoryBean();
         factory.setDataSource(source);
         factory.setConfiguration(configuration);
-        factory.setMapperLocations(new ClassPathResource("mapper/ActivityMapper.xml"));
+        factory.setMapperLocations(new ClassPathResource("mapper/ActivityAudienceProjection.xml"),
+                new ClassPathResource("mapper/ActivityMapper.xml"));
         var mapper = new SqlSessionTemplate(factory.getObject()).getMapper(ActivityMapper.class);
         var converter = Mappers.getMapper(ActivityReadModelMapper.class);
         var media = mock(TestMediaService.class);

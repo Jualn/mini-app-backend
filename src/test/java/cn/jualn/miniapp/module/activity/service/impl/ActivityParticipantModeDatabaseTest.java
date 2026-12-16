@@ -57,7 +57,8 @@ class ActivityParticipantModeDatabaseTest {
                 .setDbConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig.DbConfig()
                         .setLogicNotDeleteValue("NULL").setLogicDeleteValue("NOW()"))
                 .setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC())));
-        factory.setMapperLocations(new ClassPathResource("mapper/ActivityMapper.xml"));
+        factory.setMapperLocations(new ClassPathResource("mapper/ActivityAudienceProjection.xml"),
+                new ClassPathResource("mapper/ActivityMapper.xml"));
         mapper = new SqlSessionTemplate(factory.getObject()).getMapper(ActivityMapper.class);
         var timeline = mock(TimelineService.class);
         when(timeline.listTimelinesByTarget(eq(TargetType.ACTIVITY), anyLong())).thenReturn(List.of());

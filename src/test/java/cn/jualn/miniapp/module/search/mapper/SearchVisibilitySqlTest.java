@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.search.mapper;
 
+import cn.jualn.miniapp.module.activity.api.ParticipationAudience;
+import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,9 +18,11 @@ class SearchVisibilitySqlTest {
 
     @BeforeEach
     void loadMapper() throws IOException {
-        String resource = "mapper/SearchDocMapper.xml";
-        try (var xml = getClass().getClassLoader().getResourceAsStream(resource)) {
-            new XMLMapperBuilder(xml, configuration, resource, configuration.getSqlFragments()).parse();
+        for (var resource : List.of("mapper/ActivityAudienceProjection.xml", "mapper/ActivityMapper.xml",
+                "mapper/SearchDocMapper.xml")) {
+            try (var xml = getClass().getClassLoader().getResourceAsStream(resource)) {
+                new XMLMapperBuilder(xml, configuration, resource, configuration.getSqlFragments()).parse();
+            }
         }
     }
 
@@ -41,7 +45,11 @@ class SearchVisibilitySqlTest {
                     .doesNotContain("person-X", "org-Y", "org-Z");
         }
         for (String sql : activityQueries(new SearchDocMapper.Visibility("person-X", List.of()))) {
-            assertThat(sql).contains("JSON_QUOTE(?)", "visiblePersonIds").doesNotContain("visibleOrganizationId");
+            // Also reject a conflicting second selector. There must be no positive organization branch.
+            assertThat(sql).contains("JSON_QUOTE(?)", "visiblePersonIds",
+                            "JSON_CONTAINS_PATH(am.management,'one','$.visibleOrganizationId')=0")
+                    .doesNotContain("am.visibility='ORGANIZATION'", "am.organization_id IN",
+                            "JSON_EXTRACT(am.management,'$.visibleOrganizationId')");
         }
     }
 
@@ -51,8 +59,35 @@ class SearchVisibilitySqlTest {
             assertThat(sql).contains("AND NOT COALESCE(", ", FALSE)",
                     "JSON_TYPE(JSON_EXTRACT(am.management,'$.visiblePersonIds'))='ARRAY'",
                     "JSON_LENGTH(am.management,'$.visiblePersonIds') BETWEEN 1 AND 1000",
-                    "JSON_TYPE(JSON_EXTRACT(am.management,'$.visibleOrganizationId'))='STRING'");
+                    "JSON_TYPE(JSON_EXTRACT(am.management,'$.visibleOrganizationId'))='STRING'",
+                    "JSON_TYPE(ids.person_id)='STRING'", "COUNT(DISTINCT CAST(JSON_UNQUOTE(ids.person_id) AS BINARY))",
+                    "JSON_CONTAINS_PATH(am.management,'one','$.visiblePersonIds')=0");
         }
+    }
+
+    @Test
+    void discoveryHomeResultsAndCountsUseOneBoundPredicateBeforePagination() {
+        for (var viewer : List.of(new SearchDocMapper.Visibility(null, List.of()),
+                new SearchDocMapper.Visibility("person-X", List.of()),
+                new SearchDocMapper.Visibility("person-X", List.of("org-Y", "org-Z")))) {
+            var params = Map.of("visibility", new ParticipationAudience(viewer.person(), viewer.organizations()),
+                    "limit", 10, "afterId", 0L, "campusAudienceOnly", false, "campusOnly", false);
+            String page = activitySql("selectPageActivities", params);
+            String stage = activitySql("publicStageCandidates", params);
+            assertThat(page).contains("publish_status = 1 AND deleted_at IS NULL", "AND NOT EXISTS (",
+                    "ORDER BY published_at DESC, id DESC LIMIT ?");
+            String predicate = page.substring(page.indexOf("AND NOT EXISTS ("), page.indexOf("ORDER BY")).trim();
+            assertThat(stage).contains("publish_status = 1 AND deleted_at IS NULL",
+                    predicate + " AND lifecycle_status = 0 AND id > ? ORDER BY id LIMIT ?");
+            for (String sql : activityQueries(viewer)) {
+                assertThat(sql).contains(predicate).doesNotContain("person-X", "org-Y", "org-Z");
+            }
+        }
+    }
+
+    private String activitySql(String method, Map<String, ?> params) {
+        return configuration.getMappedStatement(ActivityMapper.class.getName() + "." + method)
+                .getBoundSql(params).getSql().replaceAll("\\s+", " ").trim();
     }
 
     @Test
@@ -68,7 +103,8 @@ class SearchVisibilitySqlTest {
     }
 
     private List<String> activityQueries(SearchDocMapper.Visibility visibility) {
-        return List.of(sql("selectSearchResults", 2, visibility), sql("selectTabCounts", 2, visibility));
+        return List.of(sql("selectSearchResults", 2, visibility), sql("selectSearchResults", 0, visibility),
+                sql("selectTabCounts", 2, visibility));
     }
 
     private String sql(String method, int type, SearchDocMapper.Visibility visibility) {

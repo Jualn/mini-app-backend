@@ -18,7 +18,8 @@ class ActivityFormVersionMapperContractTest {
         MybatisSqlSessionFactoryBean factory = new MybatisSqlSessionFactoryBean();
         factory.setConfiguration(configuration);
         factory.setDataSource(new DriverManagerDataSource("jdbc:mysql://127.0.0.1:1/not-used"));
-        factory.setMapperLocations(new ClassPathResource("mapper/ActivityMapper.xml"));
+        factory.setMapperLocations(new ClassPathResource("mapper/ActivityAudienceProjection.xml"),
+                new ClassPathResource("mapper/ActivityMapper.xml"));
         factory.getObject();
 
         String initialize = configuration.getMappedStatement(ActivityMapper.class.getName()

@@ -58,7 +58,8 @@ class ActivityRegistrationDatabaseTest {
         factory.setGlobalConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig()
                 .setDbConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig.DbConfig().setLogicNotDeleteValue("NULL").setLogicDeleteValue("NOW()"))
                 .setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC())));
-        factory.setMapperLocations(new ClassPathResource("mapper/ActivityMapper.xml"), new ClassPathResource("mapper/ActivityRegistrationMapper.xml"));
+        factory.setMapperLocations(new ClassPathResource("mapper/ActivityAudienceProjection.xml"),
+                new ClassPathResource("mapper/ActivityMapper.xml"), new ClassPathResource("mapper/ActivityRegistrationMapper.xml"));
         var session = new SqlSessionTemplate(factory.getObject());
         activityMapper = session.getMapper(ActivityMapper.class); mapper = session.getMapper(ActivityRegistrationMapper.class);
         var proxy = new ProxyFactory(registrationService(mapper, true));

@@ -25,28 +25,6 @@
           AND deleted_at IS NULL
     </select>
 
-    <sql id="visibleActivity">
-        AND NOT EXISTS (
-            SELECT 1 FROM activity_management am WHERE am.activity_id=activity.id
-            AND am.visibility!='PUBLIC'
-            <if test="visibility != null and visibility.person != null">
-                AND NOT (
-                    (am.organization_id IS NULL
-                    <if test="!visibility.organizations.isEmpty()">
-                        OR am.organization_id IN
-                        <foreach collection="visibility.organizations" item="org" open="(" close=")" separator=",">#{org}</foreach>
-                    </if>)
-                    AND (
-                        (am.visibility='PERSONS' AND JSON_CONTAINS(am.management,JSON_QUOTE(#{visibility.person}),'$.visiblePersonIds'))
-                        <if test="!visibility.organizations.isEmpty()">
-                          OR (am.visibility='ORGANIZATION' AND JSON_UNQUOTE(JSON_EXTRACT(am.management,'$.visibleOrganizationId')) IN
-                          <foreach collection="visibility.organizations" item="org" open="(" close=")" separator=",">#{org}</foreach>)
-                        </if>
-                    )
-                )
-            </if>
-        )
-    </sql>
     <sql id="publicActivity">publish_status = 1 AND deleted_at IS NULL</sql>
     <sql id="campusAudience">
         (audience_department_ids IS NULL OR JSON_LENGTH(audience_department_ids) = 0)
@@ -69,9 +47,9 @@
     </select>
     <select id="publicStageCandidates" resultType="cn.jualn.miniapp.module.activity.entity.Activity">
         SELECT id, title, cover_attachment_id, lifecycle_status
-        FROM activity
+        FROM activity a
         WHERE <include refid="publicActivity"/>
-        <include refid="visibleActivity"/>
+        <include refid="cn.jualn.miniapp.module.activity.api.ActivityAudienceProjection.visibleToViewer"/>
         <if test="campusOnly">AND <include refid="campusAudience"/></if>
           AND lifecycle_status = 0 AND id &gt; #{afterId}
         ORDER BY id LIMIT #{limit}
@@ -82,9 +60,9 @@
                cancelled_at, cancel_reason, publish_status, summary, audience_summary, registration_mode,
                participant_mode, capacity, capacity_unit, cover_attachment_id, id, title, category,
                organizer, published_at, location
-        FROM activity
+        FROM activity a
         WHERE <include refid="publicActivity"/>
-        <include refid="visibleActivity"/>
+        <include refid="cn.jualn.miniapp.module.activity.api.ActivityAudienceProjection.visibleToViewer"/>
         <if test="category != null">
             AND category = #{category}
         </if>

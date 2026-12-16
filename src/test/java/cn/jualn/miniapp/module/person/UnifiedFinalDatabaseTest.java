@@ -101,7 +101,8 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         grant(1,disposer,root(),"ACTIVITY_REGISTRATION_DISPOSE",platform);grant(1,observer,root(),"ACTIVITY_REGISTRATION_READ",platform);
         var factory=new MybatisSqlSessionFactoryBean();factory.setDataSource(context.getBean(javax.sql.DataSource.class));
         var config=new MybatisConfiguration();config.setMapUnderscoreToCamelCase(true);config.setCacheEnabled(false);factory.setConfiguration(config);
-        factory.setMapperLocations(new ClassPathResource("mapper/ActivityMapper.xml"),new ClassPathResource("mapper/ActivityRegistrationMapper.xml"));
+        factory.setMapperLocations(new ClassPathResource("mapper/ActivityAudienceProjection.xml"),
+                new ClassPathResource("mapper/ActivityMapper.xml"),new ClassPathResource("mapper/ActivityRegistrationMapper.xml"));
         var session=new SqlSessionTemplate(factory.getObject());var activities=session.getMapper(ActivityMapper.class);var registrations=session.getMapper(ActivityRegistrationMapper.class);
         var timeline=mock(TimelineService.class);var end=new TimelineFactBO();end.setNodeType("REGISTRATION_END");end.setStartPrecision(2);end.setStartTime(LocalDateTime.now(ZoneId.of("Asia/Shanghai")).plusDays(1));
         var main=new TimelineFactBO();main.setNodeType("ACTIVITY_START");main.setStartPrecision(2);main.setStartTime(LocalDateTime.now(ZoneId.of("Asia/Shanghai")).plusDays(2));

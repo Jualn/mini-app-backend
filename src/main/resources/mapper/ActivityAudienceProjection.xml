@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- Activity-owned read predicate only: no Mapper, statements, or executable operations.
+     Consumers supply the activity alias a and their own bound visibility.person / organizations. -->
+<mapper namespace="cn.jualn.miniapp.module.activity.api.ActivityAudienceProjection">
+    <!-- Java 17 String.isBlank uses Character.isWhitespace, not SQL TRIM.
+         Resource IDs are opaque: do not normalize, trim, or compare using the session collation. -->
+    <sql id="nonBlank">
+        CONCAT('[^', CHAR(9,10,11,12,13,28,29,30,31,32 USING utf8mb4),
+               '&#x1680;&#x2000;-&#x2006;&#x2008;-&#x200A;&#x2028;&#x2029;&#x205F;&#x3000;]')
+    </sql>
+
+    <sql id="visibleToViewer">
+        AND NOT EXISTS (
+            SELECT 1 FROM activity_management am WHERE am.activity_id=a.id
+            AND (am.visibility IS NULL OR am.visibility!='PUBLIC')
+            <if test="visibility != null and visibility.person != null">
+                <!-- No management row means a legacy public activity. A restricted row must
+                     have positive evidence: NOT UNKNOWN must not discard the exclusion. -->
+                AND NOT COALESCE(
+                    (am.organization_id IS NULL
+                    <if test="!visibility.organizations.isEmpty()">
+                        OR (am.organization_id IN
+                            <foreach collection="visibility.organizations" item="org" open="(" close=")" separator=",">#{org}</foreach>
+                            AND REGEXP_LIKE(am.organization_id,
+                                <include refid="cn.jualn.miniapp.module.activity.api.ActivityAudienceProjection.nonBlank"/>))
+                    </if>)
+                    AND (JSON_CONTAINS_PATH(am.management,'one','$.visibility')=0
+                         OR CAST(JSON_UNQUOTE(JSON_EXTRACT(am.management,'$.visibility')) AS BINARY)=am.visibility)
+                    <!-- If present, the document's redundant owner must agree with the stored owner. -->
+                    AND (JSON_CONTAINS_PATH(am.management,'one','$.owner')=0
+                         OR (am.organization_id IS NULL
+                             AND CAST(JSON_UNQUOTE(JSON_EXTRACT(am.management,'$.owner.type')) AS BINARY)=CAST('PLATFORM' AS BINARY)
+                             AND JSON_CONTAINS_PATH(am.management,'one','$.owner.organizationId')=0)
+                         OR (am.organization_id IS NOT NULL
+                             AND CAST(JSON_UNQUOTE(JSON_EXTRACT(am.management,'$.owner.type')) AS BINARY)=CAST('ORGANIZATION' AS BINARY)
+                             AND JSON_TYPE(JSON_EXTRACT(am.management,'$.owner.organizationId'))='STRING'
+                             AND CAST(JSON_UNQUOTE(JSON_EXTRACT(am.management,'$.owner.organizationId')) AS BINARY)=am.organization_id))
+                    AND (
+                        (am.visibility='PERSONS'
+                         AND JSON_CONTAINS_PATH(am.management,'one','$.visibleOrganizationId')=0
+                         AND JSON_TYPE(JSON_EXTRACT(am.management,'$.visiblePersonIds'))='ARRAY'
+                         AND JSON_LENGTH(am.management,'$.visiblePersonIds') BETWEEN 1 AND 1000
+                         AND JSON_CONTAINS(am.management,JSON_QUOTE(#{visibility.person}),'$.visiblePersonIds')
+                         <!-- Count only distinct valid strings. Project JSON, not VARCHAR: coercion
+                              or truncation must not turn invalid elements into valid identifiers.
+                              Java ActivityManagementDocument.ids bounds UTF-16 code units. -->
+                         AND JSON_LENGTH(am.management,'$.visiblePersonIds') = (
+                            SELECT COUNT(DISTINCT CAST(JSON_UNQUOTE(ids.person_id) AS BINARY))
+                            FROM JSON_TABLE(
+                                IF(JSON_LENGTH(am.management,'$.visiblePersonIds') &lt;= 1000,
+                                   am.management, JSON_OBJECT()),
+                                '$.visiblePersonIds[*]' COLUMNS (person_id JSON PATH '$')
+                            ) ids
+                            WHERE JSON_TYPE(ids.person_id)='STRING'
+                              AND OCTET_LENGTH(CONVERT(JSON_UNQUOTE(ids.person_id) USING utf16)) BETWEEN 2 AND 256
+                              AND REGEXP_LIKE(JSON_UNQUOTE(ids.person_id),
+                                  <include refid="cn.jualn.miniapp.module.activity.api.ActivityAudienceProjection.nonBlank"/>)
+                         ))
+                        <if test="!visibility.organizations.isEmpty()">
+                          OR (am.visibility='ORGANIZATION'
+                              AND JSON_CONTAINS_PATH(am.management,'one','$.visiblePersonIds')=0
+                              AND JSON_TYPE(JSON_EXTRACT(am.management,'$.visibleOrganizationId'))='STRING'
+                              AND OCTET_LENGTH(CONVERT(JSON_UNQUOTE(JSON_EXTRACT(am.management,'$.visibleOrganizationId'))
+                                                       USING utf16)) BETWEEN 2 AND 256
+                              AND REGEXP_LIKE(JSON_UNQUOTE(JSON_EXTRACT(am.management,'$.visibleOrganizationId')),
+                                  <include refid="cn.jualn.miniapp.module.activity.api.ActivityAudienceProjection.nonBlank"/>)
+                              AND (am.organization_id IS NULL OR am.organization_id =
+                                   CAST(JSON_UNQUOTE(JSON_EXTRACT(am.management,'$.visibleOrganizationId')) AS BINARY))
+                              AND CAST(JSON_UNQUOTE(JSON_EXTRACT(am.management,'$.visibleOrganizationId')) AS BINARY) IN
+                              <foreach collection="visibility.organizations" item="org" open="(" close=")" separator=",">
+                                  CAST(#{org} AS BINARY)
+                              </foreach>)
+                        </if>
+                    )
+                , FALSE)
+            </if>
+        )
+    </sql>
+</mapper>

@@ -1,6 +1,9 @@
 package cn.jualn.miniapp.module.search.service.index;
 
 import cn.jualn.miniapp.common.enums.TargetType;
+import cn.jualn.miniapp.module.activity.api.ParticipationAudience;
+import cn.jualn.miniapp.module.activity.entity.Activity;
+import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.search.mapper.SearchDocMapper;
 import cn.jualn.miniapp.module.search.service.index.SearchIndexOfflineMapper.Scope;
 import cn.jualn.miniapp.module.search.service.index.SearchIndexOperations.Batch;
@@ -8,6 +11,8 @@ import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -35,6 +40,7 @@ class SearchDatabaseTest {
     private static DriverManagerDataSource source;
     private static JdbcTemplate db;
     private static SearchDocMapper search;
+    private static ActivityMapper activities;
 
     @BeforeAll
     static void prepareEmptyDatabase() throws Exception {
@@ -53,8 +59,11 @@ class SearchDatabaseTest {
         flyway.validate();
         var factory = new MybatisSqlSessionFactoryBean();
         factory.setDataSource(source);
-        factory.setMapperLocations(new ClassPathResource("mapper/SearchDocMapper.xml"));
-        search = new SqlSessionTemplate(Objects.requireNonNull(factory.getObject())).getMapper(SearchDocMapper.class);
+        factory.setMapperLocations(new ClassPathResource("mapper/ActivityAudienceProjection.xml"),
+                new ClassPathResource("mapper/ActivityMapper.xml"), new ClassPathResource("mapper/SearchDocMapper.xml"));
+        var session = new SqlSessionTemplate(Objects.requireNonNull(factory.getObject()));
+        search = session.getMapper(SearchDocMapper.class);
+        activities = session.getMapper(ActivityMapper.class);
     }
 
     @Test
@@ -65,24 +74,74 @@ class SearchDatabaseTest {
         db.update("INSERT INTO activity_management(activity_id,organization_id,visibility,management,unit_names) "
                 + "VALUES(4101,'org1','PERSONS',JSON_OBJECT(),JSON_OBJECT())");
         assertActivity(MEMBER, false);
-        for (String audience : List.of("null", "\"p1\"", "[]", "[\"p2\"]")) {
+        for (String audience : List.of("null", "\"p1\"", "[]", "[\"p2\"]", "[\"P1\"]",
+                "[\"p1\",1]", "[\"p1\",null]", "[[\"p1\"]]", "[\"p1\",{}]",
+                "[\"p1\",\"\"]", "[\"p1\",\"\\t　\"]", "[\"p1\",\"p2\",\"p2\"]",
+                "[\"p1\",\"" + "x".repeat(129) + "\"]", "[\"p1\",\"" + "🌱".repeat(65) + "\"]",
+                personList(1001))) {
             db.update("UPDATE activity_management SET management=? WHERE activity_id=4101",
                     "{\"visiblePersonIds\":" + audience + "}");
             assertActivity(MEMBER, false);
         }
+        for (String document : List.of(
+                "{\"visibility\":\"ORGANIZATION\",\"visiblePersonIds\":[\"p1\"]}",
+                "{\"owner\":{\"type\":\"PLATFORM\"},\"visiblePersonIds\":[\"p1\"]}",
+                "{\"owner\":{\"type\":\"ORGANIZATION \",\"organizationId\":\"org1\"},\"visiblePersonIds\":[\"p1\"]}",
+                "{\"visiblePersonIds\":[\"p1\"],\"visibleOrganizationId\":\"org1\"}")) {
+            db.update("UPDATE activity_management SET management=? WHERE activity_id=4101", document);
+            assertActivity(MEMBER, false);
+        }
+        db.update("UPDATE activity_management SET management=? WHERE activity_id=4101",
+                "{\"visiblePersonIds\":" + personList(1000) + "}");
+        assertActivity(MEMBER, true);
+        db.update("UPDATE activity_management SET management=? WHERE activity_id=4101",
+                "{\"visibility\":\"PERSONS\",\"owner\":{\"type\":\"ORGANIZATION\",\"organizationId\":\"org1\"},"
+                        + "\"visiblePersonIds\":[\"P1\",\"p1\",\"" + "🌱".repeat(64) + "\"]}");
+        assertActivity(MEMBER, true);
         db.update("UPDATE activity_management SET management=? WHERE activity_id=4101", "{\"visiblePersonIds\":[\"p1\"]}");
         assertActivity(ANONYMOUS, false);
         assertActivity(new SearchDocMapper.Visibility("p1", List.of("org2")), false);
         assertActivity(MEMBER, true);
         db.update("UPDATE activity_management SET visibility='ORGANIZATION',management=JSON_OBJECT() WHERE activity_id=4101");
         assertActivity(MEMBER, false);
+        for (String target : List.of("null", "123", "[]", "{}", "\"\"", "\"  \"", "\"ORG1\"", "\"org1 \"",
+                "\"org2\"", "\"" + "x".repeat(129) + "\"")) {
+            db.update("UPDATE activity_management SET management=? WHERE activity_id=4101",
+                    "{\"visibleOrganizationId\":" + target + "}");
+            assertActivity(new SearchDocMapper.Visibility("p1", List.of("org1", "org2")), false);
+        }
+        db.update("UPDATE activity_management SET management=? WHERE activity_id=4101",
+                "{\"visibleOrganizationId\":\"org1\",\"visiblePersonIds\":[\"p1\"]}");
+        assertActivity(MEMBER, false);
         db.update("UPDATE activity_management SET management=? WHERE activity_id=4101", "{\"visibleOrganizationId\":\"org1\"}");
         assertActivity(MEMBER, true);
+        assertActivity(new SearchDocMapper.Visibility("p1", List.of()), false);
+        db.update("UPDATE activity_management SET organization_id=NULL WHERE activity_id=4101");
+        assertActivity(MEMBER, true);
+        db.update("UPDATE activity_management SET visibility='PERSONS',management=? WHERE activity_id=4101",
+                "{\"visiblePersonIds\":[\"p1\"]}");
+        assertActivity(new SearchDocMapper.Visibility("p1", List.of()), true);
+        db.update("UPDATE activity_management SET visibility='PUBLIC',management=JSON_OBJECT() WHERE activity_id=4101");
+        assertActivity(ANONYMOUS, true);
         db.update("UPDATE activity SET publish_status=2 WHERE id=4101");
+        assertActivity(MEMBER, false);
+        db.update("UPDATE activity SET publish_status=1,deleted_at=NOW() WHERE id=4101");
         assertActivity(MEMBER, false);
     }
 
+    private static String personList(int size) {
+        return IntStream.rangeClosed(1, size).mapToObj(id -> "\"p" + id + "\"")
+                .collect(Collectors.joining(",", "[", "]"));
+    }
+
     private static void assertActivity(SearchDocMapper.Visibility viewer, boolean visible) {
+        var audience = new ParticipationAudience(viewer.person(), viewer.organizations());
+        assertEquals(visible ? List.of(4101L) : List.of(),
+                activities.selectPageActivities(null, null, TOPIC, null, false, null, audience, 20)
+                        .stream().map(Activity::getId).toList());
+        // Other cases in this pristine schema use higher IDs, so test this candidate at the page boundary.
+        assertEquals(visible, activities.publicStageCandidates(4100, 1, false, audience)
+                .stream().anyMatch(activity -> activity.getId() == 4101L));
         assertEquals(visible ? List.of(4101L) : List.of(), search.selectSearchResults(TOPIC, 2, null, null, 20, viewer)
                 .stream().map(SearchDocMapper.HitRow::targetId).toList());
         assertEquals(visible ? List.of(new SearchDocMapper.CountRow(TargetType.ACTIVITY, 1L)) : List.of(),

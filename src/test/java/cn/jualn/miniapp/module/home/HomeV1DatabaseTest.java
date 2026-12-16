@@ -122,7 +122,8 @@ class HomeV1DatabaseTest {
         var factory = new MybatisSqlSessionFactoryBean();
         factory.setConfiguration(configuration);
         factory.setDataSource(fresh);
-        factory.setMapperLocations(new ClassPathResource("mapper/ActivityMapper.xml"),
+        factory.setMapperLocations(new ClassPathResource("mapper/ActivityAudienceProjection.xml"),
+                new ClassPathResource("mapper/ActivityMapper.xml"),
                 new ClassPathResource("mapper/ArticleMapper.xml"), new ClassPathResource("mapper/MediaAttachmentMapper.xml"));
         var sql = new SqlSessionTemplate(factory.getObject());
         var mapper = sql.getMapper(HomeBannerMapper.class);

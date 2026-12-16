@@ -120,7 +120,7 @@ Notify 的个人入口按职责归组：`service/inbox` 包含 `PersonalNotifica
 
 微信接入的目标分工见 [WeChat §10](wechat-integration.md#10-整个微信接入的目标结构)：`third/wx` 承担 provider 协议、凭据、纯值格式化与结果分类，`module/wx` 承担入口、应用编排和通知映射；`module/wx/notice` 持有不可变有效模板目录、业务字段白名单、应用跳转与渠道 Adapter 边界，现有用户微信标识的持久化仍归 user；third 层不反向依赖业务模块编排或持久模型。发现实现偏离时在受影响链路修正，不从旧实施批次推导当前状态。
 
-Search 的页面条件与 HTTP 请求分离。统一列表和标签统计使用同一个当前可见性投影；索引状态不是访问资格。普通搜索排除成长关联，受限活动必须取得当前受众的正向证据。帖子专用搜索继续使用 PostQueries。
+Search 的页面条件与 HTTP 请求分离。统一列表和标签统计使用同一个当前可见性投影；索引状态不是访问资格。普通搜索排除成长关联。Activity 拥有受限活动可见规则：活动列表、首页候选及 Search 结果和计数复用 Activity 的只读 SQL 片段，使用当前受众的正向证据，保留无管理记录的历史公开活动；不通过 Search 访问 Activity Mapper。帖子专用搜索继续使用 PostQueries。
 
 Search 拥有 `search_doc` 派生数据，不拥有 Post/Activity 的发布、审核及受众事实。`SearchIndexOperations` 是按目标类型和 ID 窗口[离线核对与补缺](operations/runbook.md#search_doc-离线核对与补缺)的入口。专用 Mapper 在 Spring 扫描范围外，XML 只由离线入口加载。它不在应用启动、请求或业务写入时运行，不提供自动同步，也不接管已有文档的更新和删除。
 
