@@ -13,6 +13,7 @@ public interface InteractionSubject {
     Summary notificationSummary(long id);
     void commentApproved(long id);
     void setLikeCount(long id, long count);
+    /** Update by primary key even when hidden; zero affected rows mean the target is absent. */
     int incrementViews(long id, long delta);
     Long viewCount(long id);
     Map<Long,Integer> viewCounts(Collection<Long> ids);

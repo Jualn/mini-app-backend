@@ -28,7 +28,9 @@ public class InteractCountSyncTask {
     @Scheduled(cron = "0 */5 * * * ?", zone = "Asia/Shanghai")
     public void syncInteractCounts() {
         int synced = 0;
+        int missing = 0;
         int failed = 0;
+        boolean databaseUnavailable = false;
         for (String key : redisService.sampleMembers(INDEX, MAX_TARGETS)) {
             CounterTarget target = parseCounterTarget(key);
             if (target == null) {
@@ -42,30 +44,53 @@ public class InteractCountSyncTask {
                 continue;
             }
             if (delta == 0) continue;
-            if (applyDelta(key, target, delta)) synced++;
-            else failed++;
+            switch (applyDelta(key, target, delta)) {
+                case APPLIED -> synced++;
+                case TARGET_MISSING -> missing++;
+                case FAILED -> failed++;
+                case DATABASE_UNAVAILABLE -> {
+                    failed++;
+                    databaseUnavailable = true;
+                }
+            }
+            // Leave the other markers and deltas untouched for the next scheduled scan.
+            if (databaseUnavailable) break;
         }
-        if (failed != 0) log.warn("View projection scan incomplete: synced={}, failed={}", synced, failed);
-        else if (synced != 0) log.debug("View projection scan complete: synced={}", synced);
+        if (failed != 0) {
+            log.warn("View projection scan incomplete: synced={}, missing={}, failed={}, databaseUnavailable={}",
+                    synced, missing, failed, databaseUnavailable);
+        } else if (synced != 0 || missing != 0) {
+            log.debug("View projection scan complete: synced={}, missing={}", synced, missing);
+        }
     }
 
-    private boolean applyDelta(String key, CounterTarget target, long delta) {
+    private SyncResult applyDelta(String key, CounterTarget target, long delta) {
         try {
-            if (subjects.require(target.type()).incrementViews(target.id(), delta) > 0) return true;
-        } catch (CannotGetJdbcConnectionException | PessimisticLockingFailureException notWritten) {
-            // The single autocommit statement did not execute or was rejected by the database.
-            log.warn("View increment not applied, type={}, failure={}", target.type(), notWritten.getClass().getSimpleName());
+            // The owner updates by primary key, without a visibility/deleted-at predicate.
+            // No row matched: this claim has no target. Do not refresh its TTL by requeueing it.
+            return subjects.require(target.type()).incrementViews(target.id(), delta) > 0
+                    ? SyncResult.APPLIED : SyncResult.TARGET_MISSING;
+        } catch (CannotGetJdbcConnectionException unavailable) {
+            restoreDelta(key, target, delta);
+            return SyncResult.DATABASE_UNAVAILABLE;
+        } catch (PessimisticLockingFailureException rejected) {
+            // This single statement was rejected, so restoring it does not replay a write.
+            log.warn("View increment not applied, type={}, failure={}", target.type(), rejected.getClass().getSimpleName());
+            restoreDelta(key, target, delta);
+            return SyncResult.FAILED;
         } catch (RuntimeException unknown) {
             // A lost response is not proof of rollback. Re-applying a possibly committed delta double counts it.
             log.warn("View increment outcome unknown, not replayed, type={}, failure={}",
                     target.type(), unknown.getClass().getSimpleName());
-            return false;
+            return SyncResult.FAILED;
         }
-        // No rows affected or known rejection: add to (never overwrite) concurrent arrivals and re-register.
+    }
+
+    private void restoreDelta(String key, CounterTarget target, long delta) {
+        // Add to (never overwrite) concurrent arrivals and re-register.
         if (!redisService.addPendingDelta(key, INDEX, delta, RedisKeyConstant.VIEW_DELTA_TTL)) {
             log.warn("View delta restoration not confirmed, type={}", target.type());
         }
-        return false;
     }
 
     private CounterTarget parseCounterTarget(String key) {
@@ -82,6 +107,8 @@ public class InteractCountSyncTask {
         }
         return null;
     }
+
+    private enum SyncResult { APPLIED, TARGET_MISSING, FAILED, DATABASE_UNAVAILABLE }
 
     private record CounterTarget(TargetType type, long id) {}
 }

@@ -9,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.jdbc.CannotGetJdbcConnectionException;
 
 import static org.mockito.Mockito.*;
@@ -60,22 +61,50 @@ class InteractCountSyncTaskTest {
         when(redis.sampleMembers(INDEX, 512)).thenReturn(keys);
         for (var key : keys) when(redis.takePendingDelta(key, INDEX)).thenReturn(key.equals(redisUnknown) ? null : 4L);
         when(activity.incrementViews(1L, 4L)).thenReturn(0);
-        when(activity.incrementViews(2L, 4L)).thenThrow(new CannotGetJdbcConnectionException("not connected"));
+        when(activity.incrementViews(2L, 4L)).thenThrow(new PessimisticLockingFailureException("statement rejected"));
         when(activity.incrementViews(3L, 4L)).thenThrow(new IllegalStateException("response lost"));
-        when(redis.addPendingDelta(noRows, INDEX, 4L, RedisKeyConstant.VIEW_DELTA_TTL)).thenReturn(false);
-        when(redis.addPendingDelta(rejected, INDEX, 4L, RedisKeyConstant.VIEW_DELTA_TTL)).thenReturn(true);
+        when(redis.addPendingDelta(rejected, INDEX, 4L, RedisKeyConstant.VIEW_DELTA_TTL)).thenReturn(false);
         when(post.incrementViews(5L, 4L)).thenReturn(1);
 
         task.syncInteractCounts();
 
         verify(redis).sampleMembers(INDEX, 512);
         for (var key : keys) verify(redis).takePendingDelta(key, INDEX);
-        verify(redis).addPendingDelta(noRows, INDEX, 4L, RedisKeyConstant.VIEW_DELTA_TTL);
+        verify(redis, never()).addPendingDelta(eq(noRows), eq(INDEX), anyLong(), any());
         verify(redis).addPendingDelta(rejected, INDEX, 4L, RedisKeyConstant.VIEW_DELTA_TTL);
         verifyNoMoreInteractions(redis);
         for (long id = 1; id <= 3; id++) verify(activity).incrementViews(id, 4L);
         verifyNoMoreInteractions(activity);
         verify(post).incrementViews(5L, 4L);
+    }
+
+    @Test
+    void databaseUnavailableRestoresTheClaimAndLeavesUntakenTargetsForTheNextScan() {
+        var subject = mock(InteractionSubject.class);
+        var first = RedisKeyConstant.viewDelta("activity", 1L);
+        var remaining = RedisKeyConstant.viewDelta("activity", 2L);
+        when(subjects.require(TargetType.ACTIVITY)).thenReturn(subject);
+        when(redis.sampleMembers(INDEX, 512))
+                .thenReturn(new LinkedHashSet<>(List.of(first, remaining)));
+        when(redis.takePendingDelta(first, INDEX)).thenReturn(4L);
+        when(redis.takePendingDelta(remaining, INDEX)).thenReturn(6L);
+        when(redis.addPendingDelta(first, INDEX, 4L, RedisKeyConstant.VIEW_DELTA_TTL)).thenReturn(true);
+        when(subject.incrementViews(1L, 4L))
+                .thenThrow(new CannotGetJdbcConnectionException("not connected"))
+                .thenReturn(1);
+        when(subject.incrementViews(2L, 6L)).thenReturn(1);
+
+        task.syncInteractCounts();
+        verify(redis).addPendingDelta(first, INDEX, 4L, RedisKeyConstant.VIEW_DELTA_TTL);
+        verify(redis, never()).takePendingDelta(remaining, INDEX);
+        verify(subject, never()).incrementViews(2L, 6L);
+
+        task.syncInteractCounts();
+        verify(redis, times(2)).takePendingDelta(first, INDEX);
+        verify(redis).takePendingDelta(remaining, INDEX);
+        verify(subject).incrementViews(2L, 6L);
+        verify(redis, never()).sRemove(INDEX, first);
+        verify(redis, never()).sRemove(INDEX, remaining);
     }
 
     @Test
