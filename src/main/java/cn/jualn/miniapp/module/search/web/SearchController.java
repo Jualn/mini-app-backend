@@ -3,11 +3,12 @@ package cn.jualn.miniapp.module.search.web;
 import cn.jualn.miniapp.common.result.PageResult;
 import cn.jualn.miniapp.common.web.LegacySuccess;
 import cn.jualn.miniapp.module.post.model.PostSummary;
-import cn.jualn.miniapp.module.search.service.SearchPageQuery;
-import cn.jualn.miniapp.module.search.service.SearchResult;
-import cn.jualn.miniapp.module.search.service.SearchTabCount;
-import cn.jualn.miniapp.module.search.service.SearchService;
-import cn.jualn.miniapp.module.search.service.PostSearchQuery;
+import cn.jualn.miniapp.module.search.service.index.IndexedSearch;
+import cn.jualn.miniapp.module.search.service.index.SearchHit;
+import cn.jualn.miniapp.module.search.service.index.SearchPageQuery;
+import cn.jualn.miniapp.module.search.service.index.SearchTabCount;
+import cn.jualn.miniapp.module.search.service.post.PostSearch;
+import cn.jualn.miniapp.module.search.service.post.PostSearchQuery;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
@@ -23,19 +24,20 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SearchController {
 
-    private final SearchService searchService;
+    private final PostSearch posts;
+    private final IndexedSearch indexed;
     private final SearchConverter searchConverter;
 
     @GetMapping("/posts")
     public LegacySuccess<PageResult<PostSummary>> searchPosts(@Valid PostSearchRequest query) {
         var criteria = new PostSearchQuery(query.getKeyword(), query.getLastId(), query.getPageSize());
-        return LegacySuccess.of(searchService.searchPosts(criteria));
+        return LegacySuccess.of(posts.searchPosts(criteria));
     }
 
     @GetMapping
     public PageResult<SearchResultResponse> pageSearch(@Valid SearchPageRequest query) {
         SearchPageQuery criteria = searchConverter.toQuery(query);
-        PageResult<SearchResult> pageResult = searchService.pageSearch(criteria);
+        PageResult<SearchHit> pageResult = indexed.pageSearch(criteria);
         return PageResult.of(
                 searchConverter.toResponses(pageResult.getList()),
                 pageResult.getHasMore(),
@@ -45,7 +47,7 @@ public class SearchController {
 
     @GetMapping("/count")
     public List<SearchTabCountResponse> countSearchTabs(@Valid SearchPageRequest query) {
-        List<SearchTabCount> counts = searchService.countSearchTabs(query.getKeyword());
+        List<SearchTabCount> counts = indexed.countSearchTabs(query.getKeyword());
         return searchConverter.toTabResponses(counts);
     }
 }

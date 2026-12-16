@@ -23,7 +23,7 @@
           AND target_id = #{targetId}
     </delete>
 
-    <select id="selectSearchResults" resultType="cn.jualn.miniapp.module.search.service.SearchResult">
+    <select id="selectSearchResults" resultType="cn.jualn.miniapp.module.search.mapper.SearchDocMapper$HitRow">
         <choose>
             <when test="targetType != null and targetType == 1">
                 SELECT
@@ -127,7 +127,7 @@
         </choose>
     </select>
 
-    <select id="selectTabCounts" resultType="cn.jualn.miniapp.module.search.service.SearchTabCount">
+    <select id="selectTabCounts" resultType="cn.jualn.miniapp.module.search.mapper.SearchDocMapper$CountRow">
         SELECT
             CASE sd.target_type WHEN 1 THEN 'POST' WHEN 2 THEN 'ACTIVITY' END AS targetType,
             COUNT(*) AS count

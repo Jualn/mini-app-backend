@@ -2,21 +2,26 @@ package cn.jualn.miniapp.module.search.service;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
-import cn.jualn.miniapp.module.activity.api.ActivityVisibility;
-import cn.jualn.miniapp.module.activity.api.ParticipationAudience;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.result.PageResult;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.audit.model.AuditStatus;
+import cn.jualn.miniapp.module.activity.api.ActivityVisibility;
+import cn.jualn.miniapp.module.activity.api.ParticipationAudience;
 import cn.jualn.miniapp.module.post.model.PostSummary;
-import cn.jualn.miniapp.module.post.api.PostSearchDocument;
-import cn.jualn.miniapp.module.post.model.PostStatus;
 import cn.jualn.miniapp.module.post.service.query.PostQueries;
 import cn.jualn.miniapp.module.search.mapper.SearchDocMapper;
-import cn.jualn.miniapp.module.activity.model.query.ActivitySearchBO;
-import org.junit.jupiter.api.Test;
+import cn.jualn.miniapp.module.search.service.index.IndexedSearch;
+import cn.jualn.miniapp.module.search.service.index.SearchPageQuery;
+import cn.jualn.miniapp.module.search.service.post.PostSearch;
+import cn.jualn.miniapp.module.search.service.post.PostSearchQuery;
+import cn.jualn.miniapp.module.search.web.SearchController;
+import cn.jualn.miniapp.module.search.web.SearchConverter;
+import cn.jualn.miniapp.module.search.web.SearchPageRequest;
+import cn.jualn.miniapp.module.search.web.SearchResultResponse;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mapstruct.factory.Mappers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -26,10 +31,11 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class SearchServiceTest {
+class SearchQueriesTest {
     @AfterEach
     void clearContext() {
         UserContext.clear();
@@ -49,7 +55,7 @@ class SearchServiceTest {
         UserContext.setUserId(7L);
         when(redisService.setIfAbsent(RedisKeyConstant.searchHotDedup(7L, "java"),
                 "1", RedisKeyConstant.SEARCH_HOT_DEDUP_TTL)).thenReturn(true);
-        SearchService service = new SearchService(searchDocMapper, activityVisibility, redisService, postService);
+        var service = new PostSearch(redisService, postService);
         PageResult<PostSummary> pageResult = PageResult.of(List.of(
                 PostSummary.builder().id(10L).build()
         ), false);
@@ -67,13 +73,13 @@ class SearchServiceTest {
 
     @Test
     void pageSearch_shouldReturnHasMoreAndNextCursor() {
-        SearchService service = new SearchService(searchDocMapper, activityVisibility, redisService, postService);
+        var service = new IndexedSearch(searchDocMapper, activityVisibility);
         when(activityVisibility.audience(null)).thenReturn(new ParticipationAudience(null, List.of()));
         when(searchDocMapper.selectSearchResults(
                 any(), any(), any(), any(), any(), any()
         )).thenReturn(List.of(
-                SearchResult.builder().targetType(TargetType.POST).targetId(20L).build(),
-                SearchResult.builder().targetType(TargetType.POST).targetId(10L).build()
+                new SearchDocMapper.HitRow(TargetType.POST, 20L, null, null, null, null, null, null),
+                new SearchDocMapper.HitRow(TargetType.POST, 10L, null, null, null, null, null, null)
         ));
 
         SearchPageQuery query = new SearchPageQuery("  java  ", TargetType.POST, 99L, LocalDateTime.now(), 1);
@@ -86,54 +92,50 @@ class SearchServiceTest {
                 new SearchDocMapper.Visibility(null, List.of()));
     }
 
+    private SearchController controller() {
+        return new SearchController(new PostSearch(redisService, postService),
+                new IndexedSearch(searchDocMapper, activityVisibility), Mappers.getMapper(SearchConverter.class));
+    }
+
+    @Test
+    void indexedResponses_shouldKeepActivityFieldsAndCursorEvenForTheLastPage() {
+        var time = LocalDateTime.of(2026, 5, 31, 10, 0);
+        var visibility = new SearchDocMapper.Visibility(null, List.of());
+        when(activityVisibility.audience(null)).thenReturn(new ParticipationAudience(null, List.of()));
+        when(searchDocMapper.selectSearchResults("java", TargetType.ACTIVITY.getCode(), null, null, 21, visibility))
+                .thenReturn(List.of(new SearchDocMapper.HitRow(TargetType.ACTIVITY, 11L, "title", "text", 2, 3, 4, time)));
+        var request = new SearchPageRequest();
+        request.setKeyword(" +java* ");
+        request.setTargetType(TargetType.ACTIVITY);
+
+        var result = controller().pageSearch(request);
+
+        assertEquals(List.of(new SearchResultResponse(TargetType.ACTIVITY, 11L, "title", "text", 2, 3, 4, time)),
+                result.getList());
+        assertEquals(Boolean.FALSE, result.getHasMore());
+        assertEquals(11L, result.getNextCursor());
+        verifyNoInteractions(redisService, postService);
+    }
+
     @Test
     void countSearchTabs_shouldReadCurrentVisibilityAndFillMissingTabs() {
-        SearchService service = new SearchService(searchDocMapper, activityVisibility, redisService, postService);
         UserContext.setUserId(7L);
         var visibility = new SearchDocMapper.Visibility("person", List.of("organization"));
         when(activityVisibility.audience(7L)).thenReturn(new ParticipationAudience("person", List.of("organization")));
         when(searchDocMapper.selectTabCounts("java", visibility)).thenReturn(List.of(
-                SearchTabCount.builder().targetType(TargetType.POST).count(12L).build()
+                new SearchDocMapper.CountRow(TargetType.POST, 12L)
         ));
 
-        List<SearchTabCount> result = service.countSearchTabs(" java ");
+        var request = new SearchPageRequest();
+        request.setKeyword(" java ");
+        var result = controller().countSearchTabs(request);
 
         assertEquals(2, result.size());
-        assertEquals(12L, result.get(0).getCount());
-        assertEquals(0L, result.get(1).getCount());
+        assertEquals(TargetType.POST, result.get(0).targetType());
+        assertEquals(TargetType.ACTIVITY, result.get(1).targetType());
+        assertEquals(12L, result.get(0).count());
+        assertEquals(0L, result.get(1).count());
         verify(searchDocMapper).selectTabCounts("java", visibility);
-        org.mockito.Mockito.verifyNoInteractions(redisService);
-    }
-
-    @Test
-    void syncPost_shouldUpsertOnlyWhenPostIsPublishedAndPassed() {
-        SearchIndex service = new SearchIndex(searchDocMapper);
-        PostSearchDocument post = PostSearchDocument.builder()
-                .id(5L)
-                .status(PostStatus.PUBLISHED)
-                .auditStatus(AuditStatus.PASS)
-                .content("hello world")
-                .publishedAt(LocalDateTime.of(2026, 5, 31, 10, 0))
-                .build();
-
-        service.syncPost(post);
-
-        verify(searchDocMapper).upsert(TargetType.POST.getCode(), 5L, "hello world", 1, post.getPublishedAt());
-    }
-
-    @Test
-    void syncActivity_shouldHideUnpublishedActivity() {
-        SearchIndex service = new SearchIndex(searchDocMapper);
-        ActivitySearchBO activity = ActivitySearchBO.builder()
-                .id(9L)
-                .publishStatus(0)
-                .title("activity")
-                .summary("content")
-                .publishedAt(LocalDateTime.of(2026, 5, 31, 10, 0))
-                .build();
-
-        service.syncActivity(activity);
-
-        verify(searchDocMapper).upsert(TargetType.ACTIVITY.getCode(), 9L, "activity content", 0, activity.getPublishedAt());
+        verifyNoInteractions(redisService, postService);
     }
 }

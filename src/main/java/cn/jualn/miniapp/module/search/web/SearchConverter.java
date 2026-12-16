@@ -1,18 +1,17 @@
 package cn.jualn.miniapp.module.search.web;
 
-import cn.jualn.miniapp.common.mapper.EnumConverter;
-import cn.jualn.miniapp.module.search.service.SearchPageQuery;
-import cn.jualn.miniapp.module.search.service.SearchResult;
-import cn.jualn.miniapp.module.search.service.SearchTabCount;
+import cn.jualn.miniapp.module.search.service.index.SearchHit;
+import cn.jualn.miniapp.module.search.service.index.SearchPageQuery;
+import cn.jualn.miniapp.module.search.service.index.SearchTabCount;
 import org.mapstruct.Mapper;
 
 import java.util.List;
 
-@Mapper(componentModel = "spring" ,uses = {EnumConverter.class})
+@Mapper(componentModel = "spring")
 public interface SearchConverter {
     SearchPageQuery toQuery(SearchPageRequest query);
 
-    List<SearchResultResponse> toResponses(List<SearchResult> list);
+    List<SearchResultResponse> toResponses(List<SearchHit> list);
 
     List<SearchTabCountResponse> toTabResponses(List<SearchTabCount> list);
 }

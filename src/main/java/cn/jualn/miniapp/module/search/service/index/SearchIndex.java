@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.search.service;
+package cn.jualn.miniapp.module.search.service.index;
 
 import cn.jualn.miniapp.config.TimeConfig;
 
