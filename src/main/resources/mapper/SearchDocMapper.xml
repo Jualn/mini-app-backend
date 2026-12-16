@@ -132,7 +132,7 @@
             CASE sd.target_type WHEN 1 THEN 'POST' WHEN 2 THEN 'ACTIVITY' END AS targetType,
             COUNT(*) AS count
         FROM search_doc sd
-        WHERE sd.status = 1
+        WHERE sd.status = 1 AND sd.target_type IN (1, 2)
           AND (sd.target_type != 1 OR EXISTS (
               SELECT 1 FROM post p WHERE p.id = sd.target_id
               <include refid="visiblePost"/>
@@ -148,6 +148,7 @@
 
     <sql id="visiblePost">
         AND p.deleted_at IS NULL AND p.post_type='NORMAL' AND p.status=2 AND p.admin_hidden=FALSE
+        AND NOT EXISTS (SELECT 1 FROM post_growth_record g WHERE g.post_id=p.id)
         AND (p.audit_status=1 OR (p.audit_status=0 AND p.community_version=TRUE AND p.temporary_visible_until &gt; NOW(6)))
     </sql>
 

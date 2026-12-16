@@ -14,6 +14,7 @@ import cn.jualn.miniapp.module.media.service.inspection.ManagedAttachmentInspect
 import cn.jualn.miniapp.module.media.service.upload.MediaUploadRecordService;
 
 import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.audit.api.AuditReservationResult;
 import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
@@ -37,6 +38,7 @@ import cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess;
 import cn.jualn.miniapp.module.post.service.growth.GrowthRecordService;
 import cn.jualn.miniapp.module.post.service.notification.PostCommunityNotifications;
 import cn.jualn.miniapp.module.report.mapper.ReportMapper;
+import cn.jualn.miniapp.module.search.mapper.SearchDocMapper;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -109,6 +111,27 @@ class GrowthRecordDatabaseTest {
         assertTrue(posts.pageOrganizedPosts(new PostPageFilter("ALL",null,null,null,null,2,null,LocalDateTime.now().minusMinutes(10),20,null)).isEmpty());
         assertEquals(id,create("growth-create-key-0001"));assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM post_growth_record",Integer.class));
         assertEquals("/problems/growth-idempotency-conflict",assertThrows(ContractProblemException.class,()->service.create(command("different"),"growth-create-key-0001")).getType());
+    }
+    @Test void ordinarySearchAndIndexedListAndCountExcludeGrowthEvenWithAStaleIndexEntry() {
+        var keyword = "星海校园";
+        long growth = service.create(command(keyword), "growth-search-key-0001").link().postId();
+        var time = posts.selectById(growth).getPublishedAt();
+        db.update("INSERT INTO post(user_id,content,status,audit_status,published_at) VALUES(99803,?,2,1,?)", keyword, time);
+        var ordinary = db.queryForObject("SELECT id FROM post WHERE user_id=99803 AND content=?", Long.class, keyword);
+        var index = sql.getMapper(SearchDocMapper.class);
+        for (var id : List.of(growth, ordinary)) {
+            index.upsert(1, id, keyword, 1, time);
+        }
+
+        var filter = new PostPageFilter("NORMAL", null, null, null, keyword, 2, null, time.minusMinutes(10), 20);
+        assertEquals(List.of(ordinary), posts.pageOrganizedPosts(filter).stream().map(post -> post.getId()).toList());
+        for (var visibility : List.of(new SearchDocMapper.Visibility(null, List.of()),
+                new SearchDocMapper.Visibility("person-A", List.of("org-A")))) {
+            assertEquals(List.of(ordinary), index.selectSearchResults(keyword, 1, null, null, 20, visibility)
+                    .stream().map(SearchDocMapper.HitRow::targetId).toList());
+            assertEquals(List.of(new SearchDocMapper.CountRow(TargetType.POST, 1L)),
+                    index.selectTabCounts(keyword, visibility));
+        }
     }
     @Test void rollbackLeavesNeitherPostNorReceiptAndSameKeyCanRecover() {
         doAnswer(i->{throw new IllegalStateException("association owner unavailable");}).when(qualification).guard(anyLong());

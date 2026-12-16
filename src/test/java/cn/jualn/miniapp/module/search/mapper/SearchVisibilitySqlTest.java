@@ -48,8 +48,11 @@ class SearchVisibilitySqlTest {
     @Test
     void countsAndResultsRetainCurrentPostVisibilityAndTemporaryDeadline() {
         var visibility = new SearchDocMapper.Visibility(null, List.of());
-        for (String sql : List.of(sql("selectSearchResults", 1, visibility), sql("selectTabCounts", 1, visibility))) {
+        var counts = sql("selectTabCounts", 1, visibility);
+        assertThat(counts).contains("sd.target_type IN (1, 2)");
+        for (String sql : List.of(sql("selectSearchResults", 1, visibility), sql("selectSearchResults", 0, visibility), counts)) {
             assertThat(sql).contains("p.deleted_at IS NULL AND p.post_type='NORMAL' AND p.status=2 AND p.admin_hidden=FALSE",
+                    "NOT EXISTS (SELECT 1 FROM post_growth_record g WHERE g.post_id=p.id)",
                     "p.audit_status=1 OR (p.audit_status=0 AND p.community_version=TRUE AND p.temporary_visible_until > NOW(6))");
         }
     }
