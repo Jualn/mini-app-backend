@@ -1,7 +1,12 @@
 package cn.jualn.miniapp.module.points;
 
+import cn.jualn.miniapp.config.MybatisPlusConfig;
 import cn.jualn.miniapp.module.person.api.DeliveryBinding;
+import cn.jualn.miniapp.module.notify.api.NotificationContentAccess;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
+import cn.jualn.miniapp.module.notify.channel.NotificationChannels;
+import cn.jualn.miniapp.module.notify.mapper.NotificationDeliveryMapper;
+import cn.jualn.miniapp.module.notify.mapper.NotificationPreferenceMapper;
 import cn.jualn.miniapp.module.notify.service.delivery.NotificationDeliveryService;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationStream;
 import cn.jualn.miniapp.module.notify.service.producer.NotificationProducer;
@@ -91,6 +96,7 @@ class PointsNotificationDatabaseTest {
     @BeforeEach void clear() {
         db.execute("DROP TRIGGER IF EXISTS points_notice_fail");
         db.execute("DROP TRIGGER IF EXISTS points_notice_accept_fail");
+        db.update("DELETE FROM notification_source_receipt");
         db.update("DELETE FROM notification WHERE user_id=?",user);
         db.update("DELETE FROM notification_inbox_counter WHERE user_id=?",user);
         db.update("DELETE FROM async_job WHERE job_type=?",PointsResultNotifications.JOB);
@@ -124,7 +130,10 @@ class PointsNotificationDatabaseTest {
         accept(app(101,ApplicationStatus.APPROVED),new LedgerEntry(601,user,101,LedgerEntryKind.REVERSAL,-10,902,"private reversal reason",501L,LocalDateTime.now()));
         worker.poll();worker.poll();
         assertEquals(3,count("notification"));assertEquals(3,db.queryForObject("SELECT COUNT(*) FROM async_job WHERE status='SUCCEEDED'",Long.class));
-        assertEquals(0,count("notification_delivery"));
+        assertEquals(3,db.queryForObject("SELECT COUNT(*) FROM notification_delivery WHERE channel='IN_APP' "
+                +"AND status='DELIVERED' AND preference_category='POINTS'",Long.class));
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM notification_delivery WHERE channel<>'IN_APP'",Long.class));
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM async_job WHERE job_type='notification.wechat-deliver'",Long.class));
         var page=center.list(new NotificationStream.Query(null,20,null,"SYSTEM",null));
         assertEquals(3,page.items().size());
         for(var item:page.items()) {
@@ -139,12 +148,12 @@ class PointsNotificationDatabaseTest {
             assertTrue(Mappers.getMapper(LegacyInboxMapping.class).toBO(notifications.selectOwned(Long.parseLong(item.id()),user)).getIsRead());
         }
         assertEquals(0,center.summary(null).unreadCount());
-        var legacyService=new PersonalNotificationInbox(notifications,context.getBean(RedisService.class));
+        var legacyService=context.getBean(PersonalNotificationInbox.class);
         var legacyPage=new NotificationPersonalConverter().page(legacyService.list(new PersonalInbox.Query(null,20,null,null)));
         assertEquals(3,legacyPage.items().size());
         for(var item:legacyPage.items()) {
-            assertTrue(item.type().startsWith("POINT_"));assertNull(item.category());assertNull(item.target());assertTrue(item.isRead());
-            assertFalse(new ObjectMapper().valueToTree(item).has("category"));
+            assertTrue(item.type().startsWith("POINT_"));assertEquals("POINTS",item.category());assertNull(item.target());assertTrue(item.isRead());
+            assertEquals("POINTS",new ObjectMapper().valueToTree(item).path("category").asText());
         }
     }
 
@@ -244,7 +253,8 @@ class PointsNotificationDatabaseTest {
     @Configuration(proxyBeanMethods=false) @EnableTransactionManagement
     @Import({cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.class,JobService.class,JobClaimService.class,PointsResultNotifications.class,PointsResultNotificationHandler.class,
             TransactionalAuthorization.class,RbacAuthorizationReader.class,AuthorizationPermissions.class,UserCurrentLoginAccess.class,
-            NotificationInboxService.class,NotificationSnapshotProjection.class,NotificationCenterServiceImpl.class})
+            NotificationInboxService.class,NotificationDeliveryService.class,PersonalNotificationInbox.class,
+            NotificationSnapshotProjection.class,NotificationCenterServiceImpl.class})
     static class Config {
         @Bean DataSource dataSource() { return source(System.getProperty("points.notice.jdbcUrl")); }
         @Bean DataSourceTransactionManager transactionManager(DataSource ds) { return new DataSourceTransactionManager(ds); }
@@ -256,35 +266,43 @@ class PointsNotificationDatabaseTest {
         @Bean RbacCatalog catalog() { return new RbacCatalog(); }
         @Bean SimpleMeterRegistry meters() { return new SimpleMeterRegistry(); }
         @Bean RedisService redis() { return mock(RedisService.class); }
+        @Bean NotificationChannels channels() { return new NotificationChannels(List.of()); }
+        @Bean NotificationContentAccess contentAccess() { return (u,t,i)->new NotificationContentAccess.Decision(false,true,null); }
         @Bean NotificationStreamCursorCodec cursors() { return new NotificationStreamCursorCodec("isolated-points-notice-secret-32-characters"); }
         @Bean static org.springframework.context.support.PropertySourcesPlaceholderConfigurer properties() {
             var p=new org.springframework.context.support.PropertySourcesPlaceholderConfigurer();var values=new Properties();p.setProperties(values);return p;
         }
         @Bean SqlSessionFactory sqlSessionFactory(DataSource ds) throws Exception {
             var f=new MybatisSqlSessionFactoryBean();f.setDataSource(ds);var c=new MybatisConfiguration();c.setMapUnderscoreToCamelCase(true);f.setConfiguration(c);
-            f.setMapperLocations(new ClassPathResource("mapper/PersonMapper.xml"),new ClassPathResource("mapper/PointsMapper.xml"),new ClassPathResource("mapper/AsyncJobMapper.xml"),new ClassPathResource("mapper/NotificationMapper.xml"),new ClassPathResource("mapper/RbacMapper.xml"),new ClassPathResource("mapper/RbacOfflineMapper.xml"),new ClassPathResource("mapper/UserProfileMapper.xml"));return f.getObject();
+            f.setGlobalConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig()
+                    .setMetaObjectHandler(new MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC())));
+            f.setMapperLocations(new ClassPathResource("mapper/PersonMapper.xml"),new ClassPathResource("mapper/PointsMapper.xml"),new ClassPathResource("mapper/AsyncJobMapper.xml"),new ClassPathResource("mapper/NotificationMapper.xml"),new ClassPathResource("mapper/NotificationPreferenceMapper.xml"),new ClassPathResource("mapper/RbacMapper.xml"),new ClassPathResource("mapper/RbacOfflineMapper.xml"),new ClassPathResource("mapper/UserProfileMapper.xml"));return f.getObject();
         }
         @Bean MapperFactoryBean<AsyncJobMapper> jobs(SqlSessionFactory f) { return mapper(AsyncJobMapper.class,f); }
         @Bean MapperFactoryBean<NotificationMapper> notifications(SqlSessionFactory f) { return mapper(NotificationMapper.class,f); }
+        @Bean MapperFactoryBean<NotificationDeliveryMapper> deliveries(SqlSessionFactory f) { return mapper(NotificationDeliveryMapper.class,f); }
+        @Bean MapperFactoryBean<NotificationPreferenceMapper> preferences(SqlSessionFactory f) { return mapper(NotificationPreferenceMapper.class,f); }
         @Bean MapperFactoryBean<RbacMapper> rbac(SqlSessionFactory f) { return mapper(RbacMapper.class,f); }
         @Bean MapperFactoryBean<UserProfileMapper> users(SqlSessionFactory f) { return mapper(UserProfileMapper.class,f); }
         static <T> MapperFactoryBean<T> mapper(Class<T> type,SqlSessionFactory f) { var m=new MapperFactoryBean<T>(type);m.setSqlSessionFactory(f);return m; }
         @Bean JobWorker worker(JobClaimService claims,AsyncJobMapper mapper,ObjectMapper json,PointsResultNotificationHandler handler,SimpleMeterRegistry meters) {
             return new JobWorker(claims,mapper,new JobHandlerRegistry(json,List.of(handler)),new JobFailureClassifier(),new RetrySchedule(),Runnable::run,meters);
         }
-        @Bean NotifyService notifyService(NotificationMapper mapper,RedisService redis,JobService jobs,TransactionTemplate tx,ObjectMapper json,SimpleMeterRegistry meters) {
+        @Bean NotifyService notifyService(NotificationMapper mapper,RedisService redis,JobService jobs,
+                                          NotificationDeliveryService delivery,NotificationPreferenceMapper preferences,
+                                          UserProfileMapper users,ObjectMapper json,SimpleMeterRegistry meters) {
             return new NotificationProducer(
                 mock(cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper.class),
                 java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventSubscriptionService.class))),
                 jobs,
                 new cn.jualn.miniapp.module.notify.service.creation.NotificationCreationService(mapper,
                 meters,
-                mock(NotificationDeliveryService.class),
+                delivery,
                 redis,
                 mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class),
                 json,
-                mock(cn.jualn.miniapp.module.notify.mapper.NotificationPreferenceMapper.class),
-                new cn.jualn.miniapp.module.user.service.recipient.UserNotificationIdentityService(mock(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class)),
+                preferences,
+                new cn.jualn.miniapp.module.user.service.recipient.UserNotificationIdentityService(users),
                 java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventSubscriptionService.class)))),
                 mock(cn.jualn.miniapp.module.notify.service.reminder.ReminderReconcileService.class));
         }
