@@ -11,6 +11,10 @@ import org.springframework.http.ResponseEntity;
 
 /** Shared Points HTTP authentication and response headers. */
 public final class PointsHttp {
+    public static final String ADMIN_POINTS = "/v1/admin/points";
+    public static final String MY_POINTS = "/v1/users/me/points";
+    public static final String KEY = "Idempotency-Key";
+
     private PointsHttp() {}
 
     public static long admin() {

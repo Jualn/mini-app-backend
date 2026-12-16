@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.points.service.hours;
 
 import cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization;
 import cn.jualn.miniapp.module.points.service.receipt.PointsCommandReceipts;
-import cn.jualn.miniapp.module.points.service.report.PointsReports;
+import cn.jualn.miniapp.module.points.service.plan.PointsPopulation;
 
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
 import cn.jualn.miniapp.module.points.api.ActivityServiceParticipation.CreditRevisionReference;
@@ -20,7 +20,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static cn.jualn.miniapp.common.exception.ContractProblemException.conflict;
 import static cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization.Duty.POINTS_POLICY_MANAGE;
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.*;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.missing;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.invalid;
+import static cn.jualn.miniapp.module.points.model.PointsIdentifiers.id;
+import static cn.jualn.miniapp.module.points.model.PointsJsonFields.text;
+import static cn.jualn.miniapp.module.points.model.PointsJsonFields.fields;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.start;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.wireTime;
+import static cn.jualn.miniapp.module.points.model.receipt.PointsFingerprint.hash;
+import static cn.jualn.miniapp.module.points.model.receipt.PointsFingerprint.canonical;
+import static cn.jualn.miniapp.module.points.model.receipt.PointsSnapshotFields.wire;
 
 @Service
 @RequiredArgsConstructor
@@ -146,7 +155,7 @@ public class ServiceCreditChanges {
                 var rule = store.creditRule(ref.revisionId());
                 var settings = parse(json,rule.policy()).path("settings");
                 if (fact.day().isBefore(rule.effectiveFrom())) blockers.add("事项发生日早于制度生效日");
-                if (!member || !PointsReports.matches(settings.path("population"),fact.person(),profile)) blockers.add("人员资格不匹配或待核实");
+                if (!member || !PointsPopulation.matches(settings.path("population"),fact.person(),profile)) blockers.add("人员资格不匹配或待核实");
                 if (!evidence(item.category(),settings,fact.source(),fact.registrationId(),item.activityId()))
                     blockers.add("缺少报名或排班依据");
             }

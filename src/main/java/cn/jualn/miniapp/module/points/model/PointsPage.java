@@ -5,8 +5,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.hash;
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.invalid;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.invalid;
+import static cn.jualn.miniapp.module.points.model.receipt.PointsFingerprint.hash;
 
 public record PointsPage(String group, int offset, int limit) {
     public static PointsPage page(String resource, long actor, int limit, String cursor, Object... filters) {

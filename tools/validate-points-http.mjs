@@ -31,7 +31,9 @@ files.push(`${taskWeb}/credit/LearningTaskCreditController.java`,
     `${taskWeb}/assignment/LearningTaskWindowController.java`,
     `${taskWeb}/credit/LearningTaskPointsOptionsController.java`);
 const controllerSources = files.map(file => readFileSync(file, 'utf8')).filter(source => /@RestController\b/.test(source));
-const constants = new Map(controllerSources.flatMap(source =>
+// Only annotated controllers contribute operations; shared prefixes are owned by PointsHttp.
+const constantSources = [readFileSync(controllerDir + '/points/web/PointsHttp.java', 'utf8'), ...controllerSources];
+const constants = new Map(constantSources.flatMap(source =>
     [...source.matchAll(/static final String (\w+)\s*=\s*([^;]+);/g)].map(match => [match[1], match[2]])));
 
 function route(expression) {

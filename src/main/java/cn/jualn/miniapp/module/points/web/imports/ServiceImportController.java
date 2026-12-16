@@ -13,9 +13,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 
-import static cn.jualn.miniapp.module.points.web.hours.ServiceHoursController.*;
 import static cn.jualn.miniapp.module.points.web.PointsHttp.*;
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.invalid;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.invalid;
 
 @RestController
 @RequiredArgsConstructor
@@ -30,7 +29,7 @@ public class ServiceImportController {
     }
 
     @PostMapping(value = IMPORTS, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    ResponseEntity<?> preview(@RequestHeader(KEY) String key, @RequestPart MultipartFile file,
+    ResponseEntity<JsonNode> preview(@RequestHeader(KEY) String key, @RequestPart MultipartFile file,
                               @RequestParam String format, @RequestParam String organizationId,
                               @RequestParam(required = false) String sessionId, HttpServletRequest request)
             throws IOException, jakarta.servlet.ServletException {
@@ -50,18 +49,18 @@ public class ServiceImportController {
     }
 
     @GetMapping(IMPORTS + "/{importId}")
-    ResponseEntity<?> get(@PathVariable String importId) {
+    ResponseEntity<java.util.Map<String,Object>> get(@PathVariable String importId) {
         return ok(imports.get(admin(), importId));
     }
 
     @GetMapping(IMPORTS + "/{importId}/rows")
-    ResponseEntity<?> rows(@PathVariable String importId, @RequestParam(defaultValue = "50") int limit,
+    ResponseEntity<java.util.Map<String,Object>> rows(@PathVariable String importId, @RequestParam(defaultValue = "50") int limit,
                             @RequestParam(required = false) String cursor) {
         return ok(imports.rows(admin(), importId, limit, cursor));
     }
 
     @GetMapping(IMPORTS + "/{importId}/rows/{rowId}/person-options")
-    ResponseEntity<?> personOptions(@PathVariable String importId, @PathVariable String rowId,
+    ResponseEntity<java.util.Map<String,Object>> personOptions(@PathVariable String importId, @PathVariable String rowId,
                                     @RequestParam(required = false) String keyword,
                                     @RequestParam(defaultValue = "50") int limit,
                                     @RequestParam(required = false) String cursor,
@@ -72,13 +71,13 @@ public class ServiceImportController {
     }
 
     @PostMapping(IMPORTS + "/{importId}:resolve")
-    ResponseEntity<?> resolve(@PathVariable String importId, @RequestHeader(KEY) String key,
+    ResponseEntity<JsonNode> resolve(@PathVariable String importId, @RequestHeader(KEY) String key,
                                @RequestBody JsonNode body) {
         return ok(imports.resolve(admin(), importId, key, body));
     }
 
     @PostMapping(IMPORTS + "/{importId}:commit")
-    ResponseEntity<?> commit(@PathVariable String importId, @RequestHeader(KEY) String key,
+    ResponseEntity<JsonNode> commit(@PathVariable String importId, @RequestHeader(KEY) String key,
                               @RequestBody JsonNode body) {
         return ok(imports.commit(admin(), importId, key, body));
     }

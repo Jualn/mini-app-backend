@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.module.points.web.hours;
 
 import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
+import cn.jualn.miniapp.module.points.model.PointsPersonLabel;
 
 
 import cn.jualn.miniapp.module.points.service.hours.ServiceHoursService;
@@ -19,18 +20,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.date;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.date;
 import static cn.jualn.miniapp.module.points.web.PointsHttp.*;
 
 @RestController
 @RequiredArgsConstructor
 public class ServiceHoursController {
-    public static final String ITEMS = "/v1/admin/service-items";
-    public static final String SESSIONS = "/v1/admin/service-sessions";
-    public static final String ASSIGNMENTS = "/v1/users/me/service-assignments";
-    public static final String ADMIN_POINTS = "/v1/admin/points";
-    public static final String MY_POINTS = "/v1/users/me/points";
-    public static final String KEY = "Idempotency-Key";
+    private static final String ITEMS = "/v1/admin/service-items";
+    private static final String SESSIONS = "/v1/admin/service-sessions";
+    private static final String ASSIGNMENTS = "/v1/users/me/service-assignments";
     private final ServiceHoursService service;
     private final ServiceSchedule schedule;
     private final ServiceRecordQueries records;
@@ -84,7 +82,7 @@ public class ServiceHoursController {
     }
 
     @GetMapping(SESSIONS + "/{sessionId}/person-options")
-    public ResponseEntity<PageResult<ServiceHoursService.PersonOption>> personOptions(@PathVariable String sessionId,
+    public ResponseEntity<PageResult<PointsPersonLabel>> personOptions(@PathVariable String sessionId,
                                            @RequestParam(required = false) String organizationId,
                                            @RequestParam(required = false) String developmentStageId,
                                            @RequestParam(required = false) String keyword,

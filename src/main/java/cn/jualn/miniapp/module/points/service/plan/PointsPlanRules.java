@@ -8,7 +8,8 @@ import java.util.Map;
 import java.util.Set;
 
 import static cn.jualn.miniapp.common.exception.ContractProblemException.conflict;
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.*;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.invalid;
+import static cn.jualn.miniapp.module.points.model.PointsJsonFields.*;
 
 public final class PointsPlanRules {
     private static final Set<String> HISTORY = Set.of("MEMBERSHIP_PERIOD_ONLY", "AUTHORIZED_PERSON_HISTORY");
@@ -24,7 +25,7 @@ public final class PointsPlanRules {
         choice(settings, "dutyEvidence", Set.of("SCHEDULE_AND_ATTENDANCE"));
         choice(settings, "awardPeriod", Set.of("PARTICIPATION_DATE", "UPGRADE_DELTA"));
         choice(settings, "learningDeadline", Set.of("ON_TIME_ONLY", "AUTHORIZED_EXTENSION"));
-        if (minutes(settings, "recognitionWorkdays") > 365) throw invalid("recognitionWorkdays");
+        if (positiveInt(settings, "recognitionWorkdays") > 365) throw invalid("recognitionWorkdays");
         if (settings.has("practiceHosts") && !Set.of("BRANCH", "COLLEGE", "SCHOOL")
                 .containsAll(ids(settings, "practiceHosts", 3))) throw invalid("practiceHosts");
         if (settings.has("population")) population(settings.path("population"));
@@ -39,7 +40,7 @@ public final class PointsPlanRules {
                 case "VOLUNTEERING", "DUTY_SERVICE" -> {
                     fields(rule, "project", "kind", "minutesPerPoint");
                     choice(rule, "kind", Set.of("AGGREGATE_MINUTES"));
-                    minutes(rule, "minutesPerPoint");
+                    positiveInt(rule, "minutesPerPoint");
                 }
                 case "LEARNING_TASK" -> {
                     fields(rule, "project", "kind", "points");
@@ -51,8 +52,8 @@ public final class PointsPlanRules {
                     choice(rule, "kind", Set.of("PER_OCCURRENCE"));
                     decimal(rule, "basePoints");
                     decimal(rule, "maxPoints");
-                    minutes(rule, "thresholdMinutes");
-                    minutes(rule, "minutesPerPoint");
+                    positiveInt(rule, "thresholdMinutes");
+                    positiveInt(rule, "minutesPerPoint");
                 }
                 case "COMPETITION" -> validateCompetition(rule);
                 default -> {

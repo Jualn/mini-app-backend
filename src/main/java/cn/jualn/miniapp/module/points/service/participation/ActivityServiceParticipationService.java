@@ -19,7 +19,10 @@ import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.*;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.missing;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.invalid;
+import static cn.jualn.miniapp.module.points.model.PointsIdentifiers.id;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.wireTime;
 
 @Service
 @RequiredArgsConstructor

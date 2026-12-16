@@ -17,7 +17,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.*;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.invalid;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.date;
+import static cn.jualn.miniapp.module.points.service.hours.ServiceRecognition.CATEGORIES;
 
 final class ServiceImportWorkbook {
     private static final Pattern VOLUNTEER_DATE =

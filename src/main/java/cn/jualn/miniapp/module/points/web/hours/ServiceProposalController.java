@@ -1,13 +1,10 @@
 package cn.jualn.miniapp.module.points.web.hours;
 
-import java.util.Map;
-
 import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
 
 import cn.jualn.miniapp.module.points.service.hours.ServiceHoursProposals;
-import cn.jualn.miniapp.module.points.model.ServiceHoursProtocol;
 import cn.jualn.miniapp.module.media.api.points.PointMaterial;
-import cn.jualn.miniapp.module.media.service.points.PointMaterialService;
+import cn.jualn.miniapp.module.points.service.material.PointsMaterialIntake;
 import cn.jualn.miniapp.module.points.web.material.PointFileRequests;
 import cn.jualn.miniapp.module.points.web.material.PointFileVO;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -15,7 +12,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import static cn.jualn.miniapp.module.points.web.hours.ServiceHoursController.*;
 import static cn.jualn.miniapp.module.points.web.PointsHttp.*;
 
 @RestController
@@ -24,7 +20,7 @@ public class ServiceProposalController {
     private static final String MINE = MY_POINTS + "/service-proposals";
     private static final String MANAGED = ADMIN_POINTS + "/service-proposals";
     private final ServiceHoursProposals proposals;
-    private final PointMaterialService materials;
+    private final PointsMaterialIntake materials;
 
     @GetMapping(MINE)
     ResponseEntity<PageResult<ServiceHoursProposals.ProposalDetail>> mine(@RequestParam(required = false) String status, @RequestParam(defaultValue = "50") int limit,
@@ -33,7 +29,7 @@ public class ServiceProposalController {
     }
 
     @PostMapping(MINE)
-    ResponseEntity<?> create(@RequestHeader(KEY) String key, @RequestBody JsonNode body) {
+    ResponseEntity<JsonNode> create(@RequestHeader(KEY) String key, @RequestBody JsonNode body) {
         var response = proposals.create(user(), key, body);
         return created(MINE + "/" + response.path("proposalId").asText(), response);
     }
@@ -44,7 +40,7 @@ public class ServiceProposalController {
     }
 
     @PostMapping(MINE + "/{proposalId}:close")
-    ResponseEntity<?> close(@PathVariable String proposalId, @RequestHeader(KEY) String key,
+    ResponseEntity<JsonNode> close(@PathVariable String proposalId, @RequestHeader(KEY) String key,
                              @RequestBody JsonNode body) {
         return ok(proposals.close(user(), proposalId, key, body));
     }
@@ -62,7 +58,7 @@ public class ServiceProposalController {
     }
 
     @PostMapping(MANAGED + "/{proposalId}/decisions")
-    ResponseEntity<?> decide(@PathVariable String proposalId, @RequestHeader(KEY) String key,
+    ResponseEntity<JsonNode> decide(@PathVariable String proposalId, @RequestHeader(KEY) String key,
                               @RequestBody JsonNode body) {
         return ok(proposals.review(admin(), proposalId, key, body));
     }
@@ -75,28 +71,23 @@ public class ServiceProposalController {
     @PostMapping(MY_POINTS + "/file-upload-credentials")
     ResponseEntity<PointFileVO.Credentials> upload(@RequestHeader(KEY) String key, @RequestBody PointFileRequests.UploadRequest body) {
         long actor = user();
-        String binding = proposals.materialBinding(actor, true);
-        if (body.files() == null) throw ServiceHoursProtocol.invalid("files");
-        var declarations = body.files().stream()
-                .map(file -> new PointMaterial.Declaration(file.fileName(), file.kind(), file.contentType(), file.sizeBytes()))
+        var declarations = body.files() == null ? null : body.files().stream()
+                .map(file -> file == null ? null : new PointMaterial.Declaration(file.fileName(), file.kind(), file.contentType(), file.sizeBytes()))
                 .toList();
-        var credentials = materials.uploadForBinding(actor, declarations, key, binding);
-        if (!binding.equals(proposals.materialBinding(actor, true))) throw ServiceHoursProtocol.denied();
+        var credentials = materials.upload(actor, declarations, key);
         return ok(PointFileVO.credentials(credentials));
     }
 
     @PostMapping(MY_POINTS + "/files")
     ResponseEntity<PointFileVO.File> register(@RequestHeader(KEY) String key, @RequestBody PointFileRequests.RegisterRequest body) {
         long actor = user();
-        String binding = proposals.materialBinding(actor, true);
-        var file = materials.registerForBinding(actor, body.uploadId(), body.fileIndex(), key, binding);
-        if (!binding.equals(proposals.materialBinding(actor, true))) throw ServiceHoursProtocol.denied();
+        var file = materials.register(actor, body.uploadId(), body.fileIndex(), key);
         return created(MY_POINTS + "/files/" + file.fileId(), PointFileVO.file(file));
     }
 
     @GetMapping(MY_POINTS + "/files/{fileId}")
-    ResponseEntity<java.util.Map<String,Object>> file(@PathVariable String fileId) {
-        return ok(proposals.file(user(), fileId));
+    ResponseEntity<PointFileVO.ProposalFile> file(@PathVariable String fileId) {
+        return ok(PointFileVO.proposalFile(proposals.file(user(), fileId)));
     }
 
     @GetMapping(MY_POINTS + "/files/{fileId}/access")

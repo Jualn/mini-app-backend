@@ -29,7 +29,13 @@ import java.util.Set;
 
 import static cn.jualn.miniapp.common.exception.ContractProblemException.conflict;
 import static cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization.Duty.*;
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.*;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.denied;
+import static cn.jualn.miniapp.module.points.model.PointsIdentifiers.id;
+import static cn.jualn.miniapp.module.points.model.PointsJsonFields.text;
+import static cn.jualn.miniapp.module.points.model.PointsJsonFields.fields;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.date;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.wireTime;
+import static cn.jualn.miniapp.module.points.model.receipt.PointsSnapshotFields.wire;
 
 @Service
 @RequiredArgsConstructor

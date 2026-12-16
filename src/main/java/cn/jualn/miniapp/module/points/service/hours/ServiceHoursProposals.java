@@ -29,7 +29,16 @@ import java.util.Map;
 import java.util.Set;
 
 import static cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization.Duty.SERVICE_PROPOSAL_REVIEW;
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.*;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.*;
+import static cn.jualn.miniapp.module.points.model.PointsIdentifiers.id;
+import static cn.jualn.miniapp.module.points.model.PointsJsonFields.*;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.date;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.shanghaiDate;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.wireTime;
+import static cn.jualn.miniapp.module.points.model.receipt.PointsFingerprint.hash;
+import static cn.jualn.miniapp.module.points.model.receipt.PointsSnapshotFields.wire;
+import static cn.jualn.miniapp.module.points.service.hours.ServiceRecognition.recognizedMinutes;
+import static cn.jualn.miniapp.module.points.service.hours.ServiceRecognition.CATEGORIES;
 import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursService.*;
 
 @Service
@@ -82,7 +91,7 @@ public class ServiceHoursProposals {
             var target = body.path("target");
             validateTarget(person, organization, category, kind, target, now);
             var row = new Proposal(id(), person, organization, user, binding.bindingId(), membership, "PENDING",
-                    now, body.toString(), null, core.personName(person));
+                    now, body.toString(), null, core.personLabel(person).displayName());
             String targetKey = switch (target.path("kind").asText()) {
                 case "SESSION" -> "session:" + target.path("sessionId").asText();
                 case "RECORD" -> "record:" + target.path("recordId").asText();
@@ -248,16 +257,13 @@ public class ServiceHoursProposals {
         if (!context.item().organization().equals(organization) || !context.item().category().equals(category)) throw missing();
     }
 
-    public Map<String,Object> file(long actor, String file) {
+    public record ProposalFile(PointMaterial.File file, String proposalId, String competitionClaimId) {}
+
+    public ProposalFile file(long actor, String file) {
         String person = authorization.self(actor);
         var material = materials.proposalMaterial(file);
         authorizeMaterial(actor, person, material);
-        var value = material.file();
-        return wire("fileId", value.fileId(), "ownerUserId", Long.toString(value.ownerUserId()),
-                "fileName", value.fileName(), "kind", value.kind(), "contentType", value.contentType(),
-                "sizeBytes", value.sizeBytes(), "createdAt", wireTime(value.createdAt()),
-                "unboundExpiresAt", wireTime(value.unboundExpiresAt()), "proposalId", material.proposalId(),
-                "competitionClaimId", material.competitionClaimId());
+        return new ProposalFile(material.file(), material.proposalId(), material.competitionClaimId());
     }
 
     public PointMaterial.Access fileAccess(long actor, String file) {

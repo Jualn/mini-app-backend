@@ -9,9 +9,9 @@ import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
 import cn.jualn.miniapp.module.points.mapper.PointAcceptanceSettingsMapper;
 import cn.jualn.miniapp.module.points.service.acceptance.PointAcceptanceSettingsService;
-import cn.jualn.miniapp.module.points.model.PointAcceptanceSettings.Decision;
-import cn.jualn.miniapp.module.points.model.PointAcceptanceSettings.Page;
-import cn.jualn.miniapp.module.points.model.PointAcceptanceSettings.Setting;
+import cn.jualn.miniapp.module.points.web.acceptance.AcceptanceDecisionRequest;
+import cn.jualn.miniapp.module.points.web.acceptance.AcceptanceSettingResponse.Page;
+import cn.jualn.miniapp.module.points.service.acceptance.PointAcceptanceSettingsService.Setting;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -31,18 +31,23 @@ class PointAcceptanceSettingsWireTest {
 
     @Test void productionMapperKeepsCountsNumericAndUnknownFactsExplicitlyNull() throws Exception {
         var setting = new Setting("o", "organization", "ACTIVE", "UNKNOWN", "unconfigured", null, null, null, null, null);
-        var value = json.readTree(json.writeValueAsString(new Page(List.of(setting), 1, 20, 1L, "2026-10-27T00:00:00Z")));
+        var value = json.readTree(json.writeValueAsString(Page.from(new PointAcceptanceSettingsService.Page(List.of(setting), 1, 20, 1L,
+                java.time.LocalDateTime.parse("2026-10-27T00:00:00")))));
         assertTrue(value.get("totalItems").isIntegralNumber());
+        assertEquals("2026-10-27T00:00:00Z", value.get("evaluatedAt").textValue());
+        assertEquals(json.readTree(json.writeValueAsString(setting)), value.get("items").get(0));
+        assertEquals(setting, json.readValue(json.writeValueAsString(setting), Setting.class));
         for (String field : List.of("enabled", "evidenceId", "reason", "recordedBy", "recordedAt")) {
             assertTrue(value.get("items").get(0).has(field));
             assertTrue(value.get("items").get(0).get(field).isNull());
         }
     }
     @Test void productionMapperRejectsCoercionAndUnknownRequestFields() throws Exception {
-        assertEquals(new Decision(true, "checked"), json.readValue("{\"enabled\":true,\"reason\":\"checked\"}", Decision.class));
-        for (String body : List.of("{\"enabled\":\"true\",\"reason\":\"r\"}", "{\"enabled\":1,\"reason\":\"r\"}",
+        assertEquals(new AcceptanceDecisionRequest(true, "checked"), json.readValue("{\"enabled\":true,\"reason\":\"checked\"}", AcceptanceDecisionRequest.class));
+        for (String body : List.of("{\"enabled\":null,\"reason\":\"r\"}", "{\"enabled\":true}",
+                "{\"enabled\":\"true\",\"reason\":\"r\"}", "{\"enabled\":1,\"reason\":\"r\"}",
                 "{\"enabled\":true,\"reason\":42}", "{\"enabled\":true,\"reason\":\"r\",\"organizationType\":\"PARTY_BRANCH\"}")) {
-            assertThrows(JsonProcessingException.class, () -> json.readValue(body, Decision.class));
+            assertThrows(JsonProcessingException.class, () -> json.readValue(body, AcceptanceDecisionRequest.class));
         }
     }
     @Test void uncertainAuthorizationIsNotReportedAsMissingBusinessQualification() {

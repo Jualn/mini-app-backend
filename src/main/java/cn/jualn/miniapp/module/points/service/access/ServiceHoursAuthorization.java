@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.points.service.access;
 
-import cn.jualn.miniapp.module.points.model.ServiceHoursProtocol;
+import cn.jualn.miniapp.module.points.model.ServiceHoursProblems;
 
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Decision;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Source;
@@ -17,8 +17,8 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.denied;
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.missing;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.missing;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.denied;
 
 @Service
 @RequiredArgsConstructor
@@ -131,7 +131,7 @@ public class ServiceHoursAuthorization {
             case "VOLUNTEERING" -> Duty.VOLUNTEER_COORDINATE;
             case "SOCIAL_PRACTICE" -> Duty.PRACTICE_COORDINATE;
             case "DUTY_SERVICE" -> Duty.DUTY_COORDINATE;
-            default -> throw ServiceHoursProtocol.invalid("category");
+            default -> throw ServiceHoursProblems.invalid("category");
         };
     }
 

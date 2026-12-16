@@ -5,20 +5,20 @@
  e.id evidence_id,e.organization_id evidence_organization_id,e.verification,e.enabled,c.reason,c.actor recorded_by,e.recorded_at</sql>
  <sql id="current">FROM person_organization o LEFT JOIN point_organization_acceptance q ON q.organization_id=o.id
  LEFT JOIN point_acceptance_evidence e ON e.id=q.evidence_id LEFT JOIN point_acceptance_command c ON c.evidence_id=e.id</sql>
- <select id="setting" resultType="cn.jualn.miniapp.module.points.model.PointAcceptanceSettings$Row" useCache="false" flushCache="true">
+ <select id="setting" resultType="cn.jualn.miniapp.module.points.mapper.PointAcceptanceSettingsMapper$Row" useCache="false" flushCache="true">
  SELECT <include refid="columns"/> <include refid="current"/> WHERE o.id=#{organization}
  </select>
- <select id="settings" resultType="cn.jualn.miniapp.module.points.model.PointAcceptanceSettings$Row" useCache="false" flushCache="true">
+ <select id="settings" resultType="cn.jualn.miniapp.module.points.mapper.PointAcceptanceSettingsMapper$Row" useCache="false" flushCache="true">
  SELECT <include refid="columns"/> <include refid="current"/> ORDER BY o.id LIMIT #{size} OFFSET #{offset}
  </select>
  <select id="count" resultType="long">SELECT COUNT(*) FROM person_organization</select>
- <select id="history" resultType="cn.jualn.miniapp.module.points.model.PointAcceptanceSettings$Row" useCache="false" flushCache="true">
+ <select id="history" resultType="cn.jualn.miniapp.module.points.mapper.PointAcceptanceSettingsMapper$Row" useCache="false" flushCache="true">
  SELECT <include refid="columns"/> FROM point_acceptance_evidence e JOIN person_organization o ON o.id=e.organization_id
  LEFT JOIN point_acceptance_command c ON c.evidence_id=e.id WHERE e.organization_id=#{organization}
  ORDER BY e.recorded_at DESC,e.id DESC LIMIT #{size} OFFSET #{offset}
  </select>
  <select id="historyCount" resultType="long">SELECT COUNT(*) FROM point_acceptance_evidence WHERE organization_id=#{organization}</select>
- <select id="receipt" resultType="cn.jualn.miniapp.module.points.model.PointAcceptanceSettings$Receipt" useCache="false" flushCache="true">
+ <select id="receipt" resultType="cn.jualn.miniapp.module.points.mapper.PointAcceptanceSettingsMapper$Receipt" useCache="false" flushCache="true">
  SELECT id,actor,organization_id,command_key,expected_version,enabled,reason,result_json,evidence_id,recorded_at
  FROM point_acceptance_command WHERE actor=#{actor} AND organization_id=#{organization} AND command_key=#{key}
  </select>

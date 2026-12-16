@@ -34,7 +34,15 @@ import org.springframework.transaction.annotation.Transactional;
 import static cn.jualn.miniapp.common.exception.ContractProblemException.conflict;
 import static cn.jualn.miniapp.module.points.service.assessment.PointsAssessments.*;
 import static cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization.Duty.*;
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.*;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.missing;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.denied;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.invalid;
+import static cn.jualn.miniapp.module.points.model.PointsIdentifiers.id;
+import static cn.jualn.miniapp.module.points.model.PointsIdentifiers.numericId;
+import static cn.jualn.miniapp.module.points.model.PointsJsonFields.*;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.wireTime;
+import static cn.jualn.miniapp.module.points.model.receipt.PointsFingerprint.hash;
+import static cn.jualn.miniapp.module.points.model.receipt.PointsSnapshotFields.wire;
 import static cn.jualn.miniapp.module.points.model.PointsPage.page;
 
 @Service
@@ -113,7 +121,7 @@ public class PointsAppeals {
                             "recognizedMinutes",fact.get("recognizedMinutes"),"occurredOn",fact.get("occurredOn")));
                 }
             } else {
-                var entry = queries.myEntry(user,id(body,"planId"),id(body,"entryId"));
+                var entry = queries.myEntry(user,id(body,"planId"),id(body,"entryId")).evidence();
                 if (!text(body,"entryVersion",128).equals(entry.version())) throw staleVersion();
                 org = entry.organizationId();
                 evidence.add(wire("source",entry.source(),"version",entry.version(),
@@ -229,7 +237,7 @@ public class PointsAppeals {
             for (var fact : frozenEvidence(notice.id(),appeal.person())) {
                 if (noChange) {
                     var current = queries.appealEntry(plan,appeal.person(),fact.path("entryId").asText());
-                    if ("UPHOLD".equals(kind) && !fact.path("version").asText().equals(current.get("version"))) throw staleVersion();
+                    if ("UPHOLD".equals(kind) && !fact.path("version").asText().equals(current.version())) throw staleVersion();
                 } else if (id(proposal,field).equals(fact.path("source").path(field).asText())) match = fact;
             }
             if (noChange) {
@@ -245,20 +253,20 @@ public class PointsAppeals {
             version = text(request,"entryVersion",128);
         }
         var current = queries.appealEntry(plan,appeal.person(),entry);
-        if (!appeal.organization().equals(current.get("organizationId"))
-                || !"RECALCULATE".equals(kind) && !version.equals(current.get("version"))) throw staleVersion();
+        if (!appeal.organization().equals(current.organizationId())
+                || !"RECALCULATE".equals(kind) && !version.equals(current.version())) throw staleVersion();
         if (noChange) {
             fields(proposal,"kind");
             return;
         }
-        JsonNode source = json.valueToTree(current.get("source"));
+        var source = current.source();
         var change = proposal.path("change");
         fields(proposal,"kind",field,"change");
-        if (!id(proposal,field).equals(source.path(field).asText())) throw invalid(field);
+        if (!id(proposal,field).equals("LEARNING".equals(kind) ? source.assignmentId() : source.recordId())) throw invalid(field);
         text(change,"reason",2000);
         switch (kind) {
             case "SERVICE" -> {
-                if (!"SERVICE_PARTICIPATION".equals(source.path("kind").asText())) throw invalid(field);
+                if (!"SERVICE_PARTICIPATION".equals(source.kind())) throw invalid(field);
                 var action = choice(change,"action",Set.of("CORRECT","REVOKE"));
                 if ("CORRECT".equals(action)) fields(change,"action","expectedVersion","minutes","reason");
                 else fields(change,"action","expectedVersion","reason");
@@ -266,7 +274,7 @@ public class PointsAppeals {
                 if (apply) hours.correctAppeal(actor,id(proposal,field),appeal.person(),appeal.organization(),change);
             }
             case "COMPETITION" -> {
-                if (!"COMPETITION".equals(source.path("kind").asText())) throw invalid(field);
+                if (!"COMPETITION".equals(source.kind())) throw invalid(field);
                 var action = choice(change,"action",Set.of("CORRECT","REVOKE"));
                 if ("CORRECT".equals(action)) fields(change,"action","expectedVersion","award","awardedOn","reason");
                 else fields(change,"action","expectedVersion","reason");
@@ -275,12 +283,12 @@ public class PointsAppeals {
             }
             case "LEARNING" -> {
                 fields(change,"submissionId","decision","reason");
-                if (!"LEARNING_TASK".equals(source.path("kind").asText())
-                        || !id(change,"submissionId").equals(source.path("submissionId").asText())) throw invalid(field);
+                if (!"LEARNING_TASK".equals(source.kind())
+                        || !id(change,"submissionId").equals(source.submissionId())) throw invalid(field);
                 var command = new ReviewCorrectionCommand(numericId(id(change,"submissionId")),
                         choice(change,"decision",Set.of("APPROVE","REJECT","REOPEN")),text(change,"reason",2000));
-                if (apply) learning.correctAppeal(actor,appeal.person(),numericId(id(source,"taskId")),
-                        numericId(id(source,"assignmentId")),command);
+                if (apply) learning.correctAppeal(actor,appeal.person(),numericId(source.taskId()),
+                        numericId(source.assignmentId()),command);
             }
             default -> throw invalid("kind");
         }

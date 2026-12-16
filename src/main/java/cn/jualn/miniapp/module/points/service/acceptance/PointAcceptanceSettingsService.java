@@ -8,17 +8,16 @@ import cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Selection;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
-import cn.jualn.miniapp.module.points.model.PointAcceptanceSettings.Decision;
-import cn.jualn.miniapp.module.points.model.PointAcceptanceSettings.Page;
-import cn.jualn.miniapp.module.points.model.PointAcceptanceSettings.Receipt;
-import cn.jualn.miniapp.module.points.model.PointAcceptanceSettings.Row;
-import cn.jualn.miniapp.module.points.model.PointAcceptanceSettings.Setting;
+import cn.jualn.miniapp.module.points.mapper.PointAcceptanceSettingsMapper.Receipt;
+import cn.jualn.miniapp.module.points.mapper.PointAcceptanceSettingsMapper.Row;
 import cn.jualn.miniapp.module.points.mapper.PointAcceptanceSettingsMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.wireTime;
+import java.util.List;
 import java.util.Objects;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -40,6 +39,16 @@ import cn.jualn.miniapp.module.points.model.PointsProblems.Dependency;
 @RequiredArgsConstructor
 @Transactional(isolation = Isolation.REPEATABLE_READ)
 public class PointAcceptanceSettingsService {
+    public record Decision(Boolean enabled, String reason) {}
+
+    /** Also the immutable decision receipt: preserve explicit unknowns and canonical UTC strings. */
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    public record Setting(String organizationId, String organizationName, String organizationStatus,
+                          String state, String version, Boolean enabled, String evidenceId, String reason,
+                          String recordedBy, String recordedAt) {}
+
+    public record Page(List<Setting> items, int page, int pageSize, long totalItems, LocalDateTime evaluatedAt) {}
+
     @org.springframework.beans.factory.annotation.Autowired
     private cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal managementAudit;
 
@@ -79,7 +88,7 @@ public class PointAcceptanceSettingsService {
     }
     public Page list(long actor, int page, int size) {
         paging(page, size);var at = open(actor, false);
-        return new Page(db.settings(size, (long)(page-1)*size).stream().map(this::project).toList(), page, size, db.count(), time(at));
+        return new Page(db.settings(size, (long)(page-1)*size).stream().map(this::project).toList(), page, size, db.count(), at);
     }
     public Setting get(long actor, String organization) {
         open(actor, false);return project(row(organization));
@@ -87,7 +96,7 @@ public class PointAcceptanceSettingsService {
     public Page history(long actor, String organization, int page, int size) {
         paging(page, size);var at = open(actor, false);row(organization);
         return new Page(db.history(organization, size, (long)(page-1)*size).stream().map(this::project).toList(), page, size,
-                db.historyCount(organization), time(at));
+                db.historyCount(organization), at);
     }
     public Setting decide(long actor, String organization, Decision command, String key, String match) {
         if (command == null || command.enabled() == null) throw invalid("enabled");
@@ -109,7 +118,7 @@ public class PointAcceptanceSettingsService {
         String evidence = UUID.randomUUID().toString();
         var result = new Setting(organization, current.organizationName(), current.organizationStatus(),
                 command.enabled() ? "ENABLED" : "DISABLED", evidence, command.enabled(), evidence,
-                command.reason(), Long.toString(actor), time(at));
+                command.reason(), Long.toString(actor), wireTime(at));
         var receipt = new Receipt(UUID.randomUUID().toString(), actor, organization, key, expected, command.enabled(),
                 command.reason(), encode(result), evidence, at);
         one(db.insertEvidence(receipt));one(db.insertReceipt(receipt));
@@ -130,9 +139,8 @@ public class PointAcceptanceSettingsService {
         return new Setting(row.organizationId(), row.organizationName(), row.organizationStatus(),
                 known ? row.enabled() ? "ENABLED" : "DISABLED" : "UNKNOWN",
                 row.evidenceId() == null ? "unconfigured" : row.evidenceId(), known ? row.enabled() : null,
-                row.evidenceId(), row.reason(), row.recordedBy() == null ? null : row.recordedBy().toString(), time(row.recordedAt()));
+                row.evidenceId(), row.reason(), row.recordedBy() == null ? null : row.recordedBy().toString(), wireTime(row.recordedAt()));
     }
-    private static String time(LocalDateTime at) {return at == null ? null : at.toInstant(ZoneOffset.UTC).toString();}
     private static void paging(int page, int size) {if (page < 1 || size < 1 || size > 100) throw invalidParameter("query", "page");}
     private static void one(int count) {if (count != 1) throw unavailable(Dependency.BUSINESS_ELIGIBILITY);}
     private String encode(Setting result) {try {return json.writeValueAsString(result);} catch (JsonProcessingException e) {throw unavailable(Dependency.BUSINESS_ELIGIBILITY);}}

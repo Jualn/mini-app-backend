@@ -38,7 +38,17 @@ import java.util.function.Supplier;
 
 import static cn.jualn.miniapp.common.exception.ContractProblemException.conflict;
 import static cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization.Duty.POINTS_COMPETITION_REVIEW;
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.*;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.missing;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.denied;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.invalid;
+import static cn.jualn.miniapp.module.points.model.PointsIdentifiers.id;
+import static cn.jualn.miniapp.module.points.model.PointsIdentifiers.numericId;
+import static cn.jualn.miniapp.module.points.model.PointsJsonFields.*;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.date;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.shanghaiDate;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.wireTime;
+import static cn.jualn.miniapp.module.points.model.receipt.PointsFingerprint.hash;
+import static cn.jualn.miniapp.module.points.model.receipt.PointsSnapshotFields.wire;
 import static cn.jualn.miniapp.module.points.model.PointsPage.page;
 
 @Service

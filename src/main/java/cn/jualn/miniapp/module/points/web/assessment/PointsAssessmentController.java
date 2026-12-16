@@ -10,7 +10,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import static cn.jualn.miniapp.module.points.web.hours.ServiceHoursController.*;
 import static cn.jualn.miniapp.module.points.web.PointsHttp.*;
 
 @RestController
@@ -26,7 +25,7 @@ public class PointsAssessmentController {
     }
 
     @PostMapping(ASSESSMENTS)
-    ResponseEntity<?> create(@RequestHeader(KEY) String key, @RequestBody JsonNode body) {
+    ResponseEntity<JsonNode> create(@RequestHeader(KEY) String key, @RequestBody JsonNode body) {
         var response = assessments.create(admin(), key, body);
         return created(ASSESSMENTS + "/" + response.path("assessmentId").asText(), response);
     }
@@ -37,7 +36,7 @@ public class PointsAssessmentController {
     }
 
     @PostMapping(ASSESSMENTS + "/{assessmentId}/decisions")
-    ResponseEntity<?> decide(@PathVariable String assessmentId, @RequestHeader(KEY) String key, @RequestBody JsonNode body) {
+    ResponseEntity<JsonNode> decide(@PathVariable String assessmentId, @RequestHeader(KEY) String key, @RequestBody JsonNode body) {
         return ok(assessments.decide(admin(), assessmentId, key, body));
     }
 

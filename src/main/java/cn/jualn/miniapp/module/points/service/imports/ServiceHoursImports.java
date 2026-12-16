@@ -32,7 +32,15 @@ import java.util.Map;
 import java.util.Set;
 
 import static cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization.Duty.SERVICE_RECORD_IMPORT;
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.*;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.missing;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.invalid;
+import static cn.jualn.miniapp.module.points.model.PointsIdentifiers.id;
+import static cn.jualn.miniapp.module.points.model.PointsJsonFields.*;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.*;
+import static cn.jualn.miniapp.module.points.model.receipt.PointsFingerprint.hash;
+import static cn.jualn.miniapp.module.points.model.receipt.PointsFingerprint.canonical;
+import static cn.jualn.miniapp.module.points.model.receipt.PointsSnapshotFields.wire;
+import static cn.jualn.miniapp.module.points.service.hours.ServiceRecognition.CATEGORIES;
 import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursService.*;
 
 @Service
@@ -284,7 +292,7 @@ public class ServiceHoursImports {
                 var participant = store.participant(context.session().id(), person);
                 if (participant == null) participant = core.addManualParticipant(actor, context, person, "IMPORT");
                 if (participant.recordId() != null || "REMOVED".equals(participant.state())) throw importStale();
-                var fact = core.recognize(actor, participant, "IMPORT", minutes(row, "minutes"),
+                var fact = core.recognize(actor, participant, "IMPORT", positiveInt(row, "minutes"),
                         "核实工作簿导入", now, null, importId);
                 store.importSource(sourceKey(batch.organization(), batch.format(), row), fact.id(), importId, id(row, "rowId"));
                 result.add(ServiceHoursService.view(fact));

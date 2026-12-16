@@ -1,15 +1,16 @@
 package cn.jualn.miniapp.module.points.web.report;
 
 import cn.jualn.miniapp.module.points.service.report.PointsReports;
+import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
+import cn.jualn.miniapp.module.points.model.PointsPersonLabel;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import static cn.jualn.miniapp.module.points.web.hours.ServiceHoursController.*;
 import static cn.jualn.miniapp.module.points.web.PointsHttp.*;
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.date;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.date;
 
 @RestController
 @RequiredArgsConstructor
@@ -17,14 +18,14 @@ public class PointsReportController {
     private static final String REPORTS = ADMIN_POINTS + "/reports";
     private final PointsReports reports;
     @GetMapping(ADMIN_POINTS + "/service-organization-options")
-    ResponseEntity<Map<String,Object>> organizations(@RequestParam String dutyCode,
+    ResponseEntity<PageResult<PointsReports.OrganizationOption>> organizations(@RequestParam String dutyCode,
                                     @RequestParam(defaultValue = "50") int limit,
                                     @RequestParam(required = false) String cursor) {
         return ok(reports.organizations(admin(), dutyCode, limit, cursor));
     }
 
     @GetMapping(ADMIN_POINTS + "/report-person-options")
-    ResponseEntity<Map<String,Object>> candidates(@RequestParam String planId, @RequestParam String organizationId, @RequestParam String recordBasis,
+    ResponseEntity<PageResult<PointsPersonLabel>> candidates(@RequestParam String planId, @RequestParam String organizationId, @RequestParam String recordBasis,
                                   @RequestParam String rosterBasis, @RequestParam String from,
                                   @RequestParam String through, @RequestParam(required = false) String keyword,
                                   @RequestParam(defaultValue = "50") int limit,
@@ -34,7 +35,7 @@ public class PointsReportController {
     }
 
     @GetMapping(ADMIN_POINTS + "/report-templates")
-    ResponseEntity<Map<String,Object>> templates(@RequestParam String organizationId, @RequestParam(required = false) String q,
+    ResponseEntity<PageResult<PointsReports.ReportTemplate>> templates(@RequestParam String organizationId, @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
         return ok(reports.templates(admin(), organizationId, q, limit, cursor));
     }
@@ -62,7 +63,7 @@ public class PointsReportController {
     }
 
     @GetMapping(REPORTS + "/{reportId}/rows")
-    ResponseEntity<Map<String,Object>> rows(@PathVariable String reportId, @RequestParam(defaultValue = "50") int limit,
+    ResponseEntity<PageResult<Map<String,Object>>> rows(@PathVariable String reportId, @RequestParam(defaultValue = "50") int limit,
                             @RequestParam(required = false) String cursor) {
         return ok(reports.rows(admin(), reportId, limit, cursor));
     }

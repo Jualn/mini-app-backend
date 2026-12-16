@@ -11,7 +11,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import static cn.jualn.miniapp.module.points.web.hours.ServiceHoursController.*;
 import static cn.jualn.miniapp.module.points.web.PointsHttp.*;
 
 @RestController
@@ -25,7 +24,7 @@ public class PointsAppealController {
     }
 
     @PostMapping(MY_POINTS + "/appeals")
-    ResponseEntity<?> create(@RequestHeader(KEY) String key, @RequestBody JsonNode body) {
+    ResponseEntity<JsonNode> create(@RequestHeader(KEY) String key, @RequestBody JsonNode body) {
         var response = appeals.create(user(), key, body);
         return created(MY_POINTS + "/appeals/" + response.path("appealId").asText(), response);
     }
@@ -47,12 +46,12 @@ public class PointsAppealController {
     }
 
     @GetMapping(ADMIN_POINTS + "/appeals/{appealId}/files/{fileId}/access")
-    ResponseEntity<?> file(@PathVariable String appealId, @PathVariable String fileId) {
+    ResponseEntity<PointFileVO.Access> file(@PathVariable String appealId, @PathVariable String fileId) {
         return ok(PointFileVO.access(appeals.file(admin(), appealId, fileId)));
     }
 
     @PostMapping(ADMIN_POINTS + "/appeals/{appealId}/decisions")
-    ResponseEntity<?> decide(@PathVariable String appealId, @RequestHeader(KEY) String key, @RequestBody JsonNode body) {
+    ResponseEntity<JsonNode> decide(@PathVariable String appealId, @RequestHeader(KEY) String key, @RequestBody JsonNode body) {
         return ok(appeals.decide(admin(), appealId, key, body));
     }
 }

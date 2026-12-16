@@ -23,7 +23,9 @@ import java.util.ArrayList;
 import java.util.Set;
 
 import static cn.jualn.miniapp.common.exception.ContractProblemException.conflict;
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.*;
+import static cn.jualn.miniapp.module.points.model.PointsIdentifiers.id;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.shanghaiDate;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.wireTime;
 
 @Service
 @RequiredArgsConstructor

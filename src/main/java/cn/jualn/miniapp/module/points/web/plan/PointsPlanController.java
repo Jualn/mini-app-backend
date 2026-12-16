@@ -6,7 +6,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import static cn.jualn.miniapp.module.points.web.hours.ServiceHoursController.*;
 import static cn.jualn.miniapp.module.points.web.PointsHttp.*;
 
 @RestController
@@ -16,41 +15,41 @@ public class PointsPlanController {
     private final PointsPlanService plans;
 
     @GetMapping(PLANS)
-    ResponseEntity<?> plans(@RequestParam(required = false) String organizationId,
+    ResponseEntity<java.util.Map<String,Object>> plans(@RequestParam(required = false) String organizationId,
                              @RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
         return ok(plans.list(admin(), organizationId, limit, cursor));
     }
 
     @PostMapping(PLANS)
-    ResponseEntity<?> create(@RequestHeader(KEY) String key, @RequestBody JsonNode body) {
+    ResponseEntity<JsonNode> create(@RequestHeader(KEY) String key, @RequestBody JsonNode body) {
         var result = plans.create(admin(), key, body);
         return created(PLANS + "/" + result.get("planId").asText(), result);
     }
 
     @GetMapping(PLANS + "/{planId}")
-    ResponseEntity<?> plan(@PathVariable String planId) {
+    ResponseEntity<java.util.Map<String,Object>> plan(@PathVariable String planId) {
         return ok(plans.get(admin(), planId));
     }
 
     @PostMapping(PLANS + "/{planId}:retire")
-    ResponseEntity<?> retire(@PathVariable String planId, @RequestHeader(KEY) String key) {
+    ResponseEntity<JsonNode> retire(@PathVariable String planId, @RequestHeader(KEY) String key) {
         return ok(plans.retire(admin(), planId, key));
     }
 
     @GetMapping(PLANS + "/{planId}/revisions")
-    ResponseEntity<?> revisions(@PathVariable String planId, @RequestParam(defaultValue = "50") int limit,
+    ResponseEntity<java.util.Map<String,Object>> revisions(@PathVariable String planId, @RequestParam(defaultValue = "50") int limit,
                                  @RequestParam(required = false) String cursor) {
         return ok(plans.revisions(admin(), planId, limit, cursor));
     }
 
     @PostMapping(PLANS + "/{planId}/revisions")
-    ResponseEntity<?> publish(@PathVariable String planId, @RequestHeader(KEY) String key, @RequestBody JsonNode body) {
+    ResponseEntity<JsonNode> publish(@PathVariable String planId, @RequestHeader(KEY) String key, @RequestBody JsonNode body) {
         var result = plans.publish(admin(), planId, key, body);
         return created(PLANS + "/" + planId + "/revisions/" + result.get("revisionId").asText(), result);
     }
 
     @GetMapping(PLANS + "/{planId}/revisions/{revisionId}")
-    ResponseEntity<?> revision(@PathVariable String planId, @PathVariable String revisionId) {
+    ResponseEntity<java.util.Map<String,Object>> revision(@PathVariable String planId, @PathVariable String revisionId) {
         return ok(plans.revision(admin(), planId, revisionId));
     }
 }

@@ -20,10 +20,12 @@ import java.util.Map;
 import java.util.Set;
 
 import static cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization.Duty.*;
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.*;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.missing;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.invalid;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.checkRange;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.wireTime;
+import static cn.jualn.miniapp.module.points.service.hours.ServiceRecognition.category;
 
-import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursService.checkRange;
-import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursService.category;
 import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursService.matching;
 
 /** Read and export authorized immutable recognition facts. */

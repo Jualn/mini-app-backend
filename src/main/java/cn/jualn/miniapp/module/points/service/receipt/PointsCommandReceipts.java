@@ -10,7 +10,9 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 import static cn.jualn.miniapp.common.exception.ContractProblemException.conflict;
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.*;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.invalid;
+import static cn.jualn.miniapp.module.points.model.receipt.PointsFingerprint.hash;
+import static cn.jualn.miniapp.module.points.model.receipt.PointsFingerprint.canonical;
 
 public final class PointsCommandReceipts {
     private PointsCommandReceipts() {}

@@ -26,11 +26,22 @@ import java.util.Map;
 import java.util.Set;
 
 import static cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization.Duty.*;
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.*;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.denied;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.invalid;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.state;
+import static cn.jualn.miniapp.module.points.model.PointsIdentifiers.id;
+import static cn.jualn.miniapp.module.points.model.PointsIdentifiers.numericId;
+import static cn.jualn.miniapp.module.points.model.PointsIdentifiers.stringId;
+import static cn.jualn.miniapp.module.points.model.PointsJsonFields.text;
+import static cn.jualn.miniapp.module.points.model.PointsJsonFields.choice;
+import static cn.jualn.miniapp.module.points.model.PointsJsonFields.fields;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.shanghaiDate;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.wireTime;
+import static cn.jualn.miniapp.module.points.service.hours.ServiceRecognition.category;
+import static cn.jualn.miniapp.module.points.service.hours.ServiceRecognition.CATEGORIES;
 
 import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursService.view;
 import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursService.matching;
-import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursService.category;
 
 /** Maintains the item and session calendar; does not own roster or recognized records. */
 @Service

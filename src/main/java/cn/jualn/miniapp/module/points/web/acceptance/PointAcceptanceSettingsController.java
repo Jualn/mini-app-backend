@@ -1,9 +1,8 @@
 package cn.jualn.miniapp.module.points.web.acceptance;
 
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
-import cn.jualn.miniapp.module.points.model.PointAcceptanceSettings.Decision;
-import cn.jualn.miniapp.module.points.model.PointAcceptanceSettings.Page;
-import cn.jualn.miniapp.module.points.model.PointAcceptanceSettings.Setting;
+import cn.jualn.miniapp.module.points.web.acceptance.AcceptanceSettingResponse.Page;
+import cn.jualn.miniapp.module.points.service.acceptance.PointAcceptanceSettingsService.Setting;
 import cn.jualn.miniapp.module.points.service.acceptance.PointAcceptanceSettingsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
@@ -25,23 +24,23 @@ public class PointAcceptanceSettingsController {
     private final PersonAuthentication authentication;
     @GetMapping
     public ResponseEntity<Page> list(@RequestParam(defaultValue="1") int page, @RequestParam(defaultValue="20") int pageSize) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(settings.list(authentication.actor(), page, pageSize));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Page.from(settings.list(authentication.actor(), page, pageSize)));
     }
     @GetMapping("/{organizationId}")
-    public ResponseEntity<Setting> get(@PathVariable String organizationId) {
+    public ResponseEntity<AcceptanceSettingResponse> get(@PathVariable String organizationId) {
         return resource(settings.get(authentication.actor(), organizationId));
     }
     @GetMapping("/{organizationId}/decisions")
     public ResponseEntity<Page> history(@PathVariable String organizationId, @RequestParam(defaultValue="1") int page,
                                         @RequestParam(defaultValue="20") int pageSize) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(settings.history(authentication.actor(), organizationId, page, pageSize));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Page.from(settings.history(authentication.actor(), organizationId, page, pageSize)));
     }
     @PostMapping("/{organizationId}/decisions")
-    public ResponseEntity<Setting> decide(@PathVariable String organizationId, @RequestBody Decision body,
+    public ResponseEntity<AcceptanceSettingResponse> decide(@PathVariable String organizationId, @RequestBody AcceptanceDecisionRequest body,
             @RequestHeader(value="Idempotency-Key",required=false) String key, @RequestHeader(value="If-Match",required=false) String match) {
-        return resource(settings.decide(authentication.actor(), organizationId, body, key, match));
+        return resource(settings.decide(authentication.actor(), organizationId, body == null ? null : body.command(), key, match));
     }
-    private static ResponseEntity<Setting> resource(Setting result) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).eTag("\""+result.version()+"\"").body(result);
+    private static ResponseEntity<AcceptanceSettingResponse> resource(Setting result) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).eTag("\""+result.version()+"\"").body(AcceptanceSettingResponse.from(result));
     }
 }

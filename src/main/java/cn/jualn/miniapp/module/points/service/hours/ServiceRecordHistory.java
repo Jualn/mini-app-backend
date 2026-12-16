@@ -6,7 +6,8 @@ import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.*;
 import java.util.Map;
 
 import static cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization.Duty.*;
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.*;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.wireTime;
+import static cn.jualn.miniapp.module.points.model.receipt.PointsSnapshotFields.wire;
 
 import static cn.jualn.miniapp.module.points.service.hours.ServiceHoursService.view;
 

@@ -16,7 +16,7 @@ import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
-import cn.jualn.miniapp.module.points.model.PointAcceptanceSettings.Decision;
+import cn.jualn.miniapp.module.points.service.acceptance.PointAcceptanceSettingsService.Decision;
 import cn.jualn.miniapp.module.points.web.acceptance.PointAcceptanceSettingsController;
 import cn.jualn.miniapp.module.points.web.PointsProblemAdvice;
 import cn.jualn.miniapp.module.points.mapper.PointAcceptanceSettingsMapper;

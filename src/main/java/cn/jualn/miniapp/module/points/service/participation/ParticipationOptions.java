@@ -18,7 +18,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.*;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.missing;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.denied;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.invalid;
+import static cn.jualn.miniapp.module.points.model.PointsIdentifiers.numericId;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.shanghaiDate;
+import static cn.jualn.miniapp.module.points.model.receipt.PointsSnapshotFields.wire;
+import static cn.jualn.miniapp.module.points.service.hours.ServiceRecognition.CATEGORIES;
 import static cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization.Duty.*;
 
 @Service

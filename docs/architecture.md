@@ -242,7 +242,7 @@ Person 将身份事实、成员关系、组织目录、业务范围和名册完�
 
 Authorization 的界面职责快照由 `DutyCapabilityQueries` 读取，治理选项和候选查询由 `UnifiedAuthorizationQueries` 读取，授权预览、提交和委派归 `UnifiedAuthorizationService`；永久命令回执在原授权事务内检查和落库。现有的授权入口 HTTP 适配例外仍限于原调用方。
 
-PersonBusinessScopes 提供事务内的 gate、数据库时间、绑定和生命周期事实，以及既有事务内的组织批次和批次归属读取；消费者不依赖 Person Mapper。Points 报表保留交给本模块自己的只读批次投影，不接管人员批次写入。调用方仍拥有业务事务与既有锁顺序，不在重构时改为独立事务或异步授权。审核日志的旧自动检查汇总归 AutomaticAuditHistory，私有材料预占与结果归 PrivateMaterialAudits；材料和审核预占仍参与同一事务，远程检查仍在事务外。 Points 的私有材料准入由 `PointsMaterialAdmission` 通过窄资格能力复核，不能获得文件执行器；Media 的 `PointMaterialService` 直接依赖该准入角色。执行文件绑定或读取的积分用例单独依赖材料能力，保持原短事务和提交前复核。
+PersonBusinessScopes 提供事务内的 gate、数据库时间、绑定和生命周期事实，以及既有事务内的组织批次和批次归属读取；消费者不依赖 Person Mapper。Points 报表保留交给本模块自己的只读批次投影，不接管人员批次写入。 报表与查询共用 `PointsScoring` 的取分和来源证据，不互相调用综合用例，也不把 HTTP 展示结构当作申诉证据。调用方仍拥有业务事务与既有锁顺序，不在重构时改为独立事务或异步授权。审核日志的旧自动检查汇总归 AutomaticAuditHistory，私有材料预占与结果归 PrivateMaterialAudits；材料和审核预占仍参与同一事务，远程检查仍在事务外。 Points 的私有材料准入由 `PointsMaterialAdmission` 通过窄资格能力复核，不能获得文件执行器；Media 的 `PointMaterialService` 直接依赖该准入角色。执行文件绑定或读取的积分用例单独依赖材料能力，保持原短事务和提交前复核。
 
 PublicProfiles 提供公开资料与批量简档，BroadcastRecipients 枚举广播接收者；UserProfiles 负责本人资料和当前生效资料，AdminUserQueries 负责管理列表、详情与姓名，UserSessionProfiles 提供管理会话所需的昵称和当前账号状态，不决定授权。UserAccountService 拥有当前账号资格与会话版本读取，AccountRestrictions 拥有限制及历史角色写入口；LoginAccounts 负责微信登录账户创建与小程序标识更换，MiniProgramIdentity / OfficialAccountIdentity 分别提供小程序标识读取与服务号身份读取、绑定，UserAgreementService 拥有协议同意记录。调用方直接依赖所需能力；协议查询返回 UserAgreementBO，由 HTTP Converter 转为原有响应。UserCurrentLoginAccess 仍用于调用方事务内的锁定资格复核，不替代普通登录入口的限制到期归一化。
 

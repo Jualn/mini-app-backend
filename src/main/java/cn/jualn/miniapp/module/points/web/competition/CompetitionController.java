@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.points.web.competition;
 
-import java.util.Map;
+import cn.jualn.miniapp.module.points.web.material.PointFileVO;
 
 import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
 
@@ -10,7 +10,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import static cn.jualn.miniapp.module.points.web.hours.ServiceHoursController.*;
 import static cn.jualn.miniapp.module.points.web.PointsHttp.*;
 
 @RestController
@@ -45,7 +44,7 @@ public class CompetitionController {
     }
 
     @PostMapping(MY_CLAIMS)
-    ResponseEntity<?> create(@RequestHeader(KEY) String key, @RequestBody JsonNode body) {
+    ResponseEntity<JsonNode> create(@RequestHeader(KEY) String key, @RequestBody JsonNode body) {
         var result = competition.create(user(), key, body);
         return created(MY_CLAIMS + "/" + result.path("claimId").asText(), result);
     }
@@ -56,7 +55,7 @@ public class CompetitionController {
     }
 
     @PostMapping(MY_CLAIMS + "/{claimId}:close")
-    ResponseEntity<?> close(@PathVariable String claimId, @RequestHeader(KEY) String key, @RequestBody JsonNode body) {
+    ResponseEntity<JsonNode> close(@PathVariable String claimId, @RequestHeader(KEY) String key, @RequestBody JsonNode body) {
         return ok(competition.close(user(), claimId, key, body));
     }
 
@@ -72,14 +71,14 @@ public class CompetitionController {
     }
 
     @PostMapping(CLAIMS + "/{claimId}/decisions")
-    ResponseEntity<?> review(@PathVariable String claimId, @RequestHeader(KEY) String key, @RequestBody JsonNode body) {
+    ResponseEntity<JsonNode> review(@PathVariable String claimId, @RequestHeader(KEY) String key, @RequestBody JsonNode body) {
         return ok(competition.review(admin(), claimId, key, body));
     }
 
     @GetMapping(CLAIMS + "/{claimId}/files/{fileId}/access")
-    ResponseEntity<?> access(@PathVariable String claimId, @PathVariable String fileId) {
+    ResponseEntity<PointFileVO.Access> access(@PathVariable String claimId, @PathVariable String fileId) {
         var access = competition.fileAccess(admin(), claimId, fileId);
-        return ok(cn.jualn.miniapp.module.points.web.material.PointFileVO.access(access));
+        return ok(PointFileVO.access(access));
     }
 
     @GetMapping(RECORDS)
@@ -95,7 +94,7 @@ public class CompetitionController {
     }
 
     @PostMapping(RECORDS + "/{recordId}/decisions")
-    ResponseEntity<?> correct(@PathVariable String recordId, @RequestHeader(KEY) String key, @RequestBody JsonNode body) {
+    ResponseEntity<JsonNode> correct(@PathVariable String recordId, @RequestHeader(KEY) String key, @RequestBody JsonNode body) {
         return ok(competition.correct(admin(), recordId, key, body));
     }
 }

@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.module.points.service.hours;
 
 import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
+import cn.jualn.miniapp.module.points.model.PointsPersonLabel;
 
 import static cn.jualn.miniapp.module.points.model.PointsPage.page;
 
@@ -32,7 +33,16 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 import static cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization.Duty.*;
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.*;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.*;
+import static cn.jualn.miniapp.module.points.model.PointsIdentifiers.id;
+import static cn.jualn.miniapp.module.points.model.PointsIdentifiers.numericId;
+import static cn.jualn.miniapp.module.points.model.PointsIdentifiers.stringId;
+import static cn.jualn.miniapp.module.points.model.PointsJsonFields.*;
+import static cn.jualn.miniapp.module.points.model.PointsCalendar.*;
+import static cn.jualn.miniapp.module.points.model.receipt.PointsSnapshotFields.wire;
+import static cn.jualn.miniapp.module.points.service.hours.ServiceRecognition.recognizedMinutes;
+import static cn.jualn.miniapp.module.points.service.hours.ServiceRecognition.RULE;
+import static cn.jualn.miniapp.module.points.service.hours.ServiceRecognition.CATEGORIES;
 
 @Service
 @RequiredArgsConstructor
@@ -62,9 +72,7 @@ public class ServiceHoursService {
                 .map(row -> view(context.session(), row, now)).toList());
     }
 
-    public record PersonOption(String personId, String displayName) {}
-
-    public PageResult<PersonOption> personOptions(long actor, String sessionId, String organization, String stage, String q,
+    public PageResult<PointsPersonLabel> personOptions(long actor, String sessionId, String organization, String stage, String q,
                                             int limit, String cursor) {
         var context = context(sessionId);
         authorization.read(actor, matching(ROSTER_READ,context.item().category())).require(context.item().organization());
@@ -80,7 +88,7 @@ public class ServiceHoursService {
                 .filter(person -> organization == null || organization.equals(owner)
                         || people.positiveOrganizations(person, now).contains(organization))
                 .filter(person -> stage == null || stage.equals(people.developmentStage(person, now)))
-                .map(person -> new PersonOption(person, personName(person)))
+                .map(this::personLabel)
                 .filter(person -> q == null || person.displayName().contains(q))
                 .toList();
         return page("service-person-options", actor, limit, cursor, sessionId, organization, stage, q).sliceResult(candidates);
@@ -118,7 +126,7 @@ public class ServiceHoursService {
                 }
                 if (store.full(sessionId)) throw state("场次名额已满");
                 if (store.participant(sessionId, person) != null) throw duplicate();
-                var row = new Participant(sessionId, person, personName(person),
+                var row = new Participant(sessionId, person, personLabel(person).displayName(),
                         registrations ? "ACTIVITY_REGISTRATION" : source, registrationId, "ASSIGNED",
                         null, null, 1, null);
                 store.insertParticipant(row, actor);
@@ -258,7 +266,7 @@ public class ServiceHoursService {
             fields(input, "personId", "expectedVersion", "outcome", "minutes", "reason");
             if (!"CHECK_IN_OUT".equals(session.mode()) || candidate(session, row) != null)
                 throw state("仅异常签到可人工填写时长");
-            recognize(actor, row, "PARTICIPATION", minutes(input, "minutes"),
+            recognize(actor, row, "PARTICIPATION", positiveInt(input, "minutes"),
                     text(input, "reason", 2000), now, null, null);
             return;
         }
@@ -341,7 +349,7 @@ public class ServiceHoursService {
     public Participant addManualParticipant(long actor, Context context, String person, String source) {
         var row = store.participant(context.session().id(), person);
         if (row != null) throw duplicate();
-        row = new Participant(context.session().id(), person, personName(person), source, null, "ASSIGNED",
+        row = new Participant(context.session().id(), person, personLabel(person).displayName(), source, null, "ASSIGNED",
                 null, null, 1, null);
         store.insertParticipant(row, actor);
         return row;
@@ -391,10 +399,8 @@ public class ServiceHoursService {
         if (store.changeParticipation(row, state, in, out) != 1) throw stale();
     }
 
-    public String personName(String person) {
-        String name = people.personName(person);
-        if (name == null) throw missing();
-        return name;
+    PointsPersonLabel personLabel(String person) {
+        return new PointsPersonLabel(person, people.personName(person));
     }
 
     private void requireMember(String person, String organization, LocalDateTime at) {
@@ -418,15 +424,6 @@ public class ServiceHoursService {
         if (shanghaiDate(now).isBefore(context.session().through())
                 || (context.session().ends() != null && now.isBefore(context.session().ends())))
             throw state("场次尚未到认定时间");
-    }
-
-    public static void checkRange(LocalDate from, LocalDate through) {
-        if (from != null && through != null && from.isAfter(through)) throw invalid("through");
-    }
-
-    static String category(String category) {
-        if (category != null && !CATEGORIES.contains(category)) throw invalid("category");
-        return category;
     }
 
     public JsonNode command(long actor, String type, String operation, String target, String key, JsonNode body,

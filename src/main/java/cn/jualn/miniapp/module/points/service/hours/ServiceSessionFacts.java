@@ -5,7 +5,8 @@ import cn.jualn.miniapp.module.activity.service.participation.ActivityServiceAtt
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.*;
 
 import static cn.jualn.miniapp.module.points.service.access.ServiceHoursAuthorization.Duty.*;
-import static cn.jualn.miniapp.module.points.model.ServiceHoursProtocol.*;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.missing;
+import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.state;
 
 final class ServiceSessionFacts {
     private ServiceSessionFacts() {}
