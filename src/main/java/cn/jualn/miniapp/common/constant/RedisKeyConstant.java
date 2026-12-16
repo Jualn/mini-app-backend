@@ -98,7 +98,6 @@ public final class RedisKeyConstant {
     public static final Duration WX_MP_SUBSCRIBE_STATUS_TTL = Duration.ofMinutes(10);  // 微信扫码登录时的关注状态，短效
 
     public static final String WX_BIND_SCENE_PREFIX = PREFIX + "wx:bind:scene:";
-    public static final Duration WX_BIND_SCENE_TTL = Duration.ofMinutes(5);   // 扫码绑定场景值，短效
 
     public static final String WX_AUDIT_TRACE_PREFIX = PREFIX + "wx:audit:trace:";
     public static final Duration WX_AUDIT_TRACE_TTL = Duration.ofHours(1);

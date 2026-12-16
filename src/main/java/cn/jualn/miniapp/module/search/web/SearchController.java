@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.search.web;
 
 import cn.jualn.miniapp.common.result.PageResult;
-import cn.jualn.miniapp.common.web.LegacySuccess;
 import cn.jualn.miniapp.module.post.model.PostSummary;
 import cn.jualn.miniapp.module.search.service.index.IndexedSearch;
 import cn.jualn.miniapp.module.search.service.index.SearchHit;
@@ -11,6 +10,7 @@ import cn.jualn.miniapp.module.search.service.post.PostSearch;
 import cn.jualn.miniapp.module.search.service.post.PostSearchQuery;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -28,10 +28,10 @@ public class SearchController {
     private final IndexedSearch indexed;
     private final SearchConverter searchConverter;
 
-    @GetMapping("/posts")
-    public LegacySuccess<PageResult<PostSummary>> searchPosts(@Valid PostSearchRequest query) {
+    @GetMapping(path = "/posts", produces = MediaType.APPLICATION_JSON_VALUE)
+    public PageResult<PostSummary> searchPosts(@Valid PostSearchRequest query) {
         var criteria = new PostSearchQuery(query.getKeyword(), query.getLastId(), query.getPageSize());
-        return LegacySuccess.of(posts.searchPosts(criteria));
+        return posts.searchPosts(criteria);
     }
 
     @GetMapping

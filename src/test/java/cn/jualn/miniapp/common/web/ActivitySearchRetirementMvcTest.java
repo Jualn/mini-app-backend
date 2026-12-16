@@ -9,10 +9,12 @@ import cn.jualn.miniapp.module.search.service.post.PostSearch;
 import cn.jualn.miniapp.module.search.service.post.PostSearchQuery;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class ActivitySearchRetirementMvcTest {
@@ -25,7 +27,12 @@ class ActivitySearchRetirementMvcTest {
         mvc.perform(get("/v1/search/activities").param("keyword", "robot")).andExpect(status().isNotFound());
         verifyNoInteractions(service, indexed);
         when(service.searchPosts(any())).thenReturn(PageResult.of(List.of(), false));
-        mvc.perform(get("/v1/search/posts").param("keyword", "robot")).andExpect(status().isOk());
+        mvc.perform(get("/v1/search/posts").param("keyword", "robot"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(content().json("""
+                        {"list":[],"hasMore":false,"nextCursor":null}
+                        """, org.springframework.test.json.JsonCompareMode.STRICT));
         verify(service).searchPosts(new PostSearchQuery("robot", null, null));
         mvc.perform(get("/v1/search/posts").param("keyword", "java")
                         .param("lastId", "97").param("pageSize", "5")).andExpect(status().isOk());

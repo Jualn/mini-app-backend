@@ -31,7 +31,7 @@
 | 能力 | 当前入口/编排 | 维护重点及当前边界 |
 |---|---|---|
 | 小程序登录 | `module/auth/service/login/MiniProgramLogin` → `third/wx/client/WxClient.getMiniSession` | 小程序账号、code 换会话、身份关联；应用登录态归 auth，不把微信 session 当通用业务会话 |
-| 服务号绑定、关注/扫码事件 | `module/wx/service/binding/WxBindService`、`WxFollowEvents`、`module/wx/web/callback` | 绑定写入归 user Service；scene 成功后消费，重复同一身份幂等，替换/争用拒绝；绑定仍不等于通知授权 |
+| 服务号绑定、关注/扫码事件 | `module/wx/service/binding/WxBindService`、`WxFollowEvents`、`module/wx/web/callback` | 新绑定使用 OAuth，不再签发旧服务号二维码；原有效期内的历史 scene 仍可通过回调消费。绑定写入归 user Service，绑定仍不等于通知授权 |
 | 服务号 OAuth 与 JS-SDK | `module/wx/service/oauth/WxMpOauthService`、`WxJsSdkService` | OAuth state 有短租约 claim、身份解析态和可重放完成态；签名 URL 限定配置 HTTPS origin；具体官方 code/URL 规则仍需协议核验 |
 | 内容安全 | `WechatAuditChecks` → `WxClient`；`WxaMediaCheckHandler` → `MediaAuditResults` | 微信边界验证账号并转换具名结果和存证 JSON；审核模块拥有 trace 关联、条件收尾与业务结果 |
 | 接入验证与消息回调 | `module/wx/web/callback/WxCallbackController` | 账号识别、验签/解密、事件路由、重复与迟到处理；业务成功后才按 provider 协议 ACK |
@@ -156,7 +156,7 @@ Delivery 分类：
 
 Admin QR Login v2 使用 `WxClient.generateMiniProgramCode`：使用 ma 凭据调用 `wxa/getwxacodeunlimit`，固定确认页、独立 scene、部署 env-version 与可配置 check_path，归一化有界 PNG。临时码由 admin/auth 持有短期 Redis truth，不进入 COS/Attachment 或通知链。仅明确 token 失效允许刷新一次，整个链 25 秒，无通用 POST retry；内部机制见 [内部设计](admin-qr-login.md)，环境配置及页面核对见 [运维手册](operations/runbook.md#12-admin-扫码登录运行与恢复)。AppID 直接复用 wx.ma 配置，不增设 Admin 凭据；生成码不证明页面已上传或可在真机打开。
 
-当前 `WxClient` 已承载小程序登录/token、内容安全、服务号 token/二维码/用户信息/模板或订阅通知、OAuth 与 JS ticket 等 provider 能力；这些能力可以继续共用同一 provider client，但其应用编排仍按认证、绑定、审核、通知等不同用例分开。
+当前 `WxClient` 已承载小程序登录/token、内容安全、服务号 token/用户信息/模板或订阅通知、OAuth 与 JS ticket 等 provider 能力；这些能力可以继续共用同一 provider client，但其应用编排仍按认证、绑定、审核、通知等不同用例分开。
 
 本文覆盖整个微信接入的维护边界，第 1–5 节重点定义通知投递。已有登录、绑定、审核、回调与通知依所属模块维护；新增渠道须独立建立 Adapter/Capability，不能把服务号实现泛化成无差别的“微信”能力。
 

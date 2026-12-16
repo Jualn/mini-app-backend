@@ -47,7 +47,6 @@ import javax.imageio.stream.ImageInputStream;
 public class WxClient {
 
     private static final String ACCESS_TOKEN_URL = "https://api.weixin.qq.com/cgi-bin/token";
-    private static final String MP_CREATE_QR_URL = "https://api.weixin.qq.com/cgi-bin/qrcode/create";
     private static final String MP_TEMPLATE_SEND_URL = "https://api.weixin.qq.com/cgi-bin/message/template/send";
     private static final String MP_USER_INFO_URL = "https://api.weixin.qq.com/cgi-bin/user/info";
     private static final String MP_OAUTH_ACCESS_TOKEN_URL = "https://api.weixin.qq.com/sns/oauth2/access_token";
@@ -200,25 +199,6 @@ public class WxClient {
             response = callMediaCheckAsync(request, token);
         }
         return assertWxSuccess(response, "小程序多媒体内容审核失败");
-    }
-
-    /**
-     * 创建临时二维码（字符串 scene）。
-     *
-     * @param scene         二维码场景值（用于回调绑定或业务追踪）
-     * @param expireSeconds 二维码过期秒数
-     * @return 创建二维码结果（ticket、url、expireSeconds）
-     * @throws ContractProblemException 当微信接口返回失败或响应为空时抛出
-     */
-    public MpQrCodeCreateResponse createQrSceneTicket(String scene, int expireSeconds) {
-        String token = getMpAccessToken(false);
-        MpQrCodeCreateResponse response = callCreateQr(scene, expireSeconds, token);
-        if (response != null && response.isTokenExpired()) {
-            log.warn("微信 access_token 失效，刷新后重试创建二维码");
-            token = refreshMpAccessToken(token);
-            response = callCreateQr(scene, expireSeconds, token);
-        }
-        return assertWxSuccess(response, "创建服务号二维码失败");
     }
 
     /**
@@ -548,23 +528,6 @@ public class WxClient {
                 .uri(url)
                 .retrieve()
                 .bodyToMono(MpJsApiTicketResponse.class)
-                .block();
-    }
-
-    /**
-     * 调用微信创建二维码接口。
-     *
-     * @param scene         二维码场景值
-     * @param expireSeconds 过期秒数
-     * @param token         服务号 access_token
-     * @return 微信接口响应
-     */
-    private MpQrCodeCreateResponse callCreateQr(String scene, int expireSeconds, String token) {
-        return webClient.post()
-                .uri(wxUri(MP_CREATE_QR_URL, "access_token", token))
-                .bodyValue(MpQrCodeCreateResponse.buildRequest(scene, expireSeconds))
-                .retrieve()
-                .bodyToMono(MpQrCodeCreateResponse.class)
                 .block();
     }
 
