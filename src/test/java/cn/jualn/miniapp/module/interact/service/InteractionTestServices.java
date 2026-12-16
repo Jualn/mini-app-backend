@@ -10,6 +10,9 @@ import cn.jualn.miniapp.module.interact.service.share.InteractionShares;
 import cn.jualn.miniapp.module.interact.service.view.InteractionViews;
 
 import cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions;
+import cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess;
+import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
+import cn.jualn.miniapp.module.publicevent.service.query.PublicEventPublicAccess;
 import cn.jualn.miniapp.module.comment.service.article.ArticleCommentNotifications;
 import cn.jualn.miniapp.module.comment.api.CommentNotificationFactsService;
 import cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess;
@@ -30,6 +33,8 @@ public class InteractionTestServices {
     private final InteractionCounts counts;
     private final InteractionShares shares;
     private final InteractionViews views;
+    private final PostPublicAccess publicPosts = org.mockito.Mockito.mock(PostPublicAccess.class);
+    private final PublicEventPublicAccess events = org.mockito.Mockito.mock(PublicEventPublicAccess.class);
 
     public InteractionTestServices(LikeRecordMapper likeRecordMapper,
             ShareRecordMapper shareRecordMapper,
@@ -44,8 +49,8 @@ public class InteractionTestServices {
             CommentTargetAccess commentTargetAccess,
             ViewLogMapper viewLogMapper,
             ArticleCommentNotifications articleCommentNotifications) {
-        var access = new InteractionAccess(userAccounts, commentTargetAccess);
-        var publicPosts=org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.access.PostPublicAccess.class);
+        var access = new InteractionAccess(userAccounts, publicPosts, org.mockito.Mockito.mock(ActivityPublicAccess.class),
+                events, articleService, commentTargetAccess);
         org.mockito.Mockito.lenient().when(publicPosts.require(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(new cn.jualn.miniapp.module.post.api.PostCommentAccess(8L,"GROWTH"));
         var notifications = new LikeNotifications(postNotificationFacts, commentNotificationFacts, userService, notifyService, articleService, commentTargetAccess, articleCommentNotifications, publicPosts);
         var cache = new LikeCache(redisService);
@@ -65,4 +70,8 @@ public class InteractionTestServices {
     public InteractionShares shares() { return shares; }
 
     public InteractionViews views() { return views; }
+
+    public PostPublicAccess posts() { return publicPosts; }
+
+    PublicEventPublicAccess events() { return events; }
 }

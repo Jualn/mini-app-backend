@@ -8,6 +8,7 @@ import cn.jualn.miniapp.module.audit.api.AuditReservationResult;
 import cn.jualn.miniapp.module.audit.model.AuditStatus;
 import cn.jualn.miniapp.module.audit.api.AuditReservationService;
 import cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries;
+import cn.jualn.miniapp.module.interact.service.count.InteractionCounts;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentSummary;
@@ -85,8 +86,9 @@ class PostServiceImplTest {
                 20L, List.of(AttachmentSummary.builder().id(1L).targetId(20L).build()),
                 10L, List.of()
         ));
-        when(interactService.batchIsLiked(eq(TargetType.POST), any())).thenReturn(Map.of(20L, false, 10L, false));
-        when(interactionCounts.batchGetLikeCount(eq(TargetType.POST), any())).thenReturn(Map.of(20L, 0, 10L, 0));
+        var reactions = new InteractionCounts.PageLikes(Map.of(20L, 0, 10L, 0), Map.of(20L, false, 10L, false));
+        when(interactionCounts.contentPage(eq(TargetType.POST), any()))
+                .thenReturn(new InteractionCounts.ContentPage(reactions, Map.of()));
         when(projections.toSummaries(eq(List.of(first)), any()))
                 .thenReturn(List.of(PostSummary.builder().id(20L).build()));
         when(projections.toSummaries(eq(List.of(second)), any()))
@@ -112,6 +114,9 @@ class PostServiceImplTest {
         org.junit.jupiter.api.Assertions.assertNull(last.getCursor());
         var filters = org.mockito.ArgumentCaptor.forClass(cn.jualn.miniapp.module.post.mapper.PostPageFilter.class);
         verify(postMapper, org.mockito.Mockito.times(2)).pageOrganizedPosts(filters.capture());
+        verify(interactionCounts).contentPage(TargetType.POST, java.util.Set.of(20L));
+        verify(interactionCounts).contentPage(TargetType.POST, java.util.Set.of(10L));
+        org.mockito.Mockito.verifyNoInteractions(interactService);
         assertEquals(List.of(50L, 20L), filters.getAllValues().stream().map(filter -> filter.lastId()).toList());
         assertEquals(List.of(2, 2), filters.getAllValues().stream().map(filter -> filter.pageSize()).toList());
     }

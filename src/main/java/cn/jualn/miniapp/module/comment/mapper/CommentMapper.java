@@ -13,6 +13,8 @@ public interface CommentMapper extends BaseMapper<Comment> {
     @Select("SELECT id,target_type,target_id,parent_id,community_thread,status,deleted_at FROM comment WHERE id=#{id}")
     Comment selectInteractionTarget(@Param("id") long id);
 
+    List<Comment> selectInteractionTargets(@Param("ids") Collection<Long> ids);
+
     Comment lockReplyTarget(long id);
 
     Comment lockArticleComment(@Param("id") long id);

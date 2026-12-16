@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.module.interact.service.count;
 
 import cn.jualn.miniapp.module.interact.service.access.InteractionAccess;
+import cn.jualn.miniapp.module.interact.service.access.InteractionAccess.LikePage;
 import cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions;
 import cn.jualn.miniapp.module.interact.service.subject.InteractionSubjects;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
@@ -34,17 +35,34 @@ public class InteractionCounts {
         return countLikeFromDB(targetType.getCode(), targetId);
     }
 
-    /** 只聚合本页已核验的主体。无点赞关系的主体没有聚合行，显式补全每个请求 ID。 */
-    public Map<Long, Integer> batchGetLikeCount(TargetType targetType, Collection<Long> targetIds) {
-        List<Long> ids = targetIds.stream().distinct().toList();
-        if (ids.isEmpty()) return Map.of();
-        ids.forEach(id -> access.guardPublic(targetType, id, false));
+    public record PageLikes(Map<Long, Integer> counts, Map<Long, Boolean> liked) {}
+    public record ContentPage(PageLikes likes, Map<Long, Integer> views) {}
+
+    /** 本人点赞及总数共用同一次完整核验。调用方不能提供账号、可见性标识或历史凭据。 */
+    public PageLikes pageLikes(TargetType type, Collection<Long> ids) {
+        return likes(access.requireLikePage(type, ids));
+    }
+
+    public ContentPage contentPage(TargetType type, Collection<Long> ids) {
+        access.assertContentOnly(type);
+        var page = access.requireLikePage(type, ids);
+        return new ContentPage(likes(page), views(page));
+    }
+
+    private PageLikes likes(LikePage page) {
+        if (page.ids().isEmpty()) return new PageLikes(Map.of(), Map.of());
+        int type = page.type().getCode();
+        Set<Long> mine = likeRecordMapper.selectLikedTargetIds(page.actor(), type, page.ids());
+        Map<Long, Boolean> liked = new HashMap<>();
         Map<Long, Integer> counts = new HashMap<>();
-        ids.forEach(id -> counts.put(id, 0));
-        for (LikeCountRow row : likeRecordMapper.selectLikeCountBatch(targetType.getCode(), ids)) {
+        for (Long id : page.ids()) {
+            liked.put(id, mine.contains(id));
+            counts.put(id, 0);
+        }
+        for (LikeCountRow row : likeRecordMapper.selectLikeCountBatch(type, page.ids())) {
             counts.replace(row.getTargetId(), row.getCount());
         }
-        return counts;
+        return new PageLikes(counts, liked);
     }
 
     public long getShareCount(TargetType targetType, Long targetId) {
@@ -85,42 +103,21 @@ public class InteractionCounts {
         return dbCount + (delta == null ? 0L : Math.max(0L, delta));
     }
 
-    /**
-     * 批量查询目标浏览总数。
-     *
-     * <p>读路径：
-     * <pre>
-     *   批量读取内容表 view_count
-     *   +
-     *   批量读取 Redis view_delta
-     * </pre>
-     *
-     * @param targetType 目标类型
-     * @param targetIds  目标 ID 集合
-     * @return targetId → 浏览量，无记录时为 0
-     */
-    public Map<Long, Integer> batchGetViewCount(TargetType targetType, Collection<Long> targetIds) {
-        List<Long> distinctIds = targetIds == null
-                ? List.of()
-                : targetIds.stream().filter(Objects::nonNull).distinct().toList();
-
-        if (distinctIds.isEmpty()) {
-            return Map.of();
-        }
+    /** 社区帖的浏览按业务日直接入库；其余主体保留原有的统计来源。 */
+    private Map<Long, Integer> views(LikePage page) {
+        List<Long> distinctIds = page.ids();
+        if (distinctIds.isEmpty()) return Map.of();
+        TargetType targetType = page.type();
         if (targetType == TargetType.ARTICLE) {
-            distinctIds.forEach(id -> access.guardPublic(targetType, id, false));
             Map<Long, Integer> result = new HashMap<>();
             distinctIds.forEach(id -> result.put(id, safeLongToInt(articleService.statistics(id).viewCount())));
             return result;
         }
 
-        access.assertContentOnly(targetType);
-        distinctIds.forEach(id -> access.guardPublic(targetType, id, false));
-
         // 1. DB 基准值：内容表 view_count
         Map<Long, Integer> dbCounts = batchLoadViewCountFromContentTable(targetType, distinctIds);
 
-        if (targetType == TargetType.POST && distinctIds.stream().allMatch(id -> access.isCommunityTarget(targetType, id))) {
+        if (page.communityPosts()) {
             return dbCounts;
         }
         // 2. Redis 未同步增量：view_delta

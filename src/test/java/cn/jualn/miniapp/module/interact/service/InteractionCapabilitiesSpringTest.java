@@ -15,6 +15,7 @@ import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
+import cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess;
 import cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions;
 import cn.jualn.miniapp.module.comment.service.article.ArticleCommentNotifications;
 import cn.jualn.miniapp.module.comment.api.CommentNotificationFactsService;
@@ -24,6 +25,8 @@ import cn.jualn.miniapp.module.interact.mapper.*;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.post.api.PostNotificationFactsService;
+import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
+import cn.jualn.miniapp.module.publicevent.service.query.PublicEventPublicAccess;
 import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
 import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
@@ -85,6 +88,8 @@ class InteractionCapabilitiesSpringTest {
         @Bean UserAccountService accounts() { return mock(UserAccountService.class); }
         @Bean NotifyService notifications() { return mock(NotifyService.class); }
         @Bean ArticleInteractions articles() { return mock(ArticleInteractions.class); }
+        @Bean ActivityPublicAccess activities() { return mock(ActivityPublicAccess.class); }
+        @Bean PublicEventPublicAccess events() { return mock(PublicEventPublicAccess.class); }
         @Bean CommentTargetAccess access() { return mock(CommentTargetAccess.class); }
         @Bean ArticleCommentNotifications articleComments() { return mock(ArticleCommentNotifications.class); }
     }
@@ -245,6 +250,10 @@ class InteractionCapabilitiesSpringTest {
             row.setTargetId(42L);
             row.setCount(3);
             var ids = List.of(42L, 43L);
+            if (type == TargetType.POST) {
+                when(context.getBean(PostPublicAccess.class).interactionPage(ids))
+                        .thenReturn(new PostPublicAccess.InteractionPage(Set.copyOf(ids), true));
+            }
             when(mapper.selectLikeCountBatch(type.getCode(), ids)).thenReturn(List.of(row));
             when(mapper.selectLikedTargetIds(7L, type.getCode(), ids)).thenReturn(Set.of(42L));
 
@@ -253,10 +262,14 @@ class InteractionCapabilitiesSpringTest {
             assertTrue(likes.isLiked(type, 42L));
             assertFalse(likes.isLiked(type, 43L));
             var page = List.of(42L, 43L, 42L);
-            assertEquals(Map.of(42L, 3, 43L, 0), counts.batchGetLikeCount(type, page));
-            assertEquals(Map.of(42L, true, 43L, false), likes.batchIsLiked(type, page));
-            assertTrue(counts.batchGetLikeCount(type, List.of()).isEmpty());
-            assertTrue(likes.batchIsLiked(type, List.of()).isEmpty());
+            var reactions = counts.pageLikes(type, page);
+            assertEquals(Map.of(42L, 3, 43L, 0), reactions.counts());
+            assertEquals(Map.of(42L, true, 43L, false), reactions.liked());
+            var empty = counts.pageLikes(type, List.of());
+            assertTrue(empty.counts().isEmpty());
+            assertTrue(empty.liked().isEmpty());
+            if (type == TargetType.COMMENT) verify(context.getBean(CommentTargetAccess.class)).requirePublicPage(ids);
+            else verifyNoInteractions(context.getBean(CommentTargetAccess.class));
             verify(mapper, times(2)).selectCount(any());
             verify(mapper, times(2)).exists(any());
             verify(mapper).selectLikeCountBatch(type.getCode(), ids);
@@ -268,27 +281,96 @@ class InteractionCapabilitiesSpringTest {
 
     @Test void oneWithdrawnSubjectAbortsTheWholeBatchBeforeReadingAnyLikes() {
         try (var context = new AnnotationConfigApplicationContext(Config.class)) {
-            doThrow(ContractProblemException.notFound("hidden")).when(context.getBean(CommentTargetAccess.class))
-                    .requireSubject(TargetType.ACTIVITY, 43L, false);
+            doThrow(ContractProblemException.notFound("hidden")).when(context.getBean(ActivityPublicAccess.class))
+                    .require(43L, false);
             var page = List.of(42L, 43L);
             assertThrows(ContractProblemException.class, () -> context.getBean(InteractionCounts.class)
-                    .batchGetLikeCount(TargetType.ACTIVITY, page));
-            assertThrows(ContractProblemException.class, () -> context.getBean(InteractionLikeQueries.class)
-                    .batchIsLiked(TargetType.ACTIVITY, page));
+                    .pageLikes(TargetType.ACTIVITY, page));
+            assertThrows(ContractProblemException.class, () -> context.getBean(InteractionCounts.class)
+                    .contentPage(TargetType.ACTIVITY, page));
             verifyNoInteractions(context.getBean(LikeRecordMapper.class), context.getBean(RedisService.class));
         }
     }
 
     @Test void hiddenSubjectsCannotUseCountCachesOrPersistenceFallbacks() {
         try (var context = new AnnotationConfigApplicationContext(Config.class)) {
-            doThrow(ContractProblemException.notFound("帖子不存在")).when(context.getBean(CommentTargetAccess.class))
-                    .requireSubject(TargetType.POST, 42L, false);
+            doThrow(ContractProblemException.notFound("帖子不存在")).when(context.getBean(PostPublicAccess.class))
+                    .require(42L, false);
             var counts = context.getBean(InteractionCounts.class);
             assertThrows(ContractProblemException.class, () -> counts.getLikeCount(TargetType.POST, 42L));
             assertThrows(ContractProblemException.class, () -> counts.getShareCount(TargetType.POST, 42L));
             assertThrows(ContractProblemException.class, () -> counts.getViewCount(TargetType.POST, 42L));
             verifyNoInteractions(context.getBean(RedisService.class), context.getBean(LikeRecordMapper.class),
                     context.getBean(ShareRecordMapper.class));
+        }
+    }
+
+    @Test void directSubjectsUseOwnerReadOrWriteGuardsAndNeverCommentOrCounterDispatch() {
+        try (var context = new AnnotationConfigApplicationContext(Config.class)) {
+            var access = context.getBean(InteractionAccess.class);
+            var posts = context.getBean(PostPublicAccess.class);
+            var activities = context.getBean(ActivityPublicAccess.class);
+            var events = context.getBean(PublicEventPublicAccess.class);
+            var articles = context.getBean(ArticleInteractions.class);
+            for (boolean mutation : List.of(false, true)) {
+                access.guardPublic(TargetType.POST, 10L, mutation);
+                access.guardPublic(TargetType.ACTIVITY, 11L, mutation);
+                access.guardPublic(TargetType.EXAM, 12L, mutation);
+                access.guardPublic(TargetType.ARTICLE, 13L, mutation);
+                verify(posts).require(10L, mutation);
+                verify(activities).require(11L, mutation);
+                verify(events).require(12L, mutation);
+            }
+            verify(articles).assertPublic(13L);
+            verify(articles).lockInteraction(13L, false);
+            verify(context.getBean(UserAccountService.class), times(2)).assertLoginAllowed(7L);
+            verifyNoInteractions(context.getBean(CommentTargetAccess.class), context.getBean(InteractionSubjects.class));
+        }
+    }
+
+    @Test void articleCommentCountRequiresTheCurrentActorEvenOnTheLegacyAnonymousRoute() {
+        try (var context = new AnnotationConfigApplicationContext(Config.class)) {
+            var comments = context.getBean(CommentTargetAccess.class);
+            var counts = context.getBean(InteractionCounts.class);
+            when(comments.articleId(10L)).thenReturn(99L);
+            UserContext.clear();
+            assertEquals(401, assertThrows(ContractProblemException.class,
+                    () -> counts.getLikeCount(TargetType.COMMENT, 10L)).getStatus().value());
+            UserContext.setUserId(8L);
+            doThrow(ContractProblemException.forbidden("banned"))
+                    .when(context.getBean(UserAccountService.class)).assertLoginAllowed(8L);
+            assertEquals(403, assertThrows(ContractProblemException.class,
+                    () -> counts.getLikeCount(TargetType.COMMENT, 10L)).getStatus().value());
+            verify(comments, never()).requirePublic(anyLong(), anyBoolean());
+            verifyNoInteractions(context.getBean(LikeRecordMapper.class));
+        }
+    }
+
+    @Test void contentPageChecksAllDistinctIdsBeforeReadingAnyFactsAndDoesNotReuseEligibilityAcrossActors() {
+        try (var context = new AnnotationConfigApplicationContext(Config.class)) {
+            var ids = List.of(42L, 43L);
+            var posts = context.getBean(PostPublicAccess.class);
+            var mapper = context.getBean(LikeRecordMapper.class);
+            var subject = mock(cn.jualn.miniapp.module.interact.api.InteractionSubject.class);
+            when(context.getBean(InteractionSubjects.class).require(TargetType.POST)).thenReturn(subject);
+            when(subject.viewCounts(ids)).thenReturn(Map.of(42L, 4, 43L, 2));
+            when(posts.interactionPage(ids)).thenReturn(new PostPublicAccess.InteractionPage(Set.copyOf(ids), true),
+                    new PostPublicAccess.InteractionPage(Set.of(42L), true));
+            when(mapper.selectLikedTargetIds(7L, TargetType.POST.getCode(), ids)).thenReturn(Set.of(42L));
+            var counts = context.getBean(InteractionCounts.class);
+            var page = counts.contentPage(TargetType.POST, List.of(42L, 43L, 42L));
+            assertEquals(Map.of(42L, true, 43L, false), page.likes().liked());
+            assertEquals(Map.of(42L, 4, 43L, 2), page.views());
+            UserContext.setUserId(8L);
+            assertEquals(404, assertThrows(ContractProblemException.class,
+                    () -> counts.contentPage(TargetType.POST, ids)).getStatus().value());
+            verify(posts, times(2)).interactionPage(ids);
+            verifyNoMoreInteractions(posts);
+            verify(mapper).selectLikedTargetIds(7L, TargetType.POST.getCode(), ids);
+            verify(mapper).selectLikeCountBatch(TargetType.POST.getCode(), ids);
+            verifyNoMoreInteractions(mapper);
+            verify(subject).viewCounts(ids);
+            verifyNoInteractions(context.getBean(CommentTargetAccess.class), context.getBean(RedisService.class));
         }
     }
 

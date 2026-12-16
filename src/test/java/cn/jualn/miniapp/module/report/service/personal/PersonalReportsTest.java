@@ -4,6 +4,7 @@ import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.result.PageResult;
+import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
 import cn.jualn.miniapp.module.report.entity.Report;
 import cn.jualn.miniapp.module.report.model.ReportReason;
 import cn.jualn.miniapp.module.report.model.ReportStatus;
@@ -41,6 +42,7 @@ class PersonalReportsTest {
 
     @Mock private ReportMapper reportMapper;
     @Mock private SubjectExistenceService targetValidator;
+    @Mock private PostPublicAccess posts;
     @Mock private cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess targets;
     @InjectMocks private PersonalReports service;
 
@@ -74,10 +76,10 @@ class PersonalReportsTest {
         PersonalReport result = service.createReport(request);
 
         ArgumentCaptor<Report> captor = ArgumentCaptor.forClass(Report.class);
-        var order = org.mockito.Mockito.inOrder(targets, reportMapper);
-        order.verify(targets).requireSubject(TargetType.POST, 100L, true);
+        var order = org.mockito.Mockito.inOrder(posts, reportMapper);
+        order.verify(posts).require(100L, true);
         order.verify(reportMapper).insert(captor.capture());
-        org.mockito.Mockito.verifyNoInteractions(targetValidator);
+        org.mockito.Mockito.verifyNoInteractions(targetValidator, targets);
         Report saved = captor.getValue();
         assertEquals(10L, saved.getReporterId());
         assertEquals(ReportStatus.PENDING.getCode(), saved.getStatus());
@@ -129,7 +131,7 @@ class PersonalReportsTest {
         service.createReport(CreateReportCommand.builder().targetType(TargetType.COMMENT)
                 .targetId(17L).reason(ReportReason.OTHER).build());
         verify(targets).requirePublic(17L, true);
-        org.mockito.Mockito.verifyNoInteractions(targetValidator);
+        org.mockito.Mockito.verifyNoInteractions(targetValidator, posts);
     }
 
     @Test
@@ -157,6 +159,6 @@ class PersonalReportsTest {
         var historical = service.getMyReport(51L);
         assertEquals(503, assertThrows(ContractProblemException.class,
                 historical::outcomeForReporter).getStatus().value());
-        org.mockito.Mockito.verifyNoInteractions(targets, targetValidator);
+        org.mockito.Mockito.verifyNoInteractions(targets, targetValidator, posts);
     }
 }

@@ -90,10 +90,9 @@ public class ArticleComments {
         }
         if (page.isEmpty()) return new ArticleCommentPage(List.of(), next);
         var ids = page.stream().map(Comment::getId).toList();
-        var counts = interactionCounts.batchGetLikeCount(TargetType.COMMENT, ids);
-        var liked = interactionLikeQueries.batchIsLiked(TargetType.COMMENT, ids);
+        var likes = interactionCounts.pageLikes(TargetType.COMMENT, ids);
         return new ArticleCommentPage(page.stream()
-                .map(row -> result(row, counts.get(row.getId()), liked.get(row.getId())))
+                .map(row -> result(row, likes.counts().get(row.getId()), likes.liked().get(row.getId())))
                 .toList(), next);
     }
 

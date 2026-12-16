@@ -43,18 +43,6 @@ public class InteractionLikeQueries {
         return hasLike(userId, targetType, targetId);
     }
 
-    public Map<Long, Boolean> batchIsLiked(TargetType targetType, Collection<Long> targetIds) {
-        Long userId = access.requireLogin();
-        access.assertLikeAllowed(targetType);
-        List<Long> ids = targetIds.stream().distinct().toList();
-        if (ids.isEmpty()) return Map.of();
-        ids.forEach(id -> access.guardPublic(targetType, id, false));
-        Set<Long> liked = likeRecordMapper.selectLikedTargetIds(userId, targetType.getCode(), ids);
-        Map<Long, Boolean> result = new HashMap<>();
-        for (Long id : ids) result.put(id, liked.contains(id));
-        return result;
-    }
-
     public List<LikeHistoryEntry> pageUserLikes(UserLikeQuery query) {
         UserLikeQuery actualQuery = query == null ? new UserLikeQuery() : query;
         Long actorId = access.requireLogin();
@@ -72,15 +60,36 @@ public class InteractionLikeQueries {
             var window = historyWindow(actorId, actualQuery.getTargetType(), cursor, pageSize);
             List<LikeRecord> chunk = likeRecordMapper.selectList(window);
             if (chunk.isEmpty()) break;
-            for (LikeRecord record : chunk) {
-                if (publicLikeRecord(record))
-                    result.add(LikeHistoryEntry.builder().id(record.getId()).targetId(record.getTargetId()).build());
-                if (result.size() == pageSize) return result;
+            if (chunk.stream().allMatch(row -> Objects.equals(row.getTargetType(), TargetType.POST.getCode()))) {
+                collectPosts(chunk, result, pageSize);
+            } else {
+                for (LikeRecord record : chunk) {
+                    if (publicLikeRecord(record)) result.add(historyEntry(record));
+                    if (result.size() == pageSize) return result;
+                }
             }
             cursor = chunk.get(chunk.size() - 1).getId();
             if (chunk.size() < pageSize) break;
         }
         return result;
+    }
+
+    private void collectPosts(List<LikeRecord> chunk, List<LikeHistoryEntry> result, int pageSize) {
+        // 部分页只校验还能装入的窗口，避免尾部无关帖子影响本页返回或改变游标。
+        int start = 0;
+        while (start < chunk.size() && result.size() < pageSize) {
+            int end = Math.min(chunk.size(), start + pageSize - result.size());
+            var window = chunk.subList(start, end);
+            var visible = access.visiblePostHistory(window.stream().map(LikeRecord::getTargetId).distinct().toList());
+            for (LikeRecord record : window) {
+                if (visible.contains(record.getTargetId())) result.add(historyEntry(record));
+            }
+            start = end;
+        }
+    }
+
+    private LikeHistoryEntry historyEntry(LikeRecord record) {
+        return LikeHistoryEntry.builder().id(record.getId()).targetId(record.getTargetId()).build();
     }
 
     private int normalizePageSize(Integer pageSize) {

@@ -17,6 +17,8 @@ import cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess;
 import cn.jualn.miniapp.module.comment.service.article.ArticleCommentNotifications;
 import cn.jualn.miniapp.module.comment.service.article.ArticleComments;
 import cn.jualn.miniapp.module.comment.service.author.CommentService;
+import cn.jualn.miniapp.module.comment.service.community.CommentThread;
+import cn.jualn.miniapp.module.comment.service.community.CommentThreads;
 import cn.jualn.miniapp.module.comment.service.author.CommentServiceImpl;
 import cn.jualn.miniapp.module.comment.service.community.CommunityCommentService;
 import cn.jualn.miniapp.module.comment.service.governance.CommentGovernanceService;
@@ -199,6 +201,43 @@ class PostCommunityDatabaseTest {
         var item=threads.replies(post,root,null,20,null).getList().get(0);assertNull(item.replyToUser());
         assertThrows(RuntimeException.class,()->context.getBean(CommentTargetAccess.class).requireReplyRoot(root,TargetType.POST,post));
     }
+    @Test void threadPageLimitsRootsBeforePreviewAndCountsAllVisibleRepliesForEachRoot() {
+        long post = create("thread page");
+        passed(post);
+        var writer = context.getBean(CommentService.class);
+        var threads = context.getBean(CommentThreads.class);
+        long older = writer.createComment(comment(post, null, null, "older root"));
+        publish(older);
+        long newer = writer.createComment(comment(post, null, null, "newer root"));
+        publish(newer);
+        long first = writer.createComment(comment(post, newer, newer, "first"));
+        publish(first);
+        long second = writer.createComment(comment(post, newer, first, "second"));
+        publish(second);
+        long third = writer.createComment(comment(post, newer, newer, "third"));
+        publish(third);
+        writer.createComment(comment(post, newer, newer, "pending"));
+        var page = threads.roots(post, null, 1);
+        assertTrue(page.getHasMore());
+        assertEquals(newer, page.getNextCursor());
+        var top = (CommentThread.VisibleRoot) page.getList().get(0);
+        assertEquals(3, top.replyCount());
+        assertEquals(List.of(third, second), top.previewReplies().stream().map(CommentThread.Reply::id).toList());
+        assertNotNull(top.previewReplies().get(1).replyToUser());
+        var tail = threads.roots(post, page.getNextCursor(), 1);
+        assertFalse(tail.getHasMore());
+        var empty = (CommentThread.VisibleRoot) tail.getList().get(0);
+        assertEquals(older, empty.id());
+        assertEquals(0, empty.replyCount());
+        assertTrue(empty.previewReplies().isEmpty());
+        // A malformed historical cross-thread pointer must not disclose an unrelated author's identity.
+        db.update("UPDATE comment SET reply_to_comment_id=? WHERE id=?", older, second);
+        var replies = threads.replies(post, newer, null, 2, null);
+        assertEquals(List.of(third, second), replies.getList().stream().map(CommentThread.Reply::id).toList());
+        assertEquals(second, replies.getNextCursor());
+        assertNull(replies.getList().get(1).replyToUser());
+    }
+
     @Test void provenHideRestoreAndAuthorDeletionAreIndependent() {
         long id=create("managed");passed(id);var governance=context.getBean(PostGovernanceService.class);
         var action=PostModerationCommand.builder().operatorId(99102L).postId(id).reason("management correction").build();
@@ -655,7 +694,7 @@ class PostCommunityDatabaseTest {
     static class Config {
         @Bean DataSource source(){var ds=new DriverManagerDataSource(System.getProperty("community.test.jdbcUrl")+"?allowPublicKeyRetrieval=true&sslMode=DISABLED&serverTimezone=Asia/Shanghai","root","");var properties=new java.util.Properties();properties.setProperty("sessionVariables","time_zone='+08:00'");ds.setConnectionProperties(properties);return ds;}
         @Bean DataSourceTransactionManager transactions(DataSource ds){return new DataSourceTransactionManager(ds);}
-        @Bean SqlSessionFactory sessions(DataSource ds)throws Exception{var f=new MybatisSqlSessionFactoryBean();f.setDataSource(ds);var c=new MybatisConfiguration();c.setMapUnderscoreToCamelCase(true);f.setConfiguration(c);var g=new com.baomidou.mybatisplus.core.config.GlobalConfig();g.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC()));g.setDbConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig.DbConfig());g.getDbConfig().setLogicNotDeleteValue("NULL");g.getDbConfig().setLogicDeleteValue("NOW()");f.setGlobalConfig(g);f.setMapperLocations(new ClassPathResource("mapper/PostOrganizationMapper.xml"),new ClassPathResource("mapper/MentorAnswerEvidence.xml"), new ClassPathResource("mapper/MentorQuestionMapper.xml"), new ClassPathResource("mapper/PostMapper.xml"),new ClassPathResource("mapper/CommentMapper.xml"),new ClassPathResource("mapper/ReportMapper.xml"),new ClassPathResource("mapper/LikeRecordMapper.xml"),new ClassPathResource("mapper/ActivityAudienceProjection.xml"),new ClassPathResource("mapper/SearchDocMapper.xml"));return f.getObject();}
+        @Bean SqlSessionFactory sessions(DataSource ds)throws Exception{var f=new MybatisSqlSessionFactoryBean();f.setDataSource(ds);var c=new MybatisConfiguration();c.setMapUnderscoreToCamelCase(true);f.setConfiguration(c);var g=new com.baomidou.mybatisplus.core.config.GlobalConfig();g.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC()));g.setDbConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig.DbConfig());g.getDbConfig().setLogicNotDeleteValue("NULL");g.getDbConfig().setLogicDeleteValue("NOW()");f.setGlobalConfig(g);f.setMapperLocations(new ClassPathResource("mapper/PostOrganizationMapper.xml"),new ClassPathResource("mapper/MentorAnswerEvidence.xml"), new ClassPathResource("mapper/MentorQuestionMapper.xml"), new ClassPathResource("mapper/PostMapper.xml"),new ClassPathResource("mapper/CommentMapper.xml"),new ClassPathResource("mapper/CommunityCommentMapper.xml"),new ClassPathResource("mapper/ReportMapper.xml"),new ClassPathResource("mapper/LikeRecordMapper.xml"),new ClassPathResource("mapper/ActivityAudienceProjection.xml"),new ClassPathResource("mapper/SearchDocMapper.xml"));return f.getObject();}
         <T> MapperFactoryBean<T> mapper(Class<T> t,SqlSessionFactory s){var f=new MapperFactoryBean<>(t);f.setSqlSessionFactory(s);return f;}
         @Bean MapperFactoryBean<PostMapper> posts(SqlSessionFactory s){return mapper(PostMapper.class,s);}
         @Bean MapperFactoryBean<PostCommunityMapper> community(SqlSessionFactory s){return mapper(PostCommunityMapper.class,s);}

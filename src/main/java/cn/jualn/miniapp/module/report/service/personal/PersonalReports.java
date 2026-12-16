@@ -5,6 +5,7 @@ import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.result.PageResult;
 import cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess;
+import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
 import cn.jualn.miniapp.module.report.entity.Report;
 import cn.jualn.miniapp.module.report.model.ReportReason;
 import cn.jualn.miniapp.module.report.model.ReportStatus;
@@ -30,6 +31,7 @@ public class PersonalReports {
 
     private final ReportMapper reportMapper;
     private final SubjectExistenceService targetValidator;
+    private final PostPublicAccess posts;
     private final CommentTargetAccess targets;
 
     @Transactional(rollbackFor = Exception.class)
@@ -115,7 +117,10 @@ public class PersonalReports {
 
     private void requireReportableTarget(TargetType type, Long id) {
         switch (type) {
-            case POST -> targets.requireSubject(TargetType.POST, id, true);
+            case POST -> {
+                if (id == null) throw ContractProblemException.badRequest("请求参数错误");
+                posts.require(id, true);
+            }
             case COMMENT -> targets.requirePublic(id, true);
             // Preserve the legacy input only; unsupported account checks never grant a new entitlement.
             case USER -> targetValidator.assertExists(type, id);

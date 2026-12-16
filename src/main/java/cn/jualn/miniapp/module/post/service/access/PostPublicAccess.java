@@ -9,7 +9,12 @@ import cn.jualn.miniapp.module.post.model.PostType;
 import cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
@@ -37,6 +42,55 @@ public class PostPublicAccess {
             throw ContractProblemException.notFound("帖子不存在");
         }
         return new PostCommentAccess(post.getUserId(), post.getPostType());
+    }
+
+    /** 点赞历史跳过不可见项，已选定的展示页则必须全部仍可访问。 */
+    public record InteractionPage(Set<Long> visibleIds, boolean allCommunity) {
+        public InteractionPage {
+            visibleIds = Set.copyOf(visibleIds);
+        }
+
+        public void requireAll(Collection<Long> ids) {
+            if (!visibleIds.containsAll(ids)) throw ContractProblemException.notFound("帖子不存在");
+        }
+    }
+
+    /** 普通帖子一次读取可见性和真实类型。未命中不能推断为普通帖，须按单项规则核实成长关联和当前成员资格。 */
+    public InteractionPage interactionPage(Collection<Long> ids) {
+        if (ids.isEmpty()) return new InteractionPage(Set.of(), false);
+        var query = new LambdaQueryWrapper<Post>()
+                .select(Post::getId, Post::getPostType, Post::getDeletedAt, Post::getAdminHidden,
+                        Post::getStatus, Post::getAuditStatus, Post::getCommunityVersion, Post::getTemporaryVisibleUntil)
+                .in(Post::getId, ids);
+        excludeGrowth(query);
+        var ordinary = new HashMap<Long, Post>();
+        posts.selectList(query).forEach(row -> ordinary.put(row.getId(), row));
+        var allowed = new HashSet<Long>();
+        boolean allCommunity = true;
+        for (Long id : ids) {
+            Post row = ordinary.get(id);
+            String type;
+            if (row == null) {
+                try {
+                    type = require(id, false).postType();
+                } catch (ContractProblemException failure) {
+                    if (failure.getStatus() == HttpStatus.NOT_FOUND) continue;
+                    throw failure;
+                }
+            } else {
+                if (!visible(row, LocalDateTime.now(TimeConfig.BUSINESS_ZONE))) continue;
+                type = row.getPostType();
+            }
+            allowed.add(id);
+            allCommunity &= PostType.isCommunityCode(type);
+        }
+        return new InteractionPage(allowed, allCommunity);
+    }
+
+    /** 普通社区帖撤下后仍可撤赞；成长记录不能借底帖类型绕过当前组织资格。 */
+    public boolean isCommunityInteraction(long id) {
+        if (isGrowth(id)) return PostType.isCommunityCode(require(id, false).postType());
+        return isNormal(id);
     }
 
     public boolean isPubliclyVisible(long id) { var p=posts.selectById(id);return p!=null && growth.getObject().link(id)==null && visible(p,LocalDateTime.now(TimeConfig.BUSINESS_ZONE)); }

@@ -11,8 +11,7 @@ import cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess;
 import cn.jualn.miniapp.module.comment.service.mentor.MentorAnswers;
 import cn.jualn.miniapp.module.comment.service.mentor.PostQaCommentPolicy;
 import cn.jualn.miniapp.module.interact.service.count.InteractionCounts;
-import cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries;
-import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
+import cn.jualn.miniapp.module.post.model.PostWritePermission;
 import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
 import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -20,7 +19,6 @@ import java.util.*;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.util.CollectionUtils;
 
 @Service
 @RequiredArgsConstructor
@@ -31,17 +29,14 @@ public class CommentQueries {
     private final PostQaCommentPolicy qaPolicy;
     private final CommentMapper commentMapper;
     private final CommentReadProjection projection;
-    private final PostPublicAccess postAccess;
     private final PublicProfiles userService;
     private final CommentTargetAccess targetAccess;
     private final InteractionCounts interactionCounts;
-    private final InteractionLikeQueries interactionLikeQueries;
 
     public PageResult<CommentSummary> pageComment(CommentListQuery query) {
         assertTargetType(query.getTargetType());
         Long targetId = requireTargetId(query.getTargetId());
-        targetAccess.requireSubject(query.getTargetType(), targetId, false);
-        var subjectAccess = query.getTargetType() == TargetType.POST ? postAccess.require(targetId, false) : null;
+        var subjectAccess = targetAccess.requireSubject(query.getTargetType(), targetId, false);
         int pageSize = normalizePageSize(query.getPageSize());
 
         LambdaQueryWrapper<Comment> wrapper = new LambdaQueryWrapper<Comment>()
@@ -57,26 +52,26 @@ public class CommentQueries {
 
         List<Comment> comments = commentMapper.selectList(wrapper);
 
-        Set<Long> commentIds = comments.stream()
-                .map(Comment::getId).collect(Collectors.toSet());
-        Set<Long> userIds = comments.stream()
-                .map(Comment::getUserId)
-                .collect(Collectors.toSet());
-
-        Map<Long, UserSimpleBO> userMap = userService.batchGetSimple(userIds);
-        Map<Long, Boolean> likedMap = interactionLikeQueries.batchIsLiked(TargetType.COMMENT, commentIds);
-        Map<Long, Integer> likeCountMap = interactionCounts.batchGetLikeCount(TargetType.COMMENT, commentIds);
-        Map<Long, List<ReplySummary>> previewRepliesMap = batchGetPreviewReplies(commentIds, subjectAccess);
-
-        CommentReadContext context = CommentReadContext.builder()
-                .userMap(userMap).likedMap(likedMap).previewRepliesMap(previewRepliesMap)
-                .likeCountMap(likeCountMap).build();
-
-        List<CommentSummary> list = projection.summaries(comments, context);
+        var rootIds = comments.stream().map(Comment::getId).toList();
+        List<Comment> previews = rootIds.isEmpty() ? List.of()
+                : commentMapper.selectTopNByParentIds(rootIds, PREVIEW_REPLY_COUNT);
+        var nodes = new ArrayList<>(comments);
+        nodes.addAll(previews);
+        var context = readContext(nodes);
         var permission = qaPolicy.replyPermission(subjectAccess, UserContext.getUserId());
+        boolean qa = subjectAccess != null && "MENTOR_QA".equals(subjectAccess.postType());
+        var previewsByRoot = previews.stream()
+                .map(reply -> preview(reply, context, permission, qa))
+                .collect(Collectors.groupingBy(ReplySummary::getParentId));
+
+        context.setPreviewRepliesMap(previewsByRoot);
+        List<CommentSummary> list = projection.summaries(comments, context);
         for (int i = 0; i < list.size(); i++) {
             list.get(i).setReplyPermission(permission);
-            if(subjectAccess!=null && "MENTOR_QA".equals(subjectAccess.postType())){list.get(i).setKind("MENTOR_ANSWER");list.get(i).setMentorAnswer(mentorAnswers.getObject().attribution(comments.get(i).getId()));}
+            if (qa) {
+                list.get(i).setKind("MENTOR_ANSWER");
+                list.get(i).setMentorAnswer(mentorAnswers.getObject().attribution(comments.get(i).getId()));
+            }
         }
 
         PageResult<CommentSummary> result = PageResult.of(list, comments.size() == pageSize);
@@ -88,8 +83,7 @@ public class CommentQueries {
         CommentListQuery actualQuery = query == null ? new CommentListQuery() : query;
         assertTargetType(actualQuery.getTargetType());
         Long targetId = requireTargetId(actualQuery.getTargetId());
-        targetAccess.requireSubject(actualQuery.getTargetType(), targetId, false);
-        var subjectAccess = actualQuery.getTargetType() == TargetType.POST ? postAccess.require(targetId, false) : null;
+        var subjectAccess = targetAccess.requireSubject(actualQuery.getTargetType(), targetId, false);
         targetAccess.requireReplyRoot(actualQuery.getParentId(), actualQuery.getTargetType(), targetId);
         int pageSize = normalizePageSize(actualQuery.getPageSize());
 
@@ -106,27 +100,7 @@ public class CommentQueries {
 
         List<Comment> comments = commentMapper.selectList(wrapper);
 
-        Set<Long> userIds = comments.stream()
-                .map(Comment::getUserId)
-                .collect(Collectors.toSet());
-        Set<Long> replyUserIds = comments.stream()
-                .map(Comment::getReplyToUid)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
-        Set<Long> commentIds = comments.stream()
-                .map(Comment::getId).collect(Collectors.toSet());
-        Set<Long> allUserIds = new HashSet<>(userIds);
-        allUserIds.addAll(replyUserIds);
-
-        Map<Long, UserSimpleBO> userMap = userService.batchGetSimple(allUserIds);
-        Map<Long, Boolean> likedMap = interactionLikeQueries.batchIsLiked(TargetType.COMMENT, commentIds);
-        Map<Long, Integer> likeCountMap = interactionCounts.batchGetLikeCount(TargetType.COMMENT, commentIds);
-
-        CommentReadContext context = CommentReadContext.builder()
-                .userMap(userMap).replyUserMap(userMap)
-                .likedMap(likedMap).likeCountMap(likeCountMap).build();
-
-        List<ReplySummary> list = projection.replies(comments, context);
+        List<ReplySummary> list = projection.replies(comments, readContext(comments));
         var permission = qaPolicy.replyPermission(subjectAccess, UserContext.getUserId());
         for (int i = 0; i < list.size(); i++) {
             list.get(i).setReplyPermission(permission);
@@ -138,43 +112,24 @@ public class CommentQueries {
         return result;
     }
 
-    private Map<Long, List<ReplySummary>> batchGetPreviewReplies(Collection<Long> parentIds, cn.jualn.miniapp.module.post.api.PostCommentAccess postAccess) {
-        if (CollectionUtils.isEmpty(parentIds)) return Collections.emptyMap();
-
-        // 1. ROW_NUMBER 取每个 parent 前 N 条
-        List<Comment> replies = commentMapper.selectTopNByParentIds(parentIds,
-                PREVIEW_REPLY_COUNT);
-
-        if (replies.isEmpty()) return Collections.emptyMap();
-
-        // 2. 收集需要查询的用户 ID（作者 + 被回复者）
+    /** 同页根评论和预览回复共用一次真实主体检查及一次点赞事实聚合。 */
+    private CommentReadContext readContext(List<Comment> nodes) {
         Set<Long> userIds = new HashSet<>();
-        replies.forEach(r -> {
-            userIds.add(r.getUserId());
-            if (r.getReplyToUid() != null) userIds.add(r.getReplyToUid());
-        });
+        for (Comment node : nodes) {
+            userIds.add(node.getUserId());
+            if (node.getParentId() != null && node.getReplyToUid() != null) userIds.add(node.getReplyToUid());
+        }
+        Map<Long, UserSimpleBO> profiles = userService.batchGetSimple(userIds);
+        var likes = interactionCounts.pageLikes(TargetType.COMMENT, nodes.stream().map(Comment::getId).toList());
+        return CommentReadContext.builder().userMap(profiles).replyUserMap(profiles)
+                .likedMap(likes.liked()).likeCountMap(likes.counts()).build();
+    }
 
-        // 3. 批量查询
-        Set<Long> replyIds = replies.stream()
-                .map(Comment::getId).collect(Collectors.toSet());
-        Map<Long, Boolean> likedMap = interactionLikeQueries.batchIsLiked(TargetType.COMMENT, replyIds);
-        Map<Long, UserSimpleBO> userMap = userService.batchGetSimple(userIds);
-        Map<Long, Integer> likeCountMap = interactionCounts.batchGetLikeCount(TargetType.COMMENT, replyIds);
-
-        CommentReadContext context = CommentReadContext.builder()
-                .userMap(userMap).replyUserMap(userMap)
-                .likedMap(likedMap).likeCountMap(likeCountMap).build();
-
-        // 4. 组装回复摘要，按 parentId 分组
-        var permission = qaPolicy.replyPermission(postAccess, UserContext.getUserId());
-        return replies.stream()
-                .map(r -> {
-                    var value = projection.reply(r, context);
-                    value.setReplyPermission(permission);
-                    if(postAccess!=null && "MENTOR_QA".equals(postAccess.postType()))value.setKind("DISCUSSION");
-                    return value;
-                })
-                .collect(Collectors.groupingBy(ReplySummary::getParentId));
+    private ReplySummary preview(Comment row, CommentReadContext context, PostWritePermission permission, boolean qa) {
+        var reply = projection.reply(row, context);
+        reply.setReplyPermission(permission);
+        if (qa) reply.setKind("DISCUSSION");
+        return reply;
     }
 
     private Long requireTargetId(Long targetId) {

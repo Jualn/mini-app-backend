@@ -176,16 +176,11 @@ public class PostQueries {
                 posts.stream().map(Post::getUserId).toList());
         Map<Long, List<AttachmentSummary>> attachmentMap =
                 mediaService.batchListSimpleAttachments(TargetType.POST, postIds);
-        Map<Long, Boolean> likedMap =
-                interactionLikeQueries.batchIsLiked(TargetType.POST, postIds);
-        Map<Long, Integer> likeCountMap =
-                interactionCounts.batchGetLikeCount(TargetType.POST, postIds);
-        Map<Long, Integer> viewCountMap =
-                interactionCounts.batchGetViewCount(TargetType.POST, postIds);
+        var interactions = interactionCounts.contentPage(TargetType.POST, postIds);
 
         PostListContext context = PostListContext.builder()
-                .userMap(userMap).likedMap(likedMap)
-                .likeCountMap(likeCountMap).viewCountMap(viewCountMap)
+                .userMap(userMap).likedMap(interactions.likes().liked())
+                .likeCountMap(interactions.likes().counts()).viewCountMap(interactions.views())
                 .attachmentMap(attachmentMap).build();
         var result = projections.toSummaries(posts, context);
         enrichOrganization(posts, result);

@@ -349,6 +349,7 @@ class SecurityFoundationDatabaseHttpTest {
         @Bean WxClient wx() {return mock(WxClient.class);}
         @Bean cn.jualn.miniapp.module.subject.service.SubjectExistenceService targets() {return mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class);}
         @Bean cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess commentTargets() {return mock(cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess.class);}
+        @Bean cn.jualn.miniapp.module.post.service.access.PostPublicAccess postTargets() {return mock(cn.jualn.miniapp.module.post.service.access.PostPublicAccess.class);}
         @Bean cn.jualn.miniapp.module.report.service.casework.ReportCaseQueries reportQueries() {return mock(cn.jualn.miniapp.module.report.service.casework.ReportCaseQueries.class);}
         @Bean cn.jualn.miniapp.module.report.service.casework.ReportCaseDecisions adminReportCases() {return mock(cn.jualn.miniapp.module.report.service.casework.ReportCaseDecisions.class);}
     }

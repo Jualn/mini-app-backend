@@ -25,7 +25,11 @@ public final class CommunityVisibility {
     }
 
     String kind(Comment comment) {
-        if (!posts.isQa(comment.getTargetId())) return null;
+        return kind(comment, posts.isQa(comment.getTargetId()));
+    }
+
+    static String kind(Comment comment, boolean qa) {
+        if (!qa) return null;
         return comment.getParentId() == null ? "MENTOR_ANSWER" : "DISCUSSION";
     }
 

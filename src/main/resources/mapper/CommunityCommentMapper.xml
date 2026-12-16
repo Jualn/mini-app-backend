@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper">
+    <!-- 线程列表、单根翻页和计数共用：历史回复不能因根删除后有占位而重新公开。 -->
+    <sql id="visibleRootOrPlaceholder">
+        ((p.status = 1 AND p.deleted_at IS NULL) OR (p.status IN (3, 4) AND r.community_thread = TRUE))
+    </sql>
+    <sql id="visibleReplies">
+        FROM comment r JOIN comment p ON p.id = r.parent_id
+        WHERE r.target_type = 1 AND r.target_id = #{post} AND r.status = 1 AND r.deleted_at IS NULL
+          AND <include refid="visibleRootOrPlaceholder"/>
+    </sql>
+
+    <select id="replies" resultType="cn.jualn.miniapp.module.comment.entity.Comment">
+        SELECT r.id, r.parent_id, r.user_id, r.reply_to_comment_id, r.content, r.created_at
+        <include refid="visibleReplies"/>
+          AND r.parent_id = #{root}
+        <if test="after != null">AND r.id &lt; #{after}</if>
+        ORDER BY r.id DESC LIMIT #{size}
+    </select>
+
+    <select id="replyCount" resultType="long">
+        SELECT COUNT(*) <include refid="visibleReplies"/> AND r.parent_id = #{root}
+    </select>
+
+    <select id="replyCounts" resultType="cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper$ReplyCount">
+        SELECT r.parent_id AS root_id, COUNT(*) AS total
+        <include refid="visibleReplies"/>
+          AND r.parent_id IN <foreach collection="roots" item="id" open="(" separator="," close=")">#{id}</foreach>
+        GROUP BY r.parent_id
+    </select>
+
+    <select id="previews" resultType="cn.jualn.miniapp.module.comment.entity.Comment">
+        SELECT id, parent_id, user_id, reply_to_comment_id, content, created_at
+        FROM (
+            SELECT r.id, r.parent_id, r.user_id, r.reply_to_comment_id, r.content, r.created_at,
+                   ROW_NUMBER() OVER (PARTITION BY r.parent_id ORDER BY r.id DESC) AS position_in_thread
+            <include refid="visibleReplies"/>
+              AND r.parent_id IN <foreach collection="roots" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ) ranked
+        WHERE position_in_thread &lt;= #{size}
+        ORDER BY parent_id, id DESC
+    </select>
+
+    <select id="replyTargets" resultType="cn.jualn.miniapp.module.comment.entity.Comment">
+        SELECT r.id, r.parent_id, r.user_id
+        FROM comment r LEFT JOIN comment p ON p.id = r.parent_id
+        WHERE r.target_type = 1 AND r.target_id = #{post} AND r.status = 1 AND r.deleted_at IS NULL
+          AND (r.parent_id IS NULL OR (p.target_type = 1 AND p.target_id = #{post}
+                AND p.parent_id IS NULL AND <include refid="visibleRootOrPlaceholder"/>))
+          AND r.id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+</mapper>

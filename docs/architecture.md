@@ -205,7 +205,7 @@ LearningTask 私有成果由 Media 的 LearningMaterialService 拥有专用 allo
 
 Service 实现身份相关权限、归属、状态和唯一性等业务判断。Bean Validation 通过不代表业务可执行。
 
-普通互动的公开资格分别由 PostPublicAccess、ActivityPublicAccess、PublicEventPublicAccess 读取本模块当前数据库事实；它们只依赖各自 Mapper，不反向依赖互动编排。CommentTargetAccess 仅分派已支持主体及核对评论/根线程，Article 使用 ArticleInteractions 的资格和锁定复核。写用例在其事务中锁定主体后检查，读取/历史点赞列表及计数也先检查当前可见性；SubjectExistenceService 的存在性缓存不是访问授权。 兼容缓存只用于事务外提示；真实事务内的存在性投影读取同一事务可见的事实，不读取或回填 Redis。通知创建不因缓存命中而跳过对象核对；已完成回执仍优先重放。普通认证入口在 Sa 校验后调用 UserAccountService.assertLoginAllowed，以当前数据库事实检查有效封禁；getUserAuthInfo 不读取正向账号资格缓存。
+普通互动的公开资格分别由 PostPublicAccess、ActivityPublicAccess、PublicEventPublicAccess 读取本模块当前数据库事实；它们只依赖各自 Mapper，不反向依赖互动编排。Interact 直接调用 Post、Activity、PublicEvent 和 Article 所有者的公开资格，不经 Comment 转发；CommentTargetAccess 维护评论节点、实际根线程及其所属主体的资格。Article 使用 ArticleInteractions 的资格和锁定复核。写用例在其事务中锁定主体后检查，读取/历史点赞列表及计数也先检查当前可见性；SubjectExistenceService 的存在性缓存不是访问授权。 兼容缓存只用于事务外提示；真实事务内的存在性投影读取同一事务可见的事实，不读取或回填 Redis。通知创建不因缓存命中而跳过对象核对；已完成回执仍优先重放。普通认证入口在 Sa 校验后调用 UserAccountService.assertLoginAllowed，以当前数据库事实检查有效封禁；getUserAuthInfo 不读取正向账号资格缓存。
 
 旧 like-count 路由保留匿名兼容，但 Article/Article Comment 的条件登录在 InteractionAccess 内同样复核当前账号资格；不能因路由白名单跳过封禁。ContextInterceptor 只在管理路由采用 admin 登录主体，不将 admin Token 填为普通路由的用户身份；匿名公开数据与需要普通登录的计数继续分开。
 HTTP 请求与响应、跨模块操作的参数与返回值遵循同一类型原则：固定字段组合使用具名类型，简单值直接使用语义明确的标量，列表和分页保留具体元素类型。嵌套的固定结构也应表达字段类型，避免调用双方通过字符串键约定字段名和必填性。
@@ -250,7 +250,7 @@ ActivityQueries / PublicEventQueries 负责公开详情和列表，ActivityAdmin
 
 Activity 的管理配置、可见范围、报名记录与服务场次绑定仍由 Activity 所有。Points 为活动提供积分与服务时长能力，只操作自己拥有的事项、场次和参与事实；活动发布、报名和取消在原事务中衔接这两侧的操作，不通过跨模块 Mapper 代写。Points 的报名候选查询使用 Activity 公开的报名事实，受控跨表条件使用调用方自己的投影；Person 的批次事实通过其权威读取或报表投影获取。
 
-InteractionLikes、InteractionShares、InteractionViews 分别拥有点赞、分享和浏览写用例，InteractionLikeQueries 提供当前用户点赞状态及可见历史，InteractionCounts 提供计数查询；调用方只依赖实际能力，不保留 InteractService 转发总入口。InteractionAccess 复用主体 owner 的当前可见性/写入锁定检查，并保留 Article 及其评论的条件登录与当前账号资格复核。LikeNotifications 冻结实际新增点赞的通知快照和既有 sourceKey，仍在点赞事务中创建通知意图；点赞关系及展示计数以持久化 `like_record` 为准，正常详情、列表和搜索的计数不依赖旧 Redis 键或主体表旧冗余字段；列表只聚合已授权的当前页目标。LikeCache 仅提交后使旧键失效，InteractCountSyncTask 不再用 Redis 绝对值覆盖点赞计数。普通浏览保留 Redis 近似增量：原子累加并登记，任务有界取走增量和登记，成功写入后不再删登记。明确未写入时可将增量原子加回，提交结果未知不重放；已取走但崩溃、Redis 故障、到期及存量登记缺失仍可能丢数。普通浏览投影不提供持久事件或恰好一次保证；Post 社区及 Article 按用户/上海业务日期去重的持久写入不变。
+InteractionLikes、InteractionShares、InteractionViews 分别拥有点赞、分享和浏览写用例，InteractionLikeQueries 提供当前用户点赞状态及可见历史，InteractionCounts 提供计数查询；调用方只依赖实际能力，不保留 InteractService 转发总入口。InteractionAccess 复用主体 owner 的当前可见性/写入锁定检查，并保留 Article 及其评论的条件登录与当前账号资格复核。LikeNotifications 冻结实际新增点赞的通知快照和既有 sourceKey，仍在点赞事务中创建通知意图；点赞关系及展示计数以持久化 `like_record` 为准，正常详情、列表和搜索的计数不依赖旧 Redis 键或主体表旧冗余字段；列表只聚合已授权的当前页目标；同页点赞关系、总数及适用的浏览量复用一次读取资格，帖子成长关联仍走原所有者复核，评论从当前节点和真实根确定范围。LikeCache 仅提交后使旧键失效，InteractCountSyncTask 不再用 Redis 绝对值覆盖点赞计数。普通浏览保留 Redis 近似增量：原子累加并登记，任务有界取走增量和登记，成功写入后不再删登记。明确未写入时可将增量原子加回，提交结果未知不重放；已取走但崩溃、Redis 故障、到期及存量登记缺失仍可能丢数。普通浏览投影不提供持久事件或恰好一次保证；Post 社区及 Article 按用户/上海业务日期去重的持久写入不变。
 
 PublicEventDetails 依据已经授权或锁定的主体组装详情，不调用个人互动查询；PublicEventNotifications 承接原事务内的提醒和通知协作。PublicEvent 的订阅接口只返回业务状态或接收者 ID，不输出持久化 Entity。通知 fan-out 通过订阅 owner 的有上界查询同时应用 after / upper / limit；不能先取无上界页再在内存截掉超界账号。浏览计数的 Mapper 投影归 PublicEvent，不引用 Interact 的持久化 DTO。媒体与 Timeline 的读写仍通过所属能力；共享 HTTP 表示/纯 Converter 复用不等于跨模块状态所有权。上述源码边界不替代真实数据库事务、通知恢复或客户端联调验收。
 

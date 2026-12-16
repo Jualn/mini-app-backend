@@ -35,8 +35,11 @@ public class CommentSubjectVisibility {
                 || !articles.visible(comment.getTargetId())) return false;
         if (comment.getParentId() == null) return true;
         var root = comments.selectById(comment.getParentId());
-        return root != null && root.getParentId() == null && root.getDeletedAt() == null
-                && Integer.valueOf(1).equals(root.getStatus())
+        return sameRoot(comment, root) && root.getDeletedAt() == null && Integer.valueOf(1).equals(root.getStatus());
+    }
+
+    static boolean sameRoot(Comment comment, Comment root) {
+        return root != null && root.getParentId() == null && Objects.equals(root.getId(), comment.getParentId())
                 && Objects.equals(root.getTargetType(), comment.getTargetType())
                 && Objects.equals(root.getTargetId(), comment.getTargetId());
     }

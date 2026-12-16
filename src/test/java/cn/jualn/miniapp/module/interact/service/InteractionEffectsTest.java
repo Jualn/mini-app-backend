@@ -84,7 +84,8 @@ class InteractionEffectsTest {
         long count = service.counts().getViewCount(TargetType.EXAM, 200L);
 
         assertEquals(5L, count);
-        verify(commentTargetAccess).requireSubject(TargetType.EXAM, 200L, false);
+        verify(service.events()).require(200L, false);
+        org.mockito.Mockito.verifyNoInteractions(commentTargetAccess);
     }
 
     @Test
@@ -100,10 +101,10 @@ class InteractionEffectsTest {
     void hiddenSubjectCannotReceiveLikesOrCacheEffects() {
         UserContext.setUserId(8L);
         org.mockito.Mockito.doThrow(ContractProblemException.forbidden("Subject is hidden"))
-                .when(commentTargetAccess).requireSubject(TargetType.POST, 100L, true);
+                .when(service.posts()).require(100L, true);
         org.junit.jupiter.api.Assertions.assertThrows(ContractProblemException.class,
                 () -> service.likes().like(TargetType.POST, 100L));
-        org.mockito.Mockito.verifyNoInteractions(likeRecordMapper, redisService);
+        org.mockito.Mockito.verifyNoInteractions(commentTargetAccess, likeRecordMapper, redisService);
     }
 
     @Test
@@ -112,6 +113,6 @@ class InteractionEffectsTest {
         org.mockito.Mockito.doThrow(ContractProblemException.forbidden("Account is banned")).when(userAccounts).assertLoginAllowed(8L);
         org.junit.jupiter.api.Assertions.assertThrows(ContractProblemException.class,
                 () -> service.likes().like(TargetType.POST, 100L));
-        org.mockito.Mockito.verifyNoInteractions(commentTargetAccess, likeRecordMapper, redisService);
+        org.mockito.Mockito.verifyNoInteractions(service.posts(), commentTargetAccess, likeRecordMapper, redisService);
     }
 }

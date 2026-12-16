@@ -19,10 +19,15 @@ public interface CommunityCommentMapper {
     @Select("SELECT * FROM comment WHERE id=#{id} FOR UPDATE") Comment lock(long id);
     @Select("<script>SELECT c.* FROM comment c WHERE c.target_type=1 AND c.target_id=#{post} AND c.parent_id IS NULL AND ((c.status=1 AND c.deleted_at IS NULL) OR (c.status IN(3,4) AND EXISTS(SELECT 1 FROM comment r WHERE r.parent_id=c.id AND r.target_type=1 AND r.target_id=c.target_id AND r.status=1 AND r.deleted_at IS NULL AND r.community_thread=TRUE)))<if test='after != null'> AND c.id &lt; #{after}</if> ORDER BY c.id DESC LIMIT #{size}</script>")
     List<Comment> roots(long post,Long after,int size);
-    @Select("<script>SELECT r.* FROM comment r JOIN comment p ON p.id=r.parent_id WHERE r.target_type=1 AND r.target_id=#{post} AND r.parent_id=#{root} AND r.status=1 AND r.deleted_at IS NULL AND (p.status=1 AND p.deleted_at IS NULL OR p.status IN(3,4) AND r.community_thread=TRUE)<if test='after != null'> AND r.id &lt; #{after}</if> ORDER BY r.id DESC LIMIT #{size}</script>")
-    List<Comment> replies(long post,long root,Long after,int size);
-    @Select("SELECT COUNT(*) FROM comment r JOIN comment p ON p.id=r.parent_id WHERE r.target_type=1 AND r.target_id=#{post} AND r.parent_id=#{root} AND r.status=1 AND r.deleted_at IS NULL AND (p.status=1 AND p.deleted_at IS NULL OR p.status IN(3,4) AND r.community_thread=TRUE)")
-    long replyCount(long post,long root);
+    List<Comment> replies(@Param("post") long post, @Param("root") long root,
+                          @Param("after") Long after, @Param("size") int size);
+    long replyCount(@Param("post") long post, @Param("root") long root);
+
+    record ReplyCount(long rootId, long total) {}
+    List<ReplyCount> replyCounts(@Param("post") long post, @Param("roots") List<Long> roots);
+    List<Comment> previews(@Param("post") long post, @Param("roots") List<Long> roots, @Param("size") int size);
+    List<Comment> replyTargets(@Param("post") long post, @Param("ids") List<Long> ids);
+
     @Select("<script>SELECT c.* FROM comment c JOIN post p ON p.id=c.target_id WHERE c.target_type=1 AND p.post_type IN('NORMAL','MENTOR_QA')<if test='postType != &quot;ALL&quot;'> AND p.post_type=#{postType}</if> AND NOT EXISTS(SELECT 1 FROM post_growth_record g WHERE g.post_id=p.id) AND c.user_id=#{actor} AND c.status!=3<if test='after != null'> AND c.id &lt; #{after}</if> ORDER BY c.id DESC LIMIT #{size}</script>")
     List<Comment> mine(long actor,Long after,int size,String postType);
 }
