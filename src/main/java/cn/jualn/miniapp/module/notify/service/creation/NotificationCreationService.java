@@ -2,7 +2,6 @@ package cn.jualn.miniapp.module.notify.service.creation;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.notify.api.NotificationSource;
@@ -12,21 +11,17 @@ import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
 import cn.jualn.miniapp.module.notify.mapper.NotificationPreferenceMapper;
 import cn.jualn.miniapp.module.notify.model.NotificationCategory;
 import cn.jualn.miniapp.module.notify.model.NotificationChannel;
-import cn.jualn.miniapp.module.notify.model.NotificationContent;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
 import cn.jualn.miniapp.module.notify.service.NotificationObservation;
 import cn.jualn.miniapp.module.notify.service.delivery.NotificationDeliveryService;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.user.service.recipient.UserNotificationIdentityService;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.MeterRegistry;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -97,12 +92,10 @@ public class NotificationCreationService implements NotificationAcceptance {
 
         NotificationCategory category = NotificationCategory.of(payload.getType());
         if (category == null) return new Result(Outcome.SKIPPED, null);
-        String frozen = writeFrozenContent(payload);
-        if (frozen.getBytes(StandardCharsets.UTF_8).length > 65536)
-            throw new IllegalArgumentException("Notification snapshot exceeds 64 KiB");
+        var snapshot = NotificationContentSnapshot.freeze(payload, category, sources, objectMapper);
         String source = payload.getSourceKey() == null ? null : NotificationReceiptIdentity.digest(payload.getSourceKey());
         String identity = NotificationReceiptIdentity.identity(payload);
-        String content = NotificationReceiptIdentity.digest(contentForIdentity(frozen) + ":" + (payload.getAllowedChannels()==null ? "default" : payload.getAllowedChannels().stream().map(Enum::name).sorted().toList()));
+        String content = snapshot.digest();
         if (source != null) {
             notificationMapper.claimSource(source, identity, content, NotificationObservation.now());
             var receipt = notificationMapper.lockSource(source);
@@ -122,7 +115,7 @@ public class NotificationCreationService implements NotificationAcceptance {
                         || !Objects.equals(previous.getSenderId(), payload.getSenderId())
                         || !Objects.equals(previous.getTargetId(), payload.getTargetId())
                         || !Objects.equals(previous.getTargetType(), payload.getTargetType() == null ? null : payload.getTargetType().getCode())
-                        || !Objects.equals(previous.getContentPayload(), frozen))
+                        || !Objects.equals(previous.getContentPayload(), snapshot.json()))
                     throw new IllegalStateException("Notification source conflicts with historical fact");
                 notificationMapper.finishSource(source, previous.getId(), previous.getCreatedAt());
                 return new Result(Outcome.DUPLICATE, previous.getId());
@@ -148,7 +141,7 @@ public class NotificationCreationService implements NotificationAcceptance {
                 .title(payload.getTitle())
                 .content(payload.getContent()==null ? "" : payload.getContent())
                 .contentSchemaVersion(1)
-                .contentPayload(frozen)
+                .contentPayload(snapshot.json())
                 .targetType(payload.getTargetType() != null ? payload.getTargetType().getCode() : null)
                 .targetId(payload.getTargetId())
                 .sourceKey(payload.getSourceKey())
@@ -160,69 +153,10 @@ public class NotificationCreationService implements NotificationAcceptance {
         notificationMapper.insert(notification);
         if (source != null) notificationMapper.finishSource(source, notification.getId(), notification.getCreatedAt());
         afterCommit(() -> meters.counter("jualn.notification.creation", "result", "created").increment());
-        Set<NotificationChannel> enabled = new HashSet<>(planning.enabledChannels().getOrDefault(
-                new PreferenceKey(payload.getReceiverId(), category), Set.of(NotificationChannel.IN_APP)));
-        if (payload.getAllowedChannels() != null) enabled.retainAll(payload.getAllowedChannels());
-        enabled.remove(NotificationChannel.WECHAT_OFFICIAL_ACCOUNT); // First-release product boundary, not a configurable gate.
-        if (!planning.miniProgramUsers().contains(payload.getReceiverId())) enabled.remove(NotificationChannel.WECHAT_MINI_PROGRAM);
-        boolean visible = deliveryService.planCanonicalDeliveries(notification, payload.getType(), enabled);
+        boolean visible = deliveryService.planCanonicalDeliveries(notification, payload.getType(),
+                planning.channelsFor(payload, category));
         if (visible) afterCommit(() -> redisService.delete(RedisKeyConstant.userUnreadCount(payload.getReceiverId())));
         return new Result(Outcome.CREATED, notification.getId());
-    }
-
-    private String writeFrozenContent(NotifyPayload payload) {
-        Map<String, Object> content = new LinkedHashMap<>();
-        content.put("title", payload.getTitle());
-        content.put("content", payload.getContent());
-        content.put("noticeTitle", payload.getType().getDesc());
-        var category = NotificationCategory.of(payload.getType());
-        String summary = category == NotificationCategory.POINTS ? "积分结果已更新，请进入小程序查看。"
-                : category == NotificationCategory.AUDIT_RESULT ? "审核与处理结果已更新，请进入小程序查看。"
-                : category == NotificationCategory.LEARNING_TASK ? "学习任务有新进展，请进入小程序查看。" : payload.getContent();
-        content.put("noticeSummary", summary);
-        content.put("eventTime", payload.getOccurredAt() == null ? NotificationObservation.now() : payload.getOccurredAt());
-        if (payload.isMentorAnswer()) content.put("mentorAnswer", true);
-        if (payload.getRegistrationDeadlineTime() != null) content.put("registrationDeadlineTime", payload.getRegistrationDeadlineTime());
-        if (payload.getRecipientPersonId() != null) {
-            content.put("recipientPersonId", payload.getRecipientPersonId());
-            content.put("recipientBindingId", payload.getRecipientBindingId());
-        }
-        if (payload.getBusinessTime() != null) content.put("businessTime", payload.getBusinessTime());
-        if (payload.getReminderPlanId() != null) content.put("reminderPlanId", payload.getReminderPlanId());
-        content.put("targetId", payload.getTargetId());
-        content.put("targetType", payload.getTargetType() == null ? null : payload.getTargetType().name());
-        for (var source : sources) content.putAll(source.content(payload));
-        if (payload.getContentData() != null) {
-            content.putAll(payload.getContentData().toMap());
-        }
-        var snapshot = payload.getSnapshot();
-        if (snapshot != null) {
-            content.put("presentation", snapshot.presentation());
-            content.put("actor", snapshot.actor());
-            content.put("subject", snapshot.subject());
-            content.put("target", snapshot.target());
-        } else {
-            content.put("presentation", new NotificationContent.Presentation(
-                    payload.getTitle() == null || payload.getTitle().isBlank() ? "通知" : payload.getTitle(),
-                    payload.getContent(), null, null, null,
-                    payload.getType().isTimedReminder() ? payload.getTitle() : null, null));
-            if (payload.getTargetId() != null && payload.getTargetType() != null) {
-                String id = payload.getTargetId().toString();
-                String subjectType = payload.getTargetType() == TargetType.EXAM ? "PUBLIC_EVENT" : payload.getTargetType().name();
-                content.put("subject", new NotificationContent.Subject(subjectType, id));
-                switch (payload.getTargetType()) {
-                    case POST -> content.put("target", NotificationContent.post(id, null));
-                    case ACTIVITY -> content.put("target", new NotificationContent.Target("ACTIVITY_DETAIL", null, null, id, null));
-                    case EXAM -> content.put("target", new NotificationContent.Target("PUBLIC_EVENT_DETAIL", null, null, null, id));
-                    default -> { }
-                }
-            }
-        }
-        try {
-            return objectMapper.writeValueAsString(content);
-        } catch (JsonProcessingException invalidSnapshot) {
-            throw ContractProblemException.badRequest("通知冻结内容无法序列化");
-        }
     }
 
     private PlanningSnapshot planningSnapshot(Collection<Long> rawUserIds) {
@@ -231,16 +165,12 @@ public class NotificationCreationService implements NotificationAcceptance {
         if (userIds.isEmpty()) return new PlanningSnapshot(Map.of(), Set.of());
         Set<Long> miniProgramUsers = userIdentities.miniProgramUsers(userIds);
         Map<PreferenceKey, Set<NotificationChannel>> enabled = new HashMap<>();
-        for (Long owner : userIds) {
-            for (NotificationCategory category : NotificationCategory.values()) {
-                enabled.put(new PreferenceKey(owner, category), new HashSet<>(Set.of(NotificationChannel.IN_APP)));
-            }
-        }
+        // Overrides are sparse. Allocate a set only for recipient/category pairs with a row.
         for (NotificationPreference preference : preferenceMapper.selectByUserIds(userIds)) {
             NotificationCategory category = NotificationCategory.valueOf(preference.getCategory());
             NotificationChannel channel = NotificationChannel.valueOf(preference.getChannel());
             Set<NotificationChannel> channels = enabled.computeIfAbsent(
-                    new PreferenceKey(preference.getUserId(), category), ignored -> new HashSet<>());
+                    new PreferenceKey(preference.getUserId(), category), ignored -> new HashSet<>(NotificationChannel.ENABLED_BY_DEFAULT));
             if (Boolean.TRUE.equals(preference.getEnabled())) channels.add(channel); else channels.remove(channel);
         }
         return new PlanningSnapshot(enabled, Set.copyOf(miniProgramUsers));
@@ -255,11 +185,20 @@ public class NotificationCreationService implements NotificationAcceptance {
     private boolean shouldValidateTarget(NotifyPayload payload) {
         return payload.getTargetType() != null && payload.getTargetId() != null;
     }
-    private String contentForIdentity(String frozen) {
-        try {var body=(com.fasterxml.jackson.databind.node.ObjectNode)objectMapper.readTree(frozen);body.remove("eventTime");return body.toString();}
-        catch(com.fasterxml.jackson.core.JsonProcessingException invalid){throw new IllegalStateException("Invalid notification snapshot");}
-    }
+
     private record EventTarget(TargetType type, long id) { }
     private record PreferenceKey(Long userId, NotificationCategory category) { }
-    private record PlanningSnapshot(Map<PreferenceKey, Set<NotificationChannel>> enabledChannels, Set<Long> miniProgramUsers) { }
+
+    private record PlanningSnapshot(Map<PreferenceKey, Set<NotificationChannel>> enabledChannels,
+                                    Set<Long> miniProgramUsers) {
+        Set<NotificationChannel> channelsFor(NotifyPayload payload, NotificationCategory category) {
+            var key = new PreferenceKey(payload.getReceiverId(), category);
+            var enabled = new HashSet<>(enabledChannels.getOrDefault(key, NotificationChannel.ENABLED_BY_DEFAULT));
+            if (payload.getAllowedChannels() != null) enabled.retainAll(payload.getAllowedChannels());
+            // A stored preference cannot enable the disabled product or supply a missing identity.
+            enabled.remove(NotificationChannel.WECHAT_OFFICIAL_ACCOUNT);
+            if (!miniProgramUsers.contains(payload.getReceiverId())) enabled.remove(NotificationChannel.WECHAT_MINI_PROGRAM);
+            return enabled;
+        }
+    }
 }

@@ -52,6 +52,11 @@ try {
     $support = $pom.CreateElement('testInclude', $pom.DocumentElement.NamespaceURI)
     $support.InnerText = '**/support/ProjectTestResources.java'
     [void]$includes.AppendChild($support)
+    if ($tests -contains 'NotificationFirstReleaseTest' -or $tests -contains 'NotificationFoundationDatabaseTest') {
+        $catalog = $pom.CreateElement('testInclude', $pom.DocumentElement.NamespaceURI)
+        $catalog.InnerText = '**/module/notify/NotificationCatalogFixture.java'
+        [void]$includes.AppendChild($catalog)
+    }
     foreach ($testName in $tests) {
         $include = $pom.CreateElement('testInclude', $pom.DocumentElement.NamespaceURI)
         $include.InnerText = "**/$testName.java"

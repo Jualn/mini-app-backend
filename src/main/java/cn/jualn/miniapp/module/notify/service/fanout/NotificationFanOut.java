@@ -11,7 +11,6 @@ import cn.jualn.miniapp.module.notify.service.creation.NotificationAcceptance;
 
 import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.async.job.JobExecutionContext;
 import cn.jualn.miniapp.module.notify.entity.NotifyPlan;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
@@ -69,44 +68,6 @@ public class NotificationFanOut {
         notifyPlanMapper.insert(plan);
         var notifications = buildNotifyPayloads(List.of(payload.userId()), plan);
         if (!notifications.isEmpty()) creationService.acceptBatch(notifications);
-    }
-
-    public void notifyActivitySubscribers(Long activityId, String eventKey, String title, String content) {
-        notifyActivitySubscribers(activityId,eventKey,title,content,null);
-    }
-
-    public void notifyActivitySubscribers(Long activityId,String eventKey,String title,String content,JobExecutionContext context) {
-        if (activityId == null) {
-            throw ContractProblemException.badRequest("activityId 不能为空");
-        }
-        long lastId = 0L;
-        while (true) {
-            if(context!=null) context.prepareBatch();
-            List<Long> userIds = source(1).recipients(activityId, "SUBSCRIBERS", lastId, Long.MAX_VALUE, BATCH_SIZE);
-            if (userIds.isEmpty()) {
-                return;
-            }
-            for (Long userId : userIds) {
-                NotifyPayload payload = NotifyPayload.builder()
-                        .receiverId(userId)
-                        .senderId(null)
-                        .type(NotifyType.ACTIVITY_REMIND)
-                        .title(title)
-                        .content(content)
-                        .targetType(TargetType.ACTIVITY)
-                        .targetId(activityId)
-                        .sourceKey("activity:" + activityId + ":event:" + eventKey + ":user:" + userId)
-                        .build();
-                transactionTemplate.executeWithoutResult(status -> {
-                    if(context!=null) context.requireOwnership();
-                    creationService.accept(payload);
-                });
-            }
-            if (userIds.size() < BATCH_SIZE) {
-                return;
-            }
-            lastId = userIds.get(userIds.size() - 1);
-        }
     }
 
     // 延迟队列消费，发送消息队列

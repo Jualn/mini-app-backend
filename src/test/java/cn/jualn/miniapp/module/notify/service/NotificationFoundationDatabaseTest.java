@@ -1,6 +1,8 @@
 package cn.jualn.miniapp.module.notify.service;
 
 import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.module.notify.NotificationCatalogFixture;
+import cn.jualn.miniapp.module.notify.NotificationCatalogFixture.CatalogEntry;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.config.JacksonConfig;
@@ -81,6 +83,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import javax.sql.DataSource;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -165,9 +168,25 @@ class NotificationFoundationDatabaseTest {
         assertEquals(27,preferences.getPreferences().items().size());
         assertEquals(9,preferences.getPreferences().items().stream().filter(i->i.enabled()).count());
         assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM notification_preference_v1",Integer.class));
-        assertNotNull(db.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='notification_preference'",Integer.class));
+        assertEquals(3, db.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() " +
+                "AND table_name IN ('notification_preference','notification_preference_owner','user_setting')", Integer.class));
         db.update("INSERT INTO notification_preference(user_id,category,channel,enabled,source) VALUES(2,'ACTIVITY','WECHAT_MINI_PROGRAM',1,'USER_OVERRIDE') ON DUPLICATE KEY UPDATE enabled=1");
+        db.update("INSERT INTO notification_preference_owner(user_id,owner,migrated_at) VALUES(2,'CANONICAL',NOW(3)) " +
+                "ON DUPLICATE KEY UPDATE owner='CANONICAL'");
+        db.update("INSERT INTO user_setting(user_id,notify_comment) VALUES(2,0) ON DUPLICATE KEY UPDATE notify_comment=0");
         assertFalse(preferences.getPreferences().items().stream().filter(i->i.category().equals("ACTIVITY")&&i.channel().equals("WECHAT_MINI_PROGRAM")).findFirst().orElseThrow().enabled());
+        assertTrue(preferences.getPreferences().items().stream().filter(i -> i.category().equals("COMMENT")
+                && i.channel().equals("IN_APP")).findFirst().orElseThrow().enabled());
+        long id = creator.create(payload(NotifyType.POST_COMMENTED, "comment:legacy-settings")).notificationId();
+        assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM notification_delivery " +
+                "WHERE notification_id=? AND channel='IN_APP' AND status='DELIVERED'", Integer.class, id));
+        assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM notification_preference_v1", Integer.class));
+        set(NotificationCategory.ACTIVITY, NotificationChannel.WECHAT_MINI_PROGRAM, false);
+        assertEquals(1, db.queryForObject("SELECT enabled FROM notification_preference WHERE user_id=2 " +
+                "AND category='ACTIVITY' AND channel='WECHAT_MINI_PROGRAM'", Integer.class));
+        set(NotificationCategory.ACTIVITY, NotificationChannel.WECHAT_MINI_PROGRAM, null);
+        assertFalse(preferences.getPreferences().items().stream().filter(i -> i.category().equals("ACTIVITY")
+                && i.channel().equals("WECHAT_MINI_PROGRAM")).findFirst().orElseThrow().enabled());
     }
     @Test void firstReleaseLifecycleNeverExpiresOrDisposesHistoricalRows(){
         long id=creator.create(payload(NotifyType.SYSTEM,"history:untouched")).notificationId();
@@ -210,14 +229,18 @@ class NotificationFoundationDatabaseTest {
             assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM notification_preference_v1",Integer.class));
         }finally{pool.shutdownNow();}
     }
-    @Test void allThirtyThreeLegalTypesEnterOneInboxWithoutExternalTemplates(){
-        int expected=0;
-        for(var type:NotificationCategory.types()){assertEquals(NotificationCreator.Outcome.CREATED,creator.create(payload(type,"type:"+type)).outcome());expected++;}
-        assertEquals(33,expected);
-        assertEquals(33,db.queryForObject("SELECT COUNT(*) FROM notification_delivery WHERE channel='IN_APP' AND status='DELIVERED' AND notification_type IS NOT NULL",Integer.class));
-        assertEquals(33,db.queryForObject("SELECT COUNT(*) FROM notification WHERE inbox_generation='V1' AND inbox_seq IS NOT NULL",Integer.class));
+    @Test void everyPublishedTypeEntersOneInboxWithoutExternalTemplates(){
+        var expected = NotificationCatalogFixture.types().stream().map(NotifyType::getCode).sorted().toList();
+        assertEquals(expected, NotificationCategory.types().stream().map(NotifyType::getCode).sorted().toList());
+        for (var type : NotificationCategory.types()) {
+            assertEquals(NotificationCreator.Outcome.CREATED, creator.create(payload(type, "type:" + type)).outcome());
+        }
+        assertEquals(expected, db.queryForList("SELECT notification_type FROM notification_delivery " +
+                "WHERE channel='IN_APP' AND status='DELIVERED' ORDER BY notification_type", Integer.class));
+        assertEquals(expected, db.queryForList("SELECT type FROM notification " +
+                "WHERE inbox_generation='V1' AND inbox_seq IS NOT NULL ORDER BY type", Integer.class));
         assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM async_job",Integer.class));
-        assertEquals(33,context.getBean(PersonalNotificationInbox.class).unreadCount());
+        assertEquals(expected.size(), context.getBean(PersonalNotificationInbox.class).unreadCount());
     }
     @Test void existingRealCommentTemplatePlansDurableJobAndRetainsNotificationIdentity(){
         set(NotificationCategory.COMMENT,NotificationChannel.WECHAT_MINI_PROGRAM,true);
@@ -350,7 +373,11 @@ class NotificationFoundationDatabaseTest {
             responses.put(path,json.readTree(response.getContentAsByteArray()));
         }
         assertEquals(27,json.valueToTree(responses.get("notification-preferences")).path("items").size());
-        assertEquals(99,json.valueToTree(responses.get("notification-channel-capabilities")).path("items").size());
+        var capabilities = new ArrayList<CatalogEntry>();
+        json.valueToTree(responses.get("notification-channel-capabilities")).path("items").forEach(item ->
+                capabilities.add(new CatalogEntry(item.path("category").asText(),
+                        item.path("notificationType").asText(), item.path("channel").asText())));
+        NotificationCatalogFixture.assertCompleteCatalog(capabilities);
         assertEquals(400,mvc.perform(get("/v1/users/me/notifications?representation=structured").header("X-Test-User","2")).andReturn().getResponse().getStatus());
         assertEquals(400,mvc.perform(get("/v1/users/me/notification-subscription-options?openid=arbitrary").header("X-Test-User","2")).andReturn().getResponse().getStatus());
         assertEquals(401,mvc.perform(get("/v1/users/me/notification-preferences")).andReturn().getResponse().getStatus());

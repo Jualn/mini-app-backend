@@ -17,7 +17,6 @@ import cn.jualn.miniapp.module.notify.entity.NotifyPlan;
 import cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
 import cn.jualn.miniapp.module.notify.async.NotificationPlanJobPayload;
-import cn.jualn.miniapp.module.notify.async.ActivityBusinessNotificationJobPayload;
 import cn.jualn.miniapp.module.notify.async.BusinessNotificationJobPayload;
 import cn.jualn.miniapp.module.notify.model.NotificationCategory;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
@@ -94,19 +93,6 @@ public class NotificationProducer implements NotifyService {
         List<Long> planIds = notifyPlanMapper.selectIdsBySource(1, activityId);
         notifyPlanMapper.cancelBySource(1, activityId);
         planIds.forEach(id -> jobService.cancelPending("notification.plan.fanout", planDedupeKey(id)));
-    }
-
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void enqueueActivityBusinessNotification(Long activityId, String eventKey, String title, String content) {
-        if (activityId == null || eventKey == null || eventKey.isBlank()) {
-            throw ContractProblemException.badRequest("活动通知事件身份不完整");
-        }
-        jobService.create(new JobDefinition(
-                "activity.business-notification.fanout", 1, ObservabilityContext.ensureOperationId(),
-                "activity:" + activityId + ":event:" + eventKey,
-                "activity", String.valueOf(activityId),
-                new ActivityBusinessNotificationJobPayload(activityId, eventKey, title, content),
-                LocalDateTime.now(TimeConfig.BUSINESS_ZONE), 6));
     }
 
     @Override

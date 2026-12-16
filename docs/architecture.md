@@ -55,7 +55,7 @@ HTTP 入口可以组合多个业务能力，两侧子包无需一一对应。多
 |---|---|
 | user | user_profile、user_agreement |
 | person | 独立档案/姓名、专业班级登记、标识、账号绑定、正式身份、组织成员及范围、名单来源、导师资料/资格、事件和永久收据；V65/V66 分开 Person 与 User，事实和业务主体使用 personId，账号承担绑定/操作/独立职责。共同 authority gate / RBAC owner 锁及提交前检查保护跨模块最终裁决；完整集合与花名册独立核实，见 [人员基础](person-foundation.md) |
-| setting | user_setting |
+| setting | 旧 `user_setting` 本人设置及其缓存；不拥有现行通知偏好或投递决策 |
 | post | post、post_category、post_category_type、topic、post_topic、post_creation_receipt、post_management_history、post_favorite、post_view_history；Post 类型、字典引用及编辑版本由 Post owner 维护 |
 | officialcontent | official_content；官方宣传内容的分类、正文及发布状态，附件引用由 media 持久化 |
 | article | article、article_category、Article guard/组织授权审计、安全撤下原因及历史 Publisher/映射证据；统一 Organization 署名由 Person owner 读取，逐职责来源由 UnifiedDutyReader 验证；独立官方富文本资讯，状态与资格归 Article，互动事实和附件引用由各 owner 提供；见 [Article](article.md) |
@@ -71,7 +71,7 @@ HTTP 入口可以组合多个业务能力，两侧子包无需一一对应。多
 | home | home_banner、home_banner_configuration；拥有首页 Banner 配置和版本，首页摘要只聚合各业务 owner 的公开查询结果 |
 | audit | content_audit_log、content_safety_review/check、media_video_audit；内容安全单拥有不可变提交快照/检查/轮次，业务效果归 Post/Comment owner；后者保留 Article 不可变视频资源的 COS 检查事实。见[内容安全审核](content-safety-review.md) |
 | search | search_doc |
-| notify | Reminder reconcile/plan、notification、notification_delivery；渠道无关通知编排 |
+| notify | Reminder reconcile/plan、notification、notification_delivery、notification_preference_v1；渠道无关通知编排与投递偏好 |
 | report | report、report_resolution；结案保存固定覆盖和实际效果，ReportResolutionFacts 同事务接受本人结果通知 |
 | subject | 无独立业务写表；SubjectExistenceService 及专用只读投影提供兼容存在性/缓存，不提供公开可见性或操作授权；Article 和 Article Comment 的实时资格仍由各自 owner 提供 |
 | admin/auth | 管理身份、扫码登录与令牌会话；专用 Redis/Lua Store 属于本模块，不承载业务职责授权治理 |
@@ -116,7 +116,7 @@ Person / Authorization 的联合事务由 `TransactionalAuthorization.begin` 统
 
 Notify 定义 `NotificationChannelAdapter`、`NotificationChannels` 和 `NotificationSendResult`，Delivery 与能力查询使用渠道接口；微信在 `WxNotificationChannelAdapter` 中处理既有 V1 模板快照和 provider 结果转换。业务通知内容记录及字段键归 `notify/payload/data`。Notify 不依赖微信服务、DTO 或枚举；持久化兼容保留的旧类型名仅作为受控解码别名。`ArchitectureBoundaryTest` 检查该依赖方向。
 
-Notify 的个人入口按职责归组：`service/inbox` 包含 `PersonalNotificationInbox`、结构化 `NotificationCenterService` 及其实现、收件箱受理和游标/快照协作；`service/preference` 包含个人偏好用例和已有 owner/旧设置桥接接口及实现；`service/capability` 的 `NotificationCapabilityQueries` 组合渠道配置与当前身份事实。接口及单一实现同职责放置，不再由一个个人入口 Service 同时承担这些能力。Controller 通过 `NotificationPersonalConverter` / `NotificationCenterConverter` 转换请求和响应；公开用例接收或返回业务值，兼容类型别名、字符串 ID 与时间格式留在 HTTP 边界。偏好保留显式 null 重置与 owner 门禁；兼容游标继续绑定原身份/过滤条件，已读、删除、版本与提交后缓存失效保持原事务责任。
+Notify 的个人入口按职责归组：`service/inbox` 包含 `PersonalNotificationInbox`、结构化 `NotificationCenterService` 及其实现、收件箱受理和游标/快照协作；`service/preference` 通过 `NotificationPreferences` 读写 `notification_preference_v1`；旧 `user_setting` 不参与现行通知偏好和投递；`service/capability` 的 `NotificationCapabilityQueries` 组合渠道配置与当前身份事实。接口及单一实现同职责放置，不再由一个个人入口 Service 同时承担这些能力。Controller 通过 `NotificationPersonalConverter` / `NotificationCenterConverter` 转换请求和响应；公开用例接收或返回业务值，兼容类型别名、字符串 ID 与时间格式留在 HTTP 边界。显式 null 清除对应覆盖，回到系统默认（站内开启、外部渠道关闭）；读取和写入限定本人。投递还须满足实际渠道能力与资格；兼容游标继续绑定原身份/过滤条件，已读、删除、版本与提交后缓存失效保持原事务责任。
 
 微信接入的目标分工见 [WeChat §10](wechat-integration.md#10-整个微信接入的目标结构)：`third/wx` 承担 provider 协议、凭据、纯值格式化与结果分类，`module/wx` 承担入口、应用编排和通知映射；`module/wx/notice` 持有不可变有效模板目录、业务字段白名单、应用跳转与渠道 Adapter 边界，现有用户微信标识的持久化仍归 user；third 层不反向依赖业务模块编排或持久模型。发现实现偏离时在受影响链路修正，不从旧实施批次推导当前状态。
 

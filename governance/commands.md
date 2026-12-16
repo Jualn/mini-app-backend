@@ -576,7 +576,7 @@ $env:JAVA_TOOL_OPTIONS='-Dnotification.v1.jdbcUrl=jdbc:mysql://127.0.0.1:<owned-
 Remove-Item Env:JAVA_TOOL_OPTIONS
 ```
 
-覆盖27项偏好和99项能力、并发组合/重置、触发器故障回滚、33类型站内落库、一级评论模板冻结与真实任务链、原生拒绝/UNKNOWN、服务号安全跳过和去个人化聚合。响应写入 `target/notification-first-release/responses.json` 与 `monitoring.json`，需对照当前 Contracts schemas 校验；目录未配置其他真实模板时不可声称这些模板已实际收件。权限、当前Person绑定与安全字段的专项替身证据由 `NotificationFirstReleaseTest` 给出。保留证据后仅停止本次拥有的测试容器。
+覆盖 27 项偏好、正式通知类型 × 渠道的完整组合（含积分异议扩展）、并发组合与重置、触发器故障回滚、正式目录逐类型站内落库、一级评论模板冻结与真实任务链、原生拒绝/UNKNOWN、服务号安全跳过和去个人化聚合。响应写入 `target/notification-first-release/responses.json` 与 `monitoring.json`，需对照当前 Contracts schemas 校验；目录未配置其他真实模板时不可声称这些模板已实际收件。权限、当前Person绑定与安全字段的专项替身证据由 `NotificationFirstReleaseTest` 给出。保留证据后仅停止本次拥有的测试容器。
 
 ## 运行日志基础验证
 

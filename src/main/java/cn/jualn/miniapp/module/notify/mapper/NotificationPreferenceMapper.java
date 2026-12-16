@@ -16,9 +16,6 @@ public interface NotificationPreferenceMapper {
 
     List<NotificationPreference> selectByUserIds(@Param("userIds") Collection<Long> userIds);
 
-    @Select("SELECT COUNT(*) FROM notification_preference_v1 WHERE user_id=#{userId}")
-    int countByUserId(@Param("userId") long userId);
-
     @Select("SELECT enabled FROM notification_preference_v1 WHERE user_id=#{userId} " +
             "AND category=#{category} AND channel=#{channel}")
     Boolean selectEnabled(@Param("userId") long userId, @Param("category") String category,
@@ -28,12 +25,6 @@ public interface NotificationPreferenceMapper {
             "VALUES(#{userId}, #{category}, #{channel}, #{enabled}, #{source}) " +
             "ON DUPLICATE KEY UPDATE enabled=VALUES(enabled), source=VALUES(source), updated_at=CURRENT_TIMESTAMP(3)")
     int upsert(@Param("userId") long userId, @Param("category") String category,
-               @Param("channel") String channel, @Param("enabled") boolean enabled,
-               @Param("source") String source);
-
-    @Insert("INSERT INTO notification_preference_v1(user_id, category, channel, enabled, source) " +
-            "VALUES(#{userId}, #{category}, #{channel}, #{enabled}, #{source})")
-    int insert(@Param("userId") long userId, @Param("category") String category,
                @Param("channel") String channel, @Param("enabled") boolean enabled,
                @Param("source") String source);
 

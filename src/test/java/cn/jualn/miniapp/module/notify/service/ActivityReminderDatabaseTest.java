@@ -72,7 +72,7 @@ class ActivityReminderDatabaseTest {
         factory.setMapperLocations(new PathMatchingResourcePatternResolver().getResources("classpath*:mapper/*.xml"));
         var sessionFactory=factory.getObject();
         for(var mapper:List.of(ActivityEnrollmentMapper.class,NotificationDeliveryMapper.class,NotificationPreferenceMapper.class,
-                NotificationPreferenceOwnerMapper.class,UserProfileMapper.class,NotifyPlanMapper.class,AsyncJobMapper.class))
+                UserProfileMapper.class,NotifyPlanMapper.class,AsyncJobMapper.class))
             if(!config.hasMapper(mapper)) config.addMapper(mapper);
         sql=new SqlSessionTemplate(sessionFactory);
         plans=sql.getMapper(NotifyPlanMapper.class); notifications=sql.getMapper(NotificationMapper.class);
@@ -114,7 +114,6 @@ class ActivityReminderDatabaseTest {
         jdbc.update("INSERT INTO activity(id,user_id,title,publish_status,lifecycle_status,registration_mode,participant_mode) VALUES (?,?,'new title',1,0,3,1)",activityId,firstUser);
         for(long uid=firstUser;uid<firstUser+8;uid++) {
             jdbc.update("INSERT INTO user_profile(id,openid) VALUES (?,?)",uid,"reminder-"+uid);
-            jdbc.update("INSERT INTO notification_preference_owner(user_id,owner,migrated_at) VALUES (?,'CANONICAL',NOW(3))",uid);
         }
     }
     @SuppressWarnings("unchecked")
@@ -137,7 +136,6 @@ class ActivityReminderDatabaseTest {
         jdbc.update("DELETE FROM timeline WHERE target_type=2 AND target_id=?",activityId);
         jdbc.update("DELETE FROM activity WHERE id=?",activityId);
         jdbc.update("DELETE FROM notification_preference WHERE user_id BETWEEN ? AND ?",firstUser,firstUser+200);
-        jdbc.update("DELETE FROM notification_preference_owner WHERE user_id BETWEEN ? AND ?",firstUser,firstUser+200);
         jdbc.update("DELETE FROM user_profile WHERE id BETWEEN ? AND ?",firstUser,firstUser+200);
     }
     void subscriber(long uid,int enabled) { jdbc.update("INSERT INTO activity_enrollment(activity_id,user_id,status,notify_enable) VALUES (?,?,1,?)",activityId,uid,enabled); }
@@ -227,7 +225,6 @@ class ActivityReminderDatabaseTest {
         for(long uid=firstUser;uid<firstUser+105;uid++) {
             if(uid>=firstUser+8) {
                 jdbc.update("INSERT INTO user_profile(id,openid) VALUES (?,?)",uid,"reminder-"+uid);
-                jdbc.update("INSERT INTO notification_preference_owner(user_id,owner,migrated_at) VALUES (?,'CANONICAL',NOW(3))",uid);
             }
             subscriber(uid,1);
         }

@@ -230,6 +230,7 @@ public class NotificationDispatch {
         NotificationCategory category = NotificationCategory.of(type);
         if (category == null || NotificationChannel.WECHAT_OFFICIAL_ACCOUNT.name().equals(channel)) return false;
         Boolean override = preferenceMapper.selectEnabled(notification.getUserId(), category.name(), channel);
-        return override != null ? override : NotificationChannel.IN_APP.name().equals(channel);
+        return override != null ? override
+                : NotificationChannel.ENABLED_BY_DEFAULT.stream().anyMatch(value -> value.name().equals(channel));
     }
 }

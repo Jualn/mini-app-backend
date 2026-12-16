@@ -54,7 +54,8 @@ public class NotificationPreferences {
         for (var category : NotificationCategory.values()) for (var channel : NotificationChannel.values()) {
             Boolean value = overrides.get(category+":"+channel);
             items.add(new NotificationPreferenceSettings.Item(category.name(), channel.name(),
-                    value == null ? channel == NotificationChannel.IN_APP : value, value == null ? "SYSTEM_DEFAULT" : "USER_OVERRIDE"));
+                    value == null ? NotificationChannel.ENABLED_BY_DEFAULT.contains(channel) : value,
+                    value == null ? "SYSTEM_DEFAULT" : "USER_OVERRIDE"));
         }
         return new NotificationPreferenceSettings("1", List.copyOf(items));
     }

@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.module.notify.service.producer;
 
 import cn.jualn.miniapp.module.notify.service.creation.NotificationCreationService;
+import cn.jualn.miniapp.module.notify.service.creation.NotificationReceiptIdentity;
 import cn.jualn.miniapp.module.notify.service.inbox.LegacyNotificationInbox;
 import cn.jualn.miniapp.module.notify.service.fanout.NotificationFanOut;
 
@@ -19,14 +20,14 @@ import cn.jualn.miniapp.module.notify.entity.NotifyPlan;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
 import cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper;
 import cn.jualn.miniapp.module.notify.mapper.NotificationPreferenceMapper;
-import cn.jualn.miniapp.module.notify.mapper.NotificationPreferenceOwnerMapper;
+import cn.jualn.miniapp.module.notify.api.NotificationCreator;
 import cn.jualn.miniapp.module.notify.entity.NotificationPreference;
+import cn.jualn.miniapp.module.notify.entity.NotificationSourceReceipt;
 import cn.jualn.miniapp.module.notify.model.NotificationChannel;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
 import cn.jualn.miniapp.module.notify.service.delivery.NotificationDeliveryService;
 import cn.jualn.miniapp.module.notify.reminder.ReminderSubjectStatus;
 import cn.jualn.miniapp.module.notify.service.reminder.ReminderReconcileService;
-import cn.jualn.miniapp.module.setting.service.SettingService;
 import cn.jualn.miniapp.module.user.service.recipient.BroadcastRecipients;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -45,8 +46,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -78,8 +81,6 @@ class NotifyServiceImplTest {
     @Mock
     private BroadcastRecipients userService;
     @Mock
-    private SettingService settingService;
-    @Mock
     private RedisService redisService;
     @Mock
     private SubjectExistenceService targetValidator;
@@ -95,8 +96,6 @@ class NotifyServiceImplTest {
     private ReminderReconcileService reminderReconcileService;
     @Mock
     private NotificationPreferenceMapper preferenceMapper;
-    @Mock
-    private NotificationPreferenceOwnerMapper preferenceOwnerMapper;
     @Mock
     private UserProfileMapper userProfileMapper;
 
@@ -126,7 +125,8 @@ class NotifyServiceImplTest {
         createService().processNotificationPayload(payload);
         verify(notificationMapper).insert(any(Notification.class));
         verify(deliveryService).planCanonicalDeliveries(any(),eq(NotifyType.COMMENT_REPLIED),eq(java.util.Set.of(NotificationChannel.IN_APP)));
-        verifyNoInteractions(settingService,userService);
+        verify(preferenceMapper).selectByUserIds(List.of(43L));
+        verifyNoInteractions(userService);
     }
 
     private LegacyNotificationInbox legacyInbox() {
@@ -241,13 +241,64 @@ class NotifyServiceImplTest {
     }
 
     @Test
-    void notifyActivitySubscribers_shouldEnqueueEachActiveSubscriber() {
-        var service = fanOut(List.of());
-        when(enrollmentService.listEnrolledUserIds(8L, 0L, 100)).thenReturn(List.of(3L, 4L));
+    void historicalActivitySourceIsSkippedBeforeAnyClaimOrDeliveryEvenForCancellationText() {
+        var payload = NotifyPayload.builder().receiverId(3L).type(NotifyType.ACTIVITY_REMIND)
+                .targetType(TargetType.ACTIVITY).targetId(8L)
+                .title("活动已取消").content("原活动地点").sourceKey("activity:8:event:cancel:v2:user:3").build();
+        var result = creation().create(payload);
+        assertEquals(new NotificationCreator.Result(NotificationCreator.Outcome.SKIPPED, null), result);
+        verifyNoInteractions(notificationMapper, targetValidator, deliveryService, redisService, jobService);
+    }
 
-        service.notifyActivitySubscribers(8L, "cancel:v2", "活动已取消", "活动变更说明");
+    @Test
+    void historicalReceiptIgnoresEventTimeButStillBindsFrozenFieldsAndSortedChannels() {
+        String originalBody = """
+                {"title":"标题","content":"内容","noticeTitle":"系统通知","noticeSummary":"内容","targetId":null,"targetType":null,"presentation":{"title":"标题","body":"内容","context":null,"thumbnailUrl":null,"changes":null,"subjectTitle":null,"quote":null}}
+                """.strip();
+        var receipt = new NotificationSourceReceipt();
+        receipt.setNotificationId(50L);
+        receipt.setIdentityDigest(NotificationReceiptIdentity.digest("3:null:SYSTEM:null:null"));
+        receipt.setContentDigest(NotificationReceiptIdentity.digest(originalBody + ":[IN_APP, WECHAT_MINI_PROGRAM]"));
+        String key = "system:receipt:3";
+        when(notificationMapper.lockSource(NotificationReceiptIdentity.digest(key))).thenReturn(receipt);
+        var builder = NotifyPayload.builder().receiverId(3L).type(NotifyType.SYSTEM)
+                .sourceKey(key).title("标题").content("内容")
+                .allowedChannels(new java.util.LinkedHashSet<>(List.of(
+                        NotificationChannel.WECHAT_MINI_PROGRAM, NotificationChannel.IN_APP)));
+        var creation = creation();
+        var replayed = new NotificationCreator.Result(NotificationCreator.Outcome.DUPLICATE, 50L);
+        assertEquals(replayed, creation.create(builder.occurredAt(LocalDateTime.of(2026, 1, 1, 8, 0)).build()));
+        assertEquals(replayed, creation.create(builder.occurredAt(LocalDateTime.of(2026, 1, 1, 9, 0)).build()));
+        assertThrows(IllegalStateException.class, () -> creation.create(builder.content("不同内容").build()));
+        assertThrows(IllegalStateException.class, () -> creation.create(builder.content("内容").allowedChannels(null).build()));
+        verify(notificationMapper, never()).selectBySourceForUpdate(any());
+        verify(notificationMapper, never()).insert(any(Notification.class));
+        verifyNoInteractions(deliveryService, redisService, targetValidator);
+    }
 
-        verify(transactionTemplate, times(2)).executeWithoutResult(any());
+    @Test
+    void batchPreferencesRespectSparseDefaultsAndPerPayloadChannelRestrictions() {
+        var enabled = new NotificationPreference();
+        enabled.setUserId(3L);
+        enabled.setCategory("ACTIVITY");
+        enabled.setChannel("WECHAT_MINI_PROGRAM");
+        enabled.setEnabled(true);
+        when(preferenceMapper.selectByUserIds(List.of(3L, 4L))).thenReturn(List.of(enabled));
+        when(userProfileMapper.selectMiniProgramUserIds(List.of(3L, 4L))).thenReturn(List.of(3L, 4L));
+        var type = NotifyType.ACTIVITY_TIME_CHANGED;
+        creation().acceptBatch(List.of(
+                NotifyPayload.builder().receiverId(3L).type(type).title("只发站内")
+                        .allowedChannels(Set.of(NotificationChannel.IN_APP)).build(),
+                NotifyPayload.builder().receiverId(3L).type(type).title("所有可用渠道").build(),
+                NotifyPayload.builder().receiverId(4L).type(type).title("默认偏好").build()));
+        var inOrder = org.mockito.Mockito.inOrder(deliveryService);
+        inOrder.verify(deliveryService).planCanonicalDeliveries(any(), eq(type), eq(Set.of(NotificationChannel.IN_APP)));
+        inOrder.verify(deliveryService).planCanonicalDeliveries(any(), eq(type),
+                eq(Set.of(NotificationChannel.IN_APP, NotificationChannel.WECHAT_MINI_PROGRAM)));
+        inOrder.verify(deliveryService).planCanonicalDeliveries(any(), eq(type), eq(Set.of(NotificationChannel.IN_APP)));
+        inOrder.verifyNoMoreInteractions();
+        verify(preferenceMapper).selectByUserIds(List.of(3L, 4L));
+        verify(userProfileMapper).selectMiniProgramUserIds(List.of(3L, 4L));
     }
 
     @Test
@@ -280,11 +331,11 @@ class NotifyServiceImplTest {
     }
 
     @Test
-    void retiredCoarseTypeCannotEnterFirstReleaseOrReadOldSettings() {
+    void retiredCoarseTypeCannotEnterFirstRelease() {
         var payload=NotifyPayload.builder().receiverId(3L).senderId(1L).type(NotifyType.COMMENTED_ME)
                 .title("title").content("content").build();
         createService().processNotificationPayload(payload);
-        verifyNoInteractions(notificationMapper,deliveryService,settingService,userService);
+        verifyNoInteractions(notificationMapper,deliveryService,targetValidator,userService);
     }
 
     @Test

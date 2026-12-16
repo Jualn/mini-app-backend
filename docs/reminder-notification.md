@@ -209,11 +209,11 @@ reminder:{sourceType}:{sourceId}:{notifyType}:{businessAnchorInstant}:user:{user
 
 `read_at` 是唯一阅读事实；legacy `isRead` 从其非空状态投影。数据库 `is_read` 仅作为当前写入同步的兼容 shadow，不参与查询或裁决。V27 的历史已读使用迁移确认时间，不声称恢复真实历史阅读时间。
 
-R 是当前用户拥有的 Notification，GET by ID 与 batch-read 使用 R；V 是 R 中首次进入 IN_APP Box 的集合，list、summary、Badge、read-through 使用 V。external-only 行仍可由本人恢复/阅读，但不计入 Badge。V 通过 nullable `inbox_seq` 物化已有 LEGACY / 生效 IN_APP Delivery 边界，偏好变更不重排历史。
+R 是当前用户拥有、符合 §12 删除和期限条件的 V1 Notification，GET by ID 与 batch-read 使用 R；V 是 R 中已有 `inbox_seq` 且 IN_APP Delivery 为 DELIVERED 的集合，list、summary、Badge、read-through 使用 V。external-only 行仍可由本人恢复/阅读，但不计入 Badge。偏好变更不重排历史，不将 LEGACY 行导入 V1。
 
 首次进入 V 的事务锁定该用户 `notification_inbox_counter`，分配下一 sequence 并保有锁直至提交；其他用户独立。sequence 一旦分配不改变，重复投递不重新分配。structured list 按 sequence 递减；legacy 保留原分页。head/through 是无 category 的全局边界，page cursor 绑定筛选；游标认证、用户隔离、24 小时有效。部署须配置至少 32 字符的稳定 `notification.cursor-secret`（环境变量 `NOTIFICATION_CURSOR_SECRET`），多实例共享同一值；未配置时仅进程内有效，重启后旧游标失效。
 
-summary 在单个一致性快照内读取 head、V unread 与新增数量；没有 afterCursor 时 newCount 为 0。batch-read 去重、整批 ownership 校验、原子且幂等；read-through 只消费 sequence 不超过提交 head 的 V。readAt 只在首次阅读写入。Redis 是 V unread 的短期 projection，以 head/read_version 隔离迟到重建；MySQL 是裁决依据。
+summary 在单个一致性快照内读取 head、V unread 与新增数量；没有 afterCursor 时 newCount 为 0。batch-read 去重、整批 ownership 校验、原子且幂等；read-through 只消费 sequence 不超过提交 head 的 V。readAt 只在首次阅读写入。未读数由 MySQL 在同一观察边界计算，不读取旧 Redis 未读数。
 
 首版仅一种结构化表示，Notification 与 Delivery 共用同一 notificationId/readAt。`content_payload` 冻结 presentation、actor、subject 与可靠 target，不在读取时回查业务对象；时间/地点变更在业务变更事务中冻结 before/after。历史缺少变更快照时退化 SYSTEM 类型展示，不能从当前主体补 before。Notification 存在与目标可访问性分离，目标详情失败不会删除通知。NORMAL / MENTOR_QA Post 及其评论不再生产新点赞通知，历史通知保留；导师正式回答只在首次真正公开产生 POST_COMMENTED，普通二级向可信具体目标产生 COMMENT_REPLIED，待检查、回放和恢复不重复首次通知。其他既有 POST/COMMENT 的成功新增 like fact 仍按原领域产生通知，取消不产生通知，重新点赞复用首次 actor/recipient/source 身份；self-action 排除，不扫描伪造历史 like。
 
@@ -249,7 +249,9 @@ summary 在单个一致性快照内读取 head、V unread 与新增数量；没�
 
 ### 6.3 既有通知目录与设置归属
 
-评论、回复、点赞、审核与处理结果、学习任务、积分及活动/公共事项各 producer 保持既有业务触发与稳定来源；统一使用 NotificationCategory 的九类映射和27组合偏好。本人行为抑制、业务接收账号和事务边界仍由业务 owner 负责，模板不能扩大接收范围。旧粗粒度类型1–5不进入首版目录；33种合法类型均使用统一规划，不读取旧互动/审核设置或迁移owner。
+评论、回复、点赞、审核与处理结果、学习任务、积分及活动/公共事项各 producer 保持既有业务触发与稳定来源；统一使用 NotificationCategory 的九类映射和27组合偏好。本人行为抑制、业务接收账号和事务边界仍由业务 owner 负责，模板不能扩大接收范围。旧粗粒度类型 1–5 不进入正式目录，不依据旧互动/审核设置决定渠道。
+
+`activity.business-notification.fanout`（schema 1）只消费历史 Job。其唯一输出类型 `ACTIVITY_REMIND`（4）不属于当前偏好类别，受理结果为 SKIPPED，不产生来源回执、Notification 或 Delivery。`ActivityBusinessNotificationJobHandler` 保留载荷解码、预算和所有权检查，由 Worker 按原机制记录结果。不扫描订阅人，不把自由文本或 eventKey 推断为正式事件，也不重写历史来源键或撤回已有消息。正式业务事件走 `business-notification.fanout`，定时与临近补发分别走 `notification.plan.fanout` 和 `notification.reminder.catch-up`。
 
 ## 7. NotificationDelivery
 
@@ -288,7 +290,7 @@ Notification 与所有初始 Channel Delivery 在同一 MySQL 事务规划。`IN
 
 ### 7.1 DeliveryPlanner
 
-所有33种合法类型统一经过 NotificationCreationService，偏好类别由 NotificationCategory.of 唯一定义。消息写入使用 inbox_generation=V1，与旧消息结构隔离；不导入、重建或删除历史记录。Notification、被选择的 IN_APP/小程序 Delivery 和外部 v2 Job 同事务完成；重复 source 只返回原事实，不随设置、模板或渠道变化补建投递。
+正式目录中的通知统一经过 NotificationCreationService，偏好类别由 NotificationCategory.of 唯一定义。消息写入使用 inbox_generation=V1，与旧消息结构隔离；不导入、重建或删除历史记录。Notification、被选择的 IN_APP/小程序 Delivery 和外部 v2 Job 同事务完成；重复 source 只返回原事实，不随设置、模板或渠道变化补建投递。
 
 IN_APP 按九类别各自默认开启，微信默认关闭；个人 override 只影响对应组合。没有 IN_APP 投递的通知不进入 V，外部恢复按同一 ID 与 R 边界读取。站内入箱顺序仍由每用户流边界锁确定，列表、summary、未读与 read-through 共用可见集合；旧 representation 参数与无界 mark-all 路由退役。
 
@@ -296,15 +298,15 @@ IN_APP 按九类别各自默认开启，微信默认关闭；个人 override 只
 
 ### 7.2 Channel Capability Matrix
 
-首版完整33类型×3渠道=99组合，偏好为9类×3渠道=27组合。类别映射、订阅目录与 HTTP schema 以 Contracts notification-delivery/notification.yaml 为准；不在此复制另一份类型矩阵。通知的收件箱分类保持 INTERACTION/ACTIVITY/SYSTEM，独立于九类接收偏好。
+能力按正式通知类型 × 3 渠道完整返回。Contracts 的 99 项是首版下限，不是上限；含两种积分异议结果时为 35 种类型、105 项。偏好仍为 9 类 × 3 渠道共 27 项。类别映射、订阅目录与 HTTP schema 以 Contracts notification-delivery/notification.yaml 为准；不在此复制另一份类型矩阵。通知的收件箱分类保持 INTERACTION/ACTIVITY/SYSTEM，独立于九类接收偏好。
 
 WxNotificationTemplateRegistry 是模板元数据、字段与跳转的同一目录；订阅、能力、预览和投递均使用此目录。新增已有类型的真实模板不增加业务发送分支；不借一级评论模板代发其他场景。小程序 PROVIDER_VERIFIED_AT_SEND 仅表示由微信判定该次资格，服务号全部 CHANNEL_DISABLED；没有本地精确订阅次数台账或客户端授权上报接口。
 
 ### 7.3 Preference Model
 
-notification_preference_v1 只保存 USER_OVERRIDE，唯一键为(user_id,category,channel)，无记录时站内true、微信false。GET返回完整27项，不创建记录、不访问旧owner、不导入旧字段。PATCH和batch-update共用一个事务owner：重复组合整体拒绝，enabled=null删除override；按稳定组合顺序锁行，未提交组合不被替换。故障503且零写入，不排队或双写旧设置。
+Notify 的 `NotificationPreferences` 负责本人偏好。GET 通过 `NotificationPreferenceMapper` 读取 `notification_preference_v1`，按账号、类别和渠道唯一保存 USER_OVERRIDE；缺行采用 SYSTEM_DEFAULT（仅站内开启），返回完整 27 项，不为默认值建行。PATCH 和 `POST .../notification-preferences:batch-update` 共用 `updatePreferences` 事务：重复组合整体拒绝，按稳定顺序写入，显式 `enabled=null` 只删除该组合的覆盖；未提交的组合不变。依赖不可用时返回 503，整批回滚，不排队。
 
-V98只新增首版偏好事实及投递监测归属列；旧notification_preference/owner/user_setting作为历史保留，退出通知读取和决策。新用户与已有账号没有不同开放门槛。个人偏好关闭不隐藏已有消息或改写已读；重新开启只影响后续规划，不补发历史。服务号历史偏好不抹除，也不能恢复该产品发送。
+初始规划按批读取同一份覆盖；微信投递执行前重新核对当前偏好。Setting 的 `user_setting` 及其缓存、旧 `notification_preference` 和 `notification_preference_owner` 不参与这些决策，不回退读取、不双写、不导入。关闭偏好不隐藏已有消息或改写已读，重开不补发；保存服务号偏好不能启用已停发的渠道。
 
 ### 7.4 Delivery 状态与结果
 
@@ -404,8 +406,8 @@ Activity V1 临近补发：ActivityReminderCatchUp 在关系变更事务内写 `
 | 主动时间通知 | ActivityTimelineChanges.timeChanges；ActivityLifecycleService.enqueueActivityActionableChanges | 三种重要 semantic 的 TEXT/不存在→精确、精确变化、精确→TEXT/删除；同类型聚合，冻结纯文本 changes。日期确定/变化/撤回和主范围终点变化适用；重复语义、普通 OTHER 和展示文字变化不猜测。PublicEvent detector 原行为保持。 |
 | 主动地点/生命周期 | ActivityLifecycleService；ActivityReminderSubjectStatus.lockBusinessEventEligible | 有效地点之间及未知↔有效地点、取消、显式提前结束沿既有类型与事件版本去重。时间/地点快照不因随后结束而替换或撤销；取消/提前结束校验对应事实，不套 ACTIVE。 |
 | 外部发送复核 | ActivityDeliveryEligibility；NotificationDispatch.execute | 新通知内部保存 reminderPlanId，公共 projection 不暴露。旧 plan:user key 读原 Plan；旧冻结 startTime 可验证当前 start occurrence，不能从 sendAt/文案猜。Plan 已取消、锚点变化、关系丢失、过节点或渠道失效时 SKIPPED，不删除 Notification。provider callback 在身份/模板渲染后、调用前再次复核，实际调用前才增加 attempt。 |
-| D1 / 旧消息 / UNKNOWN | 原 inbox reader、LegacyNotificationDeliveryJobHandler、Delivery 状态机 | 既有站内消息及 readAt 不撤销，不制造历史 Delivery，不补发；旧 v1 Job 缺发送历史仍 UNKNOWN/待人工处理。PROCESSING crash 保守 UNKNOWN，权威 -1 才持久重试；类型扩展不改变恢复规则。 |
-| 类别 / 偏好 / 跳转 / 能力 | NotifyType；NotificationPreferences；NotificationCapabilityQueries；NotificationCenterServiceImpl；NotificationSnapshotProjection；NotificationMapper | 新类型属于 ACTIVITY，沿27组合偏好、稳定 ACTIVITY_DETAIL、原列表/恢复/已读边界。完整99项能力，不把小程序或无专用模板类型报告为 available。 |
+| D1 / 旧消息 / UNKNOWN | 原 inbox reader、LegacyNotificationDeliveryJobHandler、Delivery 状态机 | 既有站内消息及 readAt 不撤销，不制造历史 Delivery，不补发；旧微信投递 Job（`notification.wechat-deliver` schema 1）缺发送历史仍 UNKNOWN/待人工处理。PROCESSING crash 保守 UNKNOWN，权威 -1 才持久重试；类型扩展不改变恢复规则。 |
+| 类别 / 偏好 / 跳转 / 能力 | NotifyType；NotificationPreferences；NotificationCapabilityQueries；NotificationCenterServiceImpl；NotificationSnapshotProjection；NotificationMapper | 新类型属于 ACTIVITY，沿27组合偏好、稳定 ACTIVITY_DETAIL、原列表/恢复/已读边界。按 §7.2 返回完整能力；小程序须按类型核对模板与资格，不以某个模板可用推断其他类型可用。 |
 
 V33 是 expand：Timeline label 120、description 2000、time_description 500，Plan/Notification title 200 保持合法 Activity 标题；新增 nullable 扫描上界，不回填通知、不迁移旧开关、不改变业务关系。迁移前必须停止旧 fan-out/writer 并盘点旧任务；新 Mapper 依赖 V33，旧 JAR 不理解 V1 接收规则及 code 23，不能将恢复旧 JAR当作语义回滚。真实环境资格、旧 false 数据盘点及旧 Job 分布仍需部署前只读证据。
 
@@ -422,10 +424,10 @@ V33 是 expand：Timeline label 120、description 2000、time_description 500，
 跨端语义跟随 Contracts 当前 notification paths/schema 及 notification-delivery 协调文档。首版直接采用90天站内生命周期和单一响应，不维护旧版本通知表示或导入旧消息。目标环境部署与设备收件需分别验证。
 
 - 新内部 producer 使用 `NotificationCreator.create(NotifyPayload)`，稳定 sourceKey、接收账号、类型和非空标题必填。结果为 CREATED / DUPLICATE / SKIPPED；非法输入及来源/冻结内容冲突抛异常并回滚。业务需要原子性时在原业务事务调用。`allowedChannels` 只收窄渠道，不能覆盖偏好、身份和实际 capability。所有既有合法 producer 统一生成 V1 渠道事实。重复不补建渠道、不改原内容、不复活收件箱。
-- `NotificationProducer` 实现 `NotifyService`，提供通知意图与提醒协调；`NotificationFanOut` 负责 Job 补发及分批执行，`LegacyNotificationInbox` 隔离兼容收件箱读取；`NotificationCreationService` 拥有受理、去重和持久化，`NotificationDeliveryService` 在原事务内规划渠道，`NotificationDispatch` 执行外部渠道投递与结果落库。`NotificationSource` 由 Activity/PublicEvent owner 提供分批接收者、提醒 payload 与业务内容字段。`NotificationDeliveryEligibility` 由业务 owner 实现；notify 的 registry 不依赖 Activity 实现。学习、积分继续使用各自业务封装和既有 Job，不强制经过 ReminderPlan。
+- `NotificationProducer` 实现 `NotifyService`，提供通知意图与提醒协调；`NotificationFanOut` 负责 Job 补发及分批执行，`LegacyNotificationInbox` 隔离兼容收件箱读取；`NotificationCreationService` 在原事务内受理、恢复来源回执并写入通知，`NotificationContentSnapshot` 只负责冻结 V1 内容与内容摘要（持久化 eventTime，摘要不含 eventTime，保留渠道限制）。回执与历史行复核优先于新通知的主体存在性判断；`NotificationDeliveryService` 在同一事务内规划渠道，`NotificationDispatch` 执行外部渠道投递与结果落库。`NotificationSource` 由 Activity/PublicEvent owner 提供分批接收者、提醒 payload 与业务内容字段。`NotificationDeliveryEligibility` 由业务 owner 实现；notify 的 registry 不依赖 Activity 实现。学习、积分继续使用各自业务封装和既有 Job，不强制经过 ReminderPlan。
 - DELETE 只对当前本人 V 内项设置 deleted_at，不设置 readAt；合法 ID 不存在/他人/R-only/已到期/重复删除均为 204 且无额外效果。列表、R 恢复、summary、计数和已读 SQL 使用同一删除/到期条件。批量已读混入隐藏项整体失败；read-through 跳过隐藏项。用户删除不取消外部发送。
 - V1中具有站内资格（已入箱或存在 IN_APP Delivery）的项，从原 createdAt 起满 90×24 小时即从 V/R 排除。R-only 不套用本轮站内期限。`NotificationObservation` 为同一次事务提供明确上海时区、秒精度观察边界，与 notification.created_at 精度一致；日期边界不按自然日推导。计数均读同一数据库投影，旧 Redis unread projection 不再被读取，纯时间流逝不依赖失效消息。
-- 入箱序号和 global head 永不回退/重用；迟到入箱在同一用户锁下检查真实删除和期限。到期 PENDING Delivery 受控转 SKIPPED；provider claim 的条件更新也检查期限。PROCESSING 在途结果继续记录，UNKNOWN 不自动重发。旧活动 Job 的 owned handler 传递 execution context，每批和写入前检查 ownership。
+- 入箱序号和 global head 永不回退/重用；迟到入箱在同一用户锁下检查真实删除和期限。到期 PENDING Delivery 受控转 SKIPPED；provider claim 的条件更新也检查期限。PROCESSING 在途结果继续记录，UNKNOWN 不自动重发。正式扇出每批续租、写入事务内复核所有权；历史活动 Job 的消费边界见 §6.3。
 - `NotificationLifecycleService` 每分钟可重建扫描，每批最多 100 项，每轮最多 10 批/5 秒（单批开始前预算，不是抢占数据库调用），逐项短事务。先收尾到期待发送，再清理安全内容；不为清理另建 Job。未决 PROCESSING/UNKNOWN 阻止物理级联删除；超过 180 天且没有有效运行租约的 PROCESSING 收敛 UNKNOWN。180 天后去除站内正文、展示/目标/发送者快照和 UNKNOWN 模板正文，仅保留追查所需元数据；旧世代数据不进入本轮清理。清理失败下轮继续，超过期限的内容始终不可读取。
 - `notification_source_receipt` 仅存 SHA-256 来源/身份/可选内容摘要、原 notificationId/创建时刻及处置时刻，不保存原 sourceKey、账号、业务目标或正文。创建与 receipt 同事务，来源行锁协调并发与内容清理。统一入口校验身份、冻结内容与渠道限制。旧来源缺少原始事件时间及可信 replay cutoff，**摘要不能按 90 天盲删**；只要源仍允许重放就保留最小屏障。退役这些摘要须先由 source owner 建立并证明停止旧源受理的边界，不能把有限内容保留误当有限去重保证。它不是用户删除墓碑或内容归档。
 - `NotificationDeliveryResolutionService` 是内部恢复应用服务，不新增 HTTP/权限目录。复用 BusinessAuthorizationLease 的当前 ROOT、READ_COMMITTED 治理锁及提交前复核；必须提供受限证据引用。CONFIRMED_DELIVERED / CONFIRMED_FAILED 需权威证据；ACCEPT_UNKNOWN 只记录停止追查，不改 UNKNOWN、不发送。相同结论幂等、不同结论拒绝。接受 UNKNOWN 后至少保留 30 天处置窗口才允许内容清理，处置审计独立保留。Job cleanup 不先删除未收尾 Delivery、未完成 Plan 或旧 v1 的唯一恢复依据。
