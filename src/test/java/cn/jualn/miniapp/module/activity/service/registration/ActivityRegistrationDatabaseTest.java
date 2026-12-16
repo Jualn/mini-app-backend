@@ -20,6 +20,7 @@ import cn.jualn.miniapp.module.activity.web.registration.PersonalRegistrationCon
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.points.api.ActivityServiceParticipation;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -100,6 +101,7 @@ class ActivityRegistrationDatabaseTest {
         mvc = MockMvcBuilders.standaloneSetup(
                         new CanonicalActivityRegistrationController(service, personal, new PersonalRegistrationConverter()),
                         new AdminActivityRegistrationController(service, new AdminActivityRegistrationResourceConverter(), reports))
+                .defaultRequest(get("/").accept(MediaType.APPLICATION_JSON, MediaType.APPLICATION_PROBLEM_JSON))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
         user1 = newUser(); user2 = newUser();
         registrationStart = null;
@@ -170,6 +172,7 @@ class ActivityRegistrationDatabaseTest {
         var response = mvc.perform(post(route).contentType("application/json").content(body))
                 .andExpect(status().isCreated()).andExpect(header().string("Location", route + "/me"))
                 .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.status").value("SUBMITTED"))
                 .andExpect(jsonPath("$.activityId").value(String.valueOf(activityId)))
                 .andExpect(jsonPath("$.answers[0].fieldKey").value("student"))
@@ -440,6 +443,7 @@ class ActivityRegistrationDatabaseTest {
         String adminList = "/v1/admin/activities/" + activityId + "/registrations";
         mvc.perform(get(adminList).param("status", "SUBMITTED").param("pageSize", "1"))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.page").value(1))
                 .andExpect(jsonPath("$.totalItems").value(1))
                 .andExpect(jsonPath("$.items[0].registrationId").value(first.getId().toString()))
