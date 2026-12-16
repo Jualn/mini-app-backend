@@ -7,7 +7,6 @@ import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
 import cn.jualn.miniapp.module.media.model.attachment.ReplaceAttachments;
 import cn.jualn.miniapp.module.media.service.upload.MediaUploadRecordService;
 import cn.jualn.miniapp.common.enums.*;
-import cn.jualn.miniapp.common.mapper.EnumConverter;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.third.cos.service.CosService;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
@@ -15,7 +14,6 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
-import org.springframework.test.util.ReflectionTestUtils;
 import java.util.List;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -26,7 +24,6 @@ class MediaAttachmentIdentityTest {
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), MediaAttachment.class);
         MediaAttachmentMapper mapper = mock(MediaAttachmentMapper.class);
         AttachmentMapping converter = Mappers.getMapper(AttachmentMapping.class);
-        ReflectionTestUtils.setField(converter, "enumConverter", new EnumConverter());
         when(mapper.selectList(any())).thenReturn(List.of(MediaAttachment.builder().id(11L)
                 .type(MediaType.URL.getCode()).url("https://example.org/notice").build()));
         when(mapper.update(any(), any())).thenReturn(1);

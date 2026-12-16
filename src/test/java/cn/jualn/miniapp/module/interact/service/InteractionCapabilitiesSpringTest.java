@@ -44,6 +44,7 @@ import org.springframework.context.annotation.*;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.datasource.ConnectionHolder;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -323,7 +324,8 @@ class InteractionCapabilitiesSpringTest {
             }
             verify(articles).assertPublic(13L);
             verify(articles).lockInteraction(13L, false);
-            verify(context.getBean(UserAccountService.class), times(2)).assertLoginAllowed(7L);
+            UserAccountService accounts = AopTestUtils.getUltimateTargetObject(context.getBean(UserAccountService.class));
+            verify(accounts, times(2)).assertLoginAllowed(7L);
             verifyNoInteractions(context.getBean(CommentTargetAccess.class), context.getBean(InteractionSubjects.class));
         }
     }
@@ -337,8 +339,8 @@ class InteractionCapabilitiesSpringTest {
             assertEquals(401, assertThrows(ContractProblemException.class,
                     () -> counts.getLikeCount(TargetType.COMMENT, 10L)).getStatus().value());
             UserContext.setUserId(8L);
-            doThrow(ContractProblemException.forbidden("banned"))
-                    .when(context.getBean(UserAccountService.class)).assertLoginAllowed(8L);
+            UserAccountService accounts = AopTestUtils.getUltimateTargetObject(context.getBean(UserAccountService.class));
+            doThrow(ContractProblemException.forbidden("banned")).when(accounts).assertLoginAllowed(8L);
             assertEquals(403, assertThrows(ContractProblemException.class,
                     () -> counts.getLikeCount(TargetType.COMMENT, 10L)).getStatus().value());
             verify(comments, never()).requirePublic(anyLong(), anyBoolean());
