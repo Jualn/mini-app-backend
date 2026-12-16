@@ -2,6 +2,8 @@ package cn.jualn.miniapp.module.search.service.index;
 
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.search.mapper.SearchDocMapper;
+import cn.jualn.miniapp.module.search.service.index.SearchIndexOfflineMapper.Scope;
+import cn.jualn.miniapp.module.search.service.index.SearchIndexOperations.Batch;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -14,8 +16,12 @@ import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Only an independently verified, disposable MySQL 8.4 server and a new, empty, pre-created schema. */
@@ -81,5 +87,84 @@ class SearchDatabaseTest {
                 .stream().map(SearchDocMapper.HitRow::targetId).toList());
         assertEquals(visible ? List.of(new SearchDocMapper.CountRow(TargetType.ACTIVITY, 1L)) : List.of(),
                 search.selectTabCounts(TOPIC, viewer));
+    }
+
+    @Test
+    void offlineOperationRechecksThePlanAndOnlyAddsMissingApprovedPublicPosts() throws Exception {
+        db.update("INSERT INTO post(id,user_id,content,status,audit_status,published_at) VALUES"
+                + "(5101,42,'  海风读书  ',2,1,?),(5102,42,'新版',2,1,?),(5103,42,'成长',2,1,?),"
+                + "(5104,42,'无日期',2,1,NULL),(5105,42,'未发布',1,0,?)",
+                PUBLISHED, PUBLISHED, PUBLISHED, PUBLISHED);
+        db.update("INSERT INTO post_growth_record(post_id,person_id,organization_id,record_type)"
+                + " VALUES(5103,'p1','org1','GROWTH')");
+        search.upsert(1, 5102L, "旧版", 0, PUBLISHED.minusDays(1));
+        search.upsert(1, 5199L, "孤立", 1, PUBLISHED);
+        var batch = batch(1, 5100, 5199);
+        var preview = SearchIndexOperations.run(source, batch, null);
+        assertEquals(6, preview.scanned());
+        assertEquals(1, preview.missing());
+        assertEquals(1, preview.undated());
+        assertEquals(1, preview.scopes().get(Scope.GROWTH));
+        assertEquals(1, preview.scopes().get(Scope.ORPHAN));
+        assertEquals(1, preview.textDrift());
+        assertEquals(1, preview.timeDrift());
+        assertEquals(1, preview.statusDrift());
+        assertEquals(0, preview.inserted());
+        db.update("UPDATE post SET content='  明月读书  ' WHERE id=5101");
+        assertThrows(IllegalStateException.class, () -> SearchIndexOperations.run(source, batch, preview.planSha256()));
+        assertEquals(2, countDocuments(1, 5101, 5199));
+
+        var reviewed = SearchIndexOperations.run(source, batch, null);
+        var tx = new TransactionTemplate(new DataSourceTransactionManager(source));
+        tx.executeWithoutResult(status -> {
+            try {
+                assertEquals(1, SearchIndexOperations.run(source, batch, reviewed.planSha256()).inserted());
+                assertEquals(3, countDocuments(1, 5101, 5199));
+                status.setRollbackOnly();
+            } catch (Exception ex) {
+                throw new AssertionError(ex);
+            }
+        });
+        assertEquals(2, countDocuments(1, 5101, 5199));
+        assertEquals(1, SearchIndexOperations.run(source, batch, reviewed.planSha256()).inserted());
+        assertEquals(3, countDocuments(1, 5101, 5199));
+        assertEquals("旧版", db.queryForObject("SELECT search_text FROM search_doc WHERE target_type=1 AND target_id=5102",
+                String.class));
+        assertEquals(List.of(5101L), search.selectSearchResults("明月读书", 1, null, null, 20, ANONYMOUS)
+                .stream().map(SearchDocMapper.HitRow::targetId).toList());
+        assertEquals(List.of(new SearchDocMapper.CountRow(TargetType.POST, 1L)),
+                search.selectTabCounts("明月读书", ANONYMOUS));
+        var after = SearchIndexOperations.run(source, batch, null);
+        assertNull(after.planSha256());
+        assertEquals(1, after.textDrift());
+        assertThrows(IllegalStateException.class, () -> SearchIndexOperations.run(source, batch, reviewed.planSha256()));
+    }
+
+    @Test
+    void offlineActivityRepairLeavesScopedAndRemovedActivitiesAlone() throws Exception {
+        db.update("INSERT INTO activity(id,user_id,title,location,summary,publish_status,lifecycle_status,published_at) VALUES"
+                + "(6101,42,'校庆','礼堂','合唱',1,2,?),(6102,42,'限成员',NULL,NULL,1,0,?),(6103,42,'下架',NULL,NULL,2,0,?)",
+                PUBLISHED, PUBLISHED, PUBLISHED);
+        db.update("INSERT INTO activity_management(activity_id,visibility,management,unit_names) "
+                + "VALUES(6102,'PERSONS',JSON_OBJECT('visiblePersonIds',JSON_ARRAY('p1')),JSON_OBJECT())");
+        var batch = batch(2, 6100, 6103);
+        var preview = SearchIndexOperations.run(source, batch, null);
+        assertEquals(1, preview.missing());
+        assertEquals(1, preview.scopes().get(Scope.RESTRICTED));
+        assertEquals(1, preview.scopes().get(Scope.UNPUBLISHED));
+        assertEquals(1, SearchIndexOperations.run(source, batch, preview.planSha256()).inserted());
+        assertEquals(1, countDocuments(2, 6101, 6103));
+        assertEquals("校庆 礼堂 合唱", db.queryForObject("SELECT search_text FROM search_doc WHERE target_type=2 AND target_id=6101",
+                String.class));
+    }
+
+    private static int countDocuments(int type, long first, long last) {
+        return db.queryForObject("SELECT COUNT(*) FROM search_doc WHERE target_type=? AND target_id BETWEEN ? AND ?",
+                Integer.class, type, first, last);
+    }
+
+    private static Batch batch(int type, long after, long through) {
+        return new Batch(System.getProperty("search.test.jdbcUrl"), System.getProperty("search.test.serverUuid"),
+                type, after, through, 100);
     }
 }

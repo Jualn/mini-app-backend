@@ -119,7 +119,10 @@ Notify 定义 `NotificationChannelAdapter`、`NotificationChannels` 和 `Notific
 Notify 的个人入口按职责归组：`service/inbox` 包含 `PersonalNotificationInbox`、结构化 `NotificationCenterService` 及其实现、收件箱受理和游标/快照协作；`service/preference` 包含个人偏好用例和已有 owner/旧设置桥接接口及实现；`service/capability` 的 `NotificationCapabilityQueries` 组合渠道配置与当前身份事实。接口及单一实现同职责放置，不再由一个个人入口 Service 同时承担这些能力。Controller 通过 `NotificationPersonalConverter` / `NotificationCenterConverter` 转换请求和响应；公开用例接收或返回业务值，兼容类型别名、字符串 ID 与时间格式留在 HTTP 边界。偏好保留显式 null 重置与 owner 门禁；兼容游标继续绑定原身份/过滤条件，已读、删除、版本与提交后缓存失效保持原事务责任。
 
 微信接入的目标分工见 [WeChat §10](wechat-integration.md#10-整个微信接入的目标结构)：`third/wx` 承担 provider 协议、凭据、纯值格式化与结果分类，`module/wx` 承担入口、应用编排和通知映射；`module/wx/notice` 持有不可变有效模板目录、业务字段白名单、应用跳转与渠道 Adapter 边界，现有用户微信标识的持久化仍归 user；third 层不反向依赖业务模块编排或持久模型。发现实现偏离时在受影响链路修正，不从旧实施批次推导当前状态。
-Search 的页面条件与 HTTP 请求分离。搜索列表和标签统计使用同一个当前可见性投影；索引状态不是访问资格。帖子专用搜索继续使用 PostQueries。
+
+Search 的页面条件与 HTTP 请求分离。统一列表和标签统计使用同一个当前可见性投影；索引状态不是访问资格。普通搜索排除成长关联，受限活动必须取得当前受众的正向证据。帖子专用搜索继续使用 PostQueries。
+
+Search 拥有 `search_doc` 派生数据，不拥有 Post/Activity 的发布、审核及受众事实。`SearchIndexOperations` 是按目标类型和 ID 窗口[离线核对与补缺](operations/runbook.md#search_doc-离线核对与补缺)的入口。专用 Mapper 在 Spring 扫描范围外，XML 只由离线入口加载。它不在应用启动、请求或业务写入时运行，不提供自动同步，也不接管已有文档的更新和删除。
 
 Report 的个人受理、管理案件查询、处分与结案证据分责；处分通过 Content 调用目标 owner，结案与证据在原事务中提交。Subject 的存在性读取不授予查看、互动或处分资格。
 

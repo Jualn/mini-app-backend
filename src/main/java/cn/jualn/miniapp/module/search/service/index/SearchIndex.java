@@ -28,7 +28,7 @@ class SearchIndex {
         searchDocMapper.upsert(
                 TargetType.POST.getCode(),
                 post.getId(),
-                buildPostSearchText(post.getContent()),
+                postText(post.getContent()),
                 status,
                 normalizePublishedAt(post.getPublishedAt())
         );
@@ -42,7 +42,7 @@ class SearchIndex {
         searchDocMapper.upsert(
                 TargetType.ACTIVITY.getCode(),
                 activity.getId(),
-                buildActivitySearchText(activity),
+                activityText(activity.getTitle(), activity.getLocation(), activity.getSummary()),
                 status,
                 normalizePublishedAt(activity.getPublishedAt())
         );
@@ -60,16 +60,16 @@ class SearchIndex {
                 && Objects.equals(auditStatus, AuditStatus.PASS);
     }
 
-    private String buildPostSearchText(String content) {
+    static String postText(String content) {
         return left(content, 300);
     }
 
-    private String buildActivitySearchText(ActivitySearchBO activity) {
-        String location = StringUtils.hasText(activity.getLocation()) ? activity.getLocation().trim() : "";
-        String content = left(activity.getSummary(), 300);
+    static String activityText(String title, String location, String summary) {
+        location = StringUtils.hasText(location) ? location.trim() : "";
+        String content = left(summary, 300);
         StringBuilder builder = new StringBuilder();
-        if (StringUtils.hasText(activity.getTitle())) {
-            builder.append(activity.getTitle().trim());
+        if (StringUtils.hasText(title)) {
+            builder.append(title.trim());
         }
         if (StringUtils.hasText(location)) {
             if (!builder.isEmpty()) {
@@ -86,7 +86,7 @@ class SearchIndex {
         return builder.toString();
     }
 
-    private String left(String value, int maxLen) {
+    private static String left(String value, int maxLen) {
         if (!StringUtils.hasText(value)) {
             return "";
         }

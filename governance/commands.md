@@ -653,6 +653,29 @@ node tools/validate-learning-task-http.mjs target/article-content-http-responses
 
 测试会创建主schema及当前URL后缀 `v87` 的升级schema，旧V66升级方法还使用其原有独占schema；不自动DROP。HTTP身份/capability与外部服务使用合成adapter，MySQL/MyBatis、事务、Flyway和loopback HTTP是真实机制。该测试不证明真实微信/COS/Redis限流联调、业务库迁移或部署。
 
+## Search 索引专项
+
+Java 17，项目 Wrapper。非数据库部分检查检索与旧路由、Mapper 生成的 SQL、离线批次和架构边界：
+
+```powershell
+.\mvnw.cmd -B -ntp '-Dtest=SearchVisibilitySqlTest,SearchQueriesTest,SearchIndexTest,SearchIndexOperationsTest,ActivitySearchRetirementMvcTest,MapperScanConfigurationTest,ArchitectureBoundaryTest,BoundaryGuardRulesTest' test
+```
+
+`SearchDatabaseTest` 仅接受本专项独占可销毁 MySQL 8.4、已核对 UUID、预建的全新空 `search_index_test_<小写字母数字后缀>`。测试账号和密码由 `SEARCH_INDEX_TEST_DB_USER` / `SEARCH_INDEX_TEST_DB_PASSWORD` 提供，不复用业务库或离线操作凭据。串行跑完整 Flyway 历史、真实 ngram 列表和计数、受众复核、补缺和回滚；保留报告，不自动 DROP。另用下节独占夹具运行 `GrowthRecordDatabaseTest#ordinarySearchAndIndexedListAndCountExcludeGrowthEvenWithAStaleIndexEntry`，验证实际成长关联、普通列表与统一检索。
+
+```powershell
+.\mvnw.cmd -B -ntp '-Dtest=SearchDatabaseTest' '-Dsearch.test.jdbcUrl=jdbc:mysql://127.0.0.1:<专属端口>/search_index_test_<新后缀>' '-Dsearch.test.serverUuid=<已核对 UUID>' test
+```
+
+[离线核对与补缺](../docs/operations/runbook.md#search_doc-离线核对与补缺)不是测试命令。仅在批准的目标上用 `SEARCH_INDEX_DB_USER` / `SEARCH_INDEX_DB_PASSWORD` 提供专用最小权限凭据。下例只做一次只读预览；命令不接受 JDBC 选项或内嵌凭据。
+
+```powershell
+.\mvnw.cmd -B -ntp compile dependency:build-classpath '-Dmdep.outputFile=target/search-index-classpath.txt'
+$cp = 'target/classes;' + (Get-Content target/search-index-classpath.txt -Raw).Trim()
+& "$env:JAVA_HOME/bin/java.exe" -cp $cp cn.jualn.miniapp.module.search.service.index.SearchIndexOperations `
+  'jdbc:mysql://127.0.0.1:<端口>/<库名>' '<已核对 UUID>' POST '<排他起点>' '<含末尾的上界>' 50
+```
+
 ## 成长记录验证
 
 Java 17 下的聚焦检查：
@@ -661,7 +684,7 @@ Java 17 下的聚焦检查：
 .\mvnw.cmd -B -ntp '-Dtest=PersonGrowthQualificationTest,PostCommentRepresentationTest,PostMediaContentPolicyTest,MediaContentTransportTest,ContentSafetyAuthorizationTest,CurrentAuthorizationTest,NotificationContentCompatibilityTest,ArchitectureBoundaryTest,BoundaryGuardRulesTest' test
 ```
 
-`GrowthRecordDatabaseTest` 仅接受 `jdbc:mysql://127.0.0.1:13389/growth_record_test`，必须是本专项独占 MySQL 8.4 实例及空 schema，显式传入已核对的实例 UUID。首次运行迁移全历史至 V90，随后重跑只清理专用测试身份的数据。不能指向业务库或共享 schema。测试使用真实 MySQL、Mapper、事务、幂等竞争和图片解码；Person/账号及云端存储使用明确测试替身，不代表 Person gate 并发、真实 COS 或视频可用性验收。
+`GrowthRecordDatabaseTest` 仅接受 `jdbc:mysql://127.0.0.1:13389/growth_record_test`，必须是本专项独占 MySQL 8.4 实例及空 schema，显式传入已核对的实例 UUID。首次运行由 Flyway 重放完整迁移历史（统一搜索计数依赖 V131），随后重跑只重置专用夹具数据。不能指向业务库或共享 schema。测试使用真实 MySQL、Mapper、事务、幂等竞争和图片解码；Person/账号及云端存储使用明确测试替身，不代表 Person gate 并发、真实 COS 或视频可用性验收。
 
 ```powershell
 .\mvnw.cmd -B -ntp '-Dtest=GrowthRecordDatabaseTest' `

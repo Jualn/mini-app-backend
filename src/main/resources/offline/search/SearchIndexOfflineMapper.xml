@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jualn.miniapp.module.search.service.index.SearchIndexOfflineMapper">
+    <select id="database" resultType="cn.jualn.miniapp.module.search.service.index.SearchIndexOfflineMapper$Database">
+        SELECT @@server_uuid AS uuid, DATABASE() AS schemaName, VERSION() AS version,
+               @@session.time_zone AS sessionZone
+    </select>
+
+    <!-- Bound each ordered input before deduplication. Include orphan documents, not just missing documents. -->
+    <sql id="keys">
+        SELECT id FROM (
+            (SELECT id FROM <choose><when test="batch.type == 1">post</when><otherwise>activity</otherwise></choose>
+             WHERE id &gt; #{batch.afterId} AND id &lt;= #{batch.throughId}
+             ORDER BY id LIMIT #{batch.limit})
+            UNION DISTINCT
+            (SELECT target_id AS id FROM search_doc
+             WHERE target_type=#{batch.type} AND target_id &gt; #{batch.afterId} AND target_id &lt;= #{batch.throughId}
+             ORDER BY target_id LIMIT #{batch.limit})
+        ) candidates ORDER BY id LIMIT #{batch.limit}
+    </sql>
+
+    <!-- Repair is deliberately narrower than read-time visibility: no temporary or scoped content. -->
+    <sql id="publicPost">
+        p.post_type='NORMAL' AND g.post_id IS NULL AND p.deleted_at IS NULL
+        AND p.status=2 AND p.admin_hidden=FALSE AND p.audit_status=1
+    </sql>
+    <sql id="publicActivity">
+        a.publish_status=1 AND a.deleted_at IS NULL AND (am.activity_id IS NULL OR am.visibility='PUBLIC')
+    </sql>
+    <select id="inspect" resultType="cn.jualn.miniapp.module.search.service.index.SearchIndexOfflineMapper$Row"
+            useCache="false" flushCache="true">
+        SELECT k.id AS targetId,
+        <choose>
+            <when test="batch.type == 1">
+                CASE WHEN p.id IS NULL THEN 'ORPHAN'
+                     WHEN g.post_id IS NOT NULL THEN 'GROWTH'
+                     WHEN p.post_type != 'NORMAL' THEN 'NOT_NORMAL'
+                     WHEN <include refid="publicPost"/> THEN 'PUBLIC'
+                     WHEN p.deleted_at IS NULL AND p.status=2 AND p.admin_hidden=FALSE AND p.audit_status=0
+                         AND p.community_version=TRUE AND p.temporary_visible_until &gt; NOW(6) THEN 'TEMPORARY'
+                     ELSE 'UNPUBLISHED' END AS scope,
+                p.published_at AS publishedAt, NULL AS title, NULL AS location,
+                CASE WHEN <include refid="publicPost"/> THEN p.content END AS body,
+            </when>
+            <otherwise>
+                CASE WHEN a.id IS NULL THEN 'ORPHAN'
+                     WHEN <include refid="publicActivity"/> THEN 'PUBLIC'
+                     WHEN am.visibility != 'PUBLIC' THEN 'RESTRICTED'
+                     ELSE 'UNPUBLISHED' END AS scope,
+                a.published_at AS publishedAt,
+                CASE WHEN <include refid="publicActivity"/> THEN a.title END AS title,
+                CASE WHEN <include refid="publicActivity"/> THEN a.location END AS location,
+                CASE WHEN <include refid="publicActivity"/> THEN a.summary END AS body,
+            </otherwise>
+        </choose>
+        sd.status AS storedStatus, sd.published_at AS storedPublishedAt,
+        LOWER(SHA2(CONVERT(sd.search_text USING utf8mb4), 256)) AS storedTextHash
+        FROM (<include refid="keys"/>) k
+        <choose>
+            <when test="batch.type == 1">
+                LEFT JOIN post p ON p.id=k.id
+                LEFT JOIN post_growth_record g ON g.post_id=k.id
+            </when>
+            <otherwise>
+                LEFT JOIN activity a ON a.id=k.id
+                LEFT JOIN activity_management am ON am.activity_id=k.id
+            </otherwise>
+        </choose>
+        LEFT JOIN search_doc sd ON sd.target_type=#{batch.type} AND sd.target_id=k.id
+        ORDER BY k.id
+        <if test="lock">FOR SHARE</if>
+    </select>
+
+    <!-- A concurrent uk_target conflict must abort the batch, never replace another writer's materialization. -->
+    <insert id="insertMissing">
+        INSERT INTO search_doc(target_type,target_id,search_text,status,published_at) VALUES
+        <foreach collection="rows" item="row" separator=",">
+            (#{type},#{row.targetId},#{row.text},1,#{row.publishedAt})
+        </foreach>
+    </insert>
+</mapper>

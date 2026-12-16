@@ -6,6 +6,7 @@ import cn.jualn.miniapp.infrastructure.async.message.DeadMessageMapper;
 import cn.jualn.miniapp.infrastructure.async.message.EventConsumptionMapper;
 import cn.jualn.miniapp.infrastructure.async.message.EventHandler;
 import cn.jualn.miniapp.infrastructure.async.outbox.OutboxMapper;
+import cn.jualn.miniapp.module.search.mapper.SearchDocMapper;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
 import org.apache.ibatis.annotations.Mapper;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,8 @@ class MapperScanConfigurationTest {
         asyncScanner.scan("cn.jualn.miniapp.infrastructure.async");
 
         assertMapperRegistered(registry, UserProfileMapper.class);
+        assertMapperRegistered(registry, SearchDocMapper.class);
+        assertFalse(registry.containsBeanDefinition("searchIndexOfflineMapper"));
         assertMapperRegistered(registry, AsyncJobMapper.class);
         assertMapperRegistered(registry, OutboxMapper.class);
         assertMapperRegistered(registry, EventConsumptionMapper.class);
