@@ -986,7 +986,7 @@ class ManagedPersonDatabaseHttpTest {
         assertNotEquals(current.bindingId(),again.value().bindingId());assertEquals(2,identityClaims().applications(winner,1,20).totalItems());
         tx.executeWithoutResult(status->{scopes.lock(false);assertFalse(scopes.sameBindingCycle(winner,person,current.bindingId(),"missing","old",scopes.now()));});
     }
-    @Test void rosterRevisionRepeatedImportsReuseFactsAndBlockNameOrSnapshotConflicts() throws Exception {
+    @Test void rosterRevisionRepeatedImportsReuseFactsAndKeepClassDifferencesInSource() throws Exception {
         var roster=context.getBean(PartyRosterImports.class);
         context.getBean(PersonFoundationTestFixture.TestCatalog.class).confirmed=true;
         String org=organizationFacts().createOrganization(1,new cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization("repeat","",null,"r","s","PARTY_BRANCH"),key()).value().organizationId();
@@ -999,15 +999,35 @@ class ManagedPersonDatabaseHttpTest {
         roster.commit(1,repeat.value().importId(),new cn.jualn.miniapp.module.person.model.roster.RosterImportCommand("r","s",true,repeatPlan.value().planId()),key(),repeat.etag());
         assertEquals(profiles,count("person_profile"));assertEquals(members,count("person_membership"));
         assertEquals(facts,db.queryForObject("SELECT COUNT(*) FROM person_foundation_event WHERE aggregate_type='PERSON'",Long.class));
-        for(String[] values:new String[][]{{"Different Name","Class"},{"Repeat Name","Different Class"}}) {
-            var mapped=rosterRevisionPreview(roster,org,values[0],number,values[1]);
-            var preview=roster.rows(1,mapped.value().importId(),1,20);assertEquals("BLOCKED",preview.value().items().get(0).resolution().outcome());
-            assertEquals(values[0].equals("Repeat Name")?"SOURCE_CONFLICT":"NAME_MISMATCH",preview.value().items().get(0).errors().get(0).reason());
-            rosterProjection("PartyRosterPreviewRowPage",cn.jualn.miniapp.module.person.web.roster.RosterResponseMapper.preview(preview.value()));
-            var failure=assertThrows(ContractProblemException.class,()->roster.commit(1,mapped.value().importId(),new cn.jualn.miniapp.module.person.model.roster.RosterImportCommand("r","s",true,preview.value().planId()),key(),mapped.etag()));
-            assertEquals(HttpStatus.CONFLICT,failure.getStatus());assertEquals(profiles,count("person_profile"));
-        }
-        var entry=context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterEntries.class).entries(1,1,20,new cn.jualn.miniapp.module.person.model.roster.RosterEntryModels.EntryQuery(org,null,null,null,null,null)).items().get(0);
+        var mapped=rosterRevisionPreview(roster,org,"Different Name",number,"Class");
+        var preview=roster.rows(1,mapped.value().importId(),1,20);
+        assertEquals("BLOCKED",preview.value().items().get(0).resolution().outcome());
+        assertEquals("NAME_MISMATCH",preview.value().items().get(0).errors().get(0).reason());
+        rosterProjection("PartyRosterPreviewRowPage",cn.jualn.miniapp.module.person.web.roster.RosterResponseMapper.preview(preview.value()));
+        var failure=assertThrows(ContractProblemException.class,()->roster.commit(1,mapped.value().importId(),new cn.jualn.miniapp.module.person.model.roster.RosterImportCommand("r","s",true,preview.value().planId()),key(),mapped.etag()));
+        assertEquals(HttpStatus.CONFLICT,failure.getStatus());
+        assertEquals(profiles,count("person_profile"));
+
+        var entries=context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterEntries.class);
+        var query=new cn.jualn.miniapp.module.person.model.roster.RosterEntryModels.EntryQuery(org,null,null,null,null,null);
+        var entry=entries.entries(1,1,20,query).items().get(0);
+        var memberships=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class);
+        String membership=memberships.localMembership(1,entry.personId(),org).value().membershipId();
+        assertNotNull(membership);
+        var classDiff=rosterRevisionPreview(roster,org,"Repeat Name",number,"Different Class");
+        String importId=classDiff.value().importId();
+        var classPlan=roster.rows(1,importId,1,20);
+        assertEquals("READY",classPlan.value().items().get(0).resolution().outcome());
+        assertEquals("KEEP",classPlan.value().items().get(0).resolution().sourceAction());
+        roster.commit(1,importId,new cn.jualn.miniapp.module.person.model.roster.RosterImportCommand("r","s",true,classPlan.value().planId()),key(),classDiff.etag());
+        var results=context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterImportQueries.class).results(1,importId,1,20);
+        assertEquals("Different Class",results.items().get(0).source().majorClass());
+        assertEquals("Class",people.getPersonMajorClassRegistration(1,entry.personId()).value().majorClass());
+        assertEquals(entry.rosterEntryId(),entries.entries(1,1,20,query).items().get(0).rosterEntryId());
+        assertEquals(membership,memberships.localMembership(1,entry.personId(),org).value().membershipId());
+        assertEquals(profiles,count("person_profile"));
+        assertEquals(members,count("person_membership"));
+        assertEquals(facts,db.queryForObject("SELECT COUNT(*) FROM person_foundation_event WHERE aggregate_type='PERSON'",Long.class));
         var tx=new org.springframework.transaction.support.TransactionTemplate(context.getBean(org.springframework.transaction.PlatformTransactionManager.class));
         tx.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
         tx.executeWithoutResult(status->{var readers=context.getBean(PersonFactReaders.class);var c=readers.open(1);var identity=readers.identity(entry.personId(),c);
@@ -1029,10 +1049,15 @@ class ManagedPersonDatabaseHttpTest {
         assertEquals(unknown.etag(),context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).rosterCompleteness(1,org).etag());
         var command=new RosterCompleteness.RosterChange("CONFIRM",unknown.value().membershipVersion(),"all checked","source");String request=key();
         var confirmed=context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).changeRosterCompleteness(1,org,command,request,unknown.etag());assertEquals("COMPLETE",confirmed.value().status());
-        var local=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,person,org);
-        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,person,org,new LocalMembership.LocalMemberChange(LocalMembership.LocalMemberKind.JOIN,"r","s"),key(),local.etag());
-        local=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,person,org);
-        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,person,org,new LocalMembership.LocalMemberChange(LocalMembership.LocalMemberKind.REMOVE,"r","s"),key(),local.etag());
+        // No workbench roster proof: the general membership writer may change the set but may not advance its confirmation.
+        var membershipFacts=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class);
+        var beforeMemberships=membershipFacts.memberships(1,person);
+        var added=membershipFacts.replaceMemberships(1,person,new PersonMemberships.MembershipChange(
+                Verification.VERIFIED,List.of(new PersonMemberships.MemberInput(org,null)),"r","s"),key(),beforeMemberships.etag());
+        assertEquals(1,membershipFacts.organizationMembers(1,org,1,20).totalItems());
+        membershipFacts.replaceMemberships(1,person,new PersonMemberships.MembershipChange(
+                Verification.VERIFIED,List.of(),"r","s"),key(),added.etag());
+        assertEquals(0,membershipFacts.organizationMembers(1,org,1,20).totalItems());
         var invalid=context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).rosterCompleteness(1,org);assertEquals("INVALIDATED",invalid.value().status());assertNotEquals(confirmed.value().membershipVersion(),invalid.value().membershipVersion());
         assertEquals(confirmed,context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).changeRosterCompleteness(1,org,command,request,unknown.etag()));assertEquals("INVALIDATED",context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).rosterCompleteness(1,org).value().status());
         confirmed=context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).changeRosterCompleteness(1,org,new RosterCompleteness.RosterChange("CONFIRM",invalid.value().membershipVersion(),"all checked again","source"),key(),invalid.etag());
@@ -1083,7 +1108,15 @@ class ManagedPersonDatabaseHttpTest {
         wire("GET","/v1/admin/organizations/"+organization+"/roster-completeness/history",null,null,null,"application/json",200);
         var confirmed=wire("POST","/v1/admin/organizations/"+organization+"/roster-completeness/changes",json.writeValueAsString(new RosterCompleteness.RosterChange("CONFIRM",invalid.value().membershipVersion(),"empty set checked","s")),key(),invalid.etag(),"application/json",200);
         assertEquals("COMPLETE",confirmed.body().path("status").asText());
-        auth.denied.add("organization:read");assertThrows(ContractProblemException.class,()->context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).rosterCompleteness(1,organization));auth.denied.clear();
+        long unscopedActor=user();
+        var rosterCompleteness=context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class);
+        auth.denied.add("organization:read");
+        try {
+            // The party workbench's exact organization authorization is an independent allowed route for ROOT.
+            assertEquals("COMPLETE",rosterCompleteness.rosterCompleteness(1,organization).value().status());
+            var denied=assertThrows(ContractProblemException.class,()->rosterCompleteness.rosterCompleteness(unscopedActor,organization));
+            assertEquals(HttpStatus.FORBIDDEN,denied.getStatus());
+        } finally { auth.denied.remove("organization:read"); }
     }
     @Test void rosterRevisionV87UpgradeRetainsCiphertextAndInvalidatesUnprovenCompleteness() throws Exception {
         String url=System.getProperty("managed.person.test.jdbcUrl")+"v87";String schema=url.substring(url.lastIndexOf('/')+1);
