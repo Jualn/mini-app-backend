@@ -73,11 +73,8 @@ class RootManagementPolicyTest {
         var context=mock(cn.jualn.miniapp.module.person.service.facts.PersonReadContext.class);
         when(context.evaluatedAt()).thenReturn(at);
         var acceptance=mock(PointsAcceptancePolicy.class);
-        var provider=mock(org.springframework.beans.factory.ObjectProvider.class);
-        when(provider.getIfAvailable()).thenReturn(acceptance);when(provider.getObject()).thenReturn(acceptance);
-        var deps=new cn.jualn.miniapp.module.points.service.application.CurrentPointsDependencies(mock(CurrentAuthorization.class),new RbacCatalog(),mock(UserAccountService.class),mock(cn.jualn.miniapp.module.admin.auth.service.AdminTokenService.class),facts,mock(cn.jualn.miniapp.module.person.service.facts.PersonCatalog.class),authorization,mock(org.springframework.transaction.PlatformTransactionManager.class),mock(cn.jualn.miniapp.module.points.service.notification.PointsResultNotifications.class),mock(PointsMapper.class),mock(cn.jualn.miniapp.module.points.service.material.PointsPrivateMaterials.class),mock(UserCurrentLoginAccess.class));
-        org.springframework.test.util.ReflectionTestUtils.setField(deps,"acceptance",provider);
-        Object resource=org.springframework.test.util.ReflectionTestUtils.getField(cn.jualn.miniapp.module.points.service.application.CurrentPointsDependencies.class,"RESOURCE");
+        var deps=new cn.jualn.miniapp.module.points.service.application.PointApplicationAccess(mock(CurrentAuthorization.class),new RbacCatalog(),mock(UserAccountService.class),mock(cn.jualn.miniapp.module.admin.auth.service.AdminTokenService.class),facts,mock(cn.jualn.miniapp.module.person.service.facts.PersonCatalog.class),authorization,mock(org.springframework.transaction.PlatformTransactionManager.class),acceptance,mock(PointsMapper.class),mock(cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.class),mock(UserCurrentLoginAccess.class));
+        Object resource=org.springframework.test.util.ReflectionTestUtils.getField(cn.jualn.miniapp.module.points.service.application.PointApplicationAccess.class,"RESOURCE");
         TransactionSynchronizationManager.bindResource(resource,context);
         try {
             when(authorization.current(9,at)).thenReturn(owner("POINTS","points:read","points:adjust","points:adjust-approve"));

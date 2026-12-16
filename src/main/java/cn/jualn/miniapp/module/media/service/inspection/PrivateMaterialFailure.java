@@ -8,7 +8,7 @@ import org.springframework.http.HttpStatus;
 public final class PrivateMaterialFailure {
     private PrivateMaterialFailure() {}
 
-    public enum Dependency {PRIVATE_MEDIA, CONTENT_SAFETY, BUSINESS_ELIGIBILITY}
+    public enum Dependency {PRIVATE_MEDIA, CONTENT_SAFETY}
 
     public static ContractProblemException unavailable(Dependency dependency) {
         return new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE, "/problems/points-dependency-unavailable", dependency.name());

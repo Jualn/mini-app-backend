@@ -35,7 +35,6 @@ import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.core.io.ClassPathResource;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -96,10 +95,7 @@ class WechatPointMaterialSafetyDatabaseTest {
             return null;
         }).when(provider).retainAndInspect(any(), any(), org.mockito.ArgumentMatchers.anyLong(), any());
         materials = new PointMaterialService(sessions.getMapper(PointMaterialMapper.class), provider,
-                new DataSourceTransactionManager(source), Clock.systemUTC());
-        var beans = new StaticListableBeanFactory();
-        beans.addBean("admission", mock(PointMaterialAdmission.class));
-        materials.admission(beans.getBeanProvider(PointMaterialAdmission.class));
+                new DataSourceTransactionManager(source), Clock.systemUTC(), mock(PointMaterialAdmission.class));
     }
 
     @BeforeEach void fixture() throws Exception {

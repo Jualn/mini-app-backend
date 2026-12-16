@@ -6,12 +6,14 @@ import cn.jualn.miniapp.module.media.service.storage.CosPrivateMaterialTransport
 import cn.jualn.miniapp.module.media.service.inspection.PrivateMaterialFailure;
 import cn.jualn.miniapp.module.media.api.PointMaterialAdmission;
 import cn.jualn.miniapp.module.media.mapper.PointMaterialMapper;
+import cn.jualn.miniapp.module.points.PointApplicationFixture;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.nio.file.*;
+import java.sql.SQLException;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -20,6 +22,7 @@ import javax.imageio.ImageIO;
 import javax.sql.DataSource;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.FlywayException;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.mybatis.spring.annotation.MapperScan;
@@ -28,6 +31,7 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -36,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class PointMaterialDatabaseTest {
     AnnotationConfigApplicationContext context;JdbcTemplate db;PointMaterialService service;ControlledProvider provider;MutableClock clock;TransactionTemplate tx;
+    private PointApplicationFixture applicant;
     static DataSource source(String base) { return new DriverManagerDataSource(base+"?sslMode=DISABLED&allowPublicKeyRetrieval=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true","root",""); }
     @BeforeAll void start() {
         String url=System.getProperty("points.media.test.jdbcUrl"),name=url.substring(url.lastIndexOf('/')+1);
@@ -45,13 +50,30 @@ class PointMaterialDatabaseTest {
         var upgradeSource=source(url+"_upgrade");Flyway.configure().dataSource(upgradeSource).target("48").load().migrate();
         var prior=new JdbcTemplate(upgradeSource);prior.update("INSERT INTO user_profile(id,openid) VALUES(777,'private-media-upgrade-sentinel')");
         prior.update("INSERT INTO point_application(applicant_user_id,title,description,file_ids,status,created_at) VALUES(777,'preserved-V47','preserved','[\"original-proof\"]','PENDING','2026-10-17 12:30:00.123456')");
-        String before=prior.queryForObject("SELECT SHA2(CONCAT(id,applicant_user_id,title,description,CAST(file_ids AS CHAR),status,created_at),256) FROM point_application WHERE applicant_user_id=777",String.class);
-        var upgrade=Flyway.configure().dataSource(upgradeSource).load();upgrade.migrate();upgrade.validate();
-        assertEquals(before,prior.queryForObject("SELECT SHA2(CONCAT(id,applicant_user_id,title,description,CAST(file_ids AS CHAR),status,created_at),256) FROM point_application WHERE applicant_user_id=777",String.class));
+        String digest = "SELECT SHA2(CONCAT(id,applicant_user_id,title,description,CAST(file_ids AS CHAR),status,created_at),256) FROM point_application WHERE applicant_user_id=777";
+        String before = prior.queryForObject(digest, String.class);
+        assertNotNull(before);
+        var upgrade = Flyway.configure().dataSource(upgradeSource).target("65").load();
+        upgrade.migrate();
+        upgrade.validate();
+        assertEquals(before, prior.queryForObject(digest, String.class));
+        assertEquals(0,prior.queryForObject("SELECT COUNT(*) FROM media_point_file",Integer.class));
+        // The V66 guard must reject ambiguous historical ownership. Leave this schema as evidence;
+        // only the independent, initially empty database above is migrated through the latest version.
+        var cutover = Flyway.configure().dataSource(upgradeSource).target("66").load();
+        Throwable failure = assertThrows(FlywayException.class, cutover::migrate);
+        while (!(failure instanceof SQLException) && failure.getCause() != null) failure = failure.getCause();
+        var guard = assertInstanceOf(SQLException.class, failure);
+        assertEquals("45000", guard.getSQLState());
+        assertTrue(guard.getMessage().contains("V66 cannot reinterpret existing Points ownership"));
+        assertEquals(before, prior.queryForObject(digest, String.class));
         assertEquals(0,prior.queryForObject("SELECT COUNT(*) FROM media_point_file",Integer.class));
         context=new AnnotationConfigApplicationContext(Config.class);db=context.getBean(JdbcTemplate.class);service=context.getBean(PointMaterialService.class);
         clock=context.getBean(MutableClock.class);provider=context.getBean(ControlledProvider.class);tx=new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
         db.update("INSERT INTO user_profile(id,openid) VALUES(1001,'private-media-owner'),(1002,'private-media-other')");
+        var organization = key();
+        PointApplicationFixture.organization(db, 1002, organization);
+        applicant = PointApplicationFixture.applicant(db, 1002, 1001, organization);
     }
     @AfterAll void stop() throws Exception {
         if(context!=null) {
@@ -68,7 +90,11 @@ class PointMaterialDatabaseTest {
     List<Declaration> declaration() { return List.of(new Declaration("evidence.png","IMAGE","image/png",provider.png.length)); }
     File uploaded() { var upload=service.upload(1001,declaration(),key());provider.uploaded.put(upload.objectKeys().get(0),provider.png);return service.register(1001,upload.uploadId(),0,key()); }
     long application() {
-        db.update("INSERT INTO point_application(applicant_user_id,title,description,file_ids,status,created_at) VALUES(1001,'fixture','isolated proof','[\"fixture\"]','PENDING',UTC_TIMESTAMP(6))");
+        db.update("""
+                INSERT INTO point_application(applicant_user_id, title, description, file_ids, status, created_at,
+                                              person_id, submitted_binding_id, accepting_organization_id, membership_id)
+                VALUES (1001, 'fixture', 'isolated proof', JSON_ARRAY('fixture'), 'PENDING', UTC_TIMESTAMP(6), ?, ?, ?, ?)
+                """, applicant.personId(), applicant.bindingId(), applicant.organizationId(), applicant.membershipId());
         return db.queryForObject("SELECT MAX(id) FROM point_application WHERE applicant_user_id=1001",Long.class);
     }
     @Test void uploadReplayDoesNotPersistSecretsAndExpiryNeverRenewsOldKey() {
@@ -95,6 +121,37 @@ class PointMaterialDatabaseTest {
         assertNull(service.read(1001,one.fileId()).applicationId());assertNull(service.read(1001,two.fileId()).applicationId());
         assertThrows(IllegalStateException.class,()->tx.executeWithoutResult(s->{service.bind(1001,app,List.of(one.fileId(),two.fileId()));throw new IllegalStateException("rollback fixture");}));
         assertNull(service.read(1001,one.fileId()).applicationId());
+    }
+    @Test void finalRefusalRollsBackRegistrationAndReceiptButNotTheRemoteSnapshot() {
+        var binding = applicant.bindingId();
+        var upload = service.uploadForBinding(1001, declaration(), key(), binding);
+        provider.uploaded.put(upload.objectKeys().get(0), provider.png);
+        var requestKey = key();
+        var receipts = "SELECT COUNT(*) FROM media_point_receipt WHERE owner_user_id=1001 AND request_key=?";
+        var denial = ContractProblemException.forbidden("synthetic eligibility loss");
+        var guard = new PointMaterialAdmission() {
+            public void begin(long actor) {
+                assertEquals(1001, actor);
+                assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+            }
+            public void finish(long actor) {
+                // Refuse only after observing the new receipt in the registration transaction.
+                if (db.queryForObject(receipts, Integer.class, requestKey) == 1) throw denial;
+            }
+        };
+        var guarded = new PointMaterialService(context.getBean(PointMaterialMapper.class), provider,
+                context.getBean(PlatformTransactionManager.class), clock, guard);
+        assertSame(denial, assertThrows(ContractProblemException.class,
+                () -> guarded.registerForBinding(1001, upload.uploadId(), 0, requestKey, binding)));
+        assertEquals(0, db.queryForObject(receipts, Integer.class, requestKey));
+        var retained = db.queryForObject("""
+                SELECT retained_key FROM media_point_file
+                WHERE upload_id=? AND file_index=0 AND state='UPLOADING' AND created_at IS NULL
+                """, String.class, upload.uploadId());
+        assertTrue(provider.retained.containsKey(retained));
+        var result = service.registerForBinding(1001, upload.uploadId(), 0, requestKey, binding);
+        assertEquals(result, service.registerForBinding(1001, upload.uploadId(), 0, requestKey, binding));
+        assertEquals(1, db.queryForObject(receipts, Integer.class, requestKey));
     }
     @Test void unknownSafetyFailsClosedAndBadBytesCannotRegister() {
         var upload=service.upload(1001,declaration(),key());provider.uploaded.put(upload.objectKeys().get(0),provider.png);provider.reject.set(true);
@@ -143,7 +200,11 @@ class PointMaterialDatabaseTest {
         @Bean ControlledProvider provider() { return new ControlledProvider(); }
         // This suite proves private lifecycle mechanisms, not the separately tested Points eligibility owner.
         @Bean PointMaterialAdmission admission() {return new PointMaterialAdmission() {public void begin(long user) {}public void finish(long user) {}};}
-        @Bean PointMaterialService materials(PointMaterialMapper files,ControlledProvider provider,PlatformTransactionManager manager,MutableClock clock) { return new PointMaterialService(files,provider,manager,clock); }
+        @Bean PointMaterialService materials(PointMaterialMapper files, ControlledProvider provider,
+                                             PlatformTransactionManager manager, MutableClock clock,
+                                             PointMaterialAdmission admission) {
+            return new PointMaterialService(files, provider, manager, clock, admission);
+        }
     }
     static class MutableClock extends Clock {
         final AtomicReference<Instant> value=new AtomicReference<>(Instant.parse("2026-10-18T12:00:00Z"));

@@ -25,13 +25,13 @@ import static cn.jualn.miniapp.module.points.model.PointsProblems.missing;
 
 final class PointApplicationRecords {
     private final PointsMapper db;
-    private final PointsDependencies dependencies;
+    private final PointApplicationAccess access;
     private static final ObjectMapper JSON = new ObjectMapper().registerModule(new JavaTimeModule())
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
-    PointApplicationRecords(PointsMapper db, PointsDependencies dependencies) {
+    PointApplicationRecords(PointsMapper db, PointApplicationAccess access) {
         this.db = db;
-        this.dependencies = dependencies;
+        this.access = access;
     }
 
     PointApplication requiredApplication(long id) {
@@ -42,7 +42,7 @@ final class PointApplicationRecords {
 
     PointsSubject ownSubject(long actor) {
         try {
-            return dependencies.subject(actor);
+            return access.subject(actor);
         } catch (ContractProblemException failure) {
             if (failure.getStatus() == HttpStatus.FORBIDDEN) throw missing();
             throw failure;

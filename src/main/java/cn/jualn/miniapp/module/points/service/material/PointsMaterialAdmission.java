@@ -1,25 +1,30 @@
 package cn.jualn.miniapp.module.points.service.material;
 
-import cn.jualn.miniapp.module.points.model.application.ApplicationAction;
-
-import cn.jualn.miniapp.module.points.service.application.PointsDependencies;
-
 import cn.jualn.miniapp.module.media.api.PointMaterialAdmission;
+import cn.jualn.miniapp.module.points.model.application.ApplicationAction;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import static cn.jualn.miniapp.module.points.model.PointsProblems.missing;
-import static cn.jualn.miniapp.module.points.model.PointsProblems.forbidden;
 
-@Service @RequiredArgsConstructor
-@Transactional(propagation=Propagation.MANDATORY)
+import static cn.jualn.miniapp.module.points.model.PointsProblems.forbidden;
+import static cn.jualn.miniapp.module.points.model.PointsProblems.missing;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(propagation = Propagation.MANDATORY)
 public class PointsMaterialAdmission implements PointMaterialAdmission {
-    private final PointsDependencies dependencies;
+    private final MaterialEligibility eligibility;
+
+    @Override
     public void begin(long user) {
-        dependencies.begin(ApplicationAction.CREATE,user);
-        if(dependencies.actor(ApplicationAction.CREATE)!=user) throw missing();
-        if(!dependencies.eligible(user)) throw forbidden("ineligible");
+        eligibility.begin(ApplicationAction.CREATE, user);
+        if (eligibility.actor(ApplicationAction.CREATE) != user) throw missing();
+        if (!eligibility.eligible(user)) throw forbidden("ineligible");
     }
-    public void finish(long user) {dependencies.finishAdmission(user);}
+
+    @Override
+    public void finish(long user) {
+        eligibility.finishAdmission(user);
+    }
 }

@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.points;
 
 import cn.jualn.miniapp.module.points.service.acceptance.PointAcceptanceSettingsService;
 import cn.jualn.miniapp.module.points.service.acceptance.PointsAcceptancePolicy;
-import cn.jualn.miniapp.module.points.service.application.PointsDependencies;
+import cn.jualn.miniapp.module.points.service.application.PointApplicationAccess;
 import cn.jualn.miniapp.module.points.service.application.PointApplicationQueries;
 import cn.jualn.miniapp.module.points.web.PointsNoStoreFilter;
 import cn.jualn.miniapp.module.points.web.PointsProblemAdvice;
@@ -71,7 +71,8 @@ class PointsEntryRoutingTest {
             calls.verify(settings).list(9L,1,20);
             verify(tokens).requireAuthenticatedSession();
             verify(tokens,never()).requireAdminAccess();
-            verifyNoInteractions(context.getBean(PointsDependencies.class),context.getBean(UserAccountService.class));
+            verifyNoInteractions(context.getBean(PointApplicationAccess.class), context.getBean(PointApplicationQueries.class),
+                    context.getBean(UserAccountService.class));
         }
     }
     @Test void retiredIntegerPointsEndpointsHaveNoHandler() {
@@ -98,7 +99,7 @@ class PointsEntryRoutingTest {
         @Bean ServiceSchedule serviceSchedule() { return mock(ServiceSchedule.class); }
         @Bean ServiceRecordQueries serviceRecordQueries() { return mock(ServiceRecordQueries.class); }
         @Bean ServiceHoursService serviceHours() { return mock(ServiceHoursService.class); }
-        @Bean PointsDependencies dependencies() { return mock(PointsDependencies.class); }
+        @Bean PointApplicationAccess dependencies() { return mock(PointApplicationAccess.class); }
         @Bean PointAcceptanceSettingsService settings() { return mock(PointAcceptanceSettingsService.class); }
         @Bean PersonAuthentication authentication() { return mock(PersonAuthentication.class); }
     }

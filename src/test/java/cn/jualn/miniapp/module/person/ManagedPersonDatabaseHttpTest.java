@@ -403,7 +403,8 @@ class ManagedPersonDatabaseHttpTest {
         var session=new org.mybatis.spring.SqlSessionTemplate(factory.getObject());
         var pointsMapper=session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsMapper.class);
         var owner=context.getBean(ManagedPersonMapper.class);var actor=new java.util.concurrent.atomic.AtomicLong();
-        var dependencies=org.mockito.Mockito.mock(cn.jualn.miniapp.module.points.service.application.PointsDependencies.class,org.mockito.Mockito.CALLS_REAL_METHODS);
+        var dependencies=org.mockito.Mockito.mock(cn.jualn.miniapp.module.points.service.application.PointApplicationAccess.class);
+        org.mockito.Mockito.when(dependencies.evaluatedAt(org.mockito.ArgumentMatchers.any())).thenAnswer(i->i.getArgument(0));
         org.mockito.Mockito.when(dependencies.actor(org.mockito.ArgumentMatchers.any())).thenAnswer(i->actor.get());
         org.mockito.Mockito.doAnswer(i->{var binding=owner.accountBinding(i.getArgument(0,Long.class));
             if(binding==null) throw cn.jualn.miniapp.module.points.model.PointsProblems.forbidden("ineligible");
@@ -425,8 +426,10 @@ class ManagedPersonDatabaseHttpTest {
         org.mockito.Mockito.doReturn(new cn.jualn.miniapp.module.points.model.acceptance.ApplicationAcceptance(organization,membership.value().membershipId())).when(dependencies).acceptance(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.eq(organization));
         var pointsTransactions = context.getBean(org.springframework.transaction.PlatformTransactionManager.class);
         var pointsClock = java.time.Clock.systemUTC();
+        var pointNotices = org.mockito.Mockito.mock(cn.jualn.miniapp.module.points.service.notification.PointsResultNotifications.class);
         var service = new cn.jualn.miniapp.module.points.service.application.PointsService(
-                pointsMapper, dependencies, pointsClock, pointsTransactions);
+                pointsMapper, dependencies, org.mockito.Mockito.mock(cn.jualn.miniapp.module.points.service.material.PointsPrivateMaterials.class),
+                pointNotices, pointsClock, pointsTransactions);
         var applicationReads = new cn.jualn.miniapp.module.points.service.application.PointApplicationQueries(
                 pointsMapper, session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsR3Mapper.class),
                 dependencies, pointsClock, pointsTransactions);
@@ -454,7 +457,8 @@ class ManagedPersonDatabaseHttpTest {
         var session=new org.mybatis.spring.SqlSessionTemplate(factory.getObject());
         var pointsMapper=session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsMapper.class);
         var owner=context.getBean(ManagedPersonMapper.class);var actor=new java.util.concurrent.atomic.AtomicLong();
-        var dependencies=org.mockito.Mockito.mock(cn.jualn.miniapp.module.points.service.application.PointsDependencies.class,org.mockito.Mockito.CALLS_REAL_METHODS);
+        var dependencies=org.mockito.Mockito.mock(cn.jualn.miniapp.module.points.service.application.PointApplicationAccess.class);
+        org.mockito.Mockito.when(dependencies.evaluatedAt(org.mockito.ArgumentMatchers.any())).thenAnswer(i->i.getArgument(0));
         org.mockito.Mockito.when(dependencies.actor(org.mockito.ArgumentMatchers.any())).thenAnswer(i->actor.get());
         org.mockito.Mockito.doAnswer(i->{var binding=owner.accountBinding(i.getArgument(0,Long.class));
             if(binding==null) throw cn.jualn.miniapp.module.points.model.PointsProblems.forbidden("ineligible");
@@ -476,8 +480,10 @@ class ManagedPersonDatabaseHttpTest {
         org.mockito.Mockito.doReturn(new cn.jualn.miniapp.module.points.model.acceptance.ApplicationAcceptance(organization,membership.value().membershipId())).when(dependencies).acceptance(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.eq(organization));
         var pointsTransactions = context.getBean(org.springframework.transaction.PlatformTransactionManager.class);
         var pointsClock = java.time.Clock.systemUTC();
+        var pointNotices = org.mockito.Mockito.mock(cn.jualn.miniapp.module.points.service.notification.PointsResultNotifications.class);
         var service = new cn.jualn.miniapp.module.points.service.application.PointsService(
-                pointsMapper, dependencies, pointsClock, pointsTransactions);
+                pointsMapper, dependencies, org.mockito.Mockito.mock(cn.jualn.miniapp.module.points.service.material.PointsPrivateMaterials.class),
+                pointNotices, pointsClock, pointsTransactions);
         var applicationReads = new cn.jualn.miniapp.module.points.service.application.PointApplicationQueries(
                 pointsMapper, session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsR3Mapper.class),
                 dependencies, pointsClock, pointsTransactions);
@@ -557,7 +563,7 @@ class ManagedPersonDatabaseHttpTest {
             adjustGate.countDown();assertNotEquals(reverse.get(20,java.util.concurrent.TimeUnit.SECONDS),correct.get(20,java.util.concurrent.TimeUnit.SECONDS));
             assertTrue(List.of(0,1).contains(applicationReads.adminApplication(raceApp.applicationId()).accounting().effectivePoints()));
         } finally {adjusting.shutdownNow();}
-        var http=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new cn.jualn.miniapp.module.points.web.application.PointsController(applicationReads,dependencies))
+        var http=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new cn.jualn.miniapp.module.points.web.application.PointsController(applicationReads))
                 .setMessageConverters(new org.springframework.http.converter.json.MappingJackson2HttpMessageConverter(context.getBean(com.fasterxml.jackson.databind.ObjectMapper.class))).build();
         var captured=new java.util.ArrayList<Object>();
         for(String path:List.of("/v1/admin/points/corrections/"+correction.correctionId(),"/v1/admin/points/applications/"+created.applicationId(),"/v1/admin/points/applications/"+created.applicationId()+"/ledger?kind=CORRECTION_GRANT")) {
@@ -617,7 +623,8 @@ class ManagedPersonDatabaseHttpTest {
         var session=new org.mybatis.spring.SqlSessionTemplate(factory.getObject());
         var pointsMapper=session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsMapper.class);
         var owner=context.getBean(ManagedPersonMapper.class);var actor=new java.util.concurrent.atomic.AtomicLong();
-        var dependencies=org.mockito.Mockito.mock(cn.jualn.miniapp.module.points.service.application.PointsDependencies.class,org.mockito.Mockito.CALLS_REAL_METHODS);
+        var dependencies=org.mockito.Mockito.mock(cn.jualn.miniapp.module.points.service.application.PointApplicationAccess.class);
+        org.mockito.Mockito.when(dependencies.evaluatedAt(org.mockito.ArgumentMatchers.any())).thenAnswer(i->i.getArgument(0));
         org.mockito.Mockito.when(dependencies.actor(org.mockito.ArgumentMatchers.any())).thenAnswer(i->actor.get());
         org.mockito.Mockito.doAnswer(i->{var binding=owner.accountBinding(i.getArgument(0,Long.class));
             if(binding==null) throw cn.jualn.miniapp.module.points.model.PointsProblems.forbidden("ineligible");
@@ -639,8 +646,10 @@ class ManagedPersonDatabaseHttpTest {
         org.mockito.Mockito.doReturn(new cn.jualn.miniapp.module.points.model.acceptance.ApplicationAcceptance(organization,membership.value().membershipId())).when(dependencies).acceptance(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.eq(organization));
         var pointsTransactions = context.getBean(org.springframework.transaction.PlatformTransactionManager.class);
         var pointsClock = java.time.Clock.systemUTC();
+        var pointNotices = org.mockito.Mockito.mock(cn.jualn.miniapp.module.points.service.notification.PointsResultNotifications.class);
         var service = new cn.jualn.miniapp.module.points.service.application.PointsService(
-                pointsMapper, dependencies, pointsClock, pointsTransactions);
+                pointsMapper, dependencies, org.mockito.Mockito.mock(cn.jualn.miniapp.module.points.service.material.PointsPrivateMaterials.class),
+                pointNotices, pointsClock, pointsTransactions);
         org.springframework.test.util.ReflectionTestUtils.setField(service,"managementAudit",context.getBean(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
 
         actor.set(a);var created=service.create(new cn.jualn.miniapp.module.points.service.application.CreatePointApplication("scoped","evidence",List.of("synthetic"),organization),key());

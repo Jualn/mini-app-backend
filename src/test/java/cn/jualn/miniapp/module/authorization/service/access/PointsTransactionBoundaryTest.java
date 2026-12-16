@@ -14,9 +14,9 @@ import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.person.service.facts.PersonReadContext;
 import cn.jualn.miniapp.module.points.model.application.ApplicationAction;
 import cn.jualn.miniapp.module.points.mapper.PointsMapper;
-import cn.jualn.miniapp.module.points.service.application.CurrentPointsDependencies;
-import cn.jualn.miniapp.module.points.service.material.PointsPrivateMaterials;
-import cn.jualn.miniapp.module.points.service.notification.PointsResultNotifications;
+import cn.jualn.miniapp.module.points.service.application.PointApplicationAccess;
+import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
+import cn.jualn.miniapp.module.points.service.acceptance.PointsAcceptancePolicy;
 import cn.jualn.miniapp.module.user.service.account.UserCurrentLoginAccess;
 import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import java.sql.Connection;
@@ -48,7 +48,7 @@ class PointsTransactionBoundaryTest {
     final LocalDateTime now=LocalDateTime.of(2026,10,26,14,0);
     TransactionTemplate transaction;
     TransactionalAuthorization locked;
-    CurrentPointsDependencies dependencies;
+    PointApplicationAccess dependencies;
 
     @BeforeEach void setup() throws Exception {
         var source=mock(DataSource.class);
@@ -59,9 +59,9 @@ class PointsTransactionBoundaryTest {
         var proxy=new ProxyFactory(new TransactionalAuthorization(mapper,reader,new cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate(mock(cn.jualn.miniapp.module.person.mapper.PersonMapper.class))));
         proxy.addAdvice(new TransactionInterceptor(manager,new AnnotationTransactionAttributeSource()));
         locked=(TransactionalAuthorization)proxy.getProxy();
-        dependencies=new CurrentPointsDependencies(preflight,catalog,mock(UserAccountService.class),tokens,
-                people,mock(PersonCatalog.class),locked,manager,mock(PointsResultNotifications.class),
-                mock(PointsMapper.class),mock(PointsPrivateMaterials.class),mock(UserCurrentLoginAccess.class));
+        dependencies=new PointApplicationAccess(preflight,catalog,mock(UserAccountService.class),tokens,
+                people,mock(PersonCatalog.class),locked,manager,mock(PointsAcceptancePolicy.class),
+                mock(PointsMapper.class),mock(PersonBusinessScopes.class),mock(UserCurrentLoginAccess.class));
         when(tokens.requireAuthenticatedSession()).thenReturn(9L);
         when(tokens.requireAuthenticatedSessionIdentity()).thenReturn(9L);
         when(catalog.supports(eq("POINTS"),anySet())).thenReturn(true);
@@ -111,10 +111,6 @@ class PointsTransactionBoundaryTest {
         assertEquals(9,dependencies.actor(ApplicationAction.READ));
     }
     @Test void correctionAuthorityIsRecheckedByRealBeforeCommitSynchronization() {
-        var provider=mock(org.springframework.beans.factory.ObjectProvider.class);
-        var acceptance=mock(cn.jualn.miniapp.module.points.service.acceptance.PointsAcceptancePolicy.class);
-        when(provider.getIfAvailable()).thenReturn(acceptance);when(provider.getObject()).thenReturn(acceptance);
-        org.springframework.test.util.ReflectionTestUtils.setField(dependencies,"acceptance",provider);
         when(people.beginFinalCheck(any())).thenReturn(now);
         var manager=new RbacModels.Decision(9,RbacModels.Source.ASSIGNMENT,"v","catalog",now,true,
                 List.of(new RbacModels.Grant("grant","POINTS_MANAGER","POINTS","GLOBAL",List.of("points:read","points:adjust","points:adjust-approve"),null)));

@@ -4,7 +4,7 @@ import cn.jualn.miniapp.module.points.mapper.LedgerTotals;
 import cn.jualn.miniapp.module.points.model.application.ApplicationAction;
 
 import cn.jualn.miniapp.module.points.service.application.PointsAmounts;
-import cn.jualn.miniapp.module.points.service.application.UnavailablePointsDependencies;
+import cn.jualn.miniapp.module.points.service.application.PointApplicationAccess;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
@@ -61,7 +61,19 @@ class PointsBoundaryTest {
     @Test void namespaceAndIndependentReversalCapabilitiesAreMandatory() {
         CurrentAuthorization auth=mock(CurrentAuthorization.class);var catalog=mock(RbacCatalog.class);
         var tokens=mock(AdminTokenService.class);when(tokens.requireAuthenticatedSession()).thenReturn(9L);
-        var policy=new UnavailablePointsDependencies(auth,catalog,mock(UserAccountService.class),tokens);
+        var people = mock(cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.class);
+        when(people.currentAccountBinding(42)).thenReturn(new cn.jualn.miniapp.module.person.api.AccountBinding("p", "b"));
+        var policy = new PointApplicationAccess(auth, catalog, mock(UserAccountService.class), tokens,
+                mock(cn.jualn.miniapp.module.person.service.facts.PersonFactReaders.class),
+                mock(cn.jualn.miniapp.module.person.service.facts.PersonCatalog.class),
+                mock(cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization.class),
+                mock(org.springframework.transaction.PlatformTransactionManager.class),
+                mock(cn.jualn.miniapp.module.points.service.acceptance.PointsAcceptancePolicy.class),
+                mock(cn.jualn.miniapp.module.points.mapper.PointsMapper.class), people,
+                mock(cn.jualn.miniapp.module.user.service.account.UserCurrentLoginAccess.class));
+        var media = mock(cn.jualn.miniapp.module.media.service.points.PointMaterialService.class);
+        var materials = new cn.jualn.miniapp.module.points.service.material.PointsPrivateMaterials(
+                media, mock(cn.jualn.miniapp.module.points.mapper.PointsMapper.class), json);
         when(catalog.supports(anyString(),anySet())).thenReturn(true);
         var now=LocalDateTime.now();
         var wrong=new Grant("a","ANY","ACTIVITY","GLOBAL",List.of("points:read","points:review"),null);
@@ -75,9 +87,10 @@ class PointsBoundaryTest {
         assertThrows(ContractProblemException.class,()->policy.requireAdmin(9,ApplicationAction.REVERSE));
         when(auth.current(9)).thenReturn(new Decision(9,Source.ASSIGNMENT,"v","c",now,true,List.of()));
         assertThrows(ContractProblemException.class,()->policy.requireAdmin(9,ApplicationAction.READ));
-        assertEquals("BUSINESS_ELIGIBILITY",assertThrows(ContractProblemException.class,()->policy.eligible(42)).getMessage());
+        assertEquals("BUSINESS_ELIGIBILITY",assertThrows(ContractProblemException.class,()->policy.approvalEligiblePerson("p")).getMessage());
         assertEquals("PERSON_RESOLVER",assertThrows(ContractProblemException.class,()->policy.subject(42)).getMessage());
-        assertEquals("PRIVATE_MEDIA",assertThrows(ContractProblemException.class,()->policy.bindFiles(42,1,List.of("f"))).getMessage());
+        assertEquals("PRIVATE_MEDIA",assertThrows(ContractProblemException.class,()->materials.bind(42,1,List.of("f"))).getMessage());
+        verifyNoInteractions(media);
         when(tokens.requireAuthenticatedSession()).thenThrow(new IllegalStateException("Synthetic session store failure"));
         assertEquals("AUTHORIZATION",assertThrows(ContractProblemException.class,()->policy.actor(ApplicationAction.READ)).getMessage());
     }

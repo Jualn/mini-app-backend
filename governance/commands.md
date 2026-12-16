@@ -312,7 +312,7 @@ node tools/validate-points-http.mjs target/points-integration/http.json
 
 `UnifiedR3IntegrationHttpTest` 是完整应用、真实MySQL/Redis/QR/Sa/RBAC source与普通治理、人员owner/Reader、Points、私有材料owner的HTTP闭环；外部微信及COS/内容安全Adapter明确为替身，不能证明设备或真实存储就绪。精确points-integration profile只允许明确指定的loopback测试库及测试确认值；身份目录使用现已CONFIRMED的四阶段政策，审计明确区分正式政策与旧隔离政策。运行前查独占容器label/端口；测试fixture可准备合成账号/批准及隔离catalog状态，不能复制为真实人员授权脚本。
 
-`PointMaterialDatabaseTest` 验 V48→最新升级保留 V47 摘要与空库；`PointsDatabaseHttpTest` 保留账务唯一性/冲正/重放和18操作 wire，身份、范围、文件及通知是旧测试替身。`PointsOwnershipQueryDatabaseTest` 使用真实 owner/SQL，session/capability 是基础测试替身；其他作用域见各测试类注释。通知单独验证真实 Job Worker/DB/收件箱和 UTC/+08 session 下租约；不代表已发布客户端兼容。缺数据库属性时相应测试 SKIPPED，不能写 PASS。
+`PointMaterialDatabaseTest` 在独占升级库核对 V48→V65 的 V47 申请摘要、V66 拒绝历史非空申请及哨兵未改；另用全新隔离库重放至最新结构，验证材料生命周期。`PointsDatabaseHttpTest` 保留账务唯一性/冲正/重放和18操作 wire，身份、范围、文件及通知是旧测试替身。`PointsOwnershipQueryDatabaseTest` 使用真实 owner/SQL，session/capability 是基础测试替身；其他作用域见各测试类注释。通知单独验证真实 Job Worker/DB/收件箱和 UTC/+08 session 下租约；不代表已发布客户端兼容。缺数据库属性时相应测试 SKIPPED，不能写 PASS。
 
 只读 canonical，派生文件写 Backend target。当前启动、账号/存储/政策限制和执行证据见 [积分实现边界](../docs/points.md)。
 

@@ -17,57 +17,57 @@ import static cn.jualn.miniapp.module.points.service.application.PointApplicatio
 
 @Service
 public class PointApplicationMaterials {
-    private final PointsDependencies dependencies;
+    private final PointApplicationAccess access;
     private final PointsPrivateMaterials materials;
     private final PointApplicationRecords records;
     private final TransactionTemplate transaction;
     private final TransactionTemplate targetLookup;
 
-    public PointApplicationMaterials(PointsMapper db, PointsDependencies dependencies, PointsPrivateMaterials materials,
+    public PointApplicationMaterials(PointsMapper db, PointApplicationAccess access, PointsPrivateMaterials materials,
                                      PlatformTransactionManager manager) {
-        this.dependencies = dependencies;
+        this.access = access;
         this.materials = materials;
-        this.records = new PointApplicationRecords(db, dependencies);
+        this.records = new PointApplicationRecords(db, access);
         this.transaction = PointApplicationTransactions.repeatableRead(manager);
         this.targetLookup = PointApplicationTransactions.targetLookup(manager);
     }
 
     public PointMaterial.File myFile(String file) {
         outsideTransaction();
-        long actor = dependencies.actor(ApplicationAction.MY_READ);
+        long actor = access.actor(ApplicationAction.MY_READ);
         return transaction.execute(status -> {
-            dependencies.begin(ApplicationAction.MY_READ, actor);
+            access.begin(ApplicationAction.MY_READ, actor);
             var value = materials.candidate(file);
             if (value.applicationId() == null) {
                 var draft = materials.read(actor, file);
-                dependencies.finish(ApplicationAction.MY_READ, actor, actor, false);
+                access.finish(ApplicationAction.MY_READ, actor, actor, false);
                 return draft;
             }
             var application = records.application(records.requiredApplication(value.applicationId()));
             records.requireOwn(actor, application);
             if (!application.fileIds().contains(file)) throw missing();
-            dependencies.finishApplication(ApplicationAction.MY_READ, actor, application, false);
+            access.finishApplication(ApplicationAction.MY_READ, actor, application, false);
             return value;
         });
     }
 
     public PointMaterial.Access myFileAccess(String file) {
         outsideTransaction();
-        long actor = dependencies.actor(ApplicationAction.MY_READ);
+        long actor = access.actor(ApplicationAction.MY_READ);
         return transaction.execute(status -> {
-            dependencies.begin(ApplicationAction.MY_READ, actor);
+            access.begin(ApplicationAction.MY_READ, actor);
             var value = materials.candidate(file);
             if (value.applicationId() == null) {
-                var access = materials.draftAccess(actor, file);
-                dependencies.finish(ApplicationAction.MY_READ, actor, actor, false);
-                return access;
+                var signed = materials.draftAccess(actor, file);
+                access.finish(ApplicationAction.MY_READ, actor, actor, false);
+                return signed;
             }
             var application = records.application(records.requiredApplication(value.applicationId()));
             records.requireOwn(actor, application);
             if (!application.fileIds().contains(file)) throw missing();
-            var access = materials.reviewAccess(actor, file, application.applicationId(), application.applicantUserId());
-            dependencies.finishApplication(ApplicationAction.MY_READ, actor, application, false);
-            return access;
+            var signed = materials.reviewAccess(actor, file, application.applicationId(), application.applicantUserId());
+            access.finishApplication(ApplicationAction.MY_READ, actor, application, false);
+            return signed;
         });
     }
 
@@ -76,16 +76,16 @@ public class PointApplicationMaterials {
      */
     public PointMaterial.Access reviewFileAccess(long actor, String file, long applicationId, long owner) {
         outsideTransaction();
-        if (dependencies.actor(ApplicationAction.MATERIAL_READ) != actor) throw missing();
+        if (access.actor(ApplicationAction.MATERIAL_READ) != actor) throw missing();
         var target = targetLookup.execute(status -> records.requiredApplication(applicationId));
         return transaction.execute(status -> {
-            dependencies.begin(ApplicationAction.MATERIAL_READ, actor, target.getApplicantUserId());
-            dependencies.requireApplication(actor, records.application(target), ApplicationAction.MATERIAL_READ);
+            access.begin(ApplicationAction.MATERIAL_READ, actor, target.getApplicantUserId());
+            access.requireApplication(actor, records.application(target), ApplicationAction.MATERIAL_READ);
             var current = records.application(records.requiredApplication(applicationId));
             if (current.applicantUserId() != owner || !current.fileIds().contains(file)) throw missing();
-            var access = materials.reviewAccess(actor, file, applicationId, owner);
-            dependencies.finishApplication(ApplicationAction.MATERIAL_READ, actor, current, false);
-            return access;
+            var signed = materials.reviewAccess(actor, file, applicationId, owner);
+            access.finishApplication(ApplicationAction.MATERIAL_READ, actor, current, false);
+            return signed;
         });
     }
 

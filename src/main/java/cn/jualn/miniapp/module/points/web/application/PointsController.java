@@ -1,6 +1,5 @@
 package cn.jualn.miniapp.module.points.web.application;
 
-import cn.jualn.miniapp.module.points.service.application.PointsDependencies;
 import cn.jualn.miniapp.module.points.service.application.PointApplicationQueries;
 import cn.jualn.miniapp.module.points.web.application.PointsVO;
 
@@ -16,7 +15,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class PointsController {
     private final PointApplicationQueries points;
-    private final PointsDependencies dependencies;
 
     @GetMapping("/v1/users/me/points/eligibility")
     public ResponseEntity<PointsVO.Eligibility> eligibility() {

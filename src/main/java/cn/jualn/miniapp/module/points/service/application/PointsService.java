@@ -15,6 +15,8 @@ import cn.jualn.miniapp.module.points.model.PointsProblems.Dependency;
 import cn.jualn.miniapp.module.points.entity.PointApplication;
 import cn.jualn.miniapp.module.points.entity.PointLedger;
 import cn.jualn.miniapp.module.points.mapper.PointsMapper;
+import cn.jualn.miniapp.module.points.service.material.PointsPrivateMaterials;
+import cn.jualn.miniapp.module.points.service.notification.PointsResultNotifications;
 import cn.jualn.miniapp.common.observability.ObservabilityContext;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -52,7 +54,9 @@ public class PointsService {
     @Autowired
     private AdminAuditJournal managementAudit;
     private final PointsMapper db;
-    private final PointsDependencies dependencies;
+    private final PointApplicationAccess access;
+    private final PointsPrivateMaterials materials;
+    private final PointsResultNotifications notifications;
     private final ObjectMapper json;
     private final Clock clock;
     private final PointApplicationRecords records;
@@ -74,13 +78,17 @@ public class PointsService {
     }
 
     public PointsService(PointsMapper db,
-                         PointsDependencies dependencies,
+                         PointApplicationAccess access,
+                         PointsPrivateMaterials materials,
+                         PointsResultNotifications notifications,
                          Clock clock,
                          PlatformTransactionManager manager) {
         this.db = db;
-        this.dependencies = dependencies;
+        this.access = access;
+        this.materials = materials;
+        this.notifications = notifications;
         this.clock = clock;
-        this.records = new PointApplicationRecords(db, dependencies);
+        this.records = new PointApplicationRecords(db, access);
         this.transaction = PointApplicationTransactions.repeatableRead(manager);
         this.targetLookup = PointApplicationTransactions.targetLookup(manager);
         // Durable receipts preserve microseconds and numeric values independently of legacy HTTP formatting.
@@ -90,22 +98,22 @@ public class PointsService {
 
     public PointApplicationDetail create(CreatePointApplication command, String key) {
         outsideTransaction();
-        long actor = dependencies.actor(ApplicationAction.CREATE);
+        long actor = access.actor(ApplicationAction.CREATE);
         validate(command);
         validateKey(key);
         return transaction.execute(transactionStatus -> {
-            dependencies.begin(ApplicationAction.CREATE, actor);
-            lockSubjects(dependencies.subject(actor).personId());
-            dependencies.actor(ApplicationAction.CREATE);
+            access.begin(ApplicationAction.CREATE, actor);
+            lockSubjects(access.subject(actor).personId());
+            access.actor(ApplicationAction.CREATE);
             var scope = new PointsRequestScope(actor, "USER", "createPointApplication", 0, key);
             PointApplicationDetail replay = replay(scope, command, PointApplicationDetail.class);
             if (replay != null) {
                 records.requireOwn(actor, replay);
-                dependencies.finish(ApplicationAction.CREATE, actor, actor, false);
+                access.finish(ApplicationAction.CREATE, actor, actor, false);
                 return replay;
             }
-            var basis = dependencies.acceptance(actor, command.acceptingOrganizationId());
-            var subject = dependencies.subject(actor);
+            var basis = access.acceptance(actor, command.acceptingOrganizationId());
+            var subject = access.subject(actor);
             var row = new PointApplication();
             row.setPersonId(subject.personId());
             row.setSubmittedBindingId(subject.bindingId());
@@ -118,11 +126,11 @@ public class PointsService {
             row.setAcceptingOrganizationId(basis.organizationId());
             row.setMembershipId(basis.membershipId());
             db.insertApplication(row);
-            dependencies.bindFiles(actor, row.getId(), command.fileIds());
+            materials.bind(actor, row.getId(), command.fileIds());
             var result = records.application(records.requiredApplication(row.getId()));
-            dependencies.finishApplication(ApplicationAction.CREATE, actor, result, true);
-            dependencies.recheckAcceptance(result);
-            dependencies.audit(ApplicationAction.CREATE, actor, actor, result.applicationId(), null, key);
+            access.finishApplication(ApplicationAction.CREATE, actor, result, true);
+            access.recheckAcceptance(result);
+            access.audit(ApplicationAction.CREATE, actor, actor, result.applicationId(), null, key);
             save(scope, command, result);
             return result;
         });
@@ -130,11 +138,11 @@ public class PointsService {
 
     public PointApplicationDetail close(long applicationId, String reason, String key) {
         outsideTransaction();
-        long actor = dependencies.actor(ApplicationAction.CLOSE);
+        long actor = access.actor(ApplicationAction.CLOSE);
         text(reason, 2000, "reason");
         validateKey(key);
         return transaction.execute(status -> {
-            dependencies.begin(ApplicationAction.CLOSE, actor);
+            access.begin(ApplicationAction.CLOSE, actor);
             lockSubjects(records.ownSubject(actor).personId());
             var row = db.lockApplication(applicationId);
             if (row == null) throw missing();
@@ -142,7 +150,7 @@ public class PointsService {
             var scope = new PointsRequestScope(actor, "USER", "closeMyPointApplication", applicationId, key);
             var prior = replay(scope, reason, PointApplicationDetail.class);
             if (prior != null) {
-                dependencies.finish(ApplicationAction.CLOSE, actor, actor, false);
+                access.finish(ApplicationAction.CLOSE, actor, actor, false);
                 return prior;
             }
             if (!"PENDING".equals(row.getStatus())) throw conflict("application-finalized");
@@ -152,8 +160,8 @@ public class PointsService {
             row.setClosureReason(reason);
             if (db.closeApplication(row) != 1) throw conflict("application-finalized");
             var result = records.application(records.requiredApplication(row.getId()));
-            dependencies.finish(ApplicationAction.CLOSE, actor, actor, false);
-            dependencies.audit(ApplicationAction.CLOSE, actor, row.getApplicantUserId(), applicationId, null, key);
+            access.finish(ApplicationAction.CLOSE, actor, actor, false);
+            access.audit(ApplicationAction.CLOSE, actor, row.getApplicantUserId(), applicationId, null, key);
             save(scope, reason, result);
             return result;
         });
@@ -161,23 +169,23 @@ public class PointsService {
 
     public PointApplicationDetail review(long applicationId, ReviewPointApplication command, String key) {
         outsideTransaction();
-        long actor = dependencies.actor(ApplicationAction.REVIEW);
+        long actor = access.actor(ApplicationAction.REVIEW);
         validate(command);
         validateKey(key);
         var first = targetApplication(applicationId);
         return transaction.execute(transactionStatus -> {
-            dependencies.begin(ApplicationAction.REVIEW, actor, first.getApplicantUserId());
-            dependencies.requireApplication(actor, records.application(first), ApplicationAction.REVIEW);
+            access.begin(ApplicationAction.REVIEW, actor, first.getApplicantUserId());
+            access.requireApplication(actor, records.application(first), ApplicationAction.REVIEW);
             rejectSelf(actor, first.getApplicantUserId(), first.getPersonId());
             lockSubjects(first.getPersonId());
             var row = db.lockApplication(applicationId);
-            dependencies.actor(ApplicationAction.REVIEW);
-            dependencies.requireApplication(actor, records.application(row), ApplicationAction.REVIEW);
+            access.actor(ApplicationAction.REVIEW);
+            access.requireApplication(actor, records.application(row), ApplicationAction.REVIEW);
             var scope = new PointsRequestScope(actor, "ADMIN", "reviewPointApplication", applicationId, key);
             managementAudit.confirmed(actor, "reviewPointApplication", "POINT_APPLICATION", Long.toString(applicationId));
             PointApplicationDetail replay = replay(scope, command, PointApplicationDetail.class);
             if (replay != null) {
-                dependencies.finishApplication(ApplicationAction.REVIEW, actor, records.application(row), false);
+                access.finishApplication(ApplicationAction.REVIEW, actor, records.application(row), false);
                 return replay;
             }
             if (!"PENDING".equals(row.getStatus())) throw conflict("application-finalized");
@@ -186,7 +194,7 @@ public class PointsService {
             row.setReviewNote(command.reviewNote());
             if (command.decision() == ApplicationStatus.APPROVED) {
                 requireEligible(row.getPersonId());
-                dependencies.requireFiles(records.application(row));
+                materials.require(records.application(row));
                 PointsAmounts.adding(row.getPersonId(), db.lockedTotals(row.getPersonId()), command.awardedPoints(), now());
                 var grant = entry(row, actor, LedgerEntryKind.GRANT, command.awardedPoints(), command.reviewNote(), null);
                 db.insertLedger(grant);
@@ -196,10 +204,10 @@ public class PointsService {
             row.setStatus(command.decision().name());
             if (db.finishApplication(row) != 1) throw conflict("application-finalized");
             var result = records.application(records.requiredApplication(row.getId()));
-            dependencies.acceptResult(result, null);
-            dependencies.finishApplication(ApplicationAction.REVIEW, actor, result, command.decision() == ApplicationStatus.APPROVED);
-            dependencies.recheckAcceptance(result);
-            dependencies.audit(ApplicationAction.REVIEW, actor, row.getApplicantUserId(), row.getId(), row.getGrantLedgerId(), key);
+            notifications.accept(result, null);
+            access.finishApplication(ApplicationAction.REVIEW, actor, result, command.decision() == ApplicationStatus.APPROVED);
+            access.recheckAcceptance(result);
+            access.audit(ApplicationAction.REVIEW, actor, row.getApplicantUserId(), row.getId(), row.getGrantLedgerId(), key);
             save(scope, command, result);
             return result;
         });
@@ -217,7 +225,7 @@ public class PointsService {
     private Object adjust(long ledgerId, String reason, String basis, Integer points, String key) {
         outsideTransaction();
         var action = points == null ? ApplicationAction.REVERSE : ApplicationAction.CORRECT;
-        long actor = dependencies.actor(action);
+        long actor = access.actor(action);
         text(reason, 2000, "reason");
         text(basis, 2000, "basis");
         validateKey(key);
@@ -225,19 +233,19 @@ public class PointsService {
         var first = targetApplication(original.getApplicationId());
         var command = points == null ? (Object) new ReverseLedgerCommand(reason, basis) : new CorrectLedgerCommand(points, reason, basis);
         return transaction.execute(status -> {
-            dependencies.begin(action, actor);
-            dependencies.requireApplication(actor, records.application(first), action);
+            access.begin(action, actor);
+            access.requireApplication(actor, records.application(first), action);
             rejectSelf(actor, original.getApplicantUserId(), original.getPersonId());
             lockSubjects(original.getPersonId());
             var app = db.lockApplication(original.getApplicationId());
-            dependencies.actor(action);
-            dependencies.requireApplication(actor, records.application(app), action);
+            access.actor(action);
+            access.requireApplication(actor, records.application(app), action);
             rejectSelf(actor, original.getApplicantUserId(), original.getPersonId());
             var scope = new PointsRequestScope(actor, "ADMIN", points == null ? "reversePointGrant" : "correctPointGrant", ledgerId, key);
             managementAudit.confirmed(actor, scope.operation(), "POINT_LEDGER", Long.toString(ledgerId));
             Object prior = points == null ? replay(scope, command, LedgerEntry.class) : replay(scope, command, LedgerCorrection.class);
             if (prior != null) {
-                dependencies.finishApplication(action, actor, records.application(app), false);
+                access.finishApplication(action, actor, records.application(app), false);
                 return prior;
             }
             if (!java.util.Set.of("GRANT", "CORRECTION_GRANT").contains(original.getKind()))
@@ -258,7 +266,7 @@ public class PointsService {
             Object result;
             if (points == null) {
                 result = records.ledger(reversal);
-                dependencies.acceptResult(records.application(records.requiredApplication(app.getId())), (LedgerEntry) result);
+                notifications.accept(records.application(records.requiredApplication(app.getId())), (LedgerEntry) result);
             } else {
                 PointsAmounts.adding(original.getPersonId(), db.lockedTotals(original.getPersonId()), points, now());
                 var replacement = entry(app, actor, LedgerEntryKind.CORRECTION_GRANT, points, reason, ledgerId);
@@ -267,22 +275,22 @@ public class PointsService {
                 replacement.setCorrectionId(correctionId);
                 db.insertLedger(replacement);
                 var correction = new LedgerCorrection(correctionId, app.getId(), app.getPersonId(), ledgerId, actor, reason, basis, reversal.getCreatedAt(), records.ledger(reversal), records.ledger(replacement));
-                dependencies.acceptCorrection(records.application(records.requiredApplication(app.getId())), correction);
+                notifications.acceptCorrection(records.application(records.requiredApplication(app.getId())), correction);
                 result = correction;
             }
-            dependencies.finishApplication(action, actor, records.application(app), false);
-            dependencies.audit(action, actor, original.getApplicantUserId(), app.getId(), reversal.getId(), key);
+            access.finishApplication(action, actor, records.application(app), false);
+            access.audit(action, actor, original.getApplicantUserId(), app.getId(), reversal.getId(), key);
             save(scope, command, result);
             return result;
         });
     }
 
     private void requireEligible(String person) {
-        if (!dependencies.approvalEligiblePerson(person)) throw forbidden("ineligible");
+        if (!access.approvalEligiblePerson(person)) throw forbidden("ineligible");
     }
 
     private void rejectSelf(long actor, long submittedUser, String person) {
-        if (actor == submittedUser || dependencies.self(actor, person)) throw forbidden("self-review-forbidden");
+        if (actor == submittedUser || access.self(actor, person)) throw forbidden("self-review-forbidden");
     }
 
     private void lockSubjects(String... people) {

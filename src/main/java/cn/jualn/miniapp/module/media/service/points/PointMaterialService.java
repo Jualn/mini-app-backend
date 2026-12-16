@@ -33,20 +33,13 @@ public class PointMaterialService {
     private final PointMaterialProvider provider;
     private final TransactionTemplate tx;
     private final Clock clock;
-    private org.springframework.beans.factory.ObjectProvider<PointMaterialAdmission> admission;
-
-    @org.springframework.beans.factory.annotation.Autowired
-    void admission(org.springframework.beans.factory.ObjectProvider<PointMaterialAdmission> provider) {
-        admission = provider;
-    }
+    private final PointMaterialAdmission admission;
 
     private <T> T admitted(long user, java.util.function.Supplier<T> action) {
-        if (admission == null || admission.getIfAvailable() == null) throw unavailable(Dependency.BUSINESS_ELIGIBILITY);
         return tx.execute(status -> {
-            var policy = admission.getObject();
-            policy.begin(user);
+            admission.begin(user);
             var result = action.get();
-            policy.finish(user);
+            admission.finish(user);
             return result;
         });
     }
@@ -67,9 +60,10 @@ public class PointMaterialService {
     }
 
     public PointMaterialService(PointMaterialMapper files, PointMaterialProvider provider, PlatformTransactionManager manager,
-                                Clock clock) {
+                                Clock clock, PointMaterialAdmission admission) {
         this.files = files;
         this.provider = provider;
+        this.admission = Objects.requireNonNull(admission);
         this.tx = new TransactionTemplate(manager);
         this.clock = clock;
         this.tx.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_REPEATABLE_READ);
