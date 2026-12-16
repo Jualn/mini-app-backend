@@ -68,7 +68,7 @@ class UnifiedR3IntegrationHttpTest extends AuthorizationIntegrationFixture {
         assertEquals(publicBody,checked(200,call("POST",path+":publish",p,null,Map.of("If-Match",fresh))));
         var withdrawn=checked(200,call("POST",path+":unpublish",p,null,Map.of("If-Match",fresh)));assertEquals("UNPUBLISHED",withdrawn.path("publishStatus").asText());assertEquals(publicBody.path("publishedAt"),withdrawn.path("publishedAt"));
         String withdrawnTag="\"official-content-"+value.path("id").asText()+"-v3\"";
-        OFFICIAL_SAFETY_HOOK.set(()->{throw cn.jualn.miniapp.module.officialcontent.service.OfficialContentSafetyChecks.unavailable();});
+        OFFICIAL_SAFETY_HOOK.set(()->{throw cn.jualn.miniapp.module.officialcontent.api.OfficialContentSafetyChecks.unavailable();});
         try {checked(503,call("POST",path+":publish",p,null,Map.of("If-Match",withdrawnTag)));} finally {OFFICIAL_SAFETY_HOOK.set(null);}
         OFFICIAL_SAFETY_HOOK.set(()->revokeDuty(publicationDuty.scopeGrantIds().get(0)));
         try {checked(403,call("POST",path+":publish",p,null,Map.of("If-Match",withdrawnTag)));} finally {OFFICIAL_SAFETY_HOOK.set(null);}
@@ -86,7 +86,8 @@ class UnifiedR3IntegrationHttpTest extends AuthorizationIntegrationFixture {
         var unified=app.getBean(UnifiedAuthorizationService.class);var preview=unified.preview(ROOT,intent,UUID.randomUUID().toString());unified.commit(ROOT,new UnifiedModels.Commit(preview.previewId(),intent),UUID.randomUUID().toString());
         var tx=new org.springframework.transaction.support.TransactionTemplate(app.getBean(org.springframework.transaction.PlatformTransactionManager.class));tx.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_READ_COMMITTED);
         assertThrows(ContractProblemException.class,()->tx.execute(status->{
-            app.getBean(cn.jualn.miniapp.module.officialcontent.service.OfficialPublicationWriter.class).commit(actor,id,true,tag,1);
+            app.getBean(cn.jualn.miniapp.module.officialcontent.service.management.OfficialPublicationWriter.class).commit(actor,id,
+                    cn.jualn.miniapp.module.officialcontent.service.management.OfficialPublicationAction.PUBLISH,tag,1);
             try {Thread.sleep(4100);} catch(InterruptedException e){Thread.currentThread().interrupt();throw new IllegalStateException(e);}
             return null;
         }));

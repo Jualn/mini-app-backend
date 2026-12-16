@@ -23,7 +23,7 @@ public class AttachmentReads implements AttachmentReadService {
     private final cn.jualn.miniapp.module.media.api.MediaAccess mediaAccess;
     private final ActivityPublicAccess activityService;
     private final PublicEventPublicAccess examService;
-    private final cn.jualn.miniapp.module.officialcontent.service.OfficialContentService officialContentService;
+    private final cn.jualn.miniapp.module.officialcontent.api.OfficialContentVisibility officialContentVisibility;
     private final cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions articleService;
     private final cn.jualn.miniapp.module.post.service.access.PostPublicAccess posts;
 
@@ -41,7 +41,7 @@ public class AttachmentReads implements AttachmentReadService {
                 else if (Objects.equals(TargetType.ACTIVITY.getCode(), target.targetType()))
                     visible = activityService.isPubliclyVisible(target.targetId());
                 else if (Objects.equals(TargetType.OFFICIAL_CONTENT.getCode(), target.targetType()))
-                    visible = officialContentService.isPubliclyVisible(target.targetId());
+                    visible = officialContentVisibility.isPubliclyVisible(target.targetId());
                 if (visible) break;
                 continue;
             }
@@ -52,7 +52,7 @@ public class AttachmentReads implements AttachmentReadService {
                 visible |= examService.isPubliclyVisible(target.targetId());
             }
             if (Objects.equals(TargetType.OFFICIAL_CONTENT.getCode(), target.targetType())) {
-                visible |= officialContentService.isPubliclyVisible(target.targetId());
+                visible |= officialContentVisibility.isPubliclyVisible(target.targetId());
             }
             if (Objects.equals(TargetType.ARTICLE.getCode(), target.targetType())) {
                 visible |= articleService.isPubliclyVisible(target.targetId());

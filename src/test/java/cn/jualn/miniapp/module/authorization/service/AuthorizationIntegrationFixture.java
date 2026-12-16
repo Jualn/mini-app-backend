@@ -227,7 +227,7 @@ class AuthorizationIntegrationFixture {
             public void text(long actor,String text) {assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());}
             public void media(long actor,long id,java.util.List<cn.jualn.miniapp.module.media.bo.MediaAttachmentBO> media) {assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());}
         };}
-        @Bean @Primary cn.jualn.miniapp.module.officialcontent.service.OfficialContentSafetyChecks isolatedOfficialSafety() {return new cn.jualn.miniapp.module.officialcontent.service.OfficialContentSafetyChecks() {
+        @Bean @Primary cn.jualn.miniapp.module.officialcontent.api.OfficialContentSafetyChecks isolatedOfficialSafety() {return new cn.jualn.miniapp.module.officialcontent.api.OfficialContentSafetyChecks() {
             public void text(long actor,String text) {assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());}
             public void media(long actor,long id,java.util.List<cn.jualn.miniapp.module.media.bo.MediaAttachmentBO> media) {assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());var hook=OFFICIAL_SAFETY_HOOK.getAndSet(null);if(hook!=null)hook.run();}
         };}

@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.module.officialcontent.web;
 
+import cn.jualn.miniapp.module.officialcontent.model.OfficialContentCategory;
 import jakarta.validation.constraints.*;
 import lombok.Data;
-import cn.jualn.miniapp.module.officialcontent.enums.OfficialContentCategory;
 
 @Data
 public class OfficialContentPageQuery {

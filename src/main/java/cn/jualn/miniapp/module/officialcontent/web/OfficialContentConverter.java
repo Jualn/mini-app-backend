@@ -1,36 +1,33 @@
 package cn.jualn.miniapp.module.officialcontent.web;
 
 import cn.jualn.miniapp.config.TimeConfig;
-
-import cn.jualn.miniapp.module.officialcontent.bo.*;
-import cn.jualn.miniapp.module.officialcontent.web.management.OfficialContentSaveRequest;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
-import cn.jualn.miniapp.common.exception.ContractProblemException;
-import java.time.ZoneId;
+import cn.jualn.miniapp.module.officialcontent.model.OfficialContentDetail;
+import cn.jualn.miniapp.module.officialcontent.service.query.OfficialContentPage;
+import java.time.LocalDateTime;
 import org.springframework.stereotype.Component;
 
 @Component
 public class OfficialContentConverter {
-    public OfficialContentSaveBO toSaveBO(OfficialContentSaveRequest request) {
-        try {
-            return new OfficialContentSaveBO(request.title(), request.summary(), request.body(), request.publisher(),
-                    request.category(), request.publishStatus(), request.imageAttachmentIds().stream().map(Long::valueOf).toList(),
-                    request.videoAttachmentId() == null ? null : Long.valueOf(request.videoAttachmentId()));
-        } catch (NumberFormatException ex) {
-            throw ContractProblemException.validation(new ContractProblemException.Violation("body", "#/imageAttachmentIds", "INVALID_REFERENCE", "Invalid attachment ID"));
-        }
+    public OfficialContentDetailResponse detail(OfficialContentDetail value) {
+        return new OfficialContentDetailResponse(value.id().toString(), value.title(), value.summary(), value.body(),
+                value.publisher(), value.category(), value.publishStatus(), publishedAt(value.publishedAt()),
+                value.images().stream().map(v -> media(v, "IMAGE")).toList(),
+                value.video() == null ? null : media(value.video(), "VIDEO"));
     }
-    public OfficialContentVO toVO(OfficialContentBO value, boolean detail) {
-        return OfficialContentVO.builder().id(value.id().toString()).title(value.title()).summary(value.summary())
-                .publisher(value.publisher()).category(value.category()).publishStatus(value.publishStatus())
-                .publishedAt(value.publishedAt() == null ? null : value.publishedAt().atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime().toString())
-                .body(detail ? value.body() : null).images(detail ? value.images().stream().map(v -> media(v, "IMAGE")).toList() : null)
-                .video(detail && value.video() != null ? media(value.video(), "VIDEO") : null).build();
+
+    public OfficialContentPageResponse page(OfficialContentPage page) {
+        var items = page.items().stream().map(v -> new OfficialContentPageResponse.Summary(v.id().toString(),
+                v.title(), v.summary(), v.publisher(), v.category(), v.publishStatus(), publishedAt(v.publishedAt())))
+                .toList();
+        return new OfficialContentPageResponse(items, page.hasMore(), page.nextCursor());
     }
-    public OfficialContentPageVO toPageVO(OfficialContentPageBO page) {
-        return new OfficialContentPageVO(page.items().stream().map(v -> toVO(v, false)).toList(), page.hasMore(), page.nextCursor());
+
+    private String publishedAt(LocalDateTime value) {
+        return value == null ? null : value.atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime().toString();
     }
-    private OfficialContentVO.Media media(MediaAttachmentBO value, String kind) {
-        return new OfficialContentVO.Media(value.getId().toString(), kind, value.getOriginalName(), value.getUrl());
+
+    private OfficialContentDetailResponse.Media media(MediaAttachmentBO value, String kind) {
+        return new OfficialContentDetailResponse.Media(value.getId().toString(), kind, value.getOriginalName(), value.getUrl());
     }
 }

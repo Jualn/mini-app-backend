@@ -9,7 +9,7 @@ import cn.jualn.miniapp.module.audit.model.AuditScene;
 import cn.jualn.miniapp.module.audit.model.AuditStatus;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import cn.jualn.miniapp.module.media.enums.MediaType;
-import cn.jualn.miniapp.module.officialcontent.service.OfficialContentSafetyChecks;
+import cn.jualn.miniapp.module.officialcontent.api.OfficialContentSafetyChecks;
 import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest;
