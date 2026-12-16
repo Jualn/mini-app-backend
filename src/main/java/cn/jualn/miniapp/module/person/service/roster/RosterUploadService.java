@@ -1,18 +1,14 @@
 package cn.jualn.miniapp.module.person.service.roster;
 
-import cn.jualn.miniapp.module.person.service.support.PersonnelValues;
-
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.Column;
-import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.Import;
 import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
-
+import cn.jualn.miniapp.module.person.model.roster.RosterImportBatch;
+import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.Column;
 import java.util.List;
 import java.util.Locale;
-
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
 
 import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.key;
 import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.problem;
@@ -27,7 +23,7 @@ public class RosterUploadService {
     private final RosterWorkbook excel;
 
     @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
-    public Resource<Import> upload(long actor, String organization, String source, String filename, String mime, byte[] bytes, String key) {
+    public Resource<RosterImportBatch> upload(long actor, String organization, String source, String filename, String mime, byte[] bytes, String key) {
         if (bytes == null || bytes.length > RosterWorkbook.MAX_BYTES)
             throw problem(HttpStatus.PAYLOAD_TOO_LARGE, "payload-too-large");
         if (filename == null || !filename.toLowerCase(Locale.ROOT).endsWith(".xlsx") || !"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".equals(mime)

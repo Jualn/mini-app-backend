@@ -1,21 +1,11 @@
 package cn.jualn.miniapp.module.person.web.profile;
 
-import cn.jualn.miniapp.module.person.bo.PersonBO.Result;
-import cn.jualn.miniapp.module.person.web.profile.ManagedPersonConverter;
-import cn.jualn.miniapp.module.person.web.profile.ManagedPersonRequests;
+import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
 import cn.jualn.miniapp.module.person.service.binding.ManagedPersonBindingService;
 import cn.jualn.miniapp.module.person.service.profile.ManagedPersonIdentifierService;
 import cn.jualn.miniapp.module.person.service.profile.ManagedPersonService;
-import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
-import cn.jualn.miniapp.module.person.web.profile.ManagedPersonVO;
-
 import java.util.function.Function;
-
-import static cn.jualn.miniapp.module.person.web.profile.ManagedPersonConverter.recovery;
-
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.CacheControl;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -27,11 +17,14 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import static cn.jualn.miniapp.module.person.web.PersonHttp.ok;
+import static cn.jualn.miniapp.module.person.web.PersonHttp.resource;
 import static cn.jualn.miniapp.module.person.web.profile.ManagedPersonConverter.binding;
 import static cn.jualn.miniapp.module.person.web.profile.ManagedPersonConverter.bindingChange;
 import static cn.jualn.miniapp.module.person.web.profile.ManagedPersonConverter.bindings;
 import static cn.jualn.miniapp.module.person.web.profile.ManagedPersonConverter.history;
 import static cn.jualn.miniapp.module.person.web.profile.ManagedPersonConverter.profile;
+import static cn.jualn.miniapp.module.person.web.profile.ManagedPersonConverter.recovery;
 import static cn.jualn.miniapp.module.person.web.profile.ManagedPersonConverter.registration;
 import static cn.jualn.miniapp.module.person.web.profile.ManagedPersonConverter.slot;
 
@@ -151,15 +144,5 @@ public class ManagedPersonController {
     @GetMapping("/v1/admin/person-command-receipts")
     public ResponseEntity<?> receipt(@RequestParam String operationId, @RequestParam String target, @RequestHeader(value = "Idempotency-Key", required = false) String key) {
         return ok(recovery(bindings.getMyPersonCommandReceipt(authentication.actor(), operationId, target, key)));
-    }
-
-    static <T, R> ResponseEntity<R> resource(Result<T> result, Function<T, R> convert) {
-        var response = ResponseEntity.status(result.status()).cacheControl(CacheControl.noStore()).eTag(result.etag());
-        if (result.location() != null) response.header(HttpHeaders.LOCATION, result.location());
-        return response.body(convert.apply(result.value()));
-    }
-
-    static <T> ResponseEntity<T> ok(T body) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }
 }

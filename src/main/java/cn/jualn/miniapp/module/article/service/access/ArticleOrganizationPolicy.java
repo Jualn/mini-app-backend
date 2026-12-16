@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.article.service.access;
 
+import cn.jualn.miniapp.module.person.api.OrganizationFact;
+import cn.jualn.miniapp.module.person.api.PersonBusinessScope;
 import cn.jualn.miniapp.common.web.StrictJsonFields;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -31,8 +33,8 @@ public class ArticleOrganizationPolicy {
     private final TransactionalAuthorization authorization;
     private final UnifiedDutyReader duties;
     private final ArticleMapper articles;
-    public record Prepared(long actor,String organizationId,String name,boolean freeze,List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope> sources,String rootAssignmentId) {
-        public Prepared(long actor,String organizationId,String name,boolean freeze,List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope> sources) {
+    public record Prepared(long actor,String organizationId,String name,boolean freeze,List<PersonBusinessScope> sources,String rootAssignmentId) {
+        public Prepared(long actor,String organizationId,String name,boolean freeze,List<PersonBusinessScope> sources) {
             this(actor,organizationId,name,freeze,sources,null);
         }
     }
@@ -61,24 +63,24 @@ public class ArticleOrganizationPolicy {
         catch(ContractProblemException e){throw translate(e);}
     }
     private ContractProblemException translate(ContractProblemException e) {return e.getStatus()==HttpStatus.SERVICE_UNAVAILABLE?unavailable():e;}
-    private List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope> sources(long actor,String duty) {
+    private List<PersonBusinessScope> sources(long actor,String duty) {
         try {return duties.effective(actor,duty,authorization.now());}
         catch(org.springframework.dao.DataAccessException e){throw unavailable();}
         catch(ContractProblemException e){throw translate(e);}
     }
-    private String target(cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope source) {
+    private String target(PersonBusinessScope source) {
         var selection=duties.decode(source.selection(),UnifiedModels.Selection.class);
         var t=selection.target();
         if(t==null || !"ORGANIZATION".equals(t.type()) || t.organizationId()==null || t.personId()!=null || selection.audienceTargets()!=null) throw unavailable();
         return t.organizationId();
     }
-    private List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope> covering(long actor,String duty,String org) {
+    private List<PersonBusinessScope> covering(long actor,String duty,String org) {
         return sources(actor,duty).stream().filter(s->org.equals(target(s))).toList();
     }
     private String rootOwner(long actor,String duty) {
         return duties.managementOwner(authorization.currentNow(actor),duty);
     }
-    private List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope> need(long actor,String duty,String org) {
+    private List<PersonBusinessScope> need(long actor,String duty,String org) {
         if(rootOwner(actor,duty)!=null) return List.of();
         var proof=covering(actor,duty,org);if(proof.isEmpty()) ArticleAvailability.require(null);return proof;
     }
@@ -88,7 +90,7 @@ public class ArticleOrganizationPolicy {
         String org=command.publisherId()==null?null:articles.mappedOrganization(command.publisherId());
         if(org==null) throw migration();return org;
     }
-    private cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.OrganizationFact organization(String id) {
+    private OrganizationFact organization(String id) {
         try {return persons.organizationFact(id);}catch(org.springframework.dao.DataAccessException e){throw unavailable();}
         catch(ContractProblemException e){throw translate(e);}
     }
@@ -105,7 +107,7 @@ public class ArticleOrganizationPolicy {
         return check(begin(permission),permission,id==null?null:ArticleAvailability.require(articles.selectById(id)),command,publish);
     }
     public Prepared check(long actor,String permission,Article original,SaveArticleCommand command,boolean publish) {
-        require(actor,permission);var proofs=new ArrayList<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope>();
+        require(actor,permission);var proofs=new ArrayList<PersonBusinessScope>();
         if(original!=null) {
             if(!organizationRepresentation(original)) throw migration();
             proofs.addAll(need(actor,"article:edit".equals(permission)?"ARTICLE_EDIT":"ARTICLE_PUBLISH",original.getPublisherOrgId()));

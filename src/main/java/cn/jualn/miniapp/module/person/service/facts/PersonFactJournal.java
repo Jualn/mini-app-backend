@@ -1,5 +1,11 @@
 package cn.jualn.miniapp.module.person.service.facts;
 
+import cn.jualn.miniapp.module.person.model.LocalMembership;
+import cn.jualn.miniapp.module.person.model.LocalMembership.LocalMemberChange;
+import cn.jualn.miniapp.module.person.model.PersonFactHistory;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant;
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
+import cn.jualn.miniapp.module.person.model.roster.RosterCompleteness;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -8,12 +14,7 @@ import java.util.HexFormat;
 import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.id;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.person.bo.PersonBO.History;
-import cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange;
-import cn.jualn.miniapp.module.person.bo.PersonBO.LocalMembership;
 import cn.jualn.miniapp.module.person.model.PersonOrganization;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Result;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Scope;
 import cn.jualn.miniapp.module.person.entity.PersonRows;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -22,7 +23,6 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 
 import java.time.LocalDateTime;
 
-import cn.jualn.miniapp.module.person.bo.PersonBO.RosterCompleteness;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -43,25 +43,25 @@ public class PersonFactJournal {
     record LocalAudit(String kind, LocalMembership fact) {
     }
 
-    <T> History<T> history(PersonRows.Event e, Class<T> type) {
-        return new History<>(e.getId(), e.getAggregateId(), e.getOperation(), decode(e.getBeforeJson(), type), decode(e.getAfterJson(), type), Long.toString(e.getOperatorUserId()), e.getRecordedAt(), e.getReason(), e.getVerificationReference(), e.getSource());
+    <T> PersonFactHistory<T> history(PersonRows.Event e, Class<T> type) {
+        return new PersonFactHistory<>(e.getId(), e.getAggregateId(), e.getOperation(), decode(e.getBeforeJson(), type), decode(e.getAfterJson(), type), Long.toString(e.getOperatorUserId()), e.getRecordedAt(), e.getReason(), e.getVerificationReference(), e.getSource());
     }
 
-    <T> Result<T> receipt(long actor, String operation, String target, String key, Object command, Class<T> type) {
+    <T> Resource<T> receipt(long actor, String operation, String target, String key, Object command, Class<T> type) {
         var r = mapper.receipt(actor, operation, target, key);
         if (r == null) return null;
         if (!fingerprint(command).equals(r.getFingerprint()))
             throw problem(HttpStatus.CONFLICT, "person-idempotency-conflict");
         var event = mapper.event(r.getEventId());
         if (event == null || !r.getId().equals(event.getReceiptId())) throw unavailable();
-        return new Result<>(decode(r.getResultJson(), type), r.getEtag(), r.getLocation(), r.getStatus());
+        return new Resource<>(decode(r.getResultJson(), type), r.getEtag(), r.getLocation(), r.getStatus());
     }
 
-    void persist(long actor, String op, String target, String key, Object command, String eventId, String aggregate, long version, String operation, Object before, Object after, String reason, String reference, String source, String corrects, Result<?> result, LocalDateTime now) {
+    void persist(long actor, String op, String target, String key, Object command, String eventId, String aggregate, long version, String operation, Object before, Object after, String reason, String reference, String source, String corrects, Resource<?> result, LocalDateTime now) {
         persist(actor, op, target, key, command, eventId, aggregate, version, operation, before, after, reason, reference, source, corrects, result, now, null);
     }
 
-    void persist(long actor, String op, String target, String key, Object command, String eventId, String aggregate, long version, String operation, Object before, Object after, String reason, String reference, String source, String corrects, Result<?> result, LocalDateTime now, LocalMembership localBefore) {
+    void persist(long actor, String op, String target, String key, Object command, String eventId, String aggregate, long version, String operation, Object before, Object after, String reason, String reference, String source, String corrects, Resource<?> result, LocalDateTime now, LocalMembership localBefore) {
         String receipt = id();
         var e = new PersonRows.Event();
         e.setId(eventId);
@@ -107,7 +107,7 @@ public class PersonFactJournal {
     private String aggregateId(Object after) {
         if (after instanceof RosterCompleteness r) return r.organizationId();
         if (after instanceof PersonOrganization o) return o.organizationId();
-        if (after instanceof Scope s) return s.scopeGrantId();
+        if (after instanceof PersonScopeGrant s) return s.scopeGrantId();
         throw unavailable();
     }
 
@@ -132,8 +132,8 @@ public class PersonFactJournal {
         return hash(encode(value));
     }
 
-    <T> Result<T> result(T value, int status, String location) {
-        return new Result<>(value, "\"" + fingerprint(value) + "\"", location, status);
+    <T> Resource<T> result(T value, int status, String location) {
+        return new Resource<>(value, "\"" + fingerprint(value) + "\"", location, status);
     }
 
     void etag(String supplied, Object value) {

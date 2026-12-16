@@ -1,19 +1,18 @@
 package cn.jualn.miniapp.module.person.service.roster;
 
+import cn.jualn.miniapp.module.person.model.PersonIdentity;
 import static cn.jualn.miniapp.module.person.service.support.PersonnelReads.*;
 
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.person.service.facts.PersonReadContext;
 import cn.jualn.miniapp.module.person.service.facts.PersonProjection;
 import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
-import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access;
 import cn.jualn.miniapp.module.person.service.profile.ManagedPersonIdentifierService;
 import cn.jualn.miniapp.module.person.service.profile.ManagedPersonAccess;
 import cn.jualn.miniapp.module.person.service.support.PersonnelJournal;
 import cn.jualn.miniapp.module.person.service.support.PersonPrivateData;
 
 import org.springframework.transaction.annotation.Isolation;
-import cn.jualn.miniapp.module.person.bo.PersonBO;
 import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Audit;
 import cn.jualn.miniapp.module.person.model.roster.RosterEntryModels.Correction;
 import cn.jualn.miniapp.module.person.model.roster.RosterEntryModels.Entry;
@@ -162,7 +161,7 @@ public class PartyRosterEntries {
 
     private Entry readProjection(long actor,QualificationRows.Entry row,PersonReadContext context) {
         var source=project(row,context.evaluatedAt());
-        cn.jualn.miniapp.module.person.bo.PersonBO.Identity identity=null;String bindingState=null;
+        PersonIdentity identity=null;String bindingState=null;
         if(personAccess.optionalRead(actor,row.getPersonId(),context.evaluatedAt())) {
             readers.identity(row.getPersonId(),context);identity=PersonProjection.identity(row.getPersonId(),facts.head(row.getPersonId()));
             var binding=managed.personBinding(row.getPersonId());

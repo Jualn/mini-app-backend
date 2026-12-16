@@ -1,15 +1,8 @@
 package cn.jualn.miniapp.module.person.web.roster;
 
-import cn.jualn.miniapp.module.person.model.roster.RosterImportModels;
-
-
-import cn.jualn.miniapp.module.person.web.PersonnelPageResponse;
-import cn.jualn.miniapp.module.person.web.PersonnelAuditResponse;
-
-
-import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.Commit;
 import cn.jualn.miniapp.module.person.model.roster.RosterEntryModels.Correction;
 import cn.jualn.miniapp.module.person.model.roster.RosterEntryModels.EntryQuery;
+import cn.jualn.miniapp.module.person.model.roster.RosterImportCommand;
 import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.Mapping;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
 import cn.jualn.miniapp.module.person.service.roster.PartyRosterEntries;
@@ -18,6 +11,8 @@ import cn.jualn.miniapp.module.person.service.roster.PartyRosterImports;
 import cn.jualn.miniapp.module.person.service.roster.RosterUploadService;
 import cn.jualn.miniapp.module.person.service.roster.RosterWorkbook;
 import cn.jualn.miniapp.module.person.service.support.PersonnelValues;
+import cn.jualn.miniapp.module.person.web.PersonnelAuditResponse;
+import cn.jualn.miniapp.module.person.web.PersonnelPageResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+
 import static cn.jualn.miniapp.module.person.web.PersonHttp.ok;
 import static cn.jualn.miniapp.module.person.web.PersonHttp.resource;
 import static cn.jualn.miniapp.module.person.web.PersonnelRequestBody.body;
@@ -100,9 +96,9 @@ public class PartyRosterController {
     }
 
     @GetMapping("/v1/admin/party-roster-imports/{importId}/results")
-    public ResponseEntity<RosterImportModels.ImportResults> importResults(@PathVariable String importId,
+    public ResponseEntity<RosterResponses.ImportResults> importResults(@PathVariable String importId,
             @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int pageSize) {
-        return ok(partyRosterImportQueries.results(admin(), importId, page, pageSize));
+        return ok(RosterResponseMapper.results(partyRosterImportQueries.results(admin(), importId, page, pageSize)));
     }
 
     @GetMapping("/v1/admin/party-roster-imports/{importId}/sheets")
@@ -119,7 +115,7 @@ public class PartyRosterController {
     @PostMapping("/v1/admin/party-roster-imports/{importId}:commit")
     public ResponseEntity<RosterResponses.Import> commit(@PathVariable String importId, @RequestBody byte[] input, @RequestHeader(value = "Idempotency-Key", required = false) String key, @RequestHeader(value = "If-Match", required = false) String match) {
         long actor = admin();
-        return resource(roster.commit(actor, importId, body(input, Commit.class), key, match), RosterResponseMapper::rosterImport);
+        return resource(roster.commit(actor, importId, body(input, RosterImportCommand.class), key, match), RosterResponseMapper::rosterImport);
     }
 
     @GetMapping("/v1/admin/party-roster-entries")

@@ -1,5 +1,10 @@
 package cn.jualn.miniapp.module.person.service.facts;
 
+import cn.jualn.miniapp.module.person.model.PersonFactPage;
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
+import cn.jualn.miniapp.module.person.model.roster.RosterCompleteness;
+import cn.jualn.miniapp.module.person.model.roster.RosterCompleteness.RosterChange;
+import cn.jualn.miniapp.module.person.model.roster.RosterCompleteness.RosterEvent;
 import static cn.jualn.miniapp.module.person.service.facts.FactCommandEvidence.reason;
 import static cn.jualn.miniapp.module.person.service.facts.FactCommandEvidence.text;
 import static cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.hash;
@@ -10,18 +15,12 @@ import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.pag
 
 import cn.jualn.miniapp.module.person.service.profile.ManagedPersonService;
 import org.springframework.transaction.annotation.Isolation;
-import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Page;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Result;
 import cn.jualn.miniapp.module.person.entity.PersonRows;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 
-import cn.jualn.miniapp.module.person.bo.PersonBO.RosterCompleteness;
-import cn.jualn.miniapp.module.person.bo.PersonBO.RosterChange;
-import cn.jualn.miniapp.module.person.bo.PersonBO.RosterEvent;
 
 import java.util.Set;
 
@@ -48,14 +47,14 @@ public class RosterCompletenessGovernance {
     private final PersonOrganizations organizationFacts;
     private final PersonFactAccess access;
 
-    public Result<RosterCompleteness> rosterCompleteness(long actor, String organization) {
+    public Resource<RosterCompleteness> rosterCompleteness(long actor, String organization) {
         var c = readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE, actor);
         access.localAccess(actor, organization, false, c.evaluatedAt());
         var value = currentRoster(actor, organization, c.evaluatedAt());
         return rosterResult(value);
     }
 
-    public Result<RosterCompleteness> changeRosterCompleteness(long actor, String organization, RosterChange command, String key, String match) {
+    public Resource<RosterCompleteness> changeRosterCompleteness(long actor, String organization, RosterChange command, String key, String match) {
         if (command == null || !Set.of("CONFIRM", "REVOKE").contains(command.action() == null ? "" : command.action()))
             throw invalid("action");
         text(command.membershipVersion(), 128, "membershipVersion", false);
@@ -108,7 +107,7 @@ public class RosterCompletenessGovernance {
         return result;
     }
 
-    public Page<RosterEvent> rosterCompletenessHistory(long actor, String organization, int page, int size) {
+    public PersonFactPage<RosterEvent> rosterCompletenessHistory(long actor, String organization, int page, int size) {
         page(page, size);
         var c = readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE, actor);
         access.localAccess(actor, organization, false, c.evaluatedAt());
@@ -118,7 +117,7 @@ public class RosterCompletenessGovernance {
             return new RosterEvent(e.getId(), organization, e.getOperation(), e.getRecordedAt().toInstant(ZoneOffset.UTC), value.membershipVersion(),
                     "INVALIDATE".equals(e.getOperation()) ? null : Long.toString(e.getOperatorUserId()), e.getReason(), "INVALIDATE".equals(e.getOperation()) ? null : e.getVerificationReference());
         }).toList();
-        return new Page<>(items, page, size, business.rosterHistoryCount(organization));
+        return new PersonFactPage<>(items, page, size, business.rosterHistoryCount(organization));
     }
 
     private RosterCompleteness currentRoster(long actor, String organization, LocalDateTime at) {
@@ -156,8 +155,8 @@ public class RosterCompletenessGovernance {
         if (changed != 1 && changed != 2) throw unavailable();
     }
 
-    private Result<RosterCompleteness> rosterResult(RosterCompleteness value) {
-        return new Result<>(value, "\"" + value.version() + "\"", null, 200);
+    private Resource<RosterCompleteness> rosterResult(RosterCompleteness value) {
+        return new Resource<>(value, "\"" + value.version() + "\"", null, 200);
     }
 
     public RosterCompleteness partyRosterBefore(String organization, LocalDateTime at) {

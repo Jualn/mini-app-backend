@@ -25,7 +25,7 @@ import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
 import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
-import cn.jualn.miniapp.module.person.bo.PersonBO;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant;
 import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.person.service.facts.PersonReadContext;
@@ -93,7 +93,7 @@ public class CurrentPointsDependencies extends UnavailablePointsDependencies {
     @Override
     public PointsSubject subject(long user) {
         if (profiles == null) throw unavailable(Dependency.PERSON_RESOLVER);
-        cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.AccountBinding binding;
+        cn.jualn.miniapp.module.person.api.AccountBinding binding;
         try {
             binding = profiles.currentAccountBinding(user);
         } catch (ContractProblemException failure) {
@@ -127,7 +127,7 @@ public class CurrentPointsDependencies extends UnavailablePointsDependencies {
         acceptance().ledger(actor, person, last ? context().finalEvaluatedAt() : context().evaluatedAt());
         var at = last ? context().finalEvaluatedAt() : context().evaluatedAt();
         if (action == ApplicationAction.REVERSE && authorization.current(actor, at).managementOwner("POINTS", permissions(action).toArray(String[]::new)) == null) {
-            var decision = last ? facts.authorizeFinal(actor, person, PersonBO.Domain.POINTS, PersonBO.Action.REVERSE, context()) : facts.authorizePerson(actor, person, PersonBO.Domain.POINTS, PersonBO.Action.REVERSE, context());
+            var decision = last ? facts.authorizeFinal(actor, person, PersonScopeGrant.Domain.POINTS, PersonScopeGrant.Action.REVERSE, context()) : facts.authorizePerson(actor, person, PersonScopeGrant.Domain.POINTS, PersonScopeGrant.Action.REVERSE, context());
             if (decision.decision() == PersonFactReaders.Decision.INDETERMINATE)
                 throw unavailable(Dependency.AUTHORIZATION);
             if (decision.decision() != PersonFactReaders.Decision.ALLOW) throw missing();
@@ -285,7 +285,7 @@ public class CurrentPointsDependencies extends UnavailablePointsDependencies {
     @Override
     public PointsEligibility eligibility(long user, LocalDateTime at) {
         if (profiles == null) throw unavailable(Dependency.PERSON_RESOLVER);
-        cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.AccountBinding binding;
+        cn.jualn.miniapp.module.person.api.AccountBinding binding;
         try {
             binding = profiles.currentAccountBinding(user);
         } catch (ContractProblemException failure) {

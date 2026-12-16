@@ -1,14 +1,14 @@
 package cn.jualn.miniapp.module.person.service.facts;
 
+import cn.jualn.miniapp.module.person.model.PersonFactPage;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Action;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Domain;
+import cn.jualn.miniapp.module.person.model.PersonSummary;
 import static cn.jualn.miniapp.module.person.service.facts.FactCommandEvidence.text;
 import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.page;
 
 import org.springframework.transaction.annotation.Isolation;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Action;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Domain;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Page;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Summary;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 
 import java.util.List;
@@ -34,11 +34,11 @@ public class PersonFactDirectory {
     private final PersonFactReaders readers;
     private final PersonFactAccess access;
 
-    public Page<Summary> persons(long actor, int page, int size, String organizationId) {
+    public PersonFactPage<PersonSummary> persons(long actor, int page, int size, String organizationId) {
         return persons(actor, page, size, organizationId, null, null);
     }
 
-    public Page<Summary> persons(long actor, int page, int size, String organizationId, String name, String status) {
+    public PersonFactPage<PersonSummary> persons(long actor, int page, int size, String organizationId, String name, String status) {
         page(page, size);
         if (name != null) text(name, 100, "q", false);
         if (status != null && !Set.of("ACTIVE", "ARCHIVED").contains(status)) throw invalid("status");
@@ -61,9 +61,9 @@ public class PersonFactDirectory {
             }
             var registration = fieldReadable ? managed.registration(s.personId()) : null;
             String disambiguation = registration != null && "SET".equals(registration.getLastAction()) ? registration.getMajorClass() : null;
-            return new Summary(s.personId(), s.realName(), s.status(), s.identityVerification(), s.membershipVerification(), disambiguation);
+            return new PersonSummary(s.personId(), s.realName(), s.status(), s.identityVerification(), s.membershipVerification(), disambiguation);
         }).toList();
-        return new Page<>(items, page, size, mapper.personCount(q));
+        return new PersonFactPage<>(items, page, size, mapper.personCount(q));
     }
 
     private void queryReady(PersonFactReaders.QueryResult result) {

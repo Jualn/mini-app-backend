@@ -1,14 +1,10 @@
 package cn.jualn.miniapp.module.person.web.access;
 
-import cn.jualn.miniapp.module.person.web.PersonConverter;
-import cn.jualn.miniapp.module.person.web.access.RevokePersonScopeRequest;
-
-import cn.jualn.miniapp.module.person.service.facts.PersonScopeGovernance;
-
-import cn.jualn.miniapp.module.person.bo.PersonBO;
-import cn.jualn.miniapp.module.person.web.PersonConverter;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Domain;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
-
+import cn.jualn.miniapp.module.person.service.facts.PersonScopeGovernance;
+import cn.jualn.miniapp.module.person.web.PersonConverter;
+import cn.jualn.miniapp.module.person.web.PersonVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import static cn.jualn.miniapp.module.person.PersonProblems.invalid;
-
 import static cn.jualn.miniapp.module.person.web.PersonHttp.*;
 
 @RestController
@@ -36,11 +31,11 @@ public class PersonScopesController {
     }
 
     @GetMapping("/v1/admin/person-management-scopes")
-    public ResponseEntity<?> scopes(@RequestParam(defaultValue = "1") String page, @RequestParam(defaultValue = "20") String pageSize, @RequestParam(required = false) String granteeUserId, @RequestParam(required = false) String domain) {
-        PersonBO.Domain d = null;
+    public ResponseEntity<PersonVO.Page<PersonVO.Scope>> scopes(@RequestParam(defaultValue = "1") String page, @RequestParam(defaultValue = "20") String pageSize, @RequestParam(required = false) String granteeUserId, @RequestParam(required = false) String domain) {
+        Domain d = null;
         if (domain != null) {
             try {
-                d = PersonBO.Domain.valueOf(domain);
+                d = Domain.valueOf(domain);
             } catch (IllegalArgumentException e) {
                 throw invalid("domain");
             }
@@ -49,12 +44,12 @@ public class PersonScopesController {
     }
 
     @GetMapping("/v1/admin/person-management-scopes/{scopeGrantId}")
-    public ResponseEntity<?> scope(@PathVariable String scopeGrantId) {
+    public ResponseEntity<PersonVO.Scope> scope(@PathVariable String scopeGrantId) {
         return resource(personScopeGovernance.scope(authentication.actor(), scopeGrantId), PersonConverter::scope);
     }
 
     @PostMapping("/v1/admin/person-management-scopes/{scopeGrantId}:revoke")
-    public ResponseEntity<?> revoke(@PathVariable String scopeGrantId, @RequestBody RevokePersonScopeRequest body, @RequestHeader(value = "Idempotency-Key", required = false) String key, @RequestHeader(value = "If-Match", required = false) String match) {
+    public ResponseEntity<PersonVO.Scope> revoke(@PathVariable String scopeGrantId, @RequestBody RevokePersonScopeRequest body, @RequestHeader(value = "Idempotency-Key", required = false) String key, @RequestHeader(value = "If-Match", required = false) String match) {
         return resource(personScopeGovernance.revoke(authentication.actor(), scopeGrantId, body.command(), key, match), PersonConverter::scope);
     }
 

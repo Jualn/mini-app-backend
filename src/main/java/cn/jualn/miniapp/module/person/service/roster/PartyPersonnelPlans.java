@@ -1,21 +1,21 @@
 package cn.jualn.miniapp.module.person.service.roster;
 
-import cn.jualn.miniapp.module.person.model.roster.RosterImportModels;
-
-
-import cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts;
-import cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance;
-import cn.jualn.miniapp.module.person.service.facts.RosterPersonFacts;
-
 import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
-import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.ParsedRow;
-import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.PrivateValues;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
+import cn.jualn.miniapp.module.person.model.roster.PartyPersonnelEffect;
+import cn.jualn.miniapp.module.person.model.roster.PersonnelWorkbook;
+import cn.jualn.miniapp.module.person.model.roster.RosterCompleteness;
+import cn.jualn.miniapp.module.person.model.roster.RosterImportCommand;
+import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.ParsedRow;
+import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.PrivateValues;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
-import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
-import cn.jualn.miniapp.module.person.service.facts.PersonReadContext;
 import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
+import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
+import cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts;
+import cn.jualn.miniapp.module.person.service.facts.PersonReadContext;
+import cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance;
+import cn.jualn.miniapp.module.person.service.facts.RosterPersonFacts;
 import cn.jualn.miniapp.module.person.service.support.PersonPrivateData;
 import cn.jualn.miniapp.module.person.service.support.PersonnelJournal;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -50,6 +50,7 @@ import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.tex
 public class PartyPersonnelPlans {
     private static final String COMMIT = "commitPartyPersonnelChanges";
     private final PartyRosterImports roster;
+    private final PartyPersonnelMatching matching;
     private final RosterAccess access;
     private final PersonFactReaders readers;
     private final PersonMapper facts;
@@ -71,27 +72,10 @@ public class PartyPersonnelPlans {
     public record Match(String outcome, String matchToken, String issue, String membershipAction, List<Candidate> candidates, java.util.Map<String, Object> current) {}
     public record Item(String action, String matchToken, String personId, String membershipId,
                        String targetOrganizationId, Map<String, Object> fields) {}
-    public record RowCorrection(int rowNumber, String personId, Map<String, Object> fields) {}
-    public record Workbook(String importId, String parsedPlanId, String version, List<Integer> skipRows,
-                           RosterImportModels.ReviewDecision review, List<Integer> keepCurrentRows, List<RowCorrection> corrections) {}
-    public record Request(String kind, List<Item> items, Workbook workbook) {}
+    public record Request(String kind, List<Item> items, PersonnelWorkbook workbook) {}
     public record Confirm(String reason, String verificationReference, String planToken) {}
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Effect(int sequence, String organizationId, String targetOrganizationId, String displayName,
-                         List<String> actions, List<String> correctedFields, Map<String, String> changes) {
-        @com.fasterxml.jackson.annotation.JsonGetter("changes")
-        public Map<String,Object> responseChanges() {
-            if (changes == null) return null;
-            Map<String,Object> values = new java.util.LinkedHashMap<>(changes);
-            if (changes.get("admissionYear") != null) values.put("admissionYear",Integer.valueOf(changes.get("admissionYear")));
-            return values;
-        }
-        public Effect(int sequence, String organizationId, String targetOrganizationId, String displayName, List<String> actions) {
-            this(sequence, organizationId, targetOrganizationId, displayName, actions, null, null);
-        }
-    }
     public record Totals(long created, long reused, long corrected, long joined, long removed, long unchanged, long skipped) {}
-    public record Plan(String planId, java.time.Instant expiresAt, Totals totals, List<Effect> effects, String planToken) {}
+    public record Plan(String planId, java.time.Instant expiresAt, Totals totals, List<PartyPersonnelEffect> effects, String planToken) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Receipt(String planId, java.time.Instant committedAt, Totals totals, List<String> affectedOrganizationIds,
                           String importId) {}
@@ -99,8 +83,8 @@ public class PartyPersonnelPlans {
     private record Matched(long actor, String organization, MatchRequest input, LocalDateTime expiresAt, String version) {}
     private record Fixed(long actor, String organization, String planId, Request request, List<String> organizations,
                          LocalDateTime expiresAt, String version) {}
-    private record Draft(List<Resolved> items, List<String> organizations, List<Effect> effects, String version) {}
-    private record Resolved(Item item, MatchRequest input, String person, Effect effect) {}
+    private record Draft(List<Resolved> items, List<String> organizations, List<PartyPersonnelEffect> effects, String version) {}
+    private record Resolved(Item item, MatchRequest input, String person, PartyPersonnelEffect effect) {}
     private record TargetCycle(String organization, String person, String cycle) {}
 
     public Match match(long actor, String organization, MatchRequest request) {
@@ -116,18 +100,18 @@ public class PartyPersonnelPlans {
         if (input.personId() != null && !visible(actor, organization, input.personId(), at)) throw notFound();
         if (input.cohortId() != null || input.stageEffectiveOn() != null)
             corrections.validate(organization, input.stageId(), input.cohortId(), input.stageEffectiveOn(), c);
-        var resolution = roster.matchRegistration(actor, organization, row(input), input.personId(), at);
+        var resolution = matching.matchRegistration(actor, organization, row(input), input.personId(), at);
         if ("BLOCKED".equals(resolution.outcome())) return new Match("UNRESOLVED", null, "UNRESOLVED", null, null, null);
-        boolean created = roster.registrationPerson(input.studentNumber(), input.personId()) == null;
+        boolean created = matching.registrationPerson(input.studentNumber(), input.personId()) == null;
         if (created) {
-            var possible = roster.namedCandidates(actor, input.realName(), at);
+            var possible = matching.namedCandidates(actor, input.realName(), at);
             var candidates = possible.stream().limit(20)
                     .map(member -> new Candidate(member.personId(), member.realName())).toList();
             if (!candidates.isEmpty() && (possible.size() > 20 || !Boolean.TRUE.equals(input.confirmNew()) || input.studentNumber() == null
-                    || candidates.stream().anyMatch(candidate -> !roster.hasTrustedNumber(candidate.personId()))))
+                    || candidates.stream().anyMatch(candidate -> !matching.hasTrustedNumber(candidate.personId()))))
                 return new Match("UNRESOLVED", null, "UNRESOLVED", null, candidates, null);
         }
-        var result = roster.personnelMatch(row(input), resolution, input.personId(), c, organization);
+        var result = matching.personnelMatch(row(input), resolution, input.personId(), c, organization);
         var token = issueToken && (!"DIFFERS".equals(result.outcome()) || Boolean.TRUE.equals(input.keepCurrentValues())) ? seal("party-match", new Matched(actor, organization, input, at.plusMinutes(10), version(actor, c))) : null;
         return new Match(result.outcome(), token, null, resolution.membershipAction(), null, result.current());
     }
@@ -169,7 +153,7 @@ public class PartyPersonnelPlans {
             var evaluated = roster.previewWorkbook(actor, organization, workbook, c);
             if (!fixed.version().equals(evaluated.fingerprint())) throw stale();
             if (workbook.review() != null && command.verificationReference() == null) throw invalid("verificationReference");
-            var payload = new RosterImportModels.Commit(reason, reference, true, workbook.parsedPlanId(),
+            var payload = new RosterImportCommand(reason, reference, true, workbook.parsedPlanId(),
                     workbook.skipRows(), workbook.review());
             var importKey = secrets.digest("party-personnel-workbook", planId);
             roster.commitInContext(actor, workbook.importId(), payload, importKey, evaluated.etag(), c, evaluated.corrections());
@@ -181,7 +165,7 @@ public class PartyPersonnelPlans {
         var draft = draft(actor, organization, fixed.request(), c);
         if (!fixed.version().equals(draft.version())) throw stale();
 
-        var before = new HashMap<String, cn.jualn.miniapp.module.person.bo.PersonBO.RosterCompleteness>();
+        var before = new HashMap<String, RosterCompleteness>();
         draft.organizations().forEach(org -> before.put(org, rosterCompletenessGovernance.partyRosterBefore(org, at)));
         var checkedPeople = new HashSet<String>();
         var targetCycles = new ArrayList<TargetCycle>();
@@ -202,7 +186,7 @@ public class PartyPersonnelPlans {
                     personMembershipFacts.removeReviewedMember(actor, organization, person, item.membershipId(), reason, reference, child, c);
             }
             var destination = "REGISTER".equals(item.action()) ? organization : item.targetOrganizationId();
-            if (destination != null) targetCycles.add(new TargetCycle(destination, person, roster.currentRegisteredCycle(destination, person, at)));
+            if (destination != null) targetCycles.add(new TargetCycle(destination, person, matching.currentRegisteredCycle(destination, person, at)));
             checkedPeople.add(person);
         }
         var receipt = new Receipt(planId, instant(at), totals(draft.effects()), draft.organizations(), null);
@@ -215,7 +199,7 @@ public class PartyPersonnelPlans {
             requireRequest(actor,organization,fixed.request(),now);
             draft.organizations().forEach(org -> access.requireOrganization(actor, org, false, now));
             for (var cycle : targetCycles)
-                if (!cycle.cycle().equals(roster.currentRegisteredCycle(cycle.organization(), cycle.person(), now))) throw stale();
+                if (!cycle.cycle().equals(matching.currentRegisteredCycle(cycle.organization(), cycle.person(), now))) throw stale();
             for (var person : checkedPeople)
                 if (persons.everBound(person, actor)) throw problem(HttpStatus.FORBIDDEN, "person-self-governance-forbidden");
         });
@@ -244,11 +228,11 @@ public class PartyPersonnelPlans {
                 var input = matched.input();
                 var match = match(actor, organization, input, c, false);
                 if ("UNRESOLVED".equals(match.outcome()) || "DIFFERS".equals(match.outcome()) && !Boolean.TRUE.equals(input.keepCurrentValues())) throw stale();
-                var person = roster.registrationPerson(input.studentNumber(), input.personId());
+                var person = matching.registrationPerson(input.studentNumber(), input.personId());
                 if (person == null && (!newNames.add(input.realName()) || input.studentNumber() != null
                         && !subjects.add("number:" + input.studentNumber())) || person != null && !subjects.add(person))
                     throw invalid("items");
-                var effect = new Effect(rows.size()+1, organization, null, input.realName(), List.of(person == null ? "CREATE" : "REUSE",
+                var effect = new PartyPersonnelEffect(rows.size()+1, organization, null, input.realName(), List.of(person == null ? "CREATE" : "REUSE",
                         "ADD".equals(match.membershipAction()) ? "JOIN" : "UNCHANGED"));
                 rows.add(new Resolved(item, input, person, effect));
                 continue;
@@ -270,7 +254,7 @@ public class PartyPersonnelPlans {
                 var changes = corrections.prepare(actor, organization, person, item.fields(), c);
                 if (changes.containsKey("studentNumber") && !subjects.add("number:" + changes.get("studentNumber")))
                     throw invalid("items.fields");
-                rows.add(new Resolved(item, null, person, new Effect(rows.size()+1, organization, null,
+                rows.add(new Resolved(item, null, person, new PartyPersonnelEffect(rows.size()+1, organization, null,
                         current.get(0).realName(), List.of("CORRECT"), List.copyOf(changes.keySet()), changes)));
                 continue;
             }
@@ -296,7 +280,7 @@ public class PartyPersonnelPlans {
                 affected.add("REMOVE");
             }
             rows.add(new Resolved(item, null, person,
-                    new Effect(rows.size()+1, organization, target, current.get(0).realName(), affected)));
+                    new PartyPersonnelEffect(rows.size()+1, organization, target, current.get(0).realName(), affected)));
         }
         var effects = rows.stream().map(Resolved::effect).toList();
         var resolvedPeople = rows.stream().map(Resolved::person).toList();
@@ -348,7 +332,7 @@ public class PartyPersonnelPlans {
 
     private String version(long actor, PersonReadContext c) {
         return secrets.digest("party-authority-version", encode(List.of(c.authorityVersion(),
-                authorization.current(actor, c.evaluatedAt()).authorizationVersion(), roster.namespace())));
+                authorization.current(actor, c.evaluatedAt()).authorizationVersion(), matching.namespace())));
     }
 
     private String seal(String purpose, Object data) {
@@ -372,12 +356,12 @@ public class PartyPersonnelPlans {
         return "party-match".equals(purpose) ? 4096 : 15_000_000;
     }
 
-    private Totals totals(List<Effect> effects) {
+    private Totals totals(List<PartyPersonnelEffect> effects) {
         return new Totals(count(effects,"CREATE"), count(effects,"REUSE"), count(effects,"CORRECT"), count(effects,"JOIN"),
                 count(effects,"REMOVE"), count(effects,"UNCHANGED"), count(effects,"SKIP"));
     }
 
-    private long count(List<Effect> effects, String action) {
+    private long count(List<PartyPersonnelEffect> effects, String action) {
         return effects.stream().filter(effect -> effect.actions().contains(action)).count();
     }
 

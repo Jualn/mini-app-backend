@@ -1,5 +1,8 @@
 package cn.jualn.miniapp.module.person.mapper;
 
+import cn.jualn.miniapp.module.person.api.OrganizationGroup;
+import cn.jualn.miniapp.module.person.api.PersonCohort;
+import cn.jualn.miniapp.module.person.model.PersonSummary;
 import cn.jualn.miniapp.common.web.NameRow;
 import cn.jualn.miniapp.module.person.entity.PersonRows.Event;
 import cn.jualn.miniapp.module.person.entity.PersonRows.Head;
@@ -8,7 +11,6 @@ import cn.jualn.miniapp.module.person.entity.PersonRows.Membership;
 import cn.jualn.miniapp.module.person.entity.PersonRows.Organization;
 import cn.jualn.miniapp.module.person.entity.PersonRows.Receipt;
 import cn.jualn.miniapp.module.person.entity.PersonRows.Scope;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Summary;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -18,8 +20,11 @@ import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface PersonMapper {
-    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-    record Cohort(String cohortId, String organizationId, String stageId, int number, java.time.LocalDate startsOn) {}
+    record Cohort(String cohortId, String organizationId, String stageId, int number, java.time.LocalDate startsOn) {
+        public PersonCohort fact() {
+            return new PersonCohort(cohortId, organizationId, stageId, number, startsOn);
+        }
+    }
     record CohortFilter(String organization, String stage, int limit, long offset) {}
 
     List<Cohort> cohorts(CohortFilter filter);
@@ -105,7 +110,7 @@ public interface PersonMapper {
 
     long organizationMemberCount(OrganizationMembers query);
 
-    List<cn.jualn.miniapp.module.person.bo.PersonBO.LocalMembership> organizationMembers(OrganizationMembers query);
+    List<cn.jualn.miniapp.module.person.model.LocalMembership> organizationMembers(OrganizationMembers query);
 
     record PartyMembers(String organization, LocalDateTime now, String q, String matchedPerson,
                         String personId, int limit, long offset, String stage, String cohort, Integer year) {
@@ -190,9 +195,9 @@ public interface PersonMapper {
 
     long personCount(Query query);
 
-    List<Summary> personPage(Query query);
+    List<PersonSummary> personPage(Query query);
 
-    List<cn.jualn.miniapp.module.person.bo.PersonBO.OrganizationGroup> personGroups(Query query);
+    List<OrganizationGroup> personGroups(Query query);
 
     long organizationCount(@Param("dutyOrganizations") List<String> dutyOrganizations, @Param("actor") long actor, @Param("rootOwner") boolean rootOwner, @Param("now") LocalDateTime now, @Param("status") String status);
 

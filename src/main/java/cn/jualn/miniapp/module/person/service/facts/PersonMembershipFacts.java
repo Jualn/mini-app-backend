@@ -1,5 +1,20 @@
 package cn.jualn.miniapp.module.person.service.facts;
 
+import cn.jualn.miniapp.module.person.model.LocalMembership;
+import cn.jualn.miniapp.module.person.model.LocalMembership.LocalHistory;
+import cn.jualn.miniapp.module.person.model.LocalMembership.LocalMemberChange;
+import cn.jualn.miniapp.module.person.model.LocalMembership.LocalMemberKind;
+import cn.jualn.miniapp.module.person.model.LocalMembership.OrganizationMemberPage;
+import cn.jualn.miniapp.module.person.model.PersonFactHistory;
+import cn.jualn.miniapp.module.person.model.PersonFactPage;
+import cn.jualn.miniapp.module.person.model.PersonMemberships;
+import cn.jualn.miniapp.module.person.model.PersonMemberships.Member;
+import cn.jualn.miniapp.module.person.model.PersonMemberships.MemberInput;
+import cn.jualn.miniapp.module.person.model.PersonMemberships.MembershipChange;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Action;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Domain;
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
+import cn.jualn.miniapp.module.person.model.Verification;
 import static cn.jualn.miniapp.module.person.service.facts.FactCommandEvidence.future;
 import static cn.jualn.miniapp.module.person.service.facts.FactCommandEvidence.reason;
 import static cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.key;
@@ -9,22 +24,6 @@ import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.pag
 
 import cn.jualn.miniapp.module.person.service.profile.ManagedPersonService;
 import org.springframework.transaction.annotation.Isolation;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Action;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Domain;
-import cn.jualn.miniapp.module.person.bo.PersonBO.History;
-import cn.jualn.miniapp.module.person.bo.PersonBO.LocalHistory;
-import cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange;
-import cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind;
-import cn.jualn.miniapp.module.person.bo.PersonBO.LocalMembership;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Member;
-import cn.jualn.miniapp.module.person.bo.PersonBO.MemberInput;
-import cn.jualn.miniapp.module.person.bo.PersonBO.MembershipChange;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Memberships;
-import cn.jualn.miniapp.module.person.bo.PersonBO.OrganizationMemberPage;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Page;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Result;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Scope;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Verification;
 import cn.jualn.miniapp.module.person.entity.PersonRows;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 
@@ -63,7 +62,7 @@ public class PersonMembershipFacts {
     private final PersonFactHeads heads;
     private final RosterCompletenessGovernance completeness;
 
-    public Result<Memberships> memberships(long actor, String person) {
+    public Resource<PersonMemberships> memberships(long actor, String person) {
         var c = readers.open(actor);
         access.capability(actor, Domain.ORGANIZATION, false, c.evaluatedAt());
         access.person(actor, person, Domain.ORGANIZATION, Action.READ, c, c.evaluatedAt());
@@ -85,13 +84,13 @@ public class PersonMembershipFacts {
         }
     }
 
-    public Result<LocalMembership> localMembership(long actor, String person, String organization) {
+    public Resource<LocalMembership> localMembership(long actor, String person, String organization) {
         var c = readers.open(actor);
         access.localAccess(actor, organization, false, c.evaluatedAt());
         return journal.result(localProjection(person, organization, heads.head(person), mapper.memberships(person), c.evaluatedAt()), 200, null);
     }
 
-    public Page<LocalHistory> localMembershipHistory(long actor, String person, String organization, int page, int size) {
+    public PersonFactPage<LocalHistory> localMembershipHistory(long actor, String person, String organization, int page, int size) {
         page(page, size);
         var c = readers.open(actor);
         access.localAccess(actor, organization, false, c.evaluatedAt());
@@ -99,10 +98,10 @@ public class PersonMembershipFacts {
                 new LocalHistory(e.getId(), person, organization, journal.decode(e.getLocalAfterJson(), PersonFactJournal.LocalAudit.class).kind(),
                         journal.decode(e.getLocalBeforeJson(), LocalMembership.class), journal.decode(e.getLocalAfterJson(), PersonFactJournal.LocalAudit.class).fact(),
                         Long.toString(e.getOperatorUserId()), e.getRecordedAt(), e.getReason(), e.getVerificationReference(), e.getSource())).toList();
-        return new Page<>(items, page, size, mapper.localHistoryCount(person, organization));
+        return new PersonFactPage<>(items, page, size, mapper.localHistoryCount(person, organization));
     }
 
-    public Result<LocalMembership> changeLocalMembership(long actor, String person, String organization, LocalMemberChange command, String key, String match) {
+    public Resource<LocalMembership> changeLocalMembership(long actor, String person, String organization, LocalMemberChange command, String key, String match) {
         if (command == null || command.kind() == null) throw invalid("kind");
         reason(command.reason(), command.verificationReference());
         key(key);
@@ -173,7 +172,7 @@ public class PersonMembershipFacts {
         ManagedPersonService.recheckBeforeCommit(() -> access.requireNotSelf(actor, person));
     }
 
-    private Result<LocalMembership> writeLocalMembership(long actor, String person, String organization,
+    private Resource<LocalMembership> writeLocalMembership(long actor, String person, String organization,
                                                          LocalMemberChange command, String key, LocalDateTime now,
                                                          PersonRows.Head h, ArrayList<PersonRows.Membership> rows,
                                                          LocalMembership before, PersonRows.Membership member) {
@@ -239,22 +238,22 @@ public class PersonMembershipFacts {
         return PersonProjection.localMembership(person, organization, h, mapper.localMembership(person, organization), rows, now);
     }
 
-    Memberships membershipEvidence(String person, PersonRows.Head h, List<PersonRows.Membership> rows) {
-        return new Memberships(person, h == null ? Verification.UNKNOWN : Verification.valueOf(h.getMembershipVerification()),
+    PersonMemberships membershipEvidence(String person, PersonRows.Head h, List<PersonRows.Membership> rows) {
+        return new PersonMemberships(person, h == null ? Verification.UNKNOWN : Verification.valueOf(h.getMembershipVerification()),
                 rows.stream().sorted(Comparator.comparing(PersonRows.Membership::getOrganizationId)).map(m -> new Member(m.getId(), m.getOrganizationId(), m.getValidFrom(), m.getValidUntil())).toList(),
                 h == null ? "0" : Long.toString(h.getRevision()), h == null ? null : h.getLastChangeId(), h == null || h.getMembershipVerifiedBy() == null ? null : Long.toString(h.getMembershipVerifiedBy()), h == null ? null : h.getMembershipVerifiedAt(),
                 null, null);
     }
 
-    public Page<History<Memberships>> membershipHistory(long actor, String person, int page, int size) {
+    public PersonFactPage<PersonFactHistory<PersonMemberships>> membershipHistory(long actor, String person, int page, int size) {
         page(page, size);
         var c = readers.open(actor);
         access.capability(actor, Domain.ORGANIZATION, false, c.evaluatedAt());
         access.person(actor, person, Domain.ORGANIZATION, Action.READ, c, c.evaluatedAt());
-        return new Page<>(mapper.history(person, false, size, (long) (page - 1) * size).stream().map(e -> journal.history(e, Memberships.class)).toList(), page, size, mapper.historyCount(person, false));
+        return new PersonFactPage<>(mapper.history(person, false, size, (long) (page - 1) * size).stream().map(e -> journal.history(e, PersonMemberships.class)).toList(), page, size, mapper.historyCount(person, false));
     }
 
-    public Result<Memberships> replaceMemberships(long actor, String person, MembershipChange command, String key, String match) {
+    public Resource<PersonMemberships> replaceMemberships(long actor, String person, MembershipChange command, String key, String match) {
         validate(command);
         key(key);
         var c = readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE, actor);
@@ -268,7 +267,7 @@ public class PersonMembershipFacts {
         if (command.memberships() != null) command.memberships().forEach(m -> union.add(m.organizationId()));
         requireMemberUnion(actor, person, union, now);
         String op = "replacePersonMemberships", target = person;
-        var prior = journal.receipt(actor, op, target, key, command, Memberships.class);
+        var prior = journal.receipt(actor, op, target, key, command, PersonMemberships.class);
         if (prior != null) return prior;
         var h = heads.head(person);
         var before = PersonProjection.memberships(person, h, old, now);

@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.person.service.binding;
 
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
 import cn.jualn.miniapp.module.person.service.support.PersonnelValues;
 import static cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.one;
@@ -26,7 +27,6 @@ import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.PersonSlot;
 import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Profile;
 import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Reassociate;
 
-import cn.jualn.miniapp.module.person.bo.PersonBO.Result;
 import cn.jualn.miniapp.module.person.entity.ManagedPersonRows;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
@@ -67,7 +67,7 @@ public class ManagedPersonBindingService {
     private final PersonnelAccountMapper accountCandidates;
     private final cn.jualn.miniapp.module.person.service.roster.RosterAccess partyAccess;
 
-    public Result<Binding> createUserPersonBinding(long actor, Bind input, String key) {
+    public Resource<Binding> createUserPersonBinding(long actor, Bind input, String key) {
         var command = normalize(input); long user = PersonAuthentication.userId(command.userId());
         var c = readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE, actor, user); var now = c.evaluatedAt();
         authorize(actor, command.personId(), user, now);
@@ -84,7 +84,7 @@ public class ManagedPersonBindingService {
         finalAccess(actor, command.personId(), user); return result;
     }
 
-    public Result<BindingChange> reassociateUserPersonBinding(long actor, Reassociate input, String key) {
+    public Resource<BindingChange> reassociateUserPersonBinding(long actor, Reassociate input, String key) {
         if (input == null || input.endedBindings() == null || input.endedBindings().isEmpty() || input.endedBindings().size() > 2
                 || input.endedBindings().stream().map(BindingVersion::bindingId).distinct().count() != input.endedBindings().size()) throw invalid("endedBindings");
         var command = normalize(new Bind(input.personId(), input.userId(), input.personVersion(), input.personBindingVersion(),
@@ -123,7 +123,7 @@ public class ManagedPersonBindingService {
     }
 
     private record EndCommand(String bindingId, End command) {}
-    public Result<Binding> endUserPersonBinding(long actor, String id, End input, String key, String match) {
+    public Resource<Binding> endUserPersonBinding(long actor, String id, End input, String key, String match) {
         if (input == null) throw invalid("body");
         var command = new EndCommand(id, new End(text(input.reason(), 2000, "reason"), text(input.verificationReference(), 256, "verificationReference")));
         var c = readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE, actor); var now = c.evaluatedAt(); var row = persons.binding(id); if (row == null) throw missing();
@@ -138,24 +138,24 @@ public class ManagedPersonBindingService {
         finalAccess(actor, row.getPersonId(), row.getUserId()); return result;
     }
 
-    public Result<Binding> getUserPersonBinding(long actor, String id) {
+    public Resource<Binding> getUserPersonBinding(long actor, String id) {
         var c = readers.open(actor); var row = persons.binding(id); if (row == null) throw missing();
         access.person(actor, row.getPersonId(), false, c.evaluatedAt()); access.account(actor, row.getUserId(), c.evaluatedAt());
         return journal.result(binding(row), 200, null);
     }
-    public Result<PersonSlot> getPersonAccountBinding(long actor, String person) {
+    public Resource<PersonSlot> getPersonAccountBinding(long actor, String person) {
         var c = readers.open(actor); access.person(actor, person, false, c.evaluatedAt());
         var row = persons.personBinding(person);
         if (row != null) access.account(actor, row.getUserId(), c.evaluatedAt());
         return journal.result(new PersonSlot(row == null ? "UNBOUND" : "BOUND", person, row == null ? null : binding(row), personSlot(person)), 200, null);
     }
-    public Result<AccountSlot> getAccountPersonBinding(long actor, long user) {
+    public Resource<AccountSlot> getAccountPersonBinding(long actor, long user) {
         var c = readers.open(actor, user); access.capability(actor, true, c.evaluatedAt()); access.account(actor, user, c.evaluatedAt());
         var row = persons.accountBinding(user);
         if (row == null) access.directory(actor, true, c.evaluatedAt()); else access.person(actor, row.getPersonId(), false, c.evaluatedAt());
         return journal.result(new AccountSlot(row == null ? "UNBOUND" : "BOUND", Long.toString(user), row == null ? null : row.getPersonId(), row == null ? null : row.getId(), accountSlot(user)), 200, null);
     }
-    public Result<MyBinding> getMyPersonBinding(long user) {
+    public Resource<MyBinding> getMyPersonBinding(long user) {
         var c = readers.open(user); access.usable(user, c.evaluatedAt()); var row = persons.accountBinding(user);
         if (row == null) return journal.result(new MyBinding("UNBOUND", Long.toString(user), null, null, null, accountSlot(user), c.evaluatedAt()), 200, null);
         var profile = profiles.required(row.getPersonId());
@@ -201,18 +201,18 @@ public class ManagedPersonBindingService {
                 "etag", receipt.getEtag(), "location", receipt.getLocation());
     }
 
-    public Result<PersonnelAccountBO.BindingView> getMentorBinding(long actor, String person) {
+    public Resource<PersonnelAccountBO.BindingView> getMentorBinding(long actor, String person) {
         var c=readers.open(actor); mentorBindingAccess(actor,person,c.evaluatedAt());
         var value=accountBinding(person,c.evaluatedAt());
-        return new Result<>(value,"\""+value.version()+"\"",null,200);
+        return new Resource<>(value,"\""+value.version()+"\"",null,200);
     }
 
-    public Result<PersonnelAccountBO.BindingView> getPartyBinding(long actor,String organization,String person) {
+    public Resource<PersonnelAccountBO.BindingView> getPartyBinding(long actor,String organization,String person) {
         var c=readers.open(actor); partyAccess.requireBinding(actor,organization,person,c.evaluatedAt());
         var value=businessBinding(person,organization,c.evaluatedAt());
-        return new Result<>(value,"\""+value.version()+"\"",null,200);
+        return new Resource<>(value,"\""+value.version()+"\"",null,200);
     }
-    public Result<PersonnelAccountBO.BindingView> changePartyBinding(long actor,String organization,String person,
+    public Resource<PersonnelAccountBO.BindingView> changePartyBinding(long actor,String organization,String person,
             PersonnelAccountBO.BindingChange input,String key,String match) {
         return changeBusinessBinding(actor,organization,person,input,key,match);
     }
@@ -244,7 +244,7 @@ public class ManagedPersonBindingService {
 
     private record PersonnelBindingReceipt(PersonnelAccountBO.BindingView view, Binding binding) {}
 
-    public Result<PersonnelAccountBO.BindingView> changeMentorBinding(long actor,String person,
+    public Resource<PersonnelAccountBO.BindingView> changeMentorBinding(long actor,String person,
             PersonnelAccountBO.BindingChange input,String key,String match) {
         return changeBusinessBinding(actor,null,person,input,key,match);
     }
@@ -254,7 +254,7 @@ public class ManagedPersonBindingService {
         if (current.userId() != null || !"ASSOCIATE".equals(input.action())) throw bindingConflict();
         changeBusinessBinding(actor, null, person, input, key, "\"" + current.version() + "\"");
     }
-    private Result<PersonnelAccountBO.BindingView> changeBusinessBinding(long actor,String organization,String person,
+    private Resource<PersonnelAccountBO.BindingView> changeBusinessBinding(long actor,String organization,String person,
             PersonnelAccountBO.BindingChange input,String key,String match) {
         key(key);
         if(input==null || input.action()==null || !java.util.Set.of("ASSOCIATE","END").contains(input.action())
@@ -267,7 +267,7 @@ public class ManagedPersonBindingService {
         String operation=organization==null?"changeMentorAccountBinding":"changePartyPersonnelAccountBinding";
         Object intent=organization==null?command:new PartyBindingCommand(organization,command);
         var prior=journal.replay(actor,operation,person,key,intent,PersonnelBindingReceipt.class);
-        if(prior!=null) return new Result<>(prior.value().view(),prior.etag(),null,200);
+        if(prior!=null) return new Resource<>(prior.value().view(),prior.etag(),null,200);
         var before=businessBinding(person,organization,c.evaluatedAt());
         if(match==null) throw cn.jualn.miniapp.common.exception.ContractProblemException.preconditionRequired();
         if(!match.matches("\"[^\"\\r\\n]+\"")) throw invalid("If-Match");
@@ -288,10 +288,10 @@ public class ManagedPersonBindingService {
             started=start(actor,bind,receipt,c.evaluatedAt()); event=started.getId();
         } else event=endedEvent;
         var value=businessBinding(person,organization,c.evaluatedAt());
-        var result=new Result<>(value,"\""+value.version()+"\"",null,200);
+        var result=new Resource<>(value,"\""+value.version()+"\"",null,200);
         var saved=new PersonnelBindingReceipt(value,binding(started==null?current:started));
         journal.complete(actor,operation,person,key,intent,receipt,event,
-                new Result<>(saved,result.etag(),null,started==null?200:201),c.evaluatedAt());
+                new Resource<>(saved,result.etag(),null,started==null?200:201),c.evaluatedAt());
         one(facts.advanceEpoch(Long.parseLong(c.authorityVersion())));
         ManagedPersonService.recheckBeforeCommit(() -> {
             businessBindingAccess(actor,organization,person,facts.now());

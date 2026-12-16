@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.notify;
 
+import cn.jualn.miniapp.module.person.api.DeliveryBinding;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.notify.NotificationCatalogFixture.CatalogEntry;
@@ -179,11 +180,11 @@ class NotificationFirstReleaseTest {
         var evidence=Map.<String,Object>of("recipientPersonId","person-1","recipientBindingId","binding-original");
         var point=new NotificationDeliveryContext(NotifyType.SERVICE_PROPOSAL_APPROVED.getCode(),null,null,2L,false,null);
         var task=new NotificationDeliveryContext(NotifyType.LEARNING_TASK_ASSIGNED.getCode(),null,null,2L,false,null);
-        when(persons.deliveryBinding("person-1")).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("ACTIVE",2L,"binding-original"));
+        when(persons.deliveryBinding("person-1")).thenReturn(new DeliveryBinding("ACTIVE",2L,"binding-original"));
         assertTrue(points.isEligible(point,evidence));assertTrue(learning.isEligible(task,evidence));
-        when(persons.deliveryBinding("person-1")).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("ACTIVE",2L,"new-binding"));
+        when(persons.deliveryBinding("person-1")).thenReturn(new DeliveryBinding("ACTIVE",2L,"new-binding"));
         assertFalse(points.isEligible(point,evidence));assertFalse(learning.isEligible(task,evidence));
-        when(persons.deliveryBinding("person-1")).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("VERIFICATION_REQUIRED",null,null));
+        when(persons.deliveryBinding("person-1")).thenReturn(new DeliveryBinding("VERIFICATION_REQUIRED",null,null));
         assertThrows(IllegalStateException.class,()->points.isEligible(point,evidence));
         assertFalse(points.isEligible(point,Map.of()));
         assertTrue(learning.isEligible(task,Map.of())); // ACCOUNT responsibility retains its own account check.

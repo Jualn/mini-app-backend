@@ -1,9 +1,9 @@
 package cn.jualn.miniapp.module.person.web.identity;
 
+import cn.jualn.miniapp.module.person.model.PersonIdentity.ChangeKind;
+import cn.jualn.miniapp.module.person.model.PersonIdentity.IdentityChange;
 import cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts;
 
-import cn.jualn.miniapp.module.person.bo.PersonBO.ChangeKind;
-import cn.jualn.miniapp.module.person.bo.PersonBO.IdentityChange;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.databind.JsonNode;

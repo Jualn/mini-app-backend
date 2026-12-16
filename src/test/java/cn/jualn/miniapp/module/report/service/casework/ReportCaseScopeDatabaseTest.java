@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.report.service.casework;
 
+import cn.jualn.miniapp.module.person.api.PersonBusinessScope;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
 import cn.jualn.miniapp.module.authorization.mapper.UnifiedMapper;
@@ -15,7 +16,6 @@ import cn.jualn.miniapp.module.authorization.service.root.AuthorizationTestRoot;
 import cn.jualn.miniapp.module.authorization.support.RbacTime;
 import cn.jualn.miniapp.module.content.mapper.GrowthContentMapper;
 import cn.jualn.miniapp.module.content.service.target.GrowthManagementTargets;
-import cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope;
 import cn.jualn.miniapp.module.person.mapper.PersonBusinessMapper;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.post.mapper.GrowthRecordMapper;
@@ -128,7 +128,7 @@ class ReportCaseScopeDatabaseTest {
         var target = new Target(org == null ? "PLATFORM" : "ORGANIZATION", null, org);
         var selection = new Selection(duty, target, RbacTime.wire(until), null);
         var json = RbacEvidenceCodec.mapper();
-        var scope = new Scope(UUID.randomUUID().toString(), actor, duty, assignment, null, rootAssignment,
+        var scope = new PersonBusinessScope(UUID.randomUUID().toString(), actor, duty, assignment, null, rootAssignment,
                 json.writeValueAsString(selection), "[]", ROOT, at, until, change, null, null, null);
         db.update("""
                 INSERT INTO rbac_user_role_assignment(id,user_id,role_code,namespace,granted_at,expires_at,version,grant_change_id)

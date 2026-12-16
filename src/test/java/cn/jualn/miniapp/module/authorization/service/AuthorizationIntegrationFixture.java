@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.authorization.service;
 
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant;
 import cn.jualn.miniapp.module.authorization.service.root.AuthorizationTestRoot;
 import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
 import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
@@ -13,7 +14,6 @@ import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 
 import cn.dev33.satoken.SaManager;
 import cn.jualn.miniapp.MiniAppApplication;
-import cn.jualn.miniapp.module.person.bo.PersonBO;
 import cn.jualn.miniapp.module.media.api.points.PointMaterial;
 import cn.jualn.miniapp.module.media.service.points.PointMaterialProvider;
 import cn.jualn.miniapp.third.wx.client.WxClient;
@@ -128,15 +128,15 @@ class AuthorizationIntegrationFixture {
 
 
 
-    void control(PersonBO.Domain domain,List<PersonBO.Action> actions,PersonBO.Target target) throws Exception {
+    void control(PersonScopeGrant.Domain domain,List<PersonScopeGrant.Action> actions,PersonScopeGrant.Target target) throws Exception {
         control(GOVERNOR,domain,actions,target);
     }
-    void control(long grantee,PersonBO.Domain domain,List<PersonBO.Action> actions,PersonBO.Target target) throws Exception {
+    void control(long grantee,PersonScopeGrant.Domain domain,List<PersonScopeGrant.Action> actions,PersonScopeGrant.Target target) throws Exception {
         scope(grantee,target,domain,actions);
     }
-    JsonNode scope(long grantee,PersonBO.Target target,PersonBO.Domain domain,List<PersonBO.Action> actions) throws Exception {
-        String code=domain==PersonBO.Domain.IDENTITY?(actions.contains(PersonBO.Action.MAINTAIN)?"PERSON_IDENTITY_MAINTAIN":"PERSON_IDENTITY_READ")
-                :domain==PersonBO.Domain.POINTS?"POINTS_PERSON_LEDGER":"PERSON_ORGANIZATION_READ";
+    JsonNode scope(long grantee,PersonScopeGrant.Target target,PersonScopeGrant.Domain domain,List<PersonScopeGrant.Action> actions) throws Exception {
+        String code=domain==PersonScopeGrant.Domain.IDENTITY?(actions.contains(PersonScopeGrant.Action.MAINTAIN)?"PERSON_IDENTITY_MAINTAIN":"PERSON_IDENTITY_READ")
+                :domain==PersonScopeGrant.Domain.POINTS?"POINTS_PERSON_LEDGER":"PERSON_ORGANIZATION_READ";
         return JSON.valueToTree(duty(grantee,code,new UnifiedModels.Target(target.type(),target.personId(),target.organizationId())));
     }
     UnifiedModels.Receipt duty(long grantee,String code,UnifiedModels.Target target) {

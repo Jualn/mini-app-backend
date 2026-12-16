@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.person.service.support;
 
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
 import static cn.jualn.miniapp.module.person.service.facts.FactCommandEvidence.reason;
 import static cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.hash;
 import static cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.key;
@@ -7,7 +8,6 @@ import static cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.one
 
 import org.springframework.http.HttpStatus;
 
-import cn.jualn.miniapp.module.person.bo.PersonBO.Result;
 import cn.jualn.miniapp.module.person.entity.PersonRows;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
@@ -45,7 +45,7 @@ public class ManagedPersonJournal {
         catch (com.fasterxml.jackson.core.JsonProcessingException e) { throw unavailable(); }
     }
     public String fingerprint(Object value) { return secrets.digest("person-command", encode(value)); }
-    public <T> Result<T> replay(long actor, String op, String target, String key, Object command, Class<T> type) {
+    public <T> Resource<T> replay(long actor, String op, String target, String key, Object command, Class<T> type) {
         commandKey(key);
         var r = facts.receipt(actor, op, target, key);
         if (r == null) return null;
@@ -57,10 +57,10 @@ public class ManagedPersonJournal {
             var e = facts.event(r.getEventId());
             if (e == null || !r.getId().equals(e.getReceiptId())) throw unavailable();
         }
-        return new Result<>(decode(r.getResultJson(), type), r.getEtag(), r.getLocation(), r.getStatus());
+        return new Resource<>(decode(r.getResultJson(), type), r.getEtag(), r.getLocation(), r.getStatus());
     }
-    public <T> Result<T> result(T value, int status, String location) {
-        return new Result<>(value, "\"" + hash(encode(value)) + "\"", location, status);
+    public <T> Resource<T> result(T value, int status, String location) {
+        return new Resource<>(value, "\"" + hash(encode(value)) + "\"", location, status);
     }
     public void match(String supplied, Object value) {
         if (supplied == null) throw cn.jualn.miniapp.common.exception.ContractProblemException.preconditionRequired();
@@ -78,8 +78,8 @@ public class ManagedPersonJournal {
         one(persons.insertEvent(row, person, before, after));
 
     }
-    public <T> Result<T> complete(long actor, String op, String target, String key, Object command,
-                            String receipt, String event, Result<T> result, LocalDateTime at) {
+    public <T> Resource<T> complete(long actor, String op, String target, String key, Object command,
+                            String receipt, String event, Resource<T> result, LocalDateTime at) {
         // Finish the command's event before its first commit; committed history is never rewritten.
         if (event != null) one(persons.completeEvent(event, receipt, encode(result.value())));
         var row = new PersonRows.Receipt();

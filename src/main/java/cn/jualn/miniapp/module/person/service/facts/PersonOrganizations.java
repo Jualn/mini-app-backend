@@ -1,5 +1,9 @@
 package cn.jualn.miniapp.module.person.service.facts;
 
+import cn.jualn.miniapp.module.person.model.PersonFactPage;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Action;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Domain;
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
 import static cn.jualn.miniapp.module.person.service.facts.FactCommandEvidence.reason;
 import static cn.jualn.miniapp.module.person.service.facts.FactCommandEvidence.text;
 import static cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.key;
@@ -12,13 +16,8 @@ import org.springframework.transaction.annotation.Isolation;
 import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.common.web.NameReadBO;
 import cn.jualn.miniapp.common.web.NameRow;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Action;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Domain;
 import cn.jualn.miniapp.module.person.model.PersonOrganization;
 import cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Page;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Result;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Scope;
 import cn.jualn.miniapp.module.person.entity.PersonRows;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 
@@ -49,17 +48,17 @@ public class PersonOrganizations {
     private final PersonAuthentication authentication;
     private final PersonFactJournal journal;
 
-    public Page<PersonOrganization> organizations(long actor, int page, int size, String status) {
+    public PersonFactPage<PersonOrganization> organizations(long actor, int page, int size, String status) {
         page(page, size);
         if (status != null && !Set.of("ACTIVE", "INACTIVE").contains(status)) throw invalid("status");
         var c = readers.open(actor);
         capability(actor, Domain.ORGANIZATION, false, c.evaluatedAt());
         if (readers.localOrganizationDuties(actor, c.evaluatedAt()).isEmpty() && !readers.rootOwner(actor, c.evaluatedAt()) && (!readers.hasOperate(actor, Domain.ORGANIZATION, Action.READ, c.evaluatedAt()) || scopes(actor).stream().noneMatch(s -> "OPERATE".equals(s.getMode()) && "ORGANIZATION".equals(s.getDomain()) && "ORGANIZATION".equals(s.getTargetType()) && PersonFactReaders.actions(s).contains(Action.READ) && effective(s, c.evaluatedAt()))))
             throw denied();
-        return new Page<>(mapper.organizationPage(readers.localOrganizationDuties(actor, c.evaluatedAt()), actor, readers.rootOwner(actor, c.evaluatedAt()), c.evaluatedAt(), status, size, (long) (page - 1) * size).stream().map(PersonProjection::organization).toList(), page, size, mapper.organizationCount(readers.localOrganizationDuties(actor, c.evaluatedAt()), actor, readers.rootOwner(actor, c.evaluatedAt()), c.evaluatedAt(), status));
+        return new PersonFactPage<>(mapper.organizationPage(readers.localOrganizationDuties(actor, c.evaluatedAt()), actor, readers.rootOwner(actor, c.evaluatedAt()), c.evaluatedAt(), status, size, (long) (page - 1) * size).stream().map(PersonProjection::organization).toList(), page, size, mapper.organizationCount(readers.localOrganizationDuties(actor, c.evaluatedAt()), actor, readers.rootOwner(actor, c.evaluatedAt()), c.evaluatedAt(), status));
     }
 
-    public Result<PersonOrganization> organization(long actor, String id) {
+    public Resource<PersonOrganization> organization(long actor, String id) {
         var c = readers.open(actor);
         capability(actor, Domain.ORGANIZATION, false, c.evaluatedAt());
         organizationScope(actor, id, Action.READ, c.evaluatedAt());
@@ -105,7 +104,7 @@ public class PersonOrganizations {
         return ids.stream().map(results::get).toList();
     }
 
-    public Result<PersonOrganization> createOrganization(long actor, ChangePersonOrganization command, String key) {
+    public Resource<PersonOrganization> createOrganization(long actor, ChangePersonOrganization command, String key) {
         validate(command, true);
         key(key);
         var c = readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE, actor);
@@ -136,7 +135,7 @@ public class PersonOrganizations {
         return result;
     }
 
-    public Result<PersonOrganization> updateOrganization(long actor, String id, ChangePersonOrganization command, String key, String match) {
+    public Resource<PersonOrganization> updateOrganization(long actor, String id, ChangePersonOrganization command, String key, String match) {
         validate(command, false);
         key(key);
         var c = readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE, actor);

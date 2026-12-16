@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.authorization.service.access;
 
+import cn.jualn.miniapp.module.person.api.PersonBusinessScope;
 import cn.jualn.miniapp.module.authorization.service.access.DutySummary.DutySummaryItem;
 
 import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
@@ -60,12 +61,12 @@ public class DutyCapabilityQueries {
     private record EvaluatedDuties(LocalDateTime refreshAfter, List<DutySummaryItem> items) {}
 
     private EvaluatedDuties evaluateDuties(RbacModels.Decision currentDecision, List<String> requested,
-            List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope> rows,
+            List<PersonBusinessScope> rows,
             LocalDateTime at, LocalDateTime limit) {
         var refresh = limit;
         var items = new ArrayList<DutySummaryItem>();
         var byDuty = rows.stream().filter(row -> row.dutyCode() != null).collect(java.util.stream.Collectors.groupingBy(
-                cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope::dutyCode));
+                PersonBusinessScope::dutyCode));
         for (var code : requested) {
             boolean effective = reader.managementOwner(currentDecision, code) != null;
             if (duties.supported(code)) {

@@ -1,34 +1,26 @@
 package cn.jualn.miniapp.module.person.service.roster;
 
-import cn.jualn.miniapp.module.person.model.roster.RosterImportModels;
-
-
-import static cn.jualn.miniapp.module.person.service.support.PersonnelReads.*;
-
-import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
-import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access;
-
-import org.springframework.transaction.annotation.Isolation;
-import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.CreationRecovery;
-import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.HeaderColumns;
-import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.Import;
-import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Page;
-import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
-import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.WorkbookSheets;
-
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 import cn.jualn.miniapp.module.person.mapper.QualificationMapper;
-
-
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Page;
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
+import cn.jualn.miniapp.module.person.model.roster.RosterImportBatch;
+import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.CreationRecovery;
+import cn.jualn.miniapp.module.person.model.roster.RosterImportModels;
+import cn.jualn.miniapp.module.person.model.roster.RosterImportResults;
+import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.HeaderColumns;
+import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.WorkbookSheets;
+import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access;
+import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import java.util.ArrayList;
 import java.util.Set;
-
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-import org.springframework.http.HttpStatus;
-
+import static cn.jualn.miniapp.module.person.service.support.PersonnelReads.*;
 import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.decode;
 import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.id;
 import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.instant;
@@ -38,7 +30,7 @@ import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.pag
 import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.problem;
 import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.unavailable;
 
-/** Import recovery, listed history and authorised workbook metadata. */
+/** RosterImportBatch recovery, listed history and authorised workbook metadata. */
 @Service
 @RequiredArgsConstructor
 @Transactional(isolation = Isolation.REPEATABLE_READ)
@@ -50,20 +42,20 @@ public class PartyRosterImportQueries {
     private final PartyRosterImports imports;
     private final RosterWorkbook excel;
 
-    public Resource<Import> getImport(long actor, String id) {
+    public Resource<RosterImportBatch> getImport(long actor, String id) {
         var c = readers.open(Access.EXCLUSIVE, actor);
         var row = imports.owned(actor, id, false, c.evaluatedAt());
         imports.restoreMissingPlan(actor, row, c);
         return resource(RosterImportSnapshot.project(row, c.evaluatedAt()), row.getRevision(), 200, null);
     }
 
-    public Page<Import> imports(long actor, int page, int size, String state) {
+    public Page<RosterImportBatch> imports(long actor, int page, int size, String state) {
         page(page, size);
         if (state != null && !Set.of("UPLOADED", "PREVIEW_READY", "COMMITTED", "EXPIRED").contains(state))
             throw invalid("state");
         var c = readers.open(Access.EXCLUSIVE, actor);
         access.capabilities(actor, false, c.evaluatedAt());
-        var allowed = new ArrayList<Import>();
+        var allowed = new ArrayList<RosterImportBatch>();
         for (var row : mapper.imports(actor)) {
             if (!access.organization(actor, row.getOrganizationId(), false, c.evaluatedAt())) continue;
             if (mapper.importCorruption(row.getId()) != 0) throw unavailable();
@@ -82,12 +74,12 @@ public class PartyRosterImportQueries {
         if (receipt == null) return new CreationRecovery("NOT_FOUND", null);
         if (receipt.getStatus() == 202) return new CreationRecovery("IN_PROGRESS", null);
         if (receipt.getStatus() != 201 || facts.event(receipt.getEventId()) == null) throw unavailable();
-        var result = decode(receipt.getResultJson(), Import.class);
+        var result = decode(receipt.getResultJson(), RosterImportBatch.class);
         if (!organization.equals(result.organizationId())) throw unavailable();
         return new CreationRecovery("SUCCEEDED", result.importId());
     }
 
-    public RosterImportModels.ImportResults results(long actor, String id, int page, int size) {
+    public RosterImportResults results(long actor, String id, int page, int size) {
         page(page, size);
         var context = readers.open(actor);
         var at = context.evaluatedAt();
@@ -97,9 +89,9 @@ public class PartyRosterImportQueries {
                 || !"COMMITTED".equals(batch.getState())) throw problem(HttpStatus.NOT_FOUND, "not-found");
         var stored = mapper.importResult(id);
         if (stored == null) throw problem(HttpStatus.NOT_FOUND, "not-found");
-        var results = decode(stored, RosterImportModels.ImportResults.class);
+        var results = decode(stored, RosterImportResults.class);
         var slice = paginate(results.items(), page, size, at);
-        return new RosterImportModels.ImportResults(slice.items(), page, size, results.totalItems(), results.totals(), results.rosterConclusion());
+        return new RosterImportResults(slice.items(), page, size, results.totalItems(), results.totals(), results.rosterConclusion());
     }
 
     public Page<RosterImportModels.OrganizationImport> organizationImports(long actor, String organization, int page, int size) {

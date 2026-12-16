@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.authorization.service.governance;
 
+import cn.jualn.miniapp.module.person.api.PersonBusinessScope;
 import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 import cn.jualn.miniapp.module.authorization.service.catalog.UnifiedDutyCatalog;
 import cn.jualn.miniapp.module.authorization.service.duty.PlatformDutyPolicy;
@@ -52,7 +53,7 @@ record UnifiedGovernancePolicy(UnifiedMapper mapper, RbacMapper rbac, Transactio
         return s;
     }
 
-    boolean canGovern(long actor, cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope s, LocalDateTime at) {
+    boolean canGovern(long actor, PersonBusinessScope s, LocalDateTime at) {
         if (s.grantedBy() != actor || s.authorityId() == null) return false;
         var a = mapper.authority(s.authorityId());
         return a != null && a.getGranteeUserId() == actor && "ACTIVE".equals(reader.authorityStatus(a, at))

@@ -14,11 +14,13 @@ import cn.jualn.miniapp.module.person.service.support.PersonPrivateData;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -68,5 +70,29 @@ class PartyPersonnelDirectoryTest {
 
         assertEquals("***", member.studentNumberMasked());
         assertEquals("001234", member.studentNumber());
+        assertNull(member.cohort());
+        assertNull(member.stageHistory());
+
+        var since = LocalDate.of(2025, 6, 15);
+        when(mapper.experiences("person")).thenReturn(List.of(
+                new PersonMapper.Experience("current", "person", "FULL_PARTY_MEMBER", "mine", since, null),
+                new PersonMapper.Experience("previous", "person", "PARTY_ACTIVIST", "other", null, since)));
+        when(mapper.cohort("mine")).thenReturn(new PersonMapper.Cohort(
+                "mine", "organization", "FULL_PARTY_MEMBER", 3, null));
+        when(mapper.cohort("other")).thenReturn(new PersonMapper.Cohort(
+                "other", "different-organization", "PARTY_ACTIVIST", 2, null));
+        when(access.allows(7L, "organization", "READ", at)).thenReturn(true);
+
+        var listed = directory.members(7L, "organization", 1, 20, null).items().get(0);
+        assertEquals("mine", listed.cohort().cohortId());
+        assertEquals(since, listed.stageEffectiveOn());
+        assertNull(listed.stageHistory());
+        var detail = directory.member(7L, "organization", "person");
+        assertEquals(2, detail.stageHistory().size());
+        assertEquals(listed.cohort(), detail.stageHistory().get(0).cohort());
+        assertNull(detail.stageHistory().get(1).cohort());
+
+        when(access.allows(7L, "organization", "READ", at)).thenReturn(false);
+        assertNull(directory.member(7L, "organization", "person").stageHistory());
     }
 }

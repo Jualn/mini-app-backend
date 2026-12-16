@@ -1,5 +1,18 @@
 package cn.jualn.miniapp.module.person;
 
+import cn.jualn.miniapp.module.person.model.LocalMembership.LocalMemberChange;
+import cn.jualn.miniapp.module.person.model.LocalMembership.LocalMemberKind;
+import cn.jualn.miniapp.module.person.model.PersonIdentity.ChangeKind;
+import cn.jualn.miniapp.module.person.model.PersonIdentity.IdentityChange;
+import cn.jualn.miniapp.module.person.model.PersonMemberships.MemberInput;
+import cn.jualn.miniapp.module.person.model.PersonMemberships.MembershipChange;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Action;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.ActionSet;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Domain;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Reason;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Target;
+import cn.jualn.miniapp.module.person.model.Verification;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
@@ -44,8 +57,6 @@ import cn.jualn.miniapp.module.person.service.support.PersonPrivateData;
 import cn.jualn.miniapp.common.exception.*;
 import cn.jualn.miniapp.config.JacksonConfig;
 import cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization;
-import cn.jualn.miniapp.module.person.bo.PersonBO.*;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Scope;
 import cn.jualn.miniapp.module.person.web.PersonNoStoreFilter;
 import cn.jualn.miniapp.module.person.web.PersonProblemAdvice;
 import cn.jualn.miniapp.module.person.web.profile.ManagedPersonController;
@@ -161,23 +172,23 @@ class PersonFoundationTestFixture {
     String key() { return UUID.randomUUID().toString(); }
     IdentityChange identity(ChangeKind kind) { return new IdentityChange(kind,null,null,null,"verified case","case-reference"); }
     MembershipChange members(String... ids) { return new MembershipChange(Verification.VERIFIED,Arrays.stream(ids).map(id->new MemberInput(id,null)).toList(),"verified whole set","case-reference"); }
-    Scope grant(long actor,long target,Domain domain,Action... actions) throws Exception {
+    PersonScopeGrant grant(long actor,long target,Domain domain,Action... actions) throws Exception {
         return formalGrant(actor,new Target("PERSON",subject(target),null),domain,actions);
     }
     String org() throws Exception {
         return organizationFacts().createOrganization(1,new ChangePersonOrganization("same allowed name","",null,"directory case","case-ref","PARTY_BRANCH"),key()).value().organizationId();
     }
-    Scope orgGrant(long actor,String org,Domain domain,Action... actions) throws Exception {
+    PersonScopeGrant orgGrant(long actor,String org,Domain domain,Action... actions) throws Exception {
         return formalGrant(actor,new Target("ORGANIZATION",null,org),domain,actions);
     }
-    Scope formalGrant(long actor,Target target,Domain domain,Action... actions) throws Exception {
+    PersonScopeGrant formalGrant(long actor,Target target,Domain domain,Action... actions) throws Exception {
         String duty=domain==Domain.IDENTITY?(Arrays.asList(actions).contains(Action.MAINTAIN)?"PERSON_IDENTITY_MAINTAIN":"PERSON_IDENTITY_READ")
                 : domain==Domain.POINTS?"POINTS_PERSON_LEDGER":"PERSON_ORGANIZATION_READ";
         var reader=context.getBean(RbacAuthorizationReader.class);var root=reader.read(1).grants().stream().filter(g->"ROOT".equals(g.roleCode())).findFirst().orElseThrow().assignmentId();
         var selected=new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Selection(duty,new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target(target.type(),target.personId(),target.organizationId()),unifiedExpiry(),null);
         var intent=new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Intent("GRANT",Long.toString(actor),List.of(selected),root,null,null,"explicit fixture duty");
         var writer=context.getBean(UnifiedAuthorizationService.class);var preview=writer.preview(1,intent,key());var result=writer.commit(1,new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Commit(preview.previewId(),intent),key());
-        return new Scope(result.changeId(),Long.toString(actor),"OPERATE",target,new ActionSet(domain,List.of(actions)),"ACTIVE",LocalDateTime.now(ZoneOffset.UTC),LocalDateTime.now(ZoneOffset.UTC).plusDays(1),"1","fixture","fixture","ROOT_OWNER",null,"1",null,null,null);
+        return new PersonScopeGrant(result.changeId(),Long.toString(actor),"OPERATE",target,new ActionSet(domain,List.of(actions)),"ACTIVE",LocalDateTime.now(ZoneOffset.UTC),LocalDateTime.now(ZoneOffset.UTC).plusDays(1),"1","fixture","fixture","ROOT_OWNER",null,"1",null,null,null);
     }
     void problem(String type,Runnable runnable) { assertEquals("/problems/"+type,assertThrows(ContractProblemException.class,runnable::run).getType()); }
     long count(String table) { return db.queryForObject("SELECT COUNT(*) FROM "+table,Long.class); }
@@ -216,7 +227,7 @@ class PersonFoundationTestFixture {
             PersonnelJournal.class,PersonPrivateData.class,cn.jualn.miniapp.module.person.service.facts.PersonFactAccess.class,cn.jualn.miniapp.module.person.service.facts.PersonFactDirectory.class,cn.jualn.miniapp.module.person.service.facts.PersonFactHeads.class,cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts.class,cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class,cn.jualn.miniapp.module.person.service.facts.PersonScopeGovernance.class,cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class,cn.jualn.miniapp.module.person.service.facts.RosterPersonFacts.class,cn.jualn.miniapp.module.person.service.facts.PersonOrganizations.class,cn.jualn.miniapp.module.person.service.binding.PartyIdentityClaims.class,cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.class,PersonFactReaders.class,TransactionalAuthorization.class,RbacAuthorizationReader.class,RbacCatalog.class,cn.jualn.miniapp.module.authorization.service.access.DutyCapabilityQueries.class,cn.jualn.miniapp.module.person.web.identity.PersonIdentityController.class, cn.jualn.miniapp.module.person.web.membership.PersonMembershipController.class, cn.jualn.miniapp.module.person.web.roster.RosterCompletenessController.class, cn.jualn.miniapp.module.person.web.organization.PersonOrganizationsController.class, cn.jualn.miniapp.module.person.web.profile.PersonDirectoryController.class, cn.jualn.miniapp.module.person.web.access.PersonScopesController.class,PersonProblemAdvice.class,PersonNoStoreFilter.class,GlobalExceptionHandler.class,JacksonConfig.class,
             PersonBusinessScopes.class,UnifiedDutyCatalog.class,UnifiedDutyReader.class,UnifiedAuthorizationService.class,UnifiedAuthorizationQueries.class,DutyCandidateDirectory.class,UnifiedAuthorizationController.class,RbacExceptionHandler.class})
     @org.springframework.context.annotation.ComponentScan(basePackages="cn.jualn.miniapp.module.person.service.roster",useDefaultFilters=false,
-            includeFilters=@org.springframework.context.annotation.ComponentScan.Filter(type=org.springframework.context.annotation.FilterType.REGEX,pattern=".*PartyPersonnelCorrections"))
+            includeFilters=@org.springframework.context.annotation.ComponentScan.Filter(type=org.springframework.context.annotation.FilterType.REGEX,pattern=".*(PartyPersonnelCorrections|PartyPersonnelMatching|RosterWorkbookPlan)"))
     static class Config {
         @Bean cn.jualn.miniapp.module.user.service.account.UserAccountService qualificationUsers() {return org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.account.UserAccountService.class);}
         @Bean RosterApplicationThrottle qualificationThrottle() {return org.mockito.Mockito.mock(RosterApplicationThrottle.class);}

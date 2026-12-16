@@ -1,9 +1,8 @@
 package cn.jualn.miniapp.module.person.service.facts;
 
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Action;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Domain;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Action;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Domain;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Scope;
 import cn.jualn.miniapp.module.person.entity.PersonRows;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 

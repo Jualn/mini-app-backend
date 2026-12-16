@@ -12,6 +12,6 @@ import org.springframework.web.bind.annotation.RestController;
 public class MyPersonBindingController {
     private final ManagedPersonBindingService service;
     @GetMapping("/v1/users/me/person-binding") public ResponseEntity<?> mine() {
-        return ManagedPersonController.resource(service.getMyPersonBinding(StpUtil.getLoginIdAsLong()), cn.jualn.miniapp.module.person.web.profile.ManagedPersonConverter::mine);
+        return cn.jualn.miniapp.module.person.web.PersonHttp.resource(service.getMyPersonBinding(StpUtil.getLoginIdAsLong()), cn.jualn.miniapp.module.person.web.profile.ManagedPersonConverter::mine);
     }
 }

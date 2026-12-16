@@ -1,5 +1,13 @@
 package cn.jualn.miniapp.module.person.service.facts;
 
+import cn.jualn.miniapp.module.person.model.PersonFactHistory;
+import cn.jualn.miniapp.module.person.model.PersonFactPage;
+import cn.jualn.miniapp.module.person.model.PersonIdentity;
+import cn.jualn.miniapp.module.person.model.PersonIdentity.ChangeKind;
+import cn.jualn.miniapp.module.person.model.PersonIdentity.IdentityChange;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Action;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Domain;
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
 import cn.jualn.miniapp.common.time.PlatformTime;
 import static cn.jualn.miniapp.module.person.service.facts.FactCommandEvidence.future;
 import static cn.jualn.miniapp.module.person.service.facts.FactCommandEvidence.reason;
@@ -10,14 +18,6 @@ import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.pag
 
 import cn.jualn.miniapp.module.person.service.profile.ManagedPersonService;
 import org.springframework.transaction.annotation.Isolation;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Action;
-import cn.jualn.miniapp.module.person.bo.PersonBO.ChangeKind;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Domain;
-import cn.jualn.miniapp.module.person.bo.PersonBO.History;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Identity;
-import cn.jualn.miniapp.module.person.bo.PersonBO.IdentityChange;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Page;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Result;
 import cn.jualn.miniapp.module.person.entity.PersonRows;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 
@@ -36,7 +36,7 @@ import static cn.jualn.miniapp.module.person.PersonProblems.conflict;
 import static cn.jualn.miniapp.module.person.PersonProblems.invalid;
 import static cn.jualn.miniapp.module.person.PersonProblems.problem;
 
-/** Identity evidence and explicit identity/experience changes. */
+/** PersonIdentity evidence and explicit identity/experience changes. */
 @Service
 @RequiredArgsConstructor
 @Transactional(isolation = Isolation.REPEATABLE_READ)
@@ -54,22 +54,22 @@ public class PersonIdentityFacts {
         return catalog.value();
     }
 
-    public Result<Identity> identity(long actor, String person) {
+    public Resource<PersonIdentity> identity(long actor, String person) {
         var c = readers.open(actor);
         access.capability(actor, Domain.IDENTITY, false, c.evaluatedAt());
         access.person(actor, person, Domain.IDENTITY, Action.READ, c, c.evaluatedAt());
         return journal.result(PersonProjection.identity(person, heads.head(person)), 200, null);
     }
 
-    public Page<History<Identity>> identityHistory(long actor, String person, int page, int size) {
+    public PersonFactPage<PersonFactHistory<PersonIdentity>> identityHistory(long actor, String person, int page, int size) {
         page(page, size);
         var c = readers.open(actor);
         access.capability(actor, Domain.IDENTITY, false, c.evaluatedAt());
         access.person(actor, person, Domain.IDENTITY, Action.READ, c, c.evaluatedAt());
-        return new Page<>(mapper.history(person, true, size, (long) (page - 1) * size).stream().map(e -> journal.history(e, Identity.class)).toList(), page, size, mapper.historyCount(person, true));
+        return new PersonFactPage<>(mapper.history(person, true, size, (long) (page - 1) * size).stream().map(e -> journal.history(e, PersonIdentity.class)).toList(), page, size, mapper.historyCount(person, true));
     }
 
-    public Result<Identity> changeIdentity(long actor, String person, IdentityChange command, String key, String match) {
+    public Resource<PersonIdentity> changeIdentity(long actor, String person, IdentityChange command, String key, String match) {
         validate(command);
         key(key);
         var c = readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE, actor);
@@ -78,7 +78,7 @@ public class PersonIdentityFacts {
         access.requireNotSelf(actor, person);
         access.person(actor, person, Domain.IDENTITY, Action.MAINTAIN, c, now);
         String op = "changePersonIdentity", target = person;
-        var prior = journal.receipt(actor, op, target, key, command, Identity.class);
+        var prior = journal.receipt(actor, op, target, key, command, PersonIdentity.class);
         if (prior != null) return prior;
         journal.etag(match, PersonProjection.identity(person, heads.head(person)));
         var result = writeIdentity(actor, person, command, key, now, null);
@@ -109,7 +109,7 @@ public class PersonIdentityFacts {
         ManagedPersonService.recheckBeforeCommit(() -> future(command.validUntil(), mapper.now()));
     }
 
-    private Result<Identity> writeIdentity(long actor, String person, IdentityChange command, String key, LocalDateTime now, java.time.LocalDate effective) {
+    private Resource<PersonIdentity> writeIdentity(long actor, String person, IdentityChange command, String key, LocalDateTime now, java.time.LocalDate effective) {
         String op = "changePersonIdentity", target = person;
         var h = heads.head(person);
         var before = PersonProjection.identity(person, h);

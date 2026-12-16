@@ -1,8 +1,7 @@
 package cn.jualn.miniapp.module.person.web.membership;
 
-import cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange;
-import cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind;
-
+import cn.jualn.miniapp.module.person.model.LocalMembership.LocalMemberChange;
+import cn.jualn.miniapp.module.person.model.LocalMembership.LocalMemberKind;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.databind.JsonNode;
 

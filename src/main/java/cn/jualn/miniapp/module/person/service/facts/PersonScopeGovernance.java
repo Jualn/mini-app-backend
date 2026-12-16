@@ -1,5 +1,12 @@
 package cn.jualn.miniapp.module.person.service.facts;
 
+import cn.jualn.miniapp.module.person.model.PersonFactPage;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Domain;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Reason;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.ScopeChange;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Target;
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
 import static cn.jualn.miniapp.module.person.service.access.PersonAuthentication.selfAccount;
 import static cn.jualn.miniapp.module.person.service.access.PersonAuthentication.userId;
 import static cn.jualn.miniapp.module.person.service.facts.FactCommandEvidence.reason;
@@ -11,13 +18,6 @@ import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.pag
 
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
 import org.springframework.transaction.annotation.Isolation;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Domain;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Page;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Reason;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Result;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Scope;
-import cn.jualn.miniapp.module.person.bo.PersonBO.ScopeChange;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Target;
 import cn.jualn.miniapp.module.person.entity.PersonRows;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 
@@ -47,15 +47,15 @@ public class PersonScopeGovernance {
     private final PersonFactJournal journal;
     private final PersonFactAccess access;
 
-    public Page<Scope> scopes(long actor, int page, int size, Long grantee, Domain domain) {
+    public PersonFactPage<PersonScopeGrant> scopes(long actor, int page, int size, Long grantee, Domain domain) {
         page(page, size);
         var c = readers.open(actor);
         scopeCapability(actor, false, c.evaluatedAt());
         controlPresent(actor, c.evaluatedAt());
-        return new Page<>(mapper.scopePage(actor, readers.rootOwner(actor, c.evaluatedAt()), c.evaluatedAt(), grantee, domain == null ? null : domain.name(), size, (long) (page - 1) * size).stream().map(s -> PersonProjection.scope(s, c.evaluatedAt())).toList(), page, size, mapper.scopeCount(actor, readers.rootOwner(actor, c.evaluatedAt()), c.evaluatedAt(), grantee, domain == null ? null : domain.name()));
+        return new PersonFactPage<>(mapper.scopePage(actor, readers.rootOwner(actor, c.evaluatedAt()), c.evaluatedAt(), grantee, domain == null ? null : domain.name(), size, (long) (page - 1) * size).stream().map(s -> PersonProjection.scope(s, c.evaluatedAt())).toList(), page, size, mapper.scopeCount(actor, readers.rootOwner(actor, c.evaluatedAt()), c.evaluatedAt(), grantee, domain == null ? null : domain.name()));
     }
 
-    public Result<Scope> scope(long actor, String id) {
+    public Resource<PersonScopeGrant> scope(long actor, String id) {
         var c = readers.open(actor);
         scopeCapability(actor, false, c.evaluatedAt());
         var row = scopeRow(id);
@@ -63,7 +63,7 @@ public class PersonScopeGovernance {
         return journal.result(PersonProjection.scope(row, c.evaluatedAt()), 200, null);
     }
 
-    public Result<Scope> revoke(long actor, String id, Reason command, String key, String match) {
+    public Resource<PersonScopeGrant> revoke(long actor, String id, Reason command, String key, String match) {
         reason(command.reason(), command.verificationReference());
         key(key);
         var c = readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE, actor);
@@ -73,7 +73,7 @@ public class PersonScopeGovernance {
         selfAccount(actor, row.getGranteeUserId());
         control(actor, row, now);
         String op = "revokePersonManagementScope";
-        var prior = journal.receipt(actor, op, id, key, command, Scope.class);
+        var prior = journal.receipt(actor, op, id, key, command, PersonScopeGrant.class);
         if (prior != null) return prior;
         var before = PersonProjection.scope(row, now);
         journal.etag(match, before);

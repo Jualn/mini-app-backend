@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.person.web.access;
 
-import cn.jualn.miniapp.module.person.bo.PersonBO.Reason;
-
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Reason;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.databind.JsonNode;
 

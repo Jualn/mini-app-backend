@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.person.service;
 
+import cn.jualn.miniapp.module.person.api.DeliveryBinding;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 
 import cn.jualn.miniapp.module.person.entity.ManagedPersonRows;
@@ -26,8 +27,8 @@ class PersonDeliveryBindingTest {
         var second = new ManagedPersonRows.Binding();second.setUserId(8L);second.setId("new");second.setStatus("ACTIVE");second.setVerificationMethod("ADMIN_MANUAL");second.setSourceReference("synthetic proof");
         when(persons.profile("person")).thenReturn(profile);
         when(persons.personBinding("person")).thenReturn(first,second,null);
-        assertEquals(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("ACTIVE",7L,"old"),scopes.deliveryBinding("person"));
-        assertEquals(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("ACTIVE",8L,"new"),scopes.deliveryBinding("person"));
+        assertEquals(new DeliveryBinding("ACTIVE",7L,"old"),scopes.deliveryBinding("person"));
+        assertEquals(new DeliveryBinding("ACTIVE",8L,"new"),scopes.deliveryBinding("person"));
         assertNull(scopes.deliveryBinding("person").userId());
     }
 }

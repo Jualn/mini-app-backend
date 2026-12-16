@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.person.service.facts;
 
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Action;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Domain;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import java.util.HashMap;
@@ -8,8 +10,6 @@ import java.util.Map;
 import com.fasterxml.jackson.annotation.JsonValue;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Domain;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Action;
 
 import static cn.jualn.miniapp.module.person.PersonProblems.unavailable;
 

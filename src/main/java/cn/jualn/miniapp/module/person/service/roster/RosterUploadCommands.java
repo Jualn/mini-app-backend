@@ -1,28 +1,21 @@
 package cn.jualn.miniapp.module.person.service.roster;
 
-import org.springframework.http.HttpStatus;
-import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
-import cn.jualn.miniapp.module.person.service.support.PersonnelJournal;
-import cn.jualn.miniapp.module.person.service.support.PersonPrivateData;
-
-import org.springframework.transaction.annotation.Isolation;
-import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.Column;
-import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.Import;
-import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
-import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.UploadFingerprint;
-import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.UploadReservation;
-
 import cn.jualn.miniapp.module.person.entity.PersonRows;
 import cn.jualn.miniapp.module.person.entity.QualificationRows;
-
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 import cn.jualn.miniapp.module.person.mapper.QualificationMapper;
-
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
+import cn.jualn.miniapp.module.person.model.roster.RosterImportBatch;
+import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.Column;
+import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
+import cn.jualn.miniapp.module.person.service.support.PersonPrivateData;
+import cn.jualn.miniapp.module.person.service.support.PersonnelJournal;
 import java.util.Base64;
 import java.util.List;
-
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.encode;
@@ -36,6 +29,9 @@ import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.una
 /** Short durable registration and finalization transactions; XLSX parsing occurs between them. */
 @Service @RequiredArgsConstructor @Transactional(isolation=Isolation.REPEATABLE_READ)
 public class RosterUploadCommands {
+    public record UploadFingerprint(String organizationId,String sourceReference,String fileFingerprint) {}
+    public record UploadReservation(UploadFingerprint command,Resource<RosterImportBatch> completed) {}
+
     private final PersonFactReaders readers;
     private final PersonMapper facts;
     private final QualificationMapper mapper;
@@ -48,7 +44,7 @@ public class RosterUploadCommands {
         var command=new UploadFingerprint(organization,text(source,256,"sourceReference"),secrets.digest("workbook",Base64.getEncoder().encodeToString(bytes)));
         var prior=facts.receipt(actor,"createPartyRosterImport",organization,key);
         if(prior!=null && !journal.fingerprint(command).equals(prior.getFingerprint())) throw problem(org.springframework.http.HttpStatus.CONFLICT,"people-idempotency-conflict");
-        if(prior!=null && prior.getStatus()!=202) return new UploadReservation(command,journal.replay(actor,"createPartyRosterImport",organization,key,command,Import.class));
+        if(prior!=null && prior.getStatus()!=202) return new UploadReservation(command,journal.replay(actor,"createPartyRosterImport",organization,key,command,RosterImportBatch.class));
         if(prior!=null) {
             if(prior.getCreatedAt().plusMinutes(2).isAfter(c.evaluatedAt())) throw problem(org.springframework.http.HttpStatus.CONFLICT,"people-operation-in-progress");
             one(mapper.restartUpload(prior.getId(),c.evaluatedAt()));
@@ -59,9 +55,9 @@ public class RosterUploadCommands {
         }
         return new UploadReservation(command,null);
     }
-    public Resource<Import> complete(long actor,UploadFingerprint command,byte[] bytes,List<Column> columns,String key) {
+    public Resource<RosterImportBatch> complete(long actor,UploadFingerprint command,byte[] bytes,List<Column> columns,String key) {
         var c=readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE,actor);access.requireOrganization(actor,command.organizationId(),true,c.evaluatedAt());access.requireImport(actor,command.organizationId(),c.evaluatedAt());access.active(command.organizationId());
-        var replay=journal.replay(actor,"createPartyRosterImport",command.organizationId(),key,command,Import.class);if(replay!=null) return replay;
+        var replay=journal.replay(actor,"createPartyRosterImport",command.organizationId(),key,command,RosterImportBatch.class);if(replay!=null) return replay;
         var pending=facts.receipt(actor,"createPartyRosterImport",command.organizationId(),key);
         if(pending==null || pending.getStatus()!=202 || !journal.fingerprint(command).equals(pending.getFingerprint())) throw unavailable();
         var row=new QualificationRows.Import();row.setId(id());row.setCreator(actor);row.setOrganizationId(command.organizationId());row.setSourceReference(command.sourceReference());

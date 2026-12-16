@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.authorization.service.governance;
 
+import cn.jualn.miniapp.module.person.api.PersonBusinessScope;
 import cn.jualn.miniapp.module.authorization.mapper.PreviewRow;
 
 import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
@@ -190,7 +191,7 @@ public class UnifiedAuthorizationService {
         String change = id();
         var assignments = new ArrayList<String>();
         var scopes = new ArrayList<String>();
-        var audit = new ArrayList<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope>();
+        var audit = new ArrayList<PersonBusinessScope>();
         long changedUser;
         if ("GRANT".equals(intent.kind()) || "REPLACE".equals(intent.kind())) {
             long user = user(intent.granteeUserId());
@@ -219,7 +220,7 @@ public class UnifiedAuthorizationService {
                 var bindings = new ArrayList<Binding>();
                 if (authority != null && "SAME_ORGANIZATION_MEMBERS".equals(authority.getRecipientRule()))
                     bind(bindings, user, s.target().organizationId(), c.at());
-                var scope = new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope(id(), user, s.dutyCode(), a.getId(), authority == null ? null : authority.getId(), root == null ? null : root.assignmentId(),
+                var scope = new PersonBusinessScope(id(), user, s.dutyCode(), a.getId(), authority == null ? null : authority.getId(), root == null ? null : root.assignmentId(),
                         reader.encode(s), reader.encode(bindings), actor, c.at(), a.getExpiresAt(), change, null, null, null);
                 persons.grant(scope);
                 scopes.add(scope.id());
@@ -330,7 +331,7 @@ public class UnifiedAuthorizationService {
                 self(actor, a.getGranteeUserId());
                 if (future && a.getRevokedAt() != null) throw stale();
             } else {
-                cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope scope;
+                PersonBusinessScope scope;
                 if (Set.of("SCOPE", "AUTHORIZATION").contains(intent.sourceType())) scope = persons.scope(intent.sourceId());
                 else if ("ASSIGNMENT".equals(intent.sourceType())) {
                     var a = rbac.assignment(intent.sourceId());
@@ -353,7 +354,7 @@ public class UnifiedAuthorizationService {
         return new Intent("GRANT", intent.granteeUserId(), intent.items(), intent.authorityId(), null, null, intent.reason());
     }
 
-    private void revokeComplete(long actor, cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope scope, String reason, String change, LocalDateTime at) {
+    private void revokeComplete(long actor, PersonBusinessScope scope, String reason, String change, LocalDateTime at) {
         if (scope == null) throw missing();
         var assignment = rbac.assignment(scope.assignmentId());
         var paired = assignment == null ? null : persons.assignmentScope(assignment.getId());
@@ -371,7 +372,7 @@ public class UnifiedAuthorizationService {
         managementAudit.unifiedScope(scopeAudit(scope), reader.decode(scope.selection(), Selection.class), reader.list(scope.memberBindings(), Binding.class), actor, change, "REVOKE", at);
     }
 
-    private List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope> affected(Intent intent) {
+    private List<PersonBusinessScope> affected(Intent intent) {
         if ("GRANT".equals(intent.kind())) return List.of();
         if ("DELEGATION_AUTHORITY".equals(intent.sourceType())) return persons.forAuthority(intent.sourceId());
         var s = "REPLACE".equals(intent.kind()) || "SCOPE".equals(intent.sourceType()) || "AUTHORIZATION".equals(intent.sourceType()) ? persons.scope(intent.sourceId()) : persons.assignmentScope(intent.sourceId());
@@ -380,9 +381,9 @@ public class UnifiedAuthorizationService {
 
     private List<Impact> impacts(Intent intent, LocalDateTime at) {
         var affected = affected(intent);
-        var ids = affected.stream().map(cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope::id).collect(java.util.stream.Collectors.toSet());
+        var ids = affected.stream().map(PersonBusinessScope::id).collect(java.util.stream.Collectors.toSet());
         var result = new ArrayList<Impact>();
-        for (long user : affected.stream().mapToLong(cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope::granteeUserId).distinct().toArray()) {
+        for (long user : affected.stream().mapToLong(PersonBusinessScope::granteeUserId).distinct().toArray()) {
             for (var s : persons.forUser(user))
                 if ("EFFECTIVE".equals(reader.reason(s, at))) {
                     var selection = reader.decode(s.selection(), Selection.class);
@@ -571,7 +572,7 @@ public class UnifiedAuthorizationService {
     }
 
     private static AdminAuditJournal.ScopeAuditFacts scopeAudit(
-            cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope scope) {
+            PersonBusinessScope scope) {
         return new AdminAuditJournal.ScopeAuditFacts(scope.id(), scope.granteeUserId(), scope.dutyCode(),
                 scope.assignmentId(), scope.authorityId(), scope.rootAssignmentId(), scope.grantedAt(),
                 scope.expiresAt(), scope.changeId());

@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.person.service.profile;
 
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
 import static cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.one;
 import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.id;
 
@@ -12,7 +13,6 @@ import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.IdentifierChange;
 import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.IdentifierCreate;
 import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.IdentifierValue;
 import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Namespace;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Result;
 import cn.jualn.miniapp.module.person.entity.ManagedPersonRows;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
@@ -56,7 +56,7 @@ public class ManagedPersonIdentifierService {
     public record IdentifierList(List<Identifier> items) {
     }
 
-    public Result<IdentifierList> listPersonIdentifiers(long actor, String person) {
+    public Resource<IdentifierList> listPersonIdentifiers(long actor, String person) {
         var c = readers.open(actor);
         access.person(actor, person, false, c.evaluatedAt());
         var rows = persons.identifiers(person);
@@ -64,7 +64,7 @@ public class ManagedPersonIdentifierService {
         return journal.result(new IdentifierList(rows.stream().map(ManagedPersonIdentifierService::identifier).toList()), 200, null);
     }
 
-    public Result<Identifier> createPersonIdentifier(long actor, String person, IdentifierCreate input, String key) {
+    public Resource<Identifier> createPersonIdentifier(long actor, String person, IdentifierCreate input, String key) {
         if (input == null || input.verification() == null || !List.of("UNKNOWN", "VERIFIED", "DISPUTED").contains(input.verification()))
             throw invalid("verification");
         var command = new IdentifierCreate(input.identifierType(), input.namespace(), text(input.value(), 100, "value"), input.verification(),
@@ -88,7 +88,7 @@ public class ManagedPersonIdentifierService {
         return result;
     }
 
-    private Result<Identifier> writeIdentifier(long actor, String person, IdentifierCreate command,
+    private Resource<Identifier> writeIdentifier(long actor, String person, IdentifierCreate command,
                                                String key, LocalDateTime now) {
         String op = "createPersonIdentifier";
         var row = new ManagedPersonRows.Identifier();
@@ -114,7 +114,7 @@ public class ManagedPersonIdentifierService {
         return result;
     }
 
-    public Result<Identifier> changePersonIdentifier(long actor, String person, String id, IdentifierChange input, String key, String match) {
+    public Resource<Identifier> changePersonIdentifier(long actor, String person, String id, IdentifierChange input, String key, String match) {
         if (input == null || input.action() == null || !List.of("CORRECT", "REVOKE", "VERIFY", "DISPUTE").contains(input.action())
                 || ("CORRECT".equals(input.action()) != (input.value() != null))) throw invalid("action");
         var command = new IdentifierChange(input.action(), input.value() == null ? null : text(input.value(), 100, "value"),
@@ -153,7 +153,7 @@ public class ManagedPersonIdentifierService {
         return result;
     }
 
-    public Result<IdentifierValue> getPersonIdentifierValue(long actor, String person, String id, String version) {
+    public Resource<IdentifierValue> getPersonIdentifierValue(long actor, String person, String id, String version) {
         var c = readers.open(actor);
         access.person(actor, person, true, c.evaluatedAt());
         var row = persons.identifier(person, id);
@@ -176,7 +176,7 @@ public class ManagedPersonIdentifierService {
         // The current dedicated GET exposes the same resource ETag as a mutation; history never does.
         var etag = revision == row.getRevision() ? journal.result(identifier(row), 200, null).etag()
                 : journal.result(projection, 200, null).etag();
-        return new Result<>(projection, etag, null, 200);
+        return new Resource<>(projection, etag, null, 200);
     }
 
     private void protect(ManagedPersonRows.Identifier row, String value) {

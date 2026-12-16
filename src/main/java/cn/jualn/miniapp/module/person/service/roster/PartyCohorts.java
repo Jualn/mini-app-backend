@@ -42,7 +42,7 @@ public class PartyCohorts {
                 && !access.allows(actor, org, "MAINTAIN_PROFILE", at)) throw denied();
         if (stage != null && !catalog.confirmed(stage)) throw invalid("stageId");
         var filter = new PersonMapper.CohortFilter(org, stage, size, (page - 1L) * size);
-        return new Page(mapper.cohorts(filter).stream().map(PartyCohorts::cohort).toList(),
+        return new Page(mapper.cohorts(filter).stream().map(Cohort::fact).toList(),
                 page, size, mapper.cohortCount(filter));
     }
 
@@ -59,7 +59,7 @@ public class PartyCohorts {
             if (prior.number() != request.number() || !prior.stageId().equals(request.stageId())
                     || !Objects.equals(prior.startsOn(), request.startsOn()))
                 throw problem(HttpStatus.CONFLICT, "person-idempotency-conflict");
-            return cohort(prior);
+            return prior.fact();
         }
         var row = new Cohort(PersonnelValues.id(), org, request.stageId(), request.number(), request.startsOn());
         try {
@@ -67,10 +67,6 @@ public class PartyCohorts {
         } catch (DuplicateKeyException duplicate) {
             throw problem(HttpStatus.CONFLICT, "party-personnel-conflict");
         }
-        return cohort(row);
-    }
-
-    private static PersonCohort cohort(Cohort row) {
-        return new PersonCohort(row.cohortId(), row.organizationId(), row.stageId(), row.number(), row.startsOn());
+        return row.fact();
     }
 }

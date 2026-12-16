@@ -9,6 +9,7 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PartyCohortResponse(String cohortId, String organizationId, String stageId, int number, LocalDate startsOn) {
     static PartyCohortResponse from(PersonCohort cohort) {
+        if (cohort == null) return null;
         return new PartyCohortResponse(cohort.cohortId(), cohort.organizationId(), cohort.stageId(),
                 cohort.number(), cohort.startsOn());
     }

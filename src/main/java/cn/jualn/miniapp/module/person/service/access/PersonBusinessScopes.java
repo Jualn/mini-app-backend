@@ -1,6 +1,14 @@
 package cn.jualn.miniapp.module.person.service.access;
-import cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.*;
 
+import cn.jualn.miniapp.module.person.api.AccountBinding;
+import cn.jualn.miniapp.module.person.api.DeliveryBinding;
+import cn.jualn.miniapp.module.person.api.HistoricalMemberOption;
+import cn.jualn.miniapp.module.person.api.MemberBinding;
+import cn.jualn.miniapp.module.person.api.OrganizationFact;
+import cn.jualn.miniapp.module.person.api.PersonBusinessScope;
+import cn.jualn.miniapp.module.person.api.PersonLifecycle;
+import cn.jualn.miniapp.module.person.api.RegisteredMember;
+import cn.jualn.miniapp.module.person.model.Verification;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.person.api.PersonCohort;
 import cn.jualn.miniapp.module.person.entity.ManagedPersonRows;
@@ -9,7 +17,6 @@ import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.service.binding.PersonBindingTrust;
 import cn.jualn.miniapp.module.person.service.facts.PersonProjection;
 import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Verification;
 import cn.jualn.miniapp.module.person.mapper.PersonBusinessMapper;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 import cn.jualn.miniapp.module.person.service.support.PersonnelValues;
@@ -46,11 +53,6 @@ import static cn.jualn.miniapp.module.person.PersonProblems.conflict;
 @Transactional(propagation = Propagation.MANDATORY)
 public class PersonBusinessScopes {
 
-
-
-
-
-
     private final PersonBusinessMapper mapper;
     private final PersonMapper facts;
     private final ManagedPersonMapper managed;
@@ -71,8 +73,6 @@ public class PersonBusinessScopes {
     public LocalDateTime now() {
         return facts.now();
     }
-
-
 
     /**
      * Current Person lifecycle and binding; caller must already hold the common Person gate.
@@ -142,19 +142,15 @@ public class PersonBusinessScopes {
         return binding == null ? null : binding.getPersonId();
     }
 
-
-
-
-
     public AccountBinding currentAccountBinding(long userId) {
         var binding = managed.accountBinding(userId);
         if (binding != null) requireTrustedBinding(binding);
         return binding == null ? null : new AccountBinding(binding.getPersonId(), binding.getId());
     }
 
-    public Lifecycle lifecycle(String personId) {
+    public PersonLifecycle lifecycle(String personId) {
         var profile = managed.profile(personId);
-        return profile == null ? null : new Lifecycle(profile.getStatus());
+        return profile == null ? null : new PersonLifecycle(profile.getStatus());
     }
 
     public String personName(String personId) {
@@ -173,18 +169,13 @@ public class PersonBusinessScopes {
     /** Cohorts in existing stage/number order, within the caller's Person snapshot. */
     public List<PersonCohort> organizationCohorts(String organizationId) {
         return facts.cohorts(new PersonMapper.CohortFilter(organizationId, null, Integer.MAX_VALUE, 0))
-                .stream().map(PersonBusinessScopes::cohortFact).toList();
+                .stream().map(PersonMapper.Cohort::fact).toList();
     }
 
     /** A cohort fact, or null when it does not exist; authorization stays with the caller. */
     public PersonCohort cohort(String cohortId) {
         var cohort = facts.cohort(cohortId);
-        return cohort == null ? null : cohortFact(cohort);
-    }
-
-    private static PersonCohort cohortFact(PersonMapper.Cohort cohort) {
-        return new PersonCohort(cohort.cohortId(), cohort.organizationId(), cohort.stageId(),
-                cohort.number(), cohort.startsOn());
+        return cohort == null ? null : cohort.fact();
     }
 
     public String registeredClass(String personId) {
@@ -229,7 +220,7 @@ public class PersonBusinessScopes {
         registeredRoster(organization, at);
     }
 
-    public List<MemberRef> registeredRoster(String organization, LocalDateTime at) {
+    public List<RegisteredMember> registeredRoster(String organization, LocalDateTime at) {
         requireOrganization(organization);
         var members = mapper.currentMembers(organization, at);
         for (var member : members)
@@ -297,7 +288,7 @@ public class PersonBusinessScopes {
 
     public List<String> rosterMembers(String organization, LocalDateTime at) {
         requireRoster(organization, at);
-        return mapper.currentMembers(organization, at).stream().map(MemberRef::personId).distinct().sorted().toList();
+        return mapper.currentMembers(organization, at).stream().map(RegisteredMember::personId).distinct().sorted().toList();
     }
 
     public void requireDevelopmentStages(List<String> stages) {
@@ -328,8 +319,6 @@ public class PersonBusinessScopes {
             return null;
         }
     }
-
-
 
     public OrganizationFact organizationFact(String id) {
         var org = facts.organization(id);
@@ -431,8 +420,6 @@ public class PersonBusinessScopes {
         if (!"ACTIVE".equals(p.getStatus())) throw conflict();
     }
 
-
-
     public MemberBinding memberBinding(long user, String org, LocalDateTime at) {
         var binding = managed.accountBinding(user);
         if (binding == null || !PersonBindingTrust.trusted(binding)) return null;
@@ -495,23 +482,23 @@ public class PersonBusinessScopes {
         return b == null ? limit : nextMembershipChange(b.getPersonId(), at, limit);
     }
 
-    public Scope scope(String id) {
+    public PersonBusinessScope scope(String id) {
         return mapper.scope(id);
     }
 
-    public Scope assignmentScope(String id) {
+    public PersonBusinessScope assignmentScope(String id) {
         return mapper.assignmentScope(id);
     }
 
-    public List<Scope> forUser(long user) {
+    public List<PersonBusinessScope> forUser(long user) {
         return mapper.forUser(user);
     }
 
-    public List<Scope> forAuthority(String authority) {
+    public List<PersonBusinessScope> forAuthority(String authority) {
         return mapper.forAuthority(authority);
     }
 
-    public void grant(Scope scope) {
+    public void grant(PersonBusinessScope scope) {
         if (mapper.insertScope(scope) != 1) throw unavailable();
     }
 

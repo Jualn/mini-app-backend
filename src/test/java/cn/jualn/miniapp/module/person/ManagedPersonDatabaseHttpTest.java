@@ -1,5 +1,11 @@
 package cn.jualn.miniapp.module.person;
 
+import cn.jualn.miniapp.module.person.model.LocalMembership;
+import cn.jualn.miniapp.module.person.model.PersonMemberships;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant;
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
+import cn.jualn.miniapp.module.person.model.Verification;
+import cn.jualn.miniapp.module.person.model.roster.RosterCompleteness;
 import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.*;
 
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities;
@@ -27,7 +33,6 @@ import cn.jualn.miniapp.module.learningtask.service.publication.ApplyPreviewComm
 import cn.jualn.miniapp.module.learningtask.service.publication.LearningTaskPublication;
 import cn.jualn.miniapp.module.learningtask.service.publication.PreviewAudienceCommand;
 import cn.jualn.miniapp.module.learningtask.service.review.LearningTaskSubmitterSummaryReader;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Result;
 import cn.jualn.miniapp.module.person.web.profile.ManagedPersonController;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
@@ -175,7 +180,7 @@ class ManagedPersonDatabaseHttpTest {
         var p = create("Race A"); var q = create("Race B"); String number = "00R" + key();
         var result = race(() -> identifiers.createPersonIdentifier(1, p.value().personId(), identifier(p, number), key()),
                 () -> identifiers.createPersonIdentifier(1, q.value().personId(), identifier(q, number), key()));
-        assertEquals(1, result.stream().filter(Result.class::isInstance).count());
+        assertEquals(1, result.stream().filter(Resource.class::isInstance).count());
         assertEquals(1, result.stream().filter(ContractProblemException.class::isInstance).count());
     }
     @Test void bindingReassociationArchiveAndHistoryDoNotReviveIds() {
@@ -416,7 +421,7 @@ class ManagedPersonDatabaseHttpTest {
         var binding=bindings.createUserPersonBinding(1,bind(profile,a),key());
 
         String organization=organizationFacts().createOrganization(1,new cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization("accepting unit","",null,"checked","synthetic","PARTY_BRANCH"),key()).value().organizationId();
-        var membership=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,person,organization,new cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange(cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind.JOIN,"checked","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,person,organization).etag());
+        var membership=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,person,organization,new LocalMembership.LocalMemberChange(LocalMembership.LocalMemberKind.JOIN,"checked","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,person,organization).etag());
         org.mockito.Mockito.doReturn(new cn.jualn.miniapp.module.points.model.acceptance.ApplicationAcceptance(organization,membership.value().membershipId())).when(dependencies).acceptance(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.eq(organization));
         var pointsTransactions = context.getBean(org.springframework.transaction.PlatformTransactionManager.class);
         var pointsClock = java.time.Clock.systemUTC();
@@ -467,7 +472,7 @@ class ManagedPersonDatabaseHttpTest {
         var binding=bindings.createUserPersonBinding(1,bind(profile,a),key());
 
         String organization=organizationFacts().createOrganization(1,new cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization("accepting unit","",null,"checked","synthetic","PARTY_BRANCH"),key()).value().organizationId();
-        var membership=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,person,organization,new cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange(cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind.JOIN,"checked","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,person,organization).etag());
+        var membership=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,person,organization,new LocalMembership.LocalMemberChange(LocalMembership.LocalMemberKind.JOIN,"checked","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,person,organization).etag());
         org.mockito.Mockito.doReturn(new cn.jualn.miniapp.module.points.model.acceptance.ApplicationAcceptance(organization,membership.value().membershipId())).when(dependencies).acceptance(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.eq(organization));
         var pointsTransactions = context.getBean(org.springframework.transaction.PlatformTransactionManager.class);
         var pointsClock = java.time.Clock.systemUTC();
@@ -479,7 +484,7 @@ class ManagedPersonDatabaseHttpTest {
         org.springframework.test.util.ReflectionTestUtils.setField(service,"managementAudit",context.getBean(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
 
         var queries=session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsR3Mapper.class);
-        org.mockito.Mockito.doNothing().when(dependencies).acceptCorrection(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+        org.mockito.Mockito.doNothing().when(pointNotices).acceptCorrection(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
         actor.set(a);
         var created=service.create(new cn.jualn.miniapp.module.points.service.application.CreatePointApplication("r6","evidence",List.of("synthetic"),organization),key());
         assertEquals("r6 point owner",created.personName());assertEquals("accepting unit",created.acceptingOrganizationName());
@@ -489,11 +494,11 @@ class ManagedPersonDatabaseHttpTest {
         assertNull(approved.reviewNote());assertEquals(7,approved.accounting().effectivePoints());
         var cmd=new cn.jualn.miniapp.module.points.service.application.CorrectLedgerCommand(10,"correct","verified evidence");String intent=key();
         // Fail at notification acceptance AFTER both ledger rows: every local effect must roll back.
-        org.mockito.Mockito.doThrow(new IllegalStateException("injected intent failure")).when(dependencies).acceptCorrection(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+        org.mockito.Mockito.doThrow(new IllegalStateException("injected intent failure")).when(pointNotices).acceptCorrection(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
         assertThrows(IllegalStateException.class,()->service.correct(approved.grantLedgerId(),cmd,intent));
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM point_ledger WHERE application_id=?",Integer.class,created.applicationId()));
         assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM point_request WHERE operation_name='correctPointGrant'",Integer.class));
-        org.mockito.Mockito.doNothing().when(dependencies).acceptCorrection(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+        org.mockito.Mockito.doNothing().when(pointNotices).acceptCorrection(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
         var correction=service.correct(approved.grantLedgerId(),cmd,intent);
         assertEquals(correction,service.correct(approved.grantLedgerId(),cmd,intent));
         assertEquals(correction,applicationReads.correction(correction.correctionId()));
@@ -510,7 +515,7 @@ class ManagedPersonDatabaseHttpTest {
         org.mockito.Mockito.doNothing().when(dependencies).requireApplication(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
         // No current applicant binding, active stage or member cycle is needed for historical correction.
         bindings.endUserPersonBinding(1,binding.value().bindingId(),new End("exit","synthetic"),key(),binding.etag());
-        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,person,organization,new cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange(cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind.REMOVE,"left","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,person,organization).etag());
+        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,person,organization,new LocalMembership.LocalMemberChange(LocalMembership.LocalMemberKind.REMOVE,"left","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,person,organization).etag());
         var second=service.correct(correction.replacement().ledgerId(),new cn.jualn.miniapp.module.points.service.application.CorrectLedgerCommand(1,"again","source"),key());
         assertEquals(a,second.replacement().applicantUserId());assertEquals(binding.value().bindingId(),second.replacement().submittedBindingId());
         assertEquals(organization,second.replacement().acceptingOrganizationId());assertEquals(membership.value().membershipId(),second.replacement().membershipId());
@@ -574,7 +579,7 @@ class ManagedPersonDatabaseHttpTest {
         var binding=bindings.createUserPersonBinding(1,bind(profile,submitted),key());
 
         String historicalOrg=organizationFacts().createOrganization(1,new cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization("historical historicalOrg","",null,"source","synthetic","PARTY_BRANCH"),key()).value().organizationId();
-        var member=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,person,historicalOrg,new cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange(cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind.JOIN,"source","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,person,historicalOrg).etag());
+        var member=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,person,historicalOrg,new LocalMembership.LocalMemberChange(LocalMembership.LocalMemberKind.JOIN,"source","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,person,historicalOrg).etag());
         String currentUrl=System.getProperty("managed.person.test.jdbcUrl"),oldSchema=currentUrl.substring(currentUrl.lastIndexOf('/')+1),upgradeSchema=oldSchema+"_upgrade";
         assertTrue(upgradeSchema.matches("independent_person_test_[a-z0-9_]+"));
         new org.springframework.jdbc.core.JdbcTemplate(source(currentUrl.substring(0,currentUrl.lastIndexOf('/'))+"/mysql")).execute("CREATE DATABASE "+upgradeSchema);
@@ -630,7 +635,7 @@ class ManagedPersonDatabaseHttpTest {
         var binding=bindings.createUserPersonBinding(1,bind(profile,a),key());
 
         String organization=organizationFacts().createOrganization(1,new cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization("accepting unit","",null,"checked","synthetic","PARTY_BRANCH"),key()).value().organizationId();
-        var membership=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,person,organization,new cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange(cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind.JOIN,"checked","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,person,organization).etag());
+        var membership=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,person,organization,new LocalMembership.LocalMemberChange(LocalMembership.LocalMemberKind.JOIN,"checked","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,person,organization).etag());
         org.mockito.Mockito.doReturn(new cn.jualn.miniapp.module.points.model.acceptance.ApplicationAcceptance(organization,membership.value().membershipId())).when(dependencies).acceptance(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.eq(organization));
         var pointsTransactions = context.getBean(org.springframework.transaction.PlatformTransactionManager.class);
         var pointsClock = java.time.Clock.systemUTC();
@@ -671,11 +676,11 @@ class ManagedPersonDatabaseHttpTest {
         actor.set(a);var rejected=service.create(new cn.jualn.miniapp.module.points.service.application.CreatePointApplication("rejected","evidence",List.of("rejected-file"),organization),key());
         actor.set(reviewer);service.review(rejected.applicationId(),new cn.jualn.miniapp.module.points.service.application.ReviewPointApplication(cn.jualn.miniapp.module.points.model.application.ApplicationStatus.REJECTED,null,null),key());
         actor.set(a);service.create(new cn.jualn.miniapp.module.points.service.application.CreatePointApplication("pending","evidence",List.of("pending-file"),organization),key());
-        actor.set(reviewer);org.mockito.Mockito.doNothing().when(dependencies).acceptCorrection(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+        actor.set(reviewer);org.mockito.Mockito.doNothing().when(pointNotices).acceptCorrection(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
         service.correct(approved.grantLedgerId(),new cn.jualn.miniapp.module.points.service.application.CorrectLedgerCommand(6,"correct","source"),key());
-        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).replaceMemberships(1,person,new cn.jualn.miniapp.module.person.bo.PersonBO.MembershipChange(cn.jualn.miniapp.module.person.bo.PersonBO.Verification.VERIFIED,List.of(new cn.jualn.miniapp.module.person.bo.PersonBO.MemberInput(organization,null)),"complete","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).memberships(1,person).etag());
+        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).replaceMemberships(1,person,new PersonMemberships.MembershipChange(Verification.VERIFIED,List.of(new PersonMemberships.MemberInput(organization,null)),"complete","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).memberships(1,person).etag());
         String empty=organizationFacts().createOrganization(1,new cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization("empty unit","",null,"checked","synthetic","PARTY_BRANCH"),key()).value().organizationId();
-        for(String org:List.of(organization,empty)) {var roster=context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).rosterCompleteness(1,org);context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).changeRosterCompleteness(1,org,new cn.jualn.miniapp.module.person.bo.PersonBO.RosterChange("CONFIRM",roster.value().membershipVersion(),"complete roster","synthetic"),key(),roster.etag());}
+        for(String org:List.of(organization,empty)) {var roster=context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).rosterCompleteness(1,org);context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).changeRosterCompleteness(1,org,new RosterCompleteness.RosterChange("CONFIRM",roster.value().membershipVersion(),"complete roster","synthetic"),key(),roster.etag());}
         long statistician=user();db.update("UPDATE rbac_authorization_authority SET version=UUID() WHERE user_id=?",statistician);
         var selections=List.of(
             new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Selection("POINTS_PERSON_LEDGER",new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target("PERSON",person,null),expiry,null),
@@ -792,8 +797,8 @@ class ManagedPersonDatabaseHttpTest {
         String number="0X"+key();importRoster(roster,external,"external source name",number,"external class");
         String person=context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterEntries.class).entries(1,1,20,new cn.jualn.miniapp.module.person.model.roster.RosterEntryModels.EntryQuery(external,null,null,null,null,null)).items().get(0).personId();
         long manager=user();
-        for(var domain:List.of(cn.jualn.miniapp.module.person.bo.PersonBO.Domain.IDENTITY,cn.jualn.miniapp.module.person.bo.PersonBO.Domain.ORGANIZATION))
-            cn.jualn.miniapp.module.authorization.service.AuthorizationTestDuty.grant(context,1,new cn.jualn.miniapp.module.person.bo.PersonBO.ScopeChange(Long.toString(manager),new cn.jualn.miniapp.module.person.bo.PersonBO.Target("ORGANIZATION",null,local),new cn.jualn.miniapp.module.person.bo.PersonBO.ActionSet(domain,List.of(cn.jualn.miniapp.module.person.bo.PersonBO.Action.READ,cn.jualn.miniapp.module.person.bo.PersonBO.Action.MAINTAIN)),null,"bounded local source","synthetic"),key());
+        for(var domain:List.of(PersonScopeGrant.Domain.IDENTITY,PersonScopeGrant.Domain.ORGANIZATION))
+            cn.jualn.miniapp.module.authorization.service.AuthorizationTestDuty.grant(context,1,new PersonScopeGrant.ScopeChange(Long.toString(manager),new PersonScopeGrant.Target("ORGANIZATION",null,local),new PersonScopeGrant.ActionSet(domain,List.of(PersonScopeGrant.Action.READ,PersonScopeGrant.Action.MAINTAIN)),null,"bounded local source","synthetic"),key());
         importRoster(roster,manager,local,"external source name",number,"");
         var entry=context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterEntries.class).entries(manager,1,20,new cn.jualn.miniapp.module.person.model.roster.RosterEntryModels.EntryQuery(local,null,null,null,null,null)).items().get(0);
         assertEquals(person,entry.personId());assertNull(entry.personIdentity());assertNull(entry.accountBindingState());
@@ -802,21 +807,21 @@ class ManagedPersonDatabaseHttpTest {
         var updated=people.updatePersonMajorClassRegistration(manager,person,local,new MajorClassPatch(true,"confirmed shared class","checked","synthetic"),key(),registration.etag());
         assertEquals(Long.toString(manager),updated.value().provenance().confirmedByUserId());
         assertEquals("external source name",people.getManagedPerson(1,person).value().realName());
-        cn.jualn.miniapp.module.authorization.service.AuthorizationTestDuty.grant(context,1,new cn.jualn.miniapp.module.person.bo.PersonBO.ScopeChange(Long.toString(manager),new cn.jualn.miniapp.module.person.bo.PersonBO.Target("PERSON",person,null),new cn.jualn.miniapp.module.person.bo.PersonBO.ActionSet(cn.jualn.miniapp.module.person.bo.PersonBO.Domain.IDENTITY,List.of(cn.jualn.miniapp.module.person.bo.PersonBO.Action.READ)),null,"explicit independent Person read","synthetic"),key());
+        cn.jualn.miniapp.module.authorization.service.AuthorizationTestDuty.grant(context,1,new PersonScopeGrant.ScopeChange(Long.toString(manager),new PersonScopeGrant.Target("PERSON",person,null),new PersonScopeGrant.ActionSet(PersonScopeGrant.Domain.IDENTITY,List.of(PersonScopeGrant.Action.READ)),null,"explicit independent Person read","synthetic"),key());
         assertEquals(person,people.getManagedPerson(manager,person).value().personId());
     }
     @Test void v66DependentDutyPinsBindingWhileIndependentAccountDutySurvives() throws Exception {
 
         String organization=organizationFacts().createOrganization(1,new cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization("duty cycle","",null,"checked","synthetic","PARTY_BRANCH"),key()).value().organizationId();
         var rootPerson=create("root fixture person");
-        cn.jualn.miniapp.module.authorization.service.AuthorizationTestDuty.grant(context,1,new cn.jualn.miniapp.module.person.bo.PersonBO.ScopeChange("2",new cn.jualn.miniapp.module.person.bo.PersonBO.Target("PERSON",rootPerson.value().personId(),null),new cn.jualn.miniapp.module.person.bo.PersonBO.ActionSet(cn.jualn.miniapp.module.person.bo.PersonBO.Domain.IDENTITY,List.of(cn.jualn.miniapp.module.person.bo.PersonBO.Action.READ,cn.jualn.miniapp.module.person.bo.PersonBO.Action.MAINTAIN)),null,"independent fixture control","synthetic"),key());
-        cn.jualn.miniapp.module.authorization.service.AuthorizationTestDuty.grant(context,1,new cn.jualn.miniapp.module.person.bo.PersonBO.ScopeChange("2",new cn.jualn.miniapp.module.person.bo.PersonBO.Target("ORGANIZATION",null,organization),new cn.jualn.miniapp.module.person.bo.PersonBO.ActionSet(cn.jualn.miniapp.module.person.bo.PersonBO.Domain.ORGANIZATION,List.of(cn.jualn.miniapp.module.person.bo.PersonBO.Action.READ,cn.jualn.miniapp.module.person.bo.PersonBO.Action.MAINTAIN)),null,"independent fixture control","synthetic"),key());
+        cn.jualn.miniapp.module.authorization.service.AuthorizationTestDuty.grant(context,1,new PersonScopeGrant.ScopeChange("2",new PersonScopeGrant.Target("PERSON",rootPerson.value().personId(),null),new PersonScopeGrant.ActionSet(PersonScopeGrant.Domain.IDENTITY,List.of(PersonScopeGrant.Action.READ,PersonScopeGrant.Action.MAINTAIN)),null,"independent fixture control","synthetic"),key());
+        cn.jualn.miniapp.module.authorization.service.AuthorizationTestDuty.grant(context,1,new PersonScopeGrant.ScopeChange("2",new PersonScopeGrant.Target("ORGANIZATION",null,organization),new PersonScopeGrant.ActionSet(PersonScopeGrant.Domain.ORGANIZATION,List.of(PersonScopeGrant.Action.READ,PersonScopeGrant.Action.MAINTAIN)),null,"independent fixture control","synthetic"),key());
         bindings.createUserPersonBinding(2,bind(rootPerson,1),key());
-        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(2,rootPerson.value().personId(),organization,new cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange(cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind.JOIN,"checked","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,rootPerson.value().personId(),organization).etag());
+        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(2,rootPerson.value().personId(),organization,new LocalMembership.LocalMemberChange(LocalMembership.LocalMemberKind.JOIN,"checked","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,rootPerson.value().personId(),organization).etag());
         long manager=user(),grantee=user();var managerPerson=create("manager person");var granteePerson=create("grantee person");
         db.update("UPDATE rbac_authorization_authority SET version=UUID() WHERE user_id IN (?,?)",manager,grantee);
         bindings.createUserPersonBinding(1,bind(managerPerson,manager),key());var original=bindings.createUserPersonBinding(1,bind(granteePerson,grantee),key());
-        for(var person:List.of(managerPerson,granteePerson)) context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,person.value().personId(),organization,new cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange(cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind.JOIN,"checked","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,person.value().personId(),organization).etag());
+        for(var person:List.of(managerPerson,granteePerson)) context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,person.value().personId(),organization,new LocalMembership.LocalMemberChange(LocalMembership.LocalMemberKind.JOIN,"checked","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,person.value().personId(),organization).etag());
 
         var unified=context.getBean(cn.jualn.miniapp.module.authorization.service.governance.UnifiedAuthorizationService.class);
         String expiry=cn.jualn.miniapp.module.authorization.support.RbacTime.wire(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC).plusDays(1).withNano(0));
@@ -841,7 +846,7 @@ class ManagedPersonDatabaseHttpTest {
         var profile=create("before expiry");long manager=user();String person=profile.value().personId();
 
         var until=java.time.LocalDateTime.now(java.time.ZoneOffset.UTC).plusSeconds(2).withNano(0);
-        cn.jualn.miniapp.module.authorization.service.AuthorizationTestDuty.grant(context,1,new cn.jualn.miniapp.module.person.bo.PersonBO.ScopeChange(Long.toString(manager),new cn.jualn.miniapp.module.person.bo.PersonBO.Target("PERSON",person,null),new cn.jualn.miniapp.module.person.bo.PersonBO.ActionSet(cn.jualn.miniapp.module.person.bo.PersonBO.Domain.IDENTITY,List.of(cn.jualn.miniapp.module.person.bo.PersonBO.Action.READ,cn.jualn.miniapp.module.person.bo.PersonBO.Action.MAINTAIN)),until,"expiring approved scope","synthetic"),key());
+        cn.jualn.miniapp.module.authorization.service.AuthorizationTestDuty.grant(context,1,new PersonScopeGrant.ScopeChange(Long.toString(manager),new PersonScopeGrant.Target("PERSON",person,null),new PersonScopeGrant.ActionSet(PersonScopeGrant.Domain.IDENTITY,List.of(PersonScopeGrant.Action.READ,PersonScopeGrant.Action.MAINTAIN)),until,"expiring approved scope","synthetic"),key());
         var transaction=new org.springframework.transaction.support.TransactionTemplate(context.getBean(org.springframework.transaction.PlatformTransactionManager.class));transaction.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_REPEATABLE_READ);
         String requestKey=key();
         assertThrows(ContractProblemException.class,()->transaction.execute(status->{
@@ -856,7 +861,7 @@ class ManagedPersonDatabaseHttpTest {
     @Test void v66ScopeRevocationSerializesWithPersonWriteAndClosesReplay() throws Exception {
         var profile=create("before scope race");String person=profile.value().personId();long manager=user();
 
-        var scope=cn.jualn.miniapp.module.authorization.service.AuthorizationTestDuty.grant(context,1,new cn.jualn.miniapp.module.person.bo.PersonBO.ScopeChange(Long.toString(manager),new cn.jualn.miniapp.module.person.bo.PersonBO.Target("PERSON",person,null),new cn.jualn.miniapp.module.person.bo.PersonBO.ActionSet(cn.jualn.miniapp.module.person.bo.PersonBO.Domain.IDENTITY,List.of(cn.jualn.miniapp.module.person.bo.PersonBO.Action.READ,cn.jualn.miniapp.module.person.bo.PersonBO.Action.MAINTAIN)),null,"independent scope for race","synthetic"),key());
+        var scope=cn.jualn.miniapp.module.authorization.service.AuthorizationTestDuty.grant(context,1,new PersonScopeGrant.ScopeChange(Long.toString(manager),new PersonScopeGrant.Target("PERSON",person,null),new PersonScopeGrant.ActionSet(PersonScopeGrant.Domain.IDENTITY,List.of(PersonScopeGrant.Action.READ,PersonScopeGrant.Action.MAINTAIN)),null,"independent scope for race","synthetic"),key());
         var entered=new CountDownLatch(1);var release=new CountDownLatch(1);var pool=Executors.newFixedThreadPool(2);String requestKey=key();var command=new NameChange("committed before revoke","checked","synthetic");
         try {
             var writer=pool.submit(()->{var transaction=new org.springframework.transaction.support.TransactionTemplate(context.getBean(org.springframework.transaction.PlatformTransactionManager.class));transaction.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_REPEATABLE_READ);
@@ -936,7 +941,7 @@ class ManagedPersonDatabaseHttpTest {
         var mapped=roster.map(actor,uploaded.value().importId(),mapping,key(),uploaded.etag());
         var preview=roster.rows(actor,uploaded.value().importId(),1,20);
         if(actor!=1) {assertEquals("LOCAL_ONLY",preview.value().items().get(0).resolution().visibility());assertNull(preview.value().items().get(0).resolution().personId());assertNull(preview.value().items().get(0).resolution().personAction());}
-        var command=new cn.jualn.miniapp.module.person.model.roster.RosterImportModels.Commit("checked","synthetic",true,preview.value().planId());
+        var command=new cn.jualn.miniapp.module.person.model.roster.RosterImportCommand("checked","synthetic",true,preview.value().planId());
         String commitKey=key();var committed=roster.commit(actor,uploaded.value().importId(),command,commitKey,mapped.etag());
         assertEquals(committed,roster.commit(actor,uploaded.value().importId(),command,commitKey,mapped.etag()));
     }
@@ -982,7 +987,7 @@ class ManagedPersonDatabaseHttpTest {
         var repeat=rosterRevisionPreview(roster,org,"Repeat Name",number,"Class");var repeatPlan=roster.rows(1,repeat.value().importId(),1,20);
         assertEquals("KEEP",repeatPlan.value().items().get(0).resolution().sourceAction());
         rosterProjection("PartyRosterPreviewRowPage",cn.jualn.miniapp.module.person.web.roster.RosterResponseMapper.preview(repeatPlan.value()));
-        roster.commit(1,repeat.value().importId(),new cn.jualn.miniapp.module.person.model.roster.RosterImportModels.Commit("r","s",true,repeatPlan.value().planId()),key(),repeat.etag());
+        roster.commit(1,repeat.value().importId(),new cn.jualn.miniapp.module.person.model.roster.RosterImportCommand("r","s",true,repeatPlan.value().planId()),key(),repeat.etag());
         assertEquals(profiles,count("person_profile"));assertEquals(members,count("person_membership"));
         assertEquals(facts,db.queryForObject("SELECT COUNT(*) FROM person_foundation_event WHERE aggregate_type='PERSON'",Long.class));
         for(String[] values:new String[][]{{"Different Name","Class"},{"Repeat Name","Different Class"}}) {
@@ -990,7 +995,7 @@ class ManagedPersonDatabaseHttpTest {
             var preview=roster.rows(1,mapped.value().importId(),1,20);assertEquals("BLOCKED",preview.value().items().get(0).resolution().outcome());
             assertEquals(values[0].equals("Repeat Name")?"SOURCE_CONFLICT":"NAME_MISMATCH",preview.value().items().get(0).errors().get(0).reason());
             rosterProjection("PartyRosterPreviewRowPage",cn.jualn.miniapp.module.person.web.roster.RosterResponseMapper.preview(preview.value()));
-            var failure=assertThrows(ContractProblemException.class,()->roster.commit(1,mapped.value().importId(),new cn.jualn.miniapp.module.person.model.roster.RosterImportModels.Commit("r","s",true,preview.value().planId()),key(),mapped.etag()));
+            var failure=assertThrows(ContractProblemException.class,()->roster.commit(1,mapped.value().importId(),new cn.jualn.miniapp.module.person.model.roster.RosterImportCommand("r","s",true,preview.value().planId()),key(),mapped.etag()));
             assertEquals(HttpStatus.CONFLICT,failure.getStatus());assertEquals(profiles,count("person_profile"));
         }
         var entry=context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterEntries.class).entries(1,1,20,new cn.jualn.miniapp.module.person.model.roster.RosterEntryModels.EntryQuery(org,null,null,null,null,null)).items().get(0);
@@ -999,7 +1004,7 @@ class ManagedPersonDatabaseHttpTest {
         tx.executeWithoutResult(status->{var readers=context.getBean(PersonFactReaders.class);var c=readers.open(1);var identity=readers.identity(entry.personId(),c);
             assertEquals("ROSTER_IMPORT",identity.source());assertEquals("PARTY_ACTIVIST",identity.stageId());});
     }
-    cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource<cn.jualn.miniapp.module.person.model.roster.RosterImportModels.Import> rosterRevisionPreview(PartyRosterImports roster,String organization,String name,String number,String major) throws Exception {
+    cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource<cn.jualn.miniapp.module.person.model.roster.RosterImportBatch> rosterRevisionPreview(PartyRosterImports roster,String organization,String name,String number,String major) throws Exception {
         byte[] bytes;try(var book=new org.apache.poi.xssf.usermodel.XSSFWorkbook();var out=new java.io.ByteArrayOutputStream()) {
             var sheet=book.createSheet("rows");var header=sheet.createRow(0);var row=sheet.createRow(1);
             var labels=List.of("name","number","class","stage");var values=List.of(name,number,major,"activist");
@@ -1013,28 +1018,28 @@ class ManagedPersonDatabaseHttpTest {
         String org=organizationFacts().createOrganization(1,new cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization("A7","",null,"r","s","PARTY_BRANCH"),key()).value().organizationId();
         var unknown=context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).rosterCompleteness(1,org);assertEquals("UNCONFIRMED",unknown.value().status());
         assertEquals(unknown.etag(),context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).rosterCompleteness(1,org).etag());
-        var command=new cn.jualn.miniapp.module.person.bo.PersonBO.RosterChange("CONFIRM",unknown.value().membershipVersion(),"all checked","source");String request=key();
+        var command=new RosterCompleteness.RosterChange("CONFIRM",unknown.value().membershipVersion(),"all checked","source");String request=key();
         var confirmed=context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).changeRosterCompleteness(1,org,command,request,unknown.etag());assertEquals("COMPLETE",confirmed.value().status());
         var local=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,person,org);
-        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,person,org,new cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange(cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind.JOIN,"r","s"),key(),local.etag());
+        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,person,org,new LocalMembership.LocalMemberChange(LocalMembership.LocalMemberKind.JOIN,"r","s"),key(),local.etag());
         local=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,person,org);
-        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,person,org,new cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange(cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind.REMOVE,"r","s"),key(),local.etag());
+        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,person,org,new LocalMembership.LocalMemberChange(LocalMembership.LocalMemberKind.REMOVE,"r","s"),key(),local.etag());
         var invalid=context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).rosterCompleteness(1,org);assertEquals("INVALIDATED",invalid.value().status());assertNotEquals(confirmed.value().membershipVersion(),invalid.value().membershipVersion());
         assertEquals(confirmed,context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).changeRosterCompleteness(1,org,command,request,unknown.etag()));assertEquals("INVALIDATED",context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).rosterCompleteness(1,org).value().status());
-        confirmed=context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).changeRosterCompleteness(1,org,new cn.jualn.miniapp.module.person.bo.PersonBO.RosterChange("CONFIRM",invalid.value().membershipVersion(),"all checked again","source"),key(),invalid.etag());
+        confirmed=context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).changeRosterCompleteness(1,org,new RosterCompleteness.RosterChange("CONFIRM",invalid.value().membershipVersion(),"all checked again","source"),key(),invalid.etag());
         var organization=organizationFacts().organization(1,org);
         organizationFacts().updateOrganization(1,org,new cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization(null,null,"INACTIVE","r","s",null),key(),organization.etag());
         organization=organizationFacts().organization(1,org);organizationFacts().updateOrganization(1,org,new cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization(null,null,"ACTIVE","r","s",null),key(),organization.etag());
         invalid=context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).rosterCompleteness(1,org);assertEquals("INVALIDATED",invalid.value().status());
-        assertEquals(List.of("INVALIDATE","CONFIRM","INVALIDATE","CONFIRM"),context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).rosterCompletenessHistory(1,org,1,20).items().stream().map(cn.jualn.miniapp.module.person.bo.PersonBO.RosterEvent::action).toList());
-        var revoked=context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).changeRosterCompleteness(1,org,new cn.jualn.miniapp.module.person.bo.PersonBO.RosterChange("REVOKE",invalid.value().membershipVersion(),"withdraw","s"),key(),invalid.etag());assertEquals("REVOKED",revoked.value().status());
+        assertEquals(List.of("INVALIDATE","CONFIRM","INVALIDATE","CONFIRM"),context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).rosterCompletenessHistory(1,org,1,20).items().stream().map(RosterCompleteness.RosterEvent::action).toList());
+        var revoked=context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).changeRosterCompleteness(1,org,new RosterCompleteness.RosterChange("REVOKE",invalid.value().membershipVersion(),"withdraw","s"),key(),invalid.etag());assertEquals("REVOKED",revoked.value().status());
     }
     @Test void rosterRevisionPurgedFilesKeepFormalFactsSourceAndReceipts() throws Exception {
         var roster=context.getBean(PartyRosterImports.class);
         context.getBean(PersonFoundationTestFixture.TestCatalog.class).confirmed=true;
         String org=organizationFacts().createOrganization(1,new cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization("purge","",null,"r","s","PARTY_BRANCH"),key()).value().organizationId();
         var mapped=rosterRevisionPreview(roster,org,"Retained",key(),"Class");String id=mapped.value().importId();
-        var plan=roster.rows(1,id,1,20);String request=key();var command=new cn.jualn.miniapp.module.person.model.roster.RosterImportModels.Commit("r","s",true,plan.value().planId());
+        var plan=roster.rows(1,id,1,20);String request=key();var command=new cn.jualn.miniapp.module.person.model.roster.RosterImportCommand("r","s",true,plan.value().planId());
         var committed=roster.commit(1,id,command,request,mapped.etag());long facts=count("person_foundation_event");
         db.update("UPDATE party_roster_import SET file_retain_until=UTC_TIMESTAMP(6)-INTERVAL 1 SECOND WHERE id=?",id);
         context.getBean(cn.jualn.miniapp.module.person.mapper.QualificationMapper.class).purgeFiles();
@@ -1055,11 +1060,11 @@ class ManagedPersonDatabaseHttpTest {
         String organization=organizationFacts().createOrganization(1,new cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization("expiry","",null,"r","s","PARTY_BRANCH"),key()).value().organizationId();
         var members=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).memberships(1,person);
         var until=java.time.LocalDateTime.now(java.time.ZoneOffset.UTC).plusSeconds(3).withNano(0);
-        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).replaceMemberships(1,person,new cn.jualn.miniapp.module.person.bo.PersonBO.MembershipChange(cn.jualn.miniapp.module.person.bo.PersonBO.Verification.VERIFIED,List.of(new cn.jualn.miniapp.module.person.bo.PersonBO.MemberInput(organization,until)),"r","s"),key(),members.etag());
+        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).replaceMemberships(1,person,new PersonMemberships.MembershipChange(Verification.VERIFIED,List.of(new PersonMemberships.MemberInput(organization,until)),"r","s"),key(),members.etag());
         var before=context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).rosterCompleteness(1,organization);
-        var command=new cn.jualn.miniapp.module.person.bo.PersonBO.RosterChange("CONFIRM",before.value().membershipVersion(),"all checked","s");
+        var command=new RosterCompleteness.RosterChange("CONFIRM",before.value().membershipVersion(),"all checked","s");
         var results=race(()->context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).changeRosterCompleteness(1,organization,command,key(),before.etag()),()->context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).changeRosterCompleteness(1,organization,command,key(),before.etag()));
-        assertEquals(1,results.stream().filter(Result.class::isInstance).count());assertEquals(1,results.stream().filter(ContractProblemException.class::isInstance).count());
+        assertEquals(1,results.stream().filter(Resource.class::isInstance).count());assertEquals(1,results.stream().filter(ContractProblemException.class::isInstance).count());
         var scopes=context.getBean(PersonBusinessScopes.class);var tx=new org.springframework.transaction.support.TransactionTemplate(context.getBean(org.springframework.transaction.PlatformTransactionManager.class));
         tx.executeWithoutResult(status->{scopes.lock(false);scopes.requireRoster(organization,scopes.now());});
         Thread.sleep(Math.max(1,java.time.Duration.between(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC),until.plusNanos(1000000)).toMillis()));
@@ -1067,7 +1072,7 @@ class ManagedPersonDatabaseHttpTest {
         var invalid=context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).rosterCompleteness(1,organization);assertEquals("INVALIDATED",invalid.value().status());
         wire("GET","/v1/admin/organizations/"+organization+"/roster-completeness",null,null,null,"application/json",200);
         wire("GET","/v1/admin/organizations/"+organization+"/roster-completeness/history",null,null,null,"application/json",200);
-        var confirmed=wire("POST","/v1/admin/organizations/"+organization+"/roster-completeness/changes",json.writeValueAsString(new cn.jualn.miniapp.module.person.bo.PersonBO.RosterChange("CONFIRM",invalid.value().membershipVersion(),"empty set checked","s")),key(),invalid.etag(),"application/json",200);
+        var confirmed=wire("POST","/v1/admin/organizations/"+organization+"/roster-completeness/changes",json.writeValueAsString(new RosterCompleteness.RosterChange("CONFIRM",invalid.value().membershipVersion(),"empty set checked","s")),key(),invalid.etag(),"application/json",200);
         assertEquals("COMPLETE",confirmed.body().path("status").asText());
         auth.denied.add("organization:read");assertThrows(ContractProblemException.class,()->context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).rosterCompleteness(1,organization));auth.denied.clear();
     }
@@ -1097,9 +1102,9 @@ class ManagedPersonDatabaseHttpTest {
     void rosterProjection(String schema,Object value) {
         rosterProjections.add(Map.of("schema",schema,"value",json.copy().disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).valueToTree(value)));
     }
-    Result<Profile> create(String name) { return people.createManagedPerson(1, new Create(name, null, "checked", "synthetic"), key()); }
-    IdentifierCreate identifier(Result<Profile> p, String number) { return new IdentifierCreate("STUDENT_NUMBER", "SYNTHETIC_CAMPUS", number, "VERIFIED", "verified", "source", p.value().version()); }
-    Bind bind(Result<Profile> p, long user) { return new Bind(p.value().personId(), Long.toString(user), p.value().version(), bindings.getPersonAccountBinding(1, p.value().personId()).value().version(), bindings.getAccountPersonBinding(1, user).value().version(), "checked", "source"); }
+    Resource<Profile> create(String name) { return people.createManagedPerson(1, new Create(name, null, "checked", "synthetic"), key()); }
+    IdentifierCreate identifier(Resource<Profile> p, String number) { return new IdentifierCreate("STUDENT_NUMBER", "SYNTHETIC_CAMPUS", number, "VERIFIED", "verified", "source", p.value().version()); }
+    Bind bind(Resource<Profile> p, long user) { return new Bind(p.value().personId(), Long.toString(user), p.value().version(), bindings.getPersonAccountBinding(1, p.value().personId()).value().version(), bindings.getAccountPersonBinding(1, user).value().version(), "checked", "source"); }
     long count(String table) { return db.queryForObject("SELECT COUNT(*) FROM " + table, Long.class); }
     long user() { long id = userSequence++; addUser(id); return id; }
     void addUser(long id) { db.update("INSERT INTO user_profile(id,openid) VALUES(?,?)", id, "managed-test-" + id); db.update("INSERT INTO rbac_authorization_authority(user_id,version,updated_at) VALUES(?,?,UTC_TIMESTAMP(6))", id, key()); }

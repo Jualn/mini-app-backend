@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.person.service.roster;
 import static cn.jualn.miniapp.module.person.service.support.PersonnelReads.*;
 
 import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.Column;
-import cn.jualn.miniapp.module.person.model.roster.RosterImportModels.Import;
+import cn.jualn.miniapp.module.person.model.roster.RosterImportBatch;
 import cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.Mapping;
 
 import cn.jualn.miniapp.module.person.entity.QualificationRows;
@@ -24,12 +24,12 @@ import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.una
 final class RosterImportSnapshot {
     private RosterImportSnapshot() {}
 
-    static Import project(QualificationRows.Import row, LocalDateTime at) {
+    static RosterImportBatch project(QualificationRows.Import row, LocalDateTime at) {
         if(!currentMapping(row)) throw conflict();
         String state = !"COMMITTED".equals(row.getState()) && !row.getExpiresAt().isAfter(at)
                 ? "EXPIRED" : row.getState();
         boolean preview = "PREVIEW_READY".equals(state);
-        return new Import(row.getId(), row.getOrganizationId(), row.getSourceReference(), state,
+        return new RosterImportBatch(row.getId(), row.getOrganizationId(), row.getSourceReference(), state,
                 decode(row.getColumnsJson(), new TypeReference<List<Column>>() {
                 }), Long.toString(row.getRevision()), instant(row.getExpiresAt()), row.getRowCount(), row.getInvalidRowCount(), row.getImportedCount(),
                 row.getMappingJson() == null ? null : decode(row.getMappingJson(), Mapping.class),row.getNamespace(),

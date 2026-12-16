@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.points;
 
+import cn.jualn.miniapp.module.person.api.DeliveryBinding;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.notify.service.delivery.NotificationDeliveryService;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationStream;
@@ -94,7 +95,7 @@ class PointsNotificationDatabaseTest {
         db.update("DELETE FROM notification_inbox_counter WHERE user_id=?",user);
         db.update("DELETE FROM async_job WHERE job_type=?",PointsResultNotifications.JOB);
         db.update("DELETE FROM point_notification_resolution");
-        when(persons().deliveryBinding(any())).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("ACTIVE",user,"current-binding"));
+        when(persons().deliveryBinding(any())).thenReturn(new DeliveryBinding("ACTIVE",user,"current-binding"));
         db.update("UPDATE user_profile SET status=1,ban_expire_at=NULL WHERE id=?",user);
         UserContext.setUserId(user);
     }
@@ -205,10 +206,10 @@ class PointsNotificationDatabaseTest {
         worker.poll();assertEquals(1,count("notification"));assertEquals(1,count("async_job"));
         assertEquals("POINT_GRANT_CORRECTED",center.list(new NotificationStream.Query(null,20,null,"SYSTEM",null)).items().get(0).type());
         accept(app(302,ApplicationStatus.APPROVED),null);
-        when(persons().deliveryBinding(any())).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("ACTIVE",999L,"new-binding"));
+        when(persons().deliveryBinding(any())).thenReturn(new DeliveryBinding("ACTIVE",999L,"new-binding"));
         worker.poll();assertEquals(1,count("notification"));
         assertEquals("BINDING_CHANGED",db.queryForObject("SELECT outcome FROM point_notification_resolution WHERE occurrence='application:302:APPROVED'",String.class));
-        when(persons().deliveryBinding(any())).thenReturn(new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.DeliveryBinding("ACTIVE",null,null));
+        when(persons().deliveryBinding(any())).thenReturn(new DeliveryBinding("ACTIVE",null,null));
         accept(app(303,ApplicationStatus.APPROVED),null);worker.poll();assertEquals(1,count("notification"));
         assertEquals("NO_BINDING",db.queryForObject("SELECT outcome FROM point_notification_resolution WHERE occurrence='application:303:APPROVED'",String.class));
     }

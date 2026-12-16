@@ -1,5 +1,12 @@
 package cn.jualn.miniapp.module.person.service.facts;
 
+import cn.jualn.miniapp.module.person.api.OrganizationGroup;
+import cn.jualn.miniapp.module.person.model.LocalMembership;
+import cn.jualn.miniapp.module.person.model.PersonMemberships.Member;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Action;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Domain;
+import cn.jualn.miniapp.module.person.model.PersonSummary;
+import cn.jualn.miniapp.module.person.model.Verification;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
 import cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
@@ -14,13 +21,6 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Propagation;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Action;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Domain;
-import cn.jualn.miniapp.module.person.bo.PersonBO.LocalMembership;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Member;
-import cn.jualn.miniapp.module.person.bo.PersonBO.OrganizationGroup;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Summary;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Verification;
 import cn.jualn.miniapp.module.person.entity.PersonRows;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
@@ -412,7 +412,7 @@ public class PersonFactReaders {
         var plan = context.plan(planHandle);
         var q = query(plan.actor(), List.of(new PersonMapper.Check(plan.domain().name(), plan.action().name())), context.evaluatedAt(), null, plan.organizationId(), size, (long) (page - 1) * size);
         if (page < 1 || size < 1 || size > 100) throw invalid("page");
-        return new ControlledPage(mapper.personPage(q).stream().map(Summary::personId).toList(), page, size, mapper.personCount(q));
+        return new ControlledPage(mapper.personPage(q).stream().map(PersonSummary::personId).toList(), page, size, mapper.personCount(q));
     }
 
     public long count(String planHandle, PersonReadContext context) {

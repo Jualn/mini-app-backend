@@ -15,7 +15,7 @@ import cn.jualn.miniapp.module.points.service.receipt.PointsCommandReceipts;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
 import cn.jualn.miniapp.module.points.model.PointsProblems;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
-import cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.OrganizationFact;
+import cn.jualn.miniapp.module.person.api.OrganizationFact;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;

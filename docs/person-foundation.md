@@ -35,7 +35,7 @@ RR 用例在首个一致性读取前由 `PersonFactReaders.open` 建立联合锁
 | `profile` | 档案、姓名、专业班级、标识与受控姓名读取；ManagedPersonService、ManagedPersonIdentifierService |
 | `binding` | 账号关联、解绑、重新关联及内部绑定状态转换；ManagedPersonBindingService、PersonBindingTransitions，归档复用相同结束绑定逻辑；PartyIdentityClaims 拥有本人名单精确匹配、申请及邀请账号证明，不依赖工作簿导入用例 |
 | `facts` | PersonIdentityFacts、PersonMembershipFacts 分管身份与成员事实；PersonFactDirectory、PersonOrganizations 负责目录和组织；PersonScopeGovernance、RosterCompletenessGovernance 分管历史范围和完整性；PersonFactReaders 建立事务快照，PersonFactJournal 保存共享的不可变事件及原格式回执 |
-| `roster` | RosterUploadService 和 RosterUploadCommands 分管事务外解析与短事务上传；PartyRosterImports 保存映射及原子提交，PartyRosterImportQueries 读取预览、导入清单与历史结果；PartyRosterEntries 读取和纠正名单记录 |
+| `roster` | RosterUploadService 和 RosterUploadCommands 分管事务外解析与短事务上传；PartyRosterImports 负责映射、行预览和原子提交，PartyRosterImportQueries 负责创建回执、工作簿元数据、批次和脱敏历史结果；PartyRosterEntries 读取和纠正名单记录 |
 | `qualification` | 导师资料、资格维护与当前资格；MentorManagementService、PersistentMentorQualification |
 | `access` | 身份接入、Person gate 和面向业务的事实/范围能力；PersonAuthentication、PersonAuthorityGate、PersonBusinessScopes |
 | `support` | Person 内部的加密、命令值、表示与事件/收据协作；PersonPrivateData、PersonnelValues、PersonnelReads、PersonnelJournal、ManagedPersonJournal |
@@ -43,6 +43,8 @@ RR 用例在首个一致性读取前由 `PersonFactReaders.open` 建立联合锁
 HTTP 入口按身份（含党籍申领）、成员、组织、名册、档案和导师资格归入 `web`；Mapper 与外部协议保持原语义。精确匹配输入使用 PartyIdentityClaim，身份现况和申请结果有独立模型；历史回执的字段、顺序与兼容反序列化不随类型迁移改变。跨职责内部协作中的 Java public 可见性不构成跨模块 API；support 与 PersonBindingTransitions 仅供 Person 内部使用，由 ArchitectureBoundaryTest 约束。
 
 ## Person 事实与组织
+
+`PersonIdentity` 表示正式身份，`PersonMemberships` 表示人员的组织集合，`LocalMembership` 表示单组织成员周期，`RosterCompleteness` 表示组织名册的完整性；后两者不能代替整个个人组织集合的核实结果。人员事实管理范围 `PersonScopeGrant` 与职责指派证据 `PersonBusinessScope` 分开。跨模块读取按需使用 `api` 下的绑定、生命周期、组织和成员投影，当前资格和历史区间证据不可互换。
 
 `PersonIdentityFacts`、`PersonMembershipFacts`、`PersonFactReaders` 和 `PersonBusinessScopes` 统一以独立 personId 读取身份、完整成员集、局部成员及 PERSON 范围。缺 head 保持 UNKNOWN；明确 NONE、核实空集合必须由显式维护建立。组织类型是受控字段，不从名称推断；旧组织升级为 UNCLASSIFIED，须显式更正后才能用作党建组织。
 
@@ -56,7 +58,9 @@ Points 的 CURRENT 组织统计及 LearningTask 按组织展开全体成员另�
 
 ## 党建名单
 
-`RosterUploadService` 负责单组织 XLSX 上传；四字段映射及全批原子提交由 `PartyRosterImports` 负责，创建者完整学号核对预览和记录更正分别由 `PartyRosterImportQueries`、`PartyRosterEntries` 提供。来源文件加密，不进入公开附件或 AI；不执行公式。专业班级单列、可为空，空白 Excel 单元格不会清除既有共享登记。学号文本保留原值；数值学号的格式/精度校验由 `RosterWorkbook` 实施，不能猜前导零。
+`RosterUploadService` 负责单组织 XLSX 上传；`PartyRosterImports` 负责字段映射、创建者完整学号核对预览和全批原子提交，`PartyRosterEntries` 负责记录更正。上传文件的读取与首次结构校验不持有业务事务；已入库工作簿的重新映射、工作表和表头读取仍基于当前授权快照内的加密内容，不再次访问外部文件。来源文件加密，不进入公开附件或 AI；不执行公式。专业班级单列、可为空，空白 Excel 单元格不会清除既有共享登记。学号文本保留原值；数值学号的格式/精度校验由 `RosterWorkbook` 实施，不能猜前导零。
+
+`PartyPersonnelMatching` 供手工办理和工作簿匹配共用，按当前可见性区分本组织结果与获准披露的人员详情。`RosterWorkbookPlan` 计算依赖摘要、纠正、选择行和反向核验差异，不持久化预览，不执行写入。正式办理在原有独占门闩和提交事务内重新计算，不能把预览当作当前授权或成员证明。
 
 未提交文件有效24小时。预览生成 planId、到期时间和依赖摘要；计划最多10分钟并受文件期限限制。提交重验当前组织类型/状态、来源版本、权限、Person epoch、绑定与成员依赖，批内重复学号整批阻断。Person、标识、本组织成员与来源全批原子提交；只有新 Person 初始化正式阶段，既有人员保留共享资料及正式阶段。LOCAL_ONLY 只返回本组织动作，不泄露外部命中、personId、创建/复用或阶段差异。
 

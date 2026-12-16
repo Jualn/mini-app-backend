@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.authorization.service.governance;
 
+import cn.jualn.miniapp.module.person.api.PersonBusinessScope;
 import cn.jualn.miniapp.module.authorization.service.governance.EffectiveDuties.EffectiveDuty;
 
 import cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader;
@@ -27,7 +28,7 @@ record UnifiedDutyViews(UnifiedMapper mapper, UnifiedDutyReader reader) {
     record Page<T>(List<T> items, String next) {
     }
 
-    Source source(cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope s) {
+    Source source(PersonBusinessScope s) {
         var selection = reader.decode(s.selection(), Selection.class);
         var member = reader.list(s.memberBindings(), Binding.class).stream()
                 .filter(b -> b.userId() == s.granteeUserId() && Objects.equals(b.organizationId(), selection.target().organizationId())).findFirst().orElse(null);
@@ -65,7 +66,7 @@ record UnifiedDutyViews(UnifiedMapper mapper, UnifiedDutyReader reader) {
         return new Page<>(List.copyOf(items.subList((int) offset, end)), next);
     }
 
-    EffectiveDuty effective(cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope s, LocalDateTime at) {
+    EffectiveDuty effective(PersonBusinessScope s, LocalDateTime at) {
         var selection = reader.decode(s.selection(), Selection.class);
         String reason = reader.reason(s, at);
         return new EffectiveDuty(s.dutyCode(), selection.target(), "EFFECTIVE".equals(reason), reason, source(s), selection.expiresAt(), selection.audienceTargets());

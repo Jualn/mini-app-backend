@@ -1,10 +1,10 @@
 package cn.jualn.miniapp.module.person.web.membership;
 
+import cn.jualn.miniapp.module.person.model.PersonMemberships.MemberInput;
+import cn.jualn.miniapp.module.person.model.PersonMemberships.MembershipChange;
+import cn.jualn.miniapp.module.person.model.Verification;
 import cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts;
 
-import cn.jualn.miniapp.module.person.bo.PersonBO.MemberInput;
-import cn.jualn.miniapp.module.person.bo.PersonBO.MembershipChange;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Verification;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.databind.JsonNode;

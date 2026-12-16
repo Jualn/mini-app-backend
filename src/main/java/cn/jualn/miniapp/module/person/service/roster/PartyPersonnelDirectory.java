@@ -2,17 +2,15 @@ package cn.jualn.miniapp.module.person.service.roster;
 
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Source;
 import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
-import cn.jualn.miniapp.module.person.mapper.PersonMapper;
+import cn.jualn.miniapp.module.person.api.PersonCohort;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
-import cn.jualn.miniapp.module.person.service.profile.ManagedPersonIdentifierService;
-import cn.jualn.miniapp.module.person.service.facts.PersonReadContext;
+import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
-
+import cn.jualn.miniapp.module.person.service.facts.PersonReadContext;
+import cn.jualn.miniapp.module.person.service.profile.ManagedPersonIdentifierService;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
-
-import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -46,16 +44,12 @@ public class PartyPersonnelDirectory {
                                    long authorizedOrganizationCount, Instant evaluatedAt) {
     }
 
-
-
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record StageExperience(String experienceId, String stageId, PersonMapper.Cohort cohort,
+    public record StageExperience(String experienceId, String stageId, PersonCohort cohort,
                                   java.time.LocalDate effectiveOn, java.time.LocalDate endedBefore) {}
 
-    @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Member(String personId, String membershipId, String organizationId, String realName,
                          String studentNumberMasked, String studentNumber, String majorClass, String stageId,
-                         Integer admissionYear, PersonMapper.Cohort cohort, java.time.LocalDate stageEffectiveOn,
+                         Integer admissionYear, PersonCohort cohort, java.time.LocalDate stageEffectiveOn,
                          List<StageExperience> stageHistory,
                          List<String> editableFields, boolean canRemove, boolean canAddAffiliation, List<String> allowedOperations) {
     }
@@ -128,7 +122,7 @@ public class PartyPersonnelDirectory {
         var history = mapper.experiences(row.personId()).stream().map(x -> {
             var cohort = x.cohortId() == null ? null : mapper.cohort(x.cohortId());
             return new StageExperience(x.id(), x.stageId(),
-                    cohort != null && row.organizationId().equals(cohort.organizationId()) ? cohort : null,
+                    cohort != null && row.organizationId().equals(cohort.organizationId()) ? cohort.fact() : null,
                     x.effectiveOn(), x.endedBefore());
         }).toList();
         var current = history.stream().filter(x -> x.endedBefore() == null && "ACTIVE".equals(identity.status())

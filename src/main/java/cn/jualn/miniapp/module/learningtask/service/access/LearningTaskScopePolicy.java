@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.learningtask.service.access;
 
+import cn.jualn.miniapp.module.person.api.PersonBusinessScope;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.pagination.QueryBoundCursor;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
@@ -94,7 +95,7 @@ public class LearningTaskScopePolicy implements cn.jualn.miniapp.module.learning
         return authorization.now();
     }
 
-    private List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope> sources(long actor, String code, String... permissions) {
+    private List<PersonBusinessScope> sources(long actor, String code, String... permissions) {
         return duties.effectiveOperations(actor, code, now(), permissions);
     }
 
@@ -117,7 +118,7 @@ public class LearningTaskScopePolicy implements cn.jualn.miniapp.module.learning
         return s.audienceTargets() == null ? List.of(s.target()) : s.audienceTargets();
     }
 
-    private Selection selection(cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope s) {
+    private Selection selection(PersonBusinessScope s) {
         return duties.decode(s.selection(), Selection.class);
     }
 

@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.authorization.service.root;
 
+import cn.jualn.miniapp.module.person.api.PersonBusinessScope;
 import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
 import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReaderFixture;
 import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
@@ -127,7 +128,7 @@ class AuthorizationV1MigrationTest {
         var at=store.mapper.now();var until=at.plusDays(1);String assignment=UUID.randomUUID().toString(),scopeId=UUID.randomUUID().toString(),change=UUID.randomUUID().toString();
         var selection=new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Selection("USER_ACCOUNT_READ",new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target("PLATFORM",null,null),cn.jualn.miniapp.module.authorization.support.RbacTime.wire(until),null);
         var json=RbacEvidenceCodec.mapper();
-        var scope=new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope(scopeId,202,"USER_ACCOUNT_READ",assignment,null,root.getId(),json.writeValueAsString(selection),"[]",201,at,until,change,null,null,null);
+        var scope=new PersonBusinessScope(scopeId,202,"USER_ACCOUNT_READ",assignment,null,root.getId(),json.writeValueAsString(selection),"[]",201,at,until,change,null,null,null);
         db.update("INSERT INTO rbac_user_role_assignment(id,user_id,role_code,namespace,granted_at,expires_at,version,grant_change_id) VALUES(?,202,'USER_ACCOUNT_READ_V1','USER',?,?,UUID(),?)",assignment,at,until,change);
         session.getMapper(cn.jualn.miniapp.module.person.mapper.PersonBusinessMapper.class).insertScope(scope);
         db.update("INSERT INTO rbac_unified_command(id,actor,operation,target,command_key,fingerprint,request_json,result_json,audit_json,occurred_at) VALUES(?,201,'commitDutyChange','202',?,?,'{}','{}',?,?)",change,change,"a".repeat(64),json.writeValueAsString(List.of(scope)),at);
@@ -151,7 +152,7 @@ class AuthorizationV1MigrationTest {
             String assignment=UUID.randomUUID().toString(),scopeId=UUID.randomUUID().toString(),change=UUID.randomUUID().toString();
             var selected=new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Selection("USER_ACCOUNT_READ",new cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target("PLATFORM",null,null),cn.jualn.miniapp.module.authorization.support.RbacTime.wire(until),null);
             var json=RbacEvidenceCodec.mapper();String selection=json.writeValueAsString(selected);
-            var original=new cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope(scopeId,102,"USER_ACCOUNT_READ",assignment,null,"00000000-0000-0000-0000-000000000001",selection,"[]",101,at,until,change,null,null,null);
+            var original=new PersonBusinessScope(scopeId,102,"USER_ACCOUNT_READ",assignment,null,"00000000-0000-0000-0000-000000000001",selection,"[]",101,at,until,change,null,null,null);
             db.update("INSERT INTO rbac_user_role_assignment(id,user_id,role_code,namespace,scope_type,origin_kind,current_slot,granted_at,expires_at,version,grant_change_id) VALUES(?,102,'USER_ACCOUNT_READ_V1','USER','GLOBAL','UNIFIED',NULL,?,?,UUID(),?)",assignment,at,until,change);
             db.update("INSERT INTO person_business_scope(id,grantee_user_id,duty_code,assignment_id,root_assignment_id,selection,member_bindings,granted_by,granted_at,expires_at,change_id) VALUES(?,102,'USER_ACCOUNT_READ',?,'00000000-0000-0000-0000-000000000001',?,'[]',101,?,?,?)",scopeId,assignment,selection,at,until,change);
             if(kind.equals("approved"))db.update("INSERT INTO rbac_unified_command(id,actor,operation,target,command_key,fingerprint,request_json,result_json,audit_json,occurred_at) VALUES(?,101,'commitDutyChange','102',?,?,'{}','{}',?,?)",change,change,"a".repeat(64),json.writeValueAsString(List.of(original)),at);

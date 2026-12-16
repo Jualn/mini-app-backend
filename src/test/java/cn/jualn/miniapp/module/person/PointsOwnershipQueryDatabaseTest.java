@@ -1,7 +1,13 @@
 package cn.jualn.miniapp.module.person;
 
+import cn.jualn.miniapp.module.person.model.PersonIdentity.ChangeKind;
+import cn.jualn.miniapp.module.person.model.PersonIdentity.IdentityChange;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Action;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.ActionSet;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Domain;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.ScopeChange;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Target;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.person.bo.PersonBO.*;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.points.entity.PointApplication;
 import cn.jualn.miniapp.module.points.mapper.PointsMapper;

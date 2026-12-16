@@ -1,14 +1,7 @@
 package cn.jualn.miniapp.module.person.web;
 
-import cn.jualn.miniapp.module.person.model.PersonnelQueryModels;
-
-
-import cn.jualn.miniapp.module.person.bo.PersonBO;
-
-import java.net.URI;
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
 import java.util.function.Function;
-
-
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -38,15 +31,9 @@ public final class PersonHttp {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(value);
     }
 
-    public static <T, R> ResponseEntity<R> resource(PersonBO.Result<T> result, Function<T, R> convert) {
+    public static <T, R> ResponseEntity<R> resource(Resource<T> result, Function<T, R> convert) {
         var response = ResponseEntity.status(result.status()).cacheControl(CacheControl.noStore()).eTag(result.etag());
         if (result.location() != null) response.header(HttpHeaders.LOCATION, result.location());
         return response.body(convert.apply(result.value()));
-    }
-
-    public static <T, R> ResponseEntity<R> resource(PersonnelQueryModels.Resource<T> r, Function<T, R> convert) {
-        var b = ResponseEntity.status(r.status()).cacheControl(CacheControl.noStore()).eTag(r.etag());
-        if (r.location() != null) b.location(URI.create(r.location()));
-        return b.body(convert.apply(r.value()));
     }
 }

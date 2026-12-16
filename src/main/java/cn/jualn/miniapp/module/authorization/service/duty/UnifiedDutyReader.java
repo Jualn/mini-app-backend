@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.authorization.service.duty;
 
+import cn.jualn.miniapp.module.person.api.PersonBusinessScope;
 import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
 import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
 import cn.jualn.miniapp.module.authorization.service.catalog.UnifiedDutyCatalog;
@@ -105,7 +106,7 @@ public class UnifiedDutyReader {
         return "ACTIVE";
     }
 
-    public String reason(cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope s, LocalDateTime at) {
+    public String reason(PersonBusinessScope s, LocalDateTime at) {
         proof(s);
         if (s.revokedAt() != null) return "SOURCE_REVOKED";
         if (!s.expiresAt().isAfter(at)) return "SOURCE_EXPIRED";
@@ -162,11 +163,11 @@ public class UnifiedDutyReader {
                 .filter(Objects::nonNull).findFirst().orElse(null);
     }
 
-    public List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope> effective(long user, String duty, LocalDateTime at) {
+    public List<PersonBusinessScope> effective(long user, String duty, LocalDateTime at) {
         return persons.forUser(user).stream().filter(s -> duty.equals(s.dutyCode()) && "EFFECTIVE".equals(reason(s, at))).toList();
     }
 
-    public List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope> effectiveOperations(long user, String family, LocalDateTime at, String... permissions) {
+    public List<PersonBusinessScope> effectiveOperations(long user, String family, LocalDateTime at, String... permissions) {
         return persons.forUser(user).stream()
                 .filter(s -> DutyOperations.matches(family, s.dutyCode()))
                 .filter(s -> !duties.retiredPointsDuty(s.dutyCode()))
@@ -181,7 +182,7 @@ public class UnifiedDutyReader {
         return true;
     }
 
-    public LocalDateTime refreshBoundary(cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope scope, LocalDateTime at, LocalDateTime limit) {
+    public LocalDateTime refreshBoundary(PersonBusinessScope scope, LocalDateTime at, LocalDateTime limit) {
         var result = earlier(at, limit, scope.grantedAt(), scope.expiresAt());
         result = accountBoundary(scope.granteeUserId(), at, result);
         result = accountBoundary(scope.grantedBy(), at, result);
@@ -247,11 +248,11 @@ public class UnifiedDutyReader {
             throw RbacProblems.unavailable();
     }
 
-    private void proof(cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope s) {
+    private void proof(PersonBusinessScope s) {
         var c = mapper.commandById(s.changeId());
         if (c == null || !"commitDutyChange".equals(c.getOperation()) || c.getActor() != s.grantedBy())
             throw RbacProblems.unavailable();
-        var original = list(c.getAuditJson(), cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope.class).stream().filter(x -> x.id().equals(s.id())).findFirst().orElseThrow(RbacProblems::unavailable);
+        var original = list(c.getAuditJson(), PersonBusinessScope.class).stream().filter(x -> x.id().equals(s.id())).findFirst().orElseThrow(RbacProblems::unavailable);
         if (original.granteeUserId() != s.granteeUserId() || original.grantedBy() != s.grantedBy() || !original.dutyCode().equals(s.dutyCode()) || !original.changeId().equals(s.changeId())
                 || !s.dutyCode().equals(decode(s.selection(), Selection.class).dutyCode()) || !sameJson(original.selection(), s.selection()) || !original.assignmentId().equals(s.assignmentId())
                 || !Objects.equals(original.authorityId(), s.authorityId()) || !Objects.equals(original.rootAssignmentId(), s.rootAssignmentId())

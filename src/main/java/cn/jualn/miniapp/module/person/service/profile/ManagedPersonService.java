@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.person.service.profile;
 
+import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
 import cn.jualn.miniapp.module.person.service.facts.FactCommandEvidence;
 import cn.jualn.miniapp.module.person.service.support.PersonnelValues;
 import static cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.one;
@@ -19,7 +20,6 @@ import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Profile;
 import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Provenance;
 import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Registration;
 
-import cn.jualn.miniapp.module.person.bo.PersonBO.Result;
 import cn.jualn.miniapp.module.person.entity.ManagedPersonRows;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
@@ -47,7 +47,7 @@ public class ManagedPersonService {
     private final ManagedPersonAccess access;
     private final ManagedPersonJournal journal;
 
-    public Result<Profile> createManagedPerson(long actor, Create input, String key) {
+    public Resource<Profile> createManagedPerson(long actor, Create input, String key) {
         if (input == null) throw invalid("body");
         var command = new Create(text(input.realName(), 100, "realName"), nullable(input.majorClass(), 200, "majorClass"),
                 text(input.reason(), 2000, "reason"), text(input.verificationReference(), 256, "verificationReference"));
@@ -101,12 +101,12 @@ public class ManagedPersonService {
         return result.value();
     }
 
-    public Result<Profile> getManagedPerson(long actor, String person) {
+    public Resource<Profile> getManagedPerson(long actor, String person) {
         var c = readers.open(actor); access.person(actor, person, false, c.evaluatedAt());
         return journal.result(profile(required(person)), 200, null);
     }
 
-    public Result<Profile> updateManagedPersonName(long actor, String person, NameChange input, String key, String match) {
+    public Resource<Profile> updateManagedPersonName(long actor, String person, NameChange input, String key, String match) {
         if (input == null) throw invalid("body");
         var command = new NameChange(text(input.realName(), 100, "realName"), text(input.reason(), 2000, "reason"),
                 text(input.verificationReference(), 256, "verificationReference"));
@@ -126,7 +126,7 @@ public class ManagedPersonService {
                 key, context.evaluatedAt());
     }
 
-    private Result<Profile> writeName(long actor, String person, ManagedPersonRows.Profile row, NameChange command,
+    private Resource<Profile> writeName(long actor, String person, ManagedPersonRows.Profile row, NameChange command,
                                       String key, LocalDateTime now) {
         String before = profileVersion(row);
         String op = "updateManagedPersonName";
@@ -140,7 +140,7 @@ public class ManagedPersonService {
         return result;
     }
 
-    public Result<Profile> changeManagedPersonLifecycle(long actor, String person, Lifecycle input, String key, String match) {
+    public Resource<Profile> changeManagedPersonLifecycle(long actor, String person, Lifecycle input, String key, String match) {
         if (input == null || !List.of("ARCHIVE", "RESTORE").contains(input.action())) throw invalid("action");
         var command = new Lifecycle(input.action(), text(input.reason(), 2000, "reason"),
                 text(input.verificationReference(), 256, "verificationReference"));
@@ -172,18 +172,18 @@ public class ManagedPersonService {
                 persons.historyCount(person), c.evaluatedAt());
     }
 
-    public Result<Registration> getPersonMajorClassRegistration(long actor, String person) {
+    public Resource<Registration> getPersonMajorClassRegistration(long actor, String person) {
         return getPersonMajorClassRegistration(actor, person, null);
     }
-    public Result<Registration> getPersonMajorClassRegistration(long actor, String person, String organization) {
+    public Resource<Registration> getPersonMajorClassRegistration(long actor, String person, String organization) {
         var c = readers.open(actor); access.field(actor, person, organization, false, c.evaluatedAt());
         return journal.result(registration(person, persons.registration(person)), 200, null);
     }
 
-    public Result<Registration> updatePersonMajorClassRegistration(long actor, String person, MajorClassPatch input, String key, String match) {
+    public Resource<Registration> updatePersonMajorClassRegistration(long actor, String person, MajorClassPatch input, String key, String match) {
         return updatePersonMajorClassRegistration(actor, person, null, input, key, match);
     }
-    public Result<Registration> updatePersonMajorClassRegistration(long actor, String person, String organization, MajorClassPatch input, String key, String match) {
+    public Resource<Registration> updatePersonMajorClassRegistration(long actor, String person, String organization, MajorClassPatch input, String key, String match) {
         if (input == null) throw invalid("body");
         var command = new MajorClassPatch(input.present(), nullable(input.majorClass(), 200, "majorClass"),
                 text(input.reason(), 2000, "reason"), text(input.verificationReference(), 256, "verificationReference"));

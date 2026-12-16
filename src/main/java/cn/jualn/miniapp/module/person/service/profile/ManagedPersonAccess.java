@@ -1,5 +1,8 @@
 package cn.jualn.miniapp.module.person.service.profile;
 
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Action;
+import cn.jualn.miniapp.module.person.model.PersonScopeGrant.Domain;
+import cn.jualn.miniapp.module.person.model.Verification;
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.person.service.facts.PersonProjection;
@@ -107,10 +110,10 @@ public class ManagedPersonAccess {
         if (write) authentication.require(actor, "ORGANIZATION", "organization:map-manage", at);
         var org = facts.organization(organization);
         if (org == null || !"ACTIVE".equals(org.getStatus())) throw missing();
-        if (!readers.rosterOrganizationTarget(actor, organization, cn.jualn.miniapp.module.person.bo.PersonBO.Domain.ORGANIZATION,
-                write ? cn.jualn.miniapp.module.person.bo.PersonBO.Action.MAINTAIN : cn.jualn.miniapp.module.person.bo.PersonBO.Action.READ, at)) throw missing();
+        if (!readers.rosterOrganizationTarget(actor, organization, Domain.ORGANIZATION,
+                write ? Action.MAINTAIN : Action.READ, at)) throw missing();
         var local = PersonProjection.localMembership(person, organization, facts.head(person), facts.localMembership(person, organization), facts.memberships(person), at);
-        if (local.verification() != cn.jualn.miniapp.module.person.bo.PersonBO.Verification.VERIFIED) throw unavailable();
+        if (local.verification() != Verification.VERIFIED) throw unavailable();
         if (!"PRESENT".equals(local.presence())) throw missing();
     }
 

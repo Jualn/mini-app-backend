@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.activity.service.participation;
 
+import cn.jualn.miniapp.module.person.api.OrganizationFact;
+import cn.jualn.miniapp.module.person.api.PersonLifecycle;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.api.ParticipationAudience;
@@ -11,8 +13,6 @@ import cn.jualn.miniapp.module.activity.service.notification.ActivityReminderSub
 import cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationPolicyService;
 import cn.jualn.miniapp.module.notify.model.NotifyType;
-import cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Lifecycle;
-import cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.OrganizationFact;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -62,7 +62,7 @@ class ActivityAudienceAccessTest {
         when(people.trustedBoundPerson(42)).thenReturn("p1");
         assertUnavailable(() -> visibility.visible(8, 42L));
         assertUnavailable(() -> visibility.audience(42L));
-        when(people.lifecycle("p1")).thenReturn(new Lifecycle("ARCHIVED"));
+        when(people.lifecycle("p1")).thenReturn(new PersonLifecycle("ARCHIVED"));
         assertFalse(visibility.visible(8, 42L));
         assertEquals(ANONYMOUS, visibility.audience(42L));
 
@@ -203,7 +203,7 @@ class ActivityAudienceAccessTest {
 
     private void activePerson() {
         when(people.trustedBoundPerson(42)).thenReturn("p1");
-        when(people.lifecycle("p1")).thenReturn(new Lifecycle("ACTIVE"));
+        when(people.lifecycle("p1")).thenReturn(new PersonLifecycle("ACTIVE"));
         when(people.now()).thenReturn(NOW);
     }
 

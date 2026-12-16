@@ -178,7 +178,7 @@
  WHERE h.person_id=#{person} AND (e.id IS NULL OR e.aggregate_type&lt;&gt;'PERSON' OR e.aggregate_id&lt;&gt;CAST(h.person_id AS CHAR) OR e.aggregate_version&lt;&gt;h.revision OR h.revision&lt;&gt;(SELECT COUNT(*) FROM person_foundation_event chain WHERE chain.aggregate_type='PERSON' AND chain.aggregate_id=CAST(h.person_id AS CHAR)))</select>
 <select id="allowed" resultType="long" flushCache="true" useCache="false">SELECT COUNT(*) FROM person_profile u LEFT JOIN person_fact_current h ON h.person_id=u.id WHERE <include refid="cn.jualn.miniapp.module.person.mapper.PersonMapper.personFilter"/></select>
 <select id="personCount" resultType="long" flushCache="true" useCache="false">SELECT COUNT(*) FROM person_profile u LEFT JOIN person_fact_current h ON h.person_id=u.id WHERE <include refid="cn.jualn.miniapp.module.person.mapper.PersonMapper.personFilter"/></select>
-<select id="personPage" resultType="cn.jualn.miniapp.module.person.bo.PersonBO$Summary" flushCache="true" useCache="false">SELECT u.id AS person_id,u.real_name,u.status,COALESCE(h.identity_verification,'UNKNOWN') identity_verification,COALESCE(h.membership_verification,'UNKNOWN') membership_verification,NULL disambiguation
+<select id="personPage" resultType="cn.jualn.miniapp.module.person.model.PersonSummary" flushCache="true" useCache="false">SELECT u.id AS person_id,u.real_name,u.status,COALESCE(h.identity_verification,'UNKNOWN') identity_verification,COALESCE(h.membership_verification,'UNKNOWN') membership_verification,NULL disambiguation
  FROM person_profile u LEFT JOIN person_fact_current h ON h.person_id=u.id WHERE <include refid="cn.jualn.miniapp.module.person.mapper.PersonMapper.personFilter"/> ORDER BY u.id LIMIT #{limit} OFFSET #{offset}</select>
 <select id="indeterminateCandidates" resultType="long" flushCache="true" useCache="false">SELECT COUNT(*) FROM person_profile u LEFT JOIN person_fact_current h ON h.person_id=u.id
  WHERE TRUE <include refid="cn.jualn.miniapp.module.person.mapper.PersonMapper.businessCandidates"/>
@@ -293,7 +293,7 @@
  WHERE NOT COALESCE((<include refid="cn.jualn.miniapp.module.person.mapper.PersonMapper.eventProof"/>),FALSE)
  OR s.mode='OPERATE' AND s.source&lt;&gt;'ROOT_OWNER' AND (a.id IS NULL OR a.mode&lt;&gt;'ADMINISTER' OR NOT COALESCE((<include refid="cn.jualn.miniapp.module.person.mapper.PersonMapper.controlContains"/>),FALSE)))
 </select>
-<select id="personGroups" resultType="cn.jualn.miniapp.module.person.bo.PersonBO$OrganizationGroup" flushCache="true" useCache="false">
+<select id="personGroups" resultType="cn.jualn.miniapp.module.person.api.OrganizationGroup" flushCache="true" useCache="false">
  SELECT gm.organization_id,COUNT(DISTINCT u.id) total_persons
  FROM person_profile u LEFT JOIN person_fact_current h ON h.person_id=u.id
  JOIN person_membership gm ON gm.person_id=u.id AND gm.ended_event_id IS NULL AND gm.valid_from&lt;=#{now} AND (gm.valid_until IS NULL OR gm.valid_until&gt;#{now})
@@ -324,7 +324,7 @@
 <select id="organizationMemberCount" resultType="long" flushCache="true" useCache="false">
  SELECT COUNT(*) <include refid="registeredMembersFrom"/>
 </select>
-<select id="organizationMembers" resultType="cn.jualn.miniapp.module.person.bo.PersonBO$LocalMembership" flushCache="true" useCache="false">
+<select id="organizationMembers" resultType="cn.jualn.miniapp.module.person.model.LocalMembership" flushCache="true" useCache="false">
  SELECT m.person_id,m.organization_id,'VERIFIED' verification,'PRESENT' presence,
  m.id membership_id,m.valid_from,CAST(h.revision AS CHAR) version,
  CAST(COALESCE(lm.verified_by,h.membership_verified_by) AS CHAR) verified_by_user_id,

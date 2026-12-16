@@ -1,13 +1,13 @@
 package cn.jualn.miniapp.module.person.service.facts;
 
+import cn.jualn.miniapp.module.person.model.LocalMembership;
+import cn.jualn.miniapp.module.person.model.Verification;
 import static cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.one;
 import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.id;
 
 import cn.jualn.miniapp.module.person.service.support.PersonnelJournal;
 import cn.jualn.miniapp.module.person.service.support.PersonnelValues;
 import org.springframework.transaction.annotation.Isolation;
-import cn.jualn.miniapp.module.person.bo.PersonBO.LocalMembership;
-import cn.jualn.miniapp.module.person.bo.PersonBO.Verification;
 import cn.jualn.miniapp.module.person.entity.PersonRows;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 

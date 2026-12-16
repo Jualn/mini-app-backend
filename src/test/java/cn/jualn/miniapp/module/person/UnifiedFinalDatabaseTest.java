@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.person;
 
+import cn.jualn.miniapp.module.person.model.roster.PersonnelWorkbook;
+import cn.jualn.miniapp.module.person.model.LocalMembership;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels.*;
 
 import cn.jualn.miniapp.module.activity.service.ActivityTestServices;
@@ -214,8 +216,8 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         var change=new cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization("Same organization name","",null,"checked","synthetic","PARTY_BRANCH");
         String org=organizationFacts().createOrganization(1,change,key()).value().organizationId(),hidden=organizationFacts().createOrganization(1,change,key()).value().organizationId();
         long delegate=user(),staff=user(),outsider=user();var rootPerson=create("candidate root");var delegatePerson=create("candidate delegate");var staffPerson=create("inside scoped person");var hiddenPerson=create("outside secret person");
-        for(var p:List.of(rootPerson,delegatePerson,staffPerson))context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,p.value().personId(),org,new cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange(cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind.JOIN,"checked","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,p.value().personId(),org).etag());
-        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,hiddenPerson.value().personId(),hidden,new cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange(cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind.JOIN,"checked","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,hiddenPerson.value().personId(),hidden).etag());
+        for(var p:List.of(rootPerson,delegatePerson,staffPerson))context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,p.value().personId(),org,new LocalMembership.LocalMemberChange(LocalMembership.LocalMemberKind.JOIN,"checked","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,p.value().personId(),org).etag());
+        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,hiddenPerson.value().personId(),hidden,new LocalMembership.LocalMemberChange(LocalMembership.LocalMemberKind.JOIN,"checked","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,hiddenPerson.value().personId(),hidden).etag());
         // Root membership fixture uses a trusted roster binding; Person/membership/source decisions stay real.
         db.update("INSERT INTO person_account_binding(id,user_id,person_id,status,revision,started_at,verification_method,source_reference,started_by) VALUES(?,1,?,'ACTIVE',1,UTC_TIMESTAMP(6),'ROSTER_EXACT_MATCH','isolated roster',2)",key(),rootPerson.value().personId());
         bindings.createUserPersonBinding(1,bind(delegatePerson,delegate),key());bindings.createUserPersonBinding(1,bind(staffPerson,staff),key());bindings.createUserPersonBinding(1,bind(hiddenPerson,outsider),key());
@@ -229,10 +231,10 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         var dependent=grant(delegate,staff,authority.authorityId(),"ORG_MEMBER_READ",selection.target());
         var first=queries().recipientOptions(delegate,authority.authorityId(),"ORG_MEMBER_READ",selection.target(),null,null,1,null);assertNotNull(first.nextCursor());
         var member=context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,staffPerson.value().personId(),org);
-        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,staffPerson.value().personId(),org,new cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange(cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind.REMOVE,"checked","synthetic"),key(),member.etag());
+        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,staffPerson.value().personId(),org,new LocalMembership.LocalMemberChange(LocalMembership.LocalMemberKind.REMOVE,"checked","synthetic"),key(),member.etag());
         assertFalse(reader().read(staff).canUseAdmin());
         assertThrows(ContractProblemException.class,()->queries().recipientOptions(delegate,authority.authorityId(),"ORG_MEMBER_READ",selection.target(),null,null,1,first.nextCursor()));
-        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,staffPerson.value().personId(),org,new cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange(cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind.JOIN,"checked","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,staffPerson.value().personId(),org).etag());
+        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,staffPerson.value().personId(),org,new LocalMembership.LocalMemberChange(LocalMembership.LocalMemberKind.JOIN,"checked","synthetic"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,staffPerson.value().personId(),org).etag());
         assertFalse(reader().read(staff).canUseAdmin());
     }
 
@@ -366,7 +368,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         assertEquals(403,assertThrows(ContractProblemException.class,()->importRoster(roster,editor,org,"ImportMustNotAdd",key(),"Class")).getStatus().value());
         assertEquals(before,count("person_profile"));
 
-        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,person,other,new cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberChange(cn.jualn.miniapp.module.person.bo.PersonBO.LocalMemberKind.JOIN,"verified","source"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,person,other).etag());
+        context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).changeLocalMembership(1,person,other,new LocalMembership.LocalMemberChange(LocalMembership.LocalMemberKind.JOIN,"verified","source"),key(),context.getBean(cn.jualn.miniapp.module.person.service.facts.PersonMembershipFacts.class).localMembership(1,person,other).etag());
         assertTrue(directory.member(editor,org,person).editableFields().isEmpty());
     }
     @Test void businessAuthorizationPartyAddTransferAndBindingAreIndependent() throws Exception {
@@ -416,7 +418,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         wire("POST",base+"/account-binding",body,key(),"W/"+linked.etag(),"application/json",400);
     }
 
-    cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.Workbook partyWorkbook(long actor,String org,String name,String number) throws Exception {
+    PersonnelWorkbook partyWorkbook(long actor,String org,String name,String number) throws Exception {
         var roster=context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterImports.class);
         byte[] bytes;
         try(var workbook=new org.apache.poi.xssf.usermodel.XSSFWorkbook();var out=new java.io.ByteArrayOutputStream()) {
@@ -429,7 +431,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         var mapping=new cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.Mapping(0,1,new cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.Columns(1,2,3,4),List.of(new cn.jualn.miniapp.module.person.model.roster.RosterWorkbookModels.StageValue("activist","PARTY_ACTIVIST")));
         var mapped=roster.map(actor,uploaded.value().importId(),mapping,key(),uploaded.etag());
         var rows=roster.rows(actor,uploaded.value().importId(),1,20,"FULL_REVIEW");
-        return new cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.Workbook(uploaded.value().importId(),rows.value().planId(),mapped.value().version(),List.of(),new cn.jualn.miniapp.module.person.model.roster.RosterImportModels.ReviewDecision(List.of()),List.of(),List.of());
+        return new PersonnelWorkbook(uploaded.value().importId(),rows.value().planId(),mapped.value().version(),List.of(),new cn.jualn.miniapp.module.person.model.roster.RosterImportCommand.ReviewDecision(List.of()),List.of(),List.of());
     }
     @Test void businessAuthorizationPartyFullReviewCannotRemoveWithoutRemoveOrCreateWithoutAdd() throws Exception {
         var roster=context.getBean(cn.jualn.miniapp.module.person.service.roster.PartyRosterImports.class);
@@ -446,9 +448,9 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         assertEquals(403,assertThrows(ContractProblemException.class,()->partyWorkbook(binder,org,"ReviewIncluded",number)).getStatus().value());
         var workbook=partyWorkbook(verifier,org,"ReviewIncluded",number);
         var missing=directory.members(verifier,org,1,20,"ReviewMissing").items().get(0);
-        var removal=new cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.Workbook(workbook.importId(),workbook.parsedPlanId(),workbook.version(),List.of(),new cn.jualn.miniapp.module.person.model.roster.RosterImportModels.ReviewDecision(List.of(new cn.jualn.miniapp.module.person.model.roster.RosterImportModels.MissingMemberDecision(missing.membershipId(),"REMOVE",null))),List.of(),List.of());
+        var removal=new PersonnelWorkbook(workbook.importId(),workbook.parsedPlanId(),workbook.version(),List.of(),new cn.jualn.miniapp.module.person.model.roster.RosterImportCommand.ReviewDecision(List.of(new cn.jualn.miniapp.module.person.model.roster.RosterImportCommand.MissingMemberDecision(missing.membershipId(),"REMOVE",null))),List.of(),List.of());
         assertEquals(403,assertThrows(ContractProblemException.class,()->plans.preview(verifier,org,new cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.Request("FULL_REVIEW",null,removal))).getStatus().value());
-        var retain=new cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.Workbook(workbook.importId(),workbook.parsedPlanId(),workbook.version(),List.of(),new cn.jualn.miniapp.module.person.model.roster.RosterImportModels.ReviewDecision(List.of(new cn.jualn.miniapp.module.person.model.roster.RosterImportModels.MissingMemberDecision(missing.membershipId(),"RETAIN","verified present"))),List.of(),List.of());
+        var retain=new PersonnelWorkbook(workbook.importId(),workbook.parsedPlanId(),workbook.version(),List.of(),new cn.jualn.miniapp.module.person.model.roster.RosterImportCommand.ReviewDecision(List.of(new cn.jualn.miniapp.module.person.model.roster.RosterImportCommand.MissingMemberDecision(missing.membershipId(),"RETAIN","verified present"))),List.of(),List.of());
         var plan=plans.preview(verifier,org,new cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.Request("FULL_REVIEW",null,retain));
         plans.commit(verifier,org,plan.planId(),new cn.jualn.miniapp.module.person.service.roster.PartyPersonnelPlans.Confirm("verified","source",plan.planToken()),key());
         assertEquals("COMPLETE",context.getBean(cn.jualn.miniapp.module.person.service.facts.RosterCompletenessGovernance.class).rosterCompleteness(verifier,org).value().status());
