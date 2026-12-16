@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.publicevent.service.compatibility;
 
-import cn.jualn.miniapp.module.eventcontent.bo.EventActionBO;
-import cn.jualn.miniapp.module.eventcontent.bo.EventSectionBO;
+import cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction;
+import cn.jualn.miniapp.module.eventcontent.model.EventContentSection;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
 import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
 import java.time.LocalDate;
@@ -30,8 +30,8 @@ public class LegacyEventUpdate {
     private Integer eventType;
     private String editionLabel;
 
-    private List<EventSectionBO> sections;
-    private List<EventActionBO> actions;
+    private List<EventContentSection> sections;
+    private List<EventParticipationAction> actions;
 
     private Long id;
     private String title;

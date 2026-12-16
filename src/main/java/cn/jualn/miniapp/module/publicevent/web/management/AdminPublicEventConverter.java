@@ -2,9 +2,9 @@ package cn.jualn.miniapp.module.publicevent.web.management;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.config.TimeConfig;
-import cn.jualn.miniapp.module.eventcontent.bo.EventActionBO;
-import cn.jualn.miniapp.module.eventcontent.bo.EventContactBO;
-import cn.jualn.miniapp.module.eventcontent.bo.EventSectionBO;
+import cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction;
+import cn.jualn.miniapp.module.eventcontent.model.EventContact;
+import cn.jualn.miniapp.module.eventcontent.model.EventContentSection;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentLink;
 import cn.jualn.miniapp.module.publicevent.model.PublicEventDetail;
 import cn.jualn.miniapp.module.publicevent.service.management.AdminPublicEventPage;
@@ -78,11 +78,11 @@ public class AdminPublicEventConverter {
                 new PublicEventDetailResponse.TimelineNode(item.getNodeKey(), timelineType(item.getNodeType()), item.getLabel(),
                         item.getDescription(), TimelineSchedulePolicy.view(item), item.getLocation(), item.getSortOrder())).toList());
         draft.setSections(safe(value.getSections()).stream().sorted(Comparator
-                .comparingInt(EventSectionBO::getSortOrder).thenComparing(EventSectionBO::getSectionKey)).map(item ->
+                .comparingInt(EventContentSection::getSortOrder).thenComparing(EventContentSection::getSectionKey)).map(item ->
                 new PublicEventDetailResponse.Section(item.getSectionKey(), item.getTitle(), item.getContent(),
                         Integer.valueOf(1).equals(item.getContentFormat()) ? "MARKDOWN" : "PLAIN_TEXT", item.getSortOrder())).toList());
         draft.setActions(safe(value.getActions()).stream().sorted(Comparator
-                .comparingInt(EventActionBO::getSortOrder).thenComparing(EventActionBO::getActionKey)).map(item ->
+                .comparingInt(EventParticipationAction::getSortOrder).thenComparing(EventParticipationAction::getActionKey)).map(item ->
                 new PublicEventDetailResponse.Action(item.getActionKey(), actionType(item.getActionType()), item.getLabel(),
                         item.getDescription(), item.getTargetValue(), string(item.getAttachmentId()), item.getSortOrder())).toList());
         draft.setContacts(contacts(value.getContactsJson()).stream().map(item ->
@@ -103,14 +103,14 @@ public class AdminPublicEventConverter {
         return builder.build();
     }
 
-    private EventSectionBO section(AdminPublicEventSaveRequest.Section value) {
-        return EventSectionBO.builder().sectionKey(value.getSectionKey()).title(value.getTitle().trim())
+    private EventContentSection section(AdminPublicEventSaveRequest.Section value) {
+        return EventContentSection.builder().sectionKey(value.getSectionKey()).title(value.getTitle().trim())
                 .content(value.getContent()).contentFormat("MARKDOWN".equals(value.getFormat()) ? 1 : 0)
                 .sortOrder(value.getDisplayOrder()).build();
     }
 
-    private EventActionBO action(AdminPublicEventSaveRequest.Action value) {
-        return EventActionBO.builder().actionKey(value.getActionKey()).actionType(actionType(value.getType()))
+    private EventParticipationAction action(AdminPublicEventSaveRequest.Action value) {
+        return EventParticipationAction.builder().actionKey(value.getActionKey()).actionType(actionType(value.getType()))
                 .label(value.getTitle().trim()).description(trim(value.getDescription())).targetValue(trim(value.getUrl()))
                 .attachmentId(id(value.getAttachmentId(), "attachmentId")).sortOrder(value.getDisplayOrder()).build();
     }
@@ -137,11 +137,11 @@ public class AdminPublicEventConverter {
         }
     }
 
-    private List<EventContactBO> contacts(String value) {
+    private List<EventContact> contacts(String value) {
         if (value == null || value.isBlank()) return List.of();
         try {
-            List<EventContactBO> result = new ArrayList<>();
-            for (JsonNode item : JSON.readTree(value)) result.add(new EventContactBO(item.path("contactKey").asText(),
+            List<EventContact> result = new ArrayList<>();
+            for (JsonNode item : JSON.readTree(value)) result.add(new EventContact(item.path("contactKey").asText(),
                     item.path("name").asText(), item.path("contact").asText(),
                     item.hasNonNull("remark") ? item.get("remark").asText() : null));
             return result;

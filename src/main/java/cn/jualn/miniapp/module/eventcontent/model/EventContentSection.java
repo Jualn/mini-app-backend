@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.eventcontent.bo;
+package cn.jualn.miniapp.module.eventcontent.model;
 
 import lombok.*;
 
@@ -6,7 +6,7 @@ import lombok.*;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class EventSectionBO {
+public class EventContentSection {
     private String sectionKey;
     private Integer contentFormat;
     private Long id;
@@ -14,4 +14,3 @@ public class EventSectionBO {
     private String content;
     private Integer sortOrder;
 }
-

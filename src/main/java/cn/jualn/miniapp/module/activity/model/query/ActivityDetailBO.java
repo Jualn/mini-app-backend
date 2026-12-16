@@ -36,7 +36,7 @@ public class ActivityDetailBO {
     private Integer lifecycleStatus;
     private String contactsJson;
     private String audienceDepartmentIds;
-    private java.util.List<cn.jualn.miniapp.module.eventcontent.bo.EventContactBO> contacts;
+    private java.util.List<cn.jualn.miniapp.module.eventcontent.model.EventContact> contacts;
     private ActivityFormBO registrationForm;
     private String participationState;
     private Long submittedCount;
@@ -54,8 +54,8 @@ public class ActivityDetailBO {
     private Integer capacity;
     private Long coverAttachmentId;
 
-    private java.util.List<cn.jualn.miniapp.module.eventcontent.bo.EventSectionBO> sections;
-    private java.util.List<cn.jualn.miniapp.module.eventcontent.bo.EventActionBO> actions;
+    private java.util.List<cn.jualn.miniapp.module.eventcontent.model.EventContentSection> sections;
+    private java.util.List<cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction> actions;
 
 
     private Long id;

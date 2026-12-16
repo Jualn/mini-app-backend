@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.eventcontent.bo;
+package cn.jualn.miniapp.module.eventcontent.model;
 
 import lombok.*;
 
@@ -6,7 +6,7 @@ import lombok.*;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class EventActionBO {
+public class EventParticipationAction {
     private String actionKey;
     private Long id;
     private Integer actionType;
@@ -18,4 +18,3 @@ public class EventActionBO {
     private Boolean isRequired;
     private Integer sortOrder;
 }
-

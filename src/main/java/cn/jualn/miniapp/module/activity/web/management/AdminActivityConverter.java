@@ -11,9 +11,9 @@ import cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityFormPolicy;
 import cn.jualn.miniapp.module.activity.web.query.ActivityDetailResponse;
 import cn.jualn.miniapp.module.activity.web.query.ActivitySummaryVO;
-import cn.jualn.miniapp.module.eventcontent.bo.EventActionBO;
-import cn.jualn.miniapp.module.eventcontent.bo.EventContactBO;
-import cn.jualn.miniapp.module.eventcontent.bo.EventSectionBO;
+import cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction;
+import cn.jualn.miniapp.module.eventcontent.model.EventContact;
+import cn.jualn.miniapp.module.eventcontent.model.EventContentSection;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentLink;
 import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
 import cn.jualn.miniapp.module.timeline.model.TimelineSemantic;
@@ -99,11 +99,11 @@ public class AdminActivityConverter {
                 item.getNodeKey(), timelineType(item.getNodeType()), item.getLabel(), item.getDescription(),
                 TimelineSchedulePolicy.view(item), item.getLocation(), item.getSortOrder())).toList());
         draft.setSections(safe(value.getSections()).stream().sorted(java.util.Comparator
-                .comparingInt(EventSectionBO::getSortOrder).thenComparing(EventSectionBO::getSectionKey)).map(item -> new ActivityDetailResponse.Section(
+                .comparingInt(EventContentSection::getSortOrder).thenComparing(EventContentSection::getSectionKey)).map(item -> new ActivityDetailResponse.Section(
                 item.getSectionKey(), item.getTitle(), item.getContent(),
                 Integer.valueOf(1).equals(item.getContentFormat()) ? "MARKDOWN" : "PLAIN_TEXT", item.getSortOrder())).toList());
         draft.setActions(safe(value.getActions()).stream().sorted(java.util.Comparator
-                .comparingInt(EventActionBO::getSortOrder).thenComparing(EventActionBO::getActionKey)).map(item -> new ActivityDetailResponse.Action(
+                .comparingInt(EventParticipationAction::getSortOrder).thenComparing(EventParticipationAction::getActionKey)).map(item -> new ActivityDetailResponse.Action(
                 item.getActionKey(), actionType(item.getActionType()), item.getLabel(), item.getDescription(),
                 item.getTargetValue(), string(item.getAttachmentId()), item.getSortOrder())).toList());
         draft.setContacts(contacts(value.getContactsJson(), null, null).stream().map(item -> new ActivityDetailResponse.Contact(
@@ -135,14 +135,14 @@ public class AdminActivityConverter {
         return builder.build();
     }
 
-    private EventSectionBO section(AdminActivitySaveRequest.Section value) {
-        return EventSectionBO.builder().sectionKey(value.getSectionKey()).title(value.getTitle().trim())
+    private EventContentSection section(AdminActivitySaveRequest.Section value) {
+        return EventContentSection.builder().sectionKey(value.getSectionKey()).title(value.getTitle().trim())
                 .content(value.getContent()).contentFormat("MARKDOWN".equals(value.getFormat()) ? 1 : 0)
                 .sortOrder(value.getDisplayOrder()).build();
     }
 
-    private EventActionBO action(AdminActivitySaveRequest.Action value) {
-        return EventActionBO.builder().actionKey(value.getActionKey()).actionType(actionType(value.getType()))
+    private EventParticipationAction action(AdminActivitySaveRequest.Action value) {
+        return EventParticipationAction.builder().actionKey(value.getActionKey()).actionType(actionType(value.getType()))
                 .label(value.getTitle().trim()).description(trim(value.getDescription())).targetValue(trim(value.getUrl()))
                 .attachmentId(id(value.getAttachmentId(), "attachmentId")).sortOrder(value.getDisplayOrder()).build();
     }
@@ -215,13 +215,13 @@ public class AdminActivityConverter {
         return new ActivityDetailResponse.RegistrationForm(fields, schema.path("allowModification").asBoolean());
     }
 
-    private List<EventContactBO> contacts(String value, String legacyName, String legacyContact) {
+    private List<EventContact> contacts(String value, String legacyName, String legacyContact) {
         if (value == null || value.isBlank()) return legacyContact == null ? List.of()
-                : List.of(new EventContactBO("primary", legacyName == null ? "联系人" : legacyName, legacyContact, null));
+                : List.of(new EventContact("primary", legacyName == null ? "联系人" : legacyName, legacyContact, null));
         try {
-            List<EventContactBO> result = new ArrayList<>();
+            List<EventContact> result = new ArrayList<>();
             for (JsonNode item : JSON.readTree(value))
-                result.add(new EventContactBO(item.path("contactKey").asText(),
+                result.add(new EventContact(item.path("contactKey").asText(),
                         item.path("name").asText(), item.path("contact").asText(),
                         item.hasNonNull("remark") ? item.get("remark").asText() : null));
             return result;

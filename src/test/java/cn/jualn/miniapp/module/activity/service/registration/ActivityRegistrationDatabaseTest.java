@@ -235,7 +235,7 @@ class ActivityRegistrationDatabaseTest {
     }
     ActivityTestServices activityOwner(boolean enabled) {
         var content = mock(cn.jualn.miniapp.module.eventcontent.service.EventContentService.class);
-        var savedActions = new java.util.concurrent.atomic.AtomicReference<List<cn.jualn.miniapp.module.eventcontent.bo.EventActionBO>>(List.of());
+        var savedActions = new java.util.concurrent.atomic.AtomicReference<List<cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction>>(List.of());
         doNothing().when(content).saveSections(any(), anyLong(), any());
         doAnswer(invocation -> { savedActions.set(invocation.getArgument(2)); return null; })
                 .when(content).saveActions(any(), anyLong(), any());
@@ -271,7 +271,7 @@ class ActivityRegistrationDatabaseTest {
                 .category(cn.jualn.miniapp.module.activity.model.ActivityCategory.OTHER).audienceDepartmentIds("[]")
                 .registrationMode(2).participantMode(1).formSchema(parse(schema)).capacity(2).capacityUnit(1)
                 .contactsJson("[]")
-                .sections(List.of(cn.jualn.miniapp.module.eventcontent.bo.EventSectionBO.builder()
+                .sections(List.of(cn.jualn.miniapp.module.eventcontent.model.EventContentSection.builder()
                         .sectionKey("intro").title("介绍").content("表单介绍").contentFormat(0).sortOrder(0).build()))
                 .actions(List.of())
                 .timelineItems(List.of(cn.jualn.miniapp.module.timeline.bo.TimelineItemBO.builder()

@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.eventcontent.service;
 
-import cn.jualn.miniapp.module.eventcontent.bo.EventContactBO;
+import cn.jualn.miniapp.module.eventcontent.model.EventContact;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -16,21 +16,21 @@ import org.springframework.stereotype.Component;
 public class EventContactCodec {
     private final ObjectMapper objectMapper;
 
-    public List<EventContactBO> read(String contactsJson, String legacyJson, String legacyName, String legacyPhone) {
+    public List<EventContact> read(String contactsJson, String legacyJson, String legacyName, String legacyPhone) {
         if (contactsJson != null && !contactsJson.isBlank()) {
             JsonNode contacts = parse(contactsJson);
             if (!contacts.isArray()) {
                 throw new IllegalStateException("Stored contacts must be an array");
             }
             if (!contacts.isEmpty()) {
-                var result = new ArrayList<EventContactBO>();
+                var result = new ArrayList<EventContact>();
                 var keys = new HashSet<String>();
                 for (JsonNode contact : contacts) {
                     String key = required(contact, "contactKey");
                     if (!keys.add(key)) {
                         throw new IllegalStateException("Duplicate stored contact key");
                     }
-                    result.add(new EventContactBO(key, required(contact, "name"),
+                    result.add(new EventContact(key, required(contact, "name"),
                             required(contact, "contact"), contact.hasNonNull("remark") ? contact.get("remark").asText() : null));
                 }
                 return List.copyOf(result);
@@ -48,10 +48,7 @@ public class EventContactCodec {
         if (legacyName == null && legacyPhone == null) {
             return List.of();
         }
-//        if (legacyPhone == null || legacyPhone.isBlank()) {
-//            throw new IllegalStateException("Legacy contact has no contact value");
-//        }
-        return List.of(new EventContactBO("primary",
+        return List.of(new EventContact("primary",
                 legacyName == null || legacyName.isBlank() ? "联系人" : legacyName, legacyPhone, null));
     }
 

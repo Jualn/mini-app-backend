@@ -17,7 +17,7 @@ import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand;
-import cn.jualn.miniapp.module.eventcontent.bo.EventActionBO;
+import cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction;
 import cn.jualn.miniapp.module.activity.web.management.AdminActivityConverter;
 import cn.jualn.miniapp.module.activity.service.query.ActivityReadModelMapper;
 import cn.jualn.miniapp.module.activity.entity.Activity;
@@ -148,7 +148,7 @@ class ActivityFormVersionServiceTest {
         when(activities.selectForUpdate(ACTIVITY_ID)).thenReturn(before, before, saved);
         when(timelines.listTimelinesByTarget(TargetType.ACTIVITY, ACTIVITY_ID)).thenReturn(registrationTimeline());
         when(content.actions(TargetType.ACTIVITY, ACTIVITY_ID)).thenReturn(List.of(
-                cn.jualn.miniapp.module.eventcontent.bo.EventActionBO.builder()
+                cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction.builder()
                         .actionType(7).targetValue("https://example.test/register").build()));
 
         service.drafts().updateAdminActivity(command(4));
@@ -275,10 +275,10 @@ class ActivityFormVersionServiceTest {
                 IntStream.rangeClosed(1, 8).mapToObj(type -> Arguments.of(mode, type)));
     }
 
-    private EventActionBO participationAction(int type) {
+    private EventParticipationAction participationAction(int type) {
         String url = type == 3 ? "mailto:office@example.test"
                 : (type == 2 || type == 8) ? null : "https://example.test/participate";
-        return EventActionBO.builder().actionKey("participate").actionType(type).label("参与入口")
+        return EventParticipationAction.builder().actionKey("participate").actionType(type).label("参与入口")
                 .description("按说明完成参与步骤").targetValue(url).sortOrder(0).build();
     }
 
@@ -294,7 +294,7 @@ class ActivityFormVersionServiceTest {
                         .startTime(LocalDateTime.of(2027, 1, 1, 12, 0)).startPrecision(2).endPrecision(0)
                         .sortOrder(0).build()) : List.of())
                 .sections(List.of()).actions(registrationMode == 4 ? List.of(
-                        cn.jualn.miniapp.module.eventcontent.bo.EventActionBO.builder().actionKey("external")
+                        cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction.builder().actionKey("external")
                                 .actionType(7).label("外部步骤").targetValue("https://example.test/register")
                                 .sortOrder(0).build()) : List.of())
                 .attachmentLinks(List.of()).build();

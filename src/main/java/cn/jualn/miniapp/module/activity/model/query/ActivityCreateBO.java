@@ -28,8 +28,8 @@ public class ActivityCreateBO {
     private java.time.LocalDateTime registrationStart;
     private java.time.LocalDateTime registrationEnd;
 
-    private java.util.List<cn.jualn.miniapp.module.eventcontent.bo.EventSectionBO> sections;
-    private java.util.List<cn.jualn.miniapp.module.eventcontent.bo.EventActionBO> actions;
+    private java.util.List<cn.jualn.miniapp.module.eventcontent.model.EventContentSection> sections;
+    private java.util.List<cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction> actions;
 
 
     private String title;

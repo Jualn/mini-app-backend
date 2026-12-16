@@ -2,8 +2,8 @@ package cn.jualn.miniapp.module.publicevent.web.query;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.config.TimeConfig;
-import cn.jualn.miniapp.module.eventcontent.bo.EventActionBO;
-import cn.jualn.miniapp.module.eventcontent.bo.EventSectionBO;
+import cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction;
+import cn.jualn.miniapp.module.eventcontent.model.EventContentSection;
 import cn.jualn.miniapp.module.media.api.attachment.AttachmentConverter;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import cn.jualn.miniapp.module.publicevent.model.PublicEventDetail;
@@ -85,13 +85,13 @@ public class PublicEventResourceConverter {
                 .sorted(Comparator.comparing(TimelineFactBO::getSortOrder)
                         .thenComparing(TimelineFactBO::getNodeKey)).map(this::timeline).toList());
         result.setSections(value.getSections().stream()
-                .sorted(Comparator.comparing(EventSectionBO::getSortOrder)
-                        .thenComparing(EventSectionBO::getSectionKey)).map(item -> new PublicEventDetailResponse.Section(
+                .sorted(Comparator.comparing(EventContentSection::getSortOrder)
+                        .thenComparing(EventContentSection::getSectionKey)).map(item -> new PublicEventDetailResponse.Section(
                 Objects.requireNonNull(item.getSectionKey(), "section key"), item.getTitle(), item.getContent(),
                 Integer.valueOf(1).equals(item.getContentFormat()) ? "MARKDOWN" : "PLAIN_TEXT", item.getSortOrder())).toList());
         result.setActions(value.getActions().stream()
-                .sorted(Comparator.comparing(EventActionBO::getSortOrder)
-                        .thenComparing(EventActionBO::getActionKey)).map(item -> new PublicEventDetailResponse.Action(
+                .sorted(Comparator.comparing(EventParticipationAction::getSortOrder)
+                        .thenComparing(EventParticipationAction::getActionKey)).map(item -> new PublicEventDetailResponse.Action(
                 Objects.requireNonNull(item.getActionKey(), "action key"), actionType(item.getActionType()),
                 item.getLabel(), item.getDescription(), item.getTargetValue(),
                 item.getAttachmentId() == null ? null : item.getAttachmentId().toString(), item.getSortOrder())).toList());

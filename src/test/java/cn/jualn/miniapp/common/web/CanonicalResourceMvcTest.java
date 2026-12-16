@@ -17,8 +17,8 @@ import cn.jualn.miniapp.module.activity.web.registration.PersonalRegistrationCon
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
 import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
-import cn.jualn.miniapp.module.eventcontent.bo.EventContactBO;
-import cn.jualn.miniapp.module.eventcontent.bo.EventActionBO;
+import cn.jualn.miniapp.module.eventcontent.model.EventContact;
+import cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction;
 import cn.jualn.miniapp.module.publicevent.model.PublicEventDetail;
 import cn.jualn.miniapp.module.publicevent.service.subscription.SubscriptionState;
 import cn.jualn.miniapp.module.publicevent.web.query.CanonicalPublicEventController;
@@ -103,8 +103,8 @@ class CanonicalResourceMvcTest {
                 .registrationMode(3).participantMode(1).publishStatus(1).lifecycleStatus(0)
                 .cardTimeline(deadline)
                 .evaluatedAt(LocalDateTime.of(2026, 9, 13, 12, 0)).participationState("EXTERNAL")
-                .contacts(List.of(new EventContactBO("office-b", "B", "b@example.test", null),
-                        new EventContactBO("office-a", "A", "a@example.test", "Evenings")))
+                .contacts(List.of(new EventContact("office-b", "B", "b@example.test", null),
+                        new EventContact("office-a", "A", "a@example.test", "Evenings")))
                 .sections(List.of()).actions(List.of()).timelineItems(List.of(deadline))
                 .attachmentItems(List.of()).build();
         when(activities.getActivityResource(9L)).thenReturn(value);
@@ -127,8 +127,8 @@ class CanonicalResourceMvcTest {
     void publicEventPreservesMultipleContactsAndTerminalLifecycle() throws Exception {
         var value = PublicEventDetail.builder().id(4L).title("Results").summary("Summary")
                 .eventType(1).sourceName("Office").publishStatus(1).lifecycleStatus(1)
-                .contacts(List.of(new EventContactBO("one", "One", "123", null),
-                        new EventContactBO("two", "Two", "456", null)))
+                .contacts(List.of(new EventContact("one", "One", "123", null),
+                        new EventContact("two", "Two", "456", null)))
                 .sections(List.of()).actions(List.of()).timelineItems(List.of()).attachmentItems(List.of()).build();
         when(events.getPublicEventResource(4L)).thenReturn(value);
         mvc.perform(get("/v1/public-events/4")).andExpect(status().isOk())
@@ -189,7 +189,7 @@ class CanonicalResourceMvcTest {
         var types = List.of("OFFICIAL_SITE", "JOIN_GROUP", "EMAIL_SUBMISSION", "OFFICIAL_NOTICE",
                 "VIEW_ATTACHMENT", "DOWNLOAD", "EXTERNAL_REGISTRATION", "OTHER");
         var actions = java.util.stream.IntStream.range(0, types.size()).mapToObj(index ->
-                EventActionBO.builder().actionKey("action-" + index).actionType(index + 1)
+                EventParticipationAction.builder().actionKey("action-" + index).actionType(index + 1)
                         .label(types.get(index)).description("Synthetic action")
                         .targetValue("EMAIL_SUBMISSION".equals(types.get(index))
                                 ? "mailto:office@example.test" : "https://example.test/action/" + index)

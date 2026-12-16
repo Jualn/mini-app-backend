@@ -158,13 +158,13 @@ public class ActivityResourceConverter {
                         .thenComparing(cn.jualn.miniapp.module.timeline.bo.TimelineFactBO::getNodeKey)).map(this::timeline).toList());
         if (value.getCardTimeline() != null) result.setCardTimeline(timeline(value.getCardTimeline()));
         result.setSections(value.getSections().stream()
-                .sorted(java.util.Comparator.comparing(cn.jualn.miniapp.module.eventcontent.bo.EventSectionBO::getSortOrder)
-                        .thenComparing(cn.jualn.miniapp.module.eventcontent.bo.EventSectionBO::getSectionKey)).map(item -> new ActivityDetailResponse.Section(
+                .sorted(java.util.Comparator.comparing(cn.jualn.miniapp.module.eventcontent.model.EventContentSection::getSortOrder)
+                        .thenComparing(cn.jualn.miniapp.module.eventcontent.model.EventContentSection::getSectionKey)).map(item -> new ActivityDetailResponse.Section(
                 Objects.requireNonNull(item.getSectionKey(), "section key"), item.getTitle(), item.getContent(),
                 Integer.valueOf(1).equals(item.getContentFormat()) ? "MARKDOWN" : "PLAIN_TEXT", item.getSortOrder())).toList());
         result.setActions(value.getActions().stream()
-                .sorted(java.util.Comparator.comparing(cn.jualn.miniapp.module.eventcontent.bo.EventActionBO::getSortOrder)
-                        .thenComparing(cn.jualn.miniapp.module.eventcontent.bo.EventActionBO::getActionKey)).map(item -> new ActivityDetailResponse.Action(
+                .sorted(java.util.Comparator.comparing(cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction::getSortOrder)
+                        .thenComparing(cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction::getActionKey)).map(item -> new ActivityDetailResponse.Action(
                 Objects.requireNonNull(item.getActionKey(), "action key"), actionType(item.getActionType()),
                 item.getLabel(), item.getDescription(), item.getTargetValue(),
                 item.getAttachmentId() == null ? null : item.getAttachmentId().toString(), item.getSortOrder())).toList());

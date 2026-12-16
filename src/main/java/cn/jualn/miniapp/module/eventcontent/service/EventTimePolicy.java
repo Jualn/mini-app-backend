@@ -8,7 +8,7 @@ import java.time.LocalTime;
 public final class EventTimePolicy {
     private EventTimePolicy() {}
 
-    public static int precision(LocalDateTime value, Integer precision) {
+    static int precision(LocalDateTime value, Integer precision) {
         int result = precision == null ? (value == null ? 0 : 2) : precision;
         if (result < 0 || result > 2 || (value == null && result != 0))
             throw invalid("时间与精度不匹配");
@@ -17,7 +17,7 @@ public final class EventTimePolicy {
         return result;
     }
 
-    public static void range(LocalDateTime start, LocalDateTime end) {
+    private static void range(LocalDateTime start, LocalDateTime end) {
         if (start != null && end != null && end.isBefore(start)) throw invalid("结束时间不能早于开始时间");
     }
 
@@ -29,12 +29,13 @@ public final class EventTimePolicy {
         } else range(start, end);
     }
 
-    public static LocalDateTime exclusiveEnd(LocalDateTime end, Integer precision) {
+    private static LocalDateTime exclusiveEnd(LocalDateTime end, Integer precision) {
         if (end == null || precision == null || precision == 0) return null;
         return precision == 1 ? end.toLocalDate().plusDays(1).atStartOfDay() : end;
     }
 
-    public static String registration(int publication, Integer mode, LocalDateTime start, Integer startPrecision,
+    // Legacy window semantics only; Activity owns current participation eligibility.
+    static String registration(int publication, Integer mode, LocalDateTime start, Integer startPrecision,
                                       LocalDateTime end, Integer endPrecision, LocalDateTime now) {
         if (publication != 1) return "UNAVAILABLE";
         if (mode == null || mode == 0) return "UNKNOWN";

@@ -51,8 +51,8 @@ public class AdminActivityDetailBO {
     private Integer capacityUnit;
     private Integer officialCapacity;
     private Long coverAttachmentId;
-    private java.util.List<cn.jualn.miniapp.module.eventcontent.bo.EventSectionBO> sections;
-    private java.util.List<cn.jualn.miniapp.module.eventcontent.bo.EventActionBO> actions;
+    private java.util.List<cn.jualn.miniapp.module.eventcontent.model.EventContentSection> sections;
+    private java.util.List<cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction> actions;
 
 
     private Long id;

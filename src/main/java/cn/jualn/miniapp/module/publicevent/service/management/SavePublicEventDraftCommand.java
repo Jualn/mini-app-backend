@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.publicevent.service.management;
 
-import cn.jualn.miniapp.module.eventcontent.bo.EventActionBO;
-import cn.jualn.miniapp.module.eventcontent.bo.EventSectionBO;
+import cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction;
+import cn.jualn.miniapp.module.eventcontent.model.EventContentSection;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentLink;
 import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
 import java.util.List;
@@ -22,8 +22,8 @@ public class SavePublicEventDraftCommand {
     private String officialUrl;
     private Long coverAttachmentId;
     private String contactsJson;
-    private List<EventSectionBO> sections;
-    private List<EventActionBO> actions;
+    private List<EventContentSection> sections;
+    private List<EventParticipationAction> actions;
     private List<AttachmentLink> attachmentLinks;
     private List<TimelineItemBO> timeline;
 }

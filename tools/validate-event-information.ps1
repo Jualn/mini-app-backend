@@ -15,7 +15,7 @@ if ($JdbcUrl -and $JdbcUrl -notmatch '^jdbc:mysql://127\.0\.0\.1:[0-9]+/[a-zA-Z0
 $projectDirectory = Split-Path $PSScriptRoot -Parent
 if (-not $Maven) { $Maven = Join-Path $projectDirectory 'mvnw.cmd' }
 $temporaryPom = Join-Path $projectDirectory (".event-validation-" + [guid]::NewGuid().ToString('N') + ".pom.xml")
-$tests = @('ActivityFormPolicyTest','ActivityRegistrationDatabaseTest','EventContentServiceImplTest','MediaAttachmentIdentityTest','TimelineIdentityTest',
+$tests = @('ActivityFormPolicyTest','ActivityRegistrationDatabaseTest','EventContentServiceTest','MediaAttachmentIdentityTest','TimelineIdentityTest',
     'AdminActivityConverterTest','MediaServiceImplTest','TimelineServiceImplTest',
     'EventTimePolicyTest','EventInformationDatabaseTest','OperationsPublishingTest','OperationsRequestContractTest','OperationsReminderTest','ActivityAuditCallbackTest','OperationsEventDatabaseTest',
     'ActivityServiceImplTest','PublicEventServiceImplTest','ActivityEnrollmentServiceImplTest','PublicEventSubscriptionServiceImplTest')

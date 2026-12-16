@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.module.publicevent.model;
 
-import cn.jualn.miniapp.module.eventcontent.bo.EventActionBO;
-import cn.jualn.miniapp.module.eventcontent.bo.EventContactBO;
-import cn.jualn.miniapp.module.eventcontent.bo.EventSectionBO;
+import cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction;
+import cn.jualn.miniapp.module.eventcontent.model.EventContact;
+import cn.jualn.miniapp.module.eventcontent.model.EventContentSection;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import java.time.LocalDateTime;
@@ -22,7 +22,7 @@ import lombok.NoArgsConstructor;
 public class PublicEventDetail {
     private TimelineFactBO cardTimeline;
     private String contactsJson;
-    private List<EventContactBO> contacts;
+    private List<EventContact> contacts;
     private Long contractVersion;
     private Integer lifecycleStatus;
     private String sourceName;
@@ -41,8 +41,8 @@ public class PublicEventDetail {
     private Integer eventType;
     private String editionLabel;
 
-    private List<EventSectionBO> sections;
-    private List<EventActionBO> actions;
+    private List<EventContentSection> sections;
+    private List<EventParticipationAction> actions;
 
     private Long id;
     private String title;
