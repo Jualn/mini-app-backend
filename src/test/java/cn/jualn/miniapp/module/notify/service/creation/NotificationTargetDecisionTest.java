@@ -6,6 +6,8 @@ import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.article.service.read.ArticleVisibility;
 import cn.jualn.miniapp.module.comment.service.access.CommentSubjectVisibility;
 import cn.jualn.miniapp.module.notify.api.NotificationCreator.Outcome;
+import cn.jualn.miniapp.module.notify.api.ReminderPlanView;
+import cn.jualn.miniapp.module.notify.service.reminder.ReminderOccurrence;
 import cn.jualn.miniapp.module.notify.entity.Notification;
 import cn.jualn.miniapp.module.notify.entity.NotificationSourceReceipt;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
@@ -124,6 +126,39 @@ class NotificationTargetDecisionTest {
         assertEquals(Outcome.DUPLICATE, result.outcome());
         assertEquals(301L, result.notificationId());
         tx.executeWithoutResult(status -> creation.acceptBatch(List.of(payload)));
+        verify(notifications, never()).insert(any(Notification.class));
+        verifyNoInteractions(projection, hints, delivery);
+    }
+
+    @Test void onlyCompletedMatchingActivityOccurrencesMayReuseFrozenContentAcrossPlans() {
+        var plan = ReminderPlanView.builder().id(51L).status(3).sourceType(1).sourceId(7L)
+                .notifyType(NotifyType.ACTIVITY_START_REMINDER.getCode())
+                .subjectStartsAt(java.time.LocalDateTime.of(2030,1,2,3,4)).build();
+        var reminder = NotifyPayload.builder().receiverId(2L).targetType(TargetType.ACTIVITY).targetId(7L)
+                .type(NotifyType.ACTIVITY_START_REMINDER).title("updated presentation")
+                .sourceKey(ReminderOccurrence.sourceKey(plan, 2L)).businessTime(plan.getSubjectStartsAt())
+                .reminderPlanId(plan.getId()).build();
+        var receipt = new NotificationSourceReceipt();
+        receipt.setSourceDigest(NotificationReceiptIdentity.digest(reminder.getSourceKey()));
+        receipt.setIdentityDigest(NotificationReceiptIdentity.identity(reminder));
+        receipt.setContentDigest(NotificationReceiptIdentity.digest("original frozen content"));
+        receipt.setNotificationId(301L);
+        receipt.setDisposedAt(java.time.LocalDateTime.of(2031,1,2,3,4));
+        when(notifications.lockSource(receipt.getSourceDigest())).thenReturn(null, receipt);
+        assertThrows(IllegalStateException.class, () -> tx.executeWithoutResult(status -> creation.acceptActivityReminders(List.of(reminder), plan)));
+        assertThrows(IllegalTransactionStateException.class, () -> creation.acceptActivityReminders(List.of(reminder), plan));
+        tx.executeWithoutResult(status -> creation.acceptActivityReminders(List.of(reminder), plan));
+        assertThrows(IllegalStateException.class, () -> creation.create(reminder));
+        assertThrows(IllegalStateException.class, () -> tx.executeWithoutResult(status -> creation.acceptBatch(List.of(reminder))));
+        receipt.setNotificationId(0L);
+        assertThrows(IllegalStateException.class, () -> tx.executeWithoutResult(status -> creation.acceptActivityReminders(List.of(reminder), plan)));
+        receipt.setNotificationId(301L);
+        receipt.setIdentityDigest(NotificationReceiptIdentity.identity(event(TargetType.ACTIVITY, 3L)));
+        assertThrows(IllegalStateException.class, () -> tx.executeWithoutResult(status -> creation.acceptActivityReminders(List.of(reminder), plan)));
+        var forged = NotifyPayload.builder().receiverId(3L).targetType(TargetType.ACTIVITY).targetId(7L)
+                .type(NotifyType.ACTIVITY_START_REMINDER).sourceKey(reminder.getSourceKey())
+                .businessTime(plan.getSubjectStartsAt()).reminderPlanId(plan.getId()).build();
+        assertThrows(IllegalArgumentException.class, () -> tx.executeWithoutResult(status -> creation.acceptActivityReminders(List.of(forged), plan)));
         verify(notifications, never()).insert(any(Notification.class));
         verifyNoInteractions(projection, hints, delivery);
     }

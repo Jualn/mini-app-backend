@@ -446,7 +446,7 @@ Environment: 使用仓库 Wrapper / 已配置 Java 17 环境；未额外探测
 
 ### Activity V1 Backend 验证
 
-使用 Java 17，先核对独占 MySQL 8.4 实例 UUID；不能指向业务库。`ActivityV1DatabaseTest` 只接受 loopback / `activity_v1_test<数字>`、root/空密码，并在建库前验证 UUID。schema 必须不存在，测试自行执行 V83 带旧数据→V84、空库完整重放与 validate。重跑用同一专用实例的新数字后缀，不能复用已写入的 schema 冒充全新升级。
+使用 Java 17，先核对独占 MySQL 8.4 实例 UUID；不能指向业务库。`ActivityV1DatabaseTest` 只接受 loopback / `activity_v1_test<数字>`、root/空密码，并在建库前验证 UUID。schema 必须不存在，测试自行执行 V83 带旧数据经 V84 升级至当前版本、独立空库完整重放与 validate。重跑用同一专用实例的新数字后缀，不能复用已写入的 schema 冒充全新升级。
 
 ```powershell
 .\mvnw.cmd -B -ntp '-Dtest=ActivityV1DatabaseTest,ActivityV1ReminderDatabaseTest' `
@@ -455,13 +455,19 @@ Environment: 使用仓库 Wrapper / 已配置 Java 17 环境；未额外探测
   '-Dactivity.v1.serverUuid=<已核对的独占实例UUID>' test
 ```
 
-两类按字母顺序共用本次 schema；后者复用真实提醒/投递 harness，验证临近补发、已完成扇出后的低 userId、同锚点去重、关系/改期复核及终态抑制。授权、审计、Redis、微信为明确替身，不代表真实账号、完整应用 HTTP、微信或部署。没有属性会 SKIPPED，不可称 DB PASS。结束只清理本次创建的专用容器/卷，保留日志在 target；不停止或清除其他服务。
+两类共用本次已核对的实例与参数，不共用数据。前者创建主库和同名 `_fresh` 库；后者独立创建同名 `_reminder` 库，完整迁移并校验当前版本后，复用真实提醒/投递 harness，验证临近补发、已完成扇出后的低 userId、同锚点去重、关系/改期复核及终态抑制。授权、审计、Redis、微信为明确替身，不代表真实账号、完整应用 HTTP、微信或部署。没有属性会 SKIPPED，不可称 DB PASS。结束只清理本次创建的专用容器/卷，保留日志在 target；不停止或清除其他服务。
 
 ### Activity Reminder V1 focused validation
 
 使用 `tools/validate-event-information.ps1` 指定 `ActivityReminderPolicyTest,ActivityReminderSubjectStatusTest,ReminderReconcileServiceTest,ReminderOccurrenceTest,ActionableTimelineChangeDetectorTest,ActivityTimelineChangesTest,NotificationFirstReleaseTest,NotifyServiceImplTest,NotificationDeliveryServiceImplTest,ActivityDeliveryEligibilityTest,ActivityReminderDatabaseTest`，并选择 Java 17。相关回归可加入 Activity/Registration、PublicEventPolicy、TimelineIdentity、Notification MVC 和 Async Job 测试，不从无关全仓 testCompile 失败扩大修复。
 
-`ActivityReminderDatabaseTest` 仅接受 `jdbc:mysql://127.0.0.1:<port>/activity_reminder_test<可选数字>` 的一次性 MySQL 8.4、root/空密码，要求完整 V1–V84。它不读取 application.yaml，使用 synthetic fixture、真实 Mapper/Spring 事务和微信/Redis替身；无 JdbcUrl 时跳过，不可报告 DB PASS。空库完整 Flyway replay、带旧数据 V32→V33 升级和旧字段不变分别验证。测试不得改为业务库；结束后清理本次创建的专用容器。
+`ActivityReminderDatabaseTest` 仅接受 `jdbc:mysql://127.0.0.1:<port>/activity_reminder_test<可选数字>` 的一次性独占 MySQL 8.4、root/空密码。通过 `event.test.jdbcUrl` 和 `activity.reminder.serverUuid` 指定地址和已核对的实例 UUID；schema 必须不存在。测试自行建库、完整迁移并校验当前版本（含 V98 通知偏好与投递字段），不读取 application.yaml。使用 synthetic fixture、真实 Mapper/Spring 事务和微信/Redis 替身；无 JdbcUrl 时跳过，不可报告 DB PASS。历史升级按相应迁移专项单独验证。仅在本次创建的专用资源上运行，严禁连接业务库或复用现有 schema。
+
+```powershell
+.\mvnw.cmd -B -ntp '-Dtest=ActivityReminderDatabaseTest' `
+  '-Devent.test.jdbcUrl=jdbc:mysql://127.0.0.1:<专用端口>/activity_reminder_test<新数字后缀>' `
+  '-Dactivity.reminder.serverUuid=<已核对的独占实例UUID>' test
+```
 
 
 ### 微信模板 V1 基础验证

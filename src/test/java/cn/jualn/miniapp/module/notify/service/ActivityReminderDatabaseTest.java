@@ -28,7 +28,12 @@ import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
 import cn.jualn.miniapp.module.user.service.recipient.BroadcastRecipients;
+import cn.jualn.miniapp.module.wx.notice.WxDeliveryTemplateSnapshot;
+import cn.jualn.miniapp.module.wx.notice.delivery.WxMiniNoticeSendService;
 import cn.jualn.miniapp.module.wx.notice.delivery.WxMpNoticeSendService;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
+import cn.jualn.miniapp.config.TimeConfig;
+import org.flywaydb.core.Flyway;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -47,23 +52,41 @@ import static org.mockito.Mockito.*;
 
 /** Synthetic fixtures only, fully migrated disposable MySQL 8.4. No application configuration is loaded. */
 @EnabledIfSystemProperty(named="event.test.jdbcUrl",matches="jdbc:mysql://127\\.0\\.0\\.1:[0-9]+/activity_reminder_test[0-9]*")
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ActivityReminderDatabaseTest {
     JdbcTemplate jdbc; TransactionTemplate tx; SqlSessionTemplate sql;
     NotifyPlanMapper plans; NotificationMapper notifications;
     ActivityReminderSubjectStatus status; ReminderReconcileService reconcile; NotificationFanOut notify;
     ActivityEnrollmentService enrollment; ActivityEnrollmentMapper recipients;
-    JobService jobs; WxMpNoticeSendService provider; NotificationDispatch delivery; NotificationDeliveryService planning;
+    JobService jobs; WxMiniNoticeSendService provider; NotificationDispatch delivery; NotificationDeliveryService planning;
     final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
     final ActivityReminderPolicy policy = new ActivityReminderPolicy();
     final long activityId=71001, firstUser=72001;
-    final LocalDateTime now=LocalDateTime.now(ZoneId.of("Asia/Shanghai")).withNano(0);
+    LocalDateTime now;
+    private DriverManagerDataSource ds;
     String jdbcUrl() { return System.getProperty("event.test.jdbcUrl"); }
+    String serverUuid() { return System.getProperty("activity.reminder.serverUuid"); }
+
+    @BeforeAll void createOwnedSchema() {
+        String url = jdbcUrl();
+        assertTrue(url.matches("jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/(activity_reminder_test[0-9]*|activity_v1_test[0-9]+_reminder)"));
+        String options = "?sslMode=DISABLED&allowPublicKeyRetrieval=true&connectionTimeZone=%2B08:00&forceConnectionTimeZoneToSession=true";
+        int split = url.lastIndexOf('/');
+        var server = new JdbcTemplate(new DriverManagerDataSource(url.substring(0, split) + "/mysql" + options, "root", ""));
+        assertTrue(server.queryForObject("SELECT VERSION()", String.class).startsWith("8.4."));
+        assertEquals(serverUuid(), server.queryForObject("SELECT @@server_uuid", String.class), "Owned MySQL UUID required");
+        // Never clean a previous run or mix current notification state with the V83 upgrade fixture.
+        server.execute("CREATE DATABASE " + url.substring(split + 1) + " CHARACTER SET utf8mb4");
+        ds = new DriverManagerDataSource(url + options, "root", "");
+        var flyway = Flyway.configure().dataSource(ds).load();
+        flyway.migrate();
+        flyway.validate();
+        assertEquals(0, flyway.info().pending().length);
+    }
+
     @BeforeEach void setup() throws Exception {
-        var ds=new DriverManagerDataSource(jdbcUrl()
-                +"?sslMode=DISABLED&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai","root","");
+        now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE).withNano(0);
         jdbc=new JdbcTemplate(ds); tx=new TransactionTemplate(new DataSourceTransactionManager(ds));
-        assertTrue(jdbc.queryForObject("SELECT VERSION()",String.class).startsWith("8.4."));
-        assertEquals("84",jdbc.queryForObject("SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1",String.class));
         var config=new MybatisConfiguration(); config.setMapUnderscoreToCamelCase(true);
         var factory=new MybatisSqlSessionFactoryBean(); factory.setDataSource(ds); factory.setConfiguration(config);
         factory.setGlobalConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig()
@@ -88,8 +111,8 @@ class ActivityReminderDatabaseTest {
         jobs=proxied(new JobService(sql.getMapper(AsyncJobMapper.class),json));
         reconcile=proxied(new ReminderReconcileService(plans,jobs));
         var inbox=proxied(new NotificationInboxService(notifications)); var meters=new SimpleMeterRegistry();
-        provider=mock(WxMpNoticeSendService.class);
-        var channels=cn.jualn.miniapp.module.notify.TestNotificationChannels.create(provider,mock(cn.jualn.miniapp.module.wx.notice.delivery.WxMiniNoticeSendService.class),json);
+        provider=mock(WxMiniNoticeSendService.class);
+        var channels=cn.jualn.miniapp.module.notify.TestNotificationChannels.create(mock(WxMpNoticeSendService.class),provider,json);
         planning=new NotificationDeliveryService(sql.getMapper(NotificationDeliveryMapper.class),inbox,jobs,json,channels);
         delivery=new NotificationDispatch(sql.getMapper(NotificationDeliveryMapper.class),notifications,meters,json,channels,sql.getMapper(NotificationPreferenceMapper.class),tx,new cn.jualn.miniapp.module.notify.service.delivery.NotificationEligibility(java.util.List.of(new ActivityDeliveryEligibility(status)),plans));
         var validator=mock(SubjectExistenceService.class); when(validator.exists(eq(TargetType.ACTIVITY),anyLong())).thenReturn(true);
@@ -98,7 +121,7 @@ class ActivityReminderDatabaseTest {
                 meters,
                 plans,
                 mock(BroadcastRecipients.class),
-                java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(enrollment,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventNotificationSource(mock(PublicEventSubscriptionService.class))),
+                java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(enrollment,timelines),new cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventNotificationSource(mock(PublicEventSubscriptionService.class))),
                 tx,
                 new cn.jualn.miniapp.module.notify.service.creation.NotificationCreationService(notifications,
                 meters,
@@ -108,7 +131,7 @@ class ActivityReminderDatabaseTest {
                 json,
                 sql.getMapper(NotificationPreferenceMapper.class),
                 new cn.jualn.miniapp.module.user.service.recipient.UserNotificationIdentityService(sql.getMapper(UserProfileMapper.class)),
-                java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(enrollment,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventNotificationSource(mock(PublicEventSubscriptionService.class)))),
+                java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(enrollment,timelines),new cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventNotificationSource(mock(PublicEventSubscriptionService.class)))),
                 List.of(status));
         clear();
         jdbc.update("INSERT INTO activity(id,user_id,title,publish_status,lifecycle_status,registration_mode,participant_mode) VALUES (?,?,'new title',1,0,3,1)",activityId,firstUser);
@@ -135,7 +158,7 @@ class ActivityReminderDatabaseTest {
         jdbc.update("DELETE FROM activity_enrollment WHERE activity_id=?",activityId);
         jdbc.update("DELETE FROM timeline WHERE target_type=2 AND target_id=?",activityId);
         jdbc.update("DELETE FROM activity WHERE id=?",activityId);
-        jdbc.update("DELETE FROM notification_preference WHERE user_id BETWEEN ? AND ?",firstUser,firstUser+200);
+        jdbc.update("DELETE FROM notification_preference_v1 WHERE user_id BETWEEN ? AND ?",firstUser,firstUser+200);
         jdbc.update("DELETE FROM user_profile WHERE id BETWEEN ? AND ?",firstUser,firstUser+200);
     }
     void subscriber(long uid,int enabled) { jdbc.update("INSERT INTO activity_enrollment(activity_id,user_id,status,notify_enable) VALUES (?,?,1,?)",activityId,uid,enabled); }
@@ -237,25 +260,28 @@ class ActivityReminderDatabaseTest {
         assertEquals(105,jdbc.queryForObject("SELECT COUNT(*) FROM notification_delivery",Integer.class));
         assertEquals(firstUser+104,plans.selectById(id).getRecipientUpperUserId());
     }
-    @Test void oldExternalDeliveryRechecksCurrentRelationshipAndAnchorWhileInAppHistoryPersists() throws Exception {
+    @Test void pendingMiniDeliveryRechecksCurrentRelationshipWhileInAppHistoryPersists() {
         subscriber(firstUser,1); node("ACTIVITY_START",now.plusMinutes(40),false); reconcileAt(now.minusHours(2),1);
-        long id=plan(8); notify.broadcastPlanFanOut(id);
+        jdbc.update("INSERT INTO notification_preference_v1(user_id,category,channel,enabled) VALUES (?,'ACTIVITY','WECHAT_MINI_PROGRAM',1)",firstUser);
+        var type = NotifyType.ACTIVITY_START_REMINDER;
+        var templateSnapshot = new WxDeliveryTemplateSnapshot(1,"WECHAT_MINI_PROGRAM","ma-primary",
+                "test","fixture-account","MINI_PROGRAM_SUBSCRIBE","activity_start",1,"activity_start",1,
+                "fixture-template",Map.of("thing1","frozen"),"/pages/message/message",null,"fixture-digest","trial");
+        when(provider.isChannelEnabled()).thenReturn(true);
+        when(provider.isDeliveryAvailable(type)).thenReturn(true);
+        when(provider.prepare(eq(type),anyMap())).thenReturn(templateSnapshot);
+        when(provider.isFrozenAvailable(templateSnapshot,type)).thenReturn(true);
+        notify.broadcastPlanFanOut(plan(8));
         var row=notifications.selectCanonicalInbox(firstUser,null,null,null,null,10).get(0);
-        jdbc.update("INSERT INTO notification_preference(user_id,category,channel,enabled) VALUES (?,'ACTIVITY','WECHAT_OFFICIAL_ACCOUNT',1)",firstUser);
-        jdbc.update("INSERT INTO notification_delivery(notification_id,channel,status) VALUES (?,'WECHAT_OFFICIAL_ACCOUNT','PENDING')",row.getId());
-        long deliveryId=jdbc.queryForObject("SELECT id FROM notification_delivery WHERE channel='WECHAT_OFFICIAL_ACCOUNT'",Long.class);
-        var templateSnapshot=new cn.jualn.miniapp.module.wx.notice.WxDeliveryTemplateSnapshot(1,"WECHAT_OFFICIAL_ACCOUNT","mp-primary",
-                "test","fixture-account","OFFICIAL_ACCOUNT_SUBSCRIBE_BIZSEND","legacy:activity_start",1,"legacy:activity_start",1,
-                "fixture-template",Map.of("thing1","frozen"),"/pages/message/message?notificationId="+row.getId(),"fixture-jump","fixture-digest");
-        jdbc.update("UPDATE notification_delivery SET template_snapshot_version=1,template_snapshot=? WHERE id=?",json.writeValueAsString(templateSnapshot),deliveryId);
-        when(provider.isFrozenAvailable(any(),any())).thenReturn(true);
+        long deliveryId=jdbc.queryForObject("SELECT id FROM notification_delivery WHERE notification_id=? AND channel='WECHAT_MINI_PROGRAM' AND status='PENDING'",Long.class,row.getId());
         jdbc.update("UPDATE activity_enrollment SET status=2 WHERE user_id=?",firstUser);
         delivery.execute(deliveryId);
         assertEquals("SKIPPED",jdbc.queryForObject("SELECT status FROM notification_delivery WHERE id=?",String.class,deliveryId));
+        assertEquals("business_ineligible",jdbc.queryForObject("SELECT provider_error_code FROM notification_delivery WHERE id=?",String.class,deliveryId));
         assertEquals(0,jdbc.queryForObject("SELECT attempt_count FROM notification_delivery WHERE id=?",Integer.class,deliveryId));
         verify(provider,never()).deliver(anyLong(),any(),any(),any());
         assertEquals(1,notifications.selectCanonicalInbox(firstUser,null,null,null,null,10).size());
-        jdbc.update("INSERT INTO notification_preference(user_id,category,channel,enabled) VALUES (?,'ACTIVITY','IN_APP',0)",firstUser);
+        jdbc.update("INSERT INTO notification_preference_v1(user_id,category,channel,enabled) VALUES (?,'ACTIVITY','IN_APP',0)",firstUser);
         assertEquals(1,notifications.selectCanonicalInbox(firstUser,null,null,null,null,10).size());
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM notification_delivery WHERE channel='IN_APP' AND status='DELIVERED'",Integer.class));
     }
@@ -263,7 +289,7 @@ class ActivityReminderDatabaseTest {
         TimeZone previous=TimeZone.getDefault();
         try {
             TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
-            var businessNow=LocalDateTime.now(ZoneId.of("Asia/Shanghai"));
+            var businessNow=LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
             tx.executeWithoutResult(t -> {
                 jobs.create(new JobDefinition("test.clock",1,"clock-op","due","test","1",Map.of("id",1),businessNow.minusMinutes(1),3));
                 jobs.create(new JobDefinition("test.clock",1,"clock-op","future","test","2",Map.of("id",2),businessNow.plusHours(1),3));

@@ -67,4 +67,7 @@ public interface NotificationMapper extends BaseMapper<Notification> {
     cn.jualn.miniapp.module.notify.entity.NotificationSourceReceipt lockSource(@Param("source") String source);
     @org.apache.ibatis.annotations.Update("UPDATE notification_source_receipt SET notification_id=#{id},original_created_at=#{created} WHERE source_digest=#{source} AND notification_id=0")
     int finishSource(@Param("source") String source, @Param("id") long id, @Param("created") LocalDateTime created);
+    @org.apache.ibatis.annotations.Update("UPDATE notification_source_receipt SET notification_id=#{id},original_created_at=#{created},content_digest=NULL " +
+            "WHERE source_digest=#{source} AND notification_id=0")
+    int finishHistoricalReminder(@Param("source") String source, @Param("id") long id, @Param("created") LocalDateTime created);
 }

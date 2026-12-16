@@ -5,6 +5,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.transaction.annotation.Isolation;
 import cn.jualn.miniapp.module.notify.reminder.ReminderExecution;
 import cn.jualn.miniapp.module.notify.async.ReminderCatchUpPayload;
+import cn.jualn.miniapp.module.notify.service.reminder.ReminderOccurrence;
 import cn.jualn.miniapp.module.notify.service.reminder.ReminderPlanSnapshot;
 import cn.jualn.miniapp.module.notify.api.NotificationSource;
 import cn.jualn.miniapp.module.notify.service.creation.NotificationAcceptance;
@@ -67,7 +68,7 @@ public class NotificationFanOut {
                 .recipientUpperUserId(payload.userId()).completedAt(now).build();
         notifyPlanMapper.insert(plan);
         var notifications = buildNotifyPayloads(List.of(payload.userId()), plan);
-        if (!notifications.isEmpty()) creationService.acceptBatch(notifications);
+        if (!notifications.isEmpty()) creationService.acceptActivityReminders(notifications, ReminderPlanSnapshot.of(plan));
     }
 
     // 延迟队列消费，发送消息队列
@@ -137,7 +138,11 @@ public class NotificationFanOut {
                 var qualified = broadcast ? candidates
                         : owner.eligibleRecipients(currentPlan.getSourceId(), currentPlan.getNotifyType(), candidates);
                 var payloads = buildNotifyPayloads(qualified, currentPlan);
-                creationService.acceptBatch(payloads);
+                if (ReminderOccurrence.isTimedActivity(currentPlan.getSourceType(), NotifyType.fromCode(currentPlan.getNotifyType()))) {
+                    creationService.acceptActivityReminders(payloads, ReminderPlanSnapshot.of(currentPlan));
+                } else {
+                    creationService.acceptBatch(payloads);
+                }
                 return new Batch(candidates, qualified.size());
             });
             if (batch == null) {

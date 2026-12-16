@@ -5,6 +5,8 @@ import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.notify.api.NotificationSource;
+import cn.jualn.miniapp.module.notify.api.ReminderPlanView;
+import cn.jualn.miniapp.module.notify.service.reminder.ReminderOccurrence;
 import cn.jualn.miniapp.module.notify.entity.Notification;
 import cn.jualn.miniapp.module.notify.entity.NotificationPreference;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
@@ -60,18 +62,28 @@ public class NotificationCreationService implements NotificationAcceptance {
             throw new IllegalArgumentException("Notification identity, recipient, type and title are required");
         }
         PlanningSnapshot planning=planningSnapshot(List.of(payload.getReceiverId()));
-        return processNotificationPayload(payload, planning, targetValidator::exists);
+        return processNotificationPayload(payload, planning, targetValidator::exists, false);
     }
 
     @Transactional(rollbackFor = Exception.class)
     public void accept(NotifyPayload payload) {
         if (payload == null) return;
         processNotificationPayload(payload, planningSnapshot(java.util.Collections.singletonList(payload.getReceiverId())),
-                targetValidator::exists);
+                targetValidator::exists, false);
     }
 
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void acceptBatch(List<NotifyPayload> payloads) {
+        acceptBatch(payloads, null);
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void acceptActivityReminders(List<NotifyPayload> payloads, ReminderPlanView plan) {
+        for (var payload : payloads) ReminderOccurrence.requireActivity(plan, payload);
+        acceptBatch(payloads, plan);
+    }
+
+    private void acceptBatch(List<NotifyPayload> payloads, ReminderPlanView activityPlan) {
         PlanningSnapshot planning = planningSnapshot(payloads.stream().map(NotifyPayload::getReceiverId).toList());
         // One bounded fan-out batch, one transaction-visible existence read per event.
         // Never cache recipient eligibility or require a live target before receipt replay.
@@ -80,11 +92,11 @@ public class NotificationCreationService implements NotificationAcceptance {
             if (type != TargetType.ACTIVITY && type != TargetType.EXAM) return targetValidator.exists(type, id);
             return events.computeIfAbsent(new EventTarget(type, id), key -> targetValidator.exists(key.type(), key.id()));
         };
-        for (NotifyPayload payload : payloads) processNotificationPayload(payload, planning, exists);
+        for (NotifyPayload payload : payloads) processNotificationPayload(payload, planning, exists, activityPlan != null);
     }
 
     private Result processNotificationPayload(NotifyPayload payload, PlanningSnapshot planning,
-                                              BiPredicate<TargetType, Long> targetExists) {
+                                              BiPredicate<TargetType, Long> targetExists, boolean activityOccurrence) {
         if (payload == null || payload.getReceiverId() == null || payload.getType() == null) {
             log.warn("[Notify] payload 非法，缺少 receiverId 或 type");
             return new Result(Outcome.SKIPPED, null);
@@ -99,11 +111,19 @@ public class NotificationCreationService implements NotificationAcceptance {
         if (source != null) {
             notificationMapper.claimSource(source, identity, content, NotificationObservation.now());
             var receipt = notificationMapper.lockSource(source);
+            if (activityOccurrence && (receipt == null || !source.equals(receipt.getSourceDigest())
+                    || receipt.getNotificationId() == null || receipt.getNotificationId() < 0)) {
+                throw new IllegalStateException("Activity reminder receipt could not be verified");
+            }
             if (receipt != null) {
+                // A new catch-up generation can change the plan ID or presentation, never the recipient
+                // or business anchor. A completed occurrence owns its original content and all channels.
+                boolean completed = receipt.getNotificationId() != null && receipt.getNotificationId() > 0;
                 if (!identity.equals(receipt.getIdentityDigest())
-                        || (receipt.getContentDigest() != null && !content.equals(receipt.getContentDigest())))
+                        || (!(activityOccurrence && completed) && receipt.getContentDigest() != null
+                            && !content.equals(receipt.getContentDigest())))
                     throw new IllegalStateException("Notification source identity conflicts with its original fact");
-                if (receipt.getNotificationId() != null && receipt.getNotificationId() != 0) {
+                if (completed) {
                     afterCommit(()->meters.counter("jualn.notification.creation","result","dedupe_suppressed").increment());
                     return new Result(Outcome.DUPLICATE, receipt.getNotificationId());
                 }
@@ -115,9 +135,16 @@ public class NotificationCreationService implements NotificationAcceptance {
                         || !Objects.equals(previous.getSenderId(), payload.getSenderId())
                         || !Objects.equals(previous.getTargetId(), payload.getTargetId())
                         || !Objects.equals(previous.getTargetType(), payload.getTargetType() == null ? null : payload.getTargetType().getCode())
-                        || !Objects.equals(previous.getContentPayload(), snapshot.json()))
+                        || (activityOccurrence ? !payload.getSourceKey().equals(previous.getSourceKey())
+                                               : !Objects.equals(previous.getContentPayload(), snapshot.json())))
                     throw new IllegalStateException("Notification source conflicts with historical fact");
-                notificationMapper.finishSource(source, previous.getId(), previous.getCreatedAt());
+                if (activityOccurrence) {
+                    // A pre-receipt row has no trustworthy original digest; do not attribute this new plan to it.
+                    if (notificationMapper.finishHistoricalReminder(source, previous.getId(), previous.getCreatedAt()) != 1)
+                        throw new IllegalStateException("Historical Activity reminder receipt was not linked");
+                } else {
+                    notificationMapper.finishSource(source, previous.getId(), previous.getCreatedAt());
+                }
                 return new Result(Outcome.DUPLICATE, previous.getId());
             }
         }
@@ -151,7 +178,10 @@ public class NotificationCreationService implements NotificationAcceptance {
 
         // Source ownership was serialized above. Any other uniqueness failure is not dedupe.
         notificationMapper.insert(notification);
-        if (source != null) notificationMapper.finishSource(source, notification.getId(), notification.getCreatedAt());
+        if (source != null) {
+            int linked = notificationMapper.finishSource(source, notification.getId(), notification.getCreatedAt());
+            if (activityOccurrence && linked != 1) throw new IllegalStateException("Activity reminder receipt was not linked");
+        }
         afterCommit(() -> meters.counter("jualn.notification.creation", "result", "created").increment());
         boolean visible = deliveryService.planCanonicalDeliveries(notification, payload.getType(),
                 planning.channelsFor(payload, category));

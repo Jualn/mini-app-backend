@@ -17,6 +17,9 @@ import cn.jualn.miniapp.module.activity.service.notification.ActivityReminderCat
 
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.activity.mapper.ActivityRegistrationMapper;
+import cn.jualn.miniapp.module.activity.mapper.ActivityParticipationMapper;
+import cn.jualn.miniapp.module.activity.service.participation.ActivityParticipationManagement;
+import cn.jualn.miniapp.module.points.api.ActivityServiceParticipation;
 import cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand;
 import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionCondition;
 
@@ -137,6 +140,7 @@ class ActivityV1DatabaseTest {
         session = new SqlSessionTemplate(factory.getObject());
         if (!config.hasMapper(TimelineMapper.class)) config.addMapper(TimelineMapper.class);
         if (!config.hasMapper(AsyncJobMapper.class)) config.addMapper(AsyncJobMapper.class);
+        if (!config.hasMapper(ActivityParticipationMapper.class)) config.addMapper(ActivityParticipationMapper.class);
         activities = session.getMapper(ActivityMapper.class); records = session.getMapper(ActivityRegistrationMapper.class);
         timeline = proxy(new TimelineService(session.getMapper(TimelineMapper.class), Mappers.getMapper(TimelineNodeMapping.class), mock(SubjectExistenceService.class)));
         history = proxy(new ActivityPublicHistory(activities,timeline,JSON));
@@ -155,7 +159,9 @@ class ActivityV1DatabaseTest {
         content = mock(EventContentService.class);
         when(content.actions(eq(TargetType.ACTIVITY),anyLong())).thenReturn(List.of(cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction.builder().actionType(7).actionKey("external").label("external").targetValue("https://example.test/join").sortOrder(0).build()));
         adminQueries = new ActivityAdminQueries(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), authorization,content,activities,mock(ActivityEnrollmentService.class),mock(MediaQueries.class),timeline);
-        var owner = new ActivityLifecycleService(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), authorization,content,activities,history,timeline,mock(RedisService.class),mock(NotifyService.class),new ActivityParticipationPolicy(),adminQueries);
+        var management = new ActivityParticipationManagement(session.getMapper(ActivityParticipationMapper.class),
+                mock(ActivityServiceParticipation.class), authorization, people, JSON);
+        var owner = new ActivityLifecycleService(management, authorization,content,activities,history,timeline,mock(RedisService.class),mock(NotifyService.class),new ActivityParticipationPolicy(),adminQueries);
         org.springframework.test.util.ReflectionTestUtils.setField(owner,"managementAudit",mock(AdminAuditJournal.class));
         lifecycle = proxy(owner);
         drafts = proxy(new ActivityDraftService(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicParticipation(), authorization,content,activities,history,mock(cn.jualn.miniapp.module.media.api.MediaService.class),timeline,mock(RedisService.class),registrationForms,lifecycle,adminQueries,mock(AdminAuditJournal.class)));
@@ -524,13 +530,15 @@ class ActivityV1DatabaseTest {
     }
 
     @Test void adminHttpUsesIndependentStatisticsPermissionAndStrongDeleteRestoreEtag() throws Exception {
-        var previous=cn.dev33.satoken.SaManager.getStpInterface();
-        var edit=new boolean[]{false};
-        cn.dev33.satoken.context.mock.SaTokenContextMockUtil.setMockContext();
+        // Statistics has a Sa permission prefilter; the owner independently checks lifecycle actions.
+        var previous = cn.dev33.satoken.SaManager.getStpInterface();
         cn.dev33.satoken.SaManager.setStpInterface(new cn.dev33.satoken.stp.StpInterface() {
-            public List<String> getPermissionList(Object user,String type) {return edit[0] ? List.of("activity:registration:read","activity:edit") : List.of("activity:registration:read");}
-            public List<String> getRoleList(Object user,String type) {return List.of();}
+            public List<String> getPermissionList(Object user, String type) { return List.of("activity:registration:read"); }
+            public List<String> getRoleList(Object user, String type) { return List.of(); }
         });
+        doThrow(ContractProblemException.forbidden("无权限访问")).when(authorization).require(9L,"ACTIVITY","activity:unpublish");
+        doThrow(ContractProblemException.forbidden("无权限访问")).when(authorization).require(9L,"ACTIVITY","activity:edit");
+        cn.dev33.satoken.context.mock.SaTokenContextMockUtil.setMockContext();
         cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.switchTo(9L);
         try {
             var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(
@@ -542,7 +550,9 @@ class ActivityV1DatabaseTest {
                     .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.registrationTotal").value(0));
             mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/v1/admin/activities/{id}",id).header("If-Match",etag()))
                     .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
-            edit[0]=true;
+            verify(authorization).requireActivityRegistrationRead(9L);
+            verify(authorization).require(9L,"ACTIVITY","activity:unpublish");
+            doNothing().when(authorization).require(9L,"ACTIVITY","activity:unpublish");
             jdbc.update("UPDATE activity SET publish_status=2 WHERE id=?",id);
             mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/v1/admin/activities/{id}",id))
                     .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isPreconditionRequired());
@@ -553,6 +563,11 @@ class ActivityV1DatabaseTest {
             mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/v1/admin/activities/{id}",id).header("If-Match",deleted))
                     .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNoContent())
                     .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("ETag",deleted));
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v1/admin/activities/{id}:restore",id).header("If-Match",deleted))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+            verify(authorization).require(9L,"ACTIVITY","activity:edit");
+            assertEquals(deleted,etag());
+            doNothing().when(authorization).require(9L,"ACTIVITY","activity:edit");
             mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v1/admin/activities/{id}:restore",id).accept(org.springframework.http.MediaType.APPLICATION_JSON).header("If-Match",deleted))
                     .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
                     .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.publishStatus").value("UNPUBLISHED"));

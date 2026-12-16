@@ -59,7 +59,7 @@ class ReminderFanOutBoundaryTest {
                 assertEquals(ReminderOccurrence.sourceKey(plan,7),batch.get(0).getSourceKey());
             }
             return null;
-        }).when(acceptance).acceptBatch(anyList());
+        }).when(acceptance).acceptActivityReminders(anyList(), eq(cn.jualn.miniapp.module.notify.service.reminder.ReminderPlanSnapshot.of(plan)));
         var service = new NotificationFanOut(
                 notifications,
                 new SimpleMeterRegistry(),
@@ -70,7 +70,7 @@ class ReminderFanOutBoundaryTest {
                 acceptance,
                 List.of(status));
         service.broadcastPlanFanOut(20L);
-        verify(acceptance).acceptBatch(anyList());
+        verify(acceptance).acceptActivityReminders(anyList(), eq(cn.jualn.miniapp.module.notify.service.reminder.ReminderPlanSnapshot.of(plan)));
         verify(notifications).selectHistoricalStartRecipients(List.of(7L),TargetType.ACTIVITY.getCode(),8L,
                 "2026-10-01 15:00:00");
     }

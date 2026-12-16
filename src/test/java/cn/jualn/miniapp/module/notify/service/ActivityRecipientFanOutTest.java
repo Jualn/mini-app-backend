@@ -81,6 +81,11 @@ class ActivityRecipientFanOutTest {
             created.addAll(batch);
             return null;
         }).when(acceptance).acceptBatch(anyList());
+        doAnswer(call -> {
+            List<NotifyPayload> batch = call.getArgument(0);
+            created.addAll(batch);
+            return null;
+        }).when(acceptance).acceptActivityReminders(anyList(), any());
         var timeline = mock(TimelineService.class);
         when(timeline.listTimelinesByTarget(TargetType.ACTIVITY, 8L))
                 .thenReturn(List.of(TimelineFactBO.builder().id(17L).nodeType("ACTIVITY_START")
