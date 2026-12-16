@@ -251,7 +251,7 @@ summary 在单个一致性快照内读取 head、V unread 与新增数量；没�
 
 评论、回复、点赞、审核与处理结果、学习任务、积分及活动/公共事项各 producer 保持既有业务触发与稳定来源；统一使用 NotificationCategory 的九类映射和27组合偏好。本人行为抑制、业务接收账号和事务边界仍由业务 owner 负责，模板不能扩大接收范围。旧粗粒度类型 1–5 不进入正式目录，不依据旧互动/审核设置决定渠道。
 
-`activity.business-notification.fanout`（schema 1）只消费历史 Job。其唯一输出类型 `ACTIVITY_REMIND`（4）不属于当前偏好类别，受理结果为 SKIPPED，不产生来源回执、Notification 或 Delivery。`ActivityBusinessNotificationJobHandler` 保留载荷解码、预算和所有权检查，由 Worker 按原机制记录结果。不扫描订阅人，不把自由文本或 eventKey 推断为正式事件，也不重写历史来源键或撤回已有消息。正式业务事件走 `business-notification.fanout`，定时与临近补发分别走 `notification.plan.fanout` 和 `notification.reminder.catch-up`。
+`activity.business-notification.fanout`（schema 1）和其 `ACTIVITY_REMIND`（4）发送路径已退役，不注册旧任务的解码器或 Handler，不迁移或补发旧任务，不撤回已产生的消息。正式业务事件走 `business-notification.fanout`，定时与临近补发分别走 `notification.plan.fanout` 和 `notification.reminder.catch-up`。旧微信投递 `notification.wechat-deliver` schema 1 是独立协议，按其原有 UNKNOWN 规则处理。
 
 ## 7. NotificationDelivery
 

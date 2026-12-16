@@ -394,7 +394,7 @@ Stream entry 可以把 envelope 字段展开为固定 field，`payload` 为 JSON
 
 - 使用小写点分、稳定业务语义，不使用 Java 类名、`queue`、实现版本或方法名。
 - Event 用已发生事实：`comment.approved`、`user.profile-audit.completed`。
-- Job type 用 command：`audit.text.submit`、`audit.media.submit`、`notification.plan.fanout`、`activity.business-notification.fanout`、`notification.wechat-deliver`。
+- Job type 用 command：`audit.text.submit`、`audit.media.submit`、`notification.plan.fanout`、`business-notification.fanout`、`notification.wechat-deliver`。
 - schema version 独立字段，不把 `.v1` 拼进 topic。breaking change 新增 version，rollout window 同时支持旧/新版本。
 
 | 历史 topic | 目标 |
