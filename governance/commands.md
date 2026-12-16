@@ -29,7 +29,7 @@ Java 17 下执行 `.\mvnw.cmd -B -ntp '-Dtest=ArchitectureBoundaryTest,BoundaryG
 
 ## 互动计数验证
 
-`InteractionCapabilitiesSpringTest,InteractionEffectsTest,InteractCountSyncTaskTest` 覆盖点赞关系、提交后旧缓存失效和浏览同步任务分支。验证真实 Redis 脚本、序列化和并发认领时，使用受管理的 Async 测试会话，保留隔离实例标识和运行前缀：
+`InteractionCapabilitiesSpringTest,InteractionEffectsTest,InteractCountSyncTaskTest` 覆盖点赞关系、提交后旧缓存失效和浏览同步任务分支。以下 Async 选择器在独占 Special Redis 上验证真实 Lua 脚本、序列化和并发认领，不启动 MySQL，保留隔离实例标识和运行前缀：
 
 ```powershell
 .\tools\test.ps1 -Suite Async -TestSelector PendingDeltaRedisTest
@@ -140,7 +140,7 @@ Linux/CI 等价入口：
 .\tools\test.ps1 -Suite AdminQr -TestSelector 'AdminQrLoginRedisTest#disposableRedisRestartRetainsConsumedResultAndActivation'
 ```
 
-AdminAudit 复用 TEST 中专属的 `campus_audit_test_auth1`，Flyway 只执行待应用迁移并校验。Async 复用 TEST 实例，每次使用临时 schema 及随机 Stream Key。AdminQr 的重启和进程崩溃测试使用独占 Special。三者在 Java 端验证实例身份和专用凭据。Async Redis 账号只能访问夹具的 key。
+AdminAudit 复用 TEST 中专属的 `campus_audit_test_auth1`，Flyway 只执行待应用迁移并校验。Async 默认复用 TEST 实例，每次使用临时 schema 及随机 Stream Key，Redis 临时账号只获夹具 Stream 所需权限。AdminQr 的重启和进程崩溃测试使用独占 Special。Async 的 `PendingDeltaRedisTest` 选择器复用 Operations 名为 AdminQr 的 Redis-only Special 资源入口，不扩大共享 TEST 的 ACL。Java 端验证实例身份和专用凭据；该选择器的 `resources.json` 记录 Operations 资源入口，`maven.log` 同时记录实际 Backend 套件和选择器。
 
 整个测试持有环境租约，其他管理入口不得同时迁移、停库或删除；同环境测试串行，编译产物也串行使用。入口只停止本次按需启动的服务，保留原已运行服务及TEST卷。临时Schema/账号和独占Special默认在成功或失败后清理，先保存本次日志、XML与结果摘要到`%LOCALAPPDATA%\JualnCampus\logs\test-runs\<runId>\`。显式`-KeepFailedResources`仅在失败时保留现场，但仍停止本次启动的服务；Schema、Special实例及后续清理目标见该runId的resources.json。不要对常规TEST执行down -v。
 
