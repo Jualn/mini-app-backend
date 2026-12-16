@@ -43,8 +43,9 @@ class ReminderFanOutBoundaryTest {
         when(status.isCurrentAndEligible(any(),any())).thenReturn(true);
         when(status.lockCurrentAndEligible(any(),any())).thenReturn(true);
         when(enrollment.listEnrolledUserIds(8L,0L,100)).thenReturn(List.of(7L));
-        when(notifications.selectHistoricalStartOccurrence(7L,TargetType.ACTIVITY.getCode(),8L,
-                "2026-10-01 15:00:00")).thenReturn(historical ? 99L : null);
+        when(status.eligibleRecipients(8L, plan.getNotifyType(), List.of(7L))).thenReturn(List.of(7L));
+        when(notifications.selectHistoricalStartRecipients(List.of(7L),TargetType.ACTIVITY.getCode(),8L,
+                "2026-10-01 15:00:00")).thenReturn(historical ? List.of(7L) : List.of());
         when(tx.execute(any())).thenAnswer(call -> {
             TransactionCallback<?> work = call.getArgument(0);
             return work.doInTransaction(new SimpleTransactionStatus());
@@ -70,7 +71,7 @@ class ReminderFanOutBoundaryTest {
                 List.of(status));
         service.broadcastPlanFanOut(20L);
         verify(acceptance).acceptBatch(anyList());
-        verify(notifications).selectHistoricalStartOccurrence(7L,TargetType.ACTIVITY.getCode(),8L,
+        verify(notifications).selectHistoricalStartRecipients(List.of(7L),TargetType.ACTIVITY.getCode(),8L,
                 "2026-10-01 15:00:00");
     }
 }

@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Objects;
 
 /** Activity-owned execution eligibility. Content revisions are not reminder generations. */
@@ -49,6 +50,14 @@ public class ActivityReminderSubjectStatus implements ReminderSubjectStatus {
                         && Objects.equals(spec.notificationType().getCode(), intent.notificationType())
                         && Objects.equals(spec.subjectStartsAt(), intent.anchor())
                         && Objects.equals(spec.sendAt(), intent.sendAt()));
+    }
+
+    @Override
+    public List<Long> eligibleRecipients(long activityId, Integer notificationType, List<Long> candidates) {
+        // Cancellation and explicit end have a separate S ∪ R exit-notice policy, not the ACTIVE rule.
+        var type = NotifyType.fromCode(notificationType);
+        if (type == NotifyType.ACTIVITY_CANCELLED || type == NotifyType.ACTIVITY_ENDED_EARLY) return candidates;
+        return visibility.visibleUsers(activityId, candidates);
     }
 
     public boolean isRecipient(long activityId, long userId, NotifyType type, String scope) {

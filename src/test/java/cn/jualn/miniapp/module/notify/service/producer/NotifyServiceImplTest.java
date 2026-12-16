@@ -264,8 +264,14 @@ class NotifyServiceImplTest {
         when(enrollmentService.listNotifyEnabledUnregisteredUserIds(8L, 0L, 100))
                 .thenReturn(List.of(3L, 7L));
 
-        when(transactionTemplate.execute(any())).thenReturn(true);
+        when(status.lockCurrentAndEligible(any(), any())).thenReturn(true);
+        when(status.eligibleRecipients(8L, plan.getNotifyType(), List.of(3L, 7L))).thenReturn(List.of());
+        when(transactionTemplate.execute(any())).thenAnswer(call -> {
+            org.springframework.transaction.support.TransactionCallback<?> work = call.getArgument(0);
+            return work.doInTransaction(new org.springframework.transaction.support.SimpleTransactionStatus());
+        });
         fanOut(List.of(status)).broadcastPlanFanOut(20L);
+        verify(status).eligibleRecipients(8L, plan.getNotifyType(), List.of(3L, 7L));
 
         verify(enrollmentService).listNotifyEnabledUnregisteredUserIds(8L, 0L, 100);
         verify(enrollmentService, never()).listEnrolledUserIds(8L, 0L, 100);

@@ -40,7 +40,7 @@ public interface NotificationMapper extends BaseMapper<Notification> {
     long selectInboxHead(@Param("userId") long userId);
     String selectUnreadProjectionVersion(@Param("userId") long userId);
     int advanceReadVersion(@Param("userId") long userId);
-    Long selectHistoricalStartOccurrence(@Param("userId") long userId, @Param("targetType") int targetType,
+    List<Long> selectHistoricalStartRecipients(@Param("users") List<Long> users, @Param("targetType") int targetType,
             @Param("targetId") long targetId, @Param("anchor") String anchor);
     Long selectInboxSequence(@Param("id") long id, @Param("userId") long userId);
     int assignInboxSequence(@Param("id") long id, @Param("userId") long userId, @Param("sequence") long sequence);

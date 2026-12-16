@@ -13,7 +13,6 @@ import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.async.job.JobExecutionContext;
-import cn.jualn.miniapp.module.notify.entity.Notification;
 import cn.jualn.miniapp.module.notify.entity.NotifyPlan;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
 import cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper;
@@ -28,7 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
-import java.util.Set;
 import java.util.HashSet;
 import java.time.LocalDateTime;
 
@@ -54,10 +52,14 @@ public class NotificationFanOut {
         if (rule == null || rule.sendAt().isAfter(now) || rule.subjectStartsAt() == null || !rule.subjectStartsAt().isAfter(now)) return;
         var intent = new ReminderExecution(payload.activityId(), null,
                 rule.timelineId(), rule.notificationType().getCode(), rule.ruleKey(), rule.subjectStartsAt(), rule.sendAt());
-        var owner = reminderSubjectStatuses.stream().filter(status -> status.sourceType() == 1).findFirst();
-        if (owner.isEmpty() || !owner.get().lockCurrentAndEligible(intent, now)) return;
+        var owner = statusOwner(1);
+        if (!owner.lockCurrentAndEligible(intent, now)) return;
         if (context != null) context.requireOwnership();
-        if (!source(1).recipients(payload.activityId(), rule.recipientScope(), payload.userId() - 1, payload.userId(), 1).contains(payload.userId())) return;
+        var candidates = source(1).recipients(payload.activityId(), rule.recipientScope(),
+                payload.userId() - 1, payload.userId(), 1);
+        if (!candidates.contains(payload.userId())
+                || !owner.eligibleRecipients(payload.activityId(), rule.notificationType().getCode(), candidates)
+                        .contains(payload.userId())) return;
         var plan = NotifyPlan.builder().sourceType(1).sourceId(payload.activityId()).timelineId(rule.timelineId())
                 .ruleKey(rule.ruleKey()).generation(Math.addExact(notifyPlanMapper.maxGeneration(1, payload.activityId(), rule.timelineId(), rule.ruleKey()), 1))
                 .recipientScope(rule.recipientScope()).notifyType(rule.notificationType().getCode())
@@ -154,46 +156,40 @@ public class NotificationFanOut {
                 });
                 return;
             }
-            List<Long> userIds = queryUserIds(plan, lastId, upperBound);
-            if (userIds.isEmpty()) {
-                break;
-            }
-
             NotifyPlan batchPlan = plan;
             long batchLastId = lastId;
-            Boolean batchValid = transactionTemplate.execute(tx -> {
+            Batch batch = transactionTemplate.execute(tx -> {
                 var intent = reminderIntent(batchPlan);
-                var owner = reminderSubjectStatuses.stream().filter(status -> status.sourceType() == batchPlan.getSourceType()).findFirst();
-                if (!Integer.valueOf(3).equals(batchPlan.getSourceType())
-                        && (owner.isEmpty() || !owner.get().lockCurrentAndEligible(intent,
-                            LocalDateTime.now(TimeConfig.BUSINESS_ZONE)))) return false;
+                boolean broadcast = Integer.valueOf(3).equals(batchPlan.getSourceType());
+                var owner = broadcast ? null : statusOwner(batchPlan.getSourceType());
+                if (owner != null && !owner.lockCurrentAndEligible(intent,
+                        LocalDateTime.now(TimeConfig.BUSINESS_ZONE))) return null;
                 if (context != null) context.requireOwnership();
                 NotifyPlan currentPlan = notifyPlanMapper.selectById(planId);
                 if (currentPlan == null || !Integer.valueOf(3).equals(currentPlan.getStatus())
-                        || !java.util.Objects.equals(reminderIntent(currentPlan), intent)) return false;
-                Set<Long> currentRecipients = new HashSet<>(queryUserIds(currentPlan, batchLastId,
-                        userIds.get(userIds.size() - 1)));
-                List<NotifyPayload> payloads = buildNotifyPayloads(userIds.stream().filter(currentRecipients::contains).toList(), currentPlan);
+                        || !java.util.Objects.equals(currentPlan.getSourceType(), batchPlan.getSourceType())
+                        || !java.util.Objects.equals(reminderIntent(currentPlan), intent)) return null;
+                // Read the raw page once under the owner/fence. A second LIMIT after a new relationship
+                // joins could push the original last candidate out of the recheck and skip it forever.
+                var candidates = queryUserIds(currentPlan, batchLastId, upperBound);
+                if (candidates.isEmpty()) return new Batch(candidates, 0);
+                var qualified = broadcast ? candidates
+                        : owner.eligibleRecipients(currentPlan.getSourceId(), currentPlan.getNotifyType(), candidates);
+                var payloads = buildNotifyPayloads(qualified, currentPlan);
                 creationService.acceptBatch(payloads);
-                return true;
+                return new Batch(candidates, qualified.size());
             });
-            if (!Boolean.TRUE.equals(batchValid)) {
+            if (batch == null) {
                 transactionTemplate.executeWithoutResult(tx -> {
                     if (context != null) context.requireOwnership();
                     notifyPlanMapper.cancelPlan(planId);
                 });
                 return;
             }
-            meters.counter("jualn.notification.recipients", "type", "reminder").increment(userIds.size());
-
-            total += userIds.size();
-
-            if (userIds.size() < BATCH_SIZE) {
-                break;
-            }
-
-            lastId = userIds.get(userIds.size() - 1);
-            if (lastId >= upperBound) break;
+            meters.counter("jualn.notification.recipients", "type", "reminder").increment(batch.eligible());
+            total += batch.eligible();
+            if (batch.finished(upperBound)) break;
+            lastId = batch.lastId();
         }
 
         transactionTemplate.executeWithoutResult(status -> {
@@ -207,7 +203,8 @@ public class NotificationFanOut {
 
     private List<Long> queryUserIds(NotifyPlan plan, long lastId, long upperBound) {
         if (plan == null) return List.of();
-        if (Integer.valueOf(1).equals(plan.getScope()))
+        // An Activity plan must never bypass its relationship set via the legacy broadcast bit.
+        if (!Integer.valueOf(1).equals(plan.getSourceType()) && Integer.valueOf(1).equals(plan.getScope()))
             return userService.listAllUserIds(lastId, BATCH_SIZE).stream().filter(id->id<=upperBound).toList();
         return source(plan.getSourceType()).recipients(plan.getSourceId(),plan.getRecipientScope(),lastId,upperBound,BATCH_SIZE);
     }
@@ -218,10 +215,12 @@ public class NotificationFanOut {
             .sourceKey("plan:"+plan.getId()+":user:"+user).build()).toList();
         // Preserve the existing historical start-occurrence barrier while reading new business facts once per batch.
         List<Long> eligible = users;
-        if (Integer.valueOf(1).equals(plan.getSourceType()) && Integer.valueOf(8).equals(plan.getNotifyType())
-                && plan.getSubjectStartsAt() != null && plan.getSubjectStartsAt().getNano() == 0)
-            eligible = users.stream().filter(user -> notificationMapper.selectHistoricalStartOccurrence(user, TargetType.ACTIVITY.getCode(),
-                    plan.getSourceId(), cn.jualn.miniapp.common.time.PlatformTime.formatLegacy(plan.getSubjectStartsAt())) == null).toList();
+        if (!users.isEmpty() && Integer.valueOf(1).equals(plan.getSourceType()) && Integer.valueOf(8).equals(plan.getNotifyType())
+                && plan.getSubjectStartsAt() != null && plan.getSubjectStartsAt().getNano() == 0) {
+            var previous = new HashSet<>(notificationMapper.selectHistoricalStartRecipients(users, TargetType.ACTIVITY.getCode(),
+                    plan.getSourceId(), cn.jualn.miniapp.common.time.PlatformTime.formatLegacy(plan.getSubjectStartsAt())));
+            eligible = users.stream().filter(user -> !previous.contains(user)).toList();
+        }
         return source(plan.getSourceType()).reminders(eligible,
                 ReminderPlanSnapshot.of(plan));
     }
@@ -235,44 +234,48 @@ public class NotificationFanOut {
         if (event == null || context == null) throw new IllegalArgumentException("owned business event required");
         TargetType targetType = TargetType.fromCode(event.targetType());
         NotifyType notificationType = NotifyType.fromCode(event.notificationType());
-        long upperBound = recipientUpperBound(targetType, event.targetId(), event.recipientScope());
+        var source = source(targetType);
+        var owner = statusOwner(source.sourceType());
+        long upperBound = source.upperBound(event.targetId(), event.recipientScope());
         long lastId = 0L;
         while (lastId < upperBound) {
             context.prepareBatch();
-            List<Long> recipients = recipientBatch(targetType, event.targetId(), event.recipientScope(),
-                    lastId, upperBound);
-            if (recipients.isEmpty()) return;
-            List<NotifyPayload> payloads = recipients.stream().map(userId -> NotifyPayload.builder()
-                    .receiverId(userId).senderId(null).type(notificationType)
-                    .title(event.title()).content(event.content()).targetType(targetType).targetId(event.targetId())
-                    .sourceKey(event.eventIdentity() + ":user:" + userId).snapshot(event.snapshot()).occurredAt(event.occurredAt()).build()).toList();
-            meters.counter("jualn.notification.recipients", "type", "business_change").increment(recipients.size());
-            {
-                long batchLast = lastId;
-                Boolean valid = transactionTemplate.execute(tx -> {
-                    var owner = reminderSubjectStatuses.stream().filter(status -> status.sourceType() == source(targetType).sourceType()).findFirst();
-                    if (owner.isEmpty() || !owner.get().lockBusinessEventEligible(event.targetId(), event.notificationType())) return false;
-                    context.requireOwnership();
-                    Set<Long> current = new HashSet<>(recipientBatch(targetType, event.targetId(), event.recipientScope(),
-                            batchLast, recipients.get(recipients.size() - 1)));
-                    var qualified = payloads.stream().filter(payload -> current.contains(payload.getReceiverId())).toList();
-                    creationService.acceptBatch(qualified);
-                    return true;
-                });
-                if (!Boolean.TRUE.equals(valid)) return;
-            }
-            lastId = recipients.get(recipients.size() - 1);
-            if (recipients.size() < BATCH_SIZE) return;
+            long batchLast = lastId;
+            Batch batch = transactionTemplate.execute(tx -> {
+                if (!owner.lockBusinessEventEligible(event.targetId(), event.notificationType())) return null;
+                context.requireOwnership();
+                var candidates = source.recipients(event.targetId(), event.recipientScope(), batchLast, upperBound, BATCH_SIZE);
+                if (candidates.isEmpty()) return new Batch(candidates, 0);
+                var qualified = owner.eligibleRecipients(event.targetId(), event.notificationType(), candidates);
+                var payloads = qualified.stream().map(userId -> NotifyPayload.builder()
+                        .receiverId(userId).senderId(null).type(notificationType)
+                        .title(event.title()).content(event.content()).targetType(targetType).targetId(event.targetId())
+                        .sourceKey(event.eventIdentity() + ":user:" + userId).snapshot(event.snapshot())
+                        .occurredAt(event.occurredAt()).build()).toList();
+                creationService.acceptBatch(payloads);
+                return new Batch(candidates, qualified.size());
+            });
+            if (batch == null) return;
+            meters.counter("jualn.notification.recipients", "type", "business_change").increment(batch.eligible());
+            if (batch.finished(upperBound)) return;
+            lastId = batch.lastId();
         }
+    }
+
+    /** The last raw candidate advances the scan, including an entirely filtered page. */
+    private record Batch(List<Long> candidates, int eligible) {
+        long lastId() { return candidates.get(candidates.size() - 1); }
+        boolean finished(long upper) { return candidates.size() < BATCH_SIZE || lastId() >= upper; }
     }
 
     private NotificationSource source(TargetType type) {
         return sources.stream().filter(owner->owner.targetType()==type).findFirst()
             .orElseThrow(()->new IllegalArgumentException("Notification source owner is unavailable"));
     }
-    private long recipientUpperBound(TargetType type, Long id, String scope) { return source(type).upperBound(id,scope); }
-    private List<Long> recipientBatch(TargetType type,Long id,String scope,long after,long upper) {
-        return source(type).recipients(id,scope,after,upper,BATCH_SIZE);
+
+    private ReminderSubjectStatus statusOwner(int sourceType) {
+        return reminderSubjectStatuses.stream().filter(status -> status.sourceType() == sourceType).findFirst()
+                .orElseThrow(() -> new IllegalStateException("Reminder eligibility owner is unavailable"));
     }
 
     private boolean isReminderSubjectCurrent(NotifyPlan plan) {
@@ -280,12 +283,8 @@ public class NotificationFanOut {
             return true; // legacy broadcast compatibility; no new producer uses ReminderPlan for broadcasts
         }
         if (plan.getSourceId() == null) return false;
-        return reminderSubjectStatuses.stream()
-                .filter(status -> status.sourceType() == plan.getSourceType())
-                .findFirst()
-                .map(status -> status.isCurrentAndEligible(reminderIntent(plan),
-                        LocalDateTime.now(TimeConfig.BUSINESS_ZONE)))
-                .orElse(false);
+        return statusOwner(plan.getSourceType()).isCurrentAndEligible(reminderIntent(plan),
+                LocalDateTime.now(TimeConfig.BUSINESS_ZONE));
     }
 
     private ReminderExecution reminderIntent(NotifyPlan plan) {

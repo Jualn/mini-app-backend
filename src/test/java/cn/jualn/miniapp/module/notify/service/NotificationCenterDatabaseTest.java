@@ -368,6 +368,9 @@ class NotificationCenterDatabaseTest {
                 NotificationAcceptance creation) {
             var status = mock(cn.jualn.miniapp.module.notify.reminder.ReminderSubjectStatus.class);
             org.mockito.Mockito.when(status.sourceType()).thenReturn(1);
+            org.mockito.Mockito.when(status.eligibleRecipients(org.mockito.ArgumentMatchers.anyLong(),
+                    org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyList()))
+                    .thenAnswer(call -> call.getArgument(2));
             org.mockito.Mockito.when(status.isCurrentAndEligible(org.mockito.ArgumentMatchers.any(cn.jualn.miniapp.module.notify.reminder.ReminderExecution.class),org.mockito.ArgumentMatchers.any())).thenReturn(true);
             org.mockito.Mockito.when(status.lockCurrentAndEligible(org.mockito.ArgumentMatchers.any(cn.jualn.miniapp.module.notify.reminder.ReminderExecution.class),org.mockito.ArgumentMatchers.any())).thenReturn(true);
 

@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -48,6 +49,27 @@ class ActivityAudienceAccess implements ActivityVisibility {
         }
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<Long> visibleUsers(long activity, List<Long> candidates) {
+        if (candidates.isEmpty()) return List.of();
+        if (candidates.size() > 100) throw new IllegalArgumentException("Activity recipient page too large");
+        try {
+            var row = db.management(activity);
+            if (row == null || "PUBLIC".equals(row.visibility())) return List.copyOf(candidates);
+            var scope = restrictedAudience(row);
+            var peopleByUser = people.trustedActivePersons(candidates);
+            var selected = candidates.stream().filter(user -> scope.includes(peopleByUser.get(user))).toList();
+            if (selected.isEmpty() || scope.organization() == null) return selected;
+            if (!activeOrganization(scope.organization())) return List.of();
+            var members = people.verifiedCurrentMembers(scope.organization(),
+                    selected.stream().map(peopleByUser::get).distinct().toList(), people.now());
+            return selected.stream().filter(user -> members.contains(peopleByUser.get(user))).toList();
+        } catch (DataAccessException | ContractProblemException failure) {
+            throw unavailable(failure);
+        }
+    }
+
     private String currentPerson(Long user) {
         if (user == null || user <= 0) return null;
         var person = people.trustedBoundPerson(user);
@@ -62,6 +84,20 @@ class ActivityAudienceAccess implements ActivityVisibility {
 
     /** Point checks use precise membership evidence; list projections use only positive facts. */
     private boolean withinAudience(Management row, String person) {
+        var scope = restrictedAudience(row);
+        if (!scope.includes(person)) return false;
+        String organization = scope.organization();
+        return organization == null || (activeOrganization(organization)
+                && people.cycle(person, organization, people.now()) != null);
+    }
+
+    private record RestrictedAudience(String organization, Set<String> people) {
+        boolean includes(String person) {
+            return person != null && (people.isEmpty() || people.contains(person));
+        }
+    }
+
+    private RestrictedAudience restrictedAudience(Management row) {
         JsonNode config;
         try {
             config = ActivityManagementDocument.parse(json, row.management());
@@ -84,21 +120,23 @@ class ActivityAudienceAccess implements ActivityVisibility {
         }
         if ("PERSONS".equals(row.visibility())) {
             if (config.has("visibleOrganizationId")) throw unavailable(null);
-            if (!ActivityManagementDocument.ids(config, "visiblePersonIds", 1000).contains(person)) return false;
+            return new RestrictedAudience(organization,
+                    Set.copyOf(ActivityManagementDocument.ids(config, "visiblePersonIds", 1000)));
         } else if ("ORGANIZATION".equals(row.visibility())) {
             if (config.has("visiblePersonIds")) throw unavailable(null);
             String target = ActivityManagementDocument.id(config, "visibleOrganizationId");
             if (organization != null && !organization.equals(target)) throw unavailable(null);
-            organization = target;
-        } else {
-            throw unavailable(null);
+            return new RestrictedAudience(target, Set.of());
         }
-        if (organization == null) return true;
+        throw unavailable(null);
+    }
+
+    private boolean activeOrganization(String organization) {
         var fact = people.organizationFact(organization);
         if (fact == null || !organization.equals(fact.organizationId())) throw unavailable(null);
         if ("INACTIVE".equals(fact.status())) return false;
         if (!"ACTIVE".equals(fact.status())) throw unavailable(null);
-        return people.cycle(person, organization, people.now()) != null;
+        return true;
     }
 
     private static ContractProblemException unavailable(Throwable cause) {

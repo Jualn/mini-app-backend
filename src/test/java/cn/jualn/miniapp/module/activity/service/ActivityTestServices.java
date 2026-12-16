@@ -101,6 +101,8 @@ public class ActivityTestServices {
         var visibility = org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.api.ActivityVisibility.class);
         org.mockito.Mockito.lenient().when(visibility.visible(org.mockito.ArgumentMatchers.anyLong(),
                 org.mockito.ArgumentMatchers.nullable(Long.class))).thenReturn(true);
+        org.mockito.Mockito.lenient().when(visibility.visibleUsers(org.mockito.ArgumentMatchers.anyLong(),
+                org.mockito.ArgumentMatchers.anyList())).thenAnswer(call -> call.getArgument(1));
         org.mockito.Mockito.lenient().when(visibility.audience(org.mockito.ArgumentMatchers.nullable(Long.class)))
                 .thenReturn(new cn.jualn.miniapp.module.activity.api.ParticipationAudience(null, java.util.List.of()));
         return visibility;

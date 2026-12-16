@@ -25,6 +25,12 @@ import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.Objects;
 
 import static cn.jualn.miniapp.module.person.PersonProblems.unavailable;
@@ -84,6 +90,50 @@ public class PersonBusinessScopes {
     public String trustedBoundPerson(long userId) {
         var binding = managed.accountBinding(userId);
         return PersonBindingTrust.trusted(binding) ? binding.getPersonId() : null;
+    }
+
+    /** Bounded counterpart to trustedBoundPerson + lifecycle. Missing proof is not an active person. */
+    public Map<Long, String> trustedActivePersons(List<Long> users) {
+        if (users.isEmpty()) return Map.of();
+        if (users.size() > 100) throw new IllegalArgumentException("Too many recipient accounts");
+        var bindings = mapper.recipientBindings(users).stream().filter(PersonBindingTrust::trusted).toList();
+        if (bindings.isEmpty()) return Map.of();
+        var persons = bindings.stream().map(ManagedPersonRows.Binding::getPersonId).distinct().toList();
+        if (persons.stream().anyMatch(id -> id == null || id.isBlank() || id.length() > 128)) throw unavailable();
+        var profiles = mapper.recipientProfiles(persons).stream()
+                .collect(Collectors.toMap(ManagedPersonRows.Profile::getId, Function.identity()));
+        Map<Long, String> active = new HashMap<>();
+        for (var binding : bindings) {
+            var profile = profiles.get(binding.getPersonId());
+            if (profile == null) throw unavailable();
+            if ("ARCHIVED".equals(profile.getStatus())) continue;
+            if (!"ACTIVE".equals(profile.getStatus()) || active.put(binding.getUserId(), profile.getId()) != null)
+                throw unavailable();
+        }
+        return Map.copyOf(active);
+    }
+
+    /** Batch equivalent of cycle for one exact organization. Unknown evidence must fail the batch. */
+    public Set<String> verifiedCurrentMembers(String organization, List<String> persons, LocalDateTime at) {
+        if (persons.isEmpty()) return Set.of();
+        if (persons.size() > 100) throw new IllegalArgumentException("Too many recipient persons");
+        requireOrganization(organization);
+        // corruptFacts includes the same head/event/revision check as corruptPerson for every person.
+        if (facts.corruptSource() != 0 || facts.corruptFacts() != 0) throw unavailable();
+        var heads = mapper.recipientHeads(persons).stream()
+                .collect(Collectors.toMap(PersonRows.Head::getPersonId, Function.identity()));
+        var locals = mapper.recipientLocalFacts(persons, organization).stream()
+                .collect(Collectors.toMap(PersonRows.LocalMembership::getPersonId, Function.identity()));
+        var memberships = mapper.recipientMemberships(persons, organization).stream()
+                .collect(Collectors.groupingBy(PersonRows.Membership::getPersonId));
+        Set<String> present = new HashSet<>();
+        for (String person : persons) {
+            var fact = PersonProjection.localMembership(person, organization, heads.get(person), locals.get(person),
+                    memberships.getOrDefault(person, List.of()), at);
+            if (fact.verification() != Verification.VERIFIED) throw unavailable();
+            if ("PRESENT".equals(fact.presence()) && fact.membershipId() != null) present.add(person);
+        }
+        return Set.copyOf(present);
     }
 
     public String boundPerson(long userId) {

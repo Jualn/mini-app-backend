@@ -23,6 +23,8 @@ import org.springframework.http.HttpStatus;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -169,6 +171,34 @@ class ActivityAudienceAccessTest {
         } finally {
             UserContext.clear();
         }
+    }
+
+    @Test
+    void reminderBatchUsesCurrentSelectionAndPreciseMemberEvidenceWithoutPerUserReads() {
+        var candidates = List.of(41L, 42L, 43L, 44L);
+        assertEquals(candidates, visibility.visibleUsers(8, candidates));
+        row("org1", "PUBLIC", "{}");
+        assertEquals(candidates, visibility.visibleUsers(8, candidates));
+        verifyNoInteractions(people);
+        row("org1", "PERSONS", PERSONS);
+        when(people.trustedActivePersons(candidates)).thenReturn(Map.of(41L, "p2", 42L, "p1", 44L, "P1"));
+        when(people.now()).thenReturn(NOW);
+        when(people.organizationFact("org1")).thenReturn(new OrganizationFact("org1", "A", "ACTIVE"));
+        when(people.verifiedCurrentMembers("org1", List.of("p1"), NOW)).thenReturn(Set.of("p1"), Set.of());
+        assertEquals(List.of(42L), visibility.visibleUsers(8, candidates));
+        // The subscription is unchanged; leaving the organization still revokes the next reminder.
+        assertTrue(visibility.visibleUsers(8, candidates).isEmpty());
+        row(null, "ORGANIZATION", ORGANIZATION);
+        when(people.verifiedCurrentMembers("org1", List.of("p2", "p1", "P1"), NOW))
+                .thenReturn(Set.of("p1", "p2")).thenThrow(new DataRetrievalFailureException("unavailable"));
+        assertEquals(List.of(41L, 42L), visibility.visibleUsers(8, candidates));
+        assertUnavailable(() -> visibility.visibleUsers(8, candidates));
+        verify(people, never()).cycle(anyString(), anyString(), any());
+        verify(people, never()).trustedBoundPerson(anyLong());
+        row(null, "PERSONS", "{}");
+        assertUnavailable(() -> visibility.visibleUsers(8, candidates));
+        assertThrows(IllegalArgumentException.class,
+                () -> visibility.visibleUsers(8, java.util.stream.LongStream.rangeClosed(1, 101).boxed().toList()));
     }
 
     private void activePerson() {

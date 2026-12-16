@@ -1,6 +1,31 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.jualn.miniapp.module.person.mapper.PersonBusinessMapper">
+ <!-- Only the current account/person and the requested local organization, never an entire roster. -->
+ <select id="recipientBindings" resultType="cn.jualn.miniapp.module.person.entity.ManagedPersonRows$Binding" flushCache="true" useCache="false">
+   SELECT user_id, person_id, status, verification_method, source_reference, ended_at
+   FROM person_account_binding WHERE status='ACTIVE' AND active_slot=1 AND user_id IN
+   <foreach collection="users" item="user" open="(" separator="," close=")">#{user}</foreach>
+ </select>
+ <sql id="recipientPeople">
+   <foreach collection="persons" item="person" open="(" separator="," close=")">#{person}</foreach>
+ </sql>
+ <select id="recipientProfiles" resultType="cn.jualn.miniapp.module.person.entity.ManagedPersonRows$Profile" flushCache="true" useCache="false">
+   SELECT id, status FROM person_profile WHERE id IN <include refid="recipientPeople"/>
+ </select>
+ <select id="recipientHeads" resultType="cn.jualn.miniapp.module.person.entity.PersonRows$Head" flushCache="true" useCache="false">
+   SELECT person_id, revision, membership_verification, membership_verified_by, membership_verified_at
+   FROM person_fact_current WHERE person_id IN <include refid="recipientPeople"/>
+ </select>
+ <select id="recipientLocalFacts" resultType="cn.jualn.miniapp.module.person.entity.PersonRows$LocalMembership" flushCache="true" useCache="false">
+   SELECT person_id, organization_id, presence, membership_id, verified_by, verified_at, last_event_id
+   FROM person_local_membership WHERE organization_id=#{organization} AND person_id IN <include refid="recipientPeople"/>
+ </select>
+ <select id="recipientMemberships" resultType="cn.jualn.miniapp.module.person.entity.PersonRows$Membership" flushCache="true" useCache="false">
+   SELECT id, person_id, organization_id, valid_from, valid_until
+   FROM person_membership WHERE organization_id=#{organization} AND active_slot=1 AND ended_event_id IS NULL
+   AND person_id IN <include refid="recipientPeople"/>
+ </select>
  <sql id="columns">id,grantee_user_id,duty_code,assignment_id,authority_id,root_assignment_id,selection,member_bindings,granted_by,granted_at,expires_at,change_id,revoked_at,revoked_by,revocation_reason</sql>
  <select id="mentorExists" resultType="long">SELECT COUNT(*) FROM mentor_profile WHERE person_id=#{person}</select>
  <select id="activeOrganizations" resultType="string" flushCache="true" useCache="false">SELECT id FROM person_organization WHERE status='ACTIVE' ORDER BY id</select>

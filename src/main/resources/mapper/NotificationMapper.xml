@@ -114,13 +114,13 @@
         <include refid="observed"/>
         UPDATE notification_inbox_counter SET read_version = read_version + 1 WHERE user_id = #{userId}
     </update>
-    <select id="selectHistoricalStartOccurrence" resultType="long">
+    <select id="selectHistoricalStartRecipients" resultType="long">
         <include refid="observed"/>
-        SELECT n.id FROM notification n
-        WHERE n.user_id = #{userId} AND n.type = 8 AND n.target_type = #{targetType} AND n.target_id = #{targetId}
+        SELECT DISTINCT n.user_id FROM notification n
+        WHERE n.user_id IN <foreach collection="users" item="user" open="(" separator="," close=")">#{user}</foreach>
+          AND n.type = 8 AND n.target_type = #{targetType} AND n.target_id = #{targetId}
           AND n.source_key LIKE 'plan:%'
           AND JSON_UNQUOTE(JSON_EXTRACT(n.content_payload, '$.startTime')) = #{anchor}
-        ORDER BY n.id LIMIT 1
     </select>
     <select id="selectInboxSequence" resultType="long">
         <include refid="observed"/>
