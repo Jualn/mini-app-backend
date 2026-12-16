@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.documentimport.service;
+package cn.jualn.miniapp.module.documentimport.service.suggestion;
 
 import cn.jualn.miniapp.module.documentimport.model.DocumentImportTarget;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -112,7 +112,7 @@ class DocumentImportRoundTwoReplayTest {
         mapper.writerWithDefaultPrettyPrinter().writeValue(Path.of("target/document-import-round2-replay.json").toFile(), rows);
     }
 
-    private int count(DocumentImportSuggestionValidator.ValidationResult result, String target) {
+    private int count(DraftSuggestions result, String target) {
         return result.suggestions().stream().filter(c -> c.target().equals(target)).mapToInt(c -> c.value().size()).sum();
     }
 }

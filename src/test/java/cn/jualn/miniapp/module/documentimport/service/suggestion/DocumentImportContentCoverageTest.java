@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.documentimport.service;
+package cn.jualn.miniapp.module.documentimport.service.suggestion;
 
 import cn.jualn.miniapp.module.documentimport.model.DocumentImportTarget;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -11,7 +11,7 @@ class DocumentImportContentCoverageTest {
     private final ObjectMapper mapper = new ObjectMapper();
     private final DocumentImportSuggestionValidator validator = new DocumentImportSuggestionValidator(mapper);
     private final DocumentImportContentCoverage checker = new DocumentImportContentCoverage();
-    private DocumentImportSuggestionValidator.ValidationResult body(String source, String content, String quote,
+    private DraftSuggestions body(String source, String content, String quote,
             DocumentImportTarget target) throws Exception {
         return validator.validate(mapper.writeValueAsString(Map.of("suggestions", List.of(Map.of("target", "/sections",
                 "value", List.of(Map.of("title", "合并正文", "content", content, "format", "PLAIN_TEXT")), "excerpts", List.of(quote))))),
@@ -77,7 +77,7 @@ class DocumentImportContentCoverageTest {
         assertThat(time.suggestions()).hasSize(1);
         var combined = new java.util.ArrayList<>(body.suggestions());
         combined.addAll(time.suggestions());
-        var result = new DocumentImportSuggestionValidator.ValidationResult(combined, List.of());
+        var result = new DraftSuggestions(combined, List.of());
         var assessment = checker.inspect(source, result, "UNCHANGED");
         assertThat(assessment.blocks()).anyMatch(b -> b.chapter().equals("赛程安排") && b.status().equals("OTHER_FIELD_EVIDENCE_REQUIRES_REVIEW"));
         assertThat(assessment.blocks()).anyMatch(b -> b.chapter().equals("工作要求") && b.status().equals("COVERAGE_NOT_ESTABLISHED"));

@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.documentimport.service;
+package cn.jualn.miniapp.module.documentimport.service.suggestion;
 
 import cn.jualn.miniapp.module.documentimport.model.DocumentImportTarget;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -14,7 +14,7 @@ class DocumentImportEvidenceTest {
     private final ObjectMapper mapper = new ObjectMapper();
     private final DocumentImportSuggestionValidator validator = new DocumentImportSuggestionValidator(mapper);
 
-    private DocumentImportSuggestionValidator.ValidationResult validate(String source, String excerpt) throws Exception {
+    private DraftSuggestions validate(String source, String excerpt) throws Exception {
         String raw = mapper.writeValueAsString(Map.of("suggestions", List.of(
                 Map.of("target", "/summary", "value", "提交材料", "excerpts", List.of(excerpt)))));
         return validator.validate(raw, DocumentImportTarget.ACTIVITY, source, "evidence");
@@ -65,7 +65,7 @@ class DocumentImportEvidenceTest {
                 """;
         var rejected = new ArrayList<DocumentImportSuggestionValidator.Rejection>();
         var result = validator.validate(raw, DocumentImportTarget.ACTIVITY, "通知", "i", rejected::add);
-        assertThat(result.suggestions()).extracting(DocumentImportSuggestionValidator.Candidate::target)
+        assertThat(result.suggestions()).extracting(DraftSuggestions.Candidate::target)
                 .containsExactly("/title");
         assertThat(rejected).extracting(DocumentImportSuggestionValidator.Rejection::stage)
                 .containsExactly("target", "array-schema", "array-schema", "target");
@@ -125,9 +125,9 @@ class DocumentImportEvidenceTest {
                 ]}
                 """;
         assertThat(validator.validate(raw, DocumentImportTarget.ACTIVITY, "通知", "i").suggestions())
-                .extracting(DocumentImportSuggestionValidator.Candidate::target).containsExactly("/registrationMode");
+                .extracting(DraftSuggestions.Candidate::target).containsExactly("/registrationMode");
         assertThat(validator.validate(raw.replace("\"allowModification\":false,", ""),
                 DocumentImportTarget.ACTIVITY, "通知", "i").suggestions())
-                .extracting(DocumentImportSuggestionValidator.Candidate::target).containsExactly("/registrationMode");
+                .extracting(DraftSuggestions.Candidate::target).containsExactly("/registrationMode");
     }
 }

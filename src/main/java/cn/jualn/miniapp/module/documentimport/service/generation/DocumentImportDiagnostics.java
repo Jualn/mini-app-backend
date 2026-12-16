@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.documentimport.service;
+package cn.jualn.miniapp.module.documentimport.service.generation;
 
 import cn.jualn.miniapp.module.documentimport.DocumentImportProperties;
 import cn.jualn.miniapp.module.documentimport.model.DocumentImportTarget;
@@ -15,16 +15,16 @@ import java.util.Map;
 
 /** Opt-in local samples, separate from application logs and the public SSE protocol. */
 @Slf4j
-final class DocumentImportDiagnostics {
+public final class DocumentImportDiagnostics {
     private final ObjectMapper mapper;
     private final DocumentImportProperties properties;
 
-    DocumentImportDiagnostics(ObjectMapper mapper, DocumentImportProperties properties) {
+    public DocumentImportDiagnostics(ObjectMapper mapper, DocumentImportProperties properties) {
         this.mapper = mapper;
         this.properties = properties;
     }
 
-    Map<String, Object> begin(String importId, String filename, DocumentImportTarget target) {
+    public Map<String, Object> begin(String importId, String filename, DocumentImportTarget target) {
         if (!properties.isDiagnosticsEnabled()) return null;
         Map<String, Object> sample = new LinkedHashMap<>();
         sample.put("sampleVersion", 1);
@@ -36,7 +36,7 @@ final class DocumentImportDiagnostics {
         return sample;
     }
 
-    synchronized void write(Map<String, Object> sample) {
+    public synchronized void write(Map<String, Object> sample) {
         if (sample == null) return;
         boolean interrupted = Thread.interrupted();
         Path temporary = null;

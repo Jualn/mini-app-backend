@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.documentimport.service;
+package cn.jualn.miniapp.module.documentimport.service.suggestion;
 
 import cn.jualn.miniapp.module.documentimport.model.DocumentImportTarget;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -63,7 +63,7 @@ class DocumentImportSuggestionValidatorTest {
                 ]}
                 """;
         var result = validator.validate(raw, DocumentImportTarget.PUBLIC_EVENT, source, "import-p");
-        assertThat(result.suggestions()).extracting(DocumentImportSuggestionValidator.Candidate::target)
+        assertThat(result.suggestions()).extracting(DraftSuggestions.Candidate::target)
                 .containsExactly("/type", "/sourceName", "/officialUrl");
         assertThat(result.warnings()).hasSize(1);
     }
@@ -95,9 +95,9 @@ class DocumentImportSuggestionValidatorTest {
                 ]}
                 """;
         var result = validator.validate(raw, DocumentImportTarget.ACTIVITY, source, "i");
-        assertThat(result.suggestions()).extracting(DocumentImportSuggestionValidator.Candidate::target)
+        assertThat(result.suggestions()).extracting(DraftSuggestions.Candidate::target)
                 .containsExactly("/registrationMode");
-        assertThat(result.warnings()).extracting(DocumentImportSuggestionValidator.Warning::code)
+        assertThat(result.warnings()).extracting(DraftSuggestions.Warning::code)
                 .containsOnly("INCOMPLETE_CONFIGURATION");
     }
 }

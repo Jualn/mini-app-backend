@@ -1,11 +1,12 @@
 package cn.jualn.miniapp.module.documentimport.web;
 
 import cn.jualn.miniapp.module.documentimport.DocumentImportProperties;
-import cn.jualn.miniapp.module.documentimport.service.DocumentImportAiGateway;
+import cn.jualn.miniapp.module.documentimport.service.generation.DocumentImportAiGateway;
 import cn.jualn.miniapp.module.documentimport.service.DocumentImportAuthorizer;
-import cn.jualn.miniapp.module.documentimport.service.DocumentImportPromptBuilder;
+import cn.jualn.miniapp.module.documentimport.service.generation.DocumentImportPromptBuilder;
 import cn.jualn.miniapp.module.documentimport.service.DocumentImportService;
-import cn.jualn.miniapp.module.documentimport.service.DocumentImportSuggestionValidator;
+import cn.jualn.miniapp.module.documentimport.service.suggestion.DocumentImportSuggestionValidator;
+import cn.jualn.miniapp.module.documentimport.service.suggestion.DraftSuggestionReview;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -115,7 +116,8 @@ class DocumentImportSseMvcTest {
         var properties = new DocumentImportProperties();
         var authorizer = org.mockito.Mockito.mock(DocumentImportAuthorizer.class);
         var generation = new DocumentImportService(new DocumentImportPromptBuilder(), gateway,
-                new DocumentImportSuggestionValidator(mapper), mapper, properties, authorizer);
+                new DraftSuggestionReview(mapper, new DocumentImportSuggestionValidator(mapper)),
+                mapper, properties, authorizer);
         var stream = new DocumentImportStream(generation, new DocumentImportFileReader(), mapper,
                 new DocumentImportEmitterFactory(), new TaskExecutorAdapter(Runnable::run), properties);
         return MockMvcBuilders.standaloneSetup(new DocumentImportController(stream, authorizer))

@@ -1,5 +1,7 @@
-package cn.jualn.miniapp.module.documentimport.service;
+package cn.jualn.miniapp.module.documentimport.service.generation;
 
+import cn.jualn.miniapp.module.documentimport.service.suggestion.DocumentImportSuggestionValidator;
+import cn.jualn.miniapp.module.documentimport.service.suggestion.DraftSuggestions;
 import cn.jualn.miniapp.module.documentimport.model.DocumentImportTarget;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -86,7 +88,7 @@ class DocumentImportPromptBuilderTest {
         var result = new DocumentImportSuggestionValidator(new ObjectMapper().findAndRegisterModules())
                 .validate(modelOutput, DocumentImportTarget.ACTIVITY, source, "synthetic");
 
-        assertThat(result.suggestions()).extracting(DocumentImportSuggestionValidator.Candidate::target)
+        assertThat(result.suggestions()).extracting(DraftSuggestions.Candidate::target)
                 .containsExactly("/registrationMode", "/participantMode", "/timeline", "/sections")
                 .doesNotContain("/capacity", "/capacityUnit", "/registrationForm");
         assertThat(result.suggestions().get(2).value().at("/0/schedule/kind").asText()).isEqualTo("TEXT");

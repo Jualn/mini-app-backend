@@ -2,11 +2,13 @@ package cn.jualn.miniapp.module.documentimport.web;
 
 import cn.jualn.miniapp.module.documentimport.DocumentImportProperties;
 import cn.jualn.miniapp.module.documentimport.model.DocumentImportTarget;
-import cn.jualn.miniapp.module.documentimport.service.DocumentImportAiGateway;
+import cn.jualn.miniapp.module.documentimport.service.generation.DocumentImportAiGateway;
 import cn.jualn.miniapp.module.documentimport.service.DocumentImportAuthorizer;
-import cn.jualn.miniapp.module.documentimport.service.DocumentImportPromptBuilder;
+import cn.jualn.miniapp.module.documentimport.service.generation.DocumentImportPromptBuilder;
 import cn.jualn.miniapp.module.documentimport.service.DocumentImportService;
-import cn.jualn.miniapp.module.documentimport.service.DocumentImportSuggestionValidator;
+import cn.jualn.miniapp.module.documentimport.service.ExtractedDocument;
+import cn.jualn.miniapp.module.documentimport.service.suggestion.DocumentImportSuggestionValidator;
+import cn.jualn.miniapp.module.documentimport.service.suggestion.DraftSuggestionReview;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.task.SimpleAsyncTaskExecutor;
@@ -31,7 +33,7 @@ class DocumentImportCancellationTest {
         ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
         DocumentImportFileReader reader = mock(DocumentImportFileReader.class);
         MultipartFile file = mock(MultipartFile.class);
-        when(reader.read(file)).thenReturn(new DocumentImportService.ParsedDocument("source", "PDF_TEXT_LAYER"));
+        when(reader.read(file)).thenReturn(new ExtractedDocument("source", "PDF_TEXT_LAYER"));
 
         CountDownLatch entered = new CountDownLatch(1);
         CountDownLatch stopped = new CountDownLatch(1);
@@ -61,7 +63,8 @@ class DocumentImportCancellationTest {
         SimpleAsyncTaskExecutor executor = new SimpleAsyncTaskExecutor("document-import-test-");
         var properties = new DocumentImportProperties();
         var generation = new DocumentImportService(new DocumentImportPromptBuilder(), gateway,
-                new DocumentImportSuggestionValidator(mapper), mapper, properties, mock(DocumentImportAuthorizer.class));
+                new DraftSuggestionReview(mapper, new DocumentImportSuggestionValidator(mapper)),
+                mapper, properties, mock(DocumentImportAuthorizer.class));
         var service = new DocumentImportStream(generation, reader, mapper, factory, executor,
                 properties);
 
@@ -77,7 +80,7 @@ class DocumentImportCancellationTest {
         ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
         DocumentImportFileReader reader = mock(DocumentImportFileReader.class);
         MultipartFile file = mock(MultipartFile.class);
-        when(reader.read(file)).thenReturn(new DocumentImportService.ParsedDocument("source", "DOC_BODY_TEXT"));
+        when(reader.read(file)).thenReturn(new ExtractedDocument("source", "DOC_BODY_TEXT"));
         CountDownLatch entered = new CountDownLatch(1);
         CountDownLatch stopped = new CountDownLatch(1);
         DocumentImportAiGateway gateway = prompt -> {
@@ -97,7 +100,8 @@ class DocumentImportCancellationTest {
         when(factory.create(anyLong())).thenReturn(emitter);
         var properties = new DocumentImportProperties();
         var generation = new DocumentImportService(new DocumentImportPromptBuilder(), gateway,
-                new DocumentImportSuggestionValidator(mapper), mapper, properties, mock(DocumentImportAuthorizer.class));
+                new DraftSuggestionReview(mapper, new DocumentImportSuggestionValidator(mapper)),
+                mapper, properties, mock(DocumentImportAuthorizer.class));
         var service = new DocumentImportStream(generation, reader, mapper, factory,
                 new SimpleAsyncTaskExecutor("document-import-timeout-test-"), properties);
 

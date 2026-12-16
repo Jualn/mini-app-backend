@@ -1,11 +1,9 @@
 package cn.jualn.miniapp.module.documentimport.web;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.documentimport.service.DocumentImportService.ParsedDocument;
+import cn.jualn.miniapp.module.documentimport.service.ExtractedDocument;
 import cn.jualn.miniapp.common.util.DocParser;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
-import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.text.PDFTextStripper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
@@ -25,7 +23,7 @@ public class DocumentImportFileReader {
             (byte) 0xa1, (byte) 0xb1, 0x1a, (byte) 0xe1};
     private static final Set<String> GENERIC_MIME = Set.of("", "application/octet-stream");
 
-    public ParsedDocument read(MultipartFile file) {
+    public ExtractedDocument read(MultipartFile file) {
         if (file == null) throw invalid(HttpStatus.BAD_REQUEST, "/problems/validation-error", "缺少 file");
         if (file.isEmpty()) throw invalid(HttpStatus.UNPROCESSABLE_ENTITY,
                 "/problems/document-import-unreadable", "文件为空或不可读");
@@ -47,28 +45,15 @@ public class DocumentImportFileReader {
         if (!matches(bytes, signature(format))) throw unsupported("文件内容与后缀不一致");
         validateContainer(format, bytes);
 
-        String text;
+        ExtractedDocument document;
         try {
-            if (format == DocParser.Format.PDF) {
-                try (var pdf = Loader.loadPDF(bytes)) {
-                    var stripper = new PDFTextStripper();
-                    stripper.setSortByPosition(true);
-                    text = stripper.getText(pdf).trim();
-                }
-            } else {
-                text = DocParser.extract(bytes, format);
-            }
+            document = ExtractedDocument.extract(bytes, format);
         } catch (Exception exception) {
             throw unreadable();
         }
-        text = normalizeLineEndings(text);
-        if (text.isBlank()) throw invalid(HttpStatus.UNPROCESSABLE_ENTITY,
+        if (document.text().isBlank()) throw invalid(HttpStatus.UNPROCESSABLE_ENTITY,
                 "/problems/document-import-no-text", "文件没有可提取文本");
-        return new ParsedDocument(text, format.extractionScope());
-    }
-
-    private String normalizeLineEndings(String value) {
-        return value.replace("\r\n", "\n").replace('\r', '\n');
+        return document;
     }
 
     private void validateMime(DocParser.Format format, String raw) {

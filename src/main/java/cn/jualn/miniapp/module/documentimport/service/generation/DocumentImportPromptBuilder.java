@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.documentimport.service;
+package cn.jualn.miniapp.module.documentimport.service.generation;
 
 import cn.jualn.miniapp.module.documentimport.model.DocumentImportTarget;
 import cn.jualn.miniapp.config.TimeConfig;
@@ -205,7 +205,7 @@ public class DocumentImportPromptBuilder {
         };
     }
 
-    String buildTimelineEvidenceRepair(DocumentImportTarget target, String scope, String source,
+    public String buildTimelineEvidenceRepair(DocumentImportTarget target, String scope, String source,
                                        com.fasterxml.jackson.databind.JsonNode frozenValue) {
         String instructions = """
                 本次仅修复一个 /timeline 候选的来源引用，输出 suggestions 中只能有该候选。

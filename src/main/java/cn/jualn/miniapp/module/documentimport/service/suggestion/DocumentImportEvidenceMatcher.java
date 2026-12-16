@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.documentimport.service;
+package cn.jualn.miniapp.module.documentimport.service.suggestion;
 
 import java.util.ArrayList;
 import java.util.List;

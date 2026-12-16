@@ -1,11 +1,12 @@
 package cn.jualn.miniapp.module.documentimport.web;
 
 import cn.jualn.miniapp.module.documentimport.DocumentImportProperties;
-import cn.jualn.miniapp.module.documentimport.service.DocumentImportAiGateway;
+import cn.jualn.miniapp.module.documentimport.service.generation.DocumentImportAiGateway;
 import cn.jualn.miniapp.module.documentimport.service.DocumentImportAuthorizer;
-import cn.jualn.miniapp.module.documentimport.service.DocumentImportPromptBuilder;
+import cn.jualn.miniapp.module.documentimport.service.generation.DocumentImportPromptBuilder;
 import cn.jualn.miniapp.module.documentimport.service.DocumentImportService;
-import cn.jualn.miniapp.module.documentimport.service.DocumentImportSuggestionValidator;
+import cn.jualn.miniapp.module.documentimport.service.suggestion.DocumentImportSuggestionValidator;
+import cn.jualn.miniapp.module.documentimport.service.suggestion.DraftSuggestionReview;
 import cn.jualn.miniapp.third.ai.client.DeepSeekClient;
 import cn.jualn.miniapp.third.ai.config.DeepSeekProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -37,6 +38,7 @@ class DocumentImportBeanWiringTest {
             context.registerBean(DocumentImportAiGateway.class,
                     () -> mock(DocumentImportAiGateway.class));
             context.registerBean(DocumentImportSuggestionValidator.class);
+            context.registerBean(DraftSuggestionReview.class);
             context.registerBean(DocumentImportEmitterFactory.class,
                     () -> mock(DocumentImportEmitterFactory.class));
             context.registerBean(DocumentImportProperties.class, DocumentImportProperties::new);
@@ -49,6 +51,7 @@ class DocumentImportBeanWiringTest {
             context.refresh();
 
             assertNotNull(context.getBean(DocumentImportSuggestionValidator.class));
+            assertNotNull(context.getBean(DraftSuggestionReview.class));
             assertNotNull(context.getBean(DocumentImportService.class));
             assertNotNull(context.getBean(DocumentImportStream.class));
             assertNotNull(context.getBean(DeepSeekClient.class));

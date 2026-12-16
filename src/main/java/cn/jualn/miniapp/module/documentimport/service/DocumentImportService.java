@@ -2,9 +2,13 @@ package cn.jualn.miniapp.module.documentimport.service;
 
 import cn.jualn.miniapp.module.documentimport.DocumentImportProperties;
 import cn.jualn.miniapp.module.documentimport.model.DocumentImportTarget;
-import cn.jualn.miniapp.module.documentimport.service.DocumentImportSuggestionValidator.Candidate;
-import cn.jualn.miniapp.module.documentimport.service.DocumentImportSuggestionValidator.InvalidModelOutputException;
-import cn.jualn.miniapp.module.documentimport.service.DocumentImportSuggestionValidator.ValidationResult;
+import cn.jualn.miniapp.module.documentimport.service.generation.DocumentImportAiGateway;
+import cn.jualn.miniapp.module.documentimport.service.generation.DocumentImportDiagnostics;
+import cn.jualn.miniapp.module.documentimport.service.generation.DocumentImportPromptBuilder;
+import cn.jualn.miniapp.module.documentimport.service.suggestion.DraftSuggestionReview;
+import cn.jualn.miniapp.module.documentimport.service.suggestion.DraftSuggestions.Candidate;
+import cn.jualn.miniapp.module.documentimport.service.suggestion.DocumentImportSuggestionValidator.InvalidModelOutputException;
+import cn.jualn.miniapp.module.documentimport.service.suggestion.DraftSuggestions;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -13,7 +17,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClientException;
 
 import java.util.Map;
-import java.util.ArrayList;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -23,28 +26,24 @@ public class DocumentImportService {
     private final DocumentImportAuthorizer authorizer;
     private final DocumentImportPromptBuilder promptBuilder;
     private final DocumentImportAiGateway aiGateway;
-    private final DocumentImportSuggestionValidator suggestionValidator;
-    private final ObjectMapper objectMapper;
+    private final DraftSuggestionReview reviewer;
     private final long streamTimeoutMillis;
     private final long minimumRepairBudgetMillis;
     private final DocumentImportDiagnostics diagnostics;
 
     public DocumentImportService(DocumentImportPromptBuilder promptBuilder,
                                  DocumentImportAiGateway aiGateway,
-                                 DocumentImportSuggestionValidator suggestionValidator,
+                                 DraftSuggestionReview reviewer,
                                  @Qualifier("objectMapper") ObjectMapper objectMapper,
                                  DocumentImportProperties properties, DocumentImportAuthorizer authorizer) {
         this.authorizer = authorizer;
         this.promptBuilder = promptBuilder;
         this.aiGateway = aiGateway;
-        this.suggestionValidator = suggestionValidator;
-        this.objectMapper = objectMapper;
+        this.reviewer = reviewer;
         this.streamTimeoutMillis = properties.getStreamTimeout().toMillis();
         this.minimumRepairBudgetMillis = properties.getAiReadIdleTimeout().toMillis() + 5000;
         this.diagnostics = new DocumentImportDiagnostics(objectMapper, properties);
     }
-
-    public record ParsedDocument(String text, String extractionScope) {}
 
     public interface Progress {
         long startedNanos();
@@ -57,7 +56,7 @@ public class DocumentImportService {
     }
 
     /** Keep extraction synchronous: neither the multipart body nor the login context crosses threads. */
-    public Attempt prepare(DocumentImportTarget target, String filename, Supplier<ParsedDocument> extract) {
+    public Attempt prepare(DocumentImportTarget target, String filename, Supplier<ExtractedDocument> extract) {
         long actor = authorizer.requireEdit(target);
         String importId = UUID.randomUUID().toString();
         Map<String, Object> sample = diagnostics.begin(importId, filename, target);
@@ -78,10 +77,10 @@ public class DocumentImportService {
         private final long actor;
         private final String importId;
         private final DocumentImportTarget target;
-        private final ParsedDocument document;
+        private final ExtractedDocument document;
         private final Map<String, Object> sample;
 
-        private Attempt(long actor, String importId, DocumentImportTarget target, ParsedDocument document,
+        private Attempt(long actor, String importId, DocumentImportTarget target, ExtractedDocument document,
                         Map<String, Object> sample) {
             this.actor = actor;
             this.importId = importId;
@@ -97,7 +96,7 @@ public class DocumentImportService {
     }
 
     private void run(Attempt attempt, Progress session) {
-        ParsedDocument document = attempt.document;
+        ExtractedDocument document = attempt.document;
         Map<String, Object> sample = attempt.sample;
         try {
             String prompt = promptBuilder.build(attempt.target, document.extractionScope(), document.text());
@@ -115,56 +114,14 @@ public class DocumentImportService {
             String raw = aiGateway.generate(prompt);
             if (sample != null) sample.put("rawModelOutput", raw);
             if (session.stopped()) return;
-            var rejected = new ArrayList<DocumentImportSuggestionValidator.Rejection>();
-            var evidenceMatches = new ArrayList<DocumentImportSuggestionValidator.EvidenceMatch>();
-            var timeEvidence = new ArrayList<DocumentImportTimelineEvidence.TimeEvidence>();
-            if (sample != null) sample.put("rejected", rejected);
-            if (sample != null) sample.put("evidenceMatches", evidenceMatches);
-            ValidationResult result = suggestionValidator.validate(raw, attempt.target, document.text(), attempt.importId,
-                    rejection -> { if (sample != null) rejected.add(rejection); },
-                    match -> { if (sample != null) evidenceMatches.add(match); },
-                    evidence -> { if (sample != null) timeEvidence.add(evidence); });
-            ValidationResult initial = result;
-            boolean repairBudgetAvailable = streamTimeoutMillis
-                    - (System.nanoTime() - session.startedNanos()) / 1_000_000 >= minimumRepairBudgetMillis;
-            var timelineRecovery = new DocumentImportTimelineRecovery(objectMapper, suggestionValidator)
-                    .recover(raw, attempt.target, document.text(), attempt.importId, initial,
-                            frozen -> aiGateway.generate(promptBuilder.buildTimelineEvidenceRepair(
-                                    attempt.target, document.extractionScope(), document.text(), frozen)),
-                            () -> session.stopped() || !repairBudgetAvailable);
-            if (session.stopped()) return;
-            String recoveredRaw = timelineRecovery.raw();
-            result = timelineRecovery.result();
-            var recovery = new DocumentImportSectionsRecovery(objectMapper, suggestionValidator)
-                    .recover(recoveredRaw, attempt.target, document.text(), attempt.importId, result);
-            result = recovery.result();
-            var completion = new DocumentImportSectionsCompletion(objectMapper, suggestionValidator)
-                    .complete(recoveredRaw, attempt.target, document.text(), attempt.importId, result, recovery.mode());
-            result = completion.result();
-            var coverageChecker = new DocumentImportContentCoverage();
-            var coverage = coverageChecker.inspect(document.text(), result, recovery.mode());
-            result = coverageChecker.warn(result, coverage);
-            if (sample != null) {
-                sample.put("initialValidation", initial);
-                sample.put("sectionsRecovery", recovery.mode());
-                sample.put("sectionsCompletion", completion.mode());
-                sample.put("sectionsAppendedBlocks", completion.appendedBlocks());
-                sample.put("timelineRecovery", timelineRecovery.mode());
-                sample.put("timelineRecoveryMillis", timelineRecovery.elapsedMillis());
-                sample.put("recoveryModelCalls", timelineRecovery.modelCalls());
-                if (result.suggestions().stream().anyMatch(c -> "/timeline".equals(c.target()))
-                        && !"UNCHANGED".equals(timelineRecovery.mode())) {
-                    var recoveredTimes = new ArrayList<DocumentImportTimelineEvidence.TimeEvidence>();
-                    suggestionValidator.validate(recoveredRaw, attempt.target, document.text(), attempt.importId,
-                            ignored -> { }, ignored -> { }, recoveredTimes::add);
-                    sample.put("recoveredTimeEvidence", recoveredTimes);
-                }
-                sample.put("timeEvidence", timeEvidence);
-                sample.put("contentCoverage", coverage);
-                sample.put("validation", result);
-                sample.put("rejected", rejected);
-                sample.put("outcome", "validated");
-            }
+            var reviewed = reviewer.review(raw, attempt.target, document.text(), attempt.importId,
+                    frozen -> aiGateway.generate(promptBuilder.buildTimelineEvidenceRepair(
+                            attempt.target, document.extractionScope(), document.text(), frozen)),
+                    () -> streamTimeoutMillis - (System.nanoTime() - session.startedNanos()) / 1_000_000
+                            >= minimumRepairBudgetMillis,
+                    session::stopped, sample);
+            if (reviewed.isEmpty()) return;
+            DraftSuggestions result = reviewed.get();
             for (Candidate candidate : result.suggestions()) {
                 if (session.stopped()) return;
                 session.suggestion(candidate);

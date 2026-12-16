@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.documentimport.service;
+package cn.jualn.miniapp.module.documentimport.service.suggestion;
 
 import cn.jualn.miniapp.module.documentimport.model.DocumentImportTarget;
 import com.fasterxml.jackson.core.JsonParser;
@@ -22,7 +22,7 @@ final class DocumentImportTimelineRecovery {
     }
 
     Outcome recover(String raw, DocumentImportTarget target, String source, String importId,
-                    DocumentImportSuggestionValidator.ValidationResult initial,
+                    DraftSuggestions initial,
                     Function<JsonNode, String> repair, BooleanSupplier stopped) {
         if (initial.suggestions().stream().anyMatch(c -> "/timeline".equals(c.target())))
             return new Outcome(raw, initial, "UNCHANGED", 0, 0);
@@ -92,8 +92,8 @@ final class DocumentImportTimelineRecovery {
         }
     }
 
-    private boolean adoptable(DocumentImportSuggestionValidator.ValidationResult initial,
-                              DocumentImportSuggestionValidator.ValidationResult checked, String source) {
+    private boolean adoptable(DraftSuggestions initial,
+                              DraftSuggestions checked, String source) {
         var timeline = checked.suggestions().stream().filter(c -> "/timeline".equals(c.target())).findFirst();
         if (timeline.isEmpty() || !checked.suggestions().containsAll(initial.suggestions())) return false;
         var matcher = new DocumentImportEvidenceMatcher(source);
@@ -114,17 +114,17 @@ final class DocumentImportTimelineRecovery {
         return true;
     }
 
-    private Outcome accepted(String raw, DocumentImportSuggestionValidator.ValidationResult initial,
-                             DocumentImportSuggestionValidator.ValidationResult checked, String mode, int calls, long millis) {
-        var warnings = new ArrayList<DocumentImportSuggestionValidator.Warning>();
+    private Outcome accepted(String raw, DraftSuggestions initial,
+                             DraftSuggestions checked, String mode, int calls, long millis) {
+        var warnings = new ArrayList<DraftSuggestions.Warning>();
         initial.warnings().stream().filter(w -> !"/timeline".equals(w.target())).forEach(warnings::add);
         checked.warnings().forEach(w -> { if (!warnings.contains(w)) warnings.add(w); });
-        warnings.add(new DocumentImportSuggestionValidator.Warning("INVALID_SUGGESTION", "/timeline",
+        warnings.add(new DraftSuggestions.Warning("INVALID_SUGGESTION", "/timeline",
                 "时间线已整体重新校验；恢复未增删节点或修改日期、钟点及业务内容。"
                         + (mode.contains("PREPARATION") ? "原文宣传准备的启动阶段已按 OTHER 分类。" : "来源引用已重新定位。")));
-        return new Outcome(raw, new DocumentImportSuggestionValidator.ValidationResult(checked.suggestions(), List.copyOf(warnings)), mode, calls, millis);
+        return new Outcome(raw, new DraftSuggestions(checked.suggestions(), List.copyOf(warnings)), mode, calls, millis);
     }
 
     private long elapsed(long started) { return (System.nanoTime() - started) / 1_000_000; }
-    record Outcome(String raw, DocumentImportSuggestionValidator.ValidationResult result, String mode, int modelCalls, long elapsedMillis) { }
+    record Outcome(String raw, DraftSuggestions result, String mode, int modelCalls, long elapsedMillis) { }
 }

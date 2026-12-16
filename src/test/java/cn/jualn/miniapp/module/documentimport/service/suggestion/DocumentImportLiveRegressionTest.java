@@ -1,5 +1,7 @@
-package cn.jualn.miniapp.module.documentimport.service;
+package cn.jualn.miniapp.module.documentimport.service.suggestion;
 
+import cn.jualn.miniapp.module.documentimport.service.generation.DocumentImportPromptBuilder;
+import cn.jualn.miniapp.module.documentimport.service.generation.DocumentImportDiagnostics;
 import cn.jualn.miniapp.module.documentimport.DocumentImportProperties;
 import cn.jualn.miniapp.module.documentimport.model.DocumentImportTarget;
 import cn.jualn.miniapp.module.documentimport.web.DocumentImportFileReader;
@@ -140,7 +142,7 @@ class DocumentImportLiveRegressionTest {
                         report.add(Map.of("input", prefix, "repeat", repeat,
                                 "rawCandidates", mapper.readTree(raw).path("suggestions").size(),
                                 "accepted", result.suggestions().size(), "rejected", rejected,
-                                "targets", result.suggestions().stream().map(DocumentImportSuggestionValidator.Candidate::target).toList()));
+                                "targets", result.suggestions().stream().map(DraftSuggestions.Candidate::target).toList()));
                     } catch (WebClientException exception) {
                         sample.put("outcome", "model-environment-unavailable");
                         sample.put("exceptionType", exception.getClass().getSimpleName());

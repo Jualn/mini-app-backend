@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.documentimport.service;
+package cn.jualn.miniapp.module.documentimport.service.suggestion;
 
 import cn.jualn.miniapp.module.documentimport.model.DocumentImportTarget;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -19,7 +19,7 @@ final class DocumentImportSectionsCompletion {
     }
 
     Outcome complete(String raw, DocumentImportTarget target, String source, String id,
-                     DocumentImportSuggestionValidator.ValidationResult initial, String recoveryMode) {
+                     DraftSuggestions initial, String recoveryMode) {
         var coverage = new DocumentImportContentCoverage().inspect(source, initial, recoveryMode);
         if (!"ACCEPTED_COVERAGE_REQUIRES_REVIEW".equals(coverage.state())) return new Outcome(initial, "UNCHANGED", 0);
         var original = initial.suggestions().stream().filter(c -> "/sections".equals(c.target())).findFirst().orElseThrow();
@@ -71,13 +71,13 @@ final class DocumentImportSectionsCompletion {
             if (initial.suggestions().stream().filter(c -> !"/sections".equals(c.target()))
                     .anyMatch(c -> !checked.suggestions().contains(c))) return new Outcome(initial, "OTHER_FIELD_CHANGED", 0);
             var warnings = new ArrayList<>(initial.warnings());
-            warnings.add(new DocumentImportSuggestionValidator.Warning("INCOMPLETE_CONFIGURATION", "/sections",
+            warnings.add(new DraftSuggestions.Warning("INCOMPLETE_CONFIGURATION", "/sections",
                     "已按原文章节补入缺少覆盖依据的信息块，标为“原文补充”；保留已通过正文，未推断新事实，不代表改写内容已完成语义完整性验证。"));
-            return new Outcome(new DocumentImportSuggestionValidator.ValidationResult(checked.suggestions(), List.copyOf(warnings)),
+            return new Outcome(new DraftSuggestions(checked.suggestions(), List.copyOf(warnings)),
                     "MISSING_SOURCE_BLOCKS_APPENDED", added);
         } catch (java.io.IOException exception) {
             return new Outcome(initial, "INVALID_ENVELOPE", 0);
         }
     }
-    record Outcome(DocumentImportSuggestionValidator.ValidationResult result, String mode, int appendedBlocks) { }
+    record Outcome(DraftSuggestions result, String mode, int appendedBlocks) { }
 }

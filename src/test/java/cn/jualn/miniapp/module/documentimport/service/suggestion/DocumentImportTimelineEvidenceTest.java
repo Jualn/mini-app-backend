@@ -1,5 +1,6 @@
-package cn.jualn.miniapp.module.documentimport.service;
+package cn.jualn.miniapp.module.documentimport.service.suggestion;
 
+import cn.jualn.miniapp.module.documentimport.service.generation.DocumentImportPromptBuilder;
 import cn.jualn.miniapp.module.documentimport.model.DocumentImportTarget;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -13,7 +14,7 @@ class DocumentImportTimelineEvidenceTest {
     private final ObjectMapper mapper = new ObjectMapper();
     private final DocumentImportSuggestionValidator validator = new DocumentImportSuggestionValidator(mapper);
 
-    private DocumentImportSuggestionValidator.ValidationResult validate(String source, String type,
+    private DraftSuggestions validate(String source, String type,
             Map<String, String> schedule, DocumentImportTarget target, List<DocumentImportTimelineEvidence.TimeEvidence> traces) throws Exception {
         String raw = mapper.writeValueAsString(Map.of("suggestions", List.of(Map.of("target", "/timeline", "value",
                 List.of(Map.of("type", type, "title", "阶段", "schedule", schedule)), "excerpts", List.of(source)))));

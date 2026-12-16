@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.documentimport.service;
+package cn.jualn.miniapp.module.documentimport.service.suggestion;
 
 import cn.jualn.miniapp.module.documentimport.model.DocumentImportTarget;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -46,7 +46,7 @@ class DocumentImportSampleRegressionTest {
                 var result = completion.result();
                 result.suggestions().forEach(candidate -> candidate.excerpts().forEach(excerpt -> assertThat(source).contains(excerpt)));
                 for (JsonNode previous : sample.at("/validation/suggestions")) {
-                    assertThat(result.suggestions()).extracting(DocumentImportSuggestionValidator.Candidate::target)
+                    assertThat(result.suggestions()).extracting(DraftSuggestions.Candidate::target)
                             .contains(previous.path("target").asText());
                 }
                 report.add(Map.of("importId", sample.path("importId").asText(),
@@ -54,7 +54,7 @@ class DocumentImportSampleRegressionTest {
                         "initialAccepted", initial.suggestions().size(), "accepted", result.suggestions().size(),
                         "sectionsRecovery", recovery.mode(), "sectionsCompletion", completion.mode(),
                         "timelineRecovery", timelineRecovery.mode(), "rejected", rejected,
-                        "targets", result.suggestions().stream().map(DocumentImportSuggestionValidator.Candidate::target).toList()));
+                        "targets", result.suggestions().stream().map(DraftSuggestions.Candidate::target).toList()));
             }
         }
         assertThat(report).isNotEmpty();
@@ -79,8 +79,8 @@ class DocumentImportSampleRegressionTest {
             var result = new DocumentImportSuggestionValidator(mapper).validate(raw,
                     DocumentImportTarget.valueOf(sample.path("targetType").asText()), source,
                     sample.path("importId").asText(), rejected::add, matches::add);
-            Map<String, DocumentImportSuggestionValidator.Candidate> byTarget = result.suggestions().stream()
-                    .collect(Collectors.toMap(DocumentImportSuggestionValidator.Candidate::target, candidate -> candidate));
+            Map<String, DraftSuggestions.Candidate> byTarget = result.suggestions().stream()
+                    .collect(Collectors.toMap(DraftSuggestions.Candidate::target, candidate -> candidate));
             for (JsonNode old : sample.at("/validation/suggestions")) {
                 assertThat(byTarget).as(prefix).containsKey(old.path("target").asText());
                 assertThat(byTarget.get(old.path("target").asText()).value()).isEqualTo(old.path("value"));

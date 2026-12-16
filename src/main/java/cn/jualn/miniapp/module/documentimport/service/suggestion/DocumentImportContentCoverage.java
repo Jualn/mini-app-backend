@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.documentimport.service;
+package cn.jualn.miniapp.module.documentimport.service.suggestion;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,7 +12,7 @@ final class DocumentImportContentCoverage {
     private static final Pattern CONTACTS = Pattern.compile("(?m)^\\s*(?:联系人及联系方式|联系人|联系方式)[：:]\\s*$");
     private static final Pattern PAGE_FOOTER = Pattern.compile("(?m)^[ \\t]*[—–-][ \\t]*[1-9][0-9]{0,2}[ \\t]*[—–-][ \\t]*\\r?$");
 
-    Assessment inspect(String source, DocumentImportSuggestionValidator.ValidationResult result, String recoveryMode) {
+    Assessment inspect(String source, DraftSuggestions result, String recoveryMode) {
         var body = result.suggestions().stream().filter(c -> "/sections".equals(c.target())).findFirst();
         String mode = "SOURCE_TEXT_FALLBACK".equals(recoveryMode) ? "RAW_REFERENCE"
                 : body.isEmpty() ? "NO_ACCEPTED_BODY" : "ACCEPTED_BODY";
@@ -110,16 +110,16 @@ final class DocumentImportContentCoverage {
         return true;
     }
 
-    DocumentImportSuggestionValidator.ValidationResult warn(DocumentImportSuggestionValidator.ValidationResult result,
+    DraftSuggestions warn(DraftSuggestions result,
                                                             Assessment assessment) {
         if (!assessment.state().equals("ACCEPTED_COVERAGE_REQUIRES_REVIEW")) return result;
         List<String> chapters = assessment.blocks().stream().filter(b -> b.status().equals("COVERAGE_NOT_ESTABLISHED"))
                 .map(Block::chapter).distinct().limit(5).toList();
         var warnings = new ArrayList<>(result.warnings());
-        warnings.add(new DocumentImportSuggestionValidator.Warning("INCOMPLETE_CONFIGURATION", "/sections",
+        warnings.add(new DraftSuggestions.Warning("INCOMPLETE_CONFIGURATION", "/sections",
                 "正文候选已通过合法性校验，但覆盖依据不足：" + String.join("、", chapters)
                         + "中存在未找到完整原文事实句或对应正文引用的信息块，请逐项核对；改写可能已覆盖，本检查不能判定语义完整。"));
-        return new DocumentImportSuggestionValidator.ValidationResult(result.suggestions(), List.copyOf(warnings));
+        return new DraftSuggestions(result.suggestions(), List.copyOf(warnings));
     }
 
     private record Heading(String title, int start, int end) { }

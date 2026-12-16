@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.documentimport.web;
 import cn.jualn.miniapp.module.documentimport.DocumentImportProperties;
 import cn.jualn.miniapp.module.documentimport.model.DocumentImportTarget;
 import cn.jualn.miniapp.module.documentimport.service.DocumentImportService;
-import cn.jualn.miniapp.module.documentimport.service.DocumentImportSuggestionValidator;
+import cn.jualn.miniapp.module.documentimport.service.suggestion.DraftSuggestions;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -100,7 +100,7 @@ public class DocumentImportStream {
             send("started", new Started(extractionScope));
         }
 
-        @Override public void suggestion(DocumentImportSuggestionValidator.Candidate candidate) {
+        @Override public void suggestion(DraftSuggestions.Candidate candidate) {
             send("suggestion", new Suggestion("s" + (suggestionCount.get() + 1),
                     new Source(candidate.excerpts()), new Field(candidate.target(), candidate.value())));
             suggestionCount.incrementAndGet();
