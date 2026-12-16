@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.report.web.personal;
 
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.report.enums.ReportReason;
+import cn.jualn.miniapp.module.report.model.ReportReason;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;

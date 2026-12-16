@@ -11,7 +11,7 @@ import cn.jualn.miniapp.module.report.api.ReportTargetAuthorization;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.report.entity.Report;
 import cn.jualn.miniapp.module.report.entity.ReportResolution;
-import cn.jualn.miniapp.module.report.enums.ReportStatus;
+import cn.jualn.miniapp.module.report.model.ReportStatus;
 import cn.jualn.miniapp.module.report.mapper.ReportMapper;
 import cn.jualn.miniapp.module.report.mapper.ReportResolutionMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -74,8 +74,9 @@ class ReportCaseDecisionsSpringTest {
             var decision = ResolveReportCommand.builder().operatorId(7L).targetType("post").targetId(41L)
                     .decision(ReportStatus.VIOLATION_HANDLED).contentAction("TAKE_DOWN").remark("verified").build();
 
-            assertThrows(IllegalTransactionStateException.class, () -> facts.accept("post", 41, List.of(2L),
-                    "violation", "TAKE_DOWN", "UPHELD_HIDDEN", 7L, "verified", null));
+            assertThrows(IllegalTransactionStateException.class, () -> facts.accept(new ResolvedReportCase(
+                    "post", 41L, List.of(2L), ReportStatus.VIOLATION_HANDLED,
+                    ResolvedReportCase.TargetEffect.TAKEN_DOWN, 7L, "verified", null)));
             verifyNoInteractions(resolutions);
             var detail = new AdminContentDetail();
             detail.setStatus("published");
@@ -90,6 +91,8 @@ class ReportCaseDecisionsSpringTest {
                         TransactionSynchronizationManager.getCurrentTransactionIsolationLevel());
                 ReportResolution resolution = i.getArgument(0);
                 assertEquals("[\"2\",\"5\"]", resolution.getReportIds());
+                assertEquals("violation", resolution.getDecision());
+                assertEquals("TAKE_DOWN", resolution.getContentAction());
                 assertEquals("UPHELD_HIDDEN", resolution.getOutcome());
                 resolution.setId(92L);
                 return null;

@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.report.service.casework;
 
-import cn.jualn.miniapp.module.report.enums.ReportStatus;
+import cn.jualn.miniapp.module.report.model.ReportStatus;
 import lombok.Builder;
 import lombok.Data;
 

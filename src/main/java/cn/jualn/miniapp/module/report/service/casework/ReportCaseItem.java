@@ -1,22 +1,24 @@
 package cn.jualn.miniapp.module.report.service.casework;
 
-import lombok.Data;
-
+import cn.jualn.miniapp.module.post.service.growth.GrowthRecord;
+import cn.jualn.miniapp.module.report.model.ReportReason;
 import java.time.LocalDateTime;
 import java.util.List;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.Setter;
 
-@Data
+/** Authorized management projection. The cursor comes from the selected rows, not this result. */
+@Getter
+@Setter(AccessLevel.PACKAGE)
 public class ReportCaseItem {
-
-    private cn.jualn.miniapp.module.post.service.growth.GrowthRecord.Link growthRecord;
-    private Long latestReportId;
-    private String caseId;
-    private String targetId;
+    private GrowthRecord.Link growthRecord;
+    private Long targetId;
     private String targetType;
     private String title;
     private String contentPreview;
     private String authorName;
-    private String authorId;
+    private Long authorId;
     private Long reportCount;
     private List<ReasonGroup> reasons;
     private String riskLevel;
@@ -24,12 +26,7 @@ public class ReportCaseItem {
     private LocalDateTime firstReportedAt;
     private LocalDateTime lastReportedAt;
     private Long waitingMinutes;
-    private String previousAuditLabel;
+    private String handleRemark;
 
-    @Data
-    public static class ReasonGroup {
-        private String code;
-        private String label;
-        private Long count;
-    }
+    public record ReasonGroup(ReportReason reason, Long count) {}
 }

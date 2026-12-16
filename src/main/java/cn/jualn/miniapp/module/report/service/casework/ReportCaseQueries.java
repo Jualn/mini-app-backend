@@ -2,74 +2,77 @@ package cn.jualn.miniapp.module.report.service.casework;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.pagination.AdminIdCursorCodec;
+import cn.jualn.miniapp.common.pagination.QueryBoundCursor;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
-import cn.jualn.miniapp.module.content.service.query.AdminContentDetail;
 import cn.jualn.miniapp.module.content.model.AdminContentType;
+import cn.jualn.miniapp.module.content.model.ManagementTarget;
 import cn.jualn.miniapp.module.content.service.query.AdminContentDetails;
 import cn.jualn.miniapp.module.content.service.target.GrowthManagementTargets;
+import cn.jualn.miniapp.module.post.service.growth.GrowthProblems;
 import cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess;
 import cn.jualn.miniapp.module.report.mapper.AdminReportCaseRow;
 import cn.jualn.miniapp.module.report.mapper.AdminReportCaseSummaryRow;
-import cn.jualn.miniapp.module.report.mapper.AdminReportEvidenceRow;
 import cn.jualn.miniapp.module.report.mapper.ReportMapper;
-import lombok.RequiredArgsConstructor;
-import org.springframework.beans.BeanUtils;
-import org.springframework.stereotype.Service;
-
+import cn.jualn.miniapp.module.report.model.ReportReason;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
 public class ReportCaseQueries {
-    private final CurrentAuthorization authorization;
-    private final GrowthManagementTargets growth;
-    private final GrowthRecordAccess growthAccess;
     private static final int DEFAULT_PAGE_SIZE = 20;
     private static final int MAX_PAGE_SIZE = 50;
     private static final String SORT = "latest";
 
+    private final CurrentAuthorization authorization;
+    private final GrowthManagementTargets growth;
+    private final GrowthRecordAccess growthAccess;
     private final ReportMapper reportMapper;
     private final ReportResolutionFacts facts;
     private final AdminContentDetails contentDetails;
 
     public ReportCasePage pageCases(ReportCaseQuery query) {
-        boolean growthQuery=query!=null && GrowthRecordAccess.growthFilter(query.getGrowthType(),query.getGrowthOrganizationId());
-        long actor=AdminStpUtil.STP_LOGIC.getLoginIdAsLong();var growthOrgs=growthQuery?growthAccess.organizations(actor,"REPORT_HANDLE","report:read"):List.<String>of();
-        if(growthQuery && (growthOrgs.isEmpty() || query.getGrowthOrganizationId()!=null && !growthOrgs.contains(query.getGrowthOrganizationId())))throw cn.jualn.miniapp.module.post.service.growth.GrowthProblems.missing();
-        if(!growthQuery)authorization.require(actor, "REPORT","report:read");
+        boolean growthQuery = query != null
+                && GrowthRecordAccess.growthFilter(query.getGrowthType(), query.getGrowthOrganizationId());
+        long actor = AdminStpUtil.STP_LOGIC.getLoginIdAsLong();
+        List<String> growthOrgs = growthQuery
+                ? growthAccess.organizations(actor, "REPORT_HANDLE", "report:read") : List.of();
+        if (growthQuery && (growthOrgs.isEmpty()
+                || query.getGrowthOrganizationId() != null && !growthOrgs.contains(query.getGrowthOrganizationId()))) {
+            throw GrowthProblems.missing();
+        }
+        if (!growthQuery) {
+            authorization.require(actor, "REPORT", "report:read");
+        }
 
         ReportCaseQuery actual = query == null ? ReportCaseQuery.builder().build() : query;
         int pageSize = normalizePageSize(actual.getPageSize());
-        String cursorContext=SORT+":"+cn.jualn.miniapp.common.pagination.QueryBoundCursor.fingerprint(java.util.Arrays.asList(actor,actual.getKeyword(),actual.getStatus(),actual.getTargetType(),actual.getReason(),actual.getGrowthType(),actual.getGrowthOrganizationId()));
+        // Hash the original filters, including nulls, before trimming the SQL keyword.
+        String cursorContext = SORT + ":" + QueryBoundCursor.fingerprint(Arrays.asList(actor,
+                actual.getKeyword(), actual.getStatus(), actual.getTargetType(), actual.getReason(),
+                actual.getGrowthType(), actual.getGrowthOrganizationId()));
         Long cursorId = AdminIdCursorCodec.decode(actual.getCursor(), cursorContext);
-        List<AdminReportCaseRow> rows = growthQuery?reportMapper.selectGrowthCasePage(trimToNull(actual.getKeyword()),actual.getStatus(),actual.getTargetType(),actual.getReason(),cursorId,pageSize+1,actual.getGrowthType(),actual.getGrowthOrganizationId(),growthOrgs):reportMapper.selectAdminCasePage(
-                trimToNull(actual.getKeyword()),
-                actual.getStatus(),
-                actual.getTargetType(),
-                actual.getReason(),
-                cursorId,
-                pageSize + 1);
+        String keyword = trimToNull(actual.getKeyword());
+        List<AdminReportCaseRow> rows = growthQuery
+                ? reportMapper.selectGrowthCasePage(keyword, actual.getStatus(), actual.getTargetType(),
+                        actual.getReason(), cursorId, pageSize + 1, actual.getGrowthType(),
+                        actual.getGrowthOrganizationId(), growthOrgs)
+                : reportMapper.selectAdminCasePage(keyword, actual.getStatus(), actual.getTargetType(),
+                        actual.getReason(), cursorId, pageSize + 1);
         boolean hasMore = rows.size() > pageSize;
         if (hasMore) {
             rows = rows.subList(0, pageSize);
         }
-        // The ordinary query already excludes growth records. Only the scoped list needs links.
         var items = rows.stream().map(this::toItem).toList();
         if (growthQuery && !rows.isEmpty()) {
-            var locations = growth.locations(rows.stream().map(row ->
-                    new cn.jualn.miniapp.module.content.model.ManagementTarget.Reference(
-                            row.getTargetType(), row.getTargetId())).toList());
-            for (var item : items) {
-                var link = locations.get(item.getTargetType() + ":" + item.getTargetId()).growth();
-                if (link == null || !growthOrgs.contains(link.organizationId()))
-                    throw cn.jualn.miniapp.module.post.service.growth.GrowthProblems.missing();
-                item.setGrowthRecord(link);
-            }
+            attachGrowthLinks(rows, items, growthOrgs);
         }
         AdminReportCaseSummaryRow summary = reportMapper.selectAdminCaseSummary();
         return ReportCasePage.builder()
@@ -88,68 +91,58 @@ public class ReportCaseQueries {
                 .build();
     }
 
+    private void attachGrowthLinks(List<AdminReportCaseRow> rows, List<ReportCaseItem> items, List<String> growthOrgs) {
+        var locations = growth.locations(rows.stream()
+                .map(row -> new ManagementTarget.Reference(row.getTargetType(), row.getTargetId())).toList());
+        for (var item : items) {
+            var link = locations.get(item.getTargetType() + ":" + item.getTargetId()).growth();
+            if (link == null || !growthOrgs.contains(link.organizationId())) {
+                throw GrowthProblems.missing();
+            }
+            item.setGrowthRecord(link);
+        }
+    }
 
     public ReportCaseDetail getCaseDetail(String targetType, Long targetId) {
-        if(!growth.require(targetType,targetId,AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),"REPORT_HANDLE","report:read"))authorization.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), "REPORT","report:read");
-
+        long actor = AdminStpUtil.STP_LOGIC.getLoginIdAsLong();
+        if (!growth.require(targetType, targetId, actor, "REPORT_HANDLE", "report:read")) {
+            authorization.require(actor, "REPORT", "report:read");
+        }
         AdminReportCaseRow row = reportMapper.selectAdminCase(targetType, targetId);
         if (row == null) {
             throw ContractProblemException.notFound("举报案件不存在");
         }
-        AdminContentType contentType = AdminContentType.fromCode(targetType);
-        AdminContentDetail content = contentDetails.getContentDetailForReport(contentType, targetId);
-        ReportCaseDetail detail = new ReportCaseDetail();
-        BeanUtils.copyProperties(toItem(row), detail);
-        detail.setGrowthRecord(content.getGrowthRecord());
-        detail.setContent(content.getContent());detail.setGrowthMedia(content.getGrowthMedia());
-
-        ReportCaseDetail.Author author = new ReportCaseDetail.Author();
-        author.setNickname(content.getAuthorName());
-        author.setAvatarText(content.getAuthor().getAvatarText());
-        author.setStatusLabel(content.getAuthor().getStatusLabel());
-        author.setJoinedAt(content.getAuthor().getJoinedAt());
-        author.setPublishedCount(content.getAuthor().getPublishedCount());
-        author.setRejectedCount(content.getAuthor().getViolationCount());
-        detail.setAuthor(author);
-
-        detail.setEvidence(reportMapper.selectAdminCaseEvidence(targetType, targetId).stream()
-                .map(this::toEvidence)
-                .toList());
-        detail.setContext(content.getContext().stream().map(item -> {
-            ReportCaseDetail.ContextItem target = new ReportCaseDetail.ContextItem();
-            target.setLabel(item.getLabel());
-            target.setValue(item.getValue());
-            return target;
-        }).toList());
-        detail.setResolutions(facts.history(targetType,targetId));
-        detail.setRelatedAudit(buildAudit(row));
-        return detail;
+        var content = contentDetails.getContentDetailForReport(AdminContentType.fromCode(targetType), targetId);
+        ReportCaseItem item = toItem(row);
+        item.setGrowthRecord(content.getGrowthRecord());
+        var author = new ReportCaseDetail.Author(content.getAuthorName(), content.getAuthor().getAvatarText(),
+                content.getAuthor().getStatusLabel(), content.getAuthor().getJoinedAt(),
+                content.getAuthor().getPublishedCount(), content.getAuthor().getViolationCount());
+        var evidence = reportMapper.selectAdminCaseEvidence(targetType, targetId).stream()
+                .map(entry -> new ReportCaseDetail.Evidence(entry.getReportId(), entry.getReporterName(),
+                        entry.getReporterId(), entry.getReason(), entry.getRemark(), entry.getCreatedAt()))
+                .toList();
+        var context = content.getContext().stream()
+                .map(entry -> new ReportCaseDetail.ContextItem(entry.getLabel(), entry.getValue())).toList();
+        return new ReportCaseDetail(item, content.getContent(), content.getGrowthMedia(), author, evidence, context,
+                facts.history(targetType, targetId), previousHandling(row));
     }
 
-    private List<ReportCaseDetail.AuditItem> buildAudit(AdminReportCaseRow row) {
+    private ReportCaseDetail.PreviousHandling previousHandling(AdminReportCaseRow row) {
         if (row.getHandledAt() == null || row.getHandlerId() == null || "pending".equals(row.getStatus())) {
-            return List.of();
+            return null;
         }
-        ReportCaseDetail.AuditItem item = new ReportCaseDetail.AuditItem();
-        boolean violation = "violation".equals(row.getStatus());
-        item.setTitle(violation ? "举报案件结论：内容违规" : "举报案件结论：内容正常");
-        item.setDetail("管理员 #" + row.getHandlerId() + " · "
-                + (row.getHandleRemark() == null ? "未填写备注" : row.getHandleRemark()));
-        item.setCreatedAt(row.getHandledAt());
-        item.setTone(violation ? "danger" : "success");
-        return List.of(item);
+        return new ReportCaseDetail.PreviousHandling(row.getHandlerId(), row.getHandledAt());
     }
 
     private ReportCaseItem toItem(AdminReportCaseRow row) {
         ReportCaseItem item = new ReportCaseItem();
-        item.setLatestReportId(row.getLatestReportId());
-        item.setCaseId(row.getTargetType() + ":" + row.getTargetId());
-        item.setTargetId(row.getTargetId().toString());
+        item.setTargetId(row.getTargetId());
         item.setTargetType(row.getTargetType());
         item.setTitle(row.getTitle());
         item.setContentPreview(row.getContentPreview());
         item.setAuthorName(row.getAuthorName());
-        item.setAuthorId(row.getAuthorId() == null ? "" : row.getAuthorId().toString());
+        item.setAuthorId(row.getAuthorId());
         item.setReportCount(value(row.getReportCount()));
         item.setReasons(reasonGroups(row));
         item.setRiskLevel(riskLevel(row));
@@ -159,29 +152,24 @@ public class ReportCaseQueries {
         item.setWaitingMinutes("pending".equals(row.getStatus())
                 ? Math.max(0, Duration.between(row.getFirstReportedAt(), LocalDateTime.now(TimeConfig.BUSINESS_ZONE)).toMinutes())
                 : 0L);
-        item.setPreviousAuditLabel(previousAuditLabel(row));
+        item.setHandleRemark(row.getHandleRemark());
         return item;
     }
 
     private List<ReportCaseItem.ReasonGroup> reasonGroups(AdminReportCaseRow row) {
         List<ReportCaseItem.ReasonGroup> groups = new ArrayList<>();
-        addReason(groups, "illegal", "违规违法", row.getIllegalCount());
-        addReason(groups, "porn", "色情低俗", row.getPornCount());
-        addReason(groups, "advertising", "广告骚扰", row.getAdvertisingCount());
-        addReason(groups, "false-info", "虚假信息", row.getFalseInfoCount());
-        addReason(groups, "other", "其他", row.getOtherCount());
+        addReason(groups, ReportReason.ILLEGAL, row.getIllegalCount());
+        addReason(groups, ReportReason.PORNOGRAPHIC, row.getPornCount());
+        addReason(groups, ReportReason.ADVERTISEMENT, row.getAdvertisingCount());
+        addReason(groups, ReportReason.FALSE_INFO, row.getFalseInfoCount());
+        addReason(groups, ReportReason.OTHER, row.getOtherCount());
         return groups;
     }
 
-    private void addReason(List<ReportCaseItem.ReasonGroup> groups, String code, String label, Long count) {
-        if (value(count) == 0) {
-            return;
+    private void addReason(List<ReportCaseItem.ReasonGroup> groups, ReportReason reason, Long count) {
+        if (value(count) != 0) {
+            groups.add(new ReportCaseItem.ReasonGroup(reason, count));
         }
-        ReportCaseItem.ReasonGroup group = new ReportCaseItem.ReasonGroup();
-        group.setCode(code);
-        group.setLabel(label);
-        group.setCount(count);
-        groups.add(group);
     }
 
     private String riskLevel(AdminReportCaseRow row) {
@@ -189,25 +177,6 @@ public class ReportCaseQueries {
         if (count >= 4) return "urgent";
         if (count >= 3 || value(row.getIllegalCount()) > 0 || value(row.getPornCount()) > 0) return "high";
         return count >= 2 ? "medium" : "low";
-    }
-
-    private String previousAuditLabel(AdminReportCaseRow row) {
-        if ("pending".equals(row.getStatus())) return "尚未形成举报结论";
-        String conclusion = "violation".equals(row.getStatus()) ? "最近结论：内容违规" : "最近结论：内容正常";
-        return row.getHandleRemark() == null || row.getHandleRemark().isBlank()
-                ? conclusion
-                : conclusion + " · " + row.getHandleRemark();
-    }
-
-    private ReportCaseDetail.Evidence toEvidence(AdminReportEvidenceRow row) {
-        ReportCaseDetail.Evidence evidence = new ReportCaseDetail.Evidence();
-        evidence.setReportId(row.getReportId().toString());
-        evidence.setReporterName(row.getReporterName());
-        evidence.setReporterId(row.getReporterId().toString());
-        evidence.setReason(row.getReason());
-        evidence.setRemark(row.getRemark());
-        evidence.setCreatedAt(row.getCreatedAt());
-        return evidence;
     }
 
     private int normalizePageSize(Integer pageSize) {

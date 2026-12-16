@@ -6,8 +6,8 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.result.PageResult;
 import cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess;
 import cn.jualn.miniapp.module.report.entity.Report;
-import cn.jualn.miniapp.module.report.enums.ReportReason;
-import cn.jualn.miniapp.module.report.enums.ReportStatus;
+import cn.jualn.miniapp.module.report.model.ReportReason;
+import cn.jualn.miniapp.module.report.model.ReportStatus;
 import cn.jualn.miniapp.module.report.mapper.ReportMapper;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -19,15 +19,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 /** Reporter-bound intake and reads. Case decisions are separate management operations. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class PersonalReports {
-    private static final Set<TargetType> ALLOWED_TARGET_TYPES =
-            Set.of(TargetType.POST, TargetType.COMMENT, TargetType.USER);
     private static final int DEFAULT_PAGE_SIZE = 20;
     private static final int MAX_PAGE_SIZE = 50;
 
@@ -37,11 +34,8 @@ public class PersonalReports {
 
     @Transactional(rollbackFor = Exception.class)
     public PersonalReport createReport(CreateReportCommand request) {
-        Long userId = requireUserId();
-        assertTargetType(request.getTargetType());
-        if(request.getTargetType()==TargetType.POST) targets.requireSubject(TargetType.POST,request.getTargetId(),true);
-        else if(request.getTargetType()==TargetType.COMMENT) targets.requirePublic(request.getTargetId(),true);
-        else targetValidator.assertExists(request.getTargetType(), request.getTargetId());
+        Long userId = UserContext.requireUserId();
+        requireReportableTarget(request.getTargetType(), request.getTargetId());
 
         Report report = Report.builder()
                 .reporterId(userId)
@@ -63,14 +57,14 @@ public class PersonalReports {
 
     public PersonalReport getMyReport(long id) {
         Report row = reportMapper.selectById(id);
-        if (row == null || !Objects.equals(row.getReporterId(), requireUserId())) {
+        if (row == null || !Objects.equals(row.getReporterId(), UserContext.requireUserId())) {
             throw ContractProblemException.notFound("举报记录不存在");
         }
         return personal(row);
     }
 
     public PageResult<PersonalReport> pageCurrentUserReports(PersonalReportQuery query) {
-        Long reporterId = requireUserId();
+        Long reporterId = UserContext.requireUserId();
         PersonalReportQuery actualQuery = query == null ? new PersonalReportQuery() : query;
         int pageSize = normalizePageSize(actualQuery.getPageSize());
 
@@ -111,14 +105,6 @@ public class PersonalReports {
                 .build();
     }
 
-    private Long requireUserId() {
-        Long userId = UserContext.getUserId();
-        if (userId == null) {
-            throw ContractProblemException.unauthorized("未登录或Token已过期");
-        }
-        return userId;
-    }
-
     private int normalizePageSize(Integer pageSize) {
         int actualPageSize = pageSize == null ? DEFAULT_PAGE_SIZE : pageSize;
         if (actualPageSize < 1) {
@@ -127,9 +113,13 @@ public class PersonalReports {
         return Math.min(actualPageSize, MAX_PAGE_SIZE);
     }
 
-    private void assertTargetType(TargetType targetType) {
-        if (!ALLOWED_TARGET_TYPES.contains(targetType)) {
-            throw ContractProblemException.badRequest("不支持的举报对象类型");
+    private void requireReportableTarget(TargetType type, Long id) {
+        switch (type) {
+            case POST -> targets.requireSubject(TargetType.POST, id, true);
+            case COMMENT -> targets.requirePublic(id, true);
+            // Preserve the legacy input only; unsupported account checks never grant a new entitlement.
+            case USER -> targetValidator.assertExists(type, id);
+            default -> throw ContractProblemException.badRequest("不支持的举报对象类型");
         }
     }
 }

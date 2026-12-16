@@ -213,12 +213,12 @@ class PostCommunityDatabaseTest {
     @Test void reportNoneTakeDownAndNotificationFailureCommitAsOneResolution() {
         long id=create("reported");passed(id);
         var reports=context.getBean(cn.jualn.miniapp.module.report.service.personal.PersonalReports.class);
-        var input=new cn.jualn.miniapp.module.report.service.personal.CreateReportCommand();input.setTargetType(TargetType.POST);input.setTargetId(id);input.setReason(cn.jualn.miniapp.module.report.enums.ReportReason.OTHER);
+        var input=new cn.jualn.miniapp.module.report.service.personal.CreateReportCommand();input.setTargetType(TargetType.POST);input.setTargetId(id);input.setReason(cn.jualn.miniapp.module.report.model.ReportReason.OTHER);
         long report=reports.createReport(input).getId();assertEquals("/problems/report-duplicate",assertThrows(ContractProblemException.class,()->reports.createReport(input)).getType());
         var resolver=context.getBean(cn.jualn.miniapp.module.report.service.casework.ReportCaseDecisions.class);
-        var decision=cn.jualn.miniapp.module.report.service.casework.ResolveReportCommand.builder().operatorId(99102L).targetType("post").targetId(id).decision(cn.jualn.miniapp.module.report.enums.ReportStatus.VIOLATION_HANDLED).contentAction("NONE").remark("verified retained").build();
+        var decision=cn.jualn.miniapp.module.report.service.casework.ResolveReportCommand.builder().operatorId(99102L).targetType("post").targetId(id).decision(cn.jualn.miniapp.module.report.model.ReportStatus.VIOLATION_HANDLED).contentAction("NONE").remark("verified retained").build();
         resolver.resolveCase(decision);assertEquals("UPHELD_RETAINED",reports.getMyReport(report).getOutcome());assertFalse(context.getBean(PostMapper.class).selectById(id).getAdminHidden());
-        UserContext.setUserId(99102L);long later=reports.createReport(input).getId();assertEquals(cn.jualn.miniapp.module.report.enums.ReportStatus.PENDING,reports.getMyReport(later).getStatus());UserContext.setUserId(99101L);
+        UserContext.setUserId(99102L);long later=reports.createReport(input).getId();assertEquals(cn.jualn.miniapp.module.report.model.ReportStatus.PENDING,reports.getMyReport(later).getStatus());UserContext.setUserId(99101L);
         decision.setContentAction("TAKE_DOWN");
         var notifications=context.getBean(cn.jualn.miniapp.module.notify.api.NotifyService.class);
         doAnswer(i->{cn.jualn.miniapp.module.notify.payload.NotifyPayload payload=i.getArgument(0);if(payload.getType()==cn.jualn.miniapp.module.notify.model.NotifyType.POST_REPORT_RESOLVED)throw new IllegalStateException("inbox acceptance failed");return null;}).when(notifications).processNotificationPayload(any());

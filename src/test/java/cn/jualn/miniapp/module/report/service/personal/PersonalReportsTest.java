@@ -5,8 +5,8 @@ import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.result.PageResult;
 import cn.jualn.miniapp.module.report.entity.Report;
-import cn.jualn.miniapp.module.report.enums.ReportReason;
-import cn.jualn.miniapp.module.report.enums.ReportStatus;
+import cn.jualn.miniapp.module.report.model.ReportReason;
+import cn.jualn.miniapp.module.report.model.ReportStatus;
 import cn.jualn.miniapp.module.report.mapper.ReportMapper;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import org.junit.jupiter.api.AfterEach;
@@ -141,5 +141,22 @@ class PersonalReportsTest {
                 () -> service.getMyReport(42L)).getType());
         row.setReporterId(10L);
         assertEquals("UPHELD_RETAINED", service.getMyReport(42L).getOutcome());
+    }
+
+    @Test
+    void legacyUserHistoryIsNotARequestToAuthorizeANewTarget() {
+        Report row = Report.builder().id(51L).reporterId(10L)
+                .targetType(TargetType.USER.getCode()).targetId(300L)
+                .status(ReportStatus.PENDING.getCode()).build();
+        when(reportMapper.selectById(51L)).thenReturn(row);
+
+        var pending = service.getMyReport(51L);
+        assertEquals(TargetType.USER, pending.getTargetType());
+        assertEquals("PENDING", pending.outcomeForReporter());
+        row.setStatus(ReportStatus.NORMAL_HANDLED.getCode());
+        var historical = service.getMyReport(51L);
+        assertEquals(503, assertThrows(ContractProblemException.class,
+                historical::outcomeForReporter).getStatus().value());
+        org.mockito.Mockito.verifyNoInteractions(targets, targetValidator);
     }
 }

@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.report.service.personal;
 
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.module.report.enums.ReportStatus;
+import cn.jualn.miniapp.module.report.model.ReportStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

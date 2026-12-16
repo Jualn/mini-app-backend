@@ -1,12 +1,14 @@
 package cn.jualn.miniapp.module.report.service.personal;
 
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.module.report.enums.ReportReason;
-import cn.jualn.miniapp.module.report.enums.ReportStatus;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.module.report.model.ReportReason;
+import cn.jualn.miniapp.module.report.model.ReportStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.springframework.http.HttpStatus;
 
 import java.time.LocalDateTime;
 
@@ -37,4 +39,12 @@ public class PersonalReport {
     private LocalDateTime handledAt;
 
     private LocalDateTime createdAt;
+
+    /** A historical handled status alone cannot prove the actual outcome. */
+    public String outcomeForReporter() {
+        if (outcome != null) return outcome;
+        if (status == ReportStatus.PENDING) return "PENDING";
+        throw new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE, "/problems/service-unavailable",
+                "Historical report outcome cannot be established");
+    }
 }

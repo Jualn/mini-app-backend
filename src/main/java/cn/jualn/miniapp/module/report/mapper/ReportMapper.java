@@ -11,8 +11,6 @@ import java.time.LocalDateTime;
  * 举报记录 Mapper。
  */
 public interface ReportMapper extends BaseMapper<Report> {
-    @org.apache.ibatis.annotations.Select("SELECT * FROM report WHERE id=#{id} FOR UPDATE")
-    Report lockReport(long id);
     List<AdminReportCaseRow> selectAdminCasePage(
             @Param("keyword") String keyword,
             @Param("status") String status,

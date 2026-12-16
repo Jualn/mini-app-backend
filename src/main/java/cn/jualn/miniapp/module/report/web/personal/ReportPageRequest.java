@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.report.web.personal;
 
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.module.report.enums.ReportStatus;
+import cn.jualn.miniapp.module.report.model.ReportStatus;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.Data;
@@ -23,7 +23,7 @@ public class ReportPageRequest {
     /** 处理状态：0-待处理 1-违规已处理 2-正常已处理 */
     private ReportStatus status;
 
-    /** 举报对象类型：1-帖子 2-评论 */
+    /** 按记录中的原目标类型筛选，不从当前管理案件类型推断 */
     private TargetType targetType;
 
     /** 举报对象ID */

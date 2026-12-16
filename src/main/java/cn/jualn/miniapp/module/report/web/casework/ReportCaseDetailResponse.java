@@ -1,54 +1,35 @@
 package cn.jualn.miniapp.module.report.web.casework;
 
+import cn.jualn.miniapp.module.media.api.growth.GrowthMedia;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.util.List;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-
-import java.time.LocalDateTime;
-import java.util.List;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
 public class ReportCaseDetailResponse extends ReportCaseItemResponse {
-    private java.util.List<cn.jualn.miniapp.module.report.service.casework.ResolutionHistoryEntry> resolutions;
-    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-    private java.util.List<cn.jualn.miniapp.module.media.api.growth.GrowthMedia.File> growthMedia;
+    private List<Resolution> resolutions;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private List<GrowthMedia.File> growthMedia;
     private String content;
     private Author author;
     private List<Evidence> evidence;
     private List<ContextItem> context;
     private List<AuditItem> relatedAudit;
 
-    @Data
-    public static class Author {
-        private String nickname;
-        private String avatarText;
-        private String statusLabel;
-        private LocalDateTime joinedAt;
-        private Long publishedCount;
-        private Long rejectedCount;
-    }
+    public record Resolution(Long id, Long operatorId, OffsetDateTime resolvedAt, String decision,
+                             String contentAction, String outcome, String remark, List<String> reportIds) {}
 
-    @Data
-    public static class Evidence {
-        private String reportId;
-        private String reporterName;
-        private String reporterId;
-        private String reason;
-        private String remark;
-        private LocalDateTime createdAt;
-    }
+    public record Author(String nickname, String avatarText, String statusLabel, LocalDateTime joinedAt,
+                         Long publishedCount, Long rejectedCount) {}
 
-    @Data
-    public static class ContextItem {
-        private String label;
-        private String value;
-    }
+    public record Evidence(String reportId, String reporterName, String reporterId, String reason,
+                           String remark, LocalDateTime createdAt) {}
 
-    @Data
-    public static class AuditItem {
-        private String title;
-        private String detail;
-        private LocalDateTime createdAt;
-        private String tone;
-    }
+    public record ContextItem(String label, String value) {}
+
+    public record AuditItem(String title, String detail, LocalDateTime createdAt, String tone) {}
 }

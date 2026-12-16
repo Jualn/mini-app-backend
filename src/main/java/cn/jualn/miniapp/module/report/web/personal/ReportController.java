@@ -7,9 +7,6 @@ import cn.jualn.miniapp.module.report.service.personal.PersonalReport;
 import cn.jualn.miniapp.module.report.service.personal.CreateReportCommand;
 import cn.jualn.miniapp.module.report.service.personal.PersonalReportQuery;
 import cn.jualn.miniapp.module.report.service.personal.PersonalReports;
-import cn.jualn.miniapp.module.report.enums.ReportStatus;
-import cn.jualn.miniapp.common.exception.ContractProblemException;
-import org.springframework.http.HttpStatus;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import java.net.URI;
@@ -50,19 +47,13 @@ public class ReportController {
         PageResult<PersonalReport> pageResult = reports.pageCurrentUserReports(PersonalReportQuery.builder()
                 .targetType(query.getTargetType()).targetId(query.getTargetId()).status(query.getStatus())
                 .lastId(query.getLastId()).pageSize(query.getPageSize()).build());
-        return HttpResponses.noStore(PageResult.of(pageResult.getList().stream().map(this::personal).toList(),
+        return HttpResponses.noStore(PageResult.of(pageResult.getList().stream().map(MyReportResponse::from).toList(),
                 pageResult.getHasMore(), pageResult.getNextCursor()));
     }
-    @SaCheckLogin @GetMapping("/me/{reportId}")
-    public ResponseEntity<MyReportResponse> getMine(@PathVariable long reportId) {
-        return HttpResponses.noStore(personal(reports.getMyReport(reportId)));
-    }
-    private MyReportResponse personal(PersonalReport r) {
-        if (r.getOutcome() == null && r.getStatus() != ReportStatus.PENDING) {
-            throw new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE, "/problems/service-unavailable",
-                    "Historical report outcome cannot be established");
-        }
-        return new MyReportResponse(r.getId(),r.getTargetType(),r.getTargetId(),r.getReason(),r.getRemark(),r.getStatus(),r.getCreatedAt(),r.getHandledAt(),r.getOutcome()==null?"PENDING":r.getOutcome());
-    }
 
+    @SaCheckLogin
+    @GetMapping("/me/{reportId}")
+    public ResponseEntity<MyReportResponse> getMine(@PathVariable long reportId) {
+        return HttpResponses.noStore(MyReportResponse.from(reports.getMyReport(reportId)));
+    }
 }

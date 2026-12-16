@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.report.enums;
+package cn.jualn.miniapp.module.report.model;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;

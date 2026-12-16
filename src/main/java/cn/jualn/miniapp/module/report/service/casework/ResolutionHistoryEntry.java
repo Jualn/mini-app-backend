@@ -1,5 +1,8 @@
 package cn.jualn.miniapp.module.report.service.casework;
-import java.time.OffsetDateTime;
+
+import java.time.LocalDateTime;
 import java.util.List;
-public record ResolutionHistoryEntry(Long id,Long operatorId,OffsetDateTime resolvedAt,String decision,
-        String contentAction,String outcome,String remark,List<String> reportIds) { }
+
+/** Stored resolution, including the original ordered list of covered report IDs. */
+public record ResolutionHistoryEntry(Long id, Long operatorId, LocalDateTime resolvedAt, String decision,
+                                     String contentAction, String outcome, String remark, List<String> reportIds) {}

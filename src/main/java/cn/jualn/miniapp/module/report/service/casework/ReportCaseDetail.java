@@ -1,54 +1,23 @@
 package cn.jualn.miniapp.module.report.service.casework;
 
-import lombok.Data;
-import lombok.EqualsAndHashCode;
-
+import cn.jualn.miniapp.module.media.api.growth.GrowthMedia;
 import java.time.LocalDateTime;
 import java.util.List;
 
-@Data
-@EqualsAndHashCode(callSuper = true)
-public class ReportCaseDetail extends ReportCaseItem {
-    private java.util.List<cn.jualn.miniapp.module.report.service.casework.ResolutionHistoryEntry> resolutions;
+/** Management evidence for this case only. Never used for a reporter's personal history. */
+public record ReportCaseDetail(
+        ReportCaseItem item, String content, List<GrowthMedia.File> growthMedia, Author author,
+        List<Evidence> evidence, List<ContextItem> context, List<ResolutionHistoryEntry> resolutions,
+        PreviousHandling previousHandling) {
 
-    private java.util.List<cn.jualn.miniapp.module.media.api.growth.GrowthMedia.File> growthMedia;
-    private String content;
-    private Author author;
-    private List<Evidence> evidence;
-    private List<ContextItem> context;
-    private List<AuditItem> relatedAudit;
+    public record Author(String nickname, String avatarText, String statusLabel, LocalDateTime joinedAt,
+                         Long publishedCount, Long rejectedCount) {}
 
-    @Data
-    public static class Author {
-        private String nickname;
-        private String avatarText;
-        private String statusLabel;
-        private LocalDateTime joinedAt;
-        private Long publishedCount;
-        private Long rejectedCount;
-    }
+    public record Evidence(Long reportId, String reporterName, Long reporterId, String reason, String remark,
+                           LocalDateTime createdAt) {}
 
-    @Data
-    public static class Evidence {
-        private String reportId;
-        private String reporterName;
-        private String reporterId;
-        private String reason;
-        private String remark;
-        private LocalDateTime createdAt;
-    }
+    public record ContextItem(String label, String value) {}
 
-    @Data
-    public static class ContextItem {
-        private String label;
-        private String value;
-    }
-
-    @Data
-    public static class AuditItem {
-        private String title;
-        private String detail;
-        private LocalDateTime createdAt;
-        private String tone;
-    }
+    /** Compatible latest handling projection, distinct from the immutable coverage in resolutions. */
+    public record PreviousHandling(Long handlerId, LocalDateTime handledAt) {}
 }
