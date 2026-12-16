@@ -9,7 +9,7 @@ import cn.jualn.miniapp.module.audit.model.AuditScene;
 import cn.jualn.miniapp.module.audit.model.ReviewAttachment;
 import cn.jualn.miniapp.module.comment.service.governance.CommentGovernanceService;
 import cn.jualn.miniapp.module.comment.service.mentor.MentorAnswers;
-import cn.jualn.miniapp.module.content.bo.AdminPostProjection;
+import cn.jualn.miniapp.module.content.model.AdminQaProjection;
 import cn.jualn.miniapp.module.post.service.governance.PostGovernanceService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
@@ -24,15 +24,15 @@ import org.springframework.transaction.annotation.*;
 public class ContentSafetyReviewService {
     private final ContentSafetyReviewMapper mapper;
     private final ObjectMapper json;
-    private final cn.jualn.miniapp.module.content.service.AdminQaContextReader qa;
+    private final cn.jualn.miniapp.module.content.service.target.AdminQaContextReader qa;
 
     private final ObjectProvider<MentorAnswers> mentorAnswers;
     private final ObjectProvider<PostGovernanceService> posts;
     private final ObjectProvider<CommentGovernanceService> comments;
     public static boolean supported(AuditScene scene) {return scene==AuditScene.POST || scene==AuditScene.COMMENT;}
-    public AdminPostProjection.QaContext qaContext(ContentSafetyReview round) {
+    public AdminQaProjection.QaContext qaContext(ContentSafetyReview round) {
         if(!"POST".equals(round.getResourceNamespace()) || round.getSnapshotQaRelation()==null) return null;
-        return qa.safety(ReviewEvidenceJson.decode(json, round.getSnapshotQaRelation(),AdminPostProjection.Relation.class));
+        return qa.safety(ReviewEvidenceJson.decode(json, round.getSnapshotQaRelation(),AdminQaProjection.Relation.class));
     }
     public void guardMentorPublication(long task,long reviewer) {var r=mapper.find(task);if(r!=null && r.getTargetType()==4)mentorAnswers.getObject().guardPublication(r.getTargetId(),reviewer);}
     public ContentSafetyReview find(long task) {return mapper.find(task);}

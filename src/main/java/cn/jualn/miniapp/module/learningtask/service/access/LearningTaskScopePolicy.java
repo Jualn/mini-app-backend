@@ -17,7 +17,7 @@ import cn.jualn.miniapp.module.learningtask.model.TaskRecipient;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
-import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
+import cn.jualn.miniapp.module.user.service.account.UserCurrentLoginAccess;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;

@@ -3,18 +3,22 @@ package cn.jualn.miniapp.module.wx.notice;
 import cn.jualn.miniapp.module.notify.channel.NotificationTemplateStatus;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.StringUtils;
 
+import java.nio.charset.StandardCharsets;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -55,7 +59,7 @@ public class WxNotificationTemplateRegistry {
             var template = new WxEffectiveTemplate(entry.getKey(), binding.getNotificationType(), binding.getChannel(), binding.getAccountRef(),
                     definition.getProduct(), binding.getDefinitionRef(), binding.getVersion(), definition.getVersion(), definition.getTemplateId(), true, true,
                     definition.getTitle(), fields, binding.getJumpTarget(), null, definition.getMiniProgramState(),
-                    WxNotificationTemplateRenderer.configurationDigest(Map.of("definition", definition, "binding", binding)));
+                    configurationDigest(Map.of("definition", definition, "binding", binding)));
             templates.put(entry.getKey(), template);
             states.put(key, new NotificationTemplateStatus("READY", List.of(), definition.getTemplateId(), definition.getTitle(), definition.getSubscriptionKind()));
         }
@@ -72,7 +76,27 @@ public class WxNotificationTemplateRegistry {
                 ? new NotificationTemplateStatus("INVALID", List.of("TEMPLATE_INVALID"), null, null, null) : state);
         templates.values().removeIf(t -> !"READY".equals(states.get(key(t.notificationType(), t.channel(), properties.getBindings().get(t.bindingRef()).getScenario())).status()));
         String app = accounts == null || accounts.getMa() == null ? "" : String.valueOf(accounts.getMa().getAppId());
-        revision = WxNotificationTemplateRenderer.configurationDigest(Map.of("catalog", properties, "account", app));
+        revision = configurationDigest(Map.of("catalog", properties, "account", app));
+    }
+
+    private static String digest(String content) {
+        try {
+            return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(content.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    private static String configurationDigest(Object config) {
+        try {
+            var json = new ObjectMapper()
+                    .configure(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, true)
+                    .configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
+            return digest(json.writeValueAsString(config));
+        } catch (JsonProcessingException invalid) {
+            throw new IllegalStateException("Template configuration digest failed");
+        }
     }
 
     private List<String> issues(WxNotificationTemplateProperties.Binding binding, WxNotificationTemplateProperties.Definition definition) {
@@ -161,7 +185,10 @@ public class WxNotificationTemplateRegistry {
         return template;
     }
 
-    public List<WxMpNoticeTemplateView> listSubscribeVisibleTemplates() {
+    public record SubscriptionTemplate(String type, String name, String templateId) {}
+
+    /** The existing H5 endpoint remains available, but official-account delivery is disabled. */
+    public List<SubscriptionTemplate> listSubscribeVisibleTemplates() {
         return List.of();
     }
 

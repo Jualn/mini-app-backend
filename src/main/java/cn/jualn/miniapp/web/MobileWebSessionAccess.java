@@ -4,8 +4,8 @@ import cn.dev33.satoken.exception.NotLoginException;
 import cn.dev33.satoken.jwt.exception.SaJwtException;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.auth.service.MobileWebInvitations;
-import cn.jualn.miniapp.module.auth.service.AuthService;
+import cn.jualn.miniapp.module.auth.service.invitation.MobileWebInvitations;
+import cn.jualn.miniapp.module.auth.service.session.OrdinarySessions;
 import cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess;
 import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
 import jakarta.servlet.http.HttpServletRequest;
@@ -50,7 +50,7 @@ public class MobileWebSessionAccess {
         String token = StpUtil.getTokenValue();
         if (token == null) return;
         try {
-            if (!AuthService.MOBILE_WEB.equals(StpUtil.getStpLogic().getExtra(token, AuthService.CHANNEL)))
+            if (!OrdinarySessions.MOBILE_WEB.equals(StpUtil.getStpLogic().getExtra(token, OrdinarySessions.CHANNEL)))
                 return;
         } catch (NotLoginException | SaJwtException failure) {
             return; // Route-specific authentication still handles other tokens.
@@ -60,7 +60,7 @@ public class MobileWebSessionAccess {
         if (!invitations.enabled())
             throw ContractProblemException.unauthorized("Web session closed");
         StpUtil.checkLogin();
-        Object invitation = StpUtil.getStpLogic().getExtra(token, AuthService.MOBILE_INVITATION);
+        Object invitation = StpUtil.getStpLogic().getExtra(token, OrdinarySessions.MOBILE_INVITATION);
         if (!(invitation instanceof String invitationHash))
             throw ContractProblemException.unauthorized("Web session closed");
         invitations.requireActiveSession(StpUtil.getLoginIdAsLong(), invitationHash);

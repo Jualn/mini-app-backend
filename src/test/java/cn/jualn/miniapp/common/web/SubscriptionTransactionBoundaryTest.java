@@ -14,8 +14,7 @@ import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
 import cn.jualn.miniapp.module.publicevent.entity.PublicEventSubscription;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventSubscriptionMapper;
-import cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService;
-import cn.jualn.miniapp.module.publicevent.service.impl.PublicEventSubscriptionServiceImpl;
+import cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventSubscriptionService;
 import java.sql.Connection;
 import java.time.LocalDateTime;
 import javax.sql.DataSource;
@@ -83,7 +82,7 @@ class SubscriptionTransactionBoundaryTest {
         });
         UserContext.setUserId(7L);
         try (var context = context(connection)) {
-            context.registerBean(PublicEventSubscriptionServiceImpl.class, () -> new PublicEventSubscriptionServiceImpl(
+            context.registerBean(PublicEventSubscriptionService.class, () -> new PublicEventSubscriptionService(
                     events, relations, mock(RedisService.class)));
             context.refresh();
             assertThrows(IllegalStateException.class,

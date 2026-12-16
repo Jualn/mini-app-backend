@@ -1,14 +1,12 @@
 package cn.jualn.miniapp.module.comment.service.mentor;
 
-import cn.jualn.miniapp.module.post.api.MentorQuestionFacts.*;
-
-import cn.jualn.miniapp.module.post.api.MentorQualification;
-import cn.jualn.miniapp.module.post.service.community.CommunitySubmissions;
-import cn.jualn.miniapp.module.post.service.mentor.MentorQuestions;
-
+import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper;
-import cn.jualn.miniapp.module.post.service.*;
+import cn.jualn.miniapp.module.post.api.MentorQualification;
+import cn.jualn.miniapp.module.post.api.MentorQuestionFacts.*;
+import cn.jualn.miniapp.module.post.service.mentor.MentorQuestions;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Clock;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,6 +18,7 @@ public class MentorAnswers {
     private final MentorQuestions questions;
     private final CommunityCommentMapper comments;
     private final ObjectMapper json;
+    private final Clock clock;
     public void guard(long actor) {qualifications.guardWrite(actor);}
     public String accept(long actor,long post,String version) {
         questions.accepting(post,version);
@@ -47,7 +46,7 @@ public class MentorAnswers {
         var proof=original(c);String state;
         try {var current=qualifications.currentForOriginal(proof.userId(),proof.personId());state=current==null || current.state()==MentorQualification.State.UNAVAILABLE?"UNAVAILABLE":current.valid() && current.proof()!=null && Objects.equals(current.proof().personId(),proof.personId())?"VALID":"INACTIVE";}
         catch(org.springframework.dao.DataAccessException | cn.jualn.miniapp.common.exception.ContractProblemException unavailable){state="UNAVAILABLE";}
-        return new Attribution(c.getQuestionVersion(),proof.qualifiedAt(),CommunitySubmissions.offset(c.getFirstPublishedAt()),proof.profileAtAnswer(),new Certification(state,CommunitySubmissions.offset(CommunitySubmissions.now())));
+        return new Attribution(c.getQuestionVersion(),proof.qualifiedAt(),PlatformTime.toApi(c.getFirstPublishedAt()),proof.profileAtAnswer(),new Certification(state,PlatformTime.toApi(PlatformTime.businessNow(clock))));
     }
     public void invalidateChanged(long id) {var c=comments.get(id);if(c!=null && c.getFirstPublishedAt()==null && c.getQuestionVersion()!=null && !questions.matchesVersion(c.getTargetId(),c.getQuestionVersion()))comments.notice(id,"QUESTION_CHANGED");}
     public boolean restorable(long id) {var c=comments.get(id);if(c!=null && hasProof(c))original(c);return c!=null && hasProof(c) && c.getFirstPublishedAt()!=null && questions.summary(c.getTargetId())!=null && Objects.equals(c.getQuestionVersion(),questions.summary(c.getTargetId()).questionVersion());}
@@ -73,5 +72,5 @@ public class MentorAnswers {
     private String encode(Proof p) {try{return json.writeValueAsString(p);}catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new IllegalStateException(e);}}
     
     private static boolean valid(Proof p) {return p!=null && p.userId()!=null && p.personId()!=null && !p.personId().isBlank() && p.bindingId()!=null && !p.bindingId().isBlank() && p.qualificationId()!=null && !p.qualificationId().isBlank() && p.qualificationVersion()!=null && !p.qualificationVersion().isBlank() && p.qualifiedAt()!=null && p.profileAtAnswer()!=null && p.profileAtAnswer().realName()!=null && !p.profileAtAnswer().realName().isBlank() && p.profileAtAnswer().position()!=null && !p.profileAtAnswer().position().isBlank() && p.profileAtAnswer().affiliation()!=null && !p.profileAtAnswer().affiliation().isBlank();}
-    private static cn.jualn.miniapp.common.exception.ContractProblemException failure(MentorQualification.State state) {return cn.jualn.miniapp.module.post.PostProblems.problem(state==MentorQualification.State.UNAVAILABLE?org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE:org.springframework.http.HttpStatus.FORBIDDEN,state==MentorQualification.State.UNAVAILABLE?"mentor-qualification-unavailable":"mentor-answer-forbidden","Trusted original mentor qualification is required");}
+    private static cn.jualn.miniapp.common.exception.ContractProblemException failure(MentorQualification.State state) {return cn.jualn.miniapp.module.post.PostProblems.problem(state==MentorQualification.State.UNAVAILABLE?HttpStatus.SERVICE_UNAVAILABLE:HttpStatus.FORBIDDEN,state==MentorQualification.State.UNAVAILABLE?"mentor-qualification-unavailable":"mentor-answer-forbidden","Trusted original mentor qualification is required");}
 }

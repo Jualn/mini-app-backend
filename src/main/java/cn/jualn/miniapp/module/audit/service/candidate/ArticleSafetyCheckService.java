@@ -13,7 +13,7 @@ import cn.jualn.miniapp.module.audit.model.AuditScene;
 import cn.jualn.miniapp.module.audit.model.AuditStatus;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import cn.jualn.miniapp.module.media.enums.MediaType;
-import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
+import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse;
@@ -36,7 +36,7 @@ public class ArticleSafetyCheckService implements ArticleSafetyChecks {
     private static final long IMAGE_AUDIT_POLL_NANOS = TimeUnit.MILLISECONDS.toNanos(250);
 
     private final WxClient wx;
-    private final UserWechatIdentityService users;
+    private final MiniProgramIdentity users;
     private final AuditReservationService reservations;
     private final ContentAuditLogMapper logs;
     private final VideoSafetyChecks videoSafety;

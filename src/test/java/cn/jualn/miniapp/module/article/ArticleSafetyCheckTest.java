@@ -14,7 +14,7 @@ import cn.jualn.miniapp.module.audit.model.AuditScene;
 import cn.jualn.miniapp.module.audit.model.AuditStatus;
 import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
-import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
+import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.dto.*;
 import java.time.Duration;
@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class ArticleSafetyCheckTest {
- final WxClient wx=mock(WxClient.class); final UserWechatIdentityService users=mock(UserWechatIdentityService.class);
+ final WxClient wx=mock(WxClient.class); final MiniProgramIdentity users=mock(MiniProgramIdentity.class);
  final AuditReservationService reservations=mock(AuditReservationService.class);
  final VideoSafetyChecks videos=mock(VideoSafetyChecks.class);
  final ContentAuditLogMapper logs=mock(ContentAuditLogMapper.class);

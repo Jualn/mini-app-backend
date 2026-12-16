@@ -1,9 +1,9 @@
 package cn.jualn.miniapp.third.wx.service;
 
-import cn.jualn.miniapp.module.wx.dto.WxBaseMessage;
-import cn.jualn.miniapp.module.wx.dto.WxaMediaCheckMessage;
-import cn.jualn.miniapp.module.wx.handler.WxEventHandler;
-import cn.jualn.miniapp.module.wx.service.impl.WxEventServiceImpl;
+import cn.jualn.miniapp.module.wx.web.callback.WxBaseMessage;
+import cn.jualn.miniapp.module.wx.web.callback.WxaMediaCheckMessage;
+import cn.jualn.miniapp.module.wx.web.callback.WxEventHandler;
+import cn.jualn.miniapp.module.wx.web.callback.WxEventDispatcher;
 import cn.jualn.miniapp.third.wx.config.WxAccountType;
 import com.fasterxml.jackson.dataformat.xml.XmlMapper;
 import org.junit.jupiter.api.Test;
@@ -24,7 +24,7 @@ class WxEventServiceImplTest {
     @Test
     void handle_routesByAccountAndEvent() {
         WxEventHandler subscribeHandler = mock(WxEventHandler.class);
-        WxEventServiceImpl service = new WxEventServiceImpl(
+        WxEventDispatcher service = new WxEventDispatcher(
                 new XmlMapper(), Map.of("mp:event:subscribe", subscribeHandler));
 
         assertEquals("success", service.handle(WxAccountType.MP, subscribeXml()));
@@ -38,7 +38,7 @@ class WxEventServiceImplTest {
     @Test
     void handle_parsesMediaCallbackOnceIntoTrustedSubtype() {
         WxEventHandler mediaHandler = mock(WxEventHandler.class);
-        WxEventServiceImpl service = new WxEventServiceImpl(
+        WxEventDispatcher service = new WxEventDispatcher(
                 new XmlMapper(), Map.of("ma:event:wxa_media_check", mediaHandler));
         String xml = """
                 <xml><MsgType>event</MsgType><Event>wxa_media_check</Event>
@@ -55,7 +55,7 @@ class WxEventServiceImplTest {
 
     @Test
     void handle_rejectsMalformedXmlInsteadOfAcknowledgingIt() {
-        WxEventServiceImpl service = new WxEventServiceImpl(new XmlMapper(), Map.of());
+        WxEventDispatcher service = new WxEventDispatcher(new XmlMapper(), Map.of());
         assertThrows(IllegalArgumentException.class,
                 () -> service.handle(WxAccountType.MP, "<xml><MsgType>"));
     }
@@ -64,7 +64,7 @@ class WxEventServiceImplTest {
     void handle_propagatesHandlerFailureInsteadOfAcknowledgingIt() {
         WxEventHandler subscribeHandler = mock(WxEventHandler.class);
         doThrow(new IllegalStateException("temporary failure")).when(subscribeHandler).handle(any());
-        WxEventServiceImpl service = new WxEventServiceImpl(
+        WxEventDispatcher service = new WxEventDispatcher(
                 new XmlMapper(), Map.of("mp:event:subscribe", subscribeHandler));
 
         assertThrows(IllegalStateException.class,

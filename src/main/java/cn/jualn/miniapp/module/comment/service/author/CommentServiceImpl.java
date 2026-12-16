@@ -20,7 +20,7 @@ import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.module.media.api.MediaService;
 import cn.jualn.miniapp.module.post.PostProblems;
 import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
-import cn.jualn.miniapp.module.user.service.UserAccountService;
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import java.time.LocalDateTime;
 import java.util.*;

@@ -1,5 +1,15 @@
 package cn.jualn.miniapp.module.interact.service;
 
+import cn.jualn.miniapp.module.interact.service.access.InteractionAccess;
+import cn.jualn.miniapp.module.interact.service.count.InteractionCounts;
+import cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries;
+import cn.jualn.miniapp.module.interact.service.like.InteractionLikes;
+import cn.jualn.miniapp.module.interact.service.like.LikeCache;
+import cn.jualn.miniapp.module.interact.service.like.LikeNotifications;
+import cn.jualn.miniapp.module.interact.service.share.InteractionShares;
+import cn.jualn.miniapp.module.interact.service.subject.InteractionSubjects;
+import cn.jualn.miniapp.module.interact.service.view.InteractionViews;
+
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
@@ -11,13 +21,12 @@ import cn.jualn.miniapp.module.comment.api.CommentNotificationFactsService;
 import cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess;
 import cn.jualn.miniapp.module.interact.entity.*;
 import cn.jualn.miniapp.module.interact.mapper.*;
-import cn.jualn.miniapp.module.interact.service.impl.*;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.post.api.PostNotificationFactsService;
 import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
-import cn.jualn.miniapp.module.user.service.UserAccountService;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
+import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import java.sql.Connection;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -69,7 +78,7 @@ class InteractionCapabilitiesSpringTest {
         @Bean InteractionSubjects subjects() { return mock(InteractionSubjects.class); }
         @Bean PostNotificationFactsService posts() { return mock(PostNotificationFactsService.class); }
         @Bean CommentNotificationFactsService comments() { return mock(CommentNotificationFactsService.class); }
-        @Bean UserService users() { return mock(UserService.class); }
+        @Bean PublicProfiles users() { return mock(PublicProfiles.class); }
         @Bean UserAccountService accounts() { return mock(UserAccountService.class); }
         @Bean NotifyService notifications() { return mock(NotifyService.class); }
         @Bean ArticleInteractions articles() { return mock(ArticleInteractions.class); }
@@ -88,7 +97,7 @@ class InteractionCapabilitiesSpringTest {
     private void notificationFacts(AnnotationConfigApplicationContext context) {
         when(context.getBean(PostNotificationFactsService.class).published(42L))
                 .thenReturn(new PostNotificationFactsService.Fact(42, 8, "post title", "post quote"));
-        when(context.getBean(UserService.class).getSimpleInfo(7L))
+        when(context.getBean(PublicProfiles.class).getSimpleInfo(7L))
                 .thenReturn(UserSimpleBO.builder().id(7L).nickname("actor").build());
     }
 

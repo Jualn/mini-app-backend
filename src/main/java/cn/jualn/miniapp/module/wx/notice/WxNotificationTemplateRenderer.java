@@ -1,16 +1,9 @@
 package cn.jualn.miniapp.module.wx.notice;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.MapperFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
-import java.nio.charset.StandardCharsets;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.List;
@@ -78,26 +71,6 @@ public class WxNotificationTemplateRenderer {
 
     public String originatingPath(String path, Map<String, Object> frozen) {
         return new WxNotificationTargetResolver().originatingPath(path, frozen);
-    }
-
-    public static String digest(String content) {
-        try {
-            return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
-                    .digest(content.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new IllegalStateException(impossible);
-        }
-    }
-
-    public static String configurationDigest(Object config) {
-        try {
-            var json = new ObjectMapper()
-                    .configure(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, true)
-                    .configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
-            return digest(json.writeValueAsString(config));
-        } catch (JsonProcessingException invalid) {
-            throw new IllegalStateException("Template configuration digest failed");
-        }
     }
 
     private ContractProblemException fieldInvalid(String key, String reason) {

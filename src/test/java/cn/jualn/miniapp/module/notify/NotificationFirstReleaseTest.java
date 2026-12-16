@@ -11,17 +11,17 @@ import cn.jualn.miniapp.module.notify.service.monitoring.NotificationMonitoringS
 import cn.jualn.miniapp.module.notify.service.capability.NotificationCapabilityQueries;
 import cn.jualn.miniapp.module.notify.service.capability.NotificationCatalogQueries;
 import cn.jualn.miniapp.module.wx.notice.WxNoticeFieldCatalog;
-import cn.jualn.miniapp.module.wx.notice.WxNotificationChannelAdapter;
+import cn.jualn.miniapp.module.wx.notice.delivery.WxNotificationChannelAdapter;
 import cn.jualn.miniapp.module.wx.notice.WxNotificationTemplateProperties;
 import cn.jualn.miniapp.module.wx.notice.WxNotificationTemplateRegistry;
 import cn.jualn.miniapp.module.wx.notice.WxNotificationTemplateRenderer;
-import cn.jualn.miniapp.module.wx.service.WxMiniNoticeSendService;
-import cn.jualn.miniapp.module.wx.service.WxMpNoticeSendService;
+import cn.jualn.miniapp.module.wx.notice.delivery.WxMiniNoticeSendService;
+import cn.jualn.miniapp.module.wx.notice.delivery.WxMpNoticeSendService;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
-import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
-import cn.jualn.miniapp.module.user.service.UserNotificationIdentityService;
-import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
+import cn.jualn.miniapp.module.user.service.account.UserCurrentLoginAccess;
+import cn.jualn.miniapp.module.user.service.recipient.UserNotificationIdentityService;
+import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Decision;
@@ -104,9 +104,9 @@ class NotificationFirstReleaseTest {
     }
     WxNotificationTemplateRegistry registry(WxNotificationTemplateProperties p){return new WxNotificationTemplateRegistry(p,accounts);}
     NotificationChannels channels(WxNotificationTemplateProperties p){
-        var r=registry(p);var users=mock(UserWechatIdentityService.class);
+        var r=registry(p);var users=mock(MiniProgramIdentity.class);
         var mini=new WxMiniNoticeSendService(provider,accounts,users,r,new WxNotificationTemplateRenderer());
-        var official=new WxMpNoticeSendService(provider,accounts,users,r,new WxNotificationTemplateRenderer());
+        var official=new WxMpNoticeSendService(provider,accounts,mock(cn.jualn.miniapp.module.user.service.identity.OfficialAccountIdentity.class),r,new WxNotificationTemplateRenderer());
         return new NotificationChannels(List.of(new WxNotificationChannelAdapter(mini.channel(),mini,mini::isTemplateConfigured,json,r),new WxNotificationChannelAdapter(official.channel(),official,official::isDeliveryAvailable,json,r)));
     }
     void add(WxNotificationTemplateProperties p,NotifyType type,String id,String title){

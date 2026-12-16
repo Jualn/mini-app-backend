@@ -1,15 +1,14 @@
 package cn.jualn.miniapp.module.publicevent.mapper;
 
-import cn.jualn.miniapp.module.publicevent.bo.HomePublicMatterReminderRow;
 import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
+import cn.jualn.miniapp.module.publicevent.service.management.AdminPublicEventQuery;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Update;
-
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Update;
 
 /**
  * 考试信息数据访问层。
@@ -32,10 +31,10 @@ public interface PublicEventMapper extends BaseMapper<PublicEvent> {
             @Param("evaluatedAt") LocalDateTime evaluatedAt,
             @Param("limit") int limit);
 
-    List<cn.jualn.miniapp.module.publicevent.bo.AdminPublicEventListBO> selectOperationsPage(
-            @Param("query") cn.jualn.miniapp.module.publicevent.bo.AdminPublicEventQueryBO query,
+    List<AdminPublicEventRow> selectOperationsPage(
+            @Param("query") AdminPublicEventQuery query,
             @Param("offset") long offset, @Param("limit") int limit);
-    long countOperationsPage(@Param("query") cn.jualn.miniapp.module.publicevent.bo.AdminPublicEventQueryBO query);
+    long countOperationsPage(@Param("query") AdminPublicEventQuery query);
     int saveOperationsFields(@Param("event") PublicEvent event);
     int transitionContract(@Param("id") Long id, @Param("version") long version,
             @Param("publishStatus") int publishStatus, @Param("lifecycleStatus") int lifecycleStatus,
@@ -43,11 +42,6 @@ public interface PublicEventMapper extends BaseMapper<PublicEvent> {
 
     PublicEvent selectForUpdate(@org.apache.ibatis.annotations.Param("id") Long id);
 
-	/**
-	 * 查询考试简要列表。
-	 *
-	 * @return 仅包含id、title、examDate字段的列表
-	 */
 	/**
 	 * 根据ID查询考试信息（排除已删除）。
 	 *
@@ -64,25 +58,12 @@ public interface PublicEventMapper extends BaseMapper<PublicEvent> {
 	 */
 	Long countByIdNotDeleted(@Param("examId") Long examId);
 
-	/**
-	 * 分页查询考试列表。
-	 *
-	 * <p>支持状态、分类、关键词、游标分页，动态SQL在XML中维护。</p>
-	 *
-	 * @param status 状态
-	 * @param category 分类，可为空
-	 * @param keyword 关键词，可为空
-	 * @param lastId 游标ID，可为空
-	 * @param limit 查询条数（通常为pageSize + 1）
-	 * @return 考试列表
-	 */
-	List<PublicEvent> selectPageExams(@Param("status") Integer status,
-								   @Param("category") Integer category,
-								   @Param("eventType") Integer eventType,
-								   @Param("lifecycleStatus") Integer lifecycleStatus,
-								   @Param("keyword") String keyword,
-								   @Param("lastId") Long lastId,
-								   @Param("limit") Integer limit);
+    /** 公开列表仅查询未删除的已发布事项，状态约束固定在 SQL，不接受历史审核状态或分类。 */
+    List<PublicEvent> selectPageExams(@Param("eventType") Integer eventType,
+                                      @Param("lifecycleStatus") Integer lifecycleStatus,
+                                      @Param("keyword") String keyword,
+                                      @Param("lastId") Long lastId,
+                                      @Param("limit") Integer limit);
 
 	/**
 	 * 增加考试点赞数。

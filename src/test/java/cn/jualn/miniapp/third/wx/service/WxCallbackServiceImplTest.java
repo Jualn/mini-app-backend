@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.third.wx.service;
 
-import cn.jualn.miniapp.module.wx.dto.WxCallbackRequest;
-import cn.jualn.miniapp.module.wx.service.WxEventService;
-import cn.jualn.miniapp.module.wx.service.impl.WxCallbackServiceImpl;
+import cn.jualn.miniapp.module.wx.web.callback.WxCallbackRequest;
+import cn.jualn.miniapp.module.wx.web.callback.WxEventDispatcher;
+import cn.jualn.miniapp.module.wx.web.callback.WxCallbackProtocol;
 import cn.jualn.miniapp.third.wx.config.WxAccountType;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
 import cn.jualn.miniapp.third.wx.crypto.WxSignatureService;
@@ -17,12 +17,12 @@ import static org.mockito.Mockito.when;
 
 class WxCallbackServiceImplTest {
 
-    private final WxEventService events = mock(WxEventService.class);
+    private final WxEventDispatcher events = mock(WxEventDispatcher.class);
     private final WxSignatureService signatures = mock(WxSignatureService.class);
     private final WxProperties properties = new WxProperties(
             new WxProperties.Mp("mp-app", "secret", "mp-token", "aes", "https://test.jualn.cn"),
             new WxProperties.Ma("ma-app", "secret", "ma-token", "aes"));
-    private final WxCallbackServiceImpl service = new WxCallbackServiceImpl(properties, events, signatures);
+    private final WxCallbackProtocol service = new WxCallbackProtocol(properties, events, signatures);
 
     @Test
     void receive_rejectsInvalidSignatureWithoutDispatch() {

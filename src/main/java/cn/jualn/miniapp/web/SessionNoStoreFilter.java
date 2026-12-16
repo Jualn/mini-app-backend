@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.web;
 
 import cn.jualn.miniapp.common.web.NoStoreFilter;
-import cn.jualn.miniapp.module.admin.auth.support.AdminBrowserSession;
+import cn.jualn.miniapp.module.admin.auth.web.AdminBrowserSession;
 
 import java.util.Set;
 

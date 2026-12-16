@@ -11,7 +11,7 @@ import cn.jualn.miniapp.module.audit.model.AuditStatus;
 import cn.jualn.miniapp.module.audit.service.history.PrivateMaterialAudits;
 import cn.jualn.miniapp.module.audit.api.MediaAuditChecks;
 import cn.jualn.miniapp.module.media.api.points.PointMaterial.Declaration;
-import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
+import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import com.qcloud.cos.COSClient;
 import com.qcloud.cos.http.HttpMethodName;
 import java.nio.file.Path;
@@ -33,14 +33,14 @@ public class WechatPointMaterialSafety implements PrivateMaterialSafety {
     private final PointMaterialSafetyMapper files;
     private final PrivateMaterialAudits logs;
     private final MediaAuditChecks audits;
-    private final UserWechatIdentityService users;
+    private final MiniProgramIdentity users;
     private final COSClient cos;
     private final String bucket;
     private final TransactionTemplate tx;
     private final long waitMillis;
 
     public WechatPointMaterialSafety(PointMaterialSafetyMapper files, PrivateMaterialAudits logs,
-                                     MediaAuditChecks audits, UserWechatIdentityService users, COSClient cos, PlatformTransactionManager manager,
+                                     MediaAuditChecks audits, MiniProgramIdentity users, COSClient cos, PlatformTransactionManager manager,
                                      @Value("${app.points.private-bucket:}") String bucket,
                                      @Value("${app.points.image-check-wait-millis:10000}") long waitMillis) {
         this.files = files;

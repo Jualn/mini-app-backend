@@ -16,7 +16,7 @@ import cn.jualn.miniapp.module.article.service.access.ArticleAvailability;
 import cn.jualn.miniapp.module.article.service.access.ArticleOrganizationPolicy;
 import cn.jualn.miniapp.module.article.service.content.ArticleContentFields;
 import cn.jualn.miniapp.module.article.service.content.ArticleStoredFields;
-import cn.jualn.miniapp.module.interact.service.InteractionStatisticsService;
+import cn.jualn.miniapp.module.interact.service.count.InteractionStatistics;
 import cn.jualn.miniapp.module.media.api.MediaQueries;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.*;
@@ -31,10 +31,10 @@ public class ArticleProjection {
     private final ArticleOrganizationPolicy organizations;
     private final MediaQueries media;
     private final ObjectMapper json;
-    private final InteractionStatisticsService interactionStatistics;
+    private final InteractionStatistics interactionStatistics;
 
     public ArticleStatistics factStatistics(long id) {
-        var value = ArticleAvailability.require(interactionStatistics.counts(cn.jualn.miniapp.common.enums.TargetType.ARTICLE, List.of(id)).get(id));
+        var value = ArticleAvailability.require(interactionStatistics.articleCounts(List.of(id)).get(id));
         return new ArticleStatistics(value.viewCount(), value.likeCount(), value.commentCount(), value.shareCount());
     }
 
@@ -56,7 +56,7 @@ public class ArticleProjection {
         Map<Long, ArticleCategory> categoryMap = new HashMap<>();
         categories.selectBatchIds(page.stream().map(Article::getCategoryId).distinct().toList()).forEach(c -> categoryMap.put(c.getId(), c));
         var covers = media.batchGetAttachments(page.stream().map(Article::getCoverAttachmentId).filter(Objects::nonNull).toList());
-        var statistics = interactionStatistics.counts(cn.jualn.miniapp.common.enums.TargetType.ARTICLE, page.stream().map(Article::getId).toList());
+        var statistics = interactionStatistics.articleCounts(page.stream().map(Article::getId).toList());
         List<ArticleSummary> results = new ArrayList<>();
         var publisherIds = page.stream().map(Article::getPublisherId).filter(Objects::nonNull).distinct().toList();
         Map<Long, ArticlePublisher> publisherMap = new HashMap<>();
@@ -88,7 +88,7 @@ public class ArticleProjection {
         var refs = publicRead ? media.listLinkedAttachments(cn.jualn.miniapp.common.enums.TargetType.ARTICLE, a.getId()) : List.<cn.jualn.miniapp.module.media.bo.MediaAttachmentBO>of();
         return new ArticleDetail(a.getId(), a.getTitle(), a.getSummary(), a.getCategoryId(), a.getPublisherId(), a.getCoverAttachmentId(), detail ? body(a) : null, a.getPlainText(), Boolean.TRUE.equals(a.getCommentsEnabled()), a.getPublishStatus(), a.getRevision(), a.getCreatedBy(), a.getUpdatedBy(), a.getCreatedAt(), a.getUpdatedAt(), a.getPublishedAt(), a.getLastPublishedAt(),
                 publicRead ? categoryDetail(ArticleAvailability.require(categories.selectById(a.getCategoryId()))) : null, publicRead && effectiveOrganization(a) == null ? publisherSnapshot(ArticleAvailability.require(publishers.selectById(a.getPublisherId()))) : null,
-                publicRead ? factStatistics(a.getId()) : null, refs, effectiveOrganization(a), effectiveOrganization(a) == null ? null : a.getPublisherNameSnapshot(), ArticleStoredFields.files(a, json), ArticleStoredFields.read(a.getSource(), json), a.getDeletedAt(), a.getDeletedBy());
+                publicRead ? factStatistics(a.getId()) : null, refs, effectiveOrganization(a), effectiveOrganization(a) == null ? null : a.getPublisherNameSnapshot(), ArticleStoredFields.files(a, json), ArticleStoredFields.source(a, json), a.getDeletedAt(), a.getDeletedBy());
     }
 
     public String effectiveOrganization(Article a) {

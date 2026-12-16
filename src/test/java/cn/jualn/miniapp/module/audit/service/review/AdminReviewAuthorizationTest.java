@@ -23,7 +23,7 @@ class AdminReviewAuthorizationTest {
     final CommentGovernanceService comments=mock(CommentGovernanceService.class);
     final ContentSafetyReviewService rounds = mock(ContentSafetyReviewService.class);
     final ReviewTargetAccess targets = new ReviewTargetAccess(comments,
-            mock(cn.jualn.miniapp.module.content.service.GrowthManagementTargets.class),
+            mock(cn.jualn.miniapp.module.content.service.target.GrowthManagementTargets.class),
             new ContentSafetyAuthorization(new CurrentAuthorization(reader)));
     final AdminReviewDecisions service = new AdminReviewDecisions(targets,
             mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class), rounds,

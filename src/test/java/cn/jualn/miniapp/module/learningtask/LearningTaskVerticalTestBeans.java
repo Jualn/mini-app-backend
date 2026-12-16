@@ -9,8 +9,8 @@ import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization
 import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
 import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
-import cn.jualn.miniapp.module.content.service.GrowthManagementTargets;
-import cn.jualn.miniapp.module.content.service.GrowthNotificationAccess;
+import cn.jualn.miniapp.module.content.service.target.GrowthManagementTargets;
+import cn.jualn.miniapp.module.content.service.notification.GrowthNotificationAccess;
 import cn.jualn.miniapp.module.learningtask.service.access.CurrentTaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
@@ -37,8 +37,8 @@ import cn.jualn.miniapp.module.person.service.access.LearningRecipientReader;
 import cn.jualn.miniapp.module.points.api.LearningCreditAccounting;
 import cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
-import cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService;
-import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
+import cn.jualn.miniapp.module.user.service.recipient.UserLearningTaskRecipientService;
+import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.ibatis.session.SqlSessionFactory;
@@ -57,7 +57,7 @@ import static org.mockito.Mockito.mock;
         cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.class,cn.jualn.miniapp.module.person.service.facts.PersonCatalog.class,
         LearningTaskRecipientDisplays.class, LearningRecipientReader.class,
         NotificationChannels.class, NotificationCatalogQueries.class,
-        cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess.class,
+        cn.jualn.miniapp.module.user.service.account.UserCurrentLoginAccess.class,
         cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization.class,
         cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader.class,cn.jualn.miniapp.module.authorization.service.catalog.UnifiedDutyCatalog.class,
         cn.jualn.miniapp.module.authorization.service.governance.UnifiedAuthorizationService.class,
@@ -128,13 +128,13 @@ class LearningTaskVerticalTestBeans {
         var factory=new MapperFactoryBean<>(type); factory.setSqlSessionFactory(sessions); return factory;
     }
     @Bean WxClient wx() { return mock(WxClient.class); }
-    @Bean UserWechatIdentityService userFacade(UserProfileMapper mapper) {
-        UserWechatIdentityService users=mock(UserWechatIdentityService.class);
+    @Bean MiniProgramIdentity userFacade(UserProfileMapper mapper) {
+        MiniProgramIdentity users=mock(MiniProgramIdentity.class);
         org.mockito.Mockito.when(users.getMiniOpenid(org.mockito.ArgumentMatchers.any())).thenAnswer(invocation -> mapper.selectMiniOpenid(invocation.getArgument(0)));
         return users;
     }
-    @Bean cn.jualn.miniapp.module.user.service.UserAccountService accounts(UserProfileMapper mapper) {
-        var accounts=mock(cn.jualn.miniapp.module.user.service.UserAccountService.class);
+    @Bean cn.jualn.miniapp.module.user.service.account.UserAccountService accounts(UserProfileMapper mapper) {
+        var accounts=mock(cn.jualn.miniapp.module.user.service.account.UserAccountService.class);
         org.mockito.Mockito.doAnswer(invocation -> {
             if(!Integer.valueOf(1).equals(mapper.selectStatusById(invocation.getArgument(0)))) {
                 throw ContractProblemException.forbidden("无权限访问");
@@ -143,24 +143,23 @@ class LearningTaskVerticalTestBeans {
         }).when(accounts).assertLoginAllowed(org.mockito.ArgumentMatchers.any());
         return accounts;
     }
-    @Bean cn.jualn.miniapp.module.user.service.UserService profiles() { return mock(cn.jualn.miniapp.module.user.service.UserService.class); }
+    @Bean cn.jualn.miniapp.module.user.service.profile.PublicProfiles profiles() { return mock(cn.jualn.miniapp.module.user.service.profile.PublicProfiles.class); }
     @Bean TransactionTemplate transactionTemplate(PlatformTransactionManager manager) { return new TransactionTemplate(manager); }
-    @Bean NotifyService notifications(NotificationMapper mapper,NotificationInboxService inbox,
+    @Bean NotifyService notifications(NotificationMapper mapper,
             cn.jualn.miniapp.infrastructure.async.job.JobService jobs,ObjectMapper json,UserProfileMapper profiles) {
         return new cn.jualn.miniapp.module.notify.service.producer.NotificationProducer(
                     mock(cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper.class),
-                    java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class))),
+                    java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventSubscriptionService.class))),
                     jobs,
                     new cn.jualn.miniapp.module.notify.service.creation.NotificationCreationService(mapper,
                 new io.micrometer.core.instrument.simple.SimpleMeterRegistry(),
-                inbox,
                 mock(cn.jualn.miniapp.module.notify.service.delivery.NotificationDeliveryService.class),
                 mock(cn.jualn.miniapp.infrastructure.cache.RedisService.class),
                 mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class),
                 json,
                 mock(cn.jualn.miniapp.module.notify.mapper.NotificationPreferenceMapper.class),
-                new cn.jualn.miniapp.module.user.service.UserNotificationIdentityService(profiles),
-                java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class)))),
+                new cn.jualn.miniapp.module.user.service.recipient.UserNotificationIdentityService(profiles),
+                java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventSubscriptionService.class)))),
                     mock(cn.jualn.miniapp.module.notify.service.reminder.ReminderReconcileService.class));
     }
 }

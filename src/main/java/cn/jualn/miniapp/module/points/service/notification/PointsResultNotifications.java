@@ -26,7 +26,7 @@ import cn.jualn.miniapp.module.notify.model.NotificationContent;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
 
-import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
+import cn.jualn.miniapp.module.user.service.account.UserCurrentLoginAccess;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

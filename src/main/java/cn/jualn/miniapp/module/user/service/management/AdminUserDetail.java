@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 @Builder
 public class AdminUserDetail {
 
-    private cn.jualn.miniapp.module.user.bo.AccountManagement management;
+    private AccountManagement management;
     private Long id;
     private String nickname;
     private String avatarUrl;

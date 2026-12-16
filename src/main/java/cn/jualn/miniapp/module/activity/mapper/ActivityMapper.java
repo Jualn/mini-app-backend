@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.activity.mapper;
 
 import cn.jualn.miniapp.module.activity.entity.Activity;
-import cn.jualn.miniapp.module.interact.dto.inner.InteractCountDTO;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -176,7 +175,7 @@ public interface ActivityMapper extends BaseMapper<Activity> {
 
     Long selectViewCountById(@Param("id") Long id);
 
-    List<InteractCountDTO> selectViewCountBatch(@Param("ids") Collection<Long> ids);
+    List<ActivityViewCountRow> selectViewCountBatch(@Param("ids") Collection<Long> ids);
 
     int incrementViewCount(@Param("id") Long id, @Param("delta") Long delta);
 }

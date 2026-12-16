@@ -41,9 +41,9 @@
 
 ```text
 AdminQrLoginController（HTTP/DTO/VO，Web 与手机精确路由）
-  → AdminQrLoginService / impl（唯一 v2 状态与用例 owner）
+  → AdminQrLoginService（唯一 v2 状态与用例 owner）
     → AdminQrLoginStore（module/admin/auth/store，严格 Redis/Lua）
-    → UserService.getUserProfile + CurrentAuthorization（互斥LEGACY/ASSIGNMENT）
+    → UserSessionProfiles + CurrentAuthorization（互斥LEGACY/ASSIGNMENT）
     → WxClient.generateMiniProgramCode（provider 方法，纯 page/scene→PNG）
     → AdminTokenService（既有固定候选/恢复/验证能力）
       → AdminStpUtil.STP_LOGIC / Sa-TokenDao（已有 admin success path）
@@ -57,16 +57,16 @@ Control Flow：
 4. query/code/cancel：Controller 私有 Header → Service → store ownership+状态检查 → BO/bytes → HTTP。GET 不领取、不签发；期限投影允许 lazy expiry。
 5. consume：Service ownership+CONFIRMED → 当前准入 → AdminTokenService 准备候选 → store 固定候选 → AdminTokenService 恢复**同 token**的既有登录 → store 原子 activation+CONSUMED → 当前准入/token 有效性检查 → 冻结 BO → 裸 token/profile VO。
 
-Data Flow：普通 token→服务端 userId；sceneHash→sessionId；pollSecretHash 只校验 Web 所有权；session.boundUserId→UserService 最新 BO→权限策略；consume 固定 token/profile→私有 Web。phone、openid、unionid 不存入 LoginSession；scene/pollSecret/token 不进入 MDC、日志或 metrics。
+Data Flow：普通 token→服务端 userId；sceneHash→sessionId；pollSecretHash 只校验 Web 所有权；session.boundUserId→UserSessionProfiles 当前资料及账号状态→权限策略；consume 固定 token/profile→私有 Web。phone、openid、unionid 不存入 LoginSession；scene/pollSecret/token 不进入 MDC、日志或 metrics。
 
 ### 3.1 Package/Class 清单
 
 | 位置（根包 cn.jualn.miniapp） | 目标职责 |
 |---|---|
-| `module/admin/auth/controller/AdminQrLoginController` | 新八个 operation 的 HTTP 适配，可分 Web/mobile 方法但无需两个空 Controller |
+| `module/admin/auth/web/AdminQrLoginController` | 新八个 operation 的 HTTP 适配，可分 Web/mobile 方法但无需两个空 Controller |
 | `module/admin/auth/dto/qrlogin/`、`vo/qrlogin/`、`bo/qrlogin/` | 严格 scene request，具名 Created/Session/Scan/LoginResult；Service 不返回 VO |
-| `module/admin/auth/converter/AdminQrLoginConverter` | BO→canonical 投影；终态省略规则、固定 ADMIN_WEB、裸 token 表示 |
-| `module/admin/auth/service/AdminQrLoginService`、`impl/AdminQrLoginServiceImpl` | 状态、权限、恢复、限流编排；me/logout 由 AdminAuthController 和既有 Token 服务处理 |
+| `module/admin/auth/web/AdminQrLoginConverter` | BO→canonical 投影；终态省略规则、固定 ADMIN_WEB、裸 token 表示 |
+| `module/admin/auth/service/qrlogin/AdminQrLoginService` | 状态、权限、恢复、限流编排；me/logout 由 AdminAuthController 和既有 Token 服务处理 |
 | `module/admin/auth/enums/AdminQrLoginV2Status` | 七状态；旧扫码状态模型不作为兼容入口 |
 | `module/admin/auth/config/AdminQrLoginProperties` | `admin-auth.qr-login-v2`；TTL 与终态保留分别配置 |
 | `module/admin/auth/support/AdminAuthCrypto` | 复用 SecureRandom/Base64URL/SHA-256；固定长度安全比较，无 Utils/Manager 新类 |
@@ -171,7 +171,7 @@ fresh profile读取失败按既有异常映射，Authority缺失/损坏/不可�
 
 consume 的 `X-Admin-Identity-Representation` 省略时默认 RBAC_V1；显式 LEGACY、空值及其他值在读取/消费挑战前拒绝。结果仅返回 authorizationModel=ASSIGNMENT，并省略 scalar roleCode/roleLabel/permissions。表示不修改 Authority；旧候选不升级或换 Token。每次 confirm（含已消费确认）、交付及重放重新核验当前准入和原候选 Token/activation，错误请求不消费 CONFIRMED。实际微信 Provider 仍需单独验收。
 
-管理业务使用 requireAdminAccess；旧 /me 不再返回旧角色表示，使用正式 capabilities 接口。diagnoseCurrent 只读取已通过 admin 映射、撤销、QR activation 和当前账号校验的本人事实；撤至无 Grant 时诊断可返回 false，不能从历史登录成功推断当前准入。
+管理业务使用 requireAdminAccess；旧 /me 不再返回旧角色表示，使用正式 capabilities 接口。正式 capabilities 接口只根据通过管理身份校验的本人读取当前授权；撤至无 Grant 时，不从历史登录成功推断当前准入。
 
 管理会话只有在 Sa 映射、撤销状态、签名和 QR activation 均通过校验后，才能依据当前账号限制在原 401 Problem Details 中附加 `code=ADMIN_ACCOUNT_RESTRICTED`。封禁造成会话版本失配时仍按当前限制判定退出原因。过期、普通撤销或归属无法确认时返回通用 401。已认证但缺少管理业务权限返回 403。
 
@@ -190,9 +190,9 @@ consume 的 `X-Admin-Identity-Representation` 省略时默认 RBAC_V1；显式 L
 ### 7.2 固定候选的提交顺序
 
 1. 私有凭证验证并读取 CONFIRMED。若 CONSUMED，直接走下节 replay。fresh准入检查；已知失效只原子拒绝仍为CONFIRMED的会话。
-2. AdminTokenService `prepareQrCandidate(userId, sessionId, profile)`：使用**现有** AdminStpUtil.STP_LOGIC.createTokenValue 准备 token，包含服务端签名 extra `qrLoginV2SessionId=sessionId`；不调用 login、不写 HTTP Cookie/Header。构建具名登录 BO/profile快照与绝对 tokenExpiresAt（已有admin tokenTtl，默认8h）。
+2. AdminQrTokens `prepareQrCandidate(userId, sessionId, profile)`：使用**现有** AdminStpUtil.STP_LOGIC.createTokenValue 准备 token，包含服务端签名 extra `qrLoginV2SessionId=sessionId`；不调用 login、不写 HTTP Cookie/Header。构建具名登录 BO/profile快照与绝对 tokenExpiresAt（已有admin tokenTtl，默认8h）。
 3. reserve script 原子写完整候选。只有保存的 token 允许 materialize；准备但未保存的token没有Sa-Token mapping/activation，不能访问管理端。未知reserve结果先read，**不能先对本地候选login**。
-4. AdminTokenService `materializeQrCandidate` 调用同一 `AdminStpUtil.STP_LOGIC.createLoginSession`，用 `SaLoginParameter.setToken(savedToken)` 执行框架登录持久化路径，关闭 Cookie/Header 交付。剩余 TTL 从冻结 tokenExpiresAt 计算，不延长截止；使用同 token 更新 mapping/账号 session，不重新签发凭证。
+4. AdminQrTokens `materializeQrCandidate` 调用同一 `AdminStpUtil.STP_LOGIC.createLoginSession`，用 `SaLoginParameter.setToken(savedToken)` 执行框架登录持久化路径，关闭 Cookie/Header 交付。剩余 TTL 从冻结 tokenExpiresAt 计算，不延长截止；使用同 token 更新 mapping/账号 session，不重新签发凭证。
 5. 无论login返回成功还是丢结果，按保存token显式查询既有Sa-Token mapping/session就绪状况。部分写可以通过同token恢复，失败返回500；对外仍CONFIRMED。恢复允许重复框架写/terminal历史计数，不承诺只调用一次Java login；承诺只有一个可用token和逻辑登录效果。
 6. 再查当前准入，finalize script一次校验deadline、status、candidateHash、该token的SaToken mapping/剩余TTL、revocation，写activation+CONSUMED+consumedAt。Sa-Token keys由框架公开key factory提供，不硬编码内部key格式；专用store用与SaTokenDao兼容的string值/serializer读取，不拿JSON template猜格式。脚本不能写SaSession序列化对象。
 7. 返回冻结结果前，AdminTokenService 显式验证 savedToken 的签名 extra、mapping、activation、revocation、绝对 tokenExpiresAt 及当前准入。HTTP 消费者用结果中的裸 token 构造 Authorization。同源浏览器显式请求时，HTTP 边界额外签发到原期限截止的 Cookie。
@@ -371,7 +371,7 @@ HTTP RequestLogFilter安装traceId；consume逻辑operationId可取稳定session
 | getAdminQrLoginSession | query→querySession→store.read | 无token/无login副作用、expiry保留、统一401 |
 | getAdminQrLoginCode | code→readCode→store.state+binary | Headerowner/仅PENDING与SCANNED、PNG/no-store、无再生成 |
 | scanAdminQrLoginSession | scan→scanSession→store.bind | 普通身份、firstscanwin、本人幂等/他人conflict |
-| confirmAdminQrLoginSession | confirm→confirmSession→UserService/policy/store.CAS | 先绑定、fresh准入、403+REJECTED、无token |
+| confirmAdminQrLoginSession | confirm→confirmSession→UserSessionProfiles/policy/store.CAS | 先绑定、fresh准入、403+REJECTED、无token |
 | rejectAdminQrLoginSession | reject→rejectSession→store.CAS | 本人SCANNED限定、幂等REJECTED、不覆盖CONFIRMED |
 | consumeAdminQrLoginSession | consume→consumeSession→AdminTokenService+store.reserve/finalize | 固定token/profile、一次有效登录、丢结果恢复/withdrawal/replay期限 |
 | cancelAdminQrLoginSession | cancel→cancelSession→store.CAS | 幂等当前状态、终态不删、不依赖unload |

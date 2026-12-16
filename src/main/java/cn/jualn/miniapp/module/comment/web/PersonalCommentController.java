@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.comment.service.community.CommentThread;
 import cn.jualn.miniapp.module.comment.service.community.CommentThreads;
 import cn.jualn.miniapp.module.comment.service.community.CommunityCommentService;
 import cn.jualn.miniapp.module.comment.service.community.PersonalComment;
-import cn.jualn.miniapp.module.post.service.community.CommunityPost.Page;
+import cn.jualn.miniapp.module.comment.service.community.PersonalCommentPage;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -21,7 +21,7 @@ public class PersonalCommentController {
     private final CommunityCommentService comments;
 
     @GetMapping("/v1/users/me/post-comments")
-    public ResponseEntity<Page<PersonalComment>> mine(@RequestParam(required = false) String cursor,
+    public ResponseEntity<PersonalCommentPage> mine(@RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") int pageSize, @RequestParam(defaultValue = "NORMAL") String postType) {
         return response(comments.mine(cursor, pageSize, postType));
     }

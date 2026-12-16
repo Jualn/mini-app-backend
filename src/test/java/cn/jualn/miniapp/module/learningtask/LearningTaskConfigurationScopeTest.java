@@ -10,7 +10,7 @@ import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
-import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
+import cn.jualn.miniapp.module.user.service.account.UserCurrentLoginAccess;
 import java.sql.Connection;
 import java.time.LocalDateTime;
 import java.util.List;

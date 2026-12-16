@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.notify.api.NotificationDeliveryContext;
 import cn.jualn.miniapp.module.notify.model.NotificationCategory;
 import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
-import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
+import cn.jualn.miniapp.module.user.service.account.UserCurrentLoginAccess;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

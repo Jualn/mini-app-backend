@@ -9,7 +9,7 @@ import cn.jualn.miniapp.common.exception.*;
 import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.audit.service.history.AttachmentHistoryReader;
-import cn.jualn.miniapp.module.content.service.AttachmentReferenceReader;
+import cn.jualn.miniapp.module.content.service.target.AttachmentReferenceReader;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;

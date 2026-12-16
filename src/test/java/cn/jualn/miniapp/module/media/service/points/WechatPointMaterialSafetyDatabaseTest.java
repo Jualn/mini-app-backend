@@ -8,7 +8,7 @@ import cn.jualn.miniapp.module.audit.api.CheckMediaCommand;
 import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
 import cn.jualn.miniapp.module.audit.api.MediaAuditChecks;
 import cn.jualn.miniapp.module.media.api.points.PointMaterial.Declaration;
-import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
+import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.qcloud.cos.COSClient;
@@ -58,7 +58,7 @@ class WechatPointMaterialSafetyDatabaseTest {
     WechatPointMaterialSafety safety;
     PointMaterialService materials;
     MediaAuditChecks audits = mock(MediaAuditChecks.class);
-    UserWechatIdentityService users = mock(UserWechatIdentityService.class);
+    MiniProgramIdentity users = mock(MiniProgramIdentity.class);
     COSClient cos = mock(COSClient.class);
     ContentAuditLogMapper logs;
     long owner;

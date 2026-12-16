@@ -4,7 +4,6 @@ import cn.jualn.miniapp.module.user.enums.UserStatus;
 import cn.jualn.miniapp.module.user.service.profile.CurrentProfile;
 import cn.jualn.miniapp.module.user.service.profile.ProfileUpdateCommand;
 import cn.jualn.miniapp.module.user.bo.UserPublicProfileBO;
-import cn.jualn.miniapp.module.user.bo.UserAgreementBO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -20,9 +19,6 @@ public interface UserConverter {
     UserProfileResponse toResponse(CurrentProfile userProfile);
 
     UserPublicProfileResponse toPublicResponse(UserPublicProfileBO profileBO);
-
-    @Mapping(target = "agreed", expression = "java(true)")
-    UserAgreementStatusResponse toAgreementStatus(UserAgreementBO userAgreement);
 
     default String resolveStatusDesc(UserStatus statusCode) {
         return statusCode.getDesc();

@@ -10,7 +10,7 @@ import cn.jualn.miniapp.module.audit.model.AuditStatus;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.module.officialcontent.service.OfficialContentSafetyChecks;
-import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
+import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest;
 import java.util.List;
@@ -22,7 +22,7 @@ import org.springframework.web.reactive.function.client.WebClientException;
 @Service @RequiredArgsConstructor
 public class OfficialContentSafetyCheckService implements OfficialContentSafetyChecks {
     private final WxClient wx;
-    private final UserWechatIdentityService users;
+    private final MiniProgramIdentity users;
     private final AuditReservationService reservations;
     private final ContentAuditLogMapper logs;
 

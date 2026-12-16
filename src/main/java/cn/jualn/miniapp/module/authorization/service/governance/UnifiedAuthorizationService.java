@@ -224,7 +224,7 @@ public class UnifiedAuthorizationService {
                 persons.grant(scope);
                 scopes.add(scope.id());
                 audit.add(scope);
-                managementAudit.unifiedScope(scope, s, bindings, actor, change, "GRANT", c.at());
+                managementAudit.unifiedScope(scopeAudit(scope), s, bindings, actor, change, "GRANT", c.at());
             }
         } else {
             var affected = affected(intent);
@@ -256,7 +256,7 @@ public class UnifiedAuthorizationService {
                 scopes.add(s.id());
                 audit.add(s);
                 if (!"AUTHORIZATION".equals(intent.sourceType()))
-                    managementAudit.unifiedScope(s, reader.decode(s.selection(), Selection.class), reader.list(s.memberBindings(), Binding.class), actor, change,
+                    managementAudit.unifiedScope(scopeAudit(s), reader.decode(s.selection(), Selection.class), reader.list(s.memberBindings(), Binding.class), actor, change,
                             "SCOPE".equals(intent.sourceType()) ? "REVOKE" : "INVALIDATE", c.at());
             }
         }
@@ -368,7 +368,7 @@ public class UnifiedAuthorizationService {
             assignment.setVersion(next); assignment.setRevokedAt(at); assignment.setRevokeChangeId(revoke);
             rbacAudit(actor, assignment, before, change, at);
         }
-        managementAudit.unifiedScope(scope, reader.decode(scope.selection(), Selection.class), reader.list(scope.memberBindings(), Binding.class), actor, change, "REVOKE", at);
+        managementAudit.unifiedScope(scopeAudit(scope), reader.decode(scope.selection(), Selection.class), reader.list(scope.memberBindings(), Binding.class), actor, change, "REVOKE", at);
     }
 
     private List<cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope> affected(Intent intent) {
@@ -568,5 +568,12 @@ public class UnifiedAuthorizationService {
 
     private static String id() {
         return UUID.randomUUID().toString();
+    }
+
+    private static AdminAuditJournal.ScopeAuditFacts scopeAudit(
+            cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope scope) {
+        return new AdminAuditJournal.ScopeAuditFacts(scope.id(), scope.granteeUserId(), scope.dutyCode(),
+                scope.assignmentId(), scope.authorityId(), scope.rootAssignmentId(), scope.grantedAt(),
+                scope.expiresAt(), scope.changeId());
     }
 }

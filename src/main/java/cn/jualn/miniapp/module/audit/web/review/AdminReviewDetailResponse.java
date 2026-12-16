@@ -11,7 +11,7 @@ public class AdminReviewDetailResponse extends AdminReviewItemResponse {
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     private SafetyReviewResponse.Evidence evidence;
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-    private cn.jualn.miniapp.module.content.bo.AdminPostProjection.QaContext qaContext;
+    private cn.jualn.miniapp.module.content.model.AdminQaProjection.QaContext qaContext;
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     private java.util.List<cn.jualn.miniapp.module.media.api.growth.GrowthMedia.File> growthMedia;
     private String content;

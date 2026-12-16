@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.third.wx.service;
 
 import cn.jualn.miniapp.config.WebClientConfig;
-import cn.jualn.miniapp.module.wx.dto.WxBaseMessage;
+import cn.jualn.miniapp.module.wx.web.callback.WxBaseMessage;
 import com.fasterxml.jackson.dataformat.xml.XmlMapper;
 import org.junit.jupiter.api.Test;
 

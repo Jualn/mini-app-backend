@@ -7,6 +7,13 @@ import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.access.RbacGovernanceService;
 import cn.jualn.miniapp.module.user.entity.UserAgreement;
+import cn.jualn.miniapp.module.user.service.account.AccountRestrictions;
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
+import cn.jualn.miniapp.module.user.service.agreement.UserAgreementService;
+import cn.jualn.miniapp.module.user.service.identity.LoginAccounts;
+import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
+import cn.jualn.miniapp.module.user.service.identity.OfficialAccountIdentity;
+import cn.jualn.miniapp.module.user.service.profile.ProfileCandidatePreparation;
 import cn.jualn.miniapp.module.user.mapper.UserAgreementMapper;
 import cn.jualn.miniapp.module.user.mapper.UserAuthRow;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
@@ -34,7 +41,9 @@ import static org.mockito.Mockito.*;
 class UserCapabilitiesSpringTest {
     @Configuration(proxyBeanMethods = false)
     @EnableTransactionManagement(proxyTargetClass = true)
-    @Import({UserAccountService.class, UserAgreementService.class, UserWechatIdentityService.class, UserProfiles.class})
+    @Import({UserAccountService.class, AccountRestrictions.class, UserAgreementService.class,
+            MiniProgramIdentity.class, LoginAccounts.class, OfficialAccountIdentity.class,
+            ProfileCandidatePreparation.class, UserProfiles.class})
     static class Config {
         @Bean DataSource dataSource() throws Exception {
             var source = mock(DataSource.class);
@@ -96,6 +105,29 @@ class UserCapabilitiesSpringTest {
         }
     }
 
+    @Test void communityEligibilityIsCurrentAndDoesNotAuthorizeVisitorsOrBrokenStates() {
+        try (var context = new AnnotationConfigApplicationContext(Config.class)) {
+            var accounts = context.getBean(UserAccountService.class);
+            var mapper = context.getBean(UserProfileMapper.class);
+            assertFalse(accounts.canWriteCommunityContent(null));
+            verifyNoInteractions(mapper);
+            var row = new UserAuthRow();
+            row.setId(7L);
+            when(mapper.selectUserAuthRowByUserId(7L)).thenReturn(row);
+            row.setStatus(1);
+            assertTrue(accounts.canWriteCommunityContent(7L));
+            row.setStatus(2);
+            assertFalse(accounts.canWriteCommunityContent(7L));
+            row.setStatus(3);
+            assertFalse(accounts.canWriteCommunityContent(7L));
+            row.setStatus(0);
+            var failure = assertThrows(ContractProblemException.class, () -> accounts.canWriteCommunityContent(7L));
+            assertEquals(503, failure.getStatus().value());
+            verify(mapper, times(4)).selectUserAuthRowByUserId(7L);
+            verifyNoInteractions(context.getBean(RedisService.class));
+        }
+    }
+
     @Test void agreementAndIdentityWritesCrossTheirSpringTransactionBoundaries() {
         try (var context = new AnnotationConfigApplicationContext(Config.class)) {
             UserContext.setUserId(7L);
@@ -112,7 +144,7 @@ class UserCapabilitiesSpringTest {
                 assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
                 return 1;
             });
-            context.getBean(UserWechatIdentityService.class).bindOfficialAccountIdentity(7L, "official-id");
+            context.getBean(OfficialAccountIdentity.class).bindOfficialAccountIdentity(7L, "official-id");
             verify(profiles).bindMpOpenidIfUnchanged(7L, "official-id");
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
         } finally {

@@ -1,9 +1,9 @@
 package cn.jualn.miniapp.module.admin.operation;
+import cn.jualn.miniapp.module.admin.operation.service.history.AdminAuditQuery;
+import cn.jualn.miniapp.module.admin.operation.service.history.AdminAuditQueries;
 
-import cn.jualn.miniapp.module.admin.operation.bo.AdminAuditBO.*;
-import cn.jualn.miniapp.module.content.bo.AdminPostProjection.*;
+import cn.jualn.miniapp.module.content.model.AdminQaProjection.*;
 
-import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.cursor.RbacCursorCodec;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
@@ -11,7 +11,7 @@ import cn.jualn.miniapp.module.authorization.model.RbacModels;
 import cn.jualn.miniapp.module.admin.operation.service.*;
 import cn.jualn.miniapp.module.admin.operation.mapper.AdminAuditMapper;
 import cn.jualn.miniapp.module.content.mapper.*;
-import cn.jualn.miniapp.module.content.service.AdminQaContextReader;
+import cn.jualn.miniapp.module.content.service.target.AdminQaContextReader;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
 import cn.jualn.miniapp.module.person.service.profile.SubmissionNameReader;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -74,7 +74,7 @@ class AdminBusinessContractDatabaseTest {
         assertNotEquals("O:z-new",next.items().get(0).path("eventId").asText());
         assertEquals("/problems/invalid-cursor",assertThrows(ContractProblemException.class,()->queries.page(query("OPERATION",null,"different",1),first.nextCursor())).getType());
         var original=query("OPERATION",null,null,1);
-        assertEquals("/problems/invalid-cursor",assertThrows(ContractProblemException.class,()->queries.page(new Query("OPERATION",1,original.after().plusNanos(1000),original.before(),null,null,null,null,null,null,null,null,1),first.nextCursor())).getType());
+        assertEquals("/problems/invalid-cursor",assertThrows(ContractProblemException.class,()->queries.page(new AdminAuditQuery("OPERATION",1,original.after().plusNanos(1000),original.before(),null,null,null,null,null,null,null,null,1),first.nextCursor())).getType());
         root=false;assertEquals(org.springframework.http.HttpStatus.FORBIDDEN,assertThrows(ContractProblemException.class,()->queries.page(query("OPERATION",null,null,1),first.nextCursor())).getStatus());
     }
     @Test void dutyExpiryIsAppendOnlyAndAccountHistoryDoesNotMoveToPerson() {
@@ -84,11 +84,11 @@ class AdminBusinessContractDatabaseTest {
         var page=queries.page(query("DUTY","22",null,20),null);assertEquals(2,page.items().size());
         assertEquals("EXPIRE",page.items().get(0).path("action").asText());assertEquals("SYSTEM",page.items().get(0).path("actor").path("type").asText());
         assertEquals(7,page.coverage().size());assertTrue(page.coverage().stream().noneMatch(c->"COMPLETE".equals(c.status())));
-        assertThrows(ContractProblemException.class,()->queries.page(new Query("DUTY",1,at.minusDays(32),at.plusSeconds(1),null,"22",null,null,null,null,null,null,20),null));
+        assertThrows(ContractProblemException.class,()->queries.page(new AdminAuditQuery("DUTY",1,at.minusDays(32),at.plusSeconds(1),null,"22",null,null,null,null,null,null,20),null));
     }
     @Test void dependencyEndInvalidatesOriginalDutyWithoutRevival() {
         tx.execute(s->{journal.dutyWithReferences("scope","group",1,"DUTY","GRANT","22","person-original","DUTY_CHANGE","scope",null,
-            journal.tree(Map.of("status","ACTIVE","dutyCode","POST_MODERATE")),at,List.of(new Reference("PERSON_BINDING","binding-original")));
+            journal.tree(Map.of("status","ACTIVE","dutyCode","POST_MODERATE")),at,List.of(new AuditReference("PERSON_BINDING","binding-original")));
             journal.duty("end-binding","end-group",1,"BINDING","INVALIDATE","22","person-original","PERSON_BINDING","binding-original",
             journal.tree(Map.of("status","ACTIVE")),journal.tree(Map.of("status","ENDED")),at.plusSeconds(1));return null;});
         var page=queries.page(query("DUTY","22",null,20),null);
@@ -136,16 +136,16 @@ class AdminBusinessContractDatabaseTest {
             var unknown=AdminAuditAttemptContext.confirmed(1,"publishArticle","ARTICLE","92");sink.accept(unknown,500);
             // Attempt timestamps are produced by the real journal, not the fixed historical fixture clock.
             var now=LocalDateTime.now(ZoneOffset.UTC);
-            var page=queries.page(new Query("OPERATION",1,now.minusDays(1),now.plusDays(1),null,null,null,null,null,null,null,null,20),null);
+            var page=queries.page(new AdminAuditQuery("OPERATION",1,now.minusDays(1),now.plusDays(1),null,null,null,null,null,null,null,null,20),null);
             assertTrue(page.items().stream().anyMatch(n->"REJECTED".equals(n.path("result").asText())));
             assertTrue(page.items().stream().anyMatch(n->"UNKNOWN".equals(n.path("result").asText())));
         } finally {org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();}
     }
     @Test void httpBoundaryUsesDirectPagesNoStoreAndExactFailureTypes() throws Exception {
         var tokens=mock(cn.jualn.miniapp.module.admin.auth.service.AdminTokenService.class);when(tokens.requireAuthenticatedSession()).thenReturn(1L);
-        var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new cn.jualn.miniapp.module.admin.operation.controller.AdminAuditController(tokens,queries))
-            .setControllerAdvice(new cn.jualn.miniapp.module.admin.operation.controller.AdminAuditAdvice())
-            .addFilters(new cn.jualn.miniapp.module.admin.operation.controller.AdminAuditNoStoreFilter()).build();
+        var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new cn.jualn.miniapp.module.admin.operation.web.AdminAuditController(tokens,queries))
+            .setControllerAdvice(new cn.jualn.miniapp.module.admin.operation.web.AdminAuditAdvice())
+            .addFilters(new cn.jualn.miniapp.module.admin.operation.web.AdminAuditNoStoreFilter()).build();
         var request=org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/v1/admin/authorization/duty-history")
             .param("occurredAfter","2026-10-29T00:00:00Z").param("occurredBefore","2026-10-31T00:00:00Z").param("userId","22");
         mvc.perform(request.accept("application/json")).andDo(result->java.nio.file.Files.writeString(java.nio.file.Path.of("target/admin-audit-http.json"),result.getResponse().getContentAsString())).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
@@ -162,7 +162,7 @@ class AdminBusinessContractDatabaseTest {
     @Test void utcOwnerStateProjectionRetainsPrecisionAndHasOffsetOnBothBounds() {
         tx.execute(status->{journal.personFact("utc-qualification","group",1,"changeMentorQualification","MENTOR","person","person",null,
             "{\"qualificationStatus\":\"ACTIVE\",\"validFrom\":\"2026-10-30T02:00:00.123456\",\"validUntil\":\"2026-11-01T10:00:00.654321+08:00\"}",at);return null;});
-        var page=queries.page(new Query("DUTY",1,at.minusDays(1),at.plusDays(1),"person",null,null,null,null,null,null,null,20),null);
+        var page=queries.page(new AdminAuditQuery("DUTY",1,at.minusDays(1),at.plusDays(1),"person",null,null,null,null,null,null,null,20),null);
         assertEquals("2026-10-30T02:00:00.123456Z",page.items().get(0).path("after").path("validFrom").asText());
         assertEquals("2026-11-01T02:00:00.654321Z",page.items().get(0).path("after").path("expiresAt").asText());
     }
@@ -182,7 +182,7 @@ class AdminBusinessContractDatabaseTest {
         var owner=new cn.jualn.miniapp.module.audit.service.safety.ContentSafetyReviewService(mapper,JSON,context.getBean(AdminQaContextReader.class),null,null,null);
         assertNull(owner.qaContext(round));
     }
-    Query query(String kind,String user,String operation,int size) {return new Query(kind,1,at.minusDays(1),at.plusDays(1),null,user,null,null,operation,null,null,null,size);}
+    AdminAuditQuery query(String kind,String user,String operation,int size) {return new AdminAuditQuery(kind,1,at.minusDays(1),at.plusDays(1),null,user,null,null,operation,null,null,null,size);}
     @Configuration @EnableTransactionManagement @Import({AdminAuditJournal.class,AdminAuditAttemptSink.class,AdminAuditQueries.class,AdminQaContextReader.class,SubmissionNameReader.class,RbacCursorCodec.class})
     static class Config {
         @Bean DataSource source() {return source;}

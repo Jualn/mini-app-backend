@@ -1,11 +1,12 @@
 package cn.jualn.miniapp.module.post.service.mentor;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.module.post.api.MentorQuestionFacts.Summary;
 import cn.jualn.miniapp.module.post.mapper.MentorQuestionMapper;
 import cn.jualn.miniapp.module.post.mapper.PostMapper;
 import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
-import cn.jualn.miniapp.module.post.service.community.CommunitySubmissions;
+import java.time.Clock;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -16,6 +17,7 @@ public class MentorQuestions {
     private final PostMapper posts;
     private final MentorQuestionMapper questions;
     private final PostPublicAccess access;
+    private final Clock clock;
     public void requireKnownFilter(cn.jualn.miniapp.module.post.service.query.PostFeedQuery query) {if(questions.unknownFiltered(query)>0)throw unavailable();}
     @Transactional(isolation=Isolation.REPEATABLE_READ)
     public Summary summary(long id) {
@@ -24,8 +26,8 @@ public class MentorQuestions {
         if(p.getQuestionVersion()==null || questions.unknownAnswers(id)>0)throw unavailable();
         int retainedAnswers=questions.publicAnswers(id,p.getQuestionVersion());
         if(retainedAnswers>0 && !Boolean.TRUE.equals(p.getQuestionContentLocked()))throw unavailable();
-        int count=PostPublicAccess.visible(p,CommunitySubmissions.now())?retainedAnswers:0;
-        return new Summary(p.getQuestionVersion(),count==0?"UNANSWERED":"ANSWERED",count,Boolean.TRUE.equals(p.getQuestionContentLocked()),CommunitySubmissions.offset(CommunitySubmissions.now()));
+        int count=PostPublicAccess.visible(p,PlatformTime.businessNow(clock))?retainedAnswers:0;
+        return new Summary(p.getQuestionVersion(),count==0?"UNANSWERED":"ANSWERED",count,Boolean.TRUE.equals(p.getQuestionContentLocked()),PlatformTime.toApi(PlatformTime.businessNow(clock)));
     }
     public boolean matchesVersion(long id,String version) {var p=posts.lockPost(id);return p!=null && Objects.equals(version,p.getQuestionVersion());}
     @Transactional(propagation=Propagation.MANDATORY)

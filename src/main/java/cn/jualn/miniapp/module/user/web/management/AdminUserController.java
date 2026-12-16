@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.user.web.management;
 
-import cn.jualn.miniapp.module.user.service.UserAccountService;
+import cn.jualn.miniapp.module.user.service.account.AccountRestrictions;
 import cn.jualn.miniapp.common.web.AdminNamesVO;
 import cn.jualn.miniapp.common.web.AdminQuery;
 
@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminUserController {
 
     private final AdminUserQueries users;
-    private final UserAccountService userAccounts;
+    private final AccountRestrictions restrictions;
     private final AdminUserConverter adminUserConverter;
 
     @GetMapping("/names")
@@ -59,7 +59,7 @@ public class AdminUserController {
             @PathVariable @Positive(message = "用户ID必须大于0") Long id,
             @Valid @RequestBody AdminUserRestrictionRequest request) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.USER_MANAGE);
-        userAccounts.muteUser(adminUserConverter.toRestrictionBO(
+        restrictions.muteUser(adminUserConverter.toRestrictionCommand(
                 AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), id, request));
         return HttpResponses.noContent();
     }
@@ -69,7 +69,7 @@ public class AdminUserController {
             @PathVariable @Positive(message = "用户ID必须大于0") Long id,
             @Valid @RequestBody AdminUserRestrictionRequest request) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.USER_MANAGE);
-        userAccounts.banUser(adminUserConverter.toRestrictionBO(
+        restrictions.banUser(adminUserConverter.toRestrictionCommand(
                 AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), id, request));
         return HttpResponses.noContent();
     }
@@ -79,7 +79,7 @@ public class AdminUserController {
             @PathVariable @Positive(message = "用户ID必须大于0") Long id,
             @Valid @RequestBody AdminUserRestrictionRequest request) {
         AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.USER_MANAGE);
-        userAccounts.restoreUser(adminUserConverter.toRestrictionBO(
+        restrictions.restoreUser(adminUserConverter.toRestrictionCommand(
                 AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), id, request));
         return HttpResponses.noContent();
     }

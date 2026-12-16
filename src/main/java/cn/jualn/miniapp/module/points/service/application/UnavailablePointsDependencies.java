@@ -13,7 +13,7 @@ import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization
 import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Source;
 
-import cn.jualn.miniapp.module.user.service.UserAccountService;
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import java.util.List;
 import java.util.Set;
 import org.springframework.http.HttpStatus;

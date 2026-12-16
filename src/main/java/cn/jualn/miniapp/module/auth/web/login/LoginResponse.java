@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.auth.web.login;
 
-import cn.jualn.miniapp.module.auth.service.LoginResult;
+import cn.jualn.miniapp.module.auth.service.login.LoginResult;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 

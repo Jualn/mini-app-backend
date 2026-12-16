@@ -234,7 +234,7 @@
           AND deleted_at IS NULL
     </update>
 
-    <select id="selectViewCountBatch" resultType="cn.jualn.miniapp.module.interact.dto.inner.InteractCountDTO">
+    <select id="selectViewCountBatch" resultType="cn.jualn.miniapp.module.activity.mapper.ActivityViewCountRow">
         SELECT
         id AS targetId,
         COALESCE(view_count, 0) AS count

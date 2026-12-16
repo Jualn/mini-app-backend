@@ -3,7 +3,7 @@ package cn.jualn.miniapp.config;
 import cn.jualn.miniapp.module.admin.auth.service.AdminRequestAccess;
 
 import cn.jualn.miniapp.common.web.AdminQuery;
-import cn.jualn.miniapp.module.auth.service.MobileWebInvitations;
+import cn.jualn.miniapp.module.auth.web.login.MobileWebAuthController;
 import cn.jualn.miniapp.module.home.web.HomeController;
 import cn.jualn.miniapp.module.home.service.HomeSummaryAccess;
 import cn.jualn.miniapp.common.web.AdminQueryNoStoreFilter;
@@ -14,11 +14,11 @@ import cn.jualn.miniapp.module.authorization.web.RbacHttpAccess;
 import cn.jualn.miniapp.module.person.PersonHttpAccess;
 import cn.jualn.miniapp.module.person.web.PersonNoStoreFilter;
 import cn.jualn.miniapp.module.points.service.access.PointsHttpAccess;
-import cn.jualn.miniapp.module.user.service.UserAccountService;
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import cn.jualn.miniapp.web.ContextInterceptor;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
-import cn.jualn.miniapp.module.admin.auth.support.AdminBrowserSession;
-import cn.jualn.miniapp.module.admin.auth.support.AdminQrLoginRoutes;
+import cn.jualn.miniapp.module.admin.auth.web.AdminBrowserSession;
+import cn.jualn.miniapp.module.admin.auth.web.AdminQrLoginRoutes;
 import cn.jualn.miniapp.web.MobileWebSessionAccess;
 import cn.jualn.miniapp.web.PublicDisplay;
 import jakarta.servlet.DispatcherType;
@@ -130,8 +130,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         }
                         if (path.startsWith("/v1/auth") || path.startsWith("/v1/admin/auth/"))
                             res.setHeader("Cache-Control", "no-store");
-                        if (req.getMethod().equals("POST") && (path.equals(MobileWebInvitations.ENROLL)
-                                || path.equals(MobileWebInvitations.BIND))) return true;
+                        if (req.getMethod().equals("POST") && (path.equals(MobileWebAuthController.ENROLL)
+                                || path.equals(MobileWebAuthController.BIND))) return true;
                         if (req.getMethod().equals("POST") && (path.equals("/v1/auth/logout")
                                 || path.equals("/v1/admin/auth/logout")
                                 || path.equals(AdminBrowserSession.PATH))) {

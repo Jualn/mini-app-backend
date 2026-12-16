@@ -19,7 +19,7 @@ import cn.jualn.miniapp.module.post.service.PostRepresentationTags;
 import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
 import cn.jualn.miniapp.module.post.service.dictionary.PostOrganizationService;
 import cn.jualn.miniapp.module.post.service.mentor.MentorQuestions;
-import cn.jualn.miniapp.module.user.service.UserAccountService;
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;

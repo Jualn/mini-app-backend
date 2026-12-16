@@ -1,6 +1,5 @@
 package cn.jualn.miniapp.module.post.mapper;
 
-import cn.jualn.miniapp.module.interact.dto.inner.InteractCountDTO;
 import cn.jualn.miniapp.module.post.entity.Post;
 import cn.jualn.miniapp.module.post.model.PostSummary;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
@@ -33,7 +32,7 @@ public interface PostMapper extends BaseMapper<Post> {
 
     Long selectViewCountById(@Param("id") Long id);
 
-    List<InteractCountDTO> selectViewCountBatch(@Param("ids") Collection<Long> ids);
+    List<PostViewCountRow> selectViewCountBatch(@Param("ids") Collection<Long> ids);
 
     int incrementViewCount(@Param("id") Long id, @Param("delta") Long delta);
 

@@ -20,15 +20,15 @@ import cn.jualn.miniapp.infrastructure.async.job.*;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.activity.mapper.*;
-import cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService;
+import cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventSubscriptionService;
 
 import cn.jualn.miniapp.module.notify.mapper.*;
 import cn.jualn.miniapp.module.notify.reminder.*;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
-import cn.jualn.miniapp.module.user.service.UserService;
-import cn.jualn.miniapp.module.wx.service.WxMpNoticeSendService;
+import cn.jualn.miniapp.module.user.service.recipient.BroadcastRecipients;
+import cn.jualn.miniapp.module.wx.notice.delivery.WxMpNoticeSendService;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -89,7 +89,7 @@ class ActivityReminderDatabaseTest {
         reconcile=proxied(new ReminderReconcileService(plans,jobs));
         var inbox=proxied(new NotificationInboxService(notifications)); var meters=new SimpleMeterRegistry();
         provider=mock(WxMpNoticeSendService.class);
-        var channels=cn.jualn.miniapp.module.notify.TestNotificationChannels.create(provider,mock(cn.jualn.miniapp.module.wx.service.WxMiniNoticeSendService.class),json);
+        var channels=cn.jualn.miniapp.module.notify.TestNotificationChannels.create(provider,mock(cn.jualn.miniapp.module.wx.notice.delivery.WxMiniNoticeSendService.class),json);
         planning=new NotificationDeliveryService(sql.getMapper(NotificationDeliveryMapper.class),inbox,jobs,json,channels);
         delivery=new NotificationDispatch(sql.getMapper(NotificationDeliveryMapper.class),notifications,meters,json,channels,sql.getMapper(NotificationPreferenceMapper.class),tx,new cn.jualn.miniapp.module.notify.service.delivery.NotificationEligibility(java.util.List.of(new ActivityDeliveryEligibility(status)),plans));
         var validator=mock(SubjectExistenceService.class); when(validator.exists(eq(TargetType.ACTIVITY),anyLong())).thenReturn(true);
@@ -97,19 +97,18 @@ class ActivityReminderDatabaseTest {
                 notifications,
                 meters,
                 plans,
-                mock(UserService.class),
-                java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(enrollment,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(PublicEventSubscriptionService.class))),
+                mock(BroadcastRecipients.class),
+                java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(enrollment,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventNotificationSource(mock(PublicEventSubscriptionService.class))),
                 tx,
                 new cn.jualn.miniapp.module.notify.service.creation.NotificationCreationService(notifications,
                 meters,
-                inbox,
                 planning,
                 mock(RedisService.class),
                 validator,
                 json,
                 sql.getMapper(NotificationPreferenceMapper.class),
-                new cn.jualn.miniapp.module.user.service.UserNotificationIdentityService(sql.getMapper(UserProfileMapper.class)),
-                java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(enrollment,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(PublicEventSubscriptionService.class)))),
+                new cn.jualn.miniapp.module.user.service.recipient.UserNotificationIdentityService(sql.getMapper(UserProfileMapper.class)),
+                java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(enrollment,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventNotificationSource(mock(PublicEventSubscriptionService.class)))),
                 List.of(status));
         clear();
         jdbc.update("INSERT INTO activity(id,user_id,title,publish_status,lifecycle_status,registration_mode,participant_mode) VALUES (?,?,'new title',1,0,3,1)",activityId,firstUser);

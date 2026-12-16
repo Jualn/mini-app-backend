@@ -8,7 +8,7 @@ import cn.jualn.miniapp.module.user.service.management.AdminUserDetail;
 import cn.jualn.miniapp.module.user.service.management.AdminUserListItem;
 import cn.jualn.miniapp.module.user.service.management.AdminUserPage;
 import cn.jualn.miniapp.module.user.service.management.AdminUserQuery;
-import cn.jualn.miniapp.module.user.bo.AdminUserRestrictionBO;
+import cn.jualn.miniapp.module.user.service.account.AccountRestrictionCommand;
 import cn.jualn.miniapp.module.user.service.management.AdminUserName;
 import org.springframework.stereotype.Component;
 
@@ -27,11 +27,11 @@ public class AdminUserConverter {
         return AdminNamesVO.user(wire);
     }
 
-    public AdminUserRestrictionBO toRestrictionBO(
+    public AccountRestrictionCommand toRestrictionCommand(
             Long operatorId,
             Long targetUserId,
             AdminUserRestrictionRequest request) {
-        return AdminUserRestrictionBO.builder()
+        return AccountRestrictionCommand.builder()
                 .operatorId(operatorId)
                 .targetUserId(targetUserId)
                 .reason(request.getReason().trim())

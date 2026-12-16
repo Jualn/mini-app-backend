@@ -1,8 +1,9 @@
 package cn.jualn.miniapp.module.comment.mapper;
 
 import cn.jualn.miniapp.module.comment.entity.Comment;
-import org.apache.ibatis.annotations.*;
+import cn.jualn.miniapp.module.post.api.PostManagementRecord;
 import java.util.List;
+import org.apache.ibatis.annotations.*;
 
 public interface CommunityCommentMapper {
     @Update("UPDATE comment SET first_published_at=COALESCE(first_published_at,NOW(6)) WHERE id=#{id} AND status=1 AND (mentor_attribution IS NOT NULL OR NULLIF(TRIM(mentor_evidence),'') IS NOT NULL)")
@@ -10,7 +11,7 @@ public interface CommunityCommentMapper {
     @Insert("INSERT INTO comment_management_history(comment_id,operator_id,action,reason,created_at) VALUES(#{id},#{actor},#{action},#{reason},NOW(6))")
     void history(long id,long actor,String action,String reason);
     @Select("SELECT id,operator_id,action,reason,0 AS revision,created_at FROM comment_management_history WHERE comment_id=#{id} ORDER BY id DESC")
-    java.util.List<cn.jualn.miniapp.module.post.service.community.CommunityPost.Management> historyFor(long id);
+    List<PostManagementRecord> historyFor(long id);
 
     @Update("UPDATE comment SET submission_notice=#{notice} WHERE id=#{id} AND first_published_at IS NULL")
     void notice(long id,String notice);

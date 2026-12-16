@@ -12,7 +12,7 @@ import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.infrastructure.async.job.JobService;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
-import cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService;
+import cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventSubscriptionService;
 import cn.jualn.miniapp.module.notify.service.inbox.LegacyInboxMapping;
 import cn.jualn.miniapp.module.notify.entity.Notification;
 import cn.jualn.miniapp.module.notify.entity.NotifyPlan;
@@ -27,7 +27,7 @@ import cn.jualn.miniapp.module.notify.service.delivery.NotificationDeliveryServi
 import cn.jualn.miniapp.module.notify.reminder.ReminderSubjectStatus;
 import cn.jualn.miniapp.module.notify.service.reminder.ReminderReconcileService;
 import cn.jualn.miniapp.module.setting.service.SettingService;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.user.service.recipient.BroadcastRecipients;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
@@ -76,7 +76,7 @@ class NotifyServiceImplTest {
     @Mock
     private PublicEventSubscriptionService examSubService;
     @Mock
-    private UserService userService;
+    private BroadcastRecipients userService;
     @Mock
     private SettingService settingService;
     @Mock
@@ -134,19 +134,18 @@ class NotifyServiceImplTest {
     }
 
     private List<cn.jualn.miniapp.module.notify.api.NotificationSource> sources() {
-        return java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(enrollmentService,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(examSubService));
+        return java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(enrollmentService,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventNotificationSource(examSubService));
     }
 
     private NotificationCreationService creation() {
-        return new cn.jualn.miniapp.module.notify.service.creation.NotificationCreationService(notificationMapper,
+        return new NotificationCreationService(notificationMapper,
                 meters,
-                org.mockito.Mockito.mock(cn.jualn.miniapp.module.notify.service.inbox.NotificationInboxService.class),
                 deliveryService,
                 redisService,
                 targetValidator,
                 new ObjectMapper().findAndRegisterModules(),
                 preferenceMapper,
-                new cn.jualn.miniapp.module.user.service.UserNotificationIdentityService(userProfileMapper),
+                new cn.jualn.miniapp.module.user.service.recipient.UserNotificationIdentityService(userProfileMapper),
                 sources());
     }
 

@@ -7,7 +7,7 @@ import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.audit.api.AuditReservationResult;
 import cn.jualn.miniapp.module.audit.model.AuditStatus;
 import cn.jualn.miniapp.module.audit.api.AuditReservationService;
-import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
+import cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentSummary;
@@ -20,7 +20,7 @@ import cn.jualn.miniapp.module.post.model.PostSummary;
 import cn.jualn.miniapp.module.post.service.query.PostFeedQuery;
 import cn.jualn.miniapp.module.post.service.query.PostProjectionMapper;
 import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
@@ -57,12 +57,12 @@ class PostServiceImplTest {
     @Mock
     private TestMediaService mediaService;
     @Mock
-    private UserService userService;
+    private PublicProfiles userService;
     @Mock
     private RedisService redisService;
     @Mock
     private InteractionLikeQueries interactService;
-    private final cn.jualn.miniapp.module.interact.service.InteractionCounts interactionCounts = org.mockito.Mockito.mock(cn.jualn.miniapp.module.interact.service.InteractionCounts.class);
+    private final cn.jualn.miniapp.module.interact.service.count.InteractionCounts interactionCounts = org.mockito.Mockito.mock(cn.jualn.miniapp.module.interact.service.count.InteractionCounts.class);
     @Mock
     private AuditReservationService auditReservationService;
 
@@ -135,7 +135,7 @@ class PostServiceImplTest {
     @Test
     void removePost_shouldRejectNonAuthorIncludingAdministrators() {
         UserContext.setUserId(99L);
-        PostServiceImpl service = new PostServiceImpl(organization, new cn.jualn.miniapp.module.post.service.mentor.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.mentor.UnavailableMentorQualification()), postMapper, mediaService, mediaService, userService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), redisService, auditReservationService);
+        PostServiceImpl service = new PostServiceImpl(organization, new cn.jualn.miniapp.module.post.service.mentor.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.mentor.UnavailableMentorQualification()), postMapper, mediaService, mediaService, userService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.account.UserAccountService.class), redisService, auditReservationService);
         org.springframework.test.util.ReflectionTestUtils.setField(service,"growth",org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess.class));
         when(postMapper.selectUserIdById(88L)).thenReturn(11L);
 
@@ -148,7 +148,7 @@ class PostServiceImplTest {
     @Test
     void createPost_shouldReturnListBOAndEnqueueBatchAudit() {
         UserContext.setUserId(7L);
-        PostServiceImpl service = new PostServiceImpl(organization, new cn.jualn.miniapp.module.post.service.mentor.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.mentor.UnavailableMentorQualification()), postMapper, mediaService, mediaService, userService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), redisService, auditReservationService);
+        PostServiceImpl service = new PostServiceImpl(organization, new cn.jualn.miniapp.module.post.service.mentor.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.mentor.UnavailableMentorQualification()), postMapper, mediaService, mediaService, userService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.account.UserAccountService.class), redisService, auditReservationService);
 
         CreatePostCommand command = CreatePostCommand.builder()
                 .title("t")

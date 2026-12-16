@@ -9,7 +9,7 @@ import cn.jualn.miniapp.infrastructure.async.job.JobService;
 import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.points.service.notification.PointsResultNotifications;
-import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
+import cn.jualn.miniapp.module.user.service.account.UserCurrentLoginAccess;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;

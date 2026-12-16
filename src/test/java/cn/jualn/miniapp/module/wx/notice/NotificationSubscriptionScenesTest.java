@@ -9,17 +9,18 @@ import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
 import cn.jualn.miniapp.module.activity.service.notification.ActivitySubscriptionOptions;
-import cn.jualn.miniapp.module.publicevent.bo.PublicEventDetailBO;
-import cn.jualn.miniapp.module.publicevent.service.PublicEventQueries;
-import cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionOptions;
+import cn.jualn.miniapp.module.publicevent.model.PublicEventDetail;
+import cn.jualn.miniapp.module.publicevent.service.query.PublicEventQueries;
+import cn.jualn.miniapp.module.publicevent.service.reminder.PublicEventSubscriptionOptions;
 import cn.jualn.miniapp.module.notify.channel.NotificationChannels;
 import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.model.NotificationCategory;
 import cn.jualn.miniapp.module.notify.model.NotificationSubscriptionScene;
 import cn.jualn.miniapp.module.notify.service.capability.NotificationCatalogQueries;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
-import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
-import cn.jualn.miniapp.module.wx.service.WxMiniNoticeSendService;
+import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
+import cn.jualn.miniapp.module.wx.notice.delivery.WxMiniNoticeSendService;
+import cn.jualn.miniapp.module.wx.notice.delivery.WxNotificationChannelAdapter;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -41,7 +42,7 @@ class NotificationSubscriptionScenesTest {
         UserContext.setUserId(2L);
         var accounts=new WxProperties(null,new WxProperties.Ma("fixture-ma","synthetic-secret",null,null));
         var registry=new WxNotificationTemplateRegistry(WxNotificationDeploymentTemplatesTest.configuration(),accounts);
-        var sender=new WxMiniNoticeSendService(mock(WxClient.class),accounts,mock(UserWechatIdentityService.class),registry,new WxNotificationTemplateRenderer());
+        var sender=new WxMiniNoticeSendService(mock(WxClient.class),accounts,mock(MiniProgramIdentity.class),registry,new WxNotificationTemplateRenderer());
         return new NotificationCatalogQueries(new NotificationChannels(List.of(new WxNotificationChannelAdapter(sender.channel(),sender,sender::isTemplateConfigured,new ObjectMapper(),registry))));
     }
     @Test void scenesSeparateQuestionsAndPostsAndShareReviewWithoutSharingPreferences() throws Exception {
@@ -87,7 +88,7 @@ class NotificationSubscriptionScenesTest {
     }
     @Test void publicEventOffersOnlyFutureDeadlineBeforeFollowing() {
         var reads=mock(PublicEventQueries.class); var owner=new PublicEventSubscriptionOptions(reads);
-        var detail=PublicEventDetailBO.builder().publishStatus(1).lifecycleStatus(0).subscribed(false).timelineItems(List.of(node("REGISTRATION_END",1))).build();
+        var detail=PublicEventDetail.builder().publishStatus(1).lifecycleStatus(0).subscribed(false).timelineItems(List.of(node("REGISTRATION_END",1))).build();
         when(reads.getPublicEventResource(42L)).thenReturn(detail);
         assertEquals(List.of(NotifyType.PUBLIC_EVENT_REGISTRATION_DEADLINE_REMINDER),owner.types(NotificationSubscriptionScene.PUBLIC_EVENT_FOLLOW,42));
         detail.setSubscribed(true); assertTrue(owner.types(NotificationSubscriptionScene.PUBLIC_EVENT_FOLLOW,42).isEmpty());

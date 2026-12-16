@@ -27,13 +27,13 @@ import cn.jualn.miniapp.module.activity.service.registration.ActivityParticipati
 import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
 import cn.jualn.miniapp.module.eventcontent.service.EventContactCodec;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
-import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
+import cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
@@ -76,7 +76,7 @@ class ActivityFormVersionServiceTest {
         registrations = mock(ActivityRegistrationService.class);
 
         service = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), content, activities, mock(ActivityReadModelMapper.class),
-                mock(ActivityEnrollmentService.class), mock(TestMediaService.class), mock(TestMediaService.class), mock(UserService.class), timelines,
+                mock(ActivityEnrollmentService.class), mock(TestMediaService.class), mock(TestMediaService.class), mock(PublicProfiles.class), timelines,
                 mock(RedisService.class), mock(InteractionLikeQueries.class), mock(NotifyService.class),
                 new EventContactCodec(JSON), new ActivityParticipationPolicy(), registrations);
         service.managementAudit(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));

@@ -1,27 +1,24 @@
 package cn.jualn.miniapp.module.admin.auth;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import org.springframework.http.HttpStatus;
 import cn.dev33.satoken.SaManager;
 import cn.dev33.satoken.config.SaTokenConfig;
 import cn.dev33.satoken.context.SaHolder;
 import cn.dev33.satoken.context.mock.*;
 import cn.dev33.satoken.dao.SaTokenDaoForRedisTemplate;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
-import cn.jualn.miniapp.common.enums.*;
 import cn.jualn.miniapp.module.user.enums.UserStatus;
-import cn.jualn.miniapp.common.exception.*;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.admin.auth.store.AdminAuthStore;
 import cn.jualn.miniapp.module.admin.auth.store.AdminQrLoginStore;
-import cn.jualn.miniapp.infrastructure.cache.*;
-import cn.jualn.miniapp.module.admin.auth.bo.qrlogin.*;
+import cn.jualn.miniapp.module.admin.auth.model.*;
 import cn.jualn.miniapp.module.admin.auth.config.*;
-import cn.jualn.miniapp.module.admin.auth.service.*;
-import cn.jualn.miniapp.module.admin.auth.service.impl.AdminQrLoginServiceImpl;
-import cn.jualn.miniapp.module.admin.auth.support.*;
-import cn.jualn.miniapp.module.user.service.UserSessionProfiles.Profile;
-import cn.jualn.miniapp.module.user.service.UserSessionProfiles;
+import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
+import cn.jualn.miniapp.module.admin.auth.service.qrlogin.AdminQrTokens;
+import cn.jualn.miniapp.module.admin.auth.service.qrlogin.AdminQrLoginService;
+import cn.jualn.miniapp.module.admin.auth.support.AdminAuthCrypto;
+import cn.jualn.miniapp.module.user.service.account.UserSessionProfiles.Profile;
+import cn.jualn.miniapp.module.user.service.account.UserSessionProfiles;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -34,7 +31,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
 
-import static cn.jualn.miniapp.module.admin.auth.enums.AdminQrLoginV2Status.*;
+import static cn.jualn.miniapp.module.admin.auth.model.AdminQrLoginV2Status.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -45,6 +42,7 @@ class AdminQrLoginRedisTest {
     private StringRedisTemplate redis;
     private AdminQrLoginStore store;
     private AdminTokenService tokens;
+    private AdminQrTokens qrTokens;
     private UserSessionProfiles users;
     private AdminQrLoginService service;
     private cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization;
@@ -73,12 +71,18 @@ class AdminQrLoginRedisTest {
         users = mock(UserSessionProfiles.class);
         when(users.getUserProfile(anyLong())).thenAnswer(inv -> profile(inv.getArgument(0)));
         authorization = assignmentAuthorization(users);
-        tokens = new AdminTokenService(users, mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), new AdminAuthStore(redis),
-                new AdminAuthProperties(), store, new ObjectMapper().findAndRegisterModules(), authorization);
-        service = service(tokens);
+        wireTokenServices();
+        service = service(qrTokens);
     }
-    private AdminQrLoginService service(AdminTokenService tokenService) {
-        return new AdminQrLoginServiceImpl(store, tokenService, users, new AdminQrLoginProperties(), mock(WxClient.class), registry, authorization);
+    private void wireTokenServices() {
+        var accounts = mock(cn.jualn.miniapp.module.user.service.account.UserAccountService.class);
+        var revocations = new AdminAuthStore(redis);
+        tokens = new AdminTokenService(users, accounts, revocations, store, authorization);
+        qrTokens = new AdminQrTokens(accounts, revocations, new AdminAuthProperties(), store,
+                new ObjectMapper().findAndRegisterModules(), authorization);
+    }
+    private AdminQrLoginService service(AdminQrTokens tokenService) {
+        return new AdminQrLoginService(store, tokenService, users, new AdminQrLoginProperties(), mock(WxClient.class), registry, authorization);
     }
     @AfterAll void teardown() {
         if (oldDao != null) SaManager.setSaTokenDao(oldDao);
@@ -166,27 +170,27 @@ class AdminQrLoginRedisTest {
     @Test void hundredConsumersReserveOneTokenAndCommitOneActivation() throws Exception {
         long subject = subjects.incrementAndGet(); Fixture f = confirmed(subject);
         Fixture earlier = confirmed(subject);
-        String existing = service(tokens).consumeSession(earlier.id(), earlier.secret(), "synthetic-ip").token();
-        List<AdminQrCandidateBO> candidates = concurrent(100, i -> {
-            var prepared = tokens.prepareQrCandidate(subject, f.id(), profile(subject), web(f, "read").now());
+        String existing = service(qrTokens).consumeSession(earlier.id(), earlier.secret(), "synthetic-ip").token();
+        List<AdminQrCandidate> candidates = concurrent(100, i -> {
+            var prepared = qrTokens.prepareQrCandidate(subject, f.id(), profile(subject), web(f, "read").now());
             return store.web("reserve", f.id(), f.secretHash(), prepared, null).candidate();
         });
-        assertEquals(1, candidates.stream().map(AdminQrCandidateBO::token).distinct().count());
+        assertEquals(1, candidates.stream().map(AdminQrCandidate::token).distinct().count());
         var saved = candidates.get(0);
         double before = registry.find("jualn.admin.qr.login.transition").tags("from", "CONFIRMED", "to", "CONSUMED").counter() == null
                 ? 0 : registry.get("jualn.admin.qr.login.transition").tags("from", "CONFIRMED", "to", "CONSUMED").counter().count();
         List<AdminQrLoginStore.Snapshot> commits = concurrent(100, i -> {
-            tokens.materializeQrCandidate(subject, saved, web(f, "read").now());
-            return store.web("finalize", f.id(), f.secretHash(), saved, tokens.qrMappingKey(saved));
+            qrTokens.materializeQrCandidate(subject, saved, web(f, "read").now());
+            return store.web("finalize", f.id(), f.secretHash(), saved, qrTokens.qrMappingKey(saved));
         });
         assertEquals(1, commits.stream().filter(s -> s.outcome().equals("COMMITTED")).count());
         assertEquals(before + 1, registry.get("jualn.admin.qr.login.transition").tags("from", "CONFIRMED", "to", "CONSUMED").counter().count());
-        assertTrue(tokens.validQrResult(subject, f.id(), saved, web(f, "read").now()));
+        assertTrue(qrTokens.validQrResult(subject, f.id(), saved, web(f, "read").now()));
         assertEquals(Long.toString(subject), String.valueOf(AdminStpUtil.STP_LOGIC.getLoginIdByToken(existing)));
         assertTrue(redis.getExpire(RedisKeyConstant.adminQrActivation(f.id())) > 7 * 3600);
         assertTrue(redis.getExpire(RedisKeyConstant.adminQrSession(f.id())) < 7 * 60 + 1);
         assertEquals(CONSUMED, web(f, "read").session().status());
-        tokens.discardQrCandidate(saved);
+        qrTokens.discardQrCandidate(saved);
         assertEquals(Long.toString(subject), String.valueOf(AdminStpUtil.STP_LOGIC.getLoginIdByToken(existing)));
         SaTokenContextMockUtil.setMockContext();
         ((SaRequestForMock) SaHolder.getRequest()).headerMap.put("Authorization", "Bearer " + existing);
@@ -195,16 +199,16 @@ class AdminQrLoginRedisTest {
 
     @Test void materializedButUncommittedCandidateIsRejectedThenNewServiceRecoversSameResult() {
         long subject = subjects.incrementAndGet(); Fixture f = confirmed(subject);
-        var candidate = tokens.prepareQrCandidate(subject, f.id(), profile(subject), web(f, "read").now());
+        var candidate = qrTokens.prepareQrCandidate(subject, f.id(), profile(subject), web(f, "read").now());
         store.web("reserve", f.id(), f.secretHash(), candidate, null);
-        tokens.materializeQrCandidate(subject, candidate, web(f, "read").now());
+        qrTokens.materializeQrCandidate(subject, candidate, web(f, "read").now());
         SaTokenContextMockUtil.setMockContext();
         ((SaRequestForMock) SaHolder.getRequest()).headerMap.put("Authorization", "Bearer " + candidate.token());
         assertThrows(ContractProblemException.class, tokens::requireAdminAccess);
         SaTokenContextMockUtil.clearContext();
-        var recovered = service(tokens).consumeSession(f.id(), f.secret(), "synthetic-recovery");
+        var recovered = service(qrTokens).consumeSession(f.id(), f.secret(), "synthetic-recovery");
         assertEquals(candidate.token(), recovered.token());
-        var replayed = service(tokens).consumeSession(f.id(), f.secret(), "synthetic-recovery");
+        var replayed = service(qrTokens).consumeSession(f.id(), f.secret(), "synthetic-recovery");
         assertEquals(recovered, replayed);
         SaTokenContextMockUtil.setMockContext();
         ((SaRequestForMock) SaHolder.getRequest()).headerMap.put("Authorization", "Bearer " + candidate.token());
@@ -212,8 +216,8 @@ class AdminQrLoginRedisTest {
         tokens.logoutCurrent();
         SaTokenContextMockUtil.clearContext();
         // A late in-flight materialization cannot recreate activation or restore replay after logout.
-        tokens.materializeQrCandidate(subject, candidate, web(f, "read").now());
-        assertFalse(tokens.validQrResult(subject, f.id(), candidate, web(f, "read").now()));
+        qrTokens.materializeQrCandidate(subject, candidate, web(f, "read").now());
+        assertFalse(qrTokens.validQrResult(subject, f.id(), candidate, web(f, "read").now()));
         assertEquals("/problems/qr-login-session-already-consumed", assertThrows(ContractProblemException.class,
                 () -> service.consumeSession(f.id(), f.secret(), "synthetic-recovery")).getType());
     }
@@ -239,11 +243,11 @@ class AdminQrLoginRedisTest {
     @Test void cancelAndExpiryBeatLateFinalizationWithoutActivatingCandidate() {
         for (boolean expiry : List.of(false, true)) {
             long subject = subjects.incrementAndGet(); Fixture f = confirmed(subject);
-            var candidate = tokens.prepareQrCandidate(subject, f.id(), profile(subject), web(f, "read").now());
+            var candidate = qrTokens.prepareQrCandidate(subject, f.id(), profile(subject), web(f, "read").now());
             store.web("reserve", f.id(), f.secretHash(), candidate, null);
             if (expiry) expire(f); else web(f, "cancel");
-            tokens.materializeQrCandidate(subject, candidate, System.currentTimeMillis());
-            assertThrows(ContractProblemException.class, () -> store.web("finalize", f.id(), f.secretHash(), candidate, tokens.qrMappingKey(candidate)));
+            qrTokens.materializeQrCandidate(subject, candidate, System.currentTimeMillis());
+            assertThrows(ContractProblemException.class, () -> store.web("finalize", f.id(), f.secretHash(), candidate, qrTokens.qrMappingKey(candidate)));
             assertFalse(store.activated(f.id(), candidate.tokenHash(), subject));
             assertEquals(expiry ? EXPIRED : CANCELLED, web(f, "read").session().status());
         }
@@ -296,7 +300,7 @@ class AdminQrLoginRedisTest {
         var bytes = new java.io.ByteArrayOutputStream();
         javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(430, 430, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", bytes);
         when(wx.generateMiniProgramCode(any(), any(), any(), anyBoolean())).thenReturn(bytes.toByteArray());
-        var enabled = new AdminQrLoginServiceImpl(store, tokens, users, props, wx, registry, authorization);
+        var enabled = new AdminQrLoginService(store, qrTokens, users, props, wx, registry, authorization);
         var created = enabled.createSession("synthetic-create");
         assertEquals(22, created.session().sessionId().length()); assertEquals(43, created.pollSecret().length());
         var captor = org.mockito.ArgumentCaptor.forClass(String.class);
@@ -355,8 +359,7 @@ class AdminQrLoginRedisTest {
         redis = new StringRedisTemplate(factory);
         var dao = new SaTokenDaoForRedisTemplate(); dao.init(factory); SaManager.setSaTokenDao(dao);
         store = new AdminQrLoginStore(redis, registry);
-        tokens = new AdminTokenService(users, mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), new AdminAuthStore(redis),
-                new AdminAuthProperties(), store, new ObjectMapper().findAndRegisterModules(), authorization); service = service(tokens);
+        wireTokenServices(); service = service(qrTokens);
         assertEquals(original, service.consumeSession(f.id(), f.secret(), "synthetic-redis-restart"));
         assertEquals(CONSUMED, web(f, "read").session().status());
         assertTrue(store.activated(f.id(), AdminAuthCrypto.sha256(original.token()), subject));
@@ -382,11 +385,11 @@ class AdminQrLoginRedisTest {
         }
         for (String competitor : List.of("cancel", "expire", "revoke")) {
             long subject = subjects.incrementAndGet(); Fixture f = confirmed(subject);
-            var candidate = tokens.prepareQrCandidate(subject, f.id(), profile(subject), web(f, "read").now());
-            store.web("reserve", f.id(), f.secretHash(), candidate, null); tokens.materializeQrCandidate(subject, candidate, web(f, "read").now());
+            var candidate = qrTokens.prepareQrCandidate(subject, f.id(), profile(subject), web(f, "read").now());
+            store.web("reserve", f.id(), f.secretHash(), candidate, null); qrTokens.materializeQrCandidate(subject, candidate, web(f, "read").now());
             concurrent(2, i -> {
                 try {
-                    if (i == 0) return store.web("finalize", f.id(), f.secretHash(), candidate, tokens.qrMappingKey(candidate)).session().status();
+                    if (i == 0) return store.web("finalize", f.id(), f.secretHash(), candidate, qrTokens.qrMappingKey(candidate)).session().status();
                     if (competitor.equals("cancel")) return web(f, "cancel").session().status();
                     if (competitor.equals("expire")) expire(f);
                     else new AdminAuthStore(redis).revokeToken(candidate.tokenHash(), Duration.ofMinutes(5));
@@ -395,7 +398,7 @@ class AdminQrLoginRedisTest {
             });
             var after = web(f, "read");
             if (after.session().status() != CONSUMED) assertFalse(store.activated(f.id(), candidate.tokenHash(), subject));
-            if (competitor.equals("revoke")) assertFalse(tokens.validQrResult(subject, f.id(), candidate, after.now()));
+            if (competitor.equals("revoke")) assertFalse(qrTokens.validQrResult(subject, f.id(), candidate, after.now()));
         }
     }
 
@@ -407,7 +410,7 @@ class AdminQrLoginRedisTest {
         assertEquals("/problems/qr-login-session-already-consumed", assertThrows(ContractProblemException.class,
                 () -> service.consumeSession(f.id(), f.secret(), "synthetic-retention")).getType());
         redis.delete(RedisKeyConstant.adminQrSession(f.id()));
-        assertTrue(tokens.validQrResult(subject, f.id(), candidate, System.currentTimeMillis()));
+        assertTrue(qrTokens.validQrResult(subject, f.id(), candidate, System.currentTimeMillis()));
         SaTokenContextMockUtil.setMockContext();
         ((SaRequestForMock) SaHolder.getRequest()).headerMap.put("Authorization", "Bearer " + result.token());
         assertEquals(Long.toString(subject), Long.toString(tokens.requireAdminAccess()));
@@ -446,9 +449,9 @@ class AdminQrLoginRedisTest {
                 assertTrue(process.waitFor(30, TimeUnit.SECONDS)); assertEquals(19, process.exitValue());
                 var saved = web(f, "read"); assertNotNull(saved.candidate());
                 if (!boundary.equals("finalize")) assertFalse(store.activated(f.id(), saved.candidate().tokenHash(), subject));
-                var recovered = service(tokens).consumeSession(f.id(), f.secret(), "synthetic-process-" + boundary);
+                var recovered = service(qrTokens).consumeSession(f.id(), f.secret(), "synthetic-process-" + boundary);
                 assertEquals(saved.candidate().token(), recovered.token());
-                assertEquals(recovered, service(tokens).consumeSession(f.id(), f.secret(), "synthetic-process-" + boundary));
+                assertEquals(recovered, service(qrTokens).consumeSession(f.id(), f.secret(), "synthetic-process-" + boundary));
                 assertEquals(CONSUMED, web(f, "read").session().status());
             } finally { if (process.isAlive()) process.destroyForcibly(); }
         }
@@ -472,14 +475,14 @@ class AdminQrLoginRedisTest {
             SaManager.setConfig(new SaTokenConfig().setTokenName("Authorization").setTokenPrefix("Bearer")
                     .setJwtSecretKey("synthetic-isolated-admin-qr-test-secret-1234567890").setIsConcurrent(true).setIsShare(false));
             AdminQrLoginStore store = new AdminQrLoginStore(redis, new SimpleMeterRegistry());
-            AdminTokenService tokens = new AdminTokenService(mock(UserSessionProfiles.class), mock(cn.jualn.miniapp.module.user.service.UserAccountService.class), new AdminAuthStore(redis), new AdminAuthProperties(), store, new ObjectMapper(), assignmentAuthorization(null));
+            AdminQrTokens qrTokens = new AdminQrTokens(mock(cn.jualn.miniapp.module.user.service.account.UserAccountService.class), new AdminAuthStore(redis), new AdminAuthProperties(), store, new ObjectMapper(), assignmentAuthorization(null));
             long subject = Long.parseLong(args[3]);
             Profile user = new Profile("Synthetic operator", UserStatus.NORMAL);
             var current = store.web("read", args[1], args[2], null, null);
-            var prepared = tokens.prepareQrCandidate(subject, args[1], user, current.now());
+            var prepared = qrTokens.prepareQrCandidate(subject, args[1], user, current.now());
             var reserved = store.web("reserve", args[1], args[2], prepared, null);
-            if (!args[4].equals("reserve")) tokens.materializeQrCandidate(subject, reserved.candidate(), reserved.now());
-            if (args[4].equals("finalize")) store.web("finalize", args[1], args[2], reserved.candidate(), tokens.qrMappingKey(reserved.candidate()));
+            if (!args[4].equals("reserve")) qrTokens.materializeQrCandidate(subject, reserved.candidate(), reserved.now());
+            if (args[4].equals("finalize")) store.web("finalize", args[1], args[2], reserved.candidate(), qrTokens.qrMappingKey(reserved.candidate()));
             Runtime.getRuntime().halt(19);
         }
     }

@@ -2,7 +2,6 @@ package cn.jualn.miniapp.module.interact.mapper;
 
 import org.apache.ibatis.annotations.*;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 
 public interface PostInteractionMapper {
     @Select("SELECT COUNT(*)>0 FROM post_view_day WHERE actor_id=#{actor} AND post_id=#{post} AND view_day=#{day}")

@@ -62,7 +62,7 @@
         WHERE id = #{id}
     </select>
 
-    <select id="selectViewCountBatch" resultType="cn.jualn.miniapp.module.interact.dto.inner.InteractCountDTO">
+    <select id="selectViewCountBatch" resultType="cn.jualn.miniapp.module.post.mapper.PostViewCountRow">
         SELECT
         id AS targetId,
         COALESCE(view_count, 0) AS count

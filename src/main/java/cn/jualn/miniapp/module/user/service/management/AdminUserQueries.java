@@ -7,7 +7,6 @@ import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.common.web.NameRow;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
-import cn.jualn.miniapp.module.user.bo.AccountManagement;
 import cn.jualn.miniapp.module.user.enums.UserStatus;
 import cn.jualn.miniapp.module.user.mapper.*;
 import lombok.RequiredArgsConstructor;

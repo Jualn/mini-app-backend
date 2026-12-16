@@ -8,7 +8,7 @@ import lombok.Data;
 @Data
 public class ReviewQueueItem {
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-    private cn.jualn.miniapp.module.content.bo.ManagementTarget managementTarget;
+    private cn.jualn.miniapp.module.content.model.ManagementTarget managementTarget;
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     private cn.jualn.miniapp.module.post.service.growth.GrowthRecord.Link growthRecord;
     private Long taskId;

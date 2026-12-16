@@ -9,11 +9,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 class WxMpNoticeSendServiceTest {
     @Test void firstReleaseServiceAccountCannotBeEnabledByLegacyTemplateConfiguration(){
         var client=mock(cn.jualn.miniapp.third.wx.client.WxClient.class);
-        var users=mock(cn.jualn.miniapp.module.user.service.UserWechatIdentityService.class);
+        var users=mock(cn.jualn.miniapp.module.user.service.identity.OfficialAccountIdentity.class);
         var registry=new cn.jualn.miniapp.module.wx.notice.WxNotificationTemplateRegistry(new cn.jualn.miniapp.module.wx.notice.WxNotificationTemplateProperties(),null);
-        var service=new cn.jualn.miniapp.module.wx.service.WxMpNoticeSendService(client,mock(cn.jualn.miniapp.third.wx.config.WxProperties.class),users,registry,new cn.jualn.miniapp.module.wx.notice.WxNotificationTemplateRenderer());
+        var service=new cn.jualn.miniapp.module.wx.notice.delivery.WxMpNoticeSendService(client,mock(cn.jualn.miniapp.third.wx.config.WxProperties.class),users,registry,new cn.jualn.miniapp.module.wx.notice.WxNotificationTemplateRenderer());
         assertFalse(service.isChannelEnabled());assertTrue(registry.listSubscribeVisibleTemplates().isEmpty());
-        assertThrows(ContractProblemException.class,()->service.send(2L,cn.jualn.miniapp.module.wx.notice.WxMpNoticeType.REPLY,java.util.Map.of("title","fixture")));
+        assertThrows(ContractProblemException.class,()->service.send(2L,cn.jualn.miniapp.module.wx.notice.delivery.WxMpNoticeType.REPLY,java.util.Map.of("title","fixture")));
         verifyNoInteractions(client,users);
     }
 }

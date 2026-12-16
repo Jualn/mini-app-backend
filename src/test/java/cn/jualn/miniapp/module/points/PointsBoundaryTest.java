@@ -17,7 +17,7 @@ import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
 import cn.jualn.miniapp.module.points.web.application.PointsRequests;
 import cn.jualn.miniapp.module.points.web.material.PointFileRequests;
 import cn.jualn.miniapp.module.points.web.application.PointsVO;
-import cn.jualn.miniapp.module.user.service.UserAccountService;
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;

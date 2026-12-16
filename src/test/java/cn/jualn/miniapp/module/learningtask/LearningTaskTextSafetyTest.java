@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.learningtask;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.audit.service.candidate.LearningTaskTextSafetyCheckService;
-import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
+import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse;
 import org.junit.jupiter.api.Test;
@@ -15,7 +15,7 @@ import static org.mockito.Mockito.when;
 
 class LearningTaskTextSafetyTest {
     final WxClient wx=mock(WxClient.class);
-    final UserWechatIdentityService users=mock(UserWechatIdentityService.class);
+    final MiniProgramIdentity users=mock(MiniProgramIdentity.class);
     final LearningTaskTextSafetyCheckService safety=new LearningTaskTextSafetyCheckService(wx,users);
     WxMsgSecCheckResponse response(String suggest) {
         var response=new WxMsgSecCheckResponse(); response.setErrcode(0);

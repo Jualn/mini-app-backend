@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.third.wx.service;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.wx.service.WxJsSdkService;
+import cn.jualn.miniapp.module.wx.service.oauth.WxJsSdkService;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
 import org.junit.jupiter.api.Test;

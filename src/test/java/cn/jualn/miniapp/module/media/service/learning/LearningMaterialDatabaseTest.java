@@ -140,7 +140,7 @@ class LearningMaterialDatabaseTest {
     @Test void samePersonOnANewAccountCannotReviewAndArchivedRecipientKeepsDeterminableBinding() {
         var persons=personScopes();String person=person("同名人员");String binding=UUID.randomUUID().toString();
         db.update("INSERT INTO person_account_binding(id,user_id,person_id,status,revision,started_at,verification_method,source_reference,started_by) VALUES(?,9,?,'ACTIVE',1,UTC_TIMESTAMP(6),'ADMIN_MANUAL','synthetic trusted rebind',9)",binding,person);
-        var users=mock(cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService.class);when(users.available(List.of(9L))).thenReturn(List.of(9L));
+        var users=mock(cn.jualn.miniapp.module.user.service.recipient.UserLearningTaskRecipientService.class);when(users.available(List.of(9L))).thenReturn(List.of(9L));
         var responsibilities=new cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities(persons,users);
         var provider = new CurrentTaskAuthority(mock(cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy.class),
                 mock(cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy.class), responsibilities);
@@ -150,7 +150,7 @@ class LearningMaterialDatabaseTest {
     }
     @Test void unavailableNotificationIsDurableWithoutDeliveryAndAcceptanceFailureRollsBack() {
         var notify=mock(cn.jualn.miniapp.module.notify.api.NotifyService.class);
-        var notices=new cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskNotifications(mock(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper.class),mock(cn.jualn.miniapp.module.learningtask.mapper.LearningAssignmentMapper.class),mock(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper.class),notify,mock(cn.jualn.miniapp.infrastructure.async.job.JobService.class),clock,mock(cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService.class));
+        var notices=new cn.jualn.miniapp.module.learningtask.service.notification.LearningTaskNotifications(mock(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper.class),mock(cn.jualn.miniapp.module.learningtask.mapper.LearningAssignmentMapper.class),mock(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper.class),notify,mock(cn.jualn.miniapp.infrastructure.async.job.JobService.class),clock,mock(cn.jualn.miniapp.module.user.service.recipient.UserLearningTaskRecipientService.class));
         var ledger=mapper(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskNoticeMapper.class);org.springframework.test.util.ReflectionTestUtils.setField(notices,"noticeLedger",ledger);
         String occurrence=key();var subject=cn.jualn.miniapp.module.learningtask.model.AssignmentSubject.person("stable-person");
         var skipped=new cn.jualn.miniapp.module.learningtask.service.notification.TaskNotice(occurrence,"CANCELLED",501,601,42L,"task",null,null,null,subject,"fixed-binding","ACCOUNT_UNAVAILABLE");

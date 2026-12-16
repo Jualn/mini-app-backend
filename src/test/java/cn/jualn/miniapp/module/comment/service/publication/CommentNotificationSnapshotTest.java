@@ -8,7 +8,7 @@ import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.post.entity.Post;
 import cn.jualn.miniapp.module.post.mapper.PostMapper;
 import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
@@ -27,12 +27,12 @@ class CommentNotificationSnapshotTest {
     }
     private final CommentMapper comments = mock(CommentMapper.class);
     private final PostMapper posts = mock(PostMapper.class);
-    private final UserService users = mock(UserService.class);
+    private final PublicProfiles users = mock(PublicProfiles.class);
     private final NotifyService notifications = mock(NotifyService.class);
     private final cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper community = mock(cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper.class);
     private final cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess targetAccess=mock(cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess.class);
     private CommentAuditCallback callback() {
-        return new CommentAuditCallback(comments, mock(cn.jualn.miniapp.module.audit.service.history.AutomaticAuditHistory.class), notifications, users, new cn.jualn.miniapp.module.interact.service.InteractionSubjects(java.util.List.of(new cn.jualn.miniapp.module.post.service.interaction.PostInteractionSubject(posts,mock(cn.jualn.miniapp.infrastructure.cache.RedisService.class)),new cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject(mock(cn.jualn.miniapp.module.activity.mapper.ActivityMapper.class),mock(cn.jualn.miniapp.infrastructure.cache.RedisService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject(mock(cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper.class)))), targetAccess, community);
+        return new CommentAuditCallback(comments, mock(cn.jualn.miniapp.module.audit.service.history.AutomaticAuditHistory.class), notifications, users, new cn.jualn.miniapp.module.interact.service.subject.InteractionSubjects(java.util.List.of(new cn.jualn.miniapp.module.post.service.interaction.PostInteractionSubject(posts,mock(cn.jualn.miniapp.infrastructure.cache.RedisService.class)),new cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject(mock(cn.jualn.miniapp.module.activity.mapper.ActivityMapper.class),mock(cn.jualn.miniapp.infrastructure.cache.RedisService.class)),new cn.jualn.miniapp.module.publicevent.service.interaction.PublicEventInteractionSubject(mock(cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper.class)))), targetAccess, community);
     }
     private Comment comment(Long parent) {
         var row = Comment.builder().id(19L).parentId(parent).userId(7L).targetType(TargetType.POST.getCode()).targetId(42L)

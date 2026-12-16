@@ -9,4 +9,4 @@ public record ArticleDetail(Long id, String title, String summary, Long category
  Long coverAttachmentId, JsonNode body, String plainText, boolean commentsEnabled, String publishStatus,
  Long revision, Long createdBy, Long updatedBy, LocalDateTime createdAt, LocalDateTime updatedAt,
  LocalDateTime publishedAt, LocalDateTime lastPublishedAt, ArticleCategoryDetail category, ArticlePublisherSnapshot publisher,
- ArticleStatistics statistics, List<MediaAttachmentBO> media, String publisherOrgId, String publisherNameSnapshot, List<Long> attachmentIds, JsonNode source, LocalDateTime deletedAt,Long deletedBy) {}
+ ArticleStatistics statistics, List<MediaAttachmentBO> media, String publisherOrgId, String publisherNameSnapshot, List<Long> attachmentIds, ArticleSource source, LocalDateTime deletedAt,Long deletedBy) {}

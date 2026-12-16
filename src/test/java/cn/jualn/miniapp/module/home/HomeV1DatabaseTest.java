@@ -16,7 +16,7 @@ import cn.jualn.miniapp.module.article.service.read.ArticleProjection;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
 import cn.jualn.miniapp.module.audit.service.history.AttachmentHistoryReader;
-import cn.jualn.miniapp.module.content.service.AttachmentReferenceReader;
+import cn.jualn.miniapp.module.content.service.target.AttachmentReferenceReader;
 import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
 import cn.jualn.miniapp.module.content.mapper.AttachmentReferenceMapper;
 import cn.jualn.miniapp.module.home.web.HomeController;

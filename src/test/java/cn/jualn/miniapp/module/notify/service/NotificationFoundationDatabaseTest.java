@@ -42,14 +42,14 @@ import cn.jualn.miniapp.module.notify.service.inbox.NotificationSnapshotProjecti
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationStreamCursorCodec;
 import cn.jualn.miniapp.module.notify.service.inbox.PersonalNotificationInbox;
 import cn.jualn.miniapp.module.notify.service.preference.NotificationPreferences;
-import cn.jualn.miniapp.module.user.service.UserNotificationIdentityService;
-import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
-import cn.jualn.miniapp.module.wx.notice.WxNotificationChannelAdapter;
+import cn.jualn.miniapp.module.user.service.recipient.UserNotificationIdentityService;
+import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
+import cn.jualn.miniapp.module.wx.notice.delivery.WxNotificationChannelAdapter;
 import cn.jualn.miniapp.module.wx.notice.WxNotificationTemplateProperties;
 import cn.jualn.miniapp.module.wx.notice.WxNotificationTemplateRegistry;
 import cn.jualn.miniapp.module.wx.notice.WxNotificationTemplateRenderer;
-import cn.jualn.miniapp.module.wx.service.WxMiniNoticeSendService;
-import cn.jualn.miniapp.module.wx.service.WxMpNoticeSendService;
+import cn.jualn.miniapp.module.wx.notice.delivery.WxMiniNoticeSendService;
+import cn.jualn.miniapp.module.wx.notice.delivery.WxMpNoticeSendService;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
 import cn.jualn.miniapp.third.wx.dto.MiniSubscribeMessageRequest;
@@ -111,7 +111,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /** Owned MySQL only. Real Spring transactions, MyBatis, jobs and MVC; identity, domain and provider doubles. */
 @EnabledIfSystemProperty(named="notification.v1.jdbcUrl",matches="jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/notification_v1_test_[a-zA-Z0-9_]+")
@@ -380,10 +379,10 @@ class NotificationFoundationDatabaseTest {
             return new WxNotificationTemplateRegistry(p,accounts());
         }
         @Bean WxProperties accounts(){return new WxProperties(new WxProperties.Mp("fixture-mp","fixture-secret",null,null,null),new WxProperties.Ma("fixture-ma","fixture-secret",null,null));}
-        @Bean UserWechatIdentityService identities(){var m=mock(UserWechatIdentityService.class);when(m.getMiniOpenid(anyLong())).thenReturn("synthetic-mini-recipient");return m;}
+        @Bean MiniProgramIdentity identities(){var m=mock(MiniProgramIdentity.class);when(m.getMiniOpenid(anyLong())).thenReturn("synthetic-mini-recipient");return m;}
         @Bean UserNotificationIdentityService identityFacts(){var m=mock(UserNotificationIdentityService.class);when(m.miniProgramUsers(any())).thenAnswer(c->new HashSet<>(c.<Collection<Long>>getArgument(0)));when(m.identity(anyLong())).thenReturn(new UserNotificationIdentityService.Identity(true,false));return m;}
-        @Bean NotificationChannels channels(WxClient wx,WxProperties p,UserWechatIdentityService identities,WxNotificationTemplateRegistry r,ObjectMapper json){
-            var mini=new WxMiniNoticeSendService(wx,p,identities,r,new WxNotificationTemplateRenderer());var official=new WxMpNoticeSendService(wx,p,identities,r,new WxNotificationTemplateRenderer());
+        @Bean NotificationChannels channels(WxClient wx,WxProperties p,MiniProgramIdentity identities,WxNotificationTemplateRegistry r,ObjectMapper json){
+            var mini=new WxMiniNoticeSendService(wx,p,identities,r,new WxNotificationTemplateRenderer());var official=new WxMpNoticeSendService(wx,p,mock(cn.jualn.miniapp.module.user.service.identity.OfficialAccountIdentity.class),r,new WxNotificationTemplateRenderer());
             return new NotificationChannels(List.of(new WxNotificationChannelAdapter(mini.channel(),mini,mini::isTemplateConfigured,json,r),new WxNotificationChannelAdapter(official.channel(),official,official::isDeliveryAvailable,json,r)));
         }
         @Bean NotificationInboxService inbox(NotificationMapper m){return new NotificationInboxService(m);}
@@ -393,7 +392,7 @@ class NotificationFoundationDatabaseTest {
         @Bean NotificationDispatch delivery(NotificationDeliveryMapper d,NotificationMapper n,io.micrometer.core.instrument.MeterRegistry meters,ObjectMapper json,NotificationChannels c,NotificationPreferenceMapper p,TransactionTemplate tx) {
             return new NotificationDispatch(d,n,meters,json,c,p,tx,new NotificationEligibility(List.of(),mock(NotifyPlanMapper.class)));
         }
-        @Bean NotificationAcceptance creation(NotificationMapper n,io.micrometer.core.instrument.MeterRegistry meters,NotificationInboxService inbox,NotificationDeliveryService d,RedisService r,ObjectMapper json,NotificationPreferenceMapper p,UserNotificationIdentityService u){var target=mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class);when(target.exists(any(),anyLong())).thenReturn(true);return new NotificationCreationService(n,meters,inbox,d,r,target,json,p,u,List.of());}
+        @Bean NotificationAcceptance creation(NotificationMapper n,io.micrometer.core.instrument.MeterRegistry meters,NotificationDeliveryService d,RedisService r,ObjectMapper json,NotificationPreferenceMapper p,UserNotificationIdentityService u){var target=mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class);when(target.exists(any(),anyLong())).thenReturn(true);return new NotificationCreationService(n,meters,d,r,target,json,p,u,List.of());}
         @Bean NotificationContentAccess contentAccess(){return (u,t,i)->new NotificationContentAccess.Decision(false,true,null);}
         @Bean PersonalNotificationInbox personal(NotificationMapper m,RedisService r){return new PersonalNotificationInbox(m,r);}
         @Bean NotificationCenterService center(NotificationMapper m,RedisService r,TransactionTemplate t,ObjectMapper json,io.micrometer.core.instrument.MeterRegistry meters){return new NotificationCenterServiceImpl(m,new NotificationStreamCursorCodec("notification-v1-test-cursor-secret-only"),new NotificationSnapshotProjection(json,meters,List.of()),r,t,meters);}

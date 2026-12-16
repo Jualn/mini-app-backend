@@ -1,12 +1,12 @@
 package cn.jualn.miniapp.module.auth;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.auth.service.MobileWebInvitations;
+import cn.jualn.miniapp.module.auth.service.invitation.MobileWebInvitations;
 import cn.jualn.miniapp.module.person.service.binding.PartyIdentityClaims;
 import cn.jualn.miniapp.module.person.service.qualification.MentorManagementService;
 import cn.jualn.miniapp.module.user.api.LoginAccount;
-import cn.jualn.miniapp.module.user.service.UserAccountService;
-import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
+import cn.jualn.miniapp.module.user.service.identity.LoginAccounts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -27,7 +27,7 @@ class MobileWebInvitationsTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final PartyIdentityClaims roster = mock(PartyIdentityClaims.class);
     private final MentorManagementService mentors = mock(MentorManagementService.class);
-    private final UserWechatIdentityService identities = mock(UserWechatIdentityService.class);
+    private final LoginAccounts identities = mock(LoginAccounts.class);
     private final UserAccountService accounts = mock(UserAccountService.class);
     private final MobileWebInvitations service = new MobileWebInvitations(jdbc, roster, mentors, identities, accounts);
     private final AtomicReference<Long> claimedId = new AtomicReference<>();

@@ -94,10 +94,10 @@ class PeopleQualificationDatabaseTest extends PersonFoundationTestFixture {
             assertEquals(STAGE,owner.developmentStage(user,c.evaluatedAt()));assertThrows(ContractProblemException.class,()->owner.requireRoster(org,c.evaluatedAt()));s.setRollbackOnly();});
         var points=new cn.jualn.miniapp.module.points.service.application.CurrentPointsDependencies(
             Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class),context.getBean(cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog.class),
-            context.getBean(cn.jualn.miniapp.module.user.service.UserAccountService.class),context.getBean(cn.jualn.miniapp.module.admin.auth.service.AdminTokenService.class),readers,catalog,
+            context.getBean(cn.jualn.miniapp.module.user.service.account.UserAccountService.class),context.getBean(cn.jualn.miniapp.module.admin.auth.service.AdminTokenService.class),readers,catalog,
             context.getBean(cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization.class),context.getBean(org.springframework.jdbc.datasource.DataSourceTransactionManager.class),
             Mockito.mock(cn.jualn.miniapp.module.points.service.notification.PointsResultNotifications.class),Mockito.mock(cn.jualn.miniapp.module.points.mapper.PointsMapper.class),
-            Mockito.mock(cn.jualn.miniapp.module.points.service.material.PointsPrivateMaterials.class),Mockito.mock(cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess.class));
+            Mockito.mock(cn.jualn.miniapp.module.points.service.material.PointsPrivateMaterials.class),Mockito.mock(cn.jualn.miniapp.module.user.service.account.UserCurrentLoginAccess.class));
         try(var stp=Mockito.mockStatic(cn.dev33.satoken.stp.StpUtil.class)) {
             stp.when(cn.dev33.satoken.stp.StpUtil::getLoginIdAsLong).thenReturn(user);
             tx.executeWithoutResult(s->{points.begin(cn.jualn.miniapp.module.points.model.application.ApplicationAction.ELIGIBILITY,user);assertTrue(points.approvalEligiblePerson(subject(user)));});

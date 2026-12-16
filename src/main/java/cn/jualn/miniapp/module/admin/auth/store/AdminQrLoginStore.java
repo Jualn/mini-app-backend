@@ -2,8 +2,9 @@ package cn.jualn.miniapp.module.admin.auth.store;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.admin.auth.bo.qrlogin.*;
-import cn.jualn.miniapp.module.admin.auth.enums.AdminQrLoginV2Status;
+import cn.jualn.miniapp.module.admin.auth.model.AdminQrCandidate;
+import cn.jualn.miniapp.module.admin.auth.model.AdminQrSession;
+import cn.jualn.miniapp.module.admin.auth.model.AdminQrLoginV2Status;
 import cn.jualn.miniapp.module.admin.auth.support.AdminAuthCrypto;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.core.io.ClassPathResource;
@@ -38,7 +39,7 @@ public class AdminQrLoginStore {
         }
     }
 
-    public record Snapshot(AdminQrSessionBO session, Long userId, AdminQrCandidateBO candidate,
+    public record Snapshot(AdminQrSession session, Long userId, AdminQrCandidate candidate,
             long now, String outcome, byte[] image) {
         @Override public String toString() { return "AdminQrSnapshot[credentials redacted]"; }
     }
@@ -52,7 +53,7 @@ public class AdminQrLoginStore {
         return decode(result, false);
     }
 
-    public Snapshot web(String operation, String id, String secretHash, AdminQrCandidateBO candidate,
+    public Snapshot web(String operation, String id, String secretHash, AdminQrCandidate candidate,
             String mappingKey) {
         List<byte[]> args = bytes(operation, id, secretHash);
         if (operation.equals("reserve")) {
@@ -142,10 +143,10 @@ public class AdminQrLoginStore {
             case "INVALID_STATE" -> throw problem(HttpStatus.CONFLICT, "invalid-state");
             default -> { }
         }
-        AdminQrSessionBO session = new AdminQrSessionBO(value(result, 2), AdminQrLoginV2Status.valueOf(to),
+        AdminQrSession session = new AdminQrSession(value(result, 2), AdminQrLoginV2Status.valueOf(to),
                 number(result, 4), number(result, 5), optionalNumber(result, 6), optionalNumber(result, 7));
-        AdminQrCandidateBO candidate = value(result, 9).isEmpty() ? null
-                : new AdminQrCandidateBO(value(result, 9), value(result, 10), value(result, 11), number(result, 12));
+        AdminQrCandidate candidate = value(result, 9).isEmpty() ? null
+                : new AdminQrCandidate(value(result, 9), value(result, 10), value(result, 11), number(result, 12));
         return new Snapshot(session, optionalNumber(result, 8), candidate, number(result, 13), outcome,
                 result.size() > 14 ? result.get(14) : new byte[0]);
     }

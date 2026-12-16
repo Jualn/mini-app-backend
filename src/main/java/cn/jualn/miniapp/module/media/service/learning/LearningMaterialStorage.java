@@ -15,7 +15,7 @@ import cn.jualn.miniapp.module.media.service.storage.CosPrivateMaterialTransport
 import cn.jualn.miniapp.common.document.DocumentInspector;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.audit.api.CheckMediaCommand;
-import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
+import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import cn.jualn.miniapp.third.cos.config.CosProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.qcloud.cos.COSClient;
@@ -42,12 +42,12 @@ public class LearningMaterialStorage {
     private final LearningMaterialMapper files;
     private final PrivateMaterialAudits logs;
     private final MediaAuditChecks audits;
-    private final UserWechatIdentityService users;
+    private final MiniProgramIdentity users;
     private final TransactionTemplate tx;
     private final Clock clock;
 
     public LearningMaterialStorage(COSClient cos, CosProperties properties, ObjectMapper json, ManagedArticleMediaInspector inspector,
-                                   LearningMaterialMapper files, PrivateMaterialAudits logs, MediaAuditChecks audits, UserWechatIdentityService users, PlatformTransactionManager manager,
+                                   LearningMaterialMapper files, PrivateMaterialAudits logs, MediaAuditChecks audits, MiniProgramIdentity users, PlatformTransactionManager manager,
                                    @Value("${app.learning-task.private-bucket:}") String bucket, Clock clock) {
         this.cos = cos;
         this.bucket = bucket;

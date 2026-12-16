@@ -5,7 +5,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import cn.jualn.miniapp.common.async.ContextCopyDecorator;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.web.AdminQuery;
-import cn.jualn.miniapp.module.user.service.UserAccountService;
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import jakarta.annotation.PreDestroy;
 
 import java.util.concurrent.ExecutionException;

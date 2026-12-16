@@ -38,7 +38,7 @@ import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.notify.service.inbox.LegacyInboxMapping;
 import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
-import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
+import cn.jualn.miniapp.module.user.service.account.UserCurrentLoginAccess;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -271,21 +271,20 @@ class PointsNotificationDatabaseTest {
         @Bean JobWorker worker(JobClaimService claims,AsyncJobMapper mapper,ObjectMapper json,PointsResultNotificationHandler handler,SimpleMeterRegistry meters) {
             return new JobWorker(claims,mapper,new JobHandlerRegistry(json,List.of(handler)),new JobFailureClassifier(),new RetrySchedule(),Runnable::run,meters);
         }
-        @Bean NotifyService notifyService(NotificationMapper mapper,NotificationInboxService inbox,RedisService redis,JobService jobs,TransactionTemplate tx,ObjectMapper json,SimpleMeterRegistry meters) {
+        @Bean NotifyService notifyService(NotificationMapper mapper,RedisService redis,JobService jobs,TransactionTemplate tx,ObjectMapper json,SimpleMeterRegistry meters) {
             return new NotificationProducer(
                 mock(cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper.class),
-                java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class))),
+                java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventSubscriptionService.class))),
                 jobs,
                 new cn.jualn.miniapp.module.notify.service.creation.NotificationCreationService(mapper,
                 meters,
-                inbox,
                 mock(NotificationDeliveryService.class),
                 redis,
                 mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class),
                 json,
                 mock(cn.jualn.miniapp.module.notify.mapper.NotificationPreferenceMapper.class),
-                new cn.jualn.miniapp.module.user.service.UserNotificationIdentityService(mock(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class)),
-                java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class)))),
+                new cn.jualn.miniapp.module.user.service.recipient.UserNotificationIdentityService(mock(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class)),
+                java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(mock(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService.class),mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventSubscriptionService.class)))),
                 mock(cn.jualn.miniapp.module.notify.service.reminder.ReminderReconcileService.class));
         }
     }

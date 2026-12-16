@@ -414,7 +414,7 @@ node tools/validate-learning-task-http.mjs
 
 ### User/Profile focused validation
 
-复用 `tools/validate-event-information.ps1` 并显式选择 `EffectiveProfileDatabaseTest,EffectiveProfileMvcTest,UserProfileUpdateTest,UserServiceImplAdminCursorTest,MediaServiceImplTest,ProfileSafetyCheckTest,ProfileCallbackIsolationTest,LikeOwnershipTest,MediaProfileSnapshotTest,ProfileMediaCallbackTest,AuditResultPersistenceServiceTest,AuditCompletedEventHandlerTest`。
+复用 `tools/validate-event-information.ps1` 并显式选择 `EffectiveProfileDatabaseTest,EffectiveProfileMvcTest,UserProfileUpdateTest,AdminUserQueriesCursorTest,MediaServiceImplTest,ProfileSafetyCheckTest,ProfileCallbackIsolationTest,LikeOwnershipTest,MediaProfileSnapshotTest,ProfileMediaCallbackTest,AuditResultPersistenceServiceTest,AuditCompletedEventHandlerTest`。
 数据库测试只接受 `jdbc:mysql://127.0.0.1:<port>/user_profile_contract_*` 的专用一次性数据库（已执行测试所需迁移），使用 root/空密码并提交 synthetic fixture；没有 JdbcUrl 时会跳过，不得报告数据库 PASS。测试替换微信、COS、Redis，使用真实 MySQL/Mapper/Spring 事务验证资料原子生效与并发；不证明真实 provider、鉴权或设备展示。
 
 协调工作区的消费者 HTTP 验证可选 `EffectiveProfileMvcTest,ProfileConsumerHttpTest,ProfileSafetyCheckTest,ProfileCallbackIsolationTest`。ProfileConsumerHttpTest 需 Node 和相邻 `../mini-program/scripts/test-profile-http-flow.mjs` 及其已安装依赖；缺消费者脚本会跳过。测试自动启动并停止 loopback HTTP 服务，经真实客户端 Page/Action/Store/Service/request 与后端 MVC 验证 POST；UserService、平台、鉴权和媒体为替身，不证明数据库或微信/COS 联调。

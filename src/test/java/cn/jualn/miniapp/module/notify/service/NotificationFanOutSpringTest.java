@@ -20,7 +20,7 @@ import cn.jualn.miniapp.module.notify.reminder.ReminderSubjectStatus;
 import cn.jualn.miniapp.module.notify.service.fanout.NotificationFanOut;
 import cn.jualn.miniapp.module.notify.service.producer.NotificationProducer;
 import cn.jualn.miniapp.module.notify.service.inbox.LegacyNotificationInbox;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.user.service.recipient.BroadcastRecipients;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.support.AopUtils;
@@ -58,7 +58,7 @@ class NotificationFanOutSpringTest {
             stub(context, NotifyPlanMapper.class);
             stub(context, NotificationSource.class);
             stub(context, ReminderSubjectStatus.class);
-            stub(context, UserService.class);
+            stub(context, BroadcastRecipients.class);
             stub(context, JobService.class);
             stub(context, NotificationAcceptance.class);
             stub(context, ReminderReconcileService.class);

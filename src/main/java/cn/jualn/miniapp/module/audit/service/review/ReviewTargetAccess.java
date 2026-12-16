@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.audit.entity.ContentSafetyReview;
 import cn.jualn.miniapp.module.audit.model.AuditScene;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.comment.service.governance.CommentGovernanceService;
-import cn.jualn.miniapp.module.content.service.GrowthManagementTargets;
+import cn.jualn.miniapp.module.content.service.target.GrowthManagementTargets;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

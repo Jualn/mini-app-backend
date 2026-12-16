@@ -3,7 +3,7 @@ import cn.jualn.miniapp.module.admin.operation.mapper.AdminAuditMapper;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.person.service.profile.SubmissionNameReader;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
-import cn.jualn.miniapp.module.content.service.AdminQaContextReader;
+import cn.jualn.miniapp.module.content.service.target.AdminQaContextReader;
 import cn.jualn.miniapp.module.content.mapper.AdminContentMapper;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import com.fasterxml.jackson.databind.ObjectMapper;

@@ -256,9 +256,9 @@ class ActivityRegistrationDatabaseTest {
         var owner = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), content, activityMapper,
                 mock(cn.jualn.miniapp.module.activity.service.query.ActivityReadModelMapper.class), mock(ActivityEnrollmentService.class),
                 mock(cn.jualn.miniapp.module.media.TestMediaService.class),
-                mock(cn.jualn.miniapp.module.media.TestMediaService.class), mock(cn.jualn.miniapp.module.user.service.UserService.class),
+                mock(cn.jualn.miniapp.module.media.TestMediaService.class), mock(cn.jualn.miniapp.module.user.service.profile.PublicProfiles.class),
                 timeline, mock(cn.jualn.miniapp.infrastructure.cache.RedisService.class),
-                mock(cn.jualn.miniapp.module.interact.service.InteractionLikeQueries.class), mock(cn.jualn.miniapp.module.notify.api.NotifyService.class),
+                mock(cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries.class), mock(cn.jualn.miniapp.module.notify.api.NotifyService.class),
                 new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()),
                 new ActivityParticipationPolicy(),
                 service);

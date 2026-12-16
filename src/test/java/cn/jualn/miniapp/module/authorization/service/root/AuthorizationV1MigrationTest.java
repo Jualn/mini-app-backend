@@ -10,7 +10,7 @@ import cn.jualn.miniapp.module.authorization.service.evidence.RbacEvidenceCodec;
 
 import cn.jualn.miniapp.module.authorization.mapper.RbacMapper;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
-import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
+import cn.jualn.miniapp.module.user.service.account.UserCurrentLoginAccess;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.mybatis.spring.SqlSessionFactoryBean;
@@ -133,7 +133,7 @@ class AuthorizationV1MigrationTest {
         db.update("INSERT INTO rbac_unified_command(id,actor,operation,target,command_key,fingerprint,request_json,result_json,audit_json,occurred_at) VALUES(?,201,'commitDutyChange','202',?,?,'{}','{}',?,?)",change,change,"a".repeat(64),json.writeValueAsString(List.of(scope)),at);
         var ordinary=store.reads.execute(tx->RbacAuthorizationReaderFixture.readCurrent(reader,202,store.mapper.now()));
         assertTrue(ordinary.allowsWork("USER_ACCOUNT_READ","USER","user:read"));assertFalse(ordinary.allows("user:manage","USER"));assertTrue(ordinary.ownerCapabilities().isEmpty());
-        assertEquals(List.of("USER_ACCOUNT_READ"),cn.jualn.miniapp.module.user.bo.AccountManagement.from(ordinary).dutyCodes());
+        assertEquals(List.of("USER_ACCOUNT_READ"),cn.jualn.miniapp.module.user.service.management.AccountManagement.from(ordinary).dutyCodes());
         db.update("UPDATE rbac_user_role_assignment SET revoked_at=UTC_TIMESTAMP(6),revoke_change_id=UUID(),version=UUID() WHERE id=?",assignment);
         assertFalse(store.reads.execute(tx->RbacAuthorizationReaderFixture.readCurrent(reader,202,store.mapper.now())).canUseAdmin());
         var transfer=tool.inspect(RbacRootOperations.Action.TRANSFER,"isolated-acceptance",201L,203,"fixture-operator","fixture-approval","b".repeat(64));tool.execute(transfer);

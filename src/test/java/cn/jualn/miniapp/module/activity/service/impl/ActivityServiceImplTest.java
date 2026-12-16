@@ -24,15 +24,14 @@ import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentS
 import cn.jualn.miniapp.module.activity.web.query.ActivityDetailVO;
 import cn.jualn.miniapp.module.audit.api.AuditReservationResult;
 import cn.jualn.miniapp.module.audit.api.AuditReservationService;
-import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
+import cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.timeline.bo.TimelineItemBO;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
-import cn.jualn.miniapp.module.user.bo.UserAuthBO;
 import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
@@ -124,7 +123,7 @@ class ActivityServiceImplTest {
     @Mock
     private TestMediaService mediaService;
     @Mock
-    private UserService userService;
+    private PublicProfiles userService;
     @Mock
     private TimelineService timelineService;
     @Mock

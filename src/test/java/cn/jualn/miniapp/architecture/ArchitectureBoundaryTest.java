@@ -66,10 +66,18 @@ class ArchitectureBoundaryTest {
                 cn.jualn.miniapp.module.comment.service.query.CommentQueries.class,
                 cn.jualn.miniapp.module.post.service.governance.PostGovernanceService.class,
                 cn.jualn.miniapp.module.comment.service.governance.CommentGovernanceService.class,
-                cn.jualn.miniapp.module.user.service.UserService.class,
-                cn.jualn.miniapp.module.user.service.UserAccountService.class,
-                cn.jualn.miniapp.module.user.service.UserWechatIdentityService.class,
-                cn.jualn.miniapp.module.user.service.UserAgreementService.class,
+                cn.jualn.miniapp.module.user.service.profile.PublicProfiles.class,
+                cn.jualn.miniapp.module.user.service.account.UserAccountService.class,
+                cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity.class,
+                cn.jualn.miniapp.module.user.service.recipient.BroadcastRecipients.class,
+                cn.jualn.miniapp.module.user.service.identity.LoginAccounts.class,
+                cn.jualn.miniapp.module.user.service.identity.OfficialAccountIdentity.class,
+                cn.jualn.miniapp.module.user.service.account.AccountRestrictions.class,
+                cn.jualn.miniapp.module.user.service.account.UserCurrentLoginAccess.class,
+                cn.jualn.miniapp.module.user.service.account.UserSessionProfiles.class,
+                cn.jualn.miniapp.module.user.service.recipient.UserLearningTaskRecipientService.class,
+                cn.jualn.miniapp.module.user.service.recipient.UserNotificationIdentityService.class,
+                cn.jualn.miniapp.module.user.service.agreement.UserAgreementService.class,
                 cn.jualn.miniapp.module.activity.service.query.ActivityQueries.class,
                 cn.jualn.miniapp.module.activity.service.management.ActivityAdminQueries.class,
                 cn.jualn.miniapp.module.activity.service.management.ActivityDraftService.class,
@@ -80,17 +88,17 @@ class ArchitectureBoundaryTest {
                 cn.jualn.miniapp.module.activity.service.participation.ActivityServiceAttendanceAccess.class,
                 cn.jualn.miniapp.module.points.api.ActivityServiceParticipation.class,
                 cn.jualn.miniapp.module.points.api.LearningCreditAccounting.class,
-                cn.jualn.miniapp.module.publicevent.service.PublicEventQueries.class,
-                cn.jualn.miniapp.module.publicevent.service.PublicEventAdminQueries.class,
-                cn.jualn.miniapp.module.publicevent.service.PublicEventDraftService.class,
-                cn.jualn.miniapp.module.publicevent.service.PublicEventLifecycleService.class,
-                cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class,
-                cn.jualn.miniapp.module.publicevent.service.HomePublicMatterReminderService.class,
-                cn.jualn.miniapp.module.interact.service.InteractionLikes.class,
-                cn.jualn.miniapp.module.interact.service.InteractionLikeQueries.class,
-                cn.jualn.miniapp.module.interact.service.InteractionCounts.class,
-                cn.jualn.miniapp.module.interact.service.InteractionShares.class,
-                cn.jualn.miniapp.module.interact.service.InteractionViews.class);
+                cn.jualn.miniapp.module.publicevent.service.query.PublicEventQueries.class,
+                cn.jualn.miniapp.module.publicevent.service.management.PublicEventAdminQueries.class,
+                cn.jualn.miniapp.module.publicevent.service.management.PublicEventDraftService.class,
+                cn.jualn.miniapp.module.publicevent.service.management.PublicEventLifecycleService.class,
+                cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventSubscriptionService.class,
+                cn.jualn.miniapp.module.publicevent.service.home.HomePublicMatterReminderService.class,
+                cn.jualn.miniapp.module.interact.service.like.InteractionLikes.class,
+                cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries.class,
+                cn.jualn.miniapp.module.interact.service.count.InteractionCounts.class,
+                cn.jualn.miniapp.module.interact.service.share.InteractionShares.class,
+                cn.jualn.miniapp.module.interact.service.view.InteractionViews.class);
         for(var owner:owners) for(var method:owner.getDeclaredMethods()) {
             if(!java.lang.reflect.Modifier.isPublic(method.getModifiers())) continue;
             var types=new ArrayList<java.lang.reflect.Type>();
@@ -147,13 +155,18 @@ class ArchitectureBoundaryTest {
                                 failures.add(own+" -> Person internal collaboration "+reference);
                             if (!from.equals(to) && (reference.contains(".mapper.") || reference.contains(".entity.")))
                                 failures.add(own+" -> "+reference);
-                            if (!from.equals(to) && to.equals("interact") && reference.contains(".service.impl."))
+                            if (!from.equals(to) && to.equals("interact")
+                                    && (reference.contains(".service.impl.")
+                                    || reference.startsWith(base+"module.interact.service.access.")
+                                    || reference.equals(base+"module.interact.service.like.LikeCache")
+                                    || reference.equals(base+"module.interact.service.like.LikeNotifications")
+                                    || reference.equals(base+"module.interact.service.count.InteractCountSyncTask")))
                                 failures.add(own+" -> Interact internal collaboration "+reference);
                             if (!from.equals(to) && (to.equals("activity") || to.equals("publicevent"))
                                     && (reference.contains(".service.impl.")
                                     || to.equals("activity") && (reference.equals(base+"module.activity.service.management.ActivityService")
                                             || reference.equals(base+"module.activity.service.management.ActivityServiceImpl"))
-                                    || to.equals("publicevent") && reference.equals(base+"module.publicevent.service.PublicEventService")))
+                                    || to.equals("publicevent") && reference.equals(base+"module.publicevent.service.compatibility.PublicEventService")))
                                 failures.add(own+" -> broad/internal event capability "+reference);
                             if (!from.equals(to) && (to.equals("post") || to.equals("comment"))
                                     && (reference.contains(".service.impl.")

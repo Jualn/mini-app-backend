@@ -17,11 +17,11 @@ import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
 import cn.jualn.miniapp.module.eventcontent.service.EventContactCodec;
-import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
+import cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -64,7 +64,7 @@ class ActivityParticipantModeDatabaseTest {
         var contents = mock(EventContentService.class);
         when(contents.actions(eq(TargetType.ACTIVITY), anyLong())).thenReturn(List.of());
         var implementation = new ActivityTestServices(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), contents, mapper, mock(ActivityReadModelMapper.class),
-                mock(ActivityEnrollmentService.class), mock(TestMediaService.class), mock(TestMediaService.class), mock(UserService.class), timeline,
+                mock(ActivityEnrollmentService.class), mock(TestMediaService.class), mock(TestMediaService.class), mock(PublicProfiles.class), timeline,
                 mock(RedisService.class), mock(InteractionLikeQueries.class), mock(NotifyService.class), new EventContactCodec(new ObjectMapper()),
                 new ActivityParticipationPolicy(), mock(ActivityRegistrationService.class));
         service = implementation.transactions(new DataSourceTransactionManager(ds));

@@ -1,23 +1,27 @@
 package cn.jualn.miniapp.module.interact.service;
 
+import cn.jualn.miniapp.module.interact.service.access.InteractionAccess;
+import cn.jualn.miniapp.module.interact.service.count.InteractionCounts;
+import cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries;
+import cn.jualn.miniapp.module.interact.service.like.InteractionLikes;
+import cn.jualn.miniapp.module.interact.service.like.LikeCache;
+import cn.jualn.miniapp.module.interact.service.like.LikeNotifications;
+import cn.jualn.miniapp.module.interact.service.share.InteractionShares;
+import cn.jualn.miniapp.module.interact.service.view.InteractionViews;
+
 import cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions;
 import cn.jualn.miniapp.module.comment.service.article.ArticleCommentNotifications;
 import cn.jualn.miniapp.module.comment.api.CommentNotificationFactsService;
 import cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess;
 import cn.jualn.miniapp.module.interact.mapper.ViewLogMapper;
-import cn.jualn.miniapp.module.interact.service.InteractionSubjects;
+import cn.jualn.miniapp.module.interact.service.subject.InteractionSubjects;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.post.api.PostNotificationFactsService;
-import cn.jualn.miniapp.module.user.service.UserAccountService;
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.interact.mapper.LikeRecordMapper;
 import cn.jualn.miniapp.module.interact.mapper.ShareRecordMapper;
-import cn.jualn.miniapp.module.user.service.UserService;
-
-import java.util.*;
-
-import cn.jualn.miniapp.module.interact.service.impl.*;
+import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 
 /** Test fixture wiring; assertions use individual production capabilities, never an aggregate facade. */
 public class InteractionTestServices {
@@ -30,11 +34,10 @@ public class InteractionTestServices {
     public InteractionTestServices(LikeRecordMapper likeRecordMapper,
             ShareRecordMapper shareRecordMapper,
             RedisService redisService,
-            SubjectExistenceService targetValidator,
             InteractionSubjects subjects,
             PostNotificationFactsService postNotificationFacts,
             CommentNotificationFactsService commentNotificationFacts,
-            UserService userService,
+            PublicProfiles userService,
             UserAccountService userAccounts,
             NotifyService notifyService,
             ArticleInteractions articleService,

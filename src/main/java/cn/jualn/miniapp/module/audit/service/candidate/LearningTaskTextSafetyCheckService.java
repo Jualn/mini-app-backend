@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.audit.service.candidate;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.learningtask.api.LearningTaskTextSafety;
 import cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems;
-import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
+import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest;
 import org.slf4j.Logger;
@@ -17,13 +17,13 @@ import org.springframework.web.reactive.function.client.WebClientException;
 public class LearningTaskTextSafetyCheckService implements LearningTaskTextSafety {
     private static final Logger log = LoggerFactory.getLogger(LearningTaskTextSafetyCheckService.class);
     private final WxClient wx;
-    private final UserWechatIdentityService users;
+    private final MiniProgramIdentity users;
     private final boolean allowEmptyKeyword;
-    public LearningTaskTextSafetyCheckService(WxClient wx, UserWechatIdentityService users) {
+    public LearningTaskTextSafetyCheckService(WxClient wx, MiniProgramIdentity users) {
         this(wx, users, new org.springframework.core.env.StandardEnvironment());
     }
     @org.springframework.beans.factory.annotation.Autowired
-    public LearningTaskTextSafetyCheckService(WxClient wx, UserWechatIdentityService users, org.springframework.core.env.Environment environment) {
+    public LearningTaskTextSafetyCheckService(WxClient wx, MiniProgramIdentity users, org.springframework.core.env.Environment environment) {
         this.wx=wx; this.users=users;
         this.allowEmptyKeyword=environment.acceptsProfiles(
                 org.springframework.core.env.Profiles.of("dev & learning-task-integration & !prod"));

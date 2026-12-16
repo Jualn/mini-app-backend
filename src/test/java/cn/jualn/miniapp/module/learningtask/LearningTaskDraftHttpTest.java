@@ -229,7 +229,7 @@ class LearningTaskDraftHttpTest {
                         List.of("learning-task:read","learning-task:edit"),null)));
         org.mockito.Mockito.when(authorization.current(9)).thenReturn(decision);
         provider.formal=new LearningTaskAuthorizationPolicy(authorization,catalog,
-                org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserAccountService.class),
+                org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.account.UserAccountService.class),
                 org.mockito.Mockito.mock(LearningTaskScopePolicy.class));
         var scopeDouble=org.mockito.Mockito.mock(LearningTaskScopePolicy.class);
         org.mockito.Mockito.when(scopeDouble.decision(org.mockito.ArgumentMatchers.anyLong())).thenAnswer(i->authorization.current(i.getArgument(0)));

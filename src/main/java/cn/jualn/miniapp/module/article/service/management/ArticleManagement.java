@@ -69,7 +69,7 @@ public class ArticleManagement {
         StrongEtag.requireStrict(ifMatch, "article", id, current.getRevision());
         if ("PUBLISHED".equals(current.getPublishStatus()))
             throw ContractProblemException.conflict("lifecycle-conflict", "Article is already published");
-        checkPublication(id, new SaveArticleCommand(current.getTitle(), current.getSummary(), current.getCategoryId(), current.getPublisherId(), current.getCoverAttachmentId(), projection.body(current), current.getCommentsEnabled(), current.getPublisherOrgId(), ArticleStoredFields.files(current, json), ArticleStoredFields.read(current.getSource(), json), true), operator, proof.name());
+        checkPublication(id, new SaveArticleCommand(current.getTitle(), current.getSummary(), current.getCategoryId(), current.getPublisherId(), current.getCoverAttachmentId(), projection.body(current), current.getCommentsEnabled(), current.getPublisherOrgId(), ArticleStoredFields.files(current, json), ArticleStoredFields.source(current, json), true), operator, proof.name());
         return projection.managementDetail(writer.transition(id, ifMatch, true, proof.name()));
     }
 
@@ -94,7 +94,7 @@ public class ArticleManagement {
         try {
             return authorization.require(capability);
         } catch (ContractProblemException failure) {
-            if (failure.getStatus() == org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE)
+            if (failure.getStatus() == HttpStatus.SERVICE_UNAVAILABLE)
                 throw ArticleOrganizationPolicy.unavailable();
             throw failure;
         }
@@ -105,7 +105,7 @@ public class ArticleManagement {
             StrictJsonFields.invalid("#", "Invalid Article content");
         if (command.attachmentIds() != null)
             ArticleContentFields.files(json.valueToTree(command.attachmentIds().stream().map(String::valueOf).toList()));
-        ArticleContentFields.source(command.source());
+        ArticleContentFields.validateSource(command.source());
         if (command.attachmentIds() != null && !command.attachmentIds().isEmpty() || !codec.validate(command.body(), command.coverAttachmentId()).references().isEmpty())
             organizationCapability(ArticleAuthorization.Capability.MEDIA);
     }
@@ -135,7 +135,7 @@ public class ArticleManagement {
         var fileAttachments = articleMedia.requireDocuments(command.attachmentIds() == null ? List.of() : command.attachmentIds());
         if (!fileAttachments.isEmpty()) organizationCapability(ArticleAuthorization.Capability.MEDIA_READ);
         String fileNames = fileAttachments.stream().map(a -> a.getOriginalName()).collect(java.util.stream.Collectors.joining("\n"));
-        String sourceText = command.source() == null ? "" : command.source().toString();
+        String sourceText = command.source() == null ? "" : command.source().fields().toString();
         String mediaNames = attachments.stream().map(a -> a.getOriginalName()).filter(Objects::nonNull).collect(java.util.stream.Collectors.joining("\n"));
         safety.text(operator, command.title() + "\n" + command.summary() + "\n" + document.safetyText() + "\n" + fileNames + "\n" + sourceText + "\n" + mediaNames + (signature == null ? "" : "\n" + signature));
         safety.media(operator, articleId, attachments);

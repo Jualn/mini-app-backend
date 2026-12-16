@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.article;
 
+import cn.jualn.miniapp.module.article.model.ArticleSource;
 import cn.jualn.miniapp.module.media.api.MediaQueries;
 import cn.jualn.miniapp.module.media.model.ArticleUploadFile;
 import cn.jualn.miniapp.module.media.service.article.ArticleMediaService;
@@ -160,13 +161,13 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   assertThrows(ContractProblemException.class,()->taxonomy.replaceCategory(child.id(),new SaveCategoryCommand("Child",0,true,null,List.of("E_SAFETY")),StrongEtag.of("article-category",child.id(),child.revision())));
  }
  @Test void independentFilesAndSourceSurviveOldReplacementAndClearAtomically() throws Exception {
-  long c=category(true);long file=document("a.pdf");var base=command(c,null,"body",null);var json=context.getBean(ObjectMapper.class);
-  var source=json.createObjectNode().put("name","Source").put("url","https://example.org/source");
+  long c=category(true);long file=document("a.pdf");var base=command(c,null,"body",null);
+  var source=new ArticleSource("Source","https://example.org/source");
   var saved=articleAdmin.create(new SaveArticleCommand(base.title(),base.summary(),c,1L,null,base.body(),true,null,List.of(file),source,true));
   assertEquals(List.of(file),adminQueries.getAdmin(saved.id()).attachmentIds());assertEquals(source,adminQueries.getAdmin(saved.id()).source());
   var retained=articleAdmin.replace(saved.id(),base,etag(saved));assertEquals(List.of(file),retained.attachmentIds());assertEquals(source,retained.source());
   var live=articleAdmin.publish(saved.id(),etag(retained));
-  mvc.perform(get("/v1/articles/"+live.id())).andExpect(status().isOk()).andExpect(jsonPath("$.attachments[0].kind").value("PDF")).andExpect(jsonPath("$.media.length()").value(0)).andExpect(jsonPath("$.source.name").value("Source"));
+  mvc.perform(get("/v1/articles/"+live.id())).andExpect(status().isOk()).andExpect(jsonPath("$.attachments[0].kind").value("PDF")).andExpect(jsonPath("$.media.length()").value(0)).andExpect(jsonPath("$.source.name").value("Source")).andExpect(jsonPath("$.source.url").value("https://example.org/source"));
   verify(safety).text(eq(9L),contains("a.pdf"));
   var cleared=articleAdmin.replace(live.id(),new SaveArticleCommand(base.title(),base.summary(),c,1L,null,base.body(),true,null,List.of(),null,true),etag(live));
   assertTrue(cleared.attachmentIds().isEmpty());assertNull(cleared.source());assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM event_attachment_link WHERE target_type=8 AND target_id=?",Integer.class,live.id()));
@@ -445,6 +446,6 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
   }
   @Bean MapperFactoryBean<ArticleFavoriteMapper> favoritesMapper(SqlSessionFactory s) {var bean=new MapperFactoryBean<ArticleFavoriteMapper>(ArticleFavoriteMapper.class);bean.setSqlSessionFactory(s);return bean;}
   @Bean MapperFactoryBean<cn.jualn.miniapp.module.user.mapper.UserProfileMapper> userMapper(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class,s);}
-  @Bean cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess currentUsers(cn.jualn.miniapp.module.user.mapper.UserProfileMapper users) {return new cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess(users);}
+  @Bean cn.jualn.miniapp.module.user.service.account.UserCurrentLoginAccess currentUsers(cn.jualn.miniapp.module.user.mapper.UserProfileMapper users) {return new cn.jualn.miniapp.module.user.service.account.UserCurrentLoginAccess(users);}
  }
 }

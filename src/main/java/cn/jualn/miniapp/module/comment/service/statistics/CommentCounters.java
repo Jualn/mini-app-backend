@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionS
 import cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions;
 import cn.jualn.miniapp.module.comment.mapper.CommentMapper;
 import cn.jualn.miniapp.module.post.service.interaction.PostInteractionSubject;
-import cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject;
+import cn.jualn.miniapp.module.publicevent.service.interaction.PublicEventInteractionSubject;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;

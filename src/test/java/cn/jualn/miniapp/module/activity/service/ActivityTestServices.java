@@ -15,11 +15,11 @@ import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.activity.service.query.ActivityReadModelMapper;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
-import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
+import cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries;
 import cn.jualn.miniapp.module.media.api.MediaService;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import java.util.*;
 
 import cn.jualn.miniapp.module.activity.service.management.ActivityServiceImpl;
@@ -40,7 +40,7 @@ public class ActivityTestServices {
             ActivityEnrollmentService activityEnrollmentService,
             MediaService mediaService,
             cn.jualn.miniapp.module.media.api.MediaQueries mediaQueries,
-            UserService userService,
+            PublicProfiles userService,
             TimelineService timelineService,
             RedisService redisService,
             InteractionLikeQueries interactService,

@@ -5,10 +5,10 @@ import cn.jualn.miniapp.common.pagination.AdminIdCursorCodec;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
-import cn.jualn.miniapp.module.content.bo.AdminContentDetailBO;
-import cn.jualn.miniapp.module.content.enums.AdminContentType;
-import cn.jualn.miniapp.module.content.service.AdminContentService;
-import cn.jualn.miniapp.module.content.service.GrowthManagementTargets;
+import cn.jualn.miniapp.module.content.service.query.AdminContentDetail;
+import cn.jualn.miniapp.module.content.model.AdminContentType;
+import cn.jualn.miniapp.module.content.service.query.AdminContentDetails;
+import cn.jualn.miniapp.module.content.service.target.GrowthManagementTargets;
 import cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess;
 import cn.jualn.miniapp.module.report.mapper.AdminReportCaseRow;
 import cn.jualn.miniapp.module.report.mapper.AdminReportCaseSummaryRow;
@@ -35,7 +35,7 @@ public class ReportCaseQueries {
 
     private final ReportMapper reportMapper;
     private final ReportResolutionFacts facts;
-    private final AdminContentService adminContentService;
+    private final AdminContentDetails contentDetails;
 
     public ReportCasePage pageCases(ReportCaseQuery query) {
         boolean growthQuery=query!=null && GrowthRecordAccess.growthFilter(query.getGrowthType(),query.getGrowthOrganizationId());
@@ -62,7 +62,7 @@ public class ReportCaseQueries {
         var items = rows.stream().map(this::toItem).toList();
         if (growthQuery && !rows.isEmpty()) {
             var locations = growth.locations(rows.stream().map(row ->
-                    new cn.jualn.miniapp.module.content.bo.ManagementTarget.Reference(
+                    new cn.jualn.miniapp.module.content.model.ManagementTarget.Reference(
                             row.getTargetType(), row.getTargetId())).toList());
             for (var item : items) {
                 var link = locations.get(item.getTargetType() + ":" + item.getTargetId()).growth();
@@ -97,7 +97,7 @@ public class ReportCaseQueries {
             throw ContractProblemException.notFound("举报案件不存在");
         }
         AdminContentType contentType = AdminContentType.fromCode(targetType);
-        AdminContentDetailBO content = adminContentService.getContentDetailForReport(contentType, targetId);
+        AdminContentDetail content = contentDetails.getContentDetailForReport(contentType, targetId);
         ReportCaseDetail detail = new ReportCaseDetail();
         BeanUtils.copyProperties(toItem(row), detail);
         detail.setGrowthRecord(content.getGrowthRecord());

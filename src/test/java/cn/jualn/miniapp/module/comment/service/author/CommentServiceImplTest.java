@@ -12,13 +12,13 @@ import cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess;
 import cn.jualn.miniapp.module.comment.service.query.CommentListQuery;
 import cn.jualn.miniapp.module.comment.service.query.CommentReadProjection;
 import cn.jualn.miniapp.module.comment.service.query.CommentSummary;
-import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
+import cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
-import cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject;
+import cn.jualn.miniapp.module.publicevent.service.interaction.PublicEventInteractionSubject;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
-import cn.jualn.miniapp.module.user.service.UserAccountService;
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -61,7 +61,7 @@ class CommentServiceImplTest {
     @Mock
     private PublicEventInteractionSubject examService;
     @Mock
-    private cn.jualn.miniapp.module.user.service.UserService userService;
+    private cn.jualn.miniapp.module.user.service.profile.PublicProfiles userService;
     @Mock private UserAccountService userAccounts;
     @Mock
     private SubjectExistenceService targetValidator;
@@ -116,7 +116,7 @@ class CommentServiceImplTest {
 
     @Test
     void pageComment_shouldReturnMappedListAndNextCursor() {
-        var service = new cn.jualn.miniapp.module.comment.service.query.CommentQueries(new cn.jualn.miniapp.module.comment.service.mentor.PostQaCommentPolicy(new cn.jualn.miniapp.module.post.service.mentor.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.mentor.UnavailableMentorQualification())), commentMapper, projection, postService, userService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.interact.service.InteractionCounts.class), interactService);
+        var service = new cn.jualn.miniapp.module.comment.service.query.CommentQueries(new cn.jualn.miniapp.module.comment.service.mentor.PostQaCommentPolicy(new cn.jualn.miniapp.module.post.service.mentor.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.mentor.UnavailableMentorQualification())), commentMapper, projection, postService, userService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.interact.service.count.InteractionCounts.class), interactService);
 
         Comment first = Comment.builder().id(20L).userId(10L).targetType(TargetType.POST.getCode()).targetId(100L).status(CommentStatus.NORMAL.getCode()).build();
         Comment second = Comment.builder().id(18L).userId(11L).replyToUid(99L).targetType(TargetType.POST.getCode()).targetId(100L).status(CommentStatus.NORMAL.getCode()).build();

@@ -6,10 +6,10 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.result.PageResult;
 import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
-import cn.jualn.miniapp.module.interact.bo.UserLikeBO;
-import cn.jualn.miniapp.module.interact.dto.inner.UserLikeQuery;
-import cn.jualn.miniapp.module.interact.service.InteractionCounts;
-import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
+import cn.jualn.miniapp.module.interact.service.like.LikeHistoryEntry;
+import cn.jualn.miniapp.module.interact.service.like.UserLikeQuery;
+import cn.jualn.miniapp.module.interact.service.count.InteractionCounts;
+import cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentSummary;
 import cn.jualn.miniapp.module.media.api.MediaQueries;
 import cn.jualn.miniapp.module.post.PostProblems;
@@ -26,7 +26,7 @@ import cn.jualn.miniapp.module.post.service.dictionary.PostOrganizationService;
 import cn.jualn.miniapp.module.post.service.mentor.MentorQuestions;
 import cn.jualn.miniapp.module.post.service.mentor.PostCommentPermissions;
 import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -47,7 +47,7 @@ public class PostQueries {
     private final PostMapper postMapper;
     private final PostProjectionMapper projections;
     private final MediaQueries mediaService;
-    private final UserService userService;
+    private final PublicProfiles userService;
     private final InteractionCounts interactionCounts;
     private final InteractionLikeQueries interactionLikeQueries;
 
@@ -90,7 +90,7 @@ public class PostQueries {
         int size = normalizePageSize(pageSize);
 
         // 第一跳：从 likes 表分页，游标是 likeId（不是 postId）
-        List<UserLikeBO> likeRecords = interactionLikeQueries.pageUserLikes(
+        List<LikeHistoryEntry> likeRecords = interactionLikeQueries.pageUserLikes(
                 UserLikeQuery.builder()
                         .userId(userId).pageSize(size).lastId(lastLikeId)
                         .targetType(TargetType.POST).build()
@@ -101,7 +101,7 @@ public class PostQueries {
 
         // 保留顺序：用户点赞的时间顺序
         List<Long> postIds = likeRecords.stream()
-                .map(UserLikeBO::getTargetId)
+                .map(LikeHistoryEntry::getTargetId)
                 .toList();
 
         // 第二跳：按 postId 批量查帖子

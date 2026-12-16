@@ -11,7 +11,7 @@ import cn.jualn.miniapp.module.audit.entity.ContentAuditLog;
 import cn.jualn.miniapp.module.audit.api.AuditReservationResult;
 import cn.jualn.miniapp.module.audit.api.ReserveAuditCommand;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
-import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
+import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse;
 import org.junit.jupiter.api.Test;
@@ -21,7 +21,7 @@ import static org.mockito.Mockito.*;
 
 /** Provider protocol doubles only: no claim of real WeChat safety or COS evidence. */
 class OfficialContentSafetyCheckTest {
-    final WxClient wx=mock(WxClient.class);final UserWechatIdentityService users=mock(UserWechatIdentityService.class);
+    final WxClient wx=mock(WxClient.class);final MiniProgramIdentity users=mock(MiniProgramIdentity.class);
     final AuditReservationService reservations=mock(AuditReservationService.class);final ContentAuditLogMapper logs=mock(ContentAuditLogMapper.class);
     final OfficialContentSafetyCheckService checks=new OfficialContentSafetyCheckService(wx,users,reservations,logs);
     @Test void unknownIdentityAndIncompleteTextDecisionCannotPublish() {

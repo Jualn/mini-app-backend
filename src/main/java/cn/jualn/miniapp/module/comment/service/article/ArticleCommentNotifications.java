@@ -6,14 +6,14 @@ import cn.jualn.miniapp.module.notify.model.NotificationContent;
 import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
 public class ArticleCommentNotifications {
-    private final UserService users;
+    private final PublicProfiles users;
     private final NotifyService notifications;
 
     public NotificationContent.Target target(long articleId, long commentId) {

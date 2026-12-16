@@ -333,22 +333,21 @@ class NotificationCenterDatabaseTest {
         }
 
         private List<NotificationSource> sources(cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService enrollment) {
-            return java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(enrollment,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService.class)));
+            return java.util.List.of(new cn.jualn.miniapp.module.activity.service.notification.ActivityNotificationSource(enrollment,org.mockito.Mockito.mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class)),new cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventNotificationSource(mock(cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventSubscriptionService.class)));
         }
 
-        @Bean NotificationAcceptance creation(NotificationMapper mapper, RedisService redis, NotificationInboxService inbox,
+        @Bean NotificationAcceptance creation(NotificationMapper mapper, RedisService redis,
                 cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService enrollment, ObjectMapper json) {
             var validator = mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class);
             org.mockito.Mockito.when(validator.exists(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyLong())).thenReturn(true);
             return new cn.jualn.miniapp.module.notify.service.creation.NotificationCreationService(mapper,
                 new io.micrometer.core.instrument.simple.SimpleMeterRegistry(),
-                inbox,
                 mock(NotificationDeliveryService.class),
                 redis,
                 validator,
                 json,
                 mock(cn.jualn.miniapp.module.notify.mapper.NotificationPreferenceMapper.class),
-                new cn.jualn.miniapp.module.user.service.UserNotificationIdentityService(mock(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class)),
+                new cn.jualn.miniapp.module.user.service.recipient.UserNotificationIdentityService(mock(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class)),
                 sources(enrollment));
         }
 
@@ -377,7 +376,7 @@ class NotificationCenterDatabaseTest {
                 mapper,
                 new io.micrometer.core.instrument.simple.SimpleMeterRegistry(),
                 plans,
-                mock(cn.jualn.miniapp.module.user.service.UserService.class),
+                mock(cn.jualn.miniapp.module.user.service.recipient.BroadcastRecipients.class),
                 sources(enrollment),
                 tx,
                 creation,

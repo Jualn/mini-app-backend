@@ -10,7 +10,7 @@ import cn.jualn.miniapp.module.home.web.HomeController;
 import cn.jualn.miniapp.module.home.service.HomeSummaryAccess;
 import cn.jualn.miniapp.module.home.service.HomeSummaryQueries;
 import cn.jualn.miniapp.module.home.service.HomeSummaryService;
-import cn.jualn.miniapp.module.user.service.UserAccountService;
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import cn.jualn.miniapp.web.ContextInterceptor;
 import cn.jualn.miniapp.web.PublicDisplay;
 import org.junit.jupiter.api.Test;

@@ -14,7 +14,8 @@ import cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess;
 import cn.jualn.miniapp.module.comment.service.mentor.MentorAnswers;
 import cn.jualn.miniapp.module.comment.service.publication.CommentAuditCallback;
 import cn.jualn.miniapp.module.comment.service.statistics.CommentCounters;
-import cn.jualn.miniapp.module.content.service.ReportTargetAuthorization;
+import cn.jualn.miniapp.module.report.api.ReportTargetAuthorization;
+import cn.jualn.miniapp.module.post.api.PostManagementRecord;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -45,7 +46,7 @@ public class CommentGovernanceService {
     private final ObjectProvider<ContentSafetyInvalidation> safetyReviews;
     private final ObjectProvider<CommentAuditCallback> safetyCallback;
 
-    public java.util.List<cn.jualn.miniapp.module.post.service.community.CommunityPost.Management> managementHistory(long id) {
+    public List<PostManagementRecord> managementHistory(long id) {
         if(!targets.isNormalPostComment(id))return java.util.List.of();
         requireGrowthOrPlatform(id,cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),"content:read");return community.historyFor(id);
     }

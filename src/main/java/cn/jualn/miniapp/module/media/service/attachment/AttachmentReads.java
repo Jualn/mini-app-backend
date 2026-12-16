@@ -7,7 +7,7 @@ import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess;
-import cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess;
+import cn.jualn.miniapp.module.publicevent.service.query.PublicEventPublicAccess;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

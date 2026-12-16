@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.post.mapper;
 
-import cn.jualn.miniapp.module.post.service.community.CommunityPost.Management;
+import cn.jualn.miniapp.module.post.api.PostManagementRecord;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.apache.ibatis.annotations.*;
@@ -19,7 +19,7 @@ public interface PostCommunityMapper {
     @Insert("INSERT INTO post_management_history(post_id,operator_id,action,reason,revision,created_at) VALUES(#{post},#{actor},#{action},#{reason},#{revision},NOW(6))")
     void history(long post, long actor, String action, String reason, long revision);
     @Select("SELECT id,operator_id,action,reason,revision,created_at FROM post_management_history WHERE post_id=#{post} ORDER BY id DESC")
-    List<Management> historyFor(long post);
+    List<PostManagementRecord> historyFor(long post);
     @Insert("INSERT INTO post_favorite(actor_id,post_id,favorited_at) VALUES(#{actor},#{post},NOW(6)) ON DUPLICATE KEY UPDATE actor_id=actor_id")
     void favorite(long actor, long post);
     @Delete("DELETE FROM post_favorite WHERE actor_id=#{actor} AND post_id=#{post}")

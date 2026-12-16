@@ -10,7 +10,7 @@ import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
 import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.module.post.PostProblems;
 import cn.jualn.miniapp.module.post.api.PostSafetyChecks;
-import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
+import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest;
 import java.util.HashSet;
@@ -29,7 +29,7 @@ import org.springframework.web.reactive.function.client.WebClientException;
 @RequiredArgsConstructor
 public class PostSafetyCheckService implements PostSafetyChecks {
     private final WxClient wx;
-    private final UserWechatIdentityService users;
+    private final MiniProgramIdentity users;
     private final AuditReservationService reservations;
     private final ContentAuditLogMapper logs;
 

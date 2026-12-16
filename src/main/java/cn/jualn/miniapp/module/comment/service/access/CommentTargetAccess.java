@@ -10,7 +10,7 @@ import cn.jualn.miniapp.module.comment.mapper.CommentMapper;
 import cn.jualn.miniapp.module.comment.model.CommentStatus;
 import cn.jualn.miniapp.module.post.PostProblems;
 import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
-import cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess;
+import cn.jualn.miniapp.module.publicevent.service.query.PublicEventPublicAccess;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

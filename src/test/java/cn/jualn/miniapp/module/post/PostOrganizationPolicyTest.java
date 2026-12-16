@@ -18,7 +18,7 @@ import cn.jualn.miniapp.module.post.service.author.EditablePost;
 import cn.jualn.miniapp.module.post.service.mentor.PostCommentPermissions;
 import cn.jualn.miniapp.module.post.service.mentor.UnavailableMentorQualification;
 import cn.jualn.miniapp.module.post.web.PostEditRequest;
-import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
+import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -64,7 +64,7 @@ class PostOrganizationPolicyTest {
         assertNotEquals(tags.tag(one,1),tags.tag(reorder,1));assertNotEquals(tags.tag(one,1),tags.tag(one,2));
     }
     @Test void textAndCandidateMediaDecisionsAreStrictAndCannotPublishViaCallback() {
-        var wx=mock(WxClient.class);var users=mock(UserWechatIdentityService.class);var reserve=mock(AuditReservationService.class);var logs=mock(ContentAuditLogMapper.class);
+        var wx=mock(WxClient.class);var users=mock(MiniProgramIdentity.class);var reserve=mock(AuditReservationService.class);var logs=mock(ContentAuditLogMapper.class);
         when(users.getMiniOpenid(7L)).thenReturn("trusted-openid");
         var safety=new PostSafetyCheckService(wx,users,reserve,logs);
         var response=new WxMsgSecCheckResponse();response.setErrcode(0);var result=new WxMsgSecCheckResponse.ResultInfo();result.setSuggest("pass");response.setResult(result);

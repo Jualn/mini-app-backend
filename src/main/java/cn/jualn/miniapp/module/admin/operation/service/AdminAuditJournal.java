@@ -1,40 +1,43 @@
 package cn.jualn.miniapp.module.admin.operation.service;
 
 import cn.jualn.miniapp.config.TimeConfig;
-import cn.jualn.miniapp.common.time.PlatformTime;
-
-import cn.jualn.miniapp.module.admin.operation.bo.AdminAuditBO.*;
 import cn.jualn.miniapp.module.admin.operation.mapper.AdminAuditMapper;
+import cn.jualn.miniapp.module.admin.operation.mapper.AdminAuditRow;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels;
-import com.fasterxml.jackson.databind.*;
-import com.fasterxml.jackson.databind.node.*;
-
-import java.time.*;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeFormatterBuilder;
-import java.time.format.DateTimeParseException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.*;
-
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.*;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import static cn.jualn.miniapp.module.admin.operation.service.AuditTime.wire;
+import static cn.jualn.miniapp.module.admin.operation.service.RecordedAuditFacts.row;
 
 /**
- * Durable acceptance in the owning transaction. No transport interception or request-body logging.
+ * Accepts owner-confirmed facts in the owning transaction. Operation and derived duty events
+ * remain ordered together; neither HTTP request bodies nor live grants are historical evidence.
  */
 @Service
-@RequiredArgsConstructor
 @Transactional(propagation = Propagation.MANDATORY)
 public class AdminAuditJournal {
     private final AdminAuditMapper mapper;
     private final ObjectMapper json;
+    private final AuditFactJson facts;
+    private final RecordedAuditFacts records;
+
+    public AdminAuditJournal(AdminAuditMapper mapper, ObjectMapper json) {
+        this.mapper = mapper;
+        this.json = json;
+        this.facts = new AuditFactJson(json);
+        this.records = new RecordedAuditFacts(mapper, facts);
+    }
 
     public static LocalDateTime utcBusiness(LocalDateTime time) {
         return time.atZone(TimeConfig.BUSINESS_ZONE).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
-    }
-
-    public static String wire(LocalDateTime time) {
-        return DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(time.atOffset(ZoneOffset.UTC));
     }
 
     public void operation(String event, long actor, String op, String type, String target, LocalDateTime utc) {
@@ -43,17 +46,7 @@ public class AdminAuditJournal {
             throw new IllegalArgumentException("Audit requires canonical operation and confirmed target");
         var attempt = AdminAuditAttemptContext.confirmed(actor, op, type, target);
         if (attempt != null) attempt.successEvent = event;
-        Row row = row("O:" + event, "OPERATION", op, op, actor, type, target, utc);
-        ObjectNode body = json.createObjectNode();
-        body.put("eventId", row.getId());
-        body.put("occurredAt", wire(utc));
-        body.set("actor", actor(actor));
-        body.put("operationId", op);
-        body.put("targetType", type);
-        body.put("targetId", target);
-        body.put("result", "SUCCEEDED");
-        body.set("relatedRecords", json.valueToTree(List.of(new Reference("AUDIT_EVENT", row.getId()))));
-        append(row, body);
+        appendOperation(event, actor, op, type, target, utc, "SUCCEEDED", true);
     }
 
     public void confirmed(long actor, String operation, String type, String target) {
@@ -61,19 +54,25 @@ public class AdminAuditJournal {
     }
 
     public void attemptResult(String event, long actor, String operation, String type, String target, String result) {
-        var now = LocalDateTime.now(ZoneOffset.UTC);
-        Row row = row("O:" + event, "OPERATION", operation, operation, actor, type, target, now);
+        appendOperation(event, actor, operation, type, target, LocalDateTime.now(ZoneOffset.UTC), result, false);
+    }
+
+    private void appendOperation(String event, long actor, String operation, String type, String target,
+                                 LocalDateTime utc, String result, boolean ownerAccepted) {
+        AdminAuditRow row = row("O:" + event, "OPERATION", operation, operation, actor, type, target, utc);
         row.setResult(result);
-        var body = json.createObjectNode();
+        ObjectNode body = json.createObjectNode();
         body.put("eventId", row.getId());
-        body.put("occurredAt", wire(now));
-        body.set("actor", actor(actor));
+        body.put("occurredAt", wire(utc));
+        body.set("actor", facts.actor(actor));
         body.put("operationId", operation);
         body.put("targetType", type);
         body.put("targetId", target);
         body.put("result", result);
-        body.set("relatedRecords", json.createArrayNode());
-        append(row, body);
+        if (ownerAccepted)
+            body.set("relatedRecords", json.valueToTree(List.of(new AuditReference("AUDIT_EVENT", row.getId()))));
+        else body.set("relatedRecords", json.createArrayNode());
+        records.append(row, body);
     }
 
     public void duty(String event, String group, long actor, String source, String action, String user, String person,
@@ -82,8 +81,8 @@ public class AdminAuditJournal {
     }
 
     public void dutyWithReferences(String event, String group, long actor, String source, String action, String user, String person,
-                                   String recordKind, String recordId, JsonNode before, JsonNode after, LocalDateTime utc, List<Reference> dependencies) {
-        Row row = row("D:" + event, "DUTY", source, source, actor, recordKind, recordId, utc);
+                                   String recordKind, String recordId, JsonNode before, JsonNode after, LocalDateTime utc, List<AuditReference> dependencies) {
+        AdminAuditRow row = row("D:" + event, "DUTY", source, source, actor, recordKind, recordId, utc);
         row.setTargetUser(user);
         row.setTargetPerson(person);
         ObjectNode body = json.createObjectNode();
@@ -93,59 +92,36 @@ public class AdminAuditJournal {
         body.put("action", action);
         body.put("recordedAt", wire(utc));
         body.put("effectiveAt", wire(utc));
-        body.set("actor", actor(actor));
+        body.set("actor", facts.actor(actor));
         if (user != null) body.put("targetUserId", user);
         if (person != null) body.put("targetPersonId", person);
         body.put("reason", "Reason retained by source owner; free text redacted");
-        var references = new ArrayList<Reference>();
-        references.add(new Reference(recordKind, recordId));
+        var references = new ArrayList<AuditReference>();
+        references.add(new AuditReference(recordKind, recordId));
         references.addAll(dependencies);
         body.set("relatedRecords", json.valueToTree(references.stream().distinct().toList()));
-        body.set("before", state(before));
-        body.set("after", state(after));
-        append(row, body);
+        body.set("before", facts.state(before));
+        body.set("after", facts.state(after));
+        records.append(row, body);
         if (Set.of("REVOKE", "INVALIDATE", "EXPIRE").contains(action))
-            invalidateDependents(recordKind, recordId, row.getId(), utc);
+            records.invalidateDependents(recordKind, recordId, row.getId(), utc);
     }
 
     public void personFact(String event, String group, long actor, String operation, String aggregate, String resource, String person,
                            String before, String after, LocalDateTime utc) {
         operation(event, actor, operation, aggregate, resource, utc);
-        String source = "BINDING".equals(aggregate) ? "BINDING" : "SCOPE".equals(aggregate) ? "SCOPE" :
-                "MENTOR".equals(aggregate) ? "QUALIFICATION" : "PERSON".equals(aggregate) ?
-                        (operation.toLowerCase(java.util.Locale.ROOT).contains("member") ? "MEMBERSHIP" : "QUALIFICATION") : null;
-        if (source == null || "MENTOR".equals(aggregate) && !"changeMentorQualification".equals(operation)) return;
-        String kind = switch (source) {
-            case "BINDING" -> "PERSON_BINDING";
-            case "SCOPE" -> "SCOPE_GRANT";
-            case "MEMBERSHIP" -> "MEMBERSHIP_CHANGE";
-            default -> "QUALIFICATION_CHANGE";
-        };
-        JsonNode b = decode(before), a = decode(after);
-        if ("QUALIFICATION".equals(source)) {
-            if (b.hasNonNull("currentRecord")) b = b.get("currentRecord");
-            if (a.hasNonNull("currentRecord")) a = a.get("currentRecord");
-        }
-        String user = text(a, "granteeUserId");
-        if (user == null) user = text(a, "userId");
-        String factId = resource;
-        if ("QUALIFICATION".equals(source)) for (String field : List.of("qualificationId", "recordId")) {
-            if (a.hasNonNull(field)) {
-                factId = a.get(field).asText();
-                break;
-            }
-            if (b.hasNonNull(field)) {
-                factId = b.get(field).asText();
-                break;
-            }
-        }
-        duty(event, group == null ? event : group, actor, source, b.isNull() ? "GRANT" : a.path("status").asText().equals("REVOKED") ? "REVOKE" : "CHANGE", user, person, kind, factId, b, a, utc);
-        if ("MEMBERSHIP".equals(source)) {
+        var change = PersonAuditFacts.project(operation, aggregate, resource, before, after, facts);
+        if (change == null) return;
+        duty(event, group == null ? event : group, actor, change.source(), change.action(), change.user(), person,
+                change.kind(), change.factId(), change.before(), change.after(), utc);
+        if ("MEMBERSHIP".equals(change.source())) {
+            var b = change.before();
+            var a = change.after();
             var ended = new HashSet<>(b.findValuesAsText("membershipId"));
             ended.removeAll(a.findValuesAsText("membershipId"));
-            for (String membership : ended) invalidateDependents("MEMBERSHIP_CHANGE", membership, "D:" + event, utc);
-            var previous = membershipFacts(b);
-            var current = membershipFacts(a);
+            for (String membership : ended) records.invalidateDependents("MEMBERSHIP_CHANGE", membership, "D:" + event, utc);
+            var previous = PersonAuditFacts.memberships(b);
+            var current = PersonAuditFacts.memberships(a);
             for (var entry : current.entrySet())
                 if (!previous.containsKey(entry.getKey())) {
                     var member = entry.getValue();
@@ -168,17 +144,6 @@ public class AdminAuditJournal {
         }
     }
 
-    private Map<String, JsonNode> membershipFacts(JsonNode value) {
-        var result = new LinkedHashMap<String, JsonNode>();
-        for (var member : value.path("currentMemberships"))
-            if (member.hasNonNull("membershipId")) result.put(member.get("membershipId").asText(), member);
-        return result;
-    }
-
-    private String text(JsonNode node, String field) {
-        return node.hasNonNull(field) ? node.get(field).asText() : null;
-    }
-
     /** Stable authority facts needed by delegation audit, not a persistence projection. */
     public record DelegationAuditFacts(String id, long granteeUserId, String rootAssignmentId,
                                        LocalDateTime grantedAt, LocalDateTime expiresAt) {}
@@ -193,12 +158,12 @@ public class AdminAuditJournal {
         state.put("validFrom", wire(authority.grantedAt()));
         state.put("expiresAt", wire(authority.expiresAt()));
         state.set("targets", tree(ceilings.stream().map(c -> c.target()).distinct().toList()));
-        var refs = new ArrayList<Reference>();
-        refs.add(new Reference("ROLE_ASSIGNMENT", authority.rootAssignmentId()));
+        var refs = new ArrayList<AuditReference>();
+        refs.add(new AuditReference("ROLE_ASSIGNMENT", authority.rootAssignmentId()));
         String person = null;
         for (var b : bindings) {
-            refs.add(new Reference("PERSON_BINDING", b.bindingId()));
-            refs.add(new Reference("MEMBERSHIP_CHANGE", b.membershipId()));
+            refs.add(new AuditReference("PERSON_BINDING", b.bindingId()));
+            refs.add(new AuditReference("MEMBERSHIP_CHANGE", b.membershipId()));
             if (b.userId() == authority.granteeUserId()) person = b.personId();
         }
         var after = state.deepCopy();
@@ -207,7 +172,12 @@ public class AdminAuditJournal {
                 "GRANT".equals(action) ? null : state, after, at, refs);
     }
 
-    public void unifiedScope(cn.jualn.miniapp.module.person.bo.PersonBusinessScopeBO.Scope scope,
+    /** The grant facts used by audit, without selection JSON, revocation text or a Person object. */
+    public record ScopeAuditFacts(String id, long granteeUserId, String dutyCode, String assignmentId,
+                                  String authorityId, String rootAssignmentId, LocalDateTime grantedAt,
+                                  LocalDateTime expiresAt, String changeId) {}
+
+    public void unifiedScope(ScopeAuditFacts scope,
                              UnifiedModels.Selection selection,
                              List<UnifiedModels.Binding> bindings,
                              long actor, String group, String action, LocalDateTime at) {
@@ -222,15 +192,15 @@ public class AdminAuditJournal {
         state.set("assignmentIds", tree(List.of(scope.assignmentId())));
         state.set("scopeGrantIds", tree(List.of(scope.id())));
         if (scope.authorityId() != null) state.put("delegationAuthorityId", scope.authorityId());
-        var refs = new ArrayList<Reference>();
-        refs.add(new Reference("ROLE_ASSIGNMENT", scope.assignmentId()));
-        refs.add(new Reference("DUTY_CHANGE", scope.changeId()));
-        if (scope.authorityId() != null) refs.add(new Reference("DELEGATION_AUTHORITY", scope.authorityId()));
-        if (scope.rootAssignmentId() != null) refs.add(new Reference("ROLE_ASSIGNMENT", scope.rootAssignmentId()));
+        var refs = new ArrayList<AuditReference>();
+        refs.add(new AuditReference("ROLE_ASSIGNMENT", scope.assignmentId()));
+        refs.add(new AuditReference("DUTY_CHANGE", scope.changeId()));
+        if (scope.authorityId() != null) refs.add(new AuditReference("DELEGATION_AUTHORITY", scope.authorityId()));
+        if (scope.rootAssignmentId() != null) refs.add(new AuditReference("ROLE_ASSIGNMENT", scope.rootAssignmentId()));
         String person = null;
         for (var b : bindings) {
-            refs.add(new Reference("PERSON_BINDING", b.bindingId()));
-            refs.add(new Reference("MEMBERSHIP_CHANGE", b.membershipId()));
+            refs.add(new AuditReference("PERSON_BINDING", b.bindingId()));
+            refs.add(new AuditReference("MEMBERSHIP_CHANGE", b.membershipId()));
             if (b.userId() == scope.granteeUserId()) {
                 person = b.personId();
                 state.put("bindingId", b.bindingId());
@@ -243,7 +213,7 @@ public class AdminAuditJournal {
             JsonNode before = null;
             if (!"GRANT".equals(action)) {
                 var prior = mapper.latestDuty(source, scope.id());
-                before = prior == null ? state : decode(prior.getPayload()).path("after");
+                before = prior == null ? state : facts.decode(prior.getPayload()).path("after");
                 if ("INVALIDATE".equals(action) && !"ACTIVE".equals(before.path("status").asText())) continue;
             }
             dutyWithReferences(group + ":" + source + ":" + scope.id(), group, actor, source, action,
@@ -252,146 +222,10 @@ public class AdminAuditJournal {
     }
 
     public void expireRecordedFacts(LocalDateTime now) {
-        if (mapper.lock() == null) throw new IllegalStateException("Missing audit guard");
-        for (var row : mapper.expiryCandidates(now)) {
-            var original = decode(row.getPayload());
-            var value = original.path("after").get("expiresAt");
-            if (value == null || value.isNull()) continue;
-            var expiry = PlatformTime.fromApiToUtc(java.time.OffsetDateTime.parse(value.asText()));
-            if (expiry.isAfter(now)) continue;
-            var primary = original.path("relatedRecords").get(0);
-            if (primary == null) throw new IllegalStateException("Missing audit reference");
-            transition(row, original, "EXPIRE", expiry, "expiry:" + row.getId(), now, null);
-        }
+        records.expireRecordedFacts(now);
     }
-
-    private void invalidateDependents(String kind, String id, String cause, LocalDateTime now) {
-        for (var row : mapper.dependent(kind, id)) {
-            var original = decode(row.getPayload());
-            // A dependent source can be invalidated once. Later rebinding cannot revive this source.
-            transition(row, original, "INVALIDATE", now, "source:" + row.getId(), now, cause);
-        }
-    }
-
-    private void transition(Row row, JsonNode original, String action, LocalDateTime effective, String identity, LocalDateTime recorded, String cause) {
-        String event = "D:" + identity;
-        if (mapper.exists(event) > 0 || mapper.exists("D:source:" + row.getId()) > 0 || mapper.exists("D:expiry:" + row.getId()) > 0)
-            return;
-        var primary = original.path("relatedRecords").get(0);
-        if (primary == null) throw new IllegalStateException("Missing audit reference");
-        var state = original.path("after").deepCopy();
-        ((ObjectNode) state).put("status", "EXPIRE".equals(action) ? "EXPIRED" : "SOURCE_INVALIDATED");
-        Row next = row(event, "DUTY", row.getSource(), row.getOperation(), 0, row.getTargetType(), row.getTargetId(), recorded);
-        next.setTargetUser(row.getTargetUser());
-        next.setTargetPerson(row.getTargetPerson());
-        ObjectNode body = ((ObjectNode) original).deepCopy();
-        body.put("eventId", event);
-        body.put("action", action);
-        body.put("recordedAt", wire(recorded));
-        body.put("effectiveAt", wire(effective));
-        body.set("actor", actor(0));
-        body.set("before", original.path("after"));
-        body.set("after", state);
-        body.put("reason", "EXPIRE".equals(action) ? "Recorded source reached its fixed expiry" : "Recorded dependency ended; original source is not restored");
-        if (cause != null) ((ArrayNode) body.get("relatedRecords")).add(tree(new Reference("AUDIT_EVENT", cause)));
-        append(next, body);
-        invalidateDependents(primary.path("kind").asText(), primary.path("id").asText(), next.getId(), recorded);
-    }
-
-    /**
-     * Closed allowlist; identifiers/codes originate from the owner's typed facts, never a raw command.
-     */
-    private JsonNode state(JsonNode input) {
-        if (input == null || input.isNull()) return NullNode.instance;
-        var output = json.createObjectNode();
-        for (String key : List.of("status", "dutyCode", "qualificationCode", "roleCode", "targets", "audienceTargets", "validFrom", "expiresAt", "assignmentIds", "scopeGrantIds", "delegationAuthorityId", "bindingId", "membershipId"))
-            if (input.has(key)) {
-                var value = input.get(key);
-                if ("validFrom".equals(key) && value.isNull()) continue;
-                output.set(key, value);
-            }
-        if (!output.hasNonNull("status")) {
-            if (input.hasNonNull("qualificationStatus")) output.set("status", input.get("qualificationStatus"));
-            else if (input.hasNonNull("grantedAt"))
-                output.put("status", input.hasNonNull("revokedAt") ? "REVOKED" : "ACTIVE");
-            else if (input.hasNonNull("presence")) output.set("status", input.get("presence"));
-            else output.put("status", "RECORDED");
-        }
-        if (input.has("validUntil") && !output.has("expiresAt")) output.set("expiresAt", input.get("validUntil"));
-        if (input.hasNonNull("target")) output.set("targets", tree(List.of(input.get("target"))));
-        if (input.hasNonNull("scopeGrantId"))
-            output.set("scopeGrantIds", tree(List.of(input.get("scopeGrantId").asText())));
-        if (input.hasNonNull("currentMemberships")) {
-            var targets = json.createArrayNode();
-            for (var membership : input.path("currentMemberships")) {
-                var target = json.createObjectNode();
-                target.put("type", "ORGANIZATION");
-                target.set("organizationId", membership.get("organizationId"));
-                targets.add(target);
-            }
-            output.set("targets", targets);
-            output.put("status", targets.isEmpty() ? "NONE" : "RECORDED");
-        }
-        if (input.hasNonNull("stageId")) output.set("qualificationCode", input.get("stageId"));
-        if (input.hasNonNull("qualificationStatus")) output.put("qualificationCode", "MENTOR");
-        for (String field : List.of("validFrom", "expiresAt"))
-            if (output.hasNonNull(field)) output.put(field, utcFactTime(output.get(field).asText()));
-        return output;
-    }
-
-    private String utcFactTime(String value) {
-        try {
-            return wire(PlatformTime.fromApiToUtc(OffsetDateTime.parse(value)));
-        } catch (DateTimeParseException noOffset) {
-            try {
-                return wire(LocalDateTime.parse(value));
-            } catch (DateTimeParseException legacy) {
-                var format = new DateTimeFormatterBuilder().appendPattern("uuuu-MM-dd HH:mm:ss")
-                        .appendFraction(java.time.temporal.ChronoField.NANO_OF_SECOND, 0, 9, true).toFormatter();
-                return wire(LocalDateTime.parse(value, format));
-            }
-        }
-    }
-
-    private static final ObjectMapper FACTS = new ObjectMapper().findAndRegisterModules().disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
     public JsonNode tree(Object value) {
-        return value == null ? NullNode.instance : FACTS.valueToTree(value);
-    }
-
-    public JsonNode decode(String value) {
-        if (value == null) return NullNode.instance;
-        try {
-            return json.readTree(value);
-        } catch (java.io.IOException e) {
-            throw new IllegalStateException("Invalid owner audit fact", e);
-        }
-    }
-
-    private ObjectNode actor(long user) {
-        var n = json.createObjectNode();
-        n.put("type", user == 0 ? "SYSTEM" : "USER");
-        if (user != 0) n.put("userId", Long.toString(user));
-        return n;
-    }
-
-    private Row row(String id, String kind, String source, String op, long actor, String type, String target, LocalDateTime utc) {
-        Row r = new Row();
-        r.setId(id);
-        r.setKind(kind);
-        r.setSource(source);
-        r.setOperation(op);
-        r.setActorUser(actor == 0 ? null : Long.toString(actor));
-        r.setTargetType(type);
-        r.setTargetId(target);
-        r.setRecordedAt(utc);
-        r.setResult("SUCCEEDED");
-        return r;
-    }
-
-    private void append(Row row, JsonNode body) {
-        if (mapper.lock() == null) throw new IllegalStateException("Missing audit guard");
-        row.setPayload(body.toString());
-        if (mapper.insert(row) != 1) throw new IllegalStateException("Audit acceptance failed");
+        return facts.tree(value);
     }
 }

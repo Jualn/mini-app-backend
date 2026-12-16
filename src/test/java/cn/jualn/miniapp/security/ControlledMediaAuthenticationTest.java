@@ -4,7 +4,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import cn.jualn.miniapp.config.WebMvcConfig;
 import cn.jualn.miniapp.web.ContextInterceptor;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
-import cn.jualn.miniapp.module.user.service.UserAccountService;
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import cn.jualn.miniapp.module.media.service.delivery.MediaContentService;
 import cn.jualn.miniapp.module.media.service.delivery.MediaContentResource;
 import cn.jualn.miniapp.module.media.web.delivery.MediaContentController;

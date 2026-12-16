@@ -19,12 +19,12 @@ import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistratio
 import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
 import cn.jualn.miniapp.module.eventcontent.bo.EventContactBO;
 import cn.jualn.miniapp.module.eventcontent.bo.EventActionBO;
-import cn.jualn.miniapp.module.publicevent.bo.PublicEventDetailBO;
-import cn.jualn.miniapp.module.publicevent.bo.PublicEventSubscriptionBO;
-import cn.jualn.miniapp.module.publicevent.web.CanonicalPublicEventController;
-import cn.jualn.miniapp.module.publicevent.web.PublicEventResourceConverter;
-import cn.jualn.miniapp.module.publicevent.service.PublicEventQueries;
-import cn.jualn.miniapp.module.publicevent.service.PublicEventSubscriptionService;
+import cn.jualn.miniapp.module.publicevent.model.PublicEventDetail;
+import cn.jualn.miniapp.module.publicevent.service.subscription.SubscriptionState;
+import cn.jualn.miniapp.module.publicevent.web.query.CanonicalPublicEventController;
+import cn.jualn.miniapp.module.publicevent.web.query.PublicEventResourceConverter;
+import cn.jualn.miniapp.module.publicevent.service.query.PublicEventQueries;
+import cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventSubscriptionService;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import cn.jualn.miniapp.module.media.web.attachment.CanonicalAttachmentController;
 import cn.jualn.miniapp.module.media.api.attachment.AttachmentConverter;
@@ -125,7 +125,7 @@ class CanonicalResourceMvcTest {
 
     @Test
     void publicEventPreservesMultipleContactsAndTerminalLifecycle() throws Exception {
-        var value = PublicEventDetailBO.builder().id(4L).title("Results").summary("Summary")
+        var value = PublicEventDetail.builder().id(4L).title("Results").summary("Summary")
                 .eventType(1).sourceName("Office").publishStatus(1).lifecycleStatus(1)
                 .contacts(List.of(new EventContactBO("one", "One", "123", null),
                         new EventContactBO("two", "Two", "456", null)))
@@ -214,7 +214,7 @@ class CanonicalResourceMvcTest {
     void subscriptionUsesPutAndOmitsTimestampForInactiveRelationship() throws Exception {
         when(subscriptions.subscribeWithState(9L)).thenReturn(new ActivitySubscriptionBO(true,
                 LocalDateTime.of(2026, 9, 13, 12, 0)));
-        when(eventSubscriptions.getSubscriptionState(4L)).thenReturn(new PublicEventSubscriptionBO(false, null));
+        when(eventSubscriptions.getSubscriptionState(4L)).thenReturn(new SubscriptionState(false, null));
         mvc.perform(put("/v1/activities/9/subscription")).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.subscribedAt").value("2026-09-13T12:00:00+08:00"));

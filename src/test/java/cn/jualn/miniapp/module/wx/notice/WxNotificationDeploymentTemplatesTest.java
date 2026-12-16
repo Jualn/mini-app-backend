@@ -11,8 +11,9 @@ import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.service.capability.NotificationCatalogQueries;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
-import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
-import cn.jualn.miniapp.module.wx.service.WxMiniNoticeSendService;
+import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
+import cn.jualn.miniapp.module.wx.notice.delivery.WxMiniNoticeSendService;
+import cn.jualn.miniapp.module.wx.notice.delivery.WxNotificationChannelAdapter;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
 import cn.jualn.miniapp.third.wx.dto.MiniSubscribeMessageRequest;
@@ -50,7 +51,7 @@ import static org.mockito.Mockito.when;
 class WxNotificationDeploymentTemplatesTest {
     private final WxProperties accounts = new WxProperties(null, new WxProperties.Ma("fixture-ma", "synthetic-secret", null, null));
     private final WxClient provider = mock(WxClient.class);
-    private final UserWechatIdentityService identities = mock(UserWechatIdentityService.class);
+    private final MiniProgramIdentity identities = mock(MiniProgramIdentity.class);
     private final WxNotificationTemplateRenderer renderer = new WxNotificationTemplateRenderer();
 
     static WxNotificationTemplateProperties configuration() throws Exception {
@@ -117,7 +118,7 @@ class WxNotificationDeploymentTemplatesTest {
             var binding = entry.getValue();
             var values = frozen();
             if (binding.getScenario().equals("MENTOR_QA_ANSWER")) values.put("mentorAnswer", true);
-            var snapshot = sender.prepareDelivery(NotifyType.valueOf(binding.getNotificationType()), values);
+            var snapshot = sender.prepare(NotifyType.valueOf(binding.getNotificationType()), values);
             assertEquals(entry.getKey(), snapshot.bindingRef());
             assertEquals(properties.getDefinitions().get(binding.getDefinitionRef()).getFields().keySet(), snapshot.data().keySet());
             assertTrue(snapshot.pagePath().contains("notificationId=71"));
@@ -137,9 +138,9 @@ class WxNotificationDeploymentTemplatesTest {
         var properties = configuration();
         var registry = new WxNotificationTemplateRegistry(properties, accounts);
         var sender = sender(registry);
-        var ordinary = sender.prepareDelivery(NotifyType.POST_COMMENTED, frozen());
+        var ordinary = sender.prepare(NotifyType.POST_COMMENTED, frozen());
         var formal = frozen(); formal.put("mentorAnswer", true);
-        var answer = sender.prepareDelivery(NotifyType.POST_COMMENTED, formal);
+        var answer = sender.prepare(NotifyType.POST_COMMENTED, formal);
         assertEquals("BG9O2XEYbm3G6ulpVMmB91jHBNLScKjs6Vq620uvAHQ", ordinary.templateId());
         assertEquals("DC9OS51VOfw7Ysf9wwxrWNOw3OTqylM40v5MthgERlg", answer.templateId());
         assertNotEquals(ordinary.bindingRef(), answer.bindingRef());
@@ -147,15 +148,15 @@ class WxNotificationDeploymentTemplatesTest {
         var withoutAnswer = new WxNotificationTemplateRegistry(properties, accounts);
         assertNotNull(withoutAnswer.resolve("POST_COMMENTED", sender.channel()));
         assertNull(withoutAnswer.resolve("POST_COMMENTED", sender.channel(), formal));
-        assertThrows(ContractProblemException.class, () -> sender(withoutAnswer).prepareDelivery(NotifyType.POST_COMMENTED, formal));
+        assertThrows(ContractProblemException.class, () -> sender(withoutAnswer).prepare(NotifyType.POST_COMMENTED, formal));
     }
 
     @Test void mandatoryReviewFactsAndRegistrationDeadlineCannotBeInvented() throws Exception {
         var registry = new WxNotificationTemplateRegistry(configuration(), accounts);
         var values = frozen(); values.put("auditResult", "处理完毕");
-        assertThrows(ContractProblemException.class, () -> sender(registry).prepareDelivery(NotifyType.AUDIT_RESULT, values));
+        assertThrows(ContractProblemException.class, () -> sender(registry).prepare(NotifyType.AUDIT_RESULT, values));
         values.remove("registrationDeadlineTime");
-        assertThrows(ContractProblemException.class, () -> sender(registry).prepareDelivery(NotifyType.ACTIVITY_REGISTRATION_START_REMINDER, values));
+        assertThrows(ContractProblemException.class, () -> sender(registry).prepare(NotifyType.ACTIVITY_REGISTRATION_START_REMINDER, values));
     }
 
     @Test void learningReviewUsesTheBusinessInstantWithoutLosingTheShanghaiOffset() {
@@ -166,7 +167,7 @@ class WxNotificationDeploymentTemplatesTest {
                 mock(cn.jualn.miniapp.module.learningtask.mapper.LearningAssignmentMapper.class),
                 mock(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper.class),notices,
                 mock(cn.jualn.miniapp.infrastructure.async.job.JobService.class),clock,
-                mock(cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService.class));
+                mock(cn.jualn.miniapp.module.user.service.recipient.UserLearningTaskRecipientService.class));
         org.springframework.test.util.ReflectionTestUtils.setField(service,"noticeLedger",mock(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskNoticeMapper.class));
         service.accept(List.of(new cn.jualn.miniapp.module.learningtask.service.notification.TaskNotice("review:1","REVIEW_APPROVED",1,2,2L,"学习任务",null,null,null,null,null,"AVAILABLE")));
         var capture=ArgumentCaptor.forClass(cn.jualn.miniapp.module.notify.payload.NotifyPayload.class);

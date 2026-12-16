@@ -10,9 +10,7 @@ import cn.jualn.miniapp.module.article.entity.Article;
 import cn.jualn.miniapp.module.article.entity.ArticleCategory;
 import cn.jualn.miniapp.module.article.mapper.ArticleCategoryMapper;
 import cn.jualn.miniapp.module.article.mapper.ArticleMapper;
-import cn.jualn.miniapp.module.article.mapper.ArticlePublisherMapper;
 import cn.jualn.miniapp.module.article.model.ArticleTimestamp;
-import cn.jualn.miniapp.module.article.service.access.ArticleAuthorization;
 import cn.jualn.miniapp.module.article.service.access.ArticleOrganizationPolicy;
 import cn.jualn.miniapp.module.article.service.content.ArticleBodyCodec;
 import cn.jualn.miniapp.module.article.service.content.ArticleContentFields;
@@ -42,11 +40,9 @@ public class ArticleWriter {
     private final ArticleMapper articles;
     @Autowired private cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskArticleUsage taskUsage;
     private final ArticleCategoryMapper categories;
-    private final ArticlePublisherMapper publishers;
     private final MediaService media;
     private final MediaQueries mediaQueries;
     @Autowired private cn.jualn.miniapp.module.media.service.article.ArticleMediaService articleMedia;
-    private final ArticleAuthorization authorization;
     private final ArticleBodyCodec codec;
     private final ArticleOrganizationPolicy organizations;
     private final ObjectMapper json;
@@ -120,7 +116,7 @@ public class ArticleWriter {
             throw ContractProblemException.conflict("article-in-use","A published LearningTask references this Article");
         if (publish) {
             eligibility(new SaveArticleCommand(entity.getTitle(), entity.getSummary(), entity.getCategoryId(), entity.getPublisherId(),
-                    entity.getCoverAttachmentId(), readBody(entity), entity.getCommentsEnabled(), entity.getPublisherOrgId(),ArticleStoredFields.files(entity,json),ArticleStoredFields.read(entity.getSource(),json),true), true, operator);
+                    entity.getCoverAttachmentId(), readBody(entity), entity.getCommentsEnabled(), entity.getPublisherOrgId(),ArticleStoredFields.files(entity,json),ArticleStoredFields.source(entity, json),true), true, operator);
             freeze(entity, proof, expectedName);
             if (entity.getPublishedAt() == null) entity.setPublishedAt(ArticleTimestamp.now());
             entity.setLastPublishedAt(ArticleTimestamp.now());
@@ -173,7 +169,8 @@ public class ArticleWriter {
         if (publishing && !document.references().isEmpty()) organizations.require(operator, "media:read");
         mediaQueries.requireArticleAttachments(document.references());
         var files=command.attachmentIds()==null?List.<Long>of():command.attachmentIds();
-        ArticleContentFields.files(json.valueToTree(files.stream().map(String::valueOf).toList())); ArticleContentFields.source(command.source());
+        ArticleContentFields.files(json.valueToTree(files.stream().map(String::valueOf).toList()));
+        ArticleContentFields.validateSource(command.source());
         if(!files.isEmpty()) {organizations.require(operator,publishing?"media:read":"media:write");articleMedia.requireDocuments(files);}
         if (publishing) {
             List<ContractProblemException.Violation> errors = new ArrayList<>();
@@ -200,7 +197,7 @@ public class ArticleWriter {
 
     SaveArticleCommand preserve(SaveArticleCommand command,Article current) {
         return new SaveArticleCommand(command.title(),command.summary(),command.categoryId(),command.publisherId(),command.coverAttachmentId(),command.body(),command.commentsEnabled(),command.publisherOrgId(),
-            command.attachmentIds()==null?ArticleStoredFields.files(current,json):command.attachmentIds(),command.sourcePresent()?command.source():ArticleStoredFields.read(current.getSource(),json),true);
+            command.attachmentIds()==null?ArticleStoredFields.files(current,json):command.attachmentIds(),command.sourcePresent()?command.source():ArticleStoredFields.source(current, json),true);
     }
     private Article copy(Article entity) {
         var result = new Article();

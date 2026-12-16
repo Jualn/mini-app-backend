@@ -5,14 +5,14 @@ import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.comment.entity.Comment;
 import cn.jualn.miniapp.module.comment.mapper.CommentMapper;
 import cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper;
-import cn.jualn.miniapp.module.interact.service.InteractionSubjects;
+import cn.jualn.miniapp.module.interact.service.subject.InteractionSubjects;
 import cn.jualn.miniapp.module.notify.model.NotificationContent;
 import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
 import cn.jualn.miniapp.module.notify.payload.data.CommentNoticeData;
 import cn.jualn.miniapp.module.notify.payload.data.ReplyNoticeData;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import java.time.LocalDateTime;
 import lombok.Builder;
 import lombok.Data;
@@ -22,7 +22,7 @@ import lombok.RequiredArgsConstructor;
 final class ApprovedCommentNotifications {
     private final CommentMapper commentMapper;
     private final NotifyService notifyService;
-    private final UserService userService;
+    private final PublicProfiles userService;
     private final InteractionSubjects subjects;
     private final CommunityCommentMapper community;
 

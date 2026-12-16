@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.post.service.interaction;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.interact.service.InteractionSubject;
+import cn.jualn.miniapp.module.interact.api.InteractionSubject;
 import cn.jualn.miniapp.module.post.entity.Post;
 import cn.jualn.miniapp.module.post.mapper.PostMapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;

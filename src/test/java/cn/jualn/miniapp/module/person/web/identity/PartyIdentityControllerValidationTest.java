@@ -13,7 +13,7 @@ import cn.jualn.miniapp.module.person.service.profile.ManagedPersonIdentifierSer
 import cn.jualn.miniapp.module.person.service.roster.RosterApplicationThrottle;
 import cn.jualn.miniapp.module.person.service.support.PersonnelJournal;
 import cn.jualn.miniapp.module.person.web.qualification.QualificationProblemAdvice;
-import cn.jualn.miniapp.module.user.service.UserAccountService;
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;

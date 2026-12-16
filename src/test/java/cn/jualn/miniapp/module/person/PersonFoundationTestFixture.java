@@ -218,7 +218,7 @@ class PersonFoundationTestFixture {
     @org.springframework.context.annotation.ComponentScan(basePackages="cn.jualn.miniapp.module.person.service.roster",useDefaultFilters=false,
             includeFilters=@org.springframework.context.annotation.ComponentScan.Filter(type=org.springframework.context.annotation.FilterType.REGEX,pattern=".*PartyPersonnelCorrections"))
     static class Config {
-        @Bean cn.jualn.miniapp.module.user.service.UserAccountService qualificationUsers() {return org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserAccountService.class);}
+        @Bean cn.jualn.miniapp.module.user.service.account.UserAccountService qualificationUsers() {return org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.account.UserAccountService.class);}
         @Bean RosterApplicationThrottle qualificationThrottle() {return org.mockito.Mockito.mock(RosterApplicationThrottle.class);}
         @Bean DataSource dataSource() { return source(System.getProperty("person.test.jdbcUrl")); }
         @Bean JdbcTemplate jdbc(DataSource source) { return new JdbcTemplate(source); }

@@ -6,7 +6,7 @@ import cn.jualn.miniapp.module.media.model.attachment.AttachmentTarget;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess;
-import cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess;
+import cn.jualn.miniapp.module.publicevent.service.query.PublicEventPublicAccess;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertSame;

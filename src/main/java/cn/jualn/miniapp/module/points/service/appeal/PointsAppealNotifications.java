@@ -19,7 +19,7 @@ import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.points.mapper.PointsAssessmentMapper;
 import cn.jualn.miniapp.module.points.mapper.PointsAssessmentMapper.Appeal;
-import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
+import cn.jualn.miniapp.module.user.service.account.UserCurrentLoginAccess;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Set;

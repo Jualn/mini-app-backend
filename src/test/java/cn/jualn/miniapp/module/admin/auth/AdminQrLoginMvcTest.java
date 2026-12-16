@@ -1,7 +1,6 @@
 package cn.jualn.miniapp.module.admin.auth;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import org.springframework.http.HttpStatus;
 import cn.dev33.satoken.SaManager;
 import cn.dev33.satoken.config.SaTokenConfig;
 import cn.dev33.satoken.dao.SaTokenDaoDefaultImpl;
@@ -12,11 +11,10 @@ import cn.jualn.miniapp.web.ContextInterceptor;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.config.*;
 import cn.jualn.miniapp.module.admin.auth.store.AdminQrLoginStore;
-import cn.jualn.miniapp.module.admin.auth.bo.qrlogin.*;
-import cn.jualn.miniapp.module.admin.auth.controller.*;
-import cn.jualn.miniapp.module.admin.auth.converter.AdminQrLoginConverter;
-import cn.jualn.miniapp.module.admin.auth.service.*;
-import cn.jualn.miniapp.module.admin.auth.support.AdminBrowserSession;
+import cn.jualn.miniapp.module.admin.auth.model.*;
+import cn.jualn.miniapp.module.admin.auth.web.*;
+import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
+import cn.jualn.miniapp.module.admin.auth.service.qrlogin.*;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.*;
 import org.springframework.context.annotation.*;
@@ -30,7 +28,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-import static cn.jualn.miniapp.module.admin.auth.enums.AdminQrLoginV2Status.*;
+import static cn.jualn.miniapp.module.admin.auth.model.AdminQrLoginV2Status.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.*;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -66,7 +66,7 @@ class AdminQrLoginMvcTest {
         }
         @Bean AdminQrLoginService qrService() { return mock(AdminQrLoginService.class); }
         @Bean AdminTokenService tokenService() { return mock(AdminTokenService.class); }
-        @Bean cn.jualn.miniapp.module.user.service.UserAccountService users(){return mock(cn.jualn.miniapp.module.user.service.UserAccountService.class);}
+        @Bean cn.jualn.miniapp.module.user.service.account.UserAccountService users(){return mock(cn.jualn.miniapp.module.user.service.account.UserAccountService.class);}
         @Bean ContextInterceptor context(AdminTokenService tokens) { return new ContextInterceptor(tokens); }
     }
     @RestController static class ProtectedController {
@@ -92,8 +92,8 @@ class AdminQrLoginMvcTest {
         context.close(); StpUtil.setStpLogic(oldLogic); SaManager.setSaTokenDao(oldDao); SaManager.setSaTokenContext(oldContext); SaManager.setConfig(oldConfig);
         cn.dev33.satoken.strategy.SaStrategy.instance.routeMatcher = oldMatcher;
     }
-    private AdminQrSessionBO state(cn.jualn.miniapp.module.admin.auth.enums.AdminQrLoginV2Status status) {
-        return new AdminQrSessionBO("synthetic-session", status, 1791367320000L, 1500,
+    private AdminQrSession state(cn.jualn.miniapp.module.admin.auth.model.AdminQrLoginV2Status status) {
+        return new AdminQrSession("synthetic-session", status, 1791367320000L, 1500,
                 status == CONFIRMED || status == CONSUMED ? 1791367300000L : null,
                 status == CONSUMED ? 1791367301000L : null);
     }
@@ -110,8 +110,26 @@ class AdminQrLoginMvcTest {
         verifyNoInteractions(service);
     }
 
+    @Test void frozenLoginProfileUsesFieldsRatherThanJavaTypeNames() throws Exception {
+        var json = context.getBean(com.fasterxml.jackson.databind.ObjectMapper.class);
+        String saved = """
+                {"id":"9","displayName":"同学","avatarText":"同","authorizationModel":"ASSIGNMENT"}
+                """;
+        var profile = json.readValue(saved, AdminLoginProfile.class);
+        assertEquals(AdminLoginProfile.forAccount(9, "同学"), profile);
+        assertEquals(json.readTree(saved), json.readTree(json.writeValueAsString(profile)));
+
+        // Decoding historical fields must never infer current authorization from them.
+        String legacy = """
+                {"id":"9","displayName":"同学","avatarText":"同","roleCode":"LEGACY","permissions":["old"]}
+                """;
+        var earlier = json.readValue(legacy, AdminLoginProfile.class);
+        assertNull(earlier.authorizationModel());
+        assertEquals(json.readTree(legacy), json.readTree(json.writeValueAsString(earlier)));
+    }
+
     @Test void webRoutesUseDirectObjectsNumericIntervalIsoTimePngAndBareToken() throws Exception {
-        when(service.createSession(any())).thenReturn(new AdminQrCreatedBO(state(PENDING), "synthetic-secret"));
+        when(service.createSession(any())).thenReturn(new AdminQrChallenge(state(PENDING), "synthetic-secret"));
         mvc.perform(post(root)).andExpect(status().isCreated()).andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(header().string("Location", root + "/synthetic-session"))
                 .andExpect(jsonPath("$.session.pollIntervalMs").isNumber()).andExpect(jsonPath("$.session.expiresAt").isString())
@@ -122,8 +140,8 @@ class AdminQrLoginMvcTest {
         when(service.readCode(any(), any(), any())).thenReturn(new byte[]{1,2,3});
         mvc.perform(get(root + "/synthetic-session/code").header("X-Admin-Login-Secret", "owner"))
                 .andExpect(status().isOk()).andExpect(content().contentType("image/png")).andExpect(content().bytes(new byte[]{1,2,3}));
-        when(service.consumeSession(any(), any(), any())).thenReturn(new AdminQrLoginResultBO("synthetic-token",
-                new AdminQrIdentityBO("9", "同学", "同", null, null, null, "ASSIGNMENT"), System.currentTimeMillis() + 60_000));
+        when(service.consumeSession(any(), any(), any())).thenReturn(new AdminLoginResult("synthetic-token",
+                new AdminLoginProfile("9", "同学", "同", null, null, null, "ASSIGNMENT"), System.currentTimeMillis() + 60_000));
         mvc.perform(post(root + "/synthetic-session:consume").header("X-Admin-Login-Secret", "owner"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.token").value("synthetic-token")).andExpect(jsonPath("$.profile.id").value("9")).andExpect(jsonPath("$.profile.authorizationModel").value("ASSIGNMENT"))
                 .andExpect(jsonPath("$.profile.roleCode").doesNotExist()).andExpect(jsonPath("$.profile.permissions").doesNotExist())
@@ -136,8 +154,8 @@ class AdminQrLoginMvcTest {
     }
 
     @Test void sameOriginBrowserCanRestoreAndClearTheExistingSession() throws Exception {
-        var result = new AdminQrLoginResultBO("synthetic-token",
-                new AdminQrIdentityBO("9", "同学", "同", null, null, null, "ASSIGNMENT"), System.currentTimeMillis() + 60_000);
+        var result = new AdminLoginResult("synthetic-token",
+                new AdminLoginProfile("9", "同学", "同", null, null, null, "ASSIGNMENT"), System.currentTimeMillis() + 60_000);
         var cookie = new Cookie(AdminBrowserSession.COOKIE, result.token());
         when(service.consumeSession(any(), any(), any())).thenReturn(result);
         when(tokens.resumeBrowserSession(result.token())).thenReturn(result);
@@ -224,21 +242,18 @@ class AdminQrLoginMvcTest {
     }
 
     @Test void onlyTrustedRestrictedAdminSessionsCarryExitReason() throws Exception {
-        var users = mock(cn.jualn.miniapp.module.user.service.UserSessionProfiles.class);
-        var accounts = context.getBean(cn.jualn.miniapp.module.user.service.UserAccountService.class);
+        var users = mock(cn.jualn.miniapp.module.user.service.account.UserSessionProfiles.class);
+        var accounts = context.getBean(cn.jualn.miniapp.module.user.service.account.UserAccountService.class);
         var revoked = mock(cn.jualn.miniapp.module.admin.auth.store.AdminAuthStore.class);
         var qr = mock(AdminQrLoginStore.class);
         var authorization = mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class);
-        var actual = new AdminTokenService(users, accounts,
-                revoked,
-                new cn.jualn.miniapp.module.admin.auth.config.AdminAuthProperties(), qr,
-                context.getBean(com.fasterxml.jackson.databind.ObjectMapper.class), authorization);
+        var actual = new AdminTokenService(users, accounts, revoked, qr, authorization);
         when(tokens.requireAdminAccess()).thenAnswer(call -> actual.requireAdminAccess());
         String session = "ABCDEFGHIJKLMNOPQRSTUV";
         var logic = AdminStpUtil.STP_LOGIC;
         String token = logic.createTokenValue(9L, "default-device", 300, java.util.Map.of(
-                AdminTokenService.QR_MARKER, session,
-                cn.jualn.miniapp.module.user.service.UserAccountService.SESSION_VERSION, "1"));
+                AdminQrTokens.QR_MARKER, session,
+                cn.jualn.miniapp.module.user.service.account.UserAccountService.SESSION_VERSION, "1"));
         logic.createLoginSession(9L, new cn.dev33.satoken.stp.parameter.SaLoginParameter()
                 .setToken(token).setTimeout(300).setIsWriteHeader(false));
         when(qr.activated(eq(session), anyString(), eq(9L))).thenReturn(true);
@@ -262,7 +277,7 @@ class AdminQrLoginMvcTest {
                 .andExpect(jsonPath("$.code").value("ADMIN_ACCOUNT_RESTRICTED"));
 
         doNothing().when(accounts).requireSessionVersion(eq(9L), any());
-        var profile = new cn.jualn.miniapp.module.user.service.UserSessionProfiles.Profile(
+        var profile = new cn.jualn.miniapp.module.user.service.account.UserSessionProfiles.Profile(
                 null, cn.jualn.miniapp.module.user.enums.UserStatus.NORMAL);
         when(users.getUserProfile(9L)).thenReturn(profile);
         when(authorization.current(9L)).thenReturn(new cn.jualn.miniapp.module.authorization.model.RbacModels.Decision(

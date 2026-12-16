@@ -1,54 +1,56 @@
 package cn.jualn.miniapp.module.notify.service.creation;
 
-import cn.jualn.miniapp.config.TimeConfig;
-
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
+import cn.jualn.miniapp.module.notify.api.NotificationSource;
 import cn.jualn.miniapp.module.notify.entity.Notification;
-import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
-import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
 import cn.jualn.miniapp.module.notify.entity.NotificationPreference;
+import cn.jualn.miniapp.module.notify.mapper.NotificationMapper;
 import cn.jualn.miniapp.module.notify.mapper.NotificationPreferenceMapper;
 import cn.jualn.miniapp.module.notify.model.NotificationCategory;
 import cn.jualn.miniapp.module.notify.model.NotificationChannel;
+import cn.jualn.miniapp.module.notify.model.NotificationContent;
+import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
+import cn.jualn.miniapp.module.notify.service.NotificationObservation;
 import cn.jualn.miniapp.module.notify.service.delivery.NotificationDeliveryService;
-import cn.jualn.miniapp.module.user.service.UserNotificationIdentityService;
+import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
+import cn.jualn.miniapp.module.user.service.recipient.UserNotificationIdentityService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.MeterRegistry;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-import java.util.List;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Set;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Collection;
-import java.time.LocalDateTime;
-
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class NotificationCreationService implements cn.jualn.miniapp.module.notify.service.creation.NotificationAcceptance {
+public class NotificationCreationService implements NotificationAcceptance {
     private final NotificationMapper notificationMapper;
-    private final io.micrometer.core.instrument.MeterRegistry meters;
-    private final cn.jualn.miniapp.module.notify.service.inbox.NotificationInboxService inboxService;
+    private final MeterRegistry meters;
     private final NotificationDeliveryService deliveryService;
     private final RedisService redisService;
     private final SubjectExistenceService targetValidator;
     private final ObjectMapper objectMapper;
     private final NotificationPreferenceMapper preferenceMapper;
     private final UserNotificationIdentityService userIdentities;
-    private final List<cn.jualn.miniapp.module.notify.api.NotificationSource> sources;
+    private final List<NotificationSource> sources;
 
     /** Stable internal entry. Invalid input and conflicting identities fail the caller transaction. */
     @Transactional(rollbackFor = Exception.class)
@@ -58,11 +60,11 @@ public class NotificationCreationService implements cn.jualn.miniapp.module.noti
                 || payload.getSourceKey().isBlank() || payload.getSourceKey().length() > 190
                 || payload.getTitle() == null || payload.getTitle().isBlank() || payload.getTitle().length()>200
                 || payload.getContent()!=null && payload.getContent().length()>512
-                || payload.getAllowedChannels()!=null && payload.getAllowedChannels().stream().anyMatch(java.util.Objects::isNull)) {
+                || payload.getAllowedChannels()!=null && payload.getAllowedChannels().stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("Notification identity, recipient, type and title are required");
         }
         PlanningSnapshot planning=planningSnapshot(List.of(payload.getReceiverId()));
-        return processNotificationPayload(payload, planning, true);
+        return processNotificationPayload(payload, planning);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -77,29 +79,26 @@ public class NotificationCreationService implements cn.jualn.miniapp.module.noti
         for (NotifyPayload payload : payloads) processNotificationPayload(payload, planning);
     }
 
-    private void processNotificationPayload(NotifyPayload payload, PlanningSnapshot planning) {
-        processNotificationPayload(payload, planning, true);
-    }
-
-    private Result processNotificationPayload(NotifyPayload payload, PlanningSnapshot planning, boolean strict) {
+    private Result processNotificationPayload(NotifyPayload payload, PlanningSnapshot planning) {
         if (payload == null || payload.getReceiverId() == null || payload.getType() == null) {
             log.warn("[Notify] payload 非法，缺少 receiverId 或 type");
             return new Result(Outcome.SKIPPED, null);
         }
 
-        if (NotificationCategory.of(payload.getType()) == null) return new Result(Outcome.SKIPPED, null);
+        NotificationCategory category = NotificationCategory.of(payload.getType());
+        if (category == null) return new Result(Outcome.SKIPPED, null);
         String frozen = writeFrozenContent(payload);
-        if(strict && frozen.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>65536)
+        if (frozen.getBytes(StandardCharsets.UTF_8).length > 65536)
             throw new IllegalArgumentException("Notification snapshot exceeds 64 KiB");
         String source = payload.getSourceKey() == null ? null : NotificationReceiptIdentity.digest(payload.getSourceKey());
         String identity = NotificationReceiptIdentity.identity(payload);
-        String content = strict ? NotificationReceiptIdentity.digest(contentForIdentity(frozen) + ":" + (payload.getAllowedChannels()==null ? "default" : payload.getAllowedChannels().stream().map(Enum::name).sorted().toList())) : null;
+        String content = NotificationReceiptIdentity.digest(contentForIdentity(frozen) + ":" + (payload.getAllowedChannels()==null ? "default" : payload.getAllowedChannels().stream().map(Enum::name).sorted().toList()));
         if (source != null) {
-            notificationMapper.claimSource(source, identity, content, cn.jualn.miniapp.module.notify.service.NotificationObservation.now());
+            notificationMapper.claimSource(source, identity, content, NotificationObservation.now());
             var receipt = notificationMapper.lockSource(source);
             if (receipt != null) {
                 if (!identity.equals(receipt.getIdentityDigest())
-                        || strict && receipt.getContentDigest() != null && !content.equals(receipt.getContentDigest()))
+                        || (receipt.getContentDigest() != null && !content.equals(receipt.getContentDigest())))
                     throw new IllegalStateException("Notification source identity conflicts with its original fact");
                 if (receipt.getNotificationId() != null && receipt.getNotificationId() != 0) {
                     afterCommit(()->meters.counter("jualn.notification.creation","result","dedupe_suppressed").increment());
@@ -108,19 +107,19 @@ public class NotificationCreationService implements cn.jualn.miniapp.module.noti
             }
             Notification previous = notificationMapper.selectBySourceForUpdate(payload.getSourceKey());
             if (previous != null) {
-                if (!java.util.Objects.equals(previous.getUserId(), payload.getReceiverId())
-                        || !java.util.Objects.equals(previous.getType(), payload.getType().getCode())
-                        || !java.util.Objects.equals(previous.getSenderId(), payload.getSenderId())
-                        || !java.util.Objects.equals(previous.getTargetId(), payload.getTargetId())
-                        || !java.util.Objects.equals(previous.getTargetType(), payload.getTargetType() == null ? null : payload.getTargetType().getCode())
-                        || strict && !java.util.Objects.equals(previous.getContentPayload(), frozen))
+                if (!Objects.equals(previous.getUserId(), payload.getReceiverId())
+                        || !Objects.equals(previous.getType(), payload.getType().getCode())
+                        || !Objects.equals(previous.getSenderId(), payload.getSenderId())
+                        || !Objects.equals(previous.getTargetId(), payload.getTargetId())
+                        || !Objects.equals(previous.getTargetType(), payload.getTargetType() == null ? null : payload.getTargetType().getCode())
+                        || !Objects.equals(previous.getContentPayload(), frozen))
                     throw new IllegalStateException("Notification source conflicts with historical fact");
                 notificationMapper.finishSource(source, previous.getId(), previous.getCreatedAt());
                 return new Result(Outcome.DUPLICATE, previous.getId());
             }
         }
 
-        if (java.util.Objects.equals(payload.getSenderId(), payload.getReceiverId())) {
+        if (Objects.equals(payload.getSenderId(), payload.getReceiverId())) {
             return new Result(Outcome.SKIPPED, null);
         }
         if (shouldValidateTarget(payload)
@@ -130,8 +129,6 @@ public class NotificationCreationService implements cn.jualn.miniapp.module.noti
             return new Result(Outcome.SKIPPED, null);
         }
 
-        NotificationCategory category = NotificationCategory.of(payload.getType());
-        if (category == null) return new Result(Outcome.SKIPPED, null);
         Notification notification = Notification.builder()
                 // notification.created_at is second precision; avoid MySQL rounding into the future.
                 .createdAt(LocalDateTime.now(TimeConfig.BUSINESS_ZONE).truncatedTo(java.time.temporal.ChronoUnit.SECONDS))
@@ -149,12 +146,8 @@ public class NotificationCreationService implements cn.jualn.miniapp.module.noti
                 .isRead(0)
                 .build();
 
-        try {
-            notificationMapper.insert(notification);
-        } catch (DuplicateKeyException duplicate) {
-            // Source ownership was serialized above. Any other uniqueness failure is not dedupe.
-            throw duplicate;
-        }
+        // Source ownership was serialized above. Any other uniqueness failure is not dedupe.
+        notificationMapper.insert(notification);
         if (source != null) notificationMapper.finishSource(source, notification.getId(), notification.getCreatedAt());
         afterCommit(() -> meters.counter("jualn.notification.creation", "result", "created").increment());
         Set<NotificationChannel> enabled = new HashSet<>(planning.enabledChannels().getOrDefault(
@@ -177,7 +170,7 @@ public class NotificationCreationService implements cn.jualn.miniapp.module.noti
                 : category == NotificationCategory.AUDIT_RESULT ? "审核与处理结果已更新，请进入小程序查看。"
                 : category == NotificationCategory.LEARNING_TASK ? "学习任务有新进展，请进入小程序查看。" : payload.getContent();
         content.put("noticeSummary", summary);
-        content.put("eventTime", payload.getOccurredAt() == null ? cn.jualn.miniapp.module.notify.service.NotificationObservation.now() : payload.getOccurredAt());
+        content.put("eventTime", payload.getOccurredAt() == null ? NotificationObservation.now() : payload.getOccurredAt());
         if (payload.isMentorAnswer()) content.put("mentorAnswer", true);
         if (payload.getRegistrationDeadlineTime() != null) content.put("registrationDeadlineTime", payload.getRegistrationDeadlineTime());
         if (payload.getRecipientPersonId() != null) {
@@ -199,18 +192,18 @@ public class NotificationCreationService implements cn.jualn.miniapp.module.noti
             content.put("subject", snapshot.subject());
             content.put("target", snapshot.target());
         } else {
-            content.put("presentation", new cn.jualn.miniapp.module.notify.model.NotificationContent.Presentation(
+            content.put("presentation", new NotificationContent.Presentation(
                     payload.getTitle() == null || payload.getTitle().isBlank() ? "通知" : payload.getTitle(),
                     payload.getContent(), null, null, null,
                     payload.getType().isTimedReminder() ? payload.getTitle() : null, null));
             if (payload.getTargetId() != null && payload.getTargetType() != null) {
                 String id = payload.getTargetId().toString();
                 String subjectType = payload.getTargetType() == TargetType.EXAM ? "PUBLIC_EVENT" : payload.getTargetType().name();
-                content.put("subject", new cn.jualn.miniapp.module.notify.model.NotificationContent.Subject(subjectType, id));
+                content.put("subject", new NotificationContent.Subject(subjectType, id));
                 switch (payload.getTargetType()) {
-                    case POST -> content.put("target", cn.jualn.miniapp.module.notify.model.NotificationContent.post(id, null));
-                    case ACTIVITY -> content.put("target", new cn.jualn.miniapp.module.notify.model.NotificationContent.Target("ACTIVITY_DETAIL", null, null, id, null));
-                    case EXAM -> content.put("target", new cn.jualn.miniapp.module.notify.model.NotificationContent.Target("PUBLIC_EVENT_DETAIL", null, null, null, id));
+                    case POST -> content.put("target", NotificationContent.post(id, null));
+                    case ACTIVITY -> content.put("target", new NotificationContent.Target("ACTIVITY_DETAIL", null, null, id, null));
+                    case EXAM -> content.put("target", new NotificationContent.Target("PUBLIC_EVENT_DETAIL", null, null, null, id));
                     default -> { }
                 }
             }
@@ -224,7 +217,7 @@ public class NotificationCreationService implements cn.jualn.miniapp.module.noti
 
     private PlanningSnapshot planningSnapshot(Collection<Long> rawUserIds) {
         List<Long> userIds = rawUserIds == null ? List.of() : rawUserIds.stream()
-                .filter(java.util.Objects::nonNull).distinct().toList();
+                .filter(Objects::nonNull).distinct().toList();
         if (userIds.isEmpty()) return new PlanningSnapshot(Map.of(), Set.of());
         Set<Long> miniProgramUsers = userIdentities.miniProgramUsers(userIds);
         Map<PreferenceKey, Set<NotificationChannel>> enabled = new HashMap<>();

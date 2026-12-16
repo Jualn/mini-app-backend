@@ -22,7 +22,7 @@ class MentorAnswersTest {
     final MentorQuestions questions=mock(MentorQuestions.class);
     final CommunityCommentMapper comments=mock(CommunityCommentMapper.class);
     final ObjectMapper json=new ObjectMapper().findAndRegisterModules().disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-    final MentorAnswers answers=new MentorAnswers(qualification,questions,comments,json);
+    final MentorAnswers answers=new MentorAnswers(qualification,questions,comments,json,java.time.Clock.systemUTC());
     final Proof proof=new Proof(7L,"person","binding","qualification","2",OffsetDateTime.parse("2026-01-01T00:00:00Z"),new Profile("Original","Position","Unit"));
     Comment comment(String old,String newer) {
         var c=Comment.builder().id(1L).targetId(2L).userId(7L).mentorEvidence(old).mentorAttribution(newer).questionVersion("question").firstPublishedAt(java.time.LocalDateTime.of(2026,1,1,8,1)).build();

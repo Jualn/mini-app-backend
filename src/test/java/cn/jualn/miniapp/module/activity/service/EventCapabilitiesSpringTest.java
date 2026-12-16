@@ -28,15 +28,22 @@ import cn.jualn.miniapp.module.comment.mapper.CommentMapper;
 import cn.jualn.miniapp.module.comment.service.statistics.CommentCounters;
 import cn.jualn.miniapp.module.eventcontent.service.EventContactCodec;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
-import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
+import cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
-import cn.jualn.miniapp.module.publicevent.service.PublicEventProjection;
+import cn.jualn.miniapp.module.publicevent.service.projection.PublicEventProjection;
 import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
-import cn.jualn.miniapp.module.publicevent.service.*;
+import cn.jualn.miniapp.module.publicevent.service.interaction.PublicEventInteractionSubject;
+import cn.jualn.miniapp.module.publicevent.service.management.PublicEventAdminQueries;
+import cn.jualn.miniapp.module.publicevent.service.management.PublicEventDraftService;
+import cn.jualn.miniapp.module.publicevent.service.management.PublicEventLifecycleService;
+import cn.jualn.miniapp.module.publicevent.service.management.PublicEventNotifications;
+import cn.jualn.miniapp.module.publicevent.service.query.PublicEventDetails;
+import cn.jualn.miniapp.module.publicevent.service.query.PublicEventQueries;
+import cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventSubscriptionService;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.Connection;
 import java.util.concurrent.atomic.AtomicReference;
@@ -62,6 +69,7 @@ class EventCapabilitiesSpringTest {
     @Import({ActivityQueries.class, ActivityAdminQueries.class, ActivityDraftService.class,
             ActivityLifecycleService.class, ActivityReviewService.class, PublicEventQueries.class,
             PublicEventAdminQueries.class, PublicEventDraftService.class, PublicEventLifecycleService.class,
+            PublicEventDetails.class, PublicEventNotifications.class,
             ActivityInteractionSubject.class, PublicEventInteractionSubject.class, CommentCounters.class})
     static class Config {
         @Bean cn.jualn.miniapp.module.activity.service.query.ActivityPublicHistory history(){return mock(cn.jualn.miniapp.module.activity.service.query.ActivityPublicHistory.class);}
@@ -92,7 +100,7 @@ class EventCapabilitiesSpringTest {
         @Bean ActivityRegistrationService registration() { return mock(ActivityRegistrationService.class); }
         @Bean PublicEventSubscriptionService subscriptions() { return mock(PublicEventSubscriptionService.class); }
         @Bean TestMediaService media() { return mock(TestMediaService.class); }
-        @Bean UserService users() { return mock(UserService.class); }
+        @Bean PublicProfiles users() { return mock(PublicProfiles.class); }
         @Bean TimelineService timelines() { return mock(TimelineService.class); }
         @Bean RedisService cache() { return mock(RedisService.class); }
         @Bean InteractionLikeQueries interactions() { return mock(InteractionLikeQueries.class); }

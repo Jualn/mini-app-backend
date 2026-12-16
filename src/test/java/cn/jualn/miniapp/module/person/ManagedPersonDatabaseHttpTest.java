@@ -718,7 +718,7 @@ class ManagedPersonDatabaseHttpTest {
         var submissions=session.getMapper(cn.jualn.miniapp.module.learningtask.mapper.LearningSubmissionMapper.class);
         var previews=session.getMapper(cn.jualn.miniapp.module.learningtask.mapper.LearningPreviewMapper.class);
         var ledger=session.getMapper(cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper.class);
-        var recipients=new cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService(session.getMapper(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class));
+        var recipients=new cn.jualn.miniapp.module.user.service.recipient.UserLearningTaskRecipientService(session.getMapper(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class));
         var responsibility=new LearningTaskResponsibilities(context.getBean(PersonBusinessScopes.class),recipients);
         var actor=new java.util.concurrent.atomic.AtomicLong(1);
         var providers=org.mockito.Mockito.mock(TestTaskPorts.class);

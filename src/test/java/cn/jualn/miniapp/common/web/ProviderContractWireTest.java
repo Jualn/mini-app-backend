@@ -7,9 +7,10 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.common.exception.RateLimitedException;
 import cn.jualn.miniapp.config.JacksonConfig;
-import cn.jualn.miniapp.module.auth.controller.AuthController;
-import cn.jualn.miniapp.module.auth.service.AuthService;
-import cn.jualn.miniapp.module.auth.service.LoginAttemptLimiter;
+import cn.jualn.miniapp.module.auth.web.login.AuthController;
+import cn.jualn.miniapp.module.auth.service.session.OrdinarySessions;
+import cn.jualn.miniapp.module.auth.service.login.MiniProgramLogin;
+import cn.jualn.miniapp.module.auth.service.login.LoginAttemptLimiter;
 import cn.jualn.miniapp.module.comment.service.author.CreateCommentCommand;
 import cn.jualn.miniapp.module.comment.web.CommentController;
 import cn.jualn.miniapp.module.comment.web.CommentConverter;
@@ -27,6 +28,7 @@ import cn.jualn.miniapp.module.notify.service.capability.NotificationCatalogQuer
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationCenterService;
 import cn.jualn.miniapp.module.notify.service.inbox.PersonalNotificationInbox;
 import cn.jualn.miniapp.module.notify.service.preference.NotificationPreferences;
+import cn.jualn.miniapp.module.post.api.CommunityLifecycle;
 import cn.jualn.miniapp.module.post.PostProblems;
 import cn.jualn.miniapp.module.post.service.community.CommunityPost;
 import cn.jualn.miniapp.module.post.model.PostDetail;
@@ -83,7 +85,7 @@ class ProviderContractWireTest {
     @Test
     void writesReturnDeclaredStatusHeadersAndBody() throws Exception {
         var reports = mock(PersonalReports.class);
-        var auth = mock(AuthService.class);
+        var auth = mock(OrdinarySessions.class);
         var attempts = mock(LoginAttemptLimiter.class);
         doThrow(new RateLimitedException("Too many login attempts", 30)).when(attempts).require(anyString());
         doNothing().doThrow(new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE,
@@ -112,7 +114,7 @@ class ProviderContractWireTest {
                 new NotificationStream.Page(List.of(item), "next-page", true, "head"),
                 new NotificationStream.Page(List.of(), null, false, "head"));
         when(inbox.get("15")).thenReturn(item);
-        var submission = new CommunityPost.Submission(7L, new CommunityPost.Lifecycle(
+        var submission = new CommunityPost.Submission(7L, new CommunityLifecycle(
                 OffsetDateTime.parse("2026-12-10T12:00:00+08:00"), "v1", null, "PRIVATE", "CHECKING",
                 false, false, null), List.of("VIEW"), null);
         when(community.create(any(), org.mockito.ArgumentMatchers.eq("wire-example"))).thenReturn(submission);
@@ -123,7 +125,7 @@ class ProviderContractWireTest {
                 .likeCount(0).viewCount(0).commentCount(0).build(), submission));
         var mapper = new JacksonConfig().objectMapper(new Jackson2ObjectMapperBuilder());
         var mvc = MockMvcBuilders.standaloneSetup(
-                new AuthController(auth, attempts),
+                new AuthController(mock(MiniProgramLogin.class), auth, attempts),
                 new ReportController(reports),
                 new PostController(posts, community, mock(PostQueries.class),
                         mock(MediaService.class), Mappers.getMapper(PostConverter.class), editing,

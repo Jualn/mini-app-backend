@@ -11,7 +11,7 @@ import cn.jualn.miniapp.common.pagination.QueryBoundCursor;
 import cn.jualn.miniapp.module.article.service.access.ArticleAvailability;
 import cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions;
 import cn.jualn.miniapp.module.article.service.read.ArticleQueries;
-import cn.jualn.miniapp.module.user.service.UserCurrentLoginAccess;
+import cn.jualn.miniapp.module.user.service.account.UserCurrentLoginAccess;
 import java.time.LocalDateTime;
 import java.util.*;
 import lombok.RequiredArgsConstructor;

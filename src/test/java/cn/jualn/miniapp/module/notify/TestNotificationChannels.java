@@ -1,8 +1,9 @@
 package cn.jualn.miniapp.module.notify;
 
 import cn.jualn.miniapp.module.notify.channel.NotificationChannels;
-import cn.jualn.miniapp.module.wx.notice.WxNotificationChannelAdapter;
-import cn.jualn.miniapp.module.wx.service.*;
+import cn.jualn.miniapp.module.wx.notice.delivery.WxNotificationChannelAdapter;
+import cn.jualn.miniapp.module.wx.notice.delivery.WxMiniNoticeSendService;
+import cn.jualn.miniapp.module.wx.notice.delivery.WxMpNoticeSendService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 

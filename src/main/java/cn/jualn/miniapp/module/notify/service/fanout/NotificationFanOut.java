@@ -20,7 +20,7 @@ import cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
 import cn.jualn.miniapp.module.notify.async.BusinessNotificationJobPayload;
 import cn.jualn.miniapp.module.notify.reminder.ReminderSubjectStatus;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.user.service.recipient.BroadcastRecipients;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -40,7 +40,7 @@ public class NotificationFanOut {
     private final NotificationMapper notificationMapper;
     private final MeterRegistry meters;
     private final NotifyPlanMapper notifyPlanMapper;
-    private final UserService userService;
+    private final BroadcastRecipients userService;
     private final List<NotificationSource> sources;
     private final TransactionTemplate transactionTemplate;
     private static final int BATCH_SIZE = 100;

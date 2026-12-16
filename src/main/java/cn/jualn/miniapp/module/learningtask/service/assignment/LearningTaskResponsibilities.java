@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.learningtask.service.assignment;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentSubject;
 import cn.jualn.miniapp.module.learningtask.model.TaskRecipient;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
-import cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService;
+import cn.jualn.miniapp.module.user.service.recipient.UserLearningTaskRecipientService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

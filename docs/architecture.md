@@ -122,7 +122,7 @@ Search 的页面条件与 HTTP 请求分离。搜索列表和标签统计使用�
 
 Report 的个人受理、管理案件查询、处分与结案证据分责；处分通过 Content 调用目标 owner，结案与证据在原事务中提交。Subject 的存在性读取不授予查看、互动或处分资格。
 
-content/audit/subject 的跨表 Mapper 仅承担各自受控读取或锁定投影；任何目标写入仍委托数据所有者 Service，不因聚合查询例外扩大跨模块写权限。Content 的 `AdminContentQueries` 处理授权查询及举报证据投影，`AdminContentService` 收口目标锁、处分授权及操作分派。OfficialContent 的 `OfficialContentQueries` 管理公开与管理读取，`OfficialContentManagement` 组织编辑和发布准备，`OfficialPublicationWriter` 在原短事务内复核并提交。
+content/audit/subject 的跨表 Mapper 仅承担各自受控读取或锁定投影；任何目标写入仍委托数据所有者 Service，不因聚合查询例外扩大跨模块写权限。Content 的 `AdminContentPages` 处理授权分页与汇总，`AdminContentDetails` 负责管理详情及举报证据投影，`ContentModeration` 收口目标锁、处分授权及操作分派。举报案件本身的授权证明由 Report 的 `ReportTargetAuthorization` 提供。OfficialContent 的 `OfficialContentQueries` 管理公开与管理读取，`OfficialContentManagement` 组织编辑和发布准备，`OfficialPublicationWriter` 在原短事务内复核并提交。
 authorization 的 RbacMapper仅投影当前User ID、账号状态、旧角色与限制期限以判断资格，不写user_profile；限制时间使用User owner的北京时间语义，RBAC事实独立UTC。User限制/恢复/旧role修改在显式READ_COMMITTED事务、业务User锁之前调用统一ROOT guard；新User与无 Grant 的ASSIGNMENT Authority同事务建立。历史Authority显式初始化、整批切为ASSIGNMENT并建立唯一ROOT后才可启动强制Reader的新二进制，启动门禁拒绝缺失/损坏/LEGACY来源。当前没有通用账号删除或公共source切换入口；首次迁移owner见下文，其余未来写路径须遵守同一锁顺序。Sa粗权限候选不等于资源授权；Service检查真实namespace/动作及既有业务规则。
 
 ROOT 的首次初始化、计划交接及应急恢复由非应用 Bean 的 `RbacRootOperations` 执行，使用固定运维计划及审计回执。历史 LEGACY 首次来源迁移保留 `RbacInitialMigration`。当前普通业务授权统一由 Duty 提交生成关联任命。详见[运维手册](operations/runbook.md#root-运维与旧任命退出)。
@@ -240,7 +240,7 @@ Authorization 的界面职责快照由 `DutyCapabilityQueries` 读取，治理�
 
 PersonBusinessScopes 提供事务内的 gate、数据库时间、绑定和生命周期事实，以及既有事务内的组织批次和批次归属读取；消费者不依赖 Person Mapper。Points 报表保留交给本模块自己的只读批次投影，不接管人员批次写入。调用方仍拥有业务事务与既有锁顺序，不在重构时改为独立事务或异步授权。审核日志的旧自动检查汇总归 AutomaticAuditHistory，私有材料预占与结果归 PrivateMaterialAudits；材料和审核预占仍参与同一事务，远程检查仍在事务外。
 
-UserService 提供公开资料、批量简档及广播接收者读取；UserProfiles 负责本人资料和当前生效资料，AdminUserQueries 负责管理列表、详情与姓名，UserSessionProfiles 提供管理会话所需的昵称和当前账号状态，不决定授权。UserAccountService 拥有当前账号资格、限制及历史角色写入口，UserWechatIdentityService 拥有微信身份查询、首次注册和服务号绑定，UserAgreementService 拥有协议同意记录。调用方直接依赖所需能力；协议查询返回 UserAgreementBO，由 HTTP Converter 转为原有响应。UserCurrentLoginAccess 仍用于调用方事务内的锁定资格复核，不替代普通登录入口的限制到期归一化。
+PublicProfiles 提供公开资料与批量简档，BroadcastRecipients 枚举广播接收者；UserProfiles 负责本人资料和当前生效资料，AdminUserQueries 负责管理列表、详情与姓名，UserSessionProfiles 提供管理会话所需的昵称和当前账号状态，不决定授权。UserAccountService 拥有当前账号资格与会话版本读取，AccountRestrictions 拥有限制及历史角色写入口；LoginAccounts 负责微信登录账户创建与小程序标识更换，MiniProgramIdentity / OfficialAccountIdentity 分别提供小程序标识读取与服务号身份读取、绑定，UserAgreementService 拥有协议同意记录。调用方直接依赖所需能力；协议查询返回 UserAgreementBO，由 HTTP Converter 转为原有响应。UserCurrentLoginAccess 仍用于调用方事务内的锁定资格复核，不替代普通登录入口的限制到期归一化。
 
 ActivityQueries / PublicEventQueries 负责公开详情和列表，ActivityAdminQueries / PublicEventAdminQueries 负责管理查询，ActivityDraftService / PublicEventDraftService 拥有管理草稿及替换保存，ActivityLifecycleService / PublicEventLifecycleService 拥有发布、下架和生命周期迁移。已发布编辑使用同模块生命周期规则和提醒逻辑，仍在草稿用例持有主体行锁的原事务中执行；详情组装的模块内协作不作为跨模块 Entity 接口。ActivityReviewService 保留停用审核操作的拒绝语义，历史审核回调继续忽略，不恢复审核发布链。ActivityService / PublicEventService 仅保留已停用的普通用户写入口；公开访问与评论派生计数分别使用既有 PublicAccess 与 InteractionSubject，不依赖这些兼容接口。
 
@@ -248,7 +248,7 @@ Activity 的管理配置、可见范围、报名记录与服务场次绑定仍�
 
 InteractionLikes、InteractionShares、InteractionViews 分别拥有点赞、分享和浏览写用例，InteractionLikeQueries 提供当前用户点赞状态及可见历史，InteractionCounts 提供计数查询；调用方只依赖实际能力，不保留 InteractService 转发总入口。InteractionAccess 复用主体 owner 的当前可见性/写入锁定检查，并保留 Article 及其评论的条件登录与当前账号资格复核。LikeNotifications 冻结实际新增点赞的通知快照和既有 sourceKey，仍在点赞事务中创建通知意图；LikeCache 仅负责提交后的点赞状态与计数缓存同步。普通浏览仍写 Redis 增量，Article 仍写按用户/上海业务日期去重的浏览记录并重建统计；既有 InteractCountSyncTask 继续负责普通计数回写，本次不改变回写或恢复协议。
 
-PublicEvent 的订阅接口只返回业务状态或接收者 ID，不输出持久化 Entity。通知 fan-out 通过订阅 owner 的有上界查询同时应用 after / upper / limit；不能先取无上界页再在内存截掉超界账号。浏览计数的 Mapper 投影归 PublicEvent，不引用 Interact 的持久化 DTO。媒体与 Timeline 的读写仍通过所属能力；共享 HTTP 表示/纯 Converter 复用不等于跨模块状态所有权。上述源码边界不替代真实数据库事务、通知恢复或客户端联调验收。
+PublicEventDetails 依据已经授权或锁定的主体组装详情，不调用个人互动查询；PublicEventNotifications 承接原事务内的提醒和通知协作。PublicEvent 的订阅接口只返回业务状态或接收者 ID，不输出持久化 Entity。通知 fan-out 通过订阅 owner 的有上界查询同时应用 after / upper / limit；不能先取无上界页再在内存截掉超界账号。浏览计数的 Mapper 投影归 PublicEvent，不引用 Interact 的持久化 DTO。媒体与 Timeline 的读写仍通过所属能力；共享 HTTP 表示/纯 Converter 复用不等于跨模块状态所有权。上述源码边界不替代真实数据库事务、通知恢复或客户端联调验收。
 
 ## 5. MyBatis 选型与字段读取
 
@@ -298,7 +298,7 @@ Q0/Q1/Q3 不使用 SELECT *。XML 优先显式列字段；完整 selectById 只�
 
 ### 账号会话安全边界
 
-UserAccountService拥有账号session_version的读取与封禁时原子推进；Authorization只保护目标和真实ROOT，不写User字段。auth签发普通JWT、admin/auth签发独立管理JWT时冻结该版本，MVC及AdminTokenService按当前主库值拒绝旧版本；账号限制、凭证失效和业务grant是不同事实。缺少claim的升级前凭证统一拒绝并要求重新登录，避免历史kickout失败的会话在旧限制到期后复活；不把资料revision或Authority.version复用成凭证版本。普通/admin当前Token注销由各认证owner调用Sa/QR存储，不依赖业务grant或当前NORMAL资格，存储异常不返回成功。Header是唯一凭证载体，客户端禁止自动重登录/重放注销。V78仅新增User列，不新增会话表或权限系统。
+UserAccountService 读取账号 session_version，AccountRestrictions 在封禁时原子推进该版本；Authorization只保护目标和真实ROOT，不写User字段。auth签发普通JWT、admin/auth签发独立管理JWT时冻结该版本，MVC及AdminTokenService按当前主库值拒绝旧版本；账号限制、凭证失效和业务grant是不同事实。缺少claim的升级前凭证统一拒绝并要求重新登录，避免历史kickout失败的会话在旧限制到期后复活；不把资料revision或Authority.version复用成凭证版本。普通/admin当前Token注销由各认证owner调用Sa/QR存储，不依赖业务grant或当前NORMAL资格，存储异常不返回成功。Header是唯一凭证载体，客户端禁止自动重登录/重放注销。V78仅新增User列，不新增会话表或权限系统。
 
 PersonBindingTrust校验当前绑定来源，ADMIN_MANUAL 与 ROSTER_EXACT_MATCH 均可用于普通 Person 本人业务；调用方继续通过 PersonBusinessScopes 公开投影逐次核对档案、账号和业务资格。Mentor 正式回答及当前认证是 A3 方案 A 的明确例外：只接受具有原子事件、永久收据、有权操作者和来源凭据的当前 ADMIN_MANUAL 绑定。已有自助绑定由有权管理员核实后沿原子重关联建立新 bindingId，可保持同一 User–Person 组合；不原地改历史、不延长资格、不继承旧候选或历史作者权限。
 

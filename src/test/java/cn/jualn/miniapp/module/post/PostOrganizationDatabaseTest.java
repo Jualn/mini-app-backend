@@ -17,7 +17,7 @@ import cn.jualn.miniapp.module.comment.service.article.ArticleComments;
 import cn.jualn.miniapp.module.comment.service.author.CommentService;
 import cn.jualn.miniapp.module.comment.service.mentor.PostQaCommentPolicy;
 import cn.jualn.miniapp.module.comment.service.author.CommentServiceImpl;
-import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
+import cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import cn.jualn.miniapp.module.media.enums.MediaType;
 import cn.jualn.miniapp.module.post.api.MentorQualification;
@@ -49,7 +49,7 @@ import cn.jualn.miniapp.module.post.web.PostNoStoreFilter;
 import cn.jualn.miniapp.module.post.web.dictionary.PostDictionaryController;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -334,7 +334,7 @@ class PostOrganizationDatabaseTest {
         capture("PostEditableRepresentation",mvc.perform(get("/v1/post/{id}",id).param("view","edit")).andExpect(status().isOk()).andExpect(jsonPath("attachmentItems[0].objectKey").doesNotExist()).andReturn());
     }
     @Test void likedDefaultNormalCanReturnSparsePageButAdvancesLikeCursor() {
-        long id=post(true,List.of());when(context.getBean(InteractionLikeQueries.class).pageUserLikes(any())).thenReturn(List.of(cn.jualn.miniapp.module.interact.bo.UserLikeBO.builder().id(500L).targetId(id).build()));
+        long id=post(true,List.of());when(context.getBean(InteractionLikeQueries.class).pageUserLikes(any())).thenReturn(List.of(cn.jualn.miniapp.module.interact.service.like.LikeHistoryEntry.builder().id(500L).targetId(id).build()));
         var normal=postQueries.pageUserLikedPosts(42L,null,1);assertTrue(normal.getList().isEmpty());assertTrue(normal.getHasMore());assertEquals(500L,normal.getNextCursor());
         assertEquals(id,postQueries.pageUserLikedPosts(42L,null,1,"ALL").getList().get(0).getId());
         assertEquals(id,postQueries.pageUserLikedPosts(42L,null,1,"MENTOR_QA").getList().get(0).getId());
@@ -370,10 +370,10 @@ class PostOrganizationDatabaseTest {
         } finally {cn.dev33.satoken.SaManager.setStpInterface(previous);cn.dev33.satoken.SaManager.getSaTokenContext().clearContext();}
     }
     @Configuration @EnableTransactionManagement
-    @Import({CommunitySubmissions.class,SavedPosts.class,cn.jualn.miniapp.module.post.service.personal.PersonalPostDetails.class,cn.jualn.miniapp.module.post.service.community.PostCommunityService.class,cn.jualn.miniapp.module.comment.service.community.CommunityCommentService.class,cn.jualn.miniapp.module.comment.service.community.CommunityVisibility.class,cn.jualn.miniapp.module.comment.service.community.CommentThreads.class,cn.jualn.miniapp.module.post.service.notification.PostCommunityNotifications.class,cn.jualn.miniapp.module.audit.service.safety.CommunitySafetyStates.class,cn.jualn.miniapp.module.post.service.query.PostQueries.class,cn.jualn.miniapp.module.post.service.governance.PostGovernanceService.class,
+    @Import({cn.jualn.miniapp.config.TimeConfig.class,CommunitySubmissions.class,SavedPosts.class,cn.jualn.miniapp.module.post.service.personal.PersonalPostDetails.class,cn.jualn.miniapp.module.post.service.community.PostCommunityService.class,cn.jualn.miniapp.module.comment.service.community.CommunityCommentService.class,cn.jualn.miniapp.module.comment.service.community.CommunityVisibility.class,cn.jualn.miniapp.module.comment.service.community.CommentThreads.class,cn.jualn.miniapp.module.post.service.notification.PostCommunityNotifications.class,cn.jualn.miniapp.module.audit.service.safety.CommunitySafetyStates.class,cn.jualn.miniapp.module.post.service.query.PostQueries.class,cn.jualn.miniapp.module.post.service.governance.PostGovernanceService.class,
             cn.jualn.miniapp.module.comment.service.query.CommentQueries.class,cn.jualn.miniapp.module.comment.service.governance.CommentGovernanceService.class,
             cn.jualn.miniapp.module.comment.service.statistics.CommentCounters.class,cn.jualn.miniapp.module.post.service.interaction.PostInteractionSubject.class,
-            cn.jualn.miniapp.module.audit.service.history.AutomaticAuditHistory.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,cn.jualn.miniapp.module.post.service.access.PostPublicAccess.class,PostServiceImpl.class,PostEditingService.class,PostOrganizationService.class,PostRepresentationTags.class,PostCursorCodec.class,PostCommentPermissions.class,PostQaCommentPolicy.class,PostAuditCallback.class,CommentServiceImpl.class,cn.jualn.miniapp.module.comment.service.publication.CommentAuditCallback.class,cn.jualn.miniapp.module.admin.operation.service.impl.AdminOperationLogServiceImpl.class})
+            cn.jualn.miniapp.module.audit.service.history.AutomaticAuditHistory.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,cn.jualn.miniapp.module.post.service.access.PostPublicAccess.class,PostServiceImpl.class,PostEditingService.class,PostOrganizationService.class,PostRepresentationTags.class,PostCursorCodec.class,PostCommentPermissions.class,PostQaCommentPolicy.class,PostAuditCallback.class,CommentServiceImpl.class,cn.jualn.miniapp.module.comment.service.publication.CommentAuditCallback.class,cn.jualn.miniapp.module.admin.operation.service.AdminOperationLogService.class})
     @cn.jualn.miniapp.module.post.OrdinaryGrowthTestConfiguration.Fixture
     static class Config {
         @Bean cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization() {return mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class);}
@@ -389,7 +389,7 @@ class PostOrganizationDatabaseTest {
         @Bean MapperFactoryBean<cn.jualn.miniapp.module.post.mapper.PostCommunityMapper> community(org.apache.ibatis.session.SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.post.mapper.PostCommunityMapper.class,s);}
         @Bean MapperFactoryBean<cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper> communityComments(org.apache.ibatis.session.SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper.class,s);}
         @Bean MapperFactoryBean<cn.jualn.miniapp.module.audit.mapper.ContentSafetyReviewMapper> safetyStates(org.apache.ibatis.session.SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.audit.mapper.ContentSafetyReviewMapper.class,s);}
-        @Bean cn.jualn.miniapp.module.user.service.UserAccountService accounts(){var a=mock(cn.jualn.miniapp.module.user.service.UserAccountService.class);when(a.getUserAuthInfo(anyLong())).thenReturn(cn.jualn.miniapp.module.user.bo.UserAuthBO.builder().status(cn.jualn.miniapp.module.user.enums.UserStatus.NORMAL).build());return a;}
+        @Bean cn.jualn.miniapp.module.user.service.account.UserAccountService accounts(){var a=mock(cn.jualn.miniapp.module.user.service.account.UserAccountService.class);when(a.canWriteCommunityContent(anyLong())).thenReturn(true);return a;}
         @Bean cn.jualn.miniapp.module.audit.service.safety.ContentSafetyInvalidation invalidation(){return mock(cn.jualn.miniapp.module.audit.service.safety.ContentSafetyInvalidation.class);}
         @Bean MapperFactoryBean<PostMapper> posts(SqlSessionFactory s) {return mapper(PostMapper.class,s);}
         @Bean MapperFactoryBean<PostOrganizationMapper> organization(SqlSessionFactory s) {return mapper(PostOrganizationMapper.class,s);}
@@ -407,23 +407,23 @@ class PostOrganizationDatabaseTest {
         @Bean cn.jualn.miniapp.module.notify.api.NotifyService notifier() {return mock(cn.jualn.miniapp.module.notify.api.NotifyService.class);}
         @Bean MentorQualification qualification() {return mock(MentorQualification.class);}
         @Bean PostSafetyChecks safety() {return mock(PostSafetyChecks.class);}
-        @Bean cn.jualn.miniapp.module.interact.service.InteractionSubjects subjects(cn.jualn.miniapp.module.post.service.interaction.PostInteractionSubject posts) {return new cn.jualn.miniapp.module.interact.service.InteractionSubjects(List.of(posts));}
+        @Bean cn.jualn.miniapp.module.interact.service.subject.InteractionSubjects subjects(cn.jualn.miniapp.module.post.service.interaction.PostInteractionSubject posts) {return new cn.jualn.miniapp.module.interact.service.subject.InteractionSubjects(List.of(posts));}
         @Bean RedisService redis() {return mock(RedisService.class);}
         @Bean SubjectExistenceService target() {return mock(SubjectExistenceService.class);}
         @Bean TestMediaService media() {var m=mock(TestMediaService.class);when(m.listAttachments(any(),any())).thenReturn(List.of());when(m.listSimpleAttachments(any(),any())).thenReturn(List.of());when(m.batchListSimpleAttachments(any(),any())).thenReturn(Map.of());return m;}
-        @Bean cn.jualn.miniapp.module.interact.service.InteractionCounts interactionCounts() {
-            var counts=mock(cn.jualn.miniapp.module.interact.service.InteractionCounts.class);
+        @Bean cn.jualn.miniapp.module.interact.service.count.InteractionCounts interactionCounts() {
+            var counts=mock(cn.jualn.miniapp.module.interact.service.count.InteractionCounts.class);
             when(counts.batchGetLikeCount(any(),any())).thenReturn(Map.of());
             when(counts.batchGetViewCount(any(),any())).thenReturn(Map.of());
             return counts;
         }
         @Bean InteractionLikeQueries interactions() {var i=mock(InteractionLikeQueries.class);when(i.batchIsLiked(any(),any())).thenReturn(Map.of());return i;}
-        @Bean UserService users() {var u=mock(UserService.class);when(u.getSimpleInfo(anyLong())).thenAnswer(i->UserSimpleBO.builder().id(i.getArgument(0)).build());when(u.batchGetSimple(any())).thenAnswer(i->{Map<Long,UserSimpleBO> map=new HashMap<>();for(Long id:(Collection<Long>)i.getArgument(0)){ map.put(id,UserSimpleBO.builder().id(id).build()); }return map;});return u;}
+        @Bean PublicProfiles users() {var u=mock(PublicProfiles.class);when(u.getSimpleInfo(anyLong())).thenAnswer(i->UserSimpleBO.builder().id(i.getArgument(0)).build());when(u.batchGetSimple(any())).thenAnswer(i->{Map<Long,UserSimpleBO> map=new HashMap<>();for(Long id:(Collection<Long>)i.getArgument(0)){ map.put(id,UserSimpleBO.builder().id(id).build()); }return map;});return u;}
         @Bean AuditReservationService reservations() {var r=mock(AuditReservationService.class);when(r.reserveAuditLogs(any())).thenReturn(AuditReservationResult.builder().textAuditLogId(99L).build());return r;}
         @Bean cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject activity() {return mock(cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject.class);}
-        @Bean cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject exam() {return mock(cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject.class);}
+        @Bean cn.jualn.miniapp.module.publicevent.service.interaction.PublicEventInteractionSubject exam() {return mock(cn.jualn.miniapp.module.publicevent.service.interaction.PublicEventInteractionSubject.class);}
         @Bean cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess targetAccess(CommentMapper comments,cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions articles,cn.jualn.miniapp.module.post.service.access.PostPublicAccess posts,cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper community) {
-            return new cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess(comments, articles, posts, mock(cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess.class), mock(cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess.class), community);
+            return new cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess(comments, articles, posts, mock(cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess.class), mock(cn.jualn.miniapp.module.publicevent.service.query.PublicEventPublicAccess.class), community);
         }
         @Bean ArticleComments canonical() {return mock(ArticleComments.class);}
         @Bean cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions article() {return mock(cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions.class);}

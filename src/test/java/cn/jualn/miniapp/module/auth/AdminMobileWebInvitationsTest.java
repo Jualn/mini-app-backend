@@ -2,14 +2,14 @@ package cn.jualn.miniapp.module.auth;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
-import cn.jualn.miniapp.module.auth.service.AdminMobileWebInvitations;
-import cn.jualn.miniapp.module.auth.service.MobileWebInvitations;
+import cn.jualn.miniapp.module.auth.service.invitation.AdminMobileWebInvitations;
+import cn.jualn.miniapp.module.auth.service.invitation.MobileWebInvitations;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.*;
 import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
 import cn.jualn.miniapp.module.person.service.binding.ManagedPersonBindingService;
 import cn.jualn.miniapp.module.person.service.binding.MobileInvitationPersonReader;
-import cn.jualn.miniapp.module.user.service.UserAccountService;
-import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
+import cn.jualn.miniapp.module.user.service.identity.LoginAccounts;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -26,7 +26,7 @@ class AdminMobileWebInvitationsTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final RbacAuthorizationReader auth = mock(RbacAuthorizationReader.class);
     private final MobileInvitationPersonReader people = mock(MobileInvitationPersonReader.class);
-    private final UserWechatIdentityService identities = mock(UserWechatIdentityService.class);
+    private final LoginAccounts identities = mock(LoginAccounts.class);
     private final AdminAuditJournal audit = mock(AdminAuditJournal.class);
     private final AdminMobileWebInvitations service = new AdminMobileWebInvitations(jdbc, auth, people,
             mock(ManagedPersonBindingService.class), identities, mock(UserAccountService.class), audit);

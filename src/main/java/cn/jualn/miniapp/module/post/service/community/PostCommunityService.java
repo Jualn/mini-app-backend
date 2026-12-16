@@ -1,37 +1,39 @@
 package cn.jualn.miniapp.module.post.service.community;
 
-import cn.jualn.miniapp.module.post.service.community.CommunityPost.*;
-
+import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.pagination.QueryBoundCursor;
+import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.module.post.PostProblems;
+import cn.jualn.miniapp.module.post.api.CommunityLifecycle;
+import cn.jualn.miniapp.module.post.api.CommunityPageLimits;
+import cn.jualn.miniapp.module.post.api.PostAuthorNotice;
 import cn.jualn.miniapp.module.post.api.PostSafetyChecks;
 import cn.jualn.miniapp.module.post.entity.Post;
-import cn.jualn.miniapp.module.post.mapper.PostCommunityMapper;
 import cn.jualn.miniapp.module.post.mapper.PostMapper;
 import cn.jualn.miniapp.module.post.model.PostType;
 import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
 import cn.jualn.miniapp.module.post.service.author.CreatePostCommand;
 import cn.jualn.miniapp.module.post.service.author.PostContentRules;
 import cn.jualn.miniapp.module.post.service.author.PostService;
+import cn.jualn.miniapp.module.post.service.community.CommunityPost.*;
 import cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess;
 import cn.jualn.miniapp.module.post.service.personal.PersonalPostDetails;
-import cn.jualn.miniapp.module.user.service.UserAccountService;
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import java.time.*;
+import java.time.Clock;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import static cn.jualn.miniapp.module.post.service.community.CommunitySubmissions.*;
 
 /** Private community use cases. Receipts never contain a public content snapshot. */
 @Service @RequiredArgsConstructor
 public class PostCommunityService {
     private final PostMapper posts;
-    private final PostCommunityMapper community;
+    private final Clock clock;
     private final PersonalPostDetails details;
     private final PostService writer;
     private final PostSafetyChecks safety;
@@ -43,12 +45,15 @@ public class PostCommunityService {
     @org.springframework.beans.factory.annotation.Autowired private org.springframework.beans.factory.ObjectProvider<GrowthRecordAccess> growth;
 
     public Submission create(CreatePostCommand command, String key) {
-        long actor = actor();
-        validateKey(key);
+        long actor = UserContext.requireUserId();
+        CommunitySubmissions.validateKey(key);
         String hash = submissions.fingerprint(command);
         if (key != null) {
-            var old = community.receipt(actor, "POST", key);
-            if (old != null) { submissions.same(old, hash); return submission(owned(old.targetId())); }
+            var old = submissions.creationReceipt("POST", key);
+            if (old != null) {
+                CommunitySubmissions.requireSameFingerprint(old.fingerprint(), hash);
+                return submission(owned(old.targetId()));
+            }
         }
         command.setAttachmentItems(mediaWriter.prepareNewAttachments(TargetType.POST,command.getAttachmentItems()));
         accounts.assertCommunityContentAllowed(actor);
@@ -66,8 +71,7 @@ public class PostCommunityService {
     }
 
     public Submission receipt(String key) {
-        validateKey(key);
-        var receipt = community.receipt(actor(), "POST", key);
+        var receipt = submissions.creationReceipt("POST", key);
         if (receipt == null || receipt.targetId() == null) throw missing();
         return submission(owned(receipt.targetId()));
     }
@@ -77,8 +81,8 @@ public class PostCommunityService {
     public Page<Mine> mine(String cursor,int size) {return mine(cursor,size,"NORMAL");}
     @org.springframework.transaction.annotation.Transactional(isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public Page<Mine> mine(String cursor, int size,String postType) {
-        typeFilter(postType);
-        size(size); long actor = actor();
+        CommunityPageLimits.personal(postType, size);
+        long actor = UserContext.requireUserId();
         String context = "my-posts/" + actor+"/"+postType;
         String pos = QueryBoundCursor.decode(cursor, context);
         Long after = id(pos);
@@ -93,7 +97,7 @@ public class PostCommunityService {
     }
 
     private Post owned(Long id) {
-        long actor = actor();
+        long actor = UserContext.requireUserId();
         Post p = id == null ? null : posts.selectById(id);
         if(p!=null && growth.getObject().link(id)!=null)throw missing();
         if (p == null || !Objects.equals(actor, p.getUserId()) || !PostType.isCommunityCode(p.getPostType())) throw missing();
@@ -101,17 +105,17 @@ public class PostCommunityService {
     }
 
     private Submission submission(Post p) {
-        var base=PostLifecycle.current(p, now());
+        var base=PostLifecycle.current(p, PlatformTime.businessNow(clock));
         var state=safetyStates.current(1,p.getId(),p.getAuditRevision(),base.safety());
-        var life=new Lifecycle(base.acceptedAt(),base.submissionVersion(),base.effectiveVersion(),base.visibility(),state,base.authorDeleted(),base.adminHidden(),base.temporaryVisibleUntil());
+        var life=new CommunityLifecycle(base.acceptedAt(),base.submissionVersion(),base.effectiveVersion(),base.visibility(),state,base.authorDeleted(),base.adminHidden(),base.temporaryVisibleUntil());
         var actions = new ArrayList<String>();
         if (!life.authorDeleted()) {
             actions.add("VIEW"); actions.add("DELETE");
-            if (!life.adminHidden() && submissions.canWrite(p.getUserId())) {
+            if (!life.adminHidden() && accounts.canWriteCommunityContent(p.getUserId())) {
                 actions.add("EDIT"); if (!"PASSED".equals(life.safety())) actions.add("RESUBMIT");
             }
         }
-        return new Submission(p.getId(), life, actions,notice(life.safety(),life.adminHidden(),life.acceptedAt()));
+        return new Submission(p.getId(), life, actions, PostAuthorNotice.forSafety(life.safety(),life.adminHidden(),life.acceptedAt()));
     }
 
     private static Long id(String value) { if(value==null)return null; try { long id=Long.parseLong(value); if(id>0)return id; } catch(NumberFormatException ignored) { } throw QueryBoundCursor.invalid(); }

@@ -11,7 +11,7 @@ import cn.jualn.miniapp.config.WebMvcConfig;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
 import cn.jualn.miniapp.module.person.web.PersonNoStoreFilter;
 import cn.jualn.miniapp.module.person.web.PersonProblemAdvice;
-import cn.jualn.miniapp.module.user.service.UserAccountService;
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.*;
 import org.springframework.mock.web.MockServletContext;

@@ -11,7 +11,7 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 public class ReviewDetail extends ReviewQueueItem {
     private SafetyReviewProjection.Evidence evidence;
-    private cn.jualn.miniapp.module.content.bo.AdminPostProjection.QaContext qaContext;
+    private cn.jualn.miniapp.module.content.model.AdminQaProjection.QaContext qaContext;
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     private java.util.List<cn.jualn.miniapp.module.media.api.growth.GrowthMedia.File> growthMedia;
     private String content;

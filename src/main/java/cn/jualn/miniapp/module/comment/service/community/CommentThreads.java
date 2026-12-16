@@ -1,22 +1,21 @@
 package cn.jualn.miniapp.module.comment.service.community;
 
-import cn.jualn.miniapp.module.comment.service.community.CommentThread.*;
-
-import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
-import cn.jualn.miniapp.module.post.service.community.CommunitySubmissions;
-
+import cn.jualn.miniapp.common.constant.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.common.result.*;
 import cn.jualn.miniapp.common.pagination.QueryBoundCursor;
+import cn.jualn.miniapp.common.result.*;
 import cn.jualn.miniapp.module.comment.entity.Comment;
 import cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper;
+import cn.jualn.miniapp.module.comment.service.community.CommentThread.*;
 import cn.jualn.miniapp.module.comment.service.mentor.MentorAnswers;
-import cn.jualn.miniapp.module.interact.service.InteractionCounts;
-import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
+import cn.jualn.miniapp.module.interact.service.count.InteractionCounts;
+import cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries;
+import cn.jualn.miniapp.module.post.api.CommunityPageLimits;
 import cn.jualn.miniapp.module.post.model.PostType;
 import cn.jualn.miniapp.module.post.model.PostWritePermission;
-import cn.jualn.miniapp.module.post.service.*;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
+import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -26,8 +25,8 @@ import org.springframework.stereotype.Service;
 public class CommentThreads {
     private final CommunityCommentMapper comments;
     private final PostPublicAccess posts;
-    private final CommunitySubmissions community;
-    private final UserService users;
+    private final UserAccountService accounts;
+    private final PublicProfiles users;
     private final InteractionCounts counts;
     private final InteractionLikeQueries likes;
     private final org.springframework.beans.factory.ObjectProvider<MentorAnswers> mentorAnswers;
@@ -35,7 +34,7 @@ public class CommentThreads {
 
     public PageResult<Root> roots(long post, Long after, int size) {
         requireCommunity(post);
-        CommunitySubmissions.size(size);
+        CommunityPageLimits.size(size);
         var rows = comments.roots(post, after, size + 1);
         boolean more = rows.size() > size;
         var page = more ? rows.subList(0, size) : rows;
@@ -45,7 +44,7 @@ public class CommentThreads {
 
     public PageResult<Reply> replies(long post, long root, Long after, int size, String cursor) {
         requireCommunity(post);
-        CommunitySubmissions.size(size);
+        CommunityPageLimits.size(size);
         var parent = comments.get(root);
         if (parent == null || parent.getParentId() != null || parent.getTargetType() != 1
                 || !Objects.equals(parent.getTargetId(), post)
@@ -83,7 +82,7 @@ public class CommentThreads {
         return new VisibleRoot(c.getId(), Objects.toString(c.getContent(), ""), c.getImageUrl(),
                 users.getSimpleInfo(c.getUserId()), c.getCreatedAt(),
                 Math.toIntExact(counts.getLikeCount(TargetType.COMMENT, c.getId())),
-                likes.isLiked(TargetType.COMMENT, c.getId()), count, preview, community.writePermission(),
+                likes.isLiked(TargetType.COMMENT, c.getId()), count, preview, replyPermission(),
                 "VISIBLE", visibility.kind(c), visibility.formal(c) ? mentorAnswers.getObject().attribution(c.getId()) : null);
     }
 
@@ -94,7 +93,11 @@ public class CommentThreads {
         return new Reply(c.getId(), c.getParentId(), Objects.toString(c.getContent(), ""),
                 users.getSimpleInfo(c.getUserId()), replyTo, c.getReplyToCommentId(), c.getCreatedAt(),
                 Math.toIntExact(counts.getLikeCount(TargetType.COMMENT, c.getId())),
-                likes.isLiked(TargetType.COMMENT, c.getId()), community.writePermission(), visibility.kind(c));
+                likes.isLiked(TargetType.COMMENT, c.getId()), replyPermission(), visibility.kind(c));
+    }
+
+    private PostWritePermission replyPermission() {
+        return PostWritePermission.community(accounts.canWriteCommunityContent(UserContext.getUserId()));
     }
 
     private void requireCommunity(long id) {

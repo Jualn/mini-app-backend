@@ -19,7 +19,7 @@ import cn.jualn.miniapp.module.article.service.read.ArticleProjection;
 import cn.jualn.miniapp.module.article.service.read.ArticleQueries;
 import cn.jualn.miniapp.module.article.service.taxonomy.ArticleCategoryWriter;
 import cn.jualn.miniapp.module.article.service.taxonomy.ArticleTaxonomy;
-import cn.jualn.miniapp.module.interact.service.InteractionStatisticsService;
+import cn.jualn.miniapp.module.interact.service.count.InteractionStatistics;
 import cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskArticleUsage;
 import cn.jualn.miniapp.module.media.service.article.ArticleMediaService;
 import cn.jualn.miniapp.module.media.api.MediaQueries;
@@ -58,7 +58,7 @@ class ArticleCapabilitiesSpringTest {
         @Bean ArticleOrganizationPolicy organizations() { return mock(ArticleOrganizationPolicy.class); }
         @Bean MediaQueries media() { return mock(MediaQueries.class); }
         @Bean ObjectMapper json() { return new ObjectMapper(); }
-        @Bean InteractionStatisticsService statistics() { return mock(InteractionStatisticsService.class); }
+        @Bean InteractionStatistics statistics() { return mock(InteractionStatistics.class); }
         @Bean LearningTaskArticleUsage usage() { return mock(LearningTaskArticleUsage.class); }
         @Bean ArticleAuthorization authorization() { return mock(ArticleAuthorization.class); }
         @Bean ArticleBodyCodec codec() { return mock(ArticleBodyCodec.class); }

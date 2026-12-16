@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.user.web.management;
 
+import cn.jualn.miniapp.module.user.service.management.AccountManagement;
 import lombok.Builder;
 import lombok.Data;
 
@@ -9,7 +10,7 @@ import java.time.LocalDateTime;
 @Builder
 public class AdminUserDetailResponse {
 
-    private cn.jualn.miniapp.module.user.bo.AccountManagement management;
+    private AccountManagement management;
     private String id;
     private String nickname;
     private String avatarUrl;

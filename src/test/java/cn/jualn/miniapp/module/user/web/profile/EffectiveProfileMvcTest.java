@@ -5,7 +5,7 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.config.JacksonConfig;
 import cn.jualn.miniapp.module.audit.service.candidate.ProfileSafetyCheckService;
 import cn.jualn.miniapp.module.user.service.profile.EffectiveProfile;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import cn.jualn.miniapp.module.user.service.profile.UserProfiles;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
@@ -21,7 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** MVC routing/binding/representation; authorization itself is tested at the reusable service boundary. */
 class EffectiveProfileMvcTest {
     private final UserProfiles service = mock(UserProfiles.class);
-    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new UserController(service, mock(UserService.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserAgreementService.class), Mappers.getMapper(UserConverter.class)))
+    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new UserProfileController(service, mock(PublicProfiles.class), Mappers.getMapper(UserConverter.class)))
             .setControllerAdvice(new GlobalExceptionHandler()).setMessageConverters(new MappingJackson2HttpMessageConverter(
                     new JacksonConfig().objectMapper(new Jackson2ObjectMapperBuilder()))).build();
     private EffectiveProfile profile() {

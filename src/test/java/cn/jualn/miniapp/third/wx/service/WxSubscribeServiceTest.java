@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.third.wx.service;
 
-import cn.jualn.miniapp.module.wx.service.WxBindService;
-import cn.jualn.miniapp.module.wx.service.WxSubscribeService;
-import cn.jualn.miniapp.module.wx.dto.WxBaseMessage;
+import cn.jualn.miniapp.module.wx.service.binding.WxBindService;
+import cn.jualn.miniapp.module.wx.service.binding.WxFollowEvents;
+import cn.jualn.miniapp.module.wx.web.callback.WxBaseMessage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,11 +18,11 @@ class WxSubscribeServiceTest {
     @Mock
     private WxBindService wxBindService;
 
-    private WxSubscribeService wxSubscribeService;
+    private WxFollowEvents wxSubscribeService;
 
     @BeforeEach
     void setUp() {
-        wxSubscribeService = new WxSubscribeService(wxBindService);
+        wxSubscribeService = new WxFollowEvents(wxBindService);
     }
 
     @Test
@@ -32,7 +32,7 @@ class WxSubscribeServiceTest {
                 .eventKey("qrscene_bind_10_a1b2c3d4")
                 .build();
 
-        wxSubscribeService.onSubscribe(event);
+        wxSubscribeService.onSubscribe(event.getEventKey(), event.getFromUserName());
 
         verify(wxBindService).handleScanBind("bind_10_a1b2c3d4", "mp_openid_1", "subscribe");
         verify(wxBindService, never()).handleDirectSubscribe("mp_openid_1");
@@ -45,7 +45,7 @@ class WxSubscribeServiceTest {
                 .eventKey(null)
                 .build();
 
-        wxSubscribeService.onSubscribe(event);
+        wxSubscribeService.onSubscribe(event.getEventKey(), event.getFromUserName());
 
         verify(wxBindService).handleDirectSubscribe("mp_openid_2");
     }
@@ -57,7 +57,7 @@ class WxSubscribeServiceTest {
                 .eventKey("bind_20_xx00yy11")
                 .build();
 
-        wxSubscribeService.onScan(event);
+        wxSubscribeService.onScan(event.getEventKey(), event.getFromUserName());
 
         verify(wxBindService).handleScanBind("bind_20_xx00yy11", "mp_openid_3", "scan");
     }

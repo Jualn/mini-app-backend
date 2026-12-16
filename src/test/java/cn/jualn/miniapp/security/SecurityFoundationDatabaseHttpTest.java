@@ -1,10 +1,16 @@
 package cn.jualn.miniapp.security;
 
+import cn.jualn.miniapp.module.user.service.account.AccountRestrictions;
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
+import cn.jualn.miniapp.module.user.service.account.UserSessionProfiles;
+import cn.jualn.miniapp.module.user.service.identity.LoginAccounts;
+
+
 import cn.jualn.miniapp.config.*;
 import cn.jualn.miniapp.infrastructure.cache.*;
-import cn.jualn.miniapp.module.auth.controller.AuthController;
-import cn.jualn.miniapp.module.auth.service.impl.AuthServiceImpl;
-import cn.jualn.miniapp.module.auth.service.LoginAttemptLimiter;
+import cn.jualn.miniapp.module.auth.web.login.AuthController;
+import cn.jualn.miniapp.module.auth.service.login.MiniProgramLogin;
+import cn.jualn.miniapp.module.auth.service.login.LoginAttemptLimiter;
 import cn.jualn.miniapp.module.user.service.*;
 import cn.jualn.miniapp.module.user.enums.*;
 import cn.jualn.miniapp.module.authorization.service.AuthorizationAuthorityService;
@@ -25,7 +31,7 @@ import cn.jualn.miniapp.module.admin.auth.config.*;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.user.bo.AdminUserRestrictionBO;
+import cn.jualn.miniapp.module.user.service.account.AccountRestrictionCommand;
 import org.springframework.transaction.support.TransactionTemplate;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.stp.parameter.SaLoginParameter;
@@ -65,7 +71,8 @@ class SecurityFoundationDatabaseHttpTest {
     JdbcTemplate jdbc;
     UserSessionProfiles users;
     UserAccountService userAccounts;
-    UserWechatIdentityService userIdentities;
+    AccountRestrictions restrictions;
+    LoginAccounts userIdentities;
     String token, otherToken;
     final java.util.List<java.util.Map<String,Object>> responses=new java.util.ArrayList<>();
     final java.net.http.HttpClient client=java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(2)).build();
@@ -87,7 +94,7 @@ class SecurityFoundationDatabaseHttpTest {
                     "--sa-token.jwt-secret-key=p1-synthetic-local-test-key-not-a-production-secret-20261015",
                     "--sa-token.is-log=false", "--logging.level.root=WARN");
         assertTrue(SaManager.getSaTokenDao().getClass().getName().contains("Redis"),"Real Sa Redis DAO required");
-        jdbc=new JdbcTemplate(context.getBean(DataSource.class)); users=context.getBean(UserSessionProfiles.class); userAccounts=context.getBean(UserAccountService.class); userIdentities=context.getBean(UserWechatIdentityService.class);
+        jdbc=new JdbcTemplate(context.getBean(DataSource.class)); users=context.getBean(UserSessionProfiles.class); userAccounts=context.getBean(UserAccountService.class); restrictions=context.getBean(AccountRestrictions.class); userIdentities=context.getBean(LoginAccounts.class);
         jdbc.update("INSERT INTO user_profile(id,openid,nickname,status) VALUES(42,'p1-user42','P1 user',1),(43,'p1-user43','other',1),(9,'p1-admin','operator',1)");
         cn.jualn.miniapp.module.authorization.service.root.AuthorizationTestRoot.initializeSubjects(jdbc);
     }
@@ -133,42 +140,42 @@ class SecurityFoundationDatabaseHttpTest {
     @Test void foundationBanGenerationSurvivesRollbackExpiryRestoreAndLateQrCandidate() throws Exception {
         String admin=activatedAdmin();
         var challenge=confirmed(9);
-        var tokens=context.getBean(AdminTokenService.class);
+        var tokens=context.getBean(cn.jualn.miniapp.module.admin.auth.service.qrlogin.AdminQrTokens.class);
         var store=context.getBean(AdminQrLoginStore.class);
         var snapshot=store.web("read",challenge.id(),cn.jualn.miniapp.module.admin.auth.support.AdminAuthCrypto.sha256(challenge.secret()),null,null);
         var candidate=tokens.prepareQrCandidate(9,challenge.id(),users.getUserProfile(9L),snapshot.now());
         long before=userAccounts.sessionVersion(9);
-        var command=AdminUserRestrictionBO.builder().operatorId(42L).targetUserId(9L).reason("Synthetic emergency suspension").build();
-        userAccounts.banUser(command);
+        var command=AccountRestrictionCommand.builder().operatorId(42L).targetUserId(9L).reason("Synthetic emergency suspension").build();
+        restrictions.banUser(command);
         assertEquals(before+1,userAccounts.sessionVersion(9));
         assertEquals(401,request("GET","/v1/admin/p1-probe",admin,null).statusCode());
-        userAccounts.restoreUser(command);
+        restrictions.restoreUser(command);
         assertEquals(401,request("GET","/v1/admin/p1-probe",admin,null).statusCode());
         assertThrows(ContractProblemException.class,()->tokens.validQrResult(9,challenge.id(),candidate,snapshot.now()));
         assertEquals(200,request("GET","/v1/admin/p1-probe",activatedAdmin(),null).statusCode());
         var tx=new TransactionTemplate(context.getBean(org.springframework.transaction.PlatformTransactionManager.class));
         tx.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_READ_COMMITTED);
-        tx.executeWithoutResult(status->{userAccounts.banUser(command);status.setRollbackOnly();});
+        tx.executeWithoutResult(status->{restrictions.banUser(command);status.setRollbackOnly();});
         assertEquals(before+1,userAccounts.sessionVersion(9));
-        userAccounts.banUser(command);
+        restrictions.banUser(command);
         jdbc.update("UPDATE user_profile SET ban_expire_at=DATE_SUB(NOW(6),INTERVAL 1 SECOND) WHERE id=9");
         userAccounts.assertLoginAllowed(9L);
         assertThrows(ContractProblemException.class,()->userAccounts.requireSessionVersion(9,before+1));
     }
 
     @Test void foundationAccountWithoutDutyCannotSuspendPeerAndOrdinaryManagementStaysClosed() throws Exception {
-        assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->userAccounts.banUser(
-            AdminUserRestrictionBO.builder().operatorId(9L).targetUserId(43L).reason("Untrusted legacy administrator").build()));
+        assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->restrictions.banUser(
+            AccountRestrictionCommand.builder().operatorId(9L).targetUserId(43L).reason("Untrusted legacy administrator").build()));
         String legacy=loginToken(9);
         assertEquals(404,request("GET","/v1/reports/admin",legacy,null).statusCode());
         assertEquals(401,request("GET","/v1/admin/report-cases",legacy,null).statusCode());
         assignment(42,"ROOT","AUTHORIZATION");
-        assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->userAccounts.banUser(
-            AdminUserRestrictionBO.builder().operatorId(9L).targetUserId(42L).reason("Last root protection").build()));
+        assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->restrictions.banUser(
+            AccountRestrictionCommand.builder().operatorId(9L).targetUserId(42L).reason("Last root protection").build()));
     }
 
     @Test void foundationLoginAbuseUsesSharedRedisAndNeverProviderCredentialsAsKeys() {
-        var limiter=context.getBean(cn.jualn.miniapp.module.auth.service.LoginAttemptLimiter.class);
+        var limiter=context.getBean(cn.jualn.miniapp.module.auth.service.login.LoginAttemptLimiter.class);
         for(int i=0;i<30;i++) limiter.require("synthetic-foundation-peer");
         assertThrows(cn.jualn.miniapp.common.exception.RateLimitedException.class,()->limiter.require("synthetic-foundation-peer"));
     }
@@ -194,7 +201,7 @@ class SecurityFoundationDatabaseHttpTest {
     @Test void foundationStandaloneAccountRoleCannotInventPlatformDuty() {
         assignment(43,"USER_GOVERNOR","USER");
         assertFalse(context.getBean(CurrentAuthorization.class).current(43).canUseAdmin());
-        assertThrows(ContractProblemException.class,()->userAccounts.banUser(AdminUserRestrictionBO.builder()
+        assertThrows(ContractProblemException.class,()->restrictions.banUser(AccountRestrictionCommand.builder()
             .operatorId(43L).targetUserId(42L).reason("Synthetic GLOBAL is not PLATFORM").build()));
         assertEquals(1,jdbc.queryForObject("SELECT status FROM user_profile WHERE id=42",Integer.class));
     }
@@ -229,7 +236,7 @@ class SecurityFoundationDatabaseHttpTest {
             var preview = duties.preview(42L, intent, java.util.UUID.randomUUID().toString());
             duties.commit(42L, new UnifiedModels.Commit(preview.previewId(), intent), java.util.UUID.randomUUID().toString());
         }
-        var store=context.getBean(AdminQrLoginStore.class);var tokens=context.getBean(AdminTokenService.class);
+        var store=context.getBean(AdminQrLoginStore.class);var tokens=context.getBean(cn.jualn.miniapp.module.admin.auth.service.qrlogin.AdminQrTokens.class);
         String id=cn.jualn.miniapp.module.admin.auth.support.AdminAuthCrypto.randomUrlToken(16);
         String scene=cn.jualn.miniapp.module.admin.auth.support.AdminAuthCrypto.sha256(id+"scene"),secret=cn.jualn.miniapp.module.admin.auth.support.AdminAuthCrypto.sha256(id+"secret");
         store.publish(id,scene,secret,new byte[]{(byte)137,80,78,71,13,10,26,10},Duration.ofMinutes(2),Duration.ofMinutes(5),1500);
@@ -267,7 +274,7 @@ class SecurityFoundationDatabaseHttpTest {
         String secret=cn.jualn.miniapp.module.admin.auth.support.AdminAuthCrypto.randomUrlToken(32);
         String scene=cn.jualn.miniapp.module.admin.auth.support.AdminAuthCrypto.randomUrlToken(24);
         store.publish(id,cn.jualn.miniapp.module.admin.auth.support.AdminAuthCrypto.sha256(scene),cn.jualn.miniapp.module.admin.auth.support.AdminAuthCrypto.sha256(secret),new byte[]{(byte)137,80,78,71,13,10,26,10},Duration.ofMinutes(2),Duration.ofMinutes(5),1500);
-        var qr=context.getBean(cn.jualn.miniapp.module.admin.auth.service.AdminQrLoginService.class);
+        var qr=context.getBean(cn.jualn.miniapp.module.admin.auth.service.qrlogin.AdminQrLoginService.class);
         qr.scanSession(scene,user,"synthetic-scan-"+id);qr.confirmSession(scene,user,"synthetic-confirm-"+id);
         return new Challenge(id,secret,scene);
     }
@@ -299,19 +306,19 @@ class SecurityFoundationDatabaseHttpTest {
     @MapperScan({"cn.jualn.miniapp.module.user.mapper","cn.jualn.miniapp.module.authorization.mapper",
         "cn.jualn.miniapp.module.person.mapper","cn.jualn.miniapp.module.admin.operation.mapper","cn.jualn.miniapp.module.report.mapper"})
     @Import({WebMvcConfig.class,cn.jualn.miniapp.web.ContextInterceptor.class,SaTokenConfig.class,RedisConfig.class,RedisService.class,
-        UserAccountService.class,CurrentAuthorization.class,RbacAuthorizationReader.class,RbacCatalog.class,RbacGovernanceService.class,
+        UserAccountService.class,AccountRestrictions.class,CurrentAuthorization.class,RbacAuthorizationReader.class,RbacCatalog.class,RbacGovernanceService.class,
         TransactionalAuthorization.class,BusinessAuthorizationLease.class,PersonAuthorityGate.class,AuthorizationAuthorityService.class,
-        AdminTokenService.class,AdminAuthStore.class,AdminQrLoginStore.class,AuthorizationPermissions.class,
-        cn.jualn.miniapp.module.admin.auth.service.impl.AdminQrLoginServiceImpl.class,
-        cn.jualn.miniapp.module.admin.auth.controller.AdminAuthController.class,
-        cn.jualn.miniapp.module.admin.auth.converter.AdminQrLoginConverter.class,
+        AdminTokenService.class,cn.jualn.miniapp.module.admin.auth.service.qrlogin.AdminQrTokens.class,AdminAuthStore.class,AdminQrLoginStore.class,AuthorizationPermissions.class,
+        cn.jualn.miniapp.module.admin.auth.service.qrlogin.AdminQrLoginService.class,
+        cn.jualn.miniapp.module.admin.auth.web.AdminAuthController.class,
+        cn.jualn.miniapp.module.admin.auth.web.AdminQrLoginConverter.class,
         cn.jualn.miniapp.web.SessionNoStoreFilter.class,
         cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class,
         UnifiedAuthorizationService.class,UnifiedDutyReader.class,UnifiedDutyCatalog.class,
         cn.jualn.miniapp.module.person.service.access.DutyCandidateDirectory.class,
         cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.class,
         cn.jualn.miniapp.module.person.service.facts.PersonCatalog.class,
-        AuthController.class,AuthServiceImpl.class,LoginAttemptLimiter.class,GlobalExceptionHandler.class,cn.jualn.miniapp.common.mapper.EnumConverter.class,
+        AuthController.class,MiniProgramLogin.class,cn.jualn.miniapp.module.auth.service.session.OrdinarySessions.class,LoginAttemptLimiter.class,GlobalExceptionHandler.class,cn.jualn.miniapp.common.mapper.EnumConverter.class,
         cn.jualn.miniapp.config.SaPermissionProvider.class,Probe.class,
         cn.jualn.miniapp.module.report.web.personal.ReportController.class,
         cn.jualn.miniapp.module.report.web.casework.AdminReportCaseController.class,
@@ -335,11 +342,11 @@ class SecurityFoundationDatabaseHttpTest {
         @Bean io.micrometer.core.instrument.MeterRegistry meters() {return new io.micrometer.core.instrument.simple.SimpleMeterRegistry();}
         @Bean UserSessionProfiles profiles(UserAccountService accounts) {
             var users=mock(UserSessionProfiles.class);
-            when(users.getUserProfile(anyLong())).thenAnswer(call->{long user=call.getArgument(0);var auth=accounts.getUserAuthInfo(user);
-                return new UserSessionProfiles.Profile("Synthetic account", auth.getStatus());});
+            when(users.getUserProfile(anyLong())).thenAnswer(call->{long user=call.getArgument(0);var current=accounts.currentStatus(user);
+                return new UserSessionProfiles.Profile("Synthetic account", current);});
             return users;
         }
-        @Bean UserWechatIdentityService identities() {return mock(UserWechatIdentityService.class);}
+        @Bean LoginAccounts identities() {return mock(LoginAccounts.class);}
         @Bean WxClient wx() {return mock(WxClient.class);}
         @Bean cn.jualn.miniapp.module.subject.service.SubjectExistenceService targets() {return mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class);}
         @Bean cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess commentTargets() {return mock(cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess.class);}

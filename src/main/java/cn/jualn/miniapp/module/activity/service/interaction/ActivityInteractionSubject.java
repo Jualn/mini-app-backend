@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.activity.service.interaction;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
-import cn.jualn.miniapp.module.interact.service.InteractionSubject;
+import cn.jualn.miniapp.module.interact.api.InteractionSubject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 
 import java.util.Collection;

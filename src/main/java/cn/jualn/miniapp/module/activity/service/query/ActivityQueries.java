@@ -21,13 +21,13 @@ import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.activity.service.query.ActivityReadModelMapper;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
-import cn.jualn.miniapp.module.interact.service.InteractionLikeQueries;
+import cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries;
 import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
 import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
 import cn.jualn.miniapp.module.timeline.service.CardTimelinePolicy;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
-import cn.jualn.miniapp.module.user.service.UserService;
+import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -45,7 +45,7 @@ public class ActivityQueries {
     private final ActivityReadModelMapper activityConverter;
     private final ActivityEnrollmentService activityEnrollmentService;
     private final cn.jualn.miniapp.module.media.api.MediaQueries mediaQueries;
-    private final UserService userService;
+    private final PublicProfiles userService;
     private final TimelineService timelineService;
     private final RedisService redisService;
     private final InteractionLikeQueries interactService;
@@ -271,7 +271,7 @@ public class ActivityQueries {
      *
      * @param userId 用户ID
      * @return 用户简版信息
-     * @see UserService#getSimpleInfo(Long)
+     * @see PublicProfiles#getSimpleInfo(Long)
      */
     private UserSimpleBO resolveAuthor(Long userId) {
         return userService.getSimpleInfo(userId);

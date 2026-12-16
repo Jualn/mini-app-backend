@@ -2,11 +2,12 @@ package cn.jualn.miniapp.module.report.service.casework;
 
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
-import cn.jualn.miniapp.module.content.bo.AdminContentDetailBO;
-import cn.jualn.miniapp.module.content.enums.AdminContentType;
-import cn.jualn.miniapp.module.content.service.AdminContentService;
-import cn.jualn.miniapp.module.content.service.GrowthManagementTargets;
-import cn.jualn.miniapp.module.content.service.ReportTargetAuthorization;
+import cn.jualn.miniapp.module.content.service.query.AdminContentDetail;
+import cn.jualn.miniapp.module.content.model.AdminContentType;
+import cn.jualn.miniapp.module.content.service.governance.ContentModeration;
+import cn.jualn.miniapp.module.content.service.query.AdminContentDetails;
+import cn.jualn.miniapp.module.content.service.target.GrowthManagementTargets;
+import cn.jualn.miniapp.module.report.api.ReportTargetAuthorization;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.report.entity.Report;
 import cn.jualn.miniapp.module.report.entity.ReportResolution;
@@ -51,7 +52,8 @@ class ReportCaseDecisionsSpringTest {
         @Bean CurrentAuthorization permissions() { return mock(CurrentAuthorization.class); }
         @Bean ReportTargetAuthorization target() { return mock(ReportTargetAuthorization.class); }
         @Bean GrowthManagementTargets growth() { return mock(GrowthManagementTargets.class); }
-        @Bean AdminContentService content() { return mock(AdminContentService.class); }
+        @Bean AdminContentDetails details() { return mock(AdminContentDetails.class); }
+        @Bean ContentModeration content() { return mock(ContentModeration.class); }
         @Bean AdminAuditJournal journal() { return mock(AdminAuditJournal.class); }
         @Bean ReportMapper reports() { return mock(ReportMapper.class); }
         @Bean ReportResolutionMapper resolutions() { return mock(ReportResolutionMapper.class); }
@@ -64,7 +66,7 @@ class ReportCaseDecisionsSpringTest {
             var reports = context.getBean(ReportMapper.class);
             var facts = context.getBean(ReportResolutionFacts.class);
             var resolutions = context.getBean(ReportResolutionMapper.class);
-            var content = context.getBean(AdminContentService.class);
+            var content = context.getBean(ContentModeration.class);
             // The use case calls the MANDATORY proxy. Verify its mock after rollback, not the proxy.
             AdminAuditJournal journal = AopTestUtils.getUltimateTargetObject(context.getBean(AdminAuditJournal.class));
             var notifications = context.getBean(NotifyService.class);
@@ -75,9 +77,9 @@ class ReportCaseDecisionsSpringTest {
             assertThrows(IllegalTransactionStateException.class, () -> facts.accept("post", 41, List.of(2L),
                     "violation", "TAKE_DOWN", "UPHELD_HIDDEN", 7L, "verified", null));
             verifyNoInteractions(resolutions);
-            var detail = new AdminContentDetailBO();
+            var detail = new AdminContentDetail();
             detail.setStatus("published");
-            when(content.getContentDetailForReport(AdminContentType.POST, 41L)).thenReturn(detail);
+            when(context.getBean(AdminContentDetails.class).getContentDetailForReport(AdminContentType.POST, 41L)).thenReturn(detail);
             when(context.getBean(ReportTargetAuthorization.class).mayDispose("post", 41L, 7L)).thenReturn(true);
             when(reports.selectPendingReportIdsForUpdate(1, 41L)).thenReturn(List.of(2L, 5L));
             when(reports.resolvePendingCase(eq(1), eq(41L), eq(1), eq(7L), eq("verified"), any())).thenReturn(2);

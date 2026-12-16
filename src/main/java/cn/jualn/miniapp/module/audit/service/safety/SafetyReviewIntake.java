@@ -9,8 +9,8 @@ import cn.jualn.miniapp.module.audit.entity.ContentSafetyReview;
 import cn.jualn.miniapp.module.audit.mapper.ContentSafetyReviewMapper;
 import cn.jualn.miniapp.module.audit.model.AuditScene;
 import cn.jualn.miniapp.module.audit.model.ReviewAttachment;
-import cn.jualn.miniapp.module.content.bo.AdminPostProjection;
-import cn.jualn.miniapp.module.content.service.GrowthManagementTargets;
+import cn.jualn.miniapp.module.content.model.AdminQaProjection;
+import cn.jualn.miniapp.module.content.service.target.GrowthManagementTargets;
 import cn.jualn.miniapp.module.media.api.MediaQueries;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
@@ -93,7 +93,7 @@ public class SafetyReviewIntake {
         if (post == null) throw ReviewEvidenceJson.unavailable();
         if ("MENTOR_QA".equals(post.getPostType())) {
             round.setSnapshotQaRelation(ReviewEvidenceJson.encode(json,
-                    new AdminPostProjection.Relation(post.getId(), null, null, post.getQuestionVersion())));
+                    new AdminQaProjection.Relation(post.getId(), null, null, post.getQuestionVersion())));
         }
         round.setScene("post");
         round.setResourceNamespace("POST");
@@ -116,7 +116,7 @@ public class SafetyReviewIntake {
         if (comment.getTargetType() == 1) {
             var question = mapper.post(comment.getTargetId());
             if (question != null && "MENTOR_QA".equals(question.getPostType())) {
-                round.setSnapshotQaRelation(ReviewEvidenceJson.encode(json, new AdminPostProjection.Relation(
+                round.setSnapshotQaRelation(ReviewEvidenceJson.encode(json, new AdminQaProjection.Relation(
                         question.getId(), comment.getParentId() == null ? comment.getId() : comment.getParentId(),
                         comment.getReplyToCommentId(), comment.getQuestionVersion())));
             }

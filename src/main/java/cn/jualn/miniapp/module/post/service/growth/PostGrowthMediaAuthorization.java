@@ -12,7 +12,7 @@ public class PostGrowthMediaAuthorization implements GrowthMediaAuthorization {
     private final GrowthQualification qualification;
     private final GrowthRecordAccess access;
     private final PostMapper posts;
-    private final cn.jualn.miniapp.module.user.service.UserAccountService accounts;
+    private final cn.jualn.miniapp.module.user.service.account.UserAccountService accounts;
     public boolean candidate(Scope scope) {
         try {
         accounts.assertCommunityContentAllowed(scope.user());

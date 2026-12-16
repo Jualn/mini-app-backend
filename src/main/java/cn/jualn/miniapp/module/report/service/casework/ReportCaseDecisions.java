@@ -4,13 +4,14 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
-import cn.jualn.miniapp.module.content.bo.AdminContentActionBO;
-import cn.jualn.miniapp.module.content.bo.AdminContentDetailBO;
-import cn.jualn.miniapp.module.content.enums.AdminContentAction;
-import cn.jualn.miniapp.module.content.enums.AdminContentType;
-import cn.jualn.miniapp.module.content.service.AdminContentService;
-import cn.jualn.miniapp.module.content.service.GrowthManagementTargets;
-import cn.jualn.miniapp.module.content.service.ReportTargetAuthorization;
+import cn.jualn.miniapp.module.content.service.governance.ModerateContentCommand;
+import cn.jualn.miniapp.module.content.service.query.AdminContentDetail;
+import cn.jualn.miniapp.module.content.service.governance.AdminContentAction;
+import cn.jualn.miniapp.module.content.model.AdminContentType;
+import cn.jualn.miniapp.module.content.service.governance.ContentModeration;
+import cn.jualn.miniapp.module.content.service.query.AdminContentDetails;
+import cn.jualn.miniapp.module.content.service.target.GrowthManagementTargets;
+import cn.jualn.miniapp.module.report.api.ReportTargetAuthorization;
 import cn.jualn.miniapp.module.report.enums.ReportStatus;
 import cn.jualn.miniapp.module.report.mapper.ReportMapper;
 import lombok.RequiredArgsConstructor;
@@ -32,7 +33,8 @@ public class ReportCaseDecisions {
     private final ReportTargetAuthorization reportTargets;
     private final ReportMapper reportMapper;
     private final ReportResolutionFacts facts;
-    private final AdminContentService adminContentService;
+    private final ContentModeration moderation;
+    private final AdminContentDetails contentDetails;
     private final AdminAuditJournal managementAudit;
 
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
@@ -57,7 +59,7 @@ public class ReportCaseDecisions {
             throw ContractProblemException.conflict("conflict", "结案备注长度必须在4到500个字符之间");
         }
 
-        adminContentService.lockReportTarget(contentType,command.getTargetId());
+        moderation.lockReportTarget(contentType,command.getTargetId());
         Integer targetTypeCode = contentType.getTargetType().getCode();
         List<Long> pendingIds = reportMapper.selectPendingReportIdsForUpdate(
                 targetTypeCode, command.getTargetId());
@@ -69,25 +71,25 @@ public class ReportCaseDecisions {
         if(command.getContentAction()!=null && !java.util.Set.of("NONE","TAKE_DOWN").contains(command.getContentAction())) throw ContractProblemException.conflict("conflict","操作不合法");
         if("TAKE_DOWN".equals(command.getContentAction()) && command.getDecision()!=ReportStatus.VIOLATION_HANDLED) throw ContractProblemException.conflict("conflict","操作不合法");
         String actualAction="NONE";
-        AdminContentDetailBO content=null;
-        try {content=adminContentService.getContentDetailForReport(contentType,command.getTargetId());}
+        AdminContentDetail content=null;
+        try {content=contentDetails.getContentDetailForReport(contentType,command.getTargetId());}
         catch (ContractProblemException failure) {if (failure.getStatus() != HttpStatus.NOT_FOUND) throw failure;}
         boolean unavailable=content==null || "removed".equals(content.getStatus());
         boolean reportDisposal=reportTargets.mayDispose(command.getTargetType(),command.getTargetId(),command.getOperatorId());
-        if("TAKE_DOWN".equals(command.getContentAction()) && !reportDisposal) adminContentService.authorizeDisposal(contentType,command.getTargetId(),command.getOperatorId());
+        if("TAKE_DOWN".equals(command.getContentAction()) && !reportDisposal) moderation.authorizeDisposal(contentType,command.getTargetId(),command.getOperatorId());
         if (command.getDecision() == ReportStatus.VIOLATION_HANDLED && !"NONE".equals(command.getContentAction())) {
             if (content!=null && "published".equals(content.getStatus())) {
                 actualAction="TAKE_DOWN";
-                if(!reportDisposal) adminContentService.authorizeDisposal(contentType,command.getTargetId(),command.getOperatorId());
-                var disposalCommand=AdminContentActionBO.builder()
+                if(!reportDisposal) moderation.authorizeDisposal(contentType,command.getTargetId(),command.getOperatorId());
+                var disposalCommand=ModerateContentCommand.builder()
                         .operatorId(command.getOperatorId())
                         .type(contentType)
                         .contentId(command.getTargetId())
                         .action(AdminContentAction.TAKE_DOWN)
                         .reason(remark)
                         .build();
-                if(reportDisposal) adminContentService.executeReportTakeDown(disposalCommand);
-                else adminContentService.executeAction(disposalCommand);
+                if(reportDisposal) moderation.executeReportTakeDown(disposalCommand);
+                else moderation.executeAction(disposalCommand);
             }
         }
 

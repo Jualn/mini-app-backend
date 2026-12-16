@@ -1,0 +1,27 @@
+package cn.jualn.miniapp.module.publicevent.service.reminder;
+
+import cn.jualn.miniapp.config.TimeConfig;
+import cn.jualn.miniapp.module.notify.api.NotificationSubscriptionContext;
+import cn.jualn.miniapp.module.notify.model.NotificationSubscriptionScene;
+import cn.jualn.miniapp.module.notify.model.NotifyType;
+import cn.jualn.miniapp.module.publicevent.service.query.PublicEventQueries;
+import java.time.LocalDateTime;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+@Service @RequiredArgsConstructor
+public class PublicEventSubscriptionOptions implements NotificationSubscriptionContext {
+    private final PublicEventQueries queries;
+    public boolean supports(NotificationSubscriptionScene scene) { return scene == NotificationSubscriptionScene.PUBLIC_EVENT_FOLLOW; }
+    public List<NotifyType> types(NotificationSubscriptionScene scene, long id) {
+        var detail = queries.getPublicEventResource(id);
+        if (Boolean.TRUE.equals(detail.getSubscribed())) return List.of();
+        var now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
+        return new PublicEventReminderPolicy().evaluate(detail.getPublishStatus(), detail.getLifecycleStatus(),
+                detail.getTitle(), detail.getTimelineItems(), now).stream()
+                .filter(rule -> rule.notificationType() == NotifyType.PUBLIC_EVENT_REGISTRATION_DEADLINE_REMINDER
+                        && rule.subjectStartsAt() != null && rule.subjectStartsAt().isAfter(now))
+                .map(rule -> rule.notificationType()).distinct().toList();
+    }
+}

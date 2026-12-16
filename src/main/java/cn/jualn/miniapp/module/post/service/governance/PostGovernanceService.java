@@ -6,7 +6,7 @@ import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.audit.service.safety.ContentSafetyInvalidation;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
-import cn.jualn.miniapp.module.content.service.ReportTargetAuthorization;
+import cn.jualn.miniapp.module.report.api.ReportTargetAuthorization;
 import cn.jualn.miniapp.module.post.entity.Post;
 import cn.jualn.miniapp.module.post.mapper.AdminPostStateRow;
 import cn.jualn.miniapp.module.post.mapper.PostMapper;

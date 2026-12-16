@@ -1,5 +1,9 @@
 package cn.jualn.miniapp.module.post;
 
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
+import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
+
+
 import cn.jualn.miniapp.module.audit.mapper.ContentSafetyReviewMapper;
 
 import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
@@ -28,8 +32,13 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.comment.service.author.CreateCommentCommand;
 import cn.jualn.miniapp.module.comment.mapper.*;
 import cn.jualn.miniapp.module.interact.mapper.*;
-import cn.jualn.miniapp.module.interact.service.*;
-import cn.jualn.miniapp.module.interact.service.impl.InteractionAccess;
+import cn.jualn.miniapp.module.interact.service.count.InteractionCounts;
+import cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries;
+import cn.jualn.miniapp.module.interact.service.like.InteractionLikes;
+import cn.jualn.miniapp.module.interact.service.share.InteractionShares;
+import cn.jualn.miniapp.module.interact.service.view.InteractionViews;
+import cn.jualn.miniapp.module.interact.service.subject.InteractionSubjects;
+import cn.jualn.miniapp.module.interact.service.access.InteractionAccess;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import cn.jualn.miniapp.module.post.api.MentorQualification;
 import cn.jualn.miniapp.module.post.api.PostSafetyChecks;
@@ -244,7 +253,7 @@ class PostCommunityDatabaseTest {
         assertEquals(0,db.queryForObject("SELECT grantable FROM rbac_permission_definition WHERE code='post:restore'",Integer.class));
     }
     @Test void currentAccountLockReturnsTheStableRestrictionProblem() {
-        var actual=new UserAccountService(context.getBean(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class),context.getBean(cn.jualn.miniapp.infrastructure.cache.RedisService.class),mock(cn.jualn.miniapp.module.authorization.service.access.RbacGovernanceService.class),context.getBean(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class),context.getBean(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
+        var actual=new UserAccountService(context.getBean(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class),context.getBean(cn.jualn.miniapp.infrastructure.cache.RedisService.class));
         db.update("UPDATE user_profile SET status=2,ban_expire_at=NULL WHERE id=99101");
         try {
             var error=assertThrows(ContractProblemException.class,()->new TransactionTemplate(context.getBean(DataSourceTransactionManager.class)).execute(tx->{actual.lockCommunityWriter(99101);return null;}));
@@ -266,14 +275,14 @@ class PostCommunityDatabaseTest {
     }
     private long round(long comment) {
         var log=cn.jualn.miniapp.module.audit.entity.ContentAuditLog.builder().targetType(4).targetId(comment).auditSource(1).finalResult(0).build();context.getBean(ContentAuditLogMapper.class).insert(log);
-        var r=new cn.jualn.miniapp.module.audit.entity.ContentSafetyReview();r.setTaskId(log.getId());r.setTargetType(4);r.setTargetId(comment);r.setSubmissionVersion(java.util.UUID.randomUUID().toString());r.setScene("post-comment");r.setResourceNamespace("POST");r.setBusinessRevision(0L);r.setSnapshotTitle("comment");r.setSnapshotContent("pending");r.setSnapshotAttachments("[]");r.setExpectedChecks(1);r.setState("checking");r.setCreatedAt(CommunitySubmissions.now());context.getBean(ContentSafetyReviewMapper.class).insert(r);return log.getId();
+        var r=new cn.jualn.miniapp.module.audit.entity.ContentSafetyReview();r.setTaskId(log.getId());r.setTargetType(4);r.setTargetId(comment);r.setSubmissionVersion(java.util.UUID.randomUUID().toString());r.setScene("post-comment");r.setResourceNamespace("POST");r.setBusinessRevision(0L);r.setSnapshotTitle("comment");r.setSnapshotContent("pending");r.setSnapshotAttachments("[]");r.setExpectedChecks(1);r.setState("checking");r.setCreatedAt(cn.jualn.miniapp.common.time.PlatformTime.businessNow(context.getBean(java.time.Clock.class)));context.getBean(ContentSafetyReviewMapper.class).insert(r);return log.getId();
     }
     @Test void staleLegacySearchDocumentsCannotExposeHiddenOrExpiredPosts() {
         long id = create("sentinelcommunity");
         passed(id);
         var search = context.getBean(SearchDocMapper.class);
         var visibility = new SearchDocMapper.Visibility(null, List.of());
-        search.upsert(1, id, "sentinelcommunity", 1, CommunitySubmissions.now());
+        search.upsert(1, id, "sentinelcommunity", 1, cn.jualn.miniapp.common.time.PlatformTime.businessNow(context.getBean(java.time.Clock.class)));
 
         assertEquals(1, search.selectSearchResults("sentinelcommunity", 1, null, null, 20, visibility).size());
         db.update("UPDATE post SET admin_hidden=TRUE WHERE id=?", id);
@@ -417,7 +426,7 @@ class PostCommunityDatabaseTest {
         capture("PostResult",mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/v1/post/"+id)).andReturn());
     }
     private long privateFile(long post,String key) {
-        var file=new cn.jualn.miniapp.module.media.entity.MediaUploadRecord();file.setObjectKey(key);file.setUserId(99101L);file.setTargetType(1);file.setStatus(1);file.setBoundTargetId(post);file.setCleanupAfter(CommunitySubmissions.now().plusHours(1));file.setRetryCount(0);file.setDeclaredKind("VERIFIED");file.setDeclaredContentType("image/png");file.setDeclaredSizeBytes(6L);
+        var file=new cn.jualn.miniapp.module.media.entity.MediaUploadRecord();file.setObjectKey(key);file.setUserId(99101L);file.setTargetType(1);file.setStatus(1);file.setBoundTargetId(post);file.setCleanupAfter(cn.jualn.miniapp.common.time.PlatformTime.businessNow(context.getBean(java.time.Clock.class)).plusHours(1));file.setRetryCount(0);file.setDeclaredKind("VERIFIED");file.setDeclaredContentType("image/png");file.setDeclaredSizeBytes(6L);
         context.getBean(cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper.class).insert(file);
         db.update("INSERT INTO media_attachment(target_type,target_id,type,kind,object_key,url,sort_order) VALUES(1,?,2,'IMAGE',?,'https://api.example/controlled',0)",post,key);return file.getId();
     }
@@ -462,7 +471,7 @@ class PostCommunityDatabaseTest {
             new cn.jualn.miniapp.module.post.web.PostController(context.getBean(PostService.class),community,mock(PostQueries.class),context.getBean(TestMediaService.class),org.mapstruct.factory.Mappers.getMapper(cn.jualn.miniapp.module.post.web.PostConverter.class),context.getBean(PostEditingService.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess.class),org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.growth.GrowthRecordService.class)),
             new cn.jualn.miniapp.module.post.web.PersonalPostController(community,context.getBean(SavedPosts.class)),
             new cn.jualn.miniapp.module.comment.web.CommentController(context.getBean(cn.jualn.miniapp.module.comment.service.community.CommentThreads.class), context.getBean(CommentService.class),context.getBean(CommunityCommentService.class),context.getBean(PostPublicAccess.class),mock(CommentQueries.class),context.getBean(TestMediaService.class),org.mapstruct.factory.Mappers.getMapper(cn.jualn.miniapp.module.comment.web.CommentConverter.class)),
-            new cn.jualn.miniapp.module.comment.web.PersonalCommentController(context.getBean(cn.jualn.miniapp.module.comment.service.community.CommentThreads.class), context.getBean(CommunityCommentService.class)),new cn.jualn.miniapp.module.interact.controller.InteractController(context.getBean(InteractionCounts.class),context.getBean(InteractionLikeQueries.class),context.getBean(InteractionLikes.class),context.getBean(InteractionShares.class),context.getBean(InteractionViews.class)))
+            new cn.jualn.miniapp.module.comment.web.PersonalCommentController(context.getBean(cn.jualn.miniapp.module.comment.service.community.CommentThreads.class), context.getBean(CommunityCommentService.class)),new cn.jualn.miniapp.module.interact.web.legacy.InteractController(context.getBean(InteractionCounts.class),context.getBean(InteractionLikeQueries.class),context.getBean(InteractionLikes.class),context.getBean(InteractionShares.class),context.getBean(InteractionViews.class)))
             .setControllerAdvice(new cn.jualn.miniapp.common.exception.GlobalExceptionHandler()).setMessageConverters(new org.springframework.http.converter.json.MappingJackson2HttpMessageConverter(json)).build();
         var created=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v1/post").header("Idempotency-Key","http-intent").contentType("application/json").content("{\"content\":\"http body\"}")).andReturn();
         capture("PostResult",created);long id=json.readTree(created.getResponse().getContentAsString()).get("id").asLong();
@@ -489,9 +498,9 @@ class PostCommunityDatabaseTest {
     }
 
     @Configuration @EnableTransactionManagement
-    @Import({cn.jualn.miniapp.module.media.service.delivery.MediaContentService.class,PostMediaContentPolicy.class,CommentMediaContentPolicy.class,PostQueries.class,PostCursorCodec.class,MentorQuestions.class,MentorAnswers.class,CommentGovernanceService.class,PostCommunityService.class,CommunitySubmissions.class,SavedPosts.class,cn.jualn.miniapp.module.post.service.personal.PersonalPostDetails.class,PostServiceImpl.class,PostPublicAccess.class,PostEditingService.class,PostRepresentationTags.class,
+    @Import({cn.jualn.miniapp.config.TimeConfig.class,cn.jualn.miniapp.module.media.service.delivery.MediaContentService.class,PostMediaContentPolicy.class,CommentMediaContentPolicy.class,PostQueries.class,PostCursorCodec.class,MentorQuestions.class,MentorAnswers.class,CommentGovernanceService.class,PostCommunityService.class,CommunitySubmissions.class,SavedPosts.class,cn.jualn.miniapp.module.post.service.personal.PersonalPostDetails.class,PostServiceImpl.class,PostPublicAccess.class,PostEditingService.class,PostRepresentationTags.class,
         CommunityCommentService.class,cn.jualn.miniapp.module.comment.service.community.CommunityVisibility.class,cn.jualn.miniapp.module.comment.service.community.CommentThreads.class,CommentServiceImpl.class,CommentTargetAccess.class,PostQaCommentPolicy.class,PostCommentPermissions.class,
-        CommentCounters.class,CommentAuditCallback.class,PostInteractionSubject.class,CommunitySafetyStates.class,AutomaticAuditHistory.class,InteractionViews.class,InteractionAccess.class,InteractionCounts.class,InteractionLikeQueries.class,InteractionLikes.class,InteractionShares.class,cn.jualn.miniapp.module.interact.service.impl.LikeCache.class,cn.jualn.miniapp.module.interact.service.impl.LikeNotifications.class,cn.jualn.miniapp.module.post.service.notification.PublishedPostFacts.class,cn.jualn.miniapp.module.comment.service.notification.PublishedCommentFacts.class,PostGovernanceService.class,PostCommunityNotifications.class,PostCategoryMaintenance.class,cn.jualn.miniapp.module.report.service.casework.ReportCaseDecisions.class,cn.jualn.miniapp.module.report.service.personal.PersonalReports.class,cn.jualn.miniapp.module.report.service.casework.ReportResolutionFacts.class})
+        CommentCounters.class,CommentAuditCallback.class,PostInteractionSubject.class,CommunitySafetyStates.class,AutomaticAuditHistory.class,InteractionViews.class,InteractionAccess.class,InteractionCounts.class,InteractionLikeQueries.class,InteractionLikes.class,InteractionShares.class,cn.jualn.miniapp.module.interact.service.like.LikeCache.class,cn.jualn.miniapp.module.interact.service.like.LikeNotifications.class,cn.jualn.miniapp.module.post.service.notification.PublishedPostFacts.class,cn.jualn.miniapp.module.comment.service.notification.PublishedCommentFacts.class,PostGovernanceService.class,PostCommunityNotifications.class,PostCategoryMaintenance.class,cn.jualn.miniapp.module.report.service.casework.ReportCaseDecisions.class,cn.jualn.miniapp.module.report.service.personal.PersonalReports.class,cn.jualn.miniapp.module.report.service.casework.ReportResolutionFacts.class})
     @cn.jualn.miniapp.module.post.OrdinaryGrowthTestConfiguration.Fixture
     static class Config {
         @Bean DataSource source(){var ds=new DriverManagerDataSource(System.getProperty("community.test.jdbcUrl")+"?allowPublicKeyRetrieval=true&sslMode=DISABLED&serverTimezone=Asia/Shanghai","root","");var properties=new java.util.Properties();properties.setProperty("sessionVariables","time_zone='+08:00'");ds.setConnectionProperties(properties);return ds;}
@@ -511,8 +520,8 @@ class PostCommunityDatabaseTest {
         @Bean TestMediaService media(){var m=mock(TestMediaService.class);when(m.prepareNewAttachments(any(),any())).thenAnswer(i->i.getArgument(1));when(m.listAttachments(any(),any())).thenReturn(List.of());when(m.listSimpleAttachments(any(),any())).thenReturn(List.of());return m;}
         @Bean PostProjectionMapper postProjectionMapper() { return org.mapstruct.factory.Mappers.getMapper(PostProjectionMapper.class); }
         @Bean cn.jualn.miniapp.module.post.web.PostConverter postConverter(){return org.mapstruct.factory.Mappers.getMapper(cn.jualn.miniapp.module.post.web.PostConverter.class);}
-        @Bean UserService users(){var u=mock(UserService.class);when(u.getSimpleInfo(anyLong())).thenAnswer(i->cn.jualn.miniapp.module.user.bo.UserSimpleBO.builder().id(i.getArgument(0)).nickname("synthetic").build());when(u.batchGetSimple(any())).thenAnswer(i->{var out=new HashMap<Long,cn.jualn.miniapp.module.user.bo.UserSimpleBO>();for(Long id:(java.util.Collection<Long>)i.getArgument(0))out.put(id,cn.jualn.miniapp.module.user.bo.UserSimpleBO.builder().id(id).nickname("synthetic").build());return out;});return u;}
-        @Bean UserAccountService accounts(){var s=mock(UserAccountService.class);when(s.getUserAuthInfo(anyLong())).thenAnswer(i->{var a=new cn.jualn.miniapp.module.user.bo.UserAuthBO();a.setStatus(cn.jualn.miniapp.module.user.enums.UserStatus.NORMAL);return a;});return s;}
+        @Bean PublicProfiles users(){var u=mock(PublicProfiles.class);when(u.getSimpleInfo(anyLong())).thenAnswer(i->cn.jualn.miniapp.module.user.bo.UserSimpleBO.builder().id(i.getArgument(0)).nickname("synthetic").build());when(u.batchGetSimple(any())).thenAnswer(i->{var out=new HashMap<Long,cn.jualn.miniapp.module.user.bo.UserSimpleBO>();for(Long id:(java.util.Collection<Long>)i.getArgument(0))out.put(id,cn.jualn.miniapp.module.user.bo.UserSimpleBO.builder().id(id).nickname("synthetic").build());return out;});return u;}
+        @Bean UserAccountService accounts(){var s=mock(UserAccountService.class);when(s.canWriteCommunityContent(anyLong())).thenReturn(true);return s;}
         @Bean PostSafetyChecks safety(){return mock(PostSafetyChecks.class);}
         @Bean MentorQualification mentor(){var m=mock(MentorQualification.class);when(m.currentForOriginal(anyLong(),anyString())).thenAnswer(i->m.evaluate(i.getArgument(0)));return m;}
         @Bean cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization(){return mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class);}
@@ -523,9 +532,9 @@ class PostCommunityDatabaseTest {
         @Bean ArticleComments canonical(){return mock(ArticleComments.class);}
         @Bean cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions articles(){return mock(cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions.class);}
         @Bean cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess activityAccess(){return mock(cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess.class);}
-        @Bean cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess eventAccess(){return mock(cn.jualn.miniapp.module.publicevent.service.PublicEventPublicAccess.class);}
+        @Bean cn.jualn.miniapp.module.publicevent.service.query.PublicEventPublicAccess eventAccess(){return mock(cn.jualn.miniapp.module.publicevent.service.query.PublicEventPublicAccess.class);}
         @Bean cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject activities(){return mock(cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject.class);}
-        @Bean cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject events(){return mock(cn.jualn.miniapp.module.publicevent.service.PublicEventInteractionSubject.class);}
+        @Bean cn.jualn.miniapp.module.publicevent.service.interaction.PublicEventInteractionSubject events(){return mock(cn.jualn.miniapp.module.publicevent.service.interaction.PublicEventInteractionSubject.class);}
         @Bean InteractionSubjects subjects(PostInteractionSubject s){return new InteractionSubjects(List.of(s));}
         @Bean cn.jualn.miniapp.module.notify.api.NotifyService notifications(){return mock(cn.jualn.miniapp.module.notify.api.NotifyService.class);}
         @Bean cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal audit(){return mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class);}
@@ -534,14 +543,18 @@ class PostCommunityDatabaseTest {
         @Bean cn.jualn.miniapp.common.mapper.EnumConverter enums(){return new cn.jualn.miniapp.common.mapper.EnumConverter();}
         @Bean cn.jualn.miniapp.module.subject.service.SubjectExistenceService existence(){return mock(cn.jualn.miniapp.module.subject.service.SubjectExistenceService.class);}
         // This fixture exercises the legacy content-authorized disposal path, not REPORT_RESOLVE.
-        @Bean cn.jualn.miniapp.module.content.service.ReportTargetAuthorization reportTargets() {
-            return mock(cn.jualn.miniapp.module.content.service.ReportTargetAuthorization.class);
+        @Bean cn.jualn.miniapp.module.report.api.ReportTargetAuthorization reportTargets() {
+            return mock(cn.jualn.miniapp.module.report.api.ReportTargetAuthorization.class);
         }
-        @Bean cn.jualn.miniapp.module.content.service.AdminContentService managedContent(PostGovernanceService governance){
-            var service=mock(cn.jualn.miniapp.module.content.service.AdminContentService.class);
-            when(service.getContentDetailForReport(any(),anyLong())).thenAnswer(i->{long id=i.getArgument(1);var p=db.queryForMap("SELECT admin_hidden FROM post WHERE id=?",id);var d=new cn.jualn.miniapp.module.content.bo.AdminContentDetailBO();boolean hidden=p.get("admin_hidden") instanceof Boolean flag?flag:((Number)p.get("admin_hidden")).intValue()==1;d.setStatus(hidden?"removed":"published");d.setAvailableActions(hidden?List.of():List.of("take-down"));return d;});
+        @Bean cn.jualn.miniapp.module.content.service.query.AdminContentDetails managedContentDetails(){
+            var details=mock(cn.jualn.miniapp.module.content.service.query.AdminContentDetails.class);
+            when(details.getContentDetailForReport(any(),anyLong())).thenAnswer(i->{long id=i.getArgument(1);var p=db.queryForMap("SELECT admin_hidden FROM post WHERE id=?",id);var d=new cn.jualn.miniapp.module.content.service.query.AdminContentDetail();boolean hidden=p.get("admin_hidden") instanceof Boolean flag?flag:((Number)p.get("admin_hidden")).intValue()==1;d.setStatus(hidden?"removed":"published");d.setAvailableActions(hidden?List.of():List.of("take-down"));return d;});
+            return details;
+        }
+        @Bean cn.jualn.miniapp.module.content.service.governance.ContentModeration managedContent(PostGovernanceService governance){
+            var service=mock(cn.jualn.miniapp.module.content.service.governance.ContentModeration.class);
             doAnswer(i->{governance.lockForReport(i.getArgument(1));return null;}).when(service).lockReportTarget(any(),anyLong());
-            doAnswer(i->{cn.jualn.miniapp.module.content.bo.AdminContentActionBO c=i.getArgument(0);governance.takeDownPost(PostModerationCommand.builder().postId(c.getContentId()).operatorId(c.getOperatorId()).reason(c.getReason()).build());return null;}).when(service).executeAction(any());return service;
+            doAnswer(i->{cn.jualn.miniapp.module.content.service.governance.ModerateContentCommand c=i.getArgument(0);governance.takeDownPost(PostModerationCommand.builder().postId(c.getContentId()).operatorId(c.getOperatorId()).reason(c.getReason()).build());return null;}).when(service).executeAction(any());return service;
         }
         @Bean MapperFactoryBean<LikeRecordMapper> likeRecords(SqlSessionFactory s){return mapper(LikeRecordMapper.class,s);}
         @Bean MapperFactoryBean<ShareRecordMapper> shareRecords(SqlSessionFactory s){return mapper(ShareRecordMapper.class,s);}

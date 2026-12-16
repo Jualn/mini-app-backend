@@ -28,7 +28,7 @@ class WxTextSafetyDiagnosticsTest {
         assertEquals("keyword", response.getDetail().get(0).getStrategy());
         assertNull(response.getDetail().get(0).getSuggest());
         assertEquals("pass", response.getDetail().get(1).getSuggest());
-        var users = org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserWechatIdentityService.class);
+        var users = org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity.class);
         org.mockito.Mockito.when(users.getMiniOpenid(2L)).thenReturn("synthetic");
         var safety = new cn.jualn.miniapp.module.audit.service.candidate.LearningTaskTextSafetyCheckService(client, users);
         assertEquals(503, assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,
@@ -58,7 +58,7 @@ class WxTextSafetyDiagnosticsTest {
                   {"strategy":"keyword","errcode":0},
                   {"strategy":"content_model","errcode":0,"suggest":"pass","label":100,"prob":90}]}
                 """;
-        var users = org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.UserWechatIdentityService.class);
+        var users = org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity.class);
         org.mockito.Mockito.when(users.getMiniOpenid(2L)).thenReturn("synthetic");
         var verified = new cn.jualn.miniapp.module.audit.service.candidate.PostSafetyCheckService(client(response), users, null, null);
         assertDoesNotThrow(() -> verified.check(2L, 0L, "synthetic", java.util.List.of()));

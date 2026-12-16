@@ -18,7 +18,7 @@ import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
 import cn.jualn.miniapp.module.points.service.hours.ServiceHoursService;
 import cn.jualn.miniapp.module.points.service.hours.ServiceSchedule;
 import cn.jualn.miniapp.module.points.service.hours.ServiceRecordQueries;
-import cn.jualn.miniapp.module.user.service.UserAccountService;
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.*;

@@ -5,7 +5,7 @@
 <mapper namespace="cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper">
 
     <select id="selectHomePublicMatterReminders"
-            resultType="cn.jualn.miniapp.module.publicevent.bo.HomePublicMatterReminderRow">
+            resultType="cn.jualn.miniapp.module.publicevent.mapper.HomePublicMatterReminderRow">
         WITH future_nodes AS (
             SELECT event.id AS publicMatterId,
                    event.title AS name,
@@ -159,7 +159,7 @@
                like_count, view_count, published_at, created_at, updated_at, deleted_at
         FROM public_event WHERE id = #{id} AND deleted_at IS NULL FOR UPDATE
     </select>
-    <select id="selectOperationsPage" resultType="cn.jualn.miniapp.module.publicevent.bo.AdminPublicEventListBO">
+    <select id="selectOperationsPage" resultType="cn.jualn.miniapp.module.publicevent.mapper.AdminPublicEventRow">
         SELECT id, title, publish_status, lifecycle_status, updated_at
         FROM public_event WHERE deleted_at IS NULL
         <if test="query.keyword != null and query.keyword != ''">

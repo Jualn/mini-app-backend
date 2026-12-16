@@ -164,7 +164,7 @@ class PostEditCompatibilityMvcTest {
         cn.dev33.satoken.SaManager.setSaTokenContext(new cn.dev33.satoken.spring.SaTokenContextForSpringInJakartaServlet());
         new cn.dev33.satoken.spring.SaTokenContextRegister();
         try (var token = mockStatic(cn.dev33.satoken.stp.StpUtil.class)) {
-            var users = mock(cn.jualn.miniapp.module.user.service.UserAccountService.class);
+            var users = mock(cn.jualn.miniapp.module.user.service.account.UserAccountService.class);
             var admin = mock(cn.jualn.miniapp.module.admin.auth.service.AdminTokenService.class);
             var registry = new org.springframework.web.servlet.config.annotation.InterceptorRegistry();
             new cn.jualn.miniapp.config.WebMvcConfig(new cn.jualn.miniapp.web.ContextInterceptor(admin), admin, users,
@@ -185,7 +185,7 @@ class PostEditCompatibilityMvcTest {
             token.when(cn.dev33.satoken.stp.StpUtil::getLoginId).thenReturn(7L);
             token.when(cn.dev33.satoken.stp.StpUtil::getLoginIdAsLong).thenReturn(7L);
             token.when(() -> cn.dev33.satoken.stp.StpUtil.getExtra(
-                    cn.jualn.miniapp.module.user.service.UserAccountService.SESSION_VERSION)).thenReturn("current");
+                    cn.jualn.miniapp.module.user.service.account.UserAccountService.SESSION_VERSION)).thenReturn("current");
             when(editing.edit(eq(123L), any(), eq("\"old\""))).thenReturn(value("NORMAL"));
             for (boolean nativePost : List.of(false, true))
                 http.perform(edit(nativePost, "{\"content\":\"draft\"}", "\"old\""))

@@ -16,7 +16,7 @@ import cn.jualn.miniapp.module.notify.model.NotificationContent;
 import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
-import cn.jualn.miniapp.module.user.service.UserLearningTaskRecipientService;
+import cn.jualn.miniapp.module.user.service.recipient.UserLearningTaskRecipientService;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;

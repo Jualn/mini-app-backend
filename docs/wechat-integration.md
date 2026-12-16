@@ -30,12 +30,12 @@
 
 | 能力 | 当前入口/编排 | 维护重点及当前边界 |
 |---|---|---|
-| 小程序登录 | `module/auth/service/impl/AuthServiceImpl` → `third/wx/client/WxClient.getMiniSession` | 小程序账号、code 换会话、身份关联；应用登录态归 auth，不把微信 session 当通用业务会话 |
-| 服务号绑定、关注/扫码事件 | `module/wx/service/WxBindService`、`WxSubscribeService`、`module/wx/handler` | 绑定写入归 user Service；scene 成功后消费，重复同一身份幂等，替换/争用拒绝；绑定仍不等于通知授权 |
-| 服务号 OAuth 与 JS-SDK | `module/wx/service/WxMpOauthService`、`WxJsSdkService` | OAuth state 有短租约 claim、身份解析态和可重放完成态；签名 URL 限定配置 HTTPS origin；具体官方 code/URL 规则仍需协议核验 |
-| 内容安全 | `AuditService` → `WxClient`；`WxaMediaCheckHandler` → `MediaAuditResults` | 微信边界验证账号并转换具名结果和存证 JSON；审核模块拥有 trace 关联、条件收尾与业务结果 |
-| 接入验证与消息回调 | `module/wx/controller/WxCallbackController` | 账号识别、验签/解密、事件路由、重复与迟到处理；业务成功后才按 provider 协议 ACK |
-| 服务号订阅通知 | `module/wx/service/WxMpNoticeSendService` → `WxClient.sendMpSubscribeMessage` | 首版固定停发；保留 Client 产品边界与历史身份，不发起新请求 |
+| 小程序登录 | `module/auth/service/login/MiniProgramLogin` → `third/wx/client/WxClient.getMiniSession` | 小程序账号、code 换会话、身份关联；应用登录态归 auth，不把微信 session 当通用业务会话 |
+| 服务号绑定、关注/扫码事件 | `module/wx/service/binding/WxBindService`、`WxFollowEvents`、`module/wx/web/callback` | 绑定写入归 user Service；scene 成功后消费，重复同一身份幂等，替换/争用拒绝；绑定仍不等于通知授权 |
+| 服务号 OAuth 与 JS-SDK | `module/wx/service/oauth/WxMpOauthService`、`WxJsSdkService` | OAuth state 有短租约 claim、身份解析态和可重放完成态；签名 URL 限定配置 HTTPS origin；具体官方 code/URL 规则仍需协议核验 |
+| 内容安全 | `WechatAuditChecks` → `WxClient`；`WxaMediaCheckHandler` → `MediaAuditResults` | 微信边界验证账号并转换具名结果和存证 JSON；审核模块拥有 trace 关联、条件收尾与业务结果 |
+| 接入验证与消息回调 | `module/wx/web/callback/WxCallbackController` | 账号识别、验签/解密、事件路由、重复与迟到处理；业务成功后才按 provider 协议 ACK |
+| 服务号订阅通知 | `module/wx/notice/delivery/WxMpNoticeSendService` → `WxClient.sendMpSubscribeMessage` | 首版固定停发；保留 Client 产品边界与历史身份，不发起新请求 |
 | 服务号模板消息 | `WxClient.sendMpTemplateMessage` | 当前仅确认 Client 方法；生产 Java 源码搜索未发现调用方，不等于已有业务投递链路 |
 | 小程序订阅消息 | `WxMiniNoticeSendService` → `WxClient.sendMiniSubscribeMessage`，有效模板直接参与统一投递 | 不得用服务号发送接口或模板代替 |
 | 新通知模型的微信规划 | `module/notify/service/delivery/NotificationDeliveryService` | IN_APP 独立规划；服务号适用类型见 §17，小程序通过同一有效模板目录与 Adapter 接入统一投递链 |
@@ -243,8 +243,8 @@ Admin QR Login v2 使用 `WxClient.generateMiniProgramCode`：使用 ma 凭据�
 | `third/wx/crypto`、provider DTO | 验签、加解密、安全解析及微信线上的请求/响应模型 | 应用登录态、绑定和业务权限 |
 | `third/wx/notice` | 无业务依赖的值格式化与 provider 结果分类 | 业务类型目录、页面路径、用户查询、Delivery 状态迁移 |
 | `module/wx/notice` | 有效模板目录、字段白名单、应用跳转、冻结快照与渠道应用边界 | 业务触发、跨模块 Mapper、微信 HTTP/token 细节 |
-| `module/wx/controller` | 项目微信入口及 provider 回调的 HTTP 适配 | 直接访问 Client/Mapper、承载完整编排 |
-| `module/wx/service`、handler/adapter | 绑定/OAuth/订阅入口编排、可信回调路由、身份与许可解析、渠道适配 | 绕过其他模块 Service 写表、自行决定业务通知内容 |
+| `module/wx/web` | 项目微信入口、provider 回调验签和解析、HTTP 适配 | 直接访问 Client/Mapper、承载完整编排 |
+| `module/wx/service`、`module/wx/notice` | 绑定/OAuth/订阅应用编排、身份与许可解析、通知渠道适配 | 绕过其他模块 Service 写表、自行决定业务通知内容 |
 | `module/auth`、`module/user` | auth 负责应用登录；user 负责现有用户微信标识的读写和关联不变量 | 把模板配置或 provider 错误当用户模型 |
 | `module/audit`、`module/notify` | audit 负责审核事实；notify 负责通知规划、投递结果和执行所有权 | 在业务状态里复制 provider token/模板协议 |
 

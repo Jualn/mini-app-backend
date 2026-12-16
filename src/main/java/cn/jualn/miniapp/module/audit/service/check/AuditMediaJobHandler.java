@@ -8,7 +8,7 @@ import cn.jualn.miniapp.module.audit.api.MediaAuditChecks;
 import cn.jualn.miniapp.module.audit.service.safety.ContentSafetyCheckExecution;
 import cn.jualn.miniapp.module.media.service.delivery.MediaDeliveryUrls;
 import cn.jualn.miniapp.module.media.service.delivery.MediaSafetySource;
-import cn.jualn.miniapp.module.user.service.UserWechatIdentityService;
+import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClientException;
@@ -19,7 +19,7 @@ public class AuditMediaJobHandler implements JobHandler<AuditMediaJobPayload> {
     private final MediaAuditChecks auditService;
     @org.springframework.beans.factory.annotation.Autowired
     private org.springframework.beans.factory.ObjectProvider<MediaSafetySource> mediaSources;
-    private final UserWechatIdentityService userService;
+    private final MiniProgramIdentity userService;
     @org.springframework.beans.factory.annotation.Autowired
     private ContentSafetyCheckExecution execution;
 

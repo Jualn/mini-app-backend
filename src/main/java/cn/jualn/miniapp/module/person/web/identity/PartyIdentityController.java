@@ -6,7 +6,7 @@ import cn.jualn.miniapp.module.person.web.PersonnelPageResponse;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.jualn.miniapp.module.person.service.binding.PartyIdentityClaims;
 import cn.jualn.miniapp.module.person.service.roster.RosterApplicationThrottle;
-import cn.jualn.miniapp.module.user.service.UserAccountService;
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;

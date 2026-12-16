@@ -1,5 +1,9 @@
 package cn.jualn.miniapp.module.post;
 
+import cn.jualn.miniapp.module.user.service.account.UserAccountService;
+import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
+
+
 import cn.jualn.miniapp.module.authorization.model.RbacModels.*;
 
 import cn.jualn.miniapp.module.audit.api.AuditReservationService;
@@ -84,7 +88,7 @@ class GrowthRecordDatabaseTest {
         db.update("DELETE FROM post_creation_receipt WHERE operation='GROWTH'");db.update("DELETE FROM post_growth_record");db.update("DELETE FROM post WHERE user_id IN(99801,99802,99803)");
         UserContext.setUserId(99801L);people=new ConcurrentHashMap<>();people.put(99801L,"person-A");people.put(99802L,"person-B");memberships=ConcurrentHashMap.newKeySet();memberships.add("person-A/org-A");memberships.add("person-B/org-B");publishing=true;
         posts=sql.getMapper(PostMapper.class);links=sql.getMapper(GrowthRecordMapper.class);qualification=mock(GrowthQualification.class);authorization=mock(CurrentAuthorization.class);var accounts=mock(UserAccountService.class);
-        when(accounts.getUserAuthInfo(anyLong())).thenReturn(cn.jualn.miniapp.module.user.bo.UserAuthBO.builder().status(cn.jualn.miniapp.module.user.enums.UserStatus.NORMAL).build());
+        when(accounts.canWriteCommunityContent(anyLong())).thenReturn(true);
         when(qualification.currentPerson(anyLong())).thenAnswer(i->people.get(i.<Long>getArgument(0)));
         when(qualification.organizationActive(anyString())).thenReturn(true);
         when(qualification.member(anyLong(),anyString())).thenAnswer(i->memberships.contains(people.get(i.<Long>getArgument(0))+"/"+i.getArgument(1)));
@@ -92,11 +96,11 @@ class GrowthRecordDatabaseTest {
         when(qualification.context(anyLong())).thenAnswer(i->{long user=i.getArgument(0);String person=people.get(user);var orgs=publishing?memberships.stream().filter(s->s.startsWith(person+"/")).map(s->new GrowthQualification.Organization(s.substring(s.indexOf('/')+1),"branch",List.of("GROWTH","POLITICAL_BIRTHDAY"))).toList():List.<GrowthQualification.Organization>of();return new GrowthQualification.Context(person,OffsetDateTime.now(),orgs);});
         access=new GrowthRecordAccess(links,posts,qualification,authorization,accounts);var organization=mock(PostOrganizationService.class);when(organization.project(any(),any())).thenReturn(new PostOrganizationService.Projection(Map.of(),Map.of(),Map.of()));
         var files=mock(GrowthMediaService.class);when(files.prepare(any(),any())).thenReturn(List.of());when(files.current(anyLong(),anyString())).thenReturn(List.of());when(files.currentIds(anyLong())).thenReturn(List.of());
-        var users=mock(UserService.class);when(users.getSimpleInfo(anyLong())).thenAnswer(i->cn.jualn.miniapp.module.user.bo.UserSimpleBO.builder().id(i.getArgument(0)).nickname("author").build());
+        var users=mock(PublicProfiles.class);when(users.getSimpleInfo(anyLong())).thenAnswer(i->cn.jualn.miniapp.module.user.bo.UserSimpleBO.builder().id(i.getArgument(0)).nickname("author").build());
         safety=mock(PostSafetyChecks.class);var states=mock(CommunitySafetyStates.class);when(states.current(anyInt(),anyLong(),any(),anyString())).thenAnswer(i->i.getArgument(3));var json=new ObjectMapper().findAndRegisterModules();
-        var receipt=new CommunitySubmissions(sql.getMapper(PostCommunityMapper.class),accounts,json);
+        var receipt=new CommunitySubmissions(sql.getMapper(PostCommunityMapper.class),json);
         var audit=mock(AuditReservationService.class);when(audit.reserveAuditLogs(any())).thenReturn(AuditReservationResult.builder().mediaItems(List.of()).textAuditLogIds(List.of()).build());
-        service=new GrowthRecordService(links,sql.getMapper(PostCommunityMapper.class),posts,receipt,access,qualification,files,organization,new PostRepresentationTags(json),safety,states,audit,accounts,users,manager);
+        service=new GrowthRecordService(links,sql.getMapper(PostCommunityMapper.class),posts,receipt,access,qualification,files,organization,new PostRepresentationTags(json),safety,states,audit,accounts,users,manager,java.time.Clock.systemUTC());
     }
     @AfterEach void clear(){UserContext.clear();}
     GrowthRecord.Create command(String value){return new GrowthRecord.Create("org-A","GROWTH",null,value,List.of(),null,List.of());}
