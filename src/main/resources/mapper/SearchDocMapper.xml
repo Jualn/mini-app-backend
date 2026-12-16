@@ -158,20 +158,26 @@
             SELECT 1 FROM activity_management am WHERE am.activity_id=a.id
             AND am.visibility!='PUBLIC'
             <if test="visibility != null and visibility.person != null">
-                AND NOT (
+                <!-- A missing JSON path evaluates to SQL NULL, never to positive audience evidence. -->
+                AND NOT COALESCE(
                     (am.organization_id IS NULL
                     <if test="!visibility.organizations.isEmpty()">
                         OR am.organization_id IN
                         <foreach collection="visibility.organizations" item="org" open="(" close=")" separator=",">#{org}</foreach>
                     </if>)
                     AND (
-                        (am.visibility='PERSONS' AND JSON_CONTAINS(am.management,JSON_QUOTE(#{visibility.person}),'$.visiblePersonIds'))
+                        (am.visibility='PERSONS'
+                         AND JSON_TYPE(JSON_EXTRACT(am.management,'$.visiblePersonIds'))='ARRAY'
+                         AND JSON_LENGTH(am.management,'$.visiblePersonIds') BETWEEN 1 AND 1000
+                         AND JSON_CONTAINS(am.management,JSON_QUOTE(#{visibility.person}),'$.visiblePersonIds'))
                         <if test="!visibility.organizations.isEmpty()">
-                          OR (am.visibility='ORGANIZATION' AND JSON_UNQUOTE(JSON_EXTRACT(am.management,'$.visibleOrganizationId')) IN
+                          OR (am.visibility='ORGANIZATION'
+                          AND JSON_TYPE(JSON_EXTRACT(am.management,'$.visibleOrganizationId'))='STRING'
+                          AND JSON_UNQUOTE(JSON_EXTRACT(am.management,'$.visibleOrganizationId')) IN
                           <foreach collection="visibility.organizations" item="org" open="(" close=")" separator=",">#{org}</foreach>)
                         </if>
                     )
-                )
+                , FALSE)
             </if>
         )
     </sql>

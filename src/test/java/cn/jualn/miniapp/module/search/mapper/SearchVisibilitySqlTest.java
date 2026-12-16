@@ -46,6 +46,16 @@ class SearchVisibilitySqlTest {
     }
 
     @Test
+    void aMissingOrWronglyTypedAudienceCannotSatisfyTheVisibilityPredicate() {
+        for (String sql : activityQueries(new SearchDocMapper.Visibility("person-X", List.of("org-Y")))) {
+            assertThat(sql).contains("AND NOT COALESCE(", ", FALSE)",
+                    "JSON_TYPE(JSON_EXTRACT(am.management,'$.visiblePersonIds'))='ARRAY'",
+                    "JSON_LENGTH(am.management,'$.visiblePersonIds') BETWEEN 1 AND 1000",
+                    "JSON_TYPE(JSON_EXTRACT(am.management,'$.visibleOrganizationId'))='STRING'");
+        }
+    }
+
+    @Test
     void countsAndResultsRetainCurrentPostVisibilityAndTemporaryDeadline() {
         var visibility = new SearchDocMapper.Visibility(null, List.of());
         var counts = sql("selectTabCounts", 1, visibility);
