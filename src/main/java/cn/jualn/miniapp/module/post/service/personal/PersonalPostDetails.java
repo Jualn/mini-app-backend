@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.post.service.personal;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.module.media.api.MediaQueries;

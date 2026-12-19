@@ -36,7 +36,7 @@ import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthori
 
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.async.job.*;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;

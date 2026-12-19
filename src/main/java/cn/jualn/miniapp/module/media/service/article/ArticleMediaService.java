@@ -9,7 +9,7 @@ import cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper;
 import cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper;
 import cn.jualn.miniapp.module.media.model.ArticleUploadFile;
 import cn.jualn.miniapp.module.media.model.UploadGrant;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.media.service.attachment.AttachmentMapping;
 import cn.jualn.miniapp.module.media.service.attachment.AttachmentReplay;
 import cn.jualn.miniapp.module.media.service.inspection.ArticleDocumentInspector;
@@ -87,11 +87,11 @@ public class ArticleMediaService {
         return UploadGrants.from(credential);
     }
 
-    public MediaAttachmentBO register(String kind, String name, String url, long operator) {
+    public AttachmentMetadata register(String kind, String name, String url, long operator) {
         return prepareRegistration(kind, name, url, operator).get();
     }
 
-    public Supplier<MediaAttachmentBO> prepareRegistration(String kind, String name, String url, long operator) {
+    public Supplier<AttachmentMetadata> prepareRegistration(String kind, String name, String url, long operator) {
         if (authorization.require(ArticleAuthorization.Capability.MEDIA) != operator)
             throw new IllegalStateException("Registration operator mismatch");
 
@@ -119,7 +119,7 @@ public class ArticleMediaService {
                 var current = attachments.lock(upload.getBoundAttachmentId());
                 AttachmentReplay.requireSame(current, kind, name);
                 AttachmentReplay.requireReplayable(current);
-                return converter.toBO(current);
+                return converter.toMetadata(current);
             };
         }
         ArticleMediaWriter.requirePending(upload, operator);
@@ -136,10 +136,10 @@ public class ArticleMediaService {
         lifecycle.recordPending(operator, TargetType.ARTICLE, List.of(snapshot), LocalDateTime.now(TimeConfig.BUSINESS_ZONE).plusDays(1));
         cos.copyObject(source, snapshot);
         var metadata = inspector.inspect(snapshot, kind, upload.getDeclaredContentType(), upload.getDeclaredSizeBytes());
-        return () -> converter.toBO(writer.register(operator, source, snapshot, kind, StrictJsonFields.trim(name), metadata));
+        return () -> converter.toMetadata(writer.register(operator, source, snapshot, kind, StrictJsonFields.trim(name), metadata));
     }
 
-    public List<MediaAttachmentBO> requireAttachments(Map<Long, String> references) {
+    public List<AttachmentMetadata> requireAttachments(Map<Long, String> references) {
         if (references.isEmpty()) return List.of();
         var values = attachments.selectBatchIds(references.keySet());
         if (values.size() != references.size()) invalidReference();
@@ -162,12 +162,12 @@ public class ArticleMediaService {
                     && value.getDurationSeconds() != null && Double.isFinite(value.getDurationSeconds()) && value.getDurationSeconds() > 0))))
                 invalidReference();
         }
-        Map<Long, MediaAttachmentBO> ordered = new HashMap<>();
-        converter.toBOList(values).forEach(a -> ordered.put(a.getId(), a));
+        Map<Long, AttachmentMetadata> ordered = new HashMap<>();
+        converter.toMetadataList(values).forEach(a -> ordered.put(a.getId(), a));
         return references.keySet().stream().map(ordered::get).toList();
     }
 
-    public List<MediaAttachmentBO> requireDocuments(List<Long> ids) {
+    public List<AttachmentMetadata> requireDocuments(List<Long> ids) {
         var refs = new LinkedHashMap<Long, String>();
         if (ids.isEmpty()) return List.of();
         var rows = attachments.selectBatchIds(ids);
@@ -177,7 +177,7 @@ public class ArticleMediaService {
             refs.put(row.getId(), row.getKind());
         }
         var values = requireAttachments(refs).stream().collect(
-                Collectors.toMap(MediaAttachmentBO::getId, Function.identity()));
+                Collectors.toMap(AttachmentMetadata::getId, Function.identity()));
         return ids.stream().map(values::get).toList();
     }
 

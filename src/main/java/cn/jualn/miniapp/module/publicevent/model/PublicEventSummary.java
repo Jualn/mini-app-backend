@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.publicevent.model;
 
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -21,5 +21,5 @@ public class PublicEventSummary {
     private String officialUrl;
     private Integer publishStatus;
     private Integer lifecycleStatus;
-    private TimelineFactBO cardTimeline;
+    private TimelineFact cardTimeline;
 }

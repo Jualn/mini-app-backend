@@ -2,15 +2,15 @@ package cn.jualn.miniapp.module.media.service.attachment;
 
 import cn.jualn.miniapp.module.media.entity.MediaAttachment;
 import cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper;
-import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.media.model.MediaType;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentLink;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.media.model.attachment.ReplaceAttachments;
 import cn.jualn.miniapp.module.media.service.upload.MediaUploadCredentials;
 import cn.jualn.miniapp.module.media.service.upload.MediaUploadRecordService;
 import cn.jualn.miniapp.module.media.service.upload.UploadGrants;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
@@ -124,7 +124,7 @@ class MediaServiceImplTest {
         cn.jualn.miniapp.security.AdminContextFixture.open(9);
         when(mediaAttachmentMapper.selectByIds(java.util.Set.of(31L))).thenReturn(List.of(entity));
         when(mediaAttachmentMapper.lock(31L)).thenReturn(entity);
-        when(mediaConverter.toBOList(List.of(entity))).thenReturn(List.of(MediaAttachmentBO.builder().id(31L).build()));
+        when(mediaConverter.toMetadataList(List.of(entity))).thenReturn(List.of(AttachmentMetadata.builder().id(31L).build()));
 
         mediaService.replaceAttachmentLinks(TargetType.ACTIVITY, 7L, List.of(new AttachmentLink(31L, 0)));
 

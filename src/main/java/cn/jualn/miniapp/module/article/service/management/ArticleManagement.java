@@ -124,7 +124,7 @@ public class ArticleManagement {
             errors.add(new ContractProblemException.Violation("body", "#/categoryId", "INVALID_REFERENCE", "Use an enabled category"));
         if (!errors.isEmpty())
             throw ContractProblemException.conflict("publish-validation-failed", "Publication validation failed", errors);
-        List<cn.jualn.miniapp.module.media.bo.MediaAttachmentBO> attachments;
+        List<cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata> attachments;
         try {
             attachments = media.requireArticleAttachments(document.references());
         } catch (ContractProblemException e) {

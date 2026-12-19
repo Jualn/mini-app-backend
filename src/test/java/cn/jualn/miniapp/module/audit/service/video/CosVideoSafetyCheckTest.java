@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.audit.service.video;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.audit.entity.MediaVideoAudit;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.third.cos.config.*;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -13,7 +13,7 @@ class CosVideoSafetyCheckTest {
     final CosVideoAuditProperties policy=new CosVideoAuditProperties();
     final CosProperties cos=new CosProperties("id","secret","bucket-1250000000","ap-guangzhou","https://cdn.example",1800,"cdn.example");
     final CosVideoSafetyCheckService safety=new CosVideoSafetyCheckService(writer,cos,policy);
-    MediaAttachmentBO video() { return MediaAttachmentBO.builder().id(1L).objectKey("article/retained/9/video").kind("VIDEO").verified(true).sizeBytes(100L).durationSeconds(30d).build(); }
+    AttachmentMetadata video() { return AttachmentMetadata.builder().id(1L).objectKey("article/retained/9/video").kind("VIDEO").verified(true).sizeBytes(100L).durationSeconds(30d).build(); }
 
     @Test void disabledModerationAllowsVerifiedVideoWithoutEnqueuingAndEnabledNeedsPolicy() {
         safety.reserve(1,"article/retained/9/video",100,9);

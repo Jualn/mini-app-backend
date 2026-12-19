@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.interact.service.access;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess;

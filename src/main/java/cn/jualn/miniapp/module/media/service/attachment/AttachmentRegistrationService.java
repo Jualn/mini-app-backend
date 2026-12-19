@@ -5,8 +5,8 @@ import cn.jualn.miniapp.module.media.entity.MediaUploadRecord;
 import cn.jualn.miniapp.module.media.mapper.AttachmentRegistrationMapper;
 import cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper;
 import cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper;
-import cn.jualn.miniapp.module.media.enums.MediaType;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.MediaType;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.media.service.article.ArticleMediaService;
 import cn.jualn.miniapp.module.media.service.inspection.ManagedAttachmentInspector;
 import cn.jualn.miniapp.module.media.service.upload.MediaObjectKeys;
@@ -49,14 +49,14 @@ public class AttachmentRegistrationService {
   tx=new TransactionTemplate(manager);tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
   tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);tx.setTimeout(20);
  }
- public MediaAttachmentBO register(long actor,String key,String kind,String name,String url) {
+ public AttachmentMetadata register(long actor,String key,String kind,String name,String url) {
   if(key==null || key.isBlank() || key.length()>128) throw ContractProblemException.validation(
    new ContractProblemException.Violation("header","Idempotency-Key","INVALID_VALUE","Use a stable key of 1..128 characters"));
   String fingerprint=fingerprint(kind,name,url);
   try {
    var replay=tx.execute(s->{intents.reserve(actor,key,fingerprint);return replay(actor,key,fingerprint,kind,url);});
    if(replay!=null) return replay;
-   Supplier<MediaAttachmentBO> prepared=article.handles(kind,url)?article.prepareRegistration(kind,name,url,actor):prepare(actor,kind,name,url);
+   Supplier<AttachmentMetadata> prepared=article.handles(kind,url)?article.prepareRegistration(kind,name,url,actor):prepare(actor,kind,name,url);
    return tx.execute(s->{
     var existing=replay(actor,key,fingerprint,kind,url); if(existing!=null) return existing;
     var value=prepared.get();
@@ -67,7 +67,7 @@ public class AttachmentRegistrationService {
    throw unavailable(failure);
   }
  }
- private MediaAttachmentBO replay(long actor,String key,String fingerprint,String kind,String url) {
+ private AttachmentMetadata replay(long actor,String key,String fingerprint,String kind,String url) {
   var intent=intents.lock(actor,key);
   if(!fingerprint.equals(intent.fingerprint())) throw ContractProblemException.conflict("idempotency-key-reused","This key already identifies a different request");
   authorize(actor,kind,url);
@@ -75,7 +75,7 @@ public class AttachmentRegistrationService {
   var value=attachments.lock(intent.attachmentId());
   if(value==null) throw gone("attachment-registration-expired");
   requireReplayable(value);
-  return converter.toBO(value);
+  return converter.toMetadata(value);
  }
  private void authorize(long actor,String kind,String url) {
   if(article.handles(kind,url)) { article.authorizeWrite();return; }
@@ -86,7 +86,7 @@ public class AttachmentRegistrationService {
   if (java.util.Objects.equals(TargetType.ACTIVITY.getCode(),upload.getTargetType())) authorization.requireActivityUpload(actor);
   else authorization.require(actor, CurrentAuthorization.namespace(TargetType.fromCode(upload.getTargetType())),"media:write");
  }
- private Supplier<MediaAttachmentBO> prepare(long actor,String kind,String name,String url) {
+ private Supplier<AttachmentMetadata> prepare(long actor,String kind,String name,String url) {
   if(!Set.of("IMAGE","POSTER","QR_CODE","PDF","WORD","LINK").contains(kind) || name==null || name.isBlank() || name.trim().length()>200 || url==null || !url.matches("^https?://.+")) throw ContractProblemException.validation(new ContractProblemException.Violation("body","#","INVALID_VALUE","Invalid attachment"));
   authorize(actor,kind,url);
   String source=cos.resolveManagedObjectKey(url);
@@ -112,16 +112,16 @@ public class AttachmentRegistrationService {
    return value;
   };
  }
- private MediaAttachmentBO duplicate(long id,String kind,String name) {
-  var value=attachments.lock(id); requireSame(value,kind,name);requireReplayable(value);return converter.toBO(value);
+ private AttachmentMetadata duplicate(long id,String kind,String name) {
+  var value=attachments.lock(id); requireSame(value,kind,name);requireReplayable(value);return converter.toMetadata(value);
  }
- private MediaAttachmentBO insert(long actor,String kind,String name,String url,String objectKey,ManagedAttachmentInspector.Metadata metadata,LocalDateTime expires) {
+ private AttachmentMetadata insert(long actor,String kind,String name,String url,String objectKey,ManagedAttachmentInspector.Metadata metadata,LocalDateTime expires) {
   var type=switch(kind) {case "IMAGE","POSTER","QR_CODE"->MediaType.IMAGE;case "PDF"->MediaType.PDF;case "WORD"->MediaType.WORD;default->MediaType.URL;};
   var entity=MediaAttachment.builder().kind(kind).type(type.getCode()).registered(true).registeredBy(actor)
    .objectKey(objectKey).url(url).originalName(name).sortOrder(0).retention("CANDIDATE").expiresAt(expires).deleted(false).verified(true).build();
   if(metadata!=null) {entity.setContentType(metadata.contentType());entity.setSizeBytes(metadata.sizeBytes());}
   if(attachments.insert(entity)!=1) throw new IllegalStateException("Attachment insert failed");
-  return converter.toBO(entity);
+  return converter.toMetadata(entity);
  }
  private String fingerprint(String kind,String name,String url) {
   try {return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(List.of(kind,name,url))));}

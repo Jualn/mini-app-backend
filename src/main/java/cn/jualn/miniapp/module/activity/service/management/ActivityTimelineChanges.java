@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.activity.service.management;
 
 import cn.jualn.miniapp.common.time.PlatformTime;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.timeline.service.ActionableTimelineChangeDetector.Change;
 
 import java.util.ArrayList;
@@ -12,14 +12,14 @@ import java.util.Objects;
 final class ActivityTimelineChanges {
     private ActivityTimelineChanges() { }
 
-    static List<Change> timeChanges(List<TimelineFactBO> before, List<TimelineFactBO> after) {
+    static List<Change> timeChanges(List<TimelineFact> before, List<TimelineFact> after) {
         ArrayList<Change> result = new ArrayList<>();
         for (String semantic : List.of("REGISTRATION_START", "REGISTRATION_END", "ACTIVITY_START")) {
-            List<TimelineFactBO> oldNodes = matches(before, semantic);
-            List<TimelineFactBO> newNodes = matches(after, semantic);
+            List<TimelineFact> oldNodes = matches(before, semantic);
+            List<TimelineFact> newNodes = matches(after, semantic);
             if (oldNodes.size() > 1 || newNodes.size() > 1) continue;
-            TimelineFactBO oldNode = oldNodes.isEmpty() ? null : oldNodes.get(0);
-            TimelineFactBO newNode = newNodes.isEmpty() ? null : newNodes.get(0);
+            TimelineFact oldNode = oldNodes.isEmpty() ? null : oldNodes.get(0);
+            TimelineFact newNode = newNodes.isEmpty() ? null : newNodes.get(0);
             if (!confirmedState(oldNode, semantic) || !confirmedState(newNode, semantic)) continue;
             boolean main = "ACTIVITY_START".equals(semantic);
             String oldTime = scheduleValue(oldNode, main);
@@ -39,13 +39,13 @@ final class ActivityTimelineChanges {
         return List.copyOf(result);
     }
 
-    private static String anchorValue(TimelineFactBO node) {
+    private static String anchorValue(TimelineFact node) {
         if (node == null || node.getStartTime() == null) return null;
         return Integer.valueOf(1).equals(node.getStartPrecision()) ? node.getStartTime().toLocalDate().toString()
                 : PlatformTime.toApi(node.getStartTime()).toString();
     }
 
-    private static String scheduleValue(TimelineFactBO node, boolean main) {
+    private static String scheduleValue(TimelineFact node, boolean main) {
         String start = anchorValue(node);
         if (start == null || !main || node.getEndTime() == null) return start;
         return start + " / " + (Integer.valueOf(1).equals(node.getEndPrecision()) ? node.getEndTime().toLocalDate()
@@ -60,11 +60,11 @@ final class ActivityTimelineChanges {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
-    private static List<TimelineFactBO> matches(List<TimelineFactBO> nodes, String semantic) {
+    private static List<TimelineFact> matches(List<TimelineFact> nodes, String semantic) {
         return nodes == null ? List.of() : nodes.stream().filter(n -> semantic.equals(n.getNodeType())).toList();
     }
 
-    private static boolean confirmedState(TimelineFactBO node, String semantic) {
+    private static boolean confirmedState(TimelineFact node, String semantic) {
         if (node == null) return true;
         if (Integer.valueOf(0).equals(node.getStartPrecision()))
             return node.getStartTime() == null && node.getEndTime() == null;
@@ -75,8 +75,8 @@ final class ActivityTimelineChanges {
     }
 
     static List<Change> locationChanges(
-            String before, String after, List<TimelineFactBO> previous,
-            List<TimelineFactBO> current) {
+            String before, String after, List<TimelineFact> previous,
+            List<TimelineFact> current) {
         var changes = new ArrayList<Change>();
         var oldMain = uniqueMain(previous);
         var newMain = uniqueMain(current);
@@ -85,7 +85,7 @@ final class ActivityTimelineChanges {
         return List.copyOf(changes);
     }
 
-    private static TimelineFactBO uniqueMain(List<TimelineFactBO> timeline) {
+    private static TimelineFact uniqueMain(List<TimelineFact> timeline) {
         var nodes = timeline.stream().filter(node -> "ACTIVITY_START".equals(node.getNodeType())).toList();
         return nodes.size() == 1 ? nodes.get(0) : null;
     }

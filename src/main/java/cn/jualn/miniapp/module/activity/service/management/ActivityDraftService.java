@@ -20,7 +20,7 @@ import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.media.api.MediaService;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.timeline.service.ReplaceTimelineCommand;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -103,7 +103,7 @@ public class ActivityDraftService {
         boolean notifyActionableChange = lifecycle.publication(current) == 1
                 && Integer.valueOf(0).equals(current.getLifecycleStatus());
         String previousLocation = current.getLocation();
-        List<cn.jualn.miniapp.module.timeline.bo.TimelineFactBO> previousTimeline = notifyActionableChange
+        List<cn.jualn.miniapp.module.timeline.model.TimelineFact> previousTimeline = notifyActionableChange
                 ? timelineService.listTimelinesByTarget(TargetType.ACTIVITY, current.getId()) : List.of();
         String nextSchema = command.isCanonicalFullReplacement()
                 ? (command.getFormSchema() == null ? null : command.getFormSchema().toString())

@@ -7,7 +7,7 @@ import cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper;
 import cn.jualn.miniapp.module.media.model.ArticleUploadFile;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentLink;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.media.model.attachment.ReplaceAttachments;
 import cn.jualn.miniapp.module.media.service.article.ArticleMediaService;
 import cn.jualn.miniapp.module.media.service.article.ArticleMediaWriter;
@@ -20,7 +20,7 @@ import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.*;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.third.cos.client.CosClient;
 import cn.jualn.miniapp.third.cos.service.CosService;
 import cn.jualn.miniapp.third.cos.config.CosProperties;
@@ -82,7 +82,7 @@ class FileFoundationDatabaseTest {
  }
  @AfterEach void close() {UserContext.clear();cn.jualn.miniapp.security.AdminContextFixture.close();if(context!=null)context.close();}
  static LocalDateTime now() {return LocalDateTime.now(ZoneId.of("Asia/Shanghai"));}
- MediaAttachmentBO register(String key) {return registration.register(9,key,"PDF","guide",URL);}
+ AttachmentMetadata register(String key) {return registration.register(9,key,"PDF","guide",URL);}
  void link(long id,long target) {media.replaceAttachmentLinks(TargetType.ACTIVITY,target,List.of(new AttachmentLink(id,0)));}
  int count(String table) {return jdbc.queryForObject("SELECT COUNT(*) FROM "+table,Integer.class);}
  @Test void registrationReplaysCurrentStateAndNeverRenewsExpiry() {
@@ -157,7 +157,7 @@ class FileFoundationDatabaseTest {
  @Test void privateCommunityImageKeepsStorageCapabilityOutOfThePublishedDeclaration() {
   String source="post/upload/9/photo.png";lifecycle.recordPending(9L,TargetType.POST,List.of(source),now().plusHours(1));
   doAnswer(i->{var image=new java.awt.image.BufferedImage(2,2,java.awt.image.BufferedImage.TYPE_INT_RGB);javax.imageio.ImageIO.write(image,"png",((java.nio.file.Path)i.getArgument(1)).toFile());return null;}).when(cos).downloadObject(anyString(),any(),anyLong());
-  var prepared=media.prepareNewAttachments(TargetType.POST,List.of(AttachmentDeclaration.builder().type(cn.jualn.miniapp.module.media.enums.MediaType.IMAGE).objectKey(source).build()));
+  var prepared=media.prepareNewAttachments(TargetType.POST,List.of(AttachmentDeclaration.builder().type(cn.jualn.miniapp.module.media.model.MediaType.IMAGE).objectKey(source).build()));
   assertTrue(prepared.get(0).getObjectKey().startsWith("post/retained/"));assertTrue(prepared.get(0).getUrl().matches("https://api[.]example/v1/media/files/[0-9]+/content"));assertFalse(prepared.get(0).getUrl().contains("signature"));
   tx.executeWithoutResult(s->media.replaceAttachments(ReplaceAttachments.builder().targetType(TargetType.POST).targetId(1L).attachments(prepared).build()));
   assertEquals(1,uploads.selectForUpdate(prepared.get(0).getObjectKey()).getStatus());assertEquals(prepared.get(0).getUrl(),queries.listAttachments(TargetType.POST,1L).get(0).getUrl());
@@ -251,7 +251,7 @@ class FileFoundationDatabaseTest {
   when(auth.current(9)).thenReturn(new RbacModels.Decision(9,RbacModels.Source.ASSIGNMENT,"v","c",now(),true,
    List.of(new RbacModels.Grant("source","test","ACTIVITY","GLOBAL",List.of("media:read"),null))));
   assertDoesNotThrow(()->access.authorizeReusableRead(first.getId(),9));
-  var page=management.list(9,1,1);assertEquals(1,page.totalItems());assertEquals(List.of(first.getId()),page.items().stream().map(MediaAttachmentBO::getId).toList());
+  var page=management.list(9,1,1);assertEquals(1,page.totalItems());assertEquals(List.of(first.getId()),page.items().stream().map(AttachmentMetadata::getId).toList());
  }
  @Configuration(proxyBeanMethods=false) @EnableTransactionManagement(proxyTargetClass=true)
  @cn.jualn.miniapp.module.post.OrdinaryGrowthTestConfiguration.Fixture

@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.documentimport.web;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.documentimport.service.ExtractedDocument;
-import cn.jualn.miniapp.common.util.DocParser;
+import cn.jualn.miniapp.common.document.DocParser;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;

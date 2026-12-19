@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.timeline.service;
 
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
@@ -37,8 +37,8 @@ class ActionableTimelineChangeDetectorTest {
                 List.of(node("PUBLIC_EVENT_START", null, 0, "B")), Set.of("PUBLIC_EVENT_START")));
     }
 
-    private TimelineFactBO node(String semantic, LocalDateTime time, int precision, String location) {
-        return TimelineFactBO.builder().nodeType(semantic).startTime(time)
+    private TimelineFact node(String semantic, LocalDateTime time, int precision, String location) {
+        return TimelineFact.builder().nodeType(semantic).startTime(time)
                 .startPrecision(precision).location(location).build();
     }
 }

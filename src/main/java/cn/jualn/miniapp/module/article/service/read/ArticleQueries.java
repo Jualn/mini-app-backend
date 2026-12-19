@@ -61,7 +61,7 @@ public class ArticleQueries {
         List<Long> roots = sceneCode == null && !display ? null : projection.sceneRoots(directory, sceneCode);
         if (display && categoryId != null && !projection.inScene(directory, roots, categoryId)) throw PublicDisplay.notFound();
         var effectiveScene = roots == null ? null : directory.stream().filter(c -> roots.contains(c.getId()) || roots.contains(c.getParentId())).map(c -> Arrays.asList(c.getId(), c.getParentId())).sorted(Comparator.comparing(row -> row.get(0))).toList();
-        String context = "public/" + cn.jualn.miniapp.common.constant.UserContext.getUserId() + "/" + categoryId + "/" + Boolean.TRUE.equals(includeChildren) + "/-publishedAt/" + QueryBoundCursor.fingerprint(java.util.Arrays.asList(q, sceneCode, effectiveScene));
+        String context = "public/" + cn.jualn.miniapp.common.context.UserContext.getUserId() + "/" + categoryId + "/" + Boolean.TRUE.equals(includeChildren) + "/-publishedAt/" + QueryBoundCursor.fingerprint(java.util.Arrays.asList(q, sceneCode, effectiveScene));
         if (display) context += "/display";
         String position = QueryBoundCursor.decode(cursor, context);
         LocalDateTime before = null;

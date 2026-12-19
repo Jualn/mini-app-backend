@@ -1,10 +1,10 @@
 package cn.jualn.miniapp.common.web;
 
 import cn.jualn.miniapp.module.activity.model.ActivityCategory;
-import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.media.model.MediaType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
-import cn.jualn.miniapp.module.activity.model.query.ActivityDetailBO;
+import cn.jualn.miniapp.module.activity.model.query.ActivityDetail;
 import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
 import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionCondition;
 import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationWriteResult;
@@ -26,7 +26,7 @@ import cn.jualn.miniapp.module.publicevent.web.query.CanonicalPublicEventControl
 import cn.jualn.miniapp.module.publicevent.web.query.PublicEventResourceConverter;
 import cn.jualn.miniapp.module.publicevent.service.query.PublicEventQueries;
 import cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventSubscriptionService;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.media.web.attachment.CanonicalAttachmentController;
 import cn.jualn.miniapp.module.media.api.attachment.AttachmentConverter;
 import cn.jualn.miniapp.module.media.service.attachment.AttachmentReadService;
@@ -81,7 +81,7 @@ class CanonicalResourceMvcTest {
 
     @Test
     void attachmentContainsOnlySafeMetadataAndMapsNotFound() throws Exception {
-        when(attachments.getPublicAttachment(7L)).thenReturn(MediaAttachmentBO.builder().id(7L)
+        when(attachments.getPublicAttachment(7L)).thenReturn(AttachmentMetadata.builder().id(7L)
                 .type(MediaType.PDF).originalName("guide.pdf").url("https://example.test/guide.pdf")
                 .objectKey("private-storage-key").targetId(9L).targetType(2).build());
         mvc.perform(get("/v1/attachments/7")).andExpect(status().isOk())
@@ -95,11 +95,11 @@ class CanonicalResourceMvcTest {
 
     @Test
     void activityPreservesContactKeysAndDoesNotInventPlatformCount() throws Exception {
-        var deadline = cn.jualn.miniapp.module.timeline.bo.TimelineFactBO.builder()
+        var deadline = cn.jualn.miniapp.module.timeline.model.TimelineFact.builder()
                 .nodeKey("deadline").nodeType("REGISTRATION_END").label("截止")
                 .startTime(LocalDateTime.of(2026, 10, 1, 18, 0)).startPrecision(2)
                 .sortOrder(0).build();
-        var value = ActivityDetailBO.builder().id(9L).title("Activity").summary("Summary")
+        var value = ActivityDetail.builder().id(9L).title("Activity").summary("Summary")
                 .category(ActivityCategory.OTHER).organizer("Campus").audienceDepartmentIds("[]").audienceSummary("Campus")
                 .registrationMode(3).participantMode(1).publishStatus(1).lifecycleStatus(0)
                 .cardTimeline(deadline)
@@ -195,7 +195,7 @@ class CanonicalResourceMvcTest {
                         .targetValue("EMAIL_SUBMISSION".equals(types.get(index))
                                 ? "mailto:office@example.test" : "https://example.test/action/" + index)
                         .sortOrder(index).build()).toList();
-        var value = ActivityDetailBO.builder().id(9L).title("Activity").summary("Summary")
+        var value = ActivityDetail.builder().id(9L).title("Activity").summary("Summary")
                 .category(ActivityCategory.OTHER).organizer("Campus").audienceDepartmentIds("[]").audienceSummary("Campus")
                 .registrationMode(3).participantMode(1).publishStatus(1).lifecycleStatus(0)
                 .evaluatedAt(LocalDateTime.of(2026, 10, 8, 13, 0)).participationState("EXTERNAL")

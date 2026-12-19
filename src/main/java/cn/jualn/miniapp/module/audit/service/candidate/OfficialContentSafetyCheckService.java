@@ -7,12 +7,12 @@ import cn.jualn.miniapp.module.audit.api.ReserveAuditCommand;
 import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
 import cn.jualn.miniapp.module.audit.model.AuditScene;
 import cn.jualn.miniapp.module.audit.model.AuditStatus;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
-import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
+import cn.jualn.miniapp.module.media.model.MediaType;
 import cn.jualn.miniapp.module.officialcontent.api.OfficialContentSafetyChecks;
 import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import cn.jualn.miniapp.third.wx.client.WxClient;
-import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest;
+import cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckRequest;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -50,7 +50,7 @@ public class OfficialContentSafetyCheckService implements OfficialContentSafetyC
         }
     }
     @Override @Transactional(propagation=Propagation.NEVER)
-    public void media(long authenticatedAccountId,long contentId,List<MediaAttachmentBO> attachments) {
+    public void media(long authenticatedAccountId,long contentId,List<AttachmentMetadata> attachments) {
         if(attachments.stream().anyMatch(a->!"IMAGE".equals(a.getKind()))) throw OfficialContentSafetyChecks.unavailable();
         if(attachments.isEmpty()) return;
         if(attachments.stream().anyMatch(image->!Boolean.TRUE.equals(image.getVerified()) || image.getObjectKey()==null)) throw OfficialContentSafetyChecks.unavailable();

@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.timeline.service;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.timeline.model.TimelineNodeDraft;
 import cn.jualn.miniapp.module.timeline.entity.Timeline;
 import cn.jualn.miniapp.module.timeline.mapper.TimelineMapper;
@@ -79,7 +79,7 @@ public class TimelineService {
                 .eq(Timeline::getTargetType, targetType.getCode()).eq(Timeline::getTargetId, targetId).in(Timeline::getId, removed));
     }
 
-    public List<TimelineFactBO> listTimelinesByTarget(TargetType targetType, Long targetId) {
+    public List<TimelineFact> listTimelinesByTarget(TargetType targetType, Long targetId) {
         assertTargetType(targetType);
         targetValidator.assertExists(targetType, targetId);
 
@@ -91,19 +91,19 @@ public class TimelineService {
 
         List<Timeline> timelines = timelineMapper.selectList(wrapper);
 
-        return nodeMapping.toFactBOList(timelines);
+        return nodeMapping.toFacts(timelines);
     }
 
-    public Map<Long, List<TimelineFactBO>> listTimelinesByTargets(TargetType targetType, List<Long> targetIds) {
+    public Map<Long, List<TimelineFact>> listTimelinesByTargets(TargetType targetType, List<Long> targetIds) {
         assertTargetType(targetType);
         if (targetIds == null || targetIds.isEmpty()) return Map.of();
         List<Timeline> timelines = timelineMapper.selectList(Wrappers.lambdaQuery(Timeline.class)
                 .eq(Timeline::getTargetType, targetType.getCode()).in(Timeline::getTargetId, targetIds)
                 .orderByAsc(Timeline::getTargetId).orderByAsc(Timeline::getSortOrder).orderByAsc(Timeline::getId));
-        Map<Long, List<TimelineFactBO>> result = new LinkedHashMap<>();
+        Map<Long, List<TimelineFact>> result = new LinkedHashMap<>();
         for (Timeline timeline : timelines) {
             result.computeIfAbsent(timeline.getTargetId(), ignored -> new java.util.ArrayList<>())
-                    .add(nodeMapping.toFactBO(timeline));
+                    .add(nodeMapping.toFact(timeline));
         }
         return result;
     }

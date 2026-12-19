@@ -22,7 +22,7 @@ import cn.jualn.miniapp.module.notify.reminder.ReminderSpec;
 import cn.jualn.miniapp.module.notify.service.creation.NotificationAcceptance;
 import cn.jualn.miniapp.module.notify.service.fanout.NotificationFanOut;
 import cn.jualn.miniapp.module.notify.service.reminder.ReminderOccurrence;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
@@ -88,7 +88,7 @@ class ActivityRecipientFanOutTest {
         }).when(acceptance).acceptActivityReminders(anyList(), any());
         var timeline = mock(TimelineService.class);
         when(timeline.listTimelinesByTarget(TargetType.ACTIVITY, 8L))
-                .thenReturn(List.of(TimelineFactBO.builder().id(17L).nodeType("ACTIVITY_START")
+                .thenReturn(List.of(TimelineFact.builder().id(17L).nodeType("ACTIVITY_START")
                         .startPrecision(2).startTime(anchor).build()));
         when(activities.lockReminderStatus(8L)).thenReturn(activity);
         when(activities.selectReminderStatus(8L)).thenReturn(activity);

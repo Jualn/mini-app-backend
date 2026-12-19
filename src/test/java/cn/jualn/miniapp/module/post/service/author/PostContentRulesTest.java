@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.post.service.author;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
-import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.media.model.MediaType;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;

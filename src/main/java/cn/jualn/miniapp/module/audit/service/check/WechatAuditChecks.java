@@ -14,10 +14,10 @@ import cn.jualn.miniapp.module.audit.service.completion.AuditResultPersistenceSe
 import cn.jualn.miniapp.module.audit.service.media.MediaAuditTraces;
 import cn.jualn.miniapp.module.audit.service.safety.ContentSafetyReviewService;
 import cn.jualn.miniapp.third.wx.client.WxClient;
-import cn.jualn.miniapp.third.wx.dto.WxMediaCheckAsyncRequest;
-import cn.jualn.miniapp.third.wx.dto.WxMediaCheckAsyncResponse;
-import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest;
-import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse;
+import cn.jualn.miniapp.third.wx.dto.safety.WxMediaCheckAsyncRequest;
+import cn.jualn.miniapp.third.wx.dto.safety.WxMediaCheckAsyncResponse;
+import cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckRequest;
+import cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckResponse;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -204,7 +204,7 @@ public class WechatAuditChecks implements MediaAuditChecks {
         }
     }
 
-    private String textFacts(cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse response,AuditScene scene) {
+    private String textFacts(cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckResponse response,AuditScene scene) {
         if(!ContentSafetyReviewService.supported(scene)) return toJson(response);
         com.fasterxml.jackson.databind.node.ObjectNode raw=objectMapper.valueToTree(response);
         raw.put("_verifiedPass", response.isVerifiedPassStructure()

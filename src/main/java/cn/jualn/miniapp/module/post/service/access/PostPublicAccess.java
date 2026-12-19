@@ -30,7 +30,7 @@ public class PostPublicAccess {
     public PostCommentAccess require(Long id, boolean mutation) {
         if (id == null) throw ContractProblemException.badRequest("帖子参数不合法");
         boolean growing=growth.getObject().link(id)!=null;
-        Long actor=cn.jualn.miniapp.common.constant.UserContext.getUserId();
+        Long actor=cn.jualn.miniapp.common.context.UserContext.getUserId();
         if(growing && mutation){if(actor==null)throw ContractProblemException.notFound("帖子不存在");growth.getObject().guard(actor);}
         Post post = mutation ? posts.lockPost(id) : posts.selectById(id);
         if(post!=null && growing) {

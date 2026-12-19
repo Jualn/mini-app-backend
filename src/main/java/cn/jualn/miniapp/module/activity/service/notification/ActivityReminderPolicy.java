@@ -7,7 +7,7 @@ import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.reminder.ReminderSpec;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.timeline.model.TimelineSemantic;
 
 import java.time.Duration;
@@ -21,7 +21,7 @@ public class ActivityReminderPolicy {
     private static final Duration START_OFFSET = Duration.ofHours(1);
     private static final Duration REGISTRATION_DEADLINE_OFFSET = Duration.ofHours(24);
 
-    public List<ReminderSpec> evaluate(Activity activity, List<TimelineFactBO> timeline, LocalDateTime now) {
+    public List<ReminderSpec> evaluate(Activity activity, List<TimelineFact> timeline, LocalDateTime now) {
         if (activity == null || !Integer.valueOf(1).equals(activity.getPublishStatus())
                 || !Integer.valueOf(0).equals(activity.getLifecycleStatus())) {
             return List.of();
@@ -47,13 +47,13 @@ public class ActivityReminderPolicy {
         return List.copyOf(result);
     }
 
-    private void addUniqueRule(List<ReminderSpec> result, List<TimelineFactBO> timeline,
+    private void addUniqueRule(List<ReminderSpec> result, List<TimelineFact> timeline,
                                String semantic, Duration offset, String ruleKey, String scope,
                                NotifyType type, String subjectTitle, String message, LocalDateTime now) {
-        List<TimelineFactBO> matches = safe(timeline).stream()
+        List<TimelineFact> matches = safe(timeline).stream()
                 .filter(node -> semantic.equals(node.getNodeType())).toList();
         if (matches.size() != 1) return;
-        TimelineFactBO node = matches.get(0);
+        TimelineFact node = matches.get(0);
         if (!hasExactStart(node) || node.getId() == null
                 || (!TimelineSemantic.ACTIVITY_START.name().equals(semantic) && node.getEndTime() != null)) return;
         LocalDateTime sendAt = node.getStartTime().minus(offset);
@@ -62,7 +62,7 @@ public class ActivityReminderPolicy {
                 node.getStartTime(), node.getLocation()));
     }
 
-    private boolean hasExactStart(TimelineFactBO node) {
+    private boolean hasExactStart(TimelineFact node) {
         if (!Integer.valueOf(2).equals(node.getStartPrecision()) || node.getStartTime() == null) return false;
         if (node.getEndTime() == null) {
             return node.getEndPrecision() == null || Integer.valueOf(0).equals(node.getEndPrecision());
@@ -71,13 +71,13 @@ public class ActivityReminderPolicy {
                 && !node.getEndTime().isBefore(node.getStartTime());
     }
 
-    private List<TimelineFactBO> safe(List<TimelineFactBO> timeline) {
+    private List<TimelineFact> safe(List<TimelineFact> timeline) {
         return timeline == null ? List.of() : timeline;
     }
 
-    private boolean validRegistrationWindow(List<TimelineFactBO> timeline, Integer mode) {
-        List<TimelineFactBO> starts = safe(timeline).stream().filter(n -> "REGISTRATION_START".equals(n.getNodeType())).toList();
-        List<TimelineFactBO> ends = safe(timeline).stream().filter(n -> "REGISTRATION_END".equals(n.getNodeType())).toList();
+    private boolean validRegistrationWindow(List<TimelineFact> timeline, Integer mode) {
+        List<TimelineFact> starts = safe(timeline).stream().filter(n -> "REGISTRATION_START".equals(n.getNodeType())).toList();
+        List<TimelineFact> ends = safe(timeline).stream().filter(n -> "REGISTRATION_END".equals(n.getNodeType())).toList();
         if (starts.size() > 1 || ends.size() > 1) return false;
         boolean platform = Integer.valueOf(2).equals(mode) || Integer.valueOf(4).equals(mode);
         if (platform && (ends.size() != 1 || !point(ends.get(0))
@@ -86,7 +86,7 @@ public class ActivityReminderPolicy {
                 || starts.get(0).getStartTime().isBefore(ends.get(0).getStartTime());
     }
 
-    private boolean point(TimelineFactBO node) {
+    private boolean point(TimelineFact node) {
         return hasExactStart(node) && node.getEndTime() == null;
     }
 }

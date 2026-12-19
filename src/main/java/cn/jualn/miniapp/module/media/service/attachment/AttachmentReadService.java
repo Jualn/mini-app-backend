@@ -1,10 +1,10 @@
 package cn.jualn.miniapp.module.media.service.attachment;
 
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 
 /** Attachment reads combine metadata ownership with the subject owner's visibility policy. */
 public interface AttachmentReadService {
-    MediaAttachmentBO getPublicAttachment(Long attachmentId);
+    AttachmentMetadata getPublicAttachment(Long attachmentId);
 
-    MediaAttachmentBO getAdminAttachment(Long attachmentId);
+    AttachmentMetadata getAdminAttachment(Long attachmentId);
 }

@@ -10,6 +10,7 @@ import cn.jualn.miniapp.module.admin.auth.support.AdminAuthCrypto;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.user.service.account.UserSessionProfiles.Profile;
 import cn.jualn.miniapp.module.user.service.account.UserSessionProfiles;
+import cn.jualn.miniapp.third.wx.client.MiniCodeImage;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
@@ -76,7 +77,7 @@ public class AdminQrLoginService {
     public byte[] readCode(String id, String secret, String ip) {
         owner("code", id, secret, ip, 30, 10);
         byte[] image = store.web("code", id, hash(secret), null, null).image();
-        try { WxClient.normalizeMiniCode(image); }
+        try { MiniCodeImage.normalize(image); }
         catch (RuntimeException failure) { throw ContractProblemException.serviceUnavailable("Corrupt cached QR PNG"); }
         return image;
     }

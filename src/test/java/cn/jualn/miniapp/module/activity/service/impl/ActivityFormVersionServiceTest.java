@@ -31,7 +31,7 @@ import cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.timeline.model.TimelineNodeDraft;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -309,8 +309,8 @@ class ActivityFormVersionServiceTest {
                 .formVersion(formVersion).build();
     }
 
-    private List<TimelineFactBO> registrationTimeline() {
-        return List.of(TimelineFactBO.builder().nodeKey("end").nodeType("REGISTRATION_END")
+    private List<TimelineFact> registrationTimeline() {
+        return List.of(TimelineFact.builder().nodeKey("end").nodeType("REGISTRATION_END")
                 .label("报名截止").startTime(LocalDateTime.of(2027, 1, 1, 12, 0))
                 .startPrecision(2).endPrecision(0).sortOrder(0).build());
     }

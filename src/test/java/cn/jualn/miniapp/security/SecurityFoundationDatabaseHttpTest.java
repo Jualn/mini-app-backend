@@ -288,7 +288,7 @@ class SecurityFoundationDatabaseHttpTest {
         return response;
     }
 
-    @AfterEach void clearContext() {cn.jualn.miniapp.common.constant.UserContext.clear();}
+    @AfterEach void clearContext() {cn.jualn.miniapp.common.context.UserContext.clear();}
     @AfterAll void close() throws Exception {
         if(context!=null) context.close();
         java.nio.file.Files.createDirectories(java.nio.file.Path.of("target/security-foundation"));
@@ -318,7 +318,7 @@ class SecurityFoundationDatabaseHttpTest {
         cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.class,
         cn.jualn.miniapp.module.person.service.facts.PersonCatalog.class,
         AuthController.class,MiniProgramLogin.class,cn.jualn.miniapp.module.auth.service.session.OrdinarySessions.class,LoginAttemptLimiter.class,GlobalExceptionHandler.class,cn.jualn.miniapp.common.mapper.EnumConverter.class,
-        cn.jualn.miniapp.config.SaPermissionProvider.class,Probe.class,
+        cn.jualn.miniapp.web.SaPermissionProvider.class,Probe.class,
         cn.jualn.miniapp.module.report.web.personal.ReportController.class,
         cn.jualn.miniapp.module.report.web.casework.AdminReportCaseController.class,
         cn.jualn.miniapp.module.report.web.casework.AdminReportCaseConverter.class,

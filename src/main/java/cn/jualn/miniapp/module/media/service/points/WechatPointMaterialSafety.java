@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.media.service.points;
 import cn.jualn.miniapp.module.media.service.storage.PrivateMaterialSafety;
 import cn.jualn.miniapp.module.media.service.inspection.PrivateMaterialFailure;
 import cn.jualn.miniapp.module.media.mapper.PointMaterialSafetyMapper;
-import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.media.model.MediaType;
 import cn.jualn.miniapp.module.audit.model.AuditScene;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.audit.api.CheckMediaCommand;

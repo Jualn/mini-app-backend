@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.user.web.agreement;
 
-import cn.jualn.miniapp.module.user.bo.UserAgreementBO;
+import cn.jualn.miniapp.module.user.model.UserAgreementStatus;
 import cn.jualn.miniapp.module.user.service.agreement.UserAgreementService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -38,7 +38,7 @@ public class UserAgreementController {
      */
     @GetMapping("/me/agreement")
     public ResponseEntity<UserAgreementStatusResponse> getCurrentAgreementStatus() {
-        UserAgreementBO agreement = userAgreements.getCurrentAgreement();
+        UserAgreementStatus agreement = userAgreements.getCurrentAgreement();
         if (agreement == null) {
             return ResponseEntity.ok(UserAgreementStatusResponse.builder().agreed(false).build());
         }

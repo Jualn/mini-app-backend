@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.notify.service;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.module.notify.NotificationCatalogFixture;
 import cn.jualn.miniapp.module.notify.NotificationCatalogFixture.CatalogEntry;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -54,8 +54,8 @@ import cn.jualn.miniapp.module.wx.notice.delivery.WxMiniNoticeSendService;
 import cn.jualn.miniapp.module.wx.notice.delivery.WxMpNoticeSendService;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
-import cn.jualn.miniapp.third.wx.dto.MiniSubscribeMessageRequest;
-import cn.jualn.miniapp.third.wx.dto.MiniSubscribeMessageResponse;
+import cn.jualn.miniapp.third.wx.dto.message.MiniSubscribeMessageRequest;
+import cn.jualn.miniapp.third.wx.dto.message.MiniSubscribeMessageResponse;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterAll;

@@ -3,8 +3,8 @@ package cn.jualn.miniapp.module.publicevent.model;
 import cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction;
 import cn.jualn.miniapp.module.eventcontent.model.EventContact;
 import cn.jualn.miniapp.module.eventcontent.model.EventContentSection;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.AllArgsConstructor;
@@ -20,7 +20,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class PublicEventDetail {
-    private TimelineFactBO cardTimeline;
+    private TimelineFact cardTimeline;
     private String contactsJson;
     private List<EventContact> contacts;
     private Long contractVersion;
@@ -52,7 +52,7 @@ public class PublicEventDetail {
     private Integer viewCount;
     private LocalDateTime publishedAt;
 
-    private List<MediaAttachmentBO> attachmentItems;
+    private List<AttachmentMetadata> attachmentItems;
     /** 事项时间线节点列表 */
-    private List<TimelineFactBO> timelineItems;
+    private List<TimelineFact> timelineItems;
 }

@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.common.async;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.observability.ObservabilityContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;

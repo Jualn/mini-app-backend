@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.audit.api;
 
-import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.media.model.MediaType;
 import java.util.Collections;
 import java.util.List;
 import lombok.AllArgsConstructor;

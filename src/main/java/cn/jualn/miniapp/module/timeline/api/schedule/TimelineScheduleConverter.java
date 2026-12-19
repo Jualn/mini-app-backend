@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.timeline.api.schedule;
 import cn.jualn.miniapp.config.TimeConfig;
 
 import cn.jualn.miniapp.module.timeline.model.TimelineNodeDraft;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import java.time.LocalDateTime;
 
 /** Canonical schedule validation and mapping over the legacy precision-aware storage shape. */
@@ -60,7 +60,7 @@ public final class TimelineScheduleConverter {
         }
     }
 
-    public static TimelineScheduleResponse view(TimelineFactBO item) {
+    public static TimelineScheduleResponse view(TimelineFact item) {
         return view(item.getStartTime(), item.getEndTime(), item.getStartPrecision(), item.getEndPrecision(), item.getTimeDescription());
     }
 

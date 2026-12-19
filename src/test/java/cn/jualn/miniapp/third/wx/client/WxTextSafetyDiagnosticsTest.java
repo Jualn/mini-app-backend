@@ -22,7 +22,7 @@ class WxTextSafetyDiagnosticsTest {
              {"strategy":"content_model","errcode":0,"suggest":"pass","label":100,"prob":90}],
              "result":{"suggest":"pass","label":100},"trace_id":"synthetic"}
             """);
-        var response = client.msgSecCheck(cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest.builder()
+        var response = client.msgSecCheck(cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckRequest.builder()
                 .openid("synthetic").content("synthetic").version(2).scene(1).build());
         assertEquals("pass", response.getResultSuggest());
         assertEquals("keyword", response.getDetail().get(0).getStrategy());
@@ -46,7 +46,7 @@ class WxTextSafetyDiagnosticsTest {
     @Test void malformedProviderFieldsStillBecomeDependencyFailureWithoutSensitiveCause() {
         var client = client("{\"errcode\":0,\"detail\":\"secret\"}");
         var failure = assertThrows(ContractProblemException.class,
-                () -> client.msgSecCheck(cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest.builder().build()));
+                () -> client.msgSecCheck(cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckRequest.builder().build()));
         assertFalse(failure.getMessage().contains("secret"));
         assertNull(failure.getCause());
     }
@@ -76,7 +76,7 @@ class WxTextSafetyDiagnosticsTest {
     @Test void duplicateKeysAndTrailingDocumentsNeverBecomePass() {
         for (String body : new String[]{"{\"errcode\":1,\"errcode\":0}", "{} {}", "  "}) {
             assertThrows(ContractProblemException.class,
-                    () -> client(body).msgSecCheck(cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest.builder().build()));
+                    () -> client(body).msgSecCheck(cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckRequest.builder().build()));
         }
     }
 

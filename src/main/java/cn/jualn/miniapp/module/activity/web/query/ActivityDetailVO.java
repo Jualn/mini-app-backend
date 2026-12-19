@@ -2,9 +2,9 @@ package cn.jualn.miniapp.module.activity.web.query;
 
 import cn.jualn.miniapp.module.activity.model.ActivityCategory;
 import cn.jualn.miniapp.module.activity.model.ActivityStatus;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import lombok.Builder;
 import lombok.Data;
 
@@ -67,9 +67,9 @@ public class ActivityDetailVO {
     private LocalDateTime publishedAt;
 
     // 关联其他业务相关内容
-    private UserSimpleBO author;
-    private List<MediaAttachmentBO> attachmentItems;
-    private List<TimelineFactBO> timelineItems;
+    private UserBrief author;
+    private List<AttachmentMetadata> attachmentItems;
+    private List<TimelineFact> timelineItems;
 
     // 当前用户相关状态
     private Boolean liked;

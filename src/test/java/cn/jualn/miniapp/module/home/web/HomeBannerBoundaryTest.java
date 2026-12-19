@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.home.web;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;

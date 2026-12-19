@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.publicevent.service.query;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.eventcontent.service.EventContactCodec;
@@ -11,7 +11,7 @@ import cn.jualn.miniapp.module.publicevent.model.PublicEventDetail;
 import cn.jualn.miniapp.module.publicevent.model.PublicEventSummary;
 import cn.jualn.miniapp.module.publicevent.service.projection.PublicEventProjection;
 import cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventSubscriptionService;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.timeline.service.CardTimelinePolicy;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import java.time.LocalDateTime;
@@ -73,7 +73,7 @@ public class PublicEventQueries {
         }
 
         List<PublicEventSummary> list = examConverter.toSummaries(examInfos);
-        Map<Long, List<TimelineFactBO>> timelines =
+        Map<Long, List<TimelineFact>> timelines =
                 timelineService.listTimelinesByTargets(TargetType.EXAM, list.stream().map(PublicEventSummary::getId).toList());
         LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         for (PublicEventSummary item : list) {

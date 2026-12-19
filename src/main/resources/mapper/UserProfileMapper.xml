@@ -53,7 +53,7 @@
         CASE WHEN <include refid="expiredRestriction"/> THEN 1 ELSE profile.status END
     </sql>
 
-    <select id="selectSimpleBatch" resultType="cn.jualn.miniapp.module.user.bo.UserSimpleBO">
+    <select id="selectSimpleBatch" resultType="cn.jualn.miniapp.module.user.model.UserBrief">
         SELECT id, nickname, avatar_url
         FROM user_profile
         WHERE status = 1 AND deleted_at IS NULL AND id IN

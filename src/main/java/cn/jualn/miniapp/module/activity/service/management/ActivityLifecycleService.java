@@ -18,7 +18,7 @@ import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.notify.model.NotificationContent;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.timeline.service.ActionableTimelineChangeDetector;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import lombok.RequiredArgsConstructor;
@@ -247,7 +247,7 @@ public class ActivityLifecycleService {
         if (activity.getCategory() == null) missing.add(publicationViolation("/category","发布需要分类"));
         if (activity.getAudienceDepartmentIds() == null) missing.add(publicationViolation("/audienceScope","发布需要参与范围"));
         if (!missing.isEmpty()) throw ContractProblemException.conflict("publish-validation-failed","发布内容不完整",missing);
-        List<TimelineFactBO> timeline =
+        List<TimelineFact> timeline =
                 timelineService.listTimelinesByTarget(TargetType.ACTIVITY, activity.getId());
         participation.verifyTimeline(activity.getId(),timeline);
         if (activity.getRegistrationMode() == null || !Set.of(1, 2, 3, 4).contains(activity.getRegistrationMode()))
@@ -311,7 +311,7 @@ public class ActivityLifecycleService {
 
     void refreshActivityReminder(Activity activity) {
         LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
-        List<TimelineFactBO> timeline =
+        List<TimelineFact> timeline =
                 timelineService.listTimelinesByTarget(TargetType.ACTIVITY, activity.getId());
         notifyService.reconcileReminders(TargetType.ACTIVITY, activity.getId(),
                 activity.getContractVersion() == null ? 0L : activity.getContractVersion(),
@@ -319,8 +319,8 @@ public class ActivityLifecycleService {
     }
 
     void enqueueActivityActionableChanges(Activity saved, String previousLocation,
-            List<TimelineFactBO> previousTimeline,
-            List<TimelineFactBO> currentTimeline) {
+            List<TimelineFact> previousTimeline,
+            List<TimelineFact> currentTimeline) {
         long version = saved.getContractVersion() == null ? 1L : saved.getContractVersion();
         var timeChanges = ActivityTimelineChanges.timeChanges(previousTimeline, currentTimeline);
         if (!timeChanges.isEmpty()) {

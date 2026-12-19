@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.points.web;
 
 import cn.jualn.miniapp.module.admin.auth.service.AdminRequestAccess;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;

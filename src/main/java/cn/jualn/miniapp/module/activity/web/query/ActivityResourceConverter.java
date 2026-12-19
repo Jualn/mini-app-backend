@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.activity.web.query;
 import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.activity.model.ActivityCategory;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.activity.model.query.ActivityDetailBO;
+import cn.jualn.miniapp.module.activity.model.query.ActivityDetail;
 import cn.jualn.miniapp.module.activity.model.query.ActivityListBO;
 import cn.jualn.miniapp.module.activity.model.query.ActivityPageBO;
 import cn.jualn.miniapp.module.activity.model.notification.ActivitySubscriptionBO;
@@ -11,7 +11,7 @@ import cn.jualn.miniapp.module.activity.service.registration.ActivityFormPolicy;
 import cn.jualn.miniapp.module.activity.web.query.ActivityDetailResponse;
 import cn.jualn.miniapp.module.activity.web.query.ActivitySummaryVO;
 import cn.jualn.miniapp.module.activity.web.query.ActivitySubscriptionVO;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -123,7 +123,7 @@ public class ActivityResourceConverter {
         return result;
     }
 
-    public ActivityDetailResponse detail(ActivityDetailBO value) {
+    public ActivityDetailResponse detail(ActivityDetail value) {
         var result = new ActivityDetailResponse();
         if (value.getUnits()!=null) {
             result.setHostNames(value.getUnits().get("hostNames"));
@@ -154,8 +154,8 @@ public class ActivityResourceConverter {
         }
 
         result.setTimeline(value.getTimelineItems().stream()
-                .sorted(java.util.Comparator.comparing(cn.jualn.miniapp.module.timeline.bo.TimelineFactBO::getSortOrder)
-                        .thenComparing(cn.jualn.miniapp.module.timeline.bo.TimelineFactBO::getNodeKey)).map(this::timeline).toList());
+                .sorted(java.util.Comparator.comparing(cn.jualn.miniapp.module.timeline.model.TimelineFact::getSortOrder)
+                        .thenComparing(cn.jualn.miniapp.module.timeline.model.TimelineFact::getNodeKey)).map(this::timeline).toList());
         if (value.getCardTimeline() != null) result.setCardTimeline(timeline(value.getCardTimeline()));
         result.setSections(value.getSections().stream()
                 .sorted(java.util.Comparator.comparing(cn.jualn.miniapp.module.eventcontent.model.EventContentSection::getSortOrder)
@@ -184,7 +184,7 @@ public class ActivityResourceConverter {
         return new ActivitySubscriptionVO(value.subscribed(), time(value.subscribedAt()));
     }
 
-    private ActivitySummaryVO.Attachment attachment(MediaAttachmentBO value) {
+    private ActivitySummaryVO.Attachment attachment(AttachmentMetadata value) {
         var resource=new cn.jualn.miniapp.module.media.api.attachment.AttachmentConverter().toVO(value);
         return new ActivitySummaryVO.Attachment(resource.attachmentId(),resource.kind(),resource.name(),resource.url(),
                 resource.retention(),resource.expiresAt());
@@ -265,7 +265,7 @@ public class ActivityResourceConverter {
         };
     }
 
-    private ActivityDetailResponse.TimelineNode timeline(cn.jualn.miniapp.module.timeline.bo.TimelineFactBO item) {
+    private ActivityDetailResponse.TimelineNode timeline(cn.jualn.miniapp.module.timeline.model.TimelineFact item) {
         return new ActivityDetailResponse.TimelineNode(
                 Objects.requireNonNull(item.getNodeKey(), "timeline key"), timelineType(item.getNodeType()),
                 item.getLabel(), item.getDescription(), TimelineScheduleConverter.view(item), item.getLocation(), item.getSortOrder());

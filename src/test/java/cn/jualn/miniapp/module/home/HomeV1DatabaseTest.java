@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.home;
 
 import cn.jualn.miniapp.module.activity.service.ActivityTestServices;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.enums.TargetType;
@@ -34,7 +34,7 @@ import cn.jualn.miniapp.module.media.api.MediaAccess;
 import cn.jualn.miniapp.module.media.service.attachment.MediaQueriesService;
 import cn.jualn.miniapp.module.media.service.upload.MediaUploadRecordService;
 import cn.jualn.miniapp.module.media.service.delivery.PublicImageReuse;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
@@ -304,8 +304,8 @@ class HomeV1DatabaseTest {
         }
     }
 
-    private static TimelineFactBO main(LocalDateTime start, LocalDateTime end, int precision) {
-        return TimelineFactBO.builder().nodeType("ACTIVITY_START").startTime(start).startPrecision(precision)
+    private static TimelineFact main(LocalDateTime start, LocalDateTime end, int precision) {
+        return TimelineFact.builder().nodeType("ACTIVITY_START").startTime(start).startPrecision(precision)
                 .endTime(end).endPrecision(end == null ? null : precision).build();
     }
 

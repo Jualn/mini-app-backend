@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.learningtask.api.LearningTaskTextSafety;
 import cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems;
 import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import cn.jualn.miniapp.third.wx.client.WxClient;
-import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest;
+import cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;

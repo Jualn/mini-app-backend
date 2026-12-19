@@ -3,11 +3,11 @@ package cn.jualn.miniapp.module.media.service.attachment;
 import cn.jualn.miniapp.module.media.api.MediaService;
 import cn.jualn.miniapp.module.media.entity.MediaAttachment;
 import cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper;
-import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.media.model.MediaType;
 import cn.jualn.miniapp.module.media.model.ProfileMediaSnapshot;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentLink;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.media.model.attachment.ReplaceAttachments;
 import cn.jualn.miniapp.module.media.service.delivery.MediaDeliveryUrls;
 import cn.jualn.miniapp.module.media.service.growth.GrowthMediaService;
@@ -19,7 +19,7 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataIntegrityViolationException;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.third.cos.service.CosService;
@@ -146,7 +146,7 @@ public class AttachmentLifecycle implements MediaService {
 
     @Override
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
-    public MediaAttachmentBO registerAttachment(String kind, String name, String url, Long operatorId) {
+    public AttachmentMetadata registerAttachment(String kind, String name, String url, Long operatorId) {
         throw ContractProblemException.validation(
                 new ContractProblemException.Violation("header", "Idempotency-Key", "REQUIRED", "Use the idempotent attachment registration operation"));
     }
@@ -168,9 +168,9 @@ public class AttachmentLifecycle implements MediaService {
                 throw ContractProblemException.conflict("conflict", "附件引用或展示顺序不合法");
             }
         }
-        Map<Long, MediaAttachmentBO> attachments = new HashMap<>();
+        Map<Long, AttachmentMetadata> attachments = new HashMap<>();
         if (!ids.isEmpty())
-            mediaConverter.toBOList(mediaAttachmentMapper.selectByIds(ids)).forEach(a -> attachments.put(a.getId(), a));
+            mediaConverter.toMetadataList(mediaAttachmentMapper.selectByIds(ids)).forEach(a -> attachments.put(a.getId(), a));
         if (attachments.size() != ids.size()) throw ContractProblemException.notFound("附件不存在");
         if (targetType != TargetType.ARTICLE && attachments.values().stream().anyMatch(a -> "VIDEO".equals(a.getKind()))) {
             throw ContractProblemException.badRequest("附件目标类型不支持");

@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.officialcontent;
 
 import cn.jualn.miniapp.module.media.api.MediaQueries;
 import cn.jualn.miniapp.module.media.api.MediaService;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.media.service.article.ArticleMediaService;
 import cn.jualn.miniapp.module.media.service.attachment.AttachmentLifecycle;
 import cn.jualn.miniapp.module.media.service.attachment.AttachmentRegistrationService;
@@ -107,7 +107,7 @@ class OfficialContentDatabaseTest {
         return key;
     }
 
-    private MediaAttachmentBO register(String kind, String name, String key) {
+    private AttachmentMetadata register(String kind, String name, String key) {
         return registration.register(9L, UUID.randomUUID().toString(), kind, name, "https://cdn.example/" + key);
     }
 

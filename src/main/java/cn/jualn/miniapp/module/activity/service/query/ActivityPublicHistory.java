@@ -4,7 +4,7 @@ import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.activity.model.query.RegisteredActivityBO;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +18,7 @@ public class ActivityPublicHistory {
     private final ActivityMapper mapper;
     private final TimelineService timeline;
     private final ObjectMapper json;
-    public record PublicFacts(String title, Integer category, String organizer, String primaryLocation, TimelineFactBO main) { }
+    public record PublicFacts(String title, Integer category, String organizer, String primaryLocation, TimelineFact main) { }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void remember(Activity activity) {
@@ -52,7 +52,7 @@ public class ActivityPublicHistory {
     private PublicFacts facts(Activity activity) {
         var main = ActivityStagePolicy.main(timeline.listTimelinesByTarget(TargetType.ACTIVITY, activity.getId()));
         // The retained node includes only the schedule facts used by the history projection.
-        var minimal = main == null ? null : TimelineFactBO.builder().nodeType("ACTIVITY_START")
+        var minimal = main == null ? null : TimelineFact.builder().nodeType("ACTIVITY_START")
                 .startTime(main.getStartTime()).endTime(main.getEndTime()).startPrecision(main.getStartPrecision())
                 .endPrecision(main.getEndPrecision()).build();
         return new PublicFacts(activity.getTitle(), activity.getCategory(), activity.getOrganizer(), activity.getLocation(), minimal);

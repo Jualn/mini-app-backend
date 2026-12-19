@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.module.wx.notice;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.activity.model.query.ActivityDetailBO;
+import cn.jualn.miniapp.module.activity.model.query.ActivityDetail;
 import cn.jualn.miniapp.module.activity.model.notification.ActivitySubscriptionBO;
 import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
@@ -16,7 +16,7 @@ import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.model.NotificationCategory;
 import cn.jualn.miniapp.module.notify.model.NotificationSubscriptionScene;
 import cn.jualn.miniapp.module.notify.service.capability.NotificationCatalogQueries;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import cn.jualn.miniapp.module.wx.notice.delivery.WxMiniNoticeSendService;
 import cn.jualn.miniapp.module.wx.notice.delivery.WxNotificationChannelAdapter;
@@ -64,13 +64,13 @@ class NotificationSubscriptionScenesTest {
         assertThrows(ContractProblemException.class,()->queries.options(null,NotificationSubscriptionScene.ACTIVITY_REGISTER,null));
         assertThrows(ContractProblemException.class,()->queries.options(null,null,1L));
     }
-    private TimelineFactBO node(String type, int days) {
-        return TimelineFactBO.builder().id((long)days).nodeType(type).startPrecision(2).startTime(LocalDateTime.now(ZoneId.of("Asia/Shanghai")).plusDays(days)).build();
+    private TimelineFact node(String type, int days) {
+        return TimelineFact.builder().id((long)days).nodeType(type).startPrecision(2).startTime(LocalDateTime.now(ZoneId.of("Asia/Shanghai")).plusDays(days)).build();
     }
     @Test void activityOwnerUsesCurrentRelationsAndExistingReminderRules() {
         var reads=mock(ActivityQueries.class); var follows=mock(ActivityEnrollmentService.class); var relations=mock(ActivityEnrollmentMapper.class);
         var owner=new ActivitySubscriptionOptions(reads,follows,relations);
-        var detail=ActivityDetailBO.builder().publishStatus(1).lifecycleStatus(0).stageState("NOT_STARTED").registrationMode(2)
+        var detail=ActivityDetail.builder().publishStatus(1).lifecycleStatus(0).stageState("NOT_STARTED").registrationMode(2)
                 .participationState("OPEN").timelineItems(List.of(node("REGISTRATION_START",1),node("REGISTRATION_END",2),node("ACTIVITY_START",3))).build();
         when(reads.getActivityResource(42L)).thenReturn(detail); when(follows.getSubscriptionState(42L)).thenReturn(new ActivitySubscriptionBO(false,null));
         assertEquals(401, assertThrows(ContractProblemException.class,

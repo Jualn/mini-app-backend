@@ -1,9 +1,9 @@
 package cn.jualn.miniapp.module.setting.service;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.setting.bo.UserSettingBO;
+import cn.jualn.miniapp.module.setting.model.UserSettings;
 import cn.jualn.miniapp.module.setting.entity.UserSetting;
 import cn.jualn.miniapp.module.setting.mapper.UserSettingMapper;
 import lombok.RequiredArgsConstructor;
@@ -28,21 +28,21 @@ public class SettingService {
     private final UserSettingMapping mapping;
 
     @Transactional(rollbackFor = Exception.class)
-    public UserSettingBO getCurrentSetting() {
+    public UserSettings getCurrentSetting() {
         Long userId = UserContext.requireUserId();
 
-        UserSettingBO setting = getSetting(userId);
+        UserSettings setting = getSetting(userId);
         log.debug("[SettingService.getCurrentSetting][完成] userId={}", userId);
         return setting;
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public void updateCurrentSetting(UserSettingBO bo) {
+    public void updateCurrentSetting(UserSettings settings) {
         Long userId = UserContext.requireUserId();
         log.debug("[SettingService.updateCurrentSetting][开始] userId={}", userId);
         ensureSettingExists(userId);
         userSettingMapper.selectByIdForUpdate(userId);
-        UserSetting setting = mapping.toEntity(bo);
+        UserSetting setting = mapping.toEntity(settings);
 
         setting.setUserId(userId);
         userSettingMapper.updateById(setting);
@@ -51,9 +51,9 @@ public class SettingService {
         log.debug("[SettingService.updateCurrentSetting][完成] userId={}", userId);
     }
 
-    private UserSettingBO getSetting(Long userId) {
+    private UserSettings getSetting(Long userId) {
         String settingsCacheKey = RedisKeyConstant.userSetting(userId);
-        UserSettingBO cachedSetting = redisService.get(settingsCacheKey, UserSettingBO.class);
+        UserSettings cachedSetting = redisService.get(settingsCacheKey, UserSettings.class);
         if (cachedSetting != null) {
             log.debug("[SettingService.getSetting][从缓存加载] userId={}", userId);
             return cachedSetting;
@@ -62,15 +62,15 @@ public class SettingService {
         return loadOrCreateSetting(userId, settingsCacheKey);
     }
 
-    private UserSettingBO loadOrCreateSetting(Long userId, String settingsCacheKey) {
+    private UserSettings loadOrCreateSetting(Long userId, String settingsCacheKey) {
         UserSetting setting = userSettingMapper.selectById(userId);
         if (setting == null) {
             ensureSettingExists(userId);
             setting = userSettingMapper.selectById(userId);
         }
-        UserSettingBO settingBO = mapping.toSettings(setting);
-        redisService.set(settingsCacheKey, settingBO, RedisKeyConstant.USER_SETTING_TTL);
-        return settingBO;
+        UserSettings settings = mapping.toSettings(setting);
+        redisService.set(settingsCacheKey, settings, RedisKeyConstant.USER_SETTING_TTL);
+        return settings;
     }
 
     private void ensureSettingExists(Long userId) {

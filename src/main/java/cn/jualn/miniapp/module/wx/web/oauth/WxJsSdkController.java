@@ -1,6 +1,5 @@
 package cn.jualn.miniapp.module.wx.web.oauth;
 
-import cn.jualn.miniapp.third.wx.dto.WxJsSdkConfigVO;
 import cn.jualn.miniapp.module.wx.service.oauth.WxJsSdkService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -21,9 +20,9 @@ public class WxJsSdkController {
      * @param url H5 页面当前完整 URL，前端传 location.href 去掉 hash 的部分
      */
     @GetMapping("/js-sdk-config")
-    public WxJsSdkConfigVO getJsSdkConfig(@RequestParam String url) {
+    public WxJsSdkConfigResponse getJsSdkConfig(@RequestParam String url) {
         var config = wxJsSdkService.createConfig(url);
-        return WxJsSdkConfigVO.builder()
+        return WxJsSdkConfigResponse.builder()
                 .appId(config.getAppId())
                 .timestamp(config.getTimestamp())
                 .nonceStr(config.getNonceStr())

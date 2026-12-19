@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.media.api.attachment;
 
-import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.media.model.MediaType;
 import jakarta.validation.constraints.*;
 import lombok.Data;
 

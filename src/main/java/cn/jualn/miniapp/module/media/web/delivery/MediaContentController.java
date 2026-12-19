@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.media.web.delivery;
 import cn.jualn.miniapp.module.media.service.delivery.MediaContentService;
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.third.cos.client.CosClient;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

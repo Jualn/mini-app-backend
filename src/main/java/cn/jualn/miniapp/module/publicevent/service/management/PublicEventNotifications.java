@@ -7,7 +7,7 @@ import cn.jualn.miniapp.module.notify.model.NotificationContent;
 import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
 import cn.jualn.miniapp.module.publicevent.service.reminder.PublicEventReminderPolicy;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.timeline.service.ActionableTimelineChangeDetector;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import java.time.LocalDateTime;
@@ -39,7 +39,7 @@ public class PublicEventNotifications {
 
     void refreshEventReminder(PublicEvent exam) {
         LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
-        List<TimelineFactBO> timeline =
+        List<TimelineFact> timeline =
                 timelineService.listTimelinesByTarget(TargetType.EXAM, exam.getId());
         notifyService.reconcileReminders(TargetType.EXAM, exam.getId(),
                 exam.getContractVersion() == null ? 0L : exam.getContractVersion(),
@@ -47,8 +47,8 @@ public class PublicEventNotifications {
     }
 
     void enqueuePublicEventActionableChanges(PublicEvent saved,
-            List<TimelineFactBO> previousTimeline,
-            List<TimelineFactBO> currentTimeline) {
+            List<TimelineFact> previousTimeline,
+            List<TimelineFact> currentTimeline) {
         long version = saved.getContractVersion() == null ? 1L : saved.getContractVersion();
         Set<String> semantics = Set.of("PUBLIC_EVENT_START", "REGISTRATION_END");
         if (ActionableTimelineChangeDetector.exactTimeChanged(

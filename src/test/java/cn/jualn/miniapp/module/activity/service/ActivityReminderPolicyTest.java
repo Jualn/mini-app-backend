@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.activity.service.notification.ActivityReminderPol
 import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.notify.reminder.ReminderSpec;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
@@ -49,7 +49,7 @@ class ActivityReminderPolicyTest {
 
     @Test
     void skipsIneligibleImprecisePastAndExternalDeadlineRules() {
-        TimelineFactBO dateOnly = point(5L, "ACTIVITY_START", now.plusDays(2), "开始", 0);
+        TimelineFact dateOnly = point(5L, "ACTIVITY_START", now.plusDays(2), "开始", 0);
         dateOnly.setStartPrecision(1);
         assertTrue(policy.evaluate(Activity.builder().publishStatus(0).lifecycleStatus(0).build(),
                 List.of(point(1L, "ACTIVITY_START", now.plusHours(2), "x", 0)), now).isEmpty());
@@ -66,8 +66,8 @@ class ActivityReminderPolicyTest {
         assertEquals(1, external.size());
     }
 
-    private TimelineFactBO point(long id, String semantic, LocalDateTime time, String label, int order) {
-        return TimelineFactBO.builder().id(id).nodeType(semantic).label(label).sortOrder(order)
+    private TimelineFact point(long id, String semantic, LocalDateTime time, String label, int order) {
+        return TimelineFact.builder().id(id).nodeType(semantic).label(label).sortOrder(order)
                 .startPrecision(2).endPrecision(0).startTime(time).build();
     }
 

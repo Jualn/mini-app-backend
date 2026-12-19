@@ -4,7 +4,7 @@ import cn.jualn.miniapp.module.media.model.attachment.AttachmentSummary;
 import cn.jualn.miniapp.module.post.model.PostCategory;
 import cn.jualn.miniapp.module.post.model.PostTopic;
 import cn.jualn.miniapp.module.post.model.PostWritePermission;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.Builder;
@@ -30,7 +30,7 @@ public class PostDetailResponse {
     private Integer commentCount;
     private Integer viewCount;
     private LocalDateTime publishedAt;
-    private UserSimpleBO author;
+    private UserBrief author;
     private List<AttachmentSummary> attachments;
     private Boolean liked;
 }

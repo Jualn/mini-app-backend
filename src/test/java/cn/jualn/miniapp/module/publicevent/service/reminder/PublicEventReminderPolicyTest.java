@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.publicevent.service.reminder;
 import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.reminder.ReminderSpec;
 import cn.jualn.miniapp.module.publicevent.entity.PublicEvent;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -45,7 +45,7 @@ class PublicEventReminderPolicyTest {
         assertTrue(policy.evaluate(event, List.of(
                 point(1L, "PUBLIC_EVENT_START", now.plusHours(4), "A", 0),
                 point(2L, "PUBLIC_EVENT_START", now.plusHours(5), "B", 1)), now).isEmpty());
-        TimelineFactBO malformedRange = point(3L, "PUBLIC_EVENT_START", now.plusHours(5), "A", 0);
+        TimelineFact malformedRange = point(3L, "PUBLIC_EVENT_START", now.plusHours(5), "A", 0);
         malformedRange.setEndTime(now.plusHours(6));
         malformedRange.setEndPrecision(1);
         assertTrue(policy.evaluate(event, List.of(malformedRange), now).isEmpty());
@@ -55,8 +55,8 @@ class PublicEventReminderPolicyTest {
                 List.of(point(5L, "PUBLIC_EVENT_START", now.plusHours(5), "A", 0)), now).isEmpty());
     }
 
-    private TimelineFactBO point(long id, String semantic, LocalDateTime time, String label, int order) {
-        return TimelineFactBO.builder().id(id).nodeType(semantic).label(label).sortOrder(order)
+    private TimelineFact point(long id, String semantic, LocalDateTime time, String label, int order) {
+        return TimelineFact.builder().id(id).nodeType(semantic).label(label).sortOrder(order)
                 .startPrecision(2).endPrecision(0).startTime(time).build();
     }
 }

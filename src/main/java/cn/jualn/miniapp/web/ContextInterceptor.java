@@ -6,7 +6,7 @@ import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.module.home.web.HomeController;
 import cn.jualn.miniapp.common.web.AdminQueryNoStoreFilter;
 import cn.dev33.satoken.stp.StpUtil;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.admin.auth.service.AdminTokenService;
 import cn.jualn.miniapp.module.admin.auth.web.AdminBrowserSession;

@@ -84,7 +84,7 @@ class HomeSummaryAccessTest {
 
             doReturn("7").when(logic).getLoginIdByToken("current");
             when(queries.banners(false)).thenAnswer(call -> {
-                org.junit.jupiter.api.Assertions.assertEquals(7L, cn.jualn.miniapp.common.constant.UserContext.getUserId());
+                org.junit.jupiter.api.Assertions.assertEquals(7L, cn.jualn.miniapp.common.context.UserContext.getUserId());
                 return List.of();
             });
             when(queries.latestArticles(any())).thenReturn(List.of());

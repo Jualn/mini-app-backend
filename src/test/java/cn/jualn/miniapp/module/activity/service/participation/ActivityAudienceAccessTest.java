@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.activity.service.participation;
 
 import cn.jualn.miniapp.module.person.api.OrganizationFact;
 import cn.jualn.miniapp.module.person.api.PersonLifecycle;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.api.ParticipationAudience;
 import cn.jualn.miniapp.module.activity.entity.Activity;

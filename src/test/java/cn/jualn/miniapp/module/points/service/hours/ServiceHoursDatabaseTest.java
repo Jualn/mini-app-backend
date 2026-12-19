@@ -23,7 +23,7 @@ import cn.jualn.miniapp.module.points.service.report.PointsReports;
 import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
 
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.service.participation.ActivityServiceAttendanceAccess;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;

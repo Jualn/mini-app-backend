@@ -26,7 +26,7 @@ import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import cn.jualn.miniapp.module.activity.service.ActivityTestServices;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
@@ -496,10 +496,10 @@ class ActivityRegistrationDatabaseTest {
                 .when(content).saveActions(any(), anyLong(), any());
         when(content.actions(any(), anyLong())).thenAnswer(ignored -> savedActions.get());
         var timeline = mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class);
-        var savedTimeline = new java.util.concurrent.atomic.AtomicReference<List<cn.jualn.miniapp.module.timeline.bo.TimelineFactBO>>(List.of());
+        var savedTimeline = new java.util.concurrent.atomic.AtomicReference<List<cn.jualn.miniapp.module.timeline.model.TimelineFact>>(List.of());
         doAnswer(invocation -> {
             cn.jualn.miniapp.module.timeline.service.ReplaceTimelineCommand value = invocation.getArgument(0);
-            savedTimeline.set(value.getTimelines().stream().map(item -> cn.jualn.miniapp.module.timeline.bo.TimelineFactBO.builder()
+            savedTimeline.set(value.getTimelines().stream().map(item -> cn.jualn.miniapp.module.timeline.model.TimelineFact.builder()
                     .nodeKey(item.getNodeKey()).nodeType(item.getNodeType()).label(item.getLabel())
                     .description(item.getDescription()).location(item.getLocation())
                     .startTime(item.getStartTime()).endTime(item.getEndTime())
@@ -757,12 +757,12 @@ class ActivityRegistrationDatabaseTest {
         var timelineService = mock(cn.jualn.miniapp.module.timeline.service.TimelineService.class);
         when(timelineService.listTimelinesByTarget(
                 eq(cn.jualn.miniapp.common.enums.TargetType.ACTIVITY), anyLong())).thenAnswer(ignored -> {
-            var nodes = new ArrayList<cn.jualn.miniapp.module.timeline.bo.TimelineFactBO>();
-            if (registrationStart != null) nodes.add(cn.jualn.miniapp.module.timeline.bo.TimelineFactBO.builder()
+            var nodes = new ArrayList<cn.jualn.miniapp.module.timeline.model.TimelineFact>();
+            if (registrationStart != null) nodes.add(cn.jualn.miniapp.module.timeline.model.TimelineFact.builder()
                     .nodeType("REGISTRATION_START").startPrecision(2).startTime(registrationStart).build());
-            nodes.add(cn.jualn.miniapp.module.timeline.bo.TimelineFactBO.builder()
+            nodes.add(cn.jualn.miniapp.module.timeline.model.TimelineFact.builder()
                     .nodeType("REGISTRATION_END").startPrecision(2).startTime(registrationEnd).build());
-            if (mainStart != null) nodes.add(cn.jualn.miniapp.module.timeline.bo.TimelineFactBO.builder()
+            if (mainStart != null) nodes.add(cn.jualn.miniapp.module.timeline.model.TimelineFact.builder()
                     .nodeType("ACTIVITY_START").startPrecision(2).startTime(mainStart).build());
             return nodes;
         });

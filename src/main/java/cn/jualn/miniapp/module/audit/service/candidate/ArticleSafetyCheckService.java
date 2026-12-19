@@ -11,12 +11,12 @@ import cn.jualn.miniapp.module.audit.entity.ContentAuditLog;
 import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
 import cn.jualn.miniapp.module.audit.model.AuditScene;
 import cn.jualn.miniapp.module.audit.model.AuditStatus;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
-import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
+import cn.jualn.miniapp.module.media.model.MediaType;
 import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import cn.jualn.miniapp.third.wx.client.WxClient;
-import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest;
-import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse;
+import cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckRequest;
+import cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckResponse;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -93,7 +93,7 @@ public class ArticleSafetyCheckService implements ArticleSafetyChecks {
     }
 
     @Override @Transactional(propagation=Propagation.NEVER)
-    public void media(long authenticatedAccountId,long articleId,List<MediaAttachmentBO> attachments) {
+    public void media(long authenticatedAccountId,long articleId,List<AttachmentMetadata> attachments) {
         for(var attachment:attachments) if("VIDEO".equals(attachment.getKind())) videoSafety.requirePassed(attachment,authenticatedAccountId);
         attachments=attachments.stream().filter(a->!"VIDEO".equals(a.getKind())).toList();
         if(attachments.isEmpty()) return;

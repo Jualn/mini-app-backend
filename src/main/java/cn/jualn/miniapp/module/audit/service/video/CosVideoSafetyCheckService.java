@@ -6,7 +6,7 @@ import cn.jualn.miniapp.module.article.api.ArticleSafetyChecks.Reason;
 import cn.jualn.miniapp.module.article.api.ArticleSafetyChecks;
 import cn.jualn.miniapp.module.audit.api.VideoSafetyChecks;
 import cn.jualn.miniapp.module.audit.entity.MediaVideoAudit;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.third.cos.config.*;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
@@ -25,7 +25,7 @@ public class CosVideoSafetyCheckService implements VideoSafetyChecks {
     @Override public void reserve(long attachmentId,String objectKey,long sizeBytes,long operatorId) {
         if(policy.isEnabled()) ensure(attachmentId,objectKey,sizeBytes,operatorId);
     }
-    @Override public void requirePassed(MediaAttachmentBO attachment,long operatorId) {
+    @Override public void requirePassed(AttachmentMetadata attachment,long operatorId) {
         if(!Boolean.TRUE.equals(attachment.getVerified()) || !"VIDEO".equals(attachment.getKind())
                 || attachment.getId()==null || attachment.getId()<=0 || attachment.getSizeBytes()==null || attachment.getSizeBytes()<=0
                 || attachment.getObjectKey()==null || attachment.getObjectKey().isBlank()) throw ArticleSafetyChecks.unavailable(Reason.VIDEO_NOT_VERIFIED, "The video has not passed attachment verification. Check the file and upload it again.");

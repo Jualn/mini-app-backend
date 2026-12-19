@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.documentimport.service;
 
-import cn.jualn.miniapp.common.util.DocParser;
+import cn.jualn.miniapp.common.document.DocParser;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
 

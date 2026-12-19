@@ -1,10 +1,10 @@
 package cn.jualn.miniapp.module.user.service.agreement;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.user.bo.UserAgreementBO;
+import cn.jualn.miniapp.module.user.model.UserAgreementStatus;
 import cn.jualn.miniapp.module.user.web.agreement.UserAgreementController;
 import cn.jualn.miniapp.module.user.entity.UserAgreement;
 import cn.jualn.miniapp.module.user.mapper.UserAgreementMapper;
@@ -35,7 +35,7 @@ class UserAgreementServiceTest {
         assertEquals(time, result.getAgreedAt());
         result.setVersion("changed");
         assertEquals("v1", row.getVersion());
-        verify(cache).set(eq(RedisKeyConstant.userAgreement(7L)), isA(UserAgreementBO.class),
+        verify(cache).set(eq(RedisKeyConstant.userAgreement(7L)), isA(UserAgreementStatus.class),
                 eq(RedisKeyConstant.USER_AGREEMENT_TTL));
 
         var response = controller.getCurrentAgreementStatus().getBody();
@@ -46,8 +46,8 @@ class UserAgreementServiceTest {
 
     @Test void cachedBusinessRecordAvoidsPersistenceRead() {
         UserContext.setUserId(7L);
-        var cached = UserAgreementBO.builder().userId(7L).version("v2").build();
-        when(cache.get(RedisKeyConstant.userAgreement(7L), UserAgreementBO.class)).thenReturn(cached);
+        var cached = UserAgreementStatus.builder().userId(7L).version("v2").build();
+        when(cache.get(RedisKeyConstant.userAgreement(7L), UserAgreementStatus.class)).thenReturn(cached);
         assertEquals("v2", service.getCurrentAgreement().getVersion());
         verifyNoInteractions(mapper);
     }

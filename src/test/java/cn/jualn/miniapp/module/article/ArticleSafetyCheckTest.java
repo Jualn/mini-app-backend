@@ -13,10 +13,11 @@ import cn.jualn.miniapp.module.audit.entity.ContentAuditLog;
 import cn.jualn.miniapp.module.audit.model.AuditScene;
 import cn.jualn.miniapp.module.audit.model.AuditStatus;
 import cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import cn.jualn.miniapp.third.wx.client.WxClient;
-import cn.jualn.miniapp.third.wx.dto.*;
+import cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckRequest;
+import cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckResponse;
 import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -94,14 +95,14 @@ class ArticleSafetyCheckTest {
   assertTrue(capture.getAllValues().stream().allMatch(r->r.getContent().codePointCount(0,r.getContent().length())<=2000));
  }
  @Test void videoIsNotApprovedByImageOrTextChecksAndLateCallbacksCannotPublish() {
-  var video=MediaAttachmentBO.builder().kind("VIDEO").verified(true).objectKey("article/retained/video").build();
+  var video=AttachmentMetadata.builder().kind("VIDEO").verified(true).objectKey("article/retained/video").build();
   doThrow(ArticleSafetyChecks.unavailable()).when(videos).requirePassed(video,9L);
   assertEquals(503,assertThrows(ContractProblemException.class,()->checks.media(9,1,List.of(video))).getStatus().value()); verifyNoInteractions(reservations,wx);
   var callback=new ArticleCandidateAuditCallback(); assertDoesNotThrow(()->callback.onPass(1L,2L)); assertDoesNotThrow(()->callback.onReject(1L,2L,"late"));
  }
  @Test void imageAuditRequiresVerifiedMediaAndMatchingPassedAudit() {
-  var image=MediaAttachmentBO.builder().kind("IMAGE").verified(true).objectKey("article/retained/image").build();
-  var unverified=MediaAttachmentBO.builder().kind("IMAGE").verified(false).objectKey("article/retained/image").build();
+  var image=AttachmentMetadata.builder().kind("IMAGE").verified(true).objectKey("article/retained/image").build();
+  var unverified=AttachmentMetadata.builder().kind("IMAGE").verified(false).objectKey("article/retained/image").build();
   assertUnavailableDetail("image-not-verified", "One or more images have not passed attachment verification. Check their upload status.", () -> checks.media(9,1,List.of(unverified)));
   verifyNoInteractions(reservations);
 
@@ -117,9 +118,9 @@ class ArticleSafetyCheckTest {
   assertDoesNotThrow(()->checks.media(9,1,List.of(image)));
  }
  @Test void multipleImagesWaitForTheLastCallbackPastTheOldClientDeadline() {
-     var first = MediaAttachmentBO.builder().kind("IMAGE").verified(true)
+     var first = AttachmentMetadata.builder().kind("IMAGE").verified(true)
              .objectKey("article/retained/first").url("https://example.org/first.png").build();
-     var second = MediaAttachmentBO.builder().kind("IMAGE").verified(true)
+     var second = AttachmentMetadata.builder().kind("IMAGE").verified(true)
              .objectKey("article/retained/second").url("https://example.org/second.png").build();
      var ids = List.of(17L, 18L);
      when(reservations.reserveAuditLogs(any())).thenReturn(AuditReservationResult.builder()

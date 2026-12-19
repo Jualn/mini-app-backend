@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.media.service.attachment;
 import cn.jualn.miniapp.module.media.entity.MediaAttachment;
 import cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper;
 import cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.*;
 import cn.jualn.miniapp.common.web.AdminQuery;
@@ -27,7 +27,7 @@ public class AttachmentManagementService {
     private final AttachmentReferenceReader references;
     private final AttachmentHistoryReader history;
 
-    public record Page(List<MediaAttachmentBO> items, int page, int pageSize, long totalItems) {
+    public record Page(List<AttachmentMetadata> items, int page, int pageSize, long totalItems) {
     }
 
     private void authorize(long actor) {
@@ -50,7 +50,7 @@ public class AttachmentManagementService {
         // MySQL byte-exact COS identity is not parsed by JSqlParser; count the complete authorized query.
         paging.setOptimizeCountSql(false);
         var values = attachments.selectMine(paging, actor, types,types.contains(8),types.contains(8)?articleOrganizations.mediaOrganizations():List.of());
-        return new Page(converter.toBOList(values), page, size, paging.getTotal());
+        return new Page(converter.toMetadataList(values), page, size, paging.getTotal());
     }
 
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)

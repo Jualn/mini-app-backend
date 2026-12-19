@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.article.api;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 
@@ -11,7 +11,7 @@ import org.springframework.http.HttpStatus;
 public interface ArticleSafetyChecks {
     void text(long authenticatedAccountId, String content);
 
-    void media(long authenticatedAccountId, long articleId, List<MediaAttachmentBO> attachments);
+    void media(long authenticatedAccountId, long articleId, List<AttachmentMetadata> attachments);
 
     static ContractProblemException unavailable() {
         return new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE,

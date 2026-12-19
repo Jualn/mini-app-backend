@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.post.service.author;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
@@ -12,7 +12,7 @@ import cn.jualn.miniapp.module.interact.service.count.InteractionCounts;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentSummary;
-import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.media.model.MediaType;
 import cn.jualn.miniapp.module.post.entity.Post;
 import cn.jualn.miniapp.module.post.mapper.PostMapper;
 import cn.jualn.miniapp.module.post.model.PostDetail;
@@ -20,7 +20,7 @@ import cn.jualn.miniapp.module.post.model.PostStatus;
 import cn.jualn.miniapp.module.post.model.PostSummary;
 import cn.jualn.miniapp.module.post.service.query.PostFeedQuery;
 import cn.jualn.miniapp.module.post.service.query.PostProjectionMapper;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import java.util.List;
 import java.util.Map;
@@ -79,9 +79,9 @@ class PostServiceImplTest {
         Post second = Post.builder().postType("NORMAL").id(10L).userId(8L).status(PostStatus.PUBLISHED.getCode()).auditStatus(AuditStatus.PASS.getCode()).build();
         when(postMapper.pageOrganizedPosts(any())).thenReturn(List.of(first, second), List.of(second));
         when(userService.batchGetSimple(List.of(7L))).thenReturn(Map.of(
-                7L, UserSimpleBO.builder().id(7L).nickname("u7").build()));
+                7L, UserBrief.builder().id(7L).nickname("u7").build()));
         when(userService.batchGetSimple(List.of(8L))).thenReturn(Map.of(
-                8L, UserSimpleBO.builder().id(8L).nickname("u8").build()));
+                8L, UserBrief.builder().id(8L).nickname("u8").build()));
         when(mediaService.batchListSimpleAttachments(eq(TargetType.POST), any())).thenReturn(Map.of(
                 20L, List.of(AttachmentSummary.builder().id(1L).targetId(20L).build()),
                 10L, List.of()
@@ -127,7 +127,7 @@ class PostServiceImplTest {
         Post post = Post.builder().postType("NORMAL").id(88L).userId(11L).status(PostStatus.PUBLISHED.getCode()).auditStatus(AuditStatus.PASS.getCode()).build();
         PostDetail detailBO = PostDetail.builder().id(88L).build();
         when(postMapper.selectOne(any())).thenReturn(post);
-        when(userService.getSimpleInfo(11L)).thenReturn(UserSimpleBO.builder().id(11L).nickname("author").build());
+        when(userService.getSimpleInfo(11L)).thenReturn(UserBrief.builder().id(11L).nickname("author").build());
         when(mediaService.listSimpleAttachments(TargetType.POST, 88L)).thenReturn(List.of());
         when(projections.toDetail(post)).thenReturn(detailBO);
         when(interactService.isLiked(TargetType.POST, 88L)).thenReturn(false);
@@ -170,7 +170,7 @@ class PostServiceImplTest {
             post.setId(100L);
             return 1;
         }).when(postMapper).insert(any(Post.class));
-        when(userService.getSimpleInfo(7L)).thenReturn(UserSimpleBO.builder().id(7L).nickname("u7").build());
+        when(userService.getSimpleInfo(7L)).thenReturn(UserBrief.builder().id(7L).nickname("u7").build());
         when(auditReservationService.reserveAuditLogs(any())).thenReturn(
                 AuditReservationResult.builder().textAuditLogId(9L).build());
 

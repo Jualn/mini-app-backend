@@ -4,7 +4,7 @@ import cn.jualn.miniapp.module.activity.service.query.ActivityStagePolicy;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -14,12 +14,12 @@ import org.springframework.stereotype.Component;
 public class ActivityParticipationPolicy {
 
     public String evaluate(Integer publication, Integer lifecycle, Integer mode,
-            List<TimelineFactBO> timeline,
+            List<TimelineFact> timeline,
             Integer capacity, Long submitted, LocalDateTime now) {
         return evaluate(publication, lifecycle, mode, timeline, capacity, submitted, now, false);
     }
 
-    public String evaluate(Integer publication, Integer lifecycle, Integer mode, List<TimelineFactBO> timeline,
+    public String evaluate(Integer publication, Integer lifecycle, Integer mode, List<TimelineFact> timeline,
             Integer capacity, Long submitted, LocalDateTime now, boolean continuous) {
         String stage = ActivityStagePolicy.state(lifecycle, timeline, now);
         if ("ENDED".equals(stage) || "CANCELLED".equals(stage)) return "UNAVAILABLE";
@@ -48,7 +48,7 @@ public class ActivityParticipationPolicy {
     }
 
     public boolean canCancel(Integer lifecycle, boolean deleted, boolean continuous,
-            List<TimelineFactBO> timeline, LocalDateTime now) {
+            List<TimelineFact> timeline, LocalDateTime now) {
         if (deleted || !Integer.valueOf(0).equals(lifecycle)) return false;
         String stage = ActivityStagePolicy.state(lifecycle, timeline, now);
         if ("ENDED".equals(stage) || "CANCELLED".equals(stage)) return false;
@@ -61,9 +61,9 @@ public class ActivityParticipationPolicy {
         return Integer.valueOf(2).equals(mode) || Integer.valueOf(4).equals(mode);
     }
 
-    public Window window(List<TimelineFactBO> timeline) {
-        List<TimelineFactBO> starts = exactPoints(timeline, "REGISTRATION_START");
-        List<TimelineFactBO> ends = exactPoints(timeline, "REGISTRATION_END");
+    public Window window(List<TimelineFact> timeline) {
+        List<TimelineFact> starts = exactPoints(timeline, "REGISTRATION_START");
+        List<TimelineFact> ends = exactPoints(timeline, "REGISTRATION_END");
         long startCount = count(timeline, "REGISTRATION_START");
         long endCount = count(timeline, "REGISTRATION_END");
         boolean standardStartAmbiguous = startCount > 1;
@@ -81,18 +81,18 @@ public class ActivityParticipationPolicy {
         return new Window(start, end, valid);
     }
 
-    private List<TimelineFactBO> exactPoints(List<TimelineFactBO> timeline, String type) {
+    private List<TimelineFact> exactPoints(List<TimelineFact> timeline, String type) {
         return safe(timeline).stream().filter(item -> type.equals(item.getNodeType()))
                 .filter(item -> Integer.valueOf(2).equals(item.getStartPrecision()) && item.getStartTime() != null
                         && item.getEndTime() == null)
                 .toList();
     }
 
-    private long count(List<TimelineFactBO> timeline, String type) {
+    private long count(List<TimelineFact> timeline, String type) {
         return safe(timeline).stream().filter(item -> type.equals(item.getNodeType())).count();
     }
 
-    private List<TimelineFactBO> safe(List<TimelineFactBO> timeline) {
+    private List<TimelineFact> safe(List<TimelineFact> timeline) {
         return timeline == null ? List.of() : timeline;
     }
 

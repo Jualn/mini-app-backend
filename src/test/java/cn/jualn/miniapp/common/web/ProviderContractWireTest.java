@@ -47,7 +47,7 @@ import cn.jualn.miniapp.module.post.service.author.PostService;
 import cn.jualn.miniapp.module.report.service.personal.PersonalReport;
 import cn.jualn.miniapp.module.report.web.personal.ReportController;
 import cn.jualn.miniapp.module.report.service.personal.PersonalReports;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import cn.jualn.miniapp.web.SessionNoStoreFilter;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -121,7 +121,7 @@ class ProviderContractWireTest {
         when(community.mine(7L)).thenReturn(new CommunityPost.Mine(PostDetail.builder()
                 .id(7L).postType("NORMAL").content("Synthetic post").liked(false)
                 .commentPermission(PostWritePermission.allowed())
-                .author(UserSimpleBO.builder().id(8L).build()).attachments(List.of()).topics(List.of())
+                .author(UserBrief.builder().id(8L).build()).attachments(List.of()).topics(List.of())
                 .likeCount(0).viewCount(0).commentCount(0).build(), submission));
         var mapper = new JacksonConfig().objectMapper(new Jackson2ObjectMapperBuilder());
         var mvc = MockMvcBuilders.standaloneSetup(

@@ -24,7 +24,7 @@ import cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand;
 import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionCondition;
 
 import org.springframework.http.HttpStatus;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.web.StrongEtag;
@@ -38,7 +38,7 @@ import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
 import cn.jualn.miniapp.module.media.api.MediaQueries;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.subject.mapper.SubjectExistenceMapper;
@@ -397,7 +397,7 @@ class ActivityV1DatabaseTest {
         var nodes = proxy(new TimelineService(session.getMapper(TimelineMapper.class),
                 Mappers.getMapper(TimelineNodeMapping.class), subjects));
         var media = mock(MediaQueries.class);
-        var retained = List.of(MediaAttachmentBO.builder().id(73L).targetId(id).build());
+        var retained = List.of(AttachmentMetadata.builder().id(73L).targetId(id).build());
         when(media.listLinkedAttachments(TargetType.ACTIVITY, id)).thenReturn(retained);
         var scope = ActivityTestServices.publicParticipation();
         var queries = new ActivityAdminQueries(scope, authorization, content, activities,

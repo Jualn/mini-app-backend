@@ -3,7 +3,7 @@ package cn.jualn.miniapp.third.wx.client;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
-import cn.jualn.miniapp.third.wx.dto.MpSubscribeMessageRequest;
+import cn.jualn.miniapp.third.wx.dto.message.MpSubscribeMessageRequest;
 import com.sun.net.httpserver.HttpServer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.*;
@@ -45,9 +45,9 @@ class WxNoticeBudgetTest {
     }
     @Test void miniUsesItsOwnTokenEndpointAndWireRepresentation() throws Exception {
         expired=true;
-        var request=new cn.jualn.miniapp.third.wx.dto.MiniSubscribeMessageRequest("mini-user","mini-template",
+        var request=new cn.jualn.miniapp.third.wx.dto.message.MiniSubscribeMessageRequest("mini-user","mini-template",
                 "pages/message/message?notificationId=7","trial",java.util.Map.of("thing1",
-                new cn.jualn.miniapp.third.wx.dto.MiniSubscribeMessageRequest.DataItem("fixture")));
+                new cn.jualn.miniapp.third.wx.dto.message.MiniSubscribeMessageRequest.DataItem("fixture")));
         assertEquals(0,client.sendMiniSubscribeMessage(request).getErrcode());
         assertEquals(2,sends.get());assertEquals(2,tokens.get());
         assertEquals("/cgi-bin/message/subscribe/send",sendPath);
@@ -59,7 +59,7 @@ class WxNoticeBudgetTest {
     }
     @Test void miniIncompleteResponseIsUnknownAndCannotTriggerAnotherSend() {
         reply="{}";
-        var request=new cn.jualn.miniapp.third.wx.dto.MiniSubscribeMessageRequest("mini-user","mini-template",
+        var request=new cn.jualn.miniapp.third.wx.dto.message.MiniSubscribeMessageRequest("mini-user","mini-template",
                 "pages/message/message","formal",java.util.Map.of());
         var error=assertThrows(ContractProblemException.class,()->client.sendMiniSubscribeMessage(request));
         assertNull(error.getProviderCode());assertNull(error.getCause());assertEquals(1,sends.get());

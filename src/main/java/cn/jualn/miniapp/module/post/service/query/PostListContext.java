@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.post.service.query;
 
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentSummary;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import java.util.*;
 import lombok.Builder;
 import lombok.Data;
@@ -9,7 +9,7 @@ import lombok.Data;
 @Data
 @Builder
 public class PostListContext {
-    private Map<Long, UserSimpleBO> userMap;
+    private Map<Long, UserBrief> userMap;
     private Map<Long, Boolean> likedMap;
     private Map<Long, Integer> likeCountMap;
     private Map<Long, Integer> viewCountMap;

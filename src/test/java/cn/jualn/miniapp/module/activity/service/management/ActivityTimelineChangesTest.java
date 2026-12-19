@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.activity.service.management;
 
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.timeline.service.ActionableTimelineChangeDetector;
 import org.junit.jupiter.api.Test;
 
@@ -12,8 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ActivityTimelineChangesTest {
-    private TimelineFactBO node(String semantic, LocalDateTime time, int precision, String location) {
-        return TimelineFactBO.builder().nodeType(semantic).startTime(time)
+    private TimelineFact node(String semantic, LocalDateTime time, int precision, String location) {
+        return TimelineFact.builder().nodeType(semantic).startTime(time)
                 .startPrecision(precision).location(location).build();
     }
 

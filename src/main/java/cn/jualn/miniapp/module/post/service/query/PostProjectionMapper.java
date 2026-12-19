@@ -4,7 +4,7 @@ import cn.jualn.miniapp.module.media.model.attachment.AttachmentSummary;
 import cn.jualn.miniapp.module.post.entity.Post;
 import cn.jualn.miniapp.module.post.model.PostDetail;
 import cn.jualn.miniapp.module.post.model.PostSummary;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import java.util.List;
 import java.util.Map;
 import org.mapstruct.Context;
@@ -34,7 +34,7 @@ public interface PostProjectionMapper {
 
     List<PostSummary> toSummaries(List<Post> posts, @Context PostListContext context);
 
-    default UserSimpleBO mapUserSimple(Long userId, @Context Map<Long, UserSimpleBO> userMap) {
+    default UserBrief mapUserSimple(Long userId, @Context Map<Long, UserBrief> userMap) {
         return userMap.getOrDefault(userId, null);
     }
 

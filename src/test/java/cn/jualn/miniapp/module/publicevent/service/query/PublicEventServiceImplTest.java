@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.publicevent.service.query;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.web.StrongEtag;
@@ -22,7 +22,7 @@ import cn.jualn.miniapp.module.publicevent.service.PublicEventTestServices;
 import cn.jualn.miniapp.module.publicevent.service.management.SavePublicEventDraftCommand;
 import cn.jualn.miniapp.module.publicevent.service.projection.PublicEventProjection;
 import cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventSubscriptionService;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -71,9 +71,9 @@ class PublicEventServiceImplTest {
         var current = PublicEvent.builder().id(88L).contractVersion(1L).publishStatus(1).lifecycleStatus(0).build();
         var saved = PublicEvent.builder().id(88L).contractVersion(2L).publishStatus(1).lifecycleStatus(0)
                 .title("frozen event").summary("summary").eventType(1).sourceName("source").sourceUrl("https://example.com").build();
-        var before = TimelineFactBO.builder().id(12L).nodeType("PUBLIC_EVENT_START")
+        var before = TimelineFact.builder().id(12L).nodeType("PUBLIC_EVENT_START")
                 .label("start").startPrecision(2).startTime(LocalDateTime.of(2030, 1, 1, 15, 0)).location("old place").build();
-        var after = TimelineFactBO.builder().id(12L).nodeType("PUBLIC_EVENT_START")
+        var after = TimelineFact.builder().id(12L).nodeType("PUBLIC_EVENT_START")
                 .label("start").startPrecision(2).startTime(LocalDateTime.of(2030, 1, 1, 17, 0)).location("new place").build();
         when(examInfoMapper.selectForUpdate(88L)).thenReturn(current, saved);
         when(examConverter.toOperationsEntity(any())).thenReturn(saved);

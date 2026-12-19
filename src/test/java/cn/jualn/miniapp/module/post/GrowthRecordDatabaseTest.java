@@ -13,7 +13,7 @@ import cn.jualn.miniapp.module.media.service.growth.GrowthMediaService;
 import cn.jualn.miniapp.module.media.service.inspection.ManagedAttachmentInspector;
 import cn.jualn.miniapp.module.media.service.upload.MediaUploadRecordService;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.audit.api.AuditReservationResult;
@@ -97,7 +97,7 @@ class GrowthRecordDatabaseTest {
         when(qualification.context(anyLong())).thenAnswer(i->{long user=i.getArgument(0);String person=people.get(user);var orgs=publishing?memberships.stream().filter(s->s.startsWith(person+"/")).map(s->new GrowthQualification.Organization(s.substring(s.indexOf('/')+1),"branch",List.of("GROWTH","POLITICAL_BIRTHDAY"))).toList():List.<GrowthQualification.Organization>of();return new GrowthQualification.Context(person,OffsetDateTime.now(),orgs);});
         access=new GrowthRecordAccess(links,posts,qualification,authorization,accounts);var organization=mock(PostOrganizationService.class);when(organization.project(any(),any())).thenReturn(new PostOrganizationService.Projection(Map.of(),Map.of(),Map.of()));
         var files=mock(GrowthMediaService.class);when(files.prepare(any(),any())).thenReturn(List.of());when(files.current(anyLong(),anyString())).thenReturn(List.of());when(files.currentIds(anyLong())).thenReturn(List.of());
-        var users=mock(PublicProfiles.class);when(users.getSimpleInfo(anyLong())).thenAnswer(i->cn.jualn.miniapp.module.user.bo.UserSimpleBO.builder().id(i.getArgument(0)).nickname("author").build());
+        var users=mock(PublicProfiles.class);when(users.getSimpleInfo(anyLong())).thenAnswer(i->cn.jualn.miniapp.module.user.model.UserBrief.builder().id(i.getArgument(0)).nickname("author").build());
         safety=mock(PostSafetyChecks.class);var states=mock(CommunitySafetyStates.class);when(states.current(anyInt(),anyLong(),any(),anyString())).thenAnswer(i->i.getArgument(3));var json=new ObjectMapper().findAndRegisterModules();
         var receipt=new CommunitySubmissions(sql.getMapper(PostCommunityMapper.class),json);
         var audit=mock(AuditReservationService.class);when(audit.reserveAuditLogs(any())).thenReturn(AuditReservationResult.builder().mediaItems(List.of()).textAuditLogIds(List.of()).build());

@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.audit.service.video;
 
 import cn.jualn.miniapp.infrastructure.async.job.*;
 import cn.jualn.miniapp.module.audit.mapper.MediaVideoAuditMapper;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.third.cos.client.CosVideoAuditClient;
 import cn.jualn.miniapp.third.cos.config.*;
 import cn.jualn.miniapp.third.cos.dto.CosVideoAuditResult;
@@ -41,7 +41,7 @@ class CosVideoAuditDatabaseTest {
         jdbc.update("DELETE FROM async_job WHERE job_type=?",CosVideoAuditWriter.JOB_TYPE); jdbc.update("DELETE FROM media_video_audit");
     }
     @AfterEach void close() { context.close(); }
-    MediaAttachmentBO video() { return MediaAttachmentBO.builder().id(777L).kind("VIDEO").verified(true).objectKey("article/retained/9/video").sizeBytes(100L).durationSeconds(30d).build(); }
+    AttachmentMetadata video() { return AttachmentMetadata.builder().id(777L).kind("VIDEO").verified(true).objectKey("article/retained/9/video").sizeBytes(100L).durationSeconds(30d).build(); }
     long reserve() { safety.reserve(777,"article/retained/9/video",100,9); return rows.find(777,safety.policyKey()).getId(); }
     CosVideoAuditPayload payload(long id,int sequence) { return new CosVideoAuditPayload(id,sequence); }
     JobExecutionContext claim(long id,int sequence) throws Exception {

@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.documentimport.web;
 
-import cn.jualn.miniapp.common.util.DocParser;
+import cn.jualn.miniapp.common.document.DocParser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.rendering.PDFRenderer;

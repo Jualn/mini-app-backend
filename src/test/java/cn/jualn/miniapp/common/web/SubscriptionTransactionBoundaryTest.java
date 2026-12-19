@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.common.web;
 
 import cn.jualn.miniapp.module.activity.service.ActivityTestServices;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
 import cn.jualn.miniapp.module.activity.entity.Activity;

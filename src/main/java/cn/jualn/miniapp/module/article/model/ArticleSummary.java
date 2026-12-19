@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.article.model;
 
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -8,5 +8,5 @@ import java.util.List;
 public record ArticleSummary(Long id, String title, String summary, Long publisherId,
         Long coverAttachmentId, boolean commentsEnabled, LocalDateTime publishedAt,
         ArticleCategoryDetail category, ArticlePublisherSnapshot publisher,
-        ArticleStatistics statistics, List<MediaAttachmentBO> media, String publisherOrgId,
+        ArticleStatistics statistics, List<AttachmentMetadata> media, String publisherOrgId,
         String publisherNameSnapshot) {}

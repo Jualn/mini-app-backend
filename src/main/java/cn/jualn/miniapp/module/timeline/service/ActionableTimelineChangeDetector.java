@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.timeline.service;
 
 import cn.jualn.miniapp.common.time.PlatformTime;
 
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 
 import java.util.List;
 import java.util.Objects;
@@ -14,11 +14,11 @@ public final class ActionableTimelineChangeDetector {
 
     public record Change(String label, String before, String after) { }
 
-    public static List<Change> timeChanges(List<TimelineFactBO> before, List<TimelineFactBO> after, Set<String> semantics) {
+    public static List<Change> timeChanges(List<TimelineFact> before, List<TimelineFact> after, Set<String> semantics) {
         java.util.ArrayList<Change> result = new java.util.ArrayList<>();
         for (String semantic : semantics.stream().sorted().toList()) {
-            TimelineFactBO oldNode = uniqueExact(before, semantic);
-            TimelineFactBO newNode = uniqueExact(after, semantic);
+            TimelineFact oldNode = uniqueExact(before, semantic);
+            TimelineFact newNode = uniqueExact(after, semantic);
             if (oldNode != null && newNode != null && !Objects.equals(oldNode.getStartTime(), newNode.getStartTime())) {
                 String label = newNode.getLabel() == null || newNode.getLabel().isBlank() ? semantic : newNode.getLabel();
                 result.add(new Change(label, PlatformTime.toApi(oldNode.getStartTime()).toString(),
@@ -28,11 +28,11 @@ public final class ActionableTimelineChangeDetector {
         return List.copyOf(result);
     }
 
-    public static List<Change> locationChanges(List<TimelineFactBO> before, List<TimelineFactBO> after, Set<String> semantics) {
+    public static List<Change> locationChanges(List<TimelineFact> before, List<TimelineFact> after, Set<String> semantics) {
         java.util.ArrayList<Change> result = new java.util.ArrayList<>();
         for (String semantic : semantics.stream().sorted().toList()) {
-            TimelineFactBO oldNode = unique(before, semantic);
-            TimelineFactBO newNode = unique(after, semantic);
+            TimelineFact oldNode = unique(before, semantic);
+            TimelineFact newNode = unique(after, semantic);
             if (oldNode != null && newNode != null && effectiveValueChanged(oldNode.getLocation(), newNode.getLocation())) {
                 String label = newNode.getLabel() == null || newNode.getLabel().isBlank() ? semantic : newNode.getLabel();
                 result.add(new Change(label + "地点", oldNode.getLocation().trim(), newNode.getLocation().trim()));
@@ -41,22 +41,22 @@ public final class ActionableTimelineChangeDetector {
         return List.copyOf(result);
     }
 
-    public static boolean exactTimeChanged(List<TimelineFactBO> before, List<TimelineFactBO> after,
+    public static boolean exactTimeChanged(List<TimelineFact> before, List<TimelineFact> after,
                                            Set<String> semantics) {
         for (String semantic : semantics) {
-            TimelineFactBO oldNode = uniqueExact(before, semantic);
-            TimelineFactBO newNode = uniqueExact(after, semantic);
+            TimelineFact oldNode = uniqueExact(before, semantic);
+            TimelineFact newNode = uniqueExact(after, semantic);
             if (oldNode != null && newNode != null
                     && !Objects.equals(oldNode.getStartTime(), newNode.getStartTime())) return true;
         }
         return false;
     }
 
-    public static boolean effectiveLocationChanged(List<TimelineFactBO> before, List<TimelineFactBO> after,
+    public static boolean effectiveLocationChanged(List<TimelineFact> before, List<TimelineFact> after,
                                                    Set<String> semantics) {
         for (String semantic : semantics) {
-            TimelineFactBO oldNode = unique(before, semantic);
-            TimelineFactBO newNode = unique(after, semantic);
+            TimelineFact oldNode = unique(before, semantic);
+            TimelineFact newNode = unique(after, semantic);
             if (oldNode != null && newNode != null && effective(oldNode.getLocation())
                     && effective(newNode.getLocation())
                     && !oldNode.getLocation().trim().equals(newNode.getLocation().trim())) return true;
@@ -68,14 +68,14 @@ public final class ActionableTimelineChangeDetector {
         return effective(before) && effective(after) && !before.trim().equals(after.trim());
     }
 
-    private static TimelineFactBO uniqueExact(List<TimelineFactBO> nodes, String semantic) {
-        TimelineFactBO node = unique(nodes, semantic);
+    private static TimelineFact uniqueExact(List<TimelineFact> nodes, String semantic) {
+        TimelineFact node = unique(nodes, semantic);
         return node != null && Integer.valueOf(2).equals(node.getStartPrecision())
                 && node.getStartTime() != null ? node : null;
     }
 
-    private static TimelineFactBO unique(List<TimelineFactBO> nodes, String semantic) {
-        List<TimelineFactBO> matches = nodes == null ? List.of() : nodes.stream()
+    private static TimelineFact unique(List<TimelineFact> nodes, String semantic) {
+        List<TimelineFact> matches = nodes == null ? List.of() : nodes.stream()
                 .filter(node -> semantic.equals(node.getNodeType())).toList();
         return matches.size() == 1 ? matches.get(0) : null;
     }

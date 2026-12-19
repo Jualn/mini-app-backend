@@ -163,7 +163,7 @@ public class ActivityParticipationManagement {
                 value.participationPlan(),value.unitNames(),null));
     }
 
-    public void verifyTimeline(long activity, List<cn.jualn.miniapp.module.timeline.bo.TimelineFactBO> timeline) {
+    public void verifyTimeline(long activity, List<cn.jualn.miniapp.module.timeline.model.TimelineFact> timeline) {
         var row = db.management(activity);
         if (row == null || row.participationPlan() == null) return;
         var main = timeline.stream().filter(node -> "ACTIVITY_START".equals(node.getNodeType())

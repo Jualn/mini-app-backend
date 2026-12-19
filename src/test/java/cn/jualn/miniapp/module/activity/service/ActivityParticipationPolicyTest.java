@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.activity.service.registration.ActivityParticipati
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import java.util.List;
 
 class ActivityParticipationPolicyTest {
@@ -30,16 +30,16 @@ class ActivityParticipationPolicyTest {
 
     @Test
     void platformRequiresStandardExactNodesAndExternalDoesNotGuessAmbiguousWindows() {
-        var dateEnd = TimelineFactBO.builder().nodeType("REGISTRATION_END")
+        var dateEnd = TimelineFact.builder().nodeType("REGISTRATION_END")
                 .startTime(now.plusDays(1).toLocalDate().atStartOfDay()).startPrecision(1).build();
         assertEquals("UNAVAILABLE", policy.evaluate(1, 0, 2, List.of(dateEnd), 10, 1L, now));
         assertEquals("EXTERNAL", policy.evaluate(1, 0, 3, List.of(dateEnd), null, null, now));
 
-        var exactEnd = TimelineFactBO.builder().nodeType("REGISTRATION_END")
+        var exactEnd = TimelineFact.builder().nodeType("REGISTRATION_END")
                 .startTime(now.minusMinutes(1)).startPrecision(2).endPrecision(0).build();
         assertEquals("EXTERNAL", policy.evaluate(1, 0, 3, List.of(dateEnd, exactEnd), null, null, now));
 
-        var exactRangeEnd = TimelineFactBO.builder().nodeType("REGISTRATION_END")
+        var exactRangeEnd = TimelineFact.builder().nodeType("REGISTRATION_END")
                 .startTime(now.minusHours(1)).endTime(now.plusHours(1))
                 .startPrecision(2).endPrecision(2).build();
         assertEquals("UNAVAILABLE", policy.evaluate(1, 0, 2, List.of(exactRangeEnd), 10, 1L, now));
@@ -49,11 +49,11 @@ class ActivityParticipationPolicyTest {
         return policy.evaluate(1, 0, 2, timeline(start, end), 10, submitted, now);
     }
 
-    private List<TimelineFactBO> timeline(LocalDateTime start, LocalDateTime end) {
-        var nodes = new java.util.ArrayList<TimelineFactBO>();
-        if (start != null) nodes.add(TimelineFactBO.builder().nodeType("REGISTRATION_START")
+    private List<TimelineFact> timeline(LocalDateTime start, LocalDateTime end) {
+        var nodes = new java.util.ArrayList<TimelineFact>();
+        if (start != null) nodes.add(TimelineFact.builder().nodeType("REGISTRATION_START")
                 .startTime(start).startPrecision(2).endPrecision(0).build());
-        nodes.add(TimelineFactBO.builder().nodeType("REGISTRATION_END")
+        nodes.add(TimelineFact.builder().nodeType("REGISTRATION_END")
                 .startTime(end).startPrecision(2).endPrecision(0).build());
         return nodes;
     }

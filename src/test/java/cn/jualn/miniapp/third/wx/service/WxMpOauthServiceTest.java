@@ -6,7 +6,7 @@ import cn.jualn.miniapp.module.user.service.identity.OfficialAccountIdentity;
 import cn.jualn.miniapp.module.wx.service.oauth.WxMpOauthService;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
-import cn.jualn.miniapp.third.wx.dto.MpOauthAccessTokenResponse;
+import cn.jualn.miniapp.third.wx.dto.identity.MpOauthAccessTokenResponse;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;

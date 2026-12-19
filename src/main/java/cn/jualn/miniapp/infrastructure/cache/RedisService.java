@@ -1,7 +1,5 @@
 package cn.jualn.miniapp.infrastructure.cache;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.connection.RedisStringCommands;
@@ -28,7 +26,7 @@ import java.util.concurrent.atomic.AtomicLong;
  *   getString(key)         → 存的是纯字符串时用，如 "1"、"__NULL__"、access_token。
  *                            注意：存的是对象却调 getString，只会得到 null，不会报错。
  *
- *   get(key, Class)        → 存的是结构化对象（VO/DTO）时用，如 PostDetailVO、UserSettingVO。
+ *   get(key, Class)        → 读取带类型信息的缓存对象。
  *                            底层由 Jackson 反序列化，类型必须与写入时一致。
  *                            返回 null 表示未命中或类型不匹配，业务层统一走 DB 兜底。
  *
@@ -40,13 +38,12 @@ import java.util.concurrent.atomic.AtomicLong;
  * <pre>
  *   防缓存穿透：查 DB 为 null 时，写入 NULL_VALUE 占位，TTL 建议 30s。
  *   读取后用 isNullPlaceholder(value) 判断，命中则直接抛 NOT_FOUND，不穿透 DB。
- *   适用场景：postDetail、activityDetail、examDetail、targetExists。
  * </pre>
  *
  * <h2>各数据结构对应业务</h2>
  * <pre>
  *   String  → 缓存（用户信息、内容详情、Token、状态标记、计数器）
- *   ZSet    → 排名、按分值范围检索等有序集合场景
+ *   ZSet    → 排名与容量控制
  * </pre>
  */
 @Slf4j
@@ -57,7 +54,6 @@ public class RedisService {
     private final AtomicLong lastFailureLogAt = new AtomicLong();
 
     private final RedisTemplate<String, Object> redisTemplate;
-    private final ObjectMapper objectMapper;
 
     /**
      * 缓存穿透占位符，表示"已查过 DB，确认不存在"，区别于 key 不存在（未查过）。
@@ -125,26 +121,6 @@ public class RedisService {
     }
 
     /**
-     * 读取结构化对象缓存（支持泛型）。
-     *
-     * @param key 缓存 key
-     * @param typeRef 期望的目标类型，支持泛型，如 new TypeReference<List<PostDetailVO>>() {}
-     * @return 反序列化后的对象；未命中或类型不匹配返回 null，业务层统一走 DB 兜底
-     * @param <T> 目标类型
-     */
-    public <T> T get(String key, TypeReference<T> typeRef) {
-        Object value = getRaw(key);
-        if (value == null) return null;
-        try {
-            // convertValue: LinkedHashMap → 目标类型，不会再走 Redis IO
-            return objectMapper.convertValue(value, typeRef);
-        } catch (IllegalArgumentException e) {
-            log.warn("[Redis] get 转换失败，type={}", typeRef.getType(), e);
-            return null;
-        }
-    }
-
-    /**
      * 读取结构化对象缓存。
      *
      * <p><b>适用场景</b>：存入时是 VO/DTO，如 PostDetailVO、UserSettingVO、UserSimpleVO。</p>
@@ -179,10 +155,6 @@ public class RedisService {
 
     /**
      * 读取计数器值。
-     *
-     * <p><b>适用场景</b>：likeCount、viewCount、userUnreadCount 等通过
-     * {@link #incrementAndRefresh(String, Duration)} /
-     * {@link #decrementAndRefresh(String, Duration)} 维护的计数器。</p>
      *
      * @return 计数值；key 不存在或 Redis 异常返回 null，业务层从 DB 冗余字段兜底
      */
@@ -268,22 +240,6 @@ public class RedisService {
      * @param timeout TTL（所有 key 使用相同 TTL）
      */
     public void multiSet(Map<String, Object> entries, Duration timeout) {
-        mSet(entries, timeout);
-    }
-
-    /**
-     * 批量永久写入缓存（pipeline，单次网络往返）。
-     *
-     * <p>配合 {@link #multiGet} 使用，将 DB 回源结果批量回写缓存，
-     * 比循环调用 {@link #set} 减少网络往返次数。</p>
-     *
-     * @param entries key → 值的 Map
-     */
-    public void multiSet(Map<String, Object> entries) {
-        mSet(entries, null);
-    }
-
-    public void mSet(Map<String, Object> entries, Duration timeout) {
         if (entries == null || entries.isEmpty()) return;
 
         try {
@@ -384,39 +340,6 @@ public class RedisService {
     }
 
     /**
-     * 计数器 +1，同时重置 TTL。
-     *
-     * <p>适用于 likeCount / viewCount 等需要"活跃则续期"语义的计数器：
-     * 每次有新操作时 TTL 重置为指定时长，确保活跃内容的计数器不会在刷库前过期；
-     * 内容不活跃超过 TTL 后自然过期，下次读时从 DB 冗余字段重建。</p>
-     *
-     * <p>TTL 必须远大于刷库间隔，通常设为刷库间隔的 24 倍以上（如刷库5分钟、TTL2小时），
-     * 保证 key 过期时所有增量已被刷入 DB，不存在数据丢失。</p>
-     *
-     * @param key     计数器 key
-     * @param ttl     每次写操作后重置的 TTL
-     * @return 递增后的值；Redis 异常返回 null
-     */
-    public Long incrementAndRefresh(String key, Duration ttl) {
-        try {
-            // pipeline：incr + expire 两条命令一次发送，减少往返
-            List<Object> results = redisTemplate.executePipelined((RedisCallback<Object>) connection -> {
-                byte[] rawKey = redisTemplate.getStringSerializer().serialize(key);
-                if (rawKey != null) {
-                    connection.stringCommands().incr(rawKey);
-                    connection.keyCommands().expire(rawKey, ttl.getSeconds());
-                }
-                return null;
-            });
-            // results[0] = incr 结果
-            return !results.isEmpty() ? (Long) results.get(0) : null;
-        } catch (Exception e) {
-            logFailure("incrementAndRefresh", e);
-            return null;
-        }
-    }
-
-    /**
      * 计数器按指定步长增减，同时刷新 TTL。
      *
      * <p>只更新独立计数器。需要同时登记待处理增量时使用 addPendingDelta。</p>
@@ -449,67 +372,6 @@ public class RedisService {
         }
     }
 
-    /**
-     * 计数器 -1。
-     *
-     * <p>适用：取消点赞、标记已读（单条）时的未读数递减。
-     * 注意：Redis 中计数器不设下界，业务层需自行保证不降至负数。</p>
-     *
-     * @return 递减后的值；Redis 异常返回 null
-     */
-    public Long decrement(String key) {
-        return increment(key, -1);
-    }
-
-    /**
-     * 计数器 -1，同时重置 TTL。
-     *
-     * <p>取消点赞时使用，语义同 {@link #incrementAndRefresh}。</p>
-     *
-     * <p>适用：取消点赞、标记已读（单条）时的未读数递减。
-     * 注意：Redis 中计数器不设下界，业务层需自行保证不降至负数。</p>
-     *
-     * @return 递减后的值；Redis 异常返回 null
-     */
-    public Long decrementAndRefresh(String key, Duration ttl) {
-        try {
-            List<Object> results = redisTemplate.executePipelined((RedisCallback<Object>) connection -> {
-                byte[] rawKey = redisTemplate.getStringSerializer().serialize(key);
-                if (rawKey != null) {
-                    connection.stringCommands().decr(rawKey);
-                    connection.keyCommands().expire(rawKey, ttl.getSeconds());
-                }
-                return null;
-            });
-            return !results.isEmpty() ? (Long) results.get(0) : null;
-        } catch (Exception e) {
-            logFailure("decrementAndRefresh", e);
-            return null;
-        }
-    }
-
-    /**
-     * 原子获取并删除 Long 计数器。
-     *
-     * 不涉及关联集合；需要同时移除待处理标记时使用 takePendingDelta。
-     *
-     * @param key Redis key
-     * @return 删除前的 Long 值；key 不存在或异常返回 null
-     */
-    public Long getAndDeleteLong(String key) {
-        if (!StringUtils.hasText(key)) {
-            return null;
-        }
-
-        try {
-            Object value = redisTemplate.opsForValue().getAndDelete(key);
-            return toLong(key, value);
-        } catch (Exception e) {
-            logFailure("getAndDeleteLong", e);
-            return null;
-        }
-    }
-
     // ─────────────────────────────────────────────────────────────────────────
     // 通用 key 操作
     // ─────────────────────────────────────────────────────────────────────────
@@ -531,39 +393,6 @@ public class RedisService {
         } catch (Exception e) {
             logFailure("delete", e);
             return false;
-        }
-    }
-
-    /**
-     * 按前缀扫描 key。效率太低，遇到大量key要花费很多时间与资源
-     *
-     * <p>用于低频后台任务（如计数回写），避免业务层直接依赖 RedisTemplate。</p>
-     */
-    public Set<String> scanKeysByPrefix(String prefix) {
-        if (!StringUtils.hasText(prefix)) {
-            return Set.of();
-        }
-        try {
-            return redisTemplate.execute((RedisCallback<Set<String>>) connection -> {
-
-                Set<String> keys = new HashSet<>();
-
-                ScanOptions options = ScanOptions.scanOptions()
-                        .match(prefix + "*")
-                        .count(500)
-                        .build();
-
-                try (Cursor<byte[]> cursor = connection.scan(options)) {
-                    while (cursor.hasNext()) {
-                        keys.add(new String(cursor.next(), StandardCharsets.UTF_8));
-                    }
-                }
-
-                return keys;
-            });
-        } catch (Exception e) {
-            logFailure("scanKeysByPrefix", e);
-            return Set.of();
         }
     }
 
@@ -620,22 +449,6 @@ public class RedisService {
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * 向有序集合添加元素。
-     *
-     * @param score  排序分值
-     * @param member 成员标识
-     * @return true 表示新增成功；false 表示已存在（score 会被更新）或异常
-     */
-    public boolean zAdd(String key, String member, double score) {
-        try {
-            return Boolean.TRUE.equals(redisTemplate.opsForZSet().add(key, member, score));
-        } catch (Exception e) {
-            logFailure("zAdd", e);
-            return false;
-        }
-    }
-
-    /**
      * 为 ZSet 成员增加分数。
      *
      * <p>用于搜索热词这类场景：每次命中就把对应关键词的 score +1，
@@ -652,43 +465,6 @@ public class RedisService {
         } catch (Exception e) {
             logFailure("zIncrementScore", e);
             return null;
-        }
-    }
-
-    /**
-     * 按 score 范围取有序集合元素。
-     *
-     * @param min    score 下界（含）
-     * @param max    score 上界（含）
-     * @param offset 偏移量（分页起始）
-     * @param count  最大返回条数
-     * @return 元素集合（含 score 信息）；异常返回空集合，不返回 null
-     */
-    public Set<ZSetOperations.TypedTuple<Object>> zRangeByScore(
-            String key, double min, double max, long offset, long count) {
-        try {
-            Set<ZSetOperations.TypedTuple<Object>> result =
-                    redisTemplate.opsForZSet().rangeByScoreWithScores(key, min, max, offset, count);
-            return result != null ? result : Set.of();
-        } catch (Exception e) {
-            logFailure("zRangeByScore", e);
-            return Set.of();
-        }
-    }
-
-    /**
-     * 从有序集合移除指定成员。
-     *
-     * @param members 要移除的成员（可批量）
-     * @return 实际移除的数量；异常返回 0
-     */
-    public long zRemove(String key, Object... members) {
-        try {
-            Long removed = redisTemplate.opsForZSet().remove(key, members);
-            return removed != null ? removed : 0L;
-        } catch (Exception e) {
-            logFailure("zRemove", e);
-            return 0L;
         }
     }
 
@@ -712,29 +488,6 @@ public class RedisService {
         } catch (Exception e) {
             logFailure("zRemoveRange", e);
             return 0L;
-        }
-    }
-
-    /**
-     * 按 score 从高到低取有序集合元素（不含 score 值）。
-     *
-     * <p>用于热搜榜展示：取 Top 10 关键词。</p>
-     *
-     * <pre>{@code
-     * Set<Object> hot = redisService.zReverseRange(SEARCH_HOT_ZSET, 0, 9);
-     * }</pre>
-     *
-     * @param start 起始下标
-     * @param end   结束下标
-     * @return 成员集合（score 高→低）；异常返回空集合
-     */
-    public Set<Object> zReverseRange(String key, long start, long end) {
-        try {
-            Set<Object> result = redisTemplate.opsForZSet().reverseRange(key, start, end);
-            return result != null ? result : Set.of();
-        } catch (Exception e) {
-            logFailure("zReverseRange", e);
-            return Set.of();
         }
     }
 
@@ -825,31 +578,6 @@ public class RedisService {
         } catch (Exception e) {
             logFailure("sAdd", e);
             return 0L;
-        }
-    }
-
-    /** 只用于规模受限的小集合；SMEMBERS 和 DEL 不能组合为原子认领。 */
-    public Set<String> sMembers(String key) {
-        if (!StringUtils.hasText(key)) {
-            return Set.of();
-        }
-        try {
-            Set<Object> raw = redisTemplate.opsForSet().members(key);
-            if (raw == null || raw.isEmpty()) {
-                return Set.of();
-            }
-            Set<String> result = new HashSet<>(raw.size());
-            for (Object member : raw) {
-                if (member instanceof String s) {
-                    result.add(s);
-                } else if (member != null) {
-                    log.warn("[Redis] sMembers 成员类型非 String，actualType={}", member.getClass().getName());
-                }
-            }
-            return result;
-        } catch (Exception e) {
-            logFailure("sMembers", e);
-            return Set.of();
         }
     }
 

@@ -24,7 +24,7 @@ public interface ProfileMapping {
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "deletedAt", ignore = true)
-    UserProfile toEntity(ProfileUpdateCommand updateBO);
+    UserProfile toEntity(ProfileUpdateCommand command);
 
     CurrentProfile toCurrentProfile(UserProfile userProfile);
 

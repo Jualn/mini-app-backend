@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.post.service.author;
 
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
-import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.media.model.MediaType;
 import cn.jualn.miniapp.module.post.PostProblems;
 import cn.jualn.miniapp.module.post.model.PostType;
 import java.util.List;

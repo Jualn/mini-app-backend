@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.user.service.profile;
 
 import org.springframework.http.HttpStatus;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.module.audit.model.AuditScene;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;

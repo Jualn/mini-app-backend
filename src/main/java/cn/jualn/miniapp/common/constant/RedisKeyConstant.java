@@ -19,19 +19,19 @@ public final class RedisKeyConstant {
     public static final String USER_TOKEN_PREFIX = PREFIX + "user:token:";
     public static final Duration USER_TOKEN_TTL = Duration.ofHours(2);
 
-    public static final String USER_PUBLIC_PROFILE_PREFIX = PREFIX + "user:profile:public:";
+    public static final String USER_PUBLIC_PROFILE_PREFIX = PREFIX + "user:profile:public:v2:";
     public static final Duration USER_PUBLIC_PROFILE_TTL = Duration.ofMinutes(10);
 
-    public static final String USER_SIMPLE_PROFILE_PREFIX = PREFIX + "user:profile:simple:";
+    public static final String USER_SIMPLE_PROFILE_PREFIX = PREFIX + "user:profile:simple:v2:";
     public static final Duration USER_SIMPLE_PROFILE_TTL = Duration.ofMinutes(10);
 
     public static final String USER_AUTH_PROFILE_PREFIX = PREFIX + "user:profile:auth:";
     public static final Duration USER_AUTH_PROFILE_TTL = Duration.ofMinutes(10);
 
-    public static final String USER_AGREEMENT_PREFIX = PREFIX + "user:agreement:";
+    public static final String USER_AGREEMENT_PREFIX = PREFIX + "user:agreement:v2:";
     public static final Duration USER_AGREEMENT_TTL = Duration.ofHours(24);  // 协议升级后要能强制重签
 
-    public static final String USER_SETTING_PREFIX = PREFIX + "user:setting:";
+    public static final String USER_SETTING_PREFIX = PREFIX + "user:setting:v2:";
     public static final Duration USER_SETTING_TTL = Duration.ofMinutes(30);
 
     // 无 TTL：主动维护（收到通知+1，已读清零），不依赖过期
@@ -41,7 +41,7 @@ public final class RedisKeyConstant {
     public static final String POST_DETAIL_PREFIX = PREFIX + "post:detail:";
     public static final Duration POST_DETAIL_TTL = Duration.ofMinutes(5);
 
-    public static final String ACTIVITY_DETAIL_PREFIX = PREFIX + "activity:detail:";
+    public static final String ACTIVITY_DETAIL_PREFIX = PREFIX + "activity:detail:v2:";
     public static final Duration ACTIVITY_DETAIL_TTL = Duration.ofMinutes(5);
 
     public static final String EXAM_DETAIL_PREFIX = PREFIX + "exam:detail:";

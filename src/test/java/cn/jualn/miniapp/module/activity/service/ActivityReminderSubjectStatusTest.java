@@ -8,7 +8,7 @@ import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.activity.mapper.ActivityEnrollmentMapper;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.notify.reminder.ReminderExecution;
 import org.junit.jupiter.api.Test;
 import java.time.LocalDateTime;
@@ -23,7 +23,7 @@ class ActivityReminderSubjectStatusTest {
     final ActivityReminderSubjectStatus status = new ActivityReminderSubjectStatus(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicVisibility(), activities, timelines, recipients);
     final LocalDateTime now = LocalDateTime.of(2026, 10, 1, 8, 0);
     final Activity activity = Activity.builder().id(7L).publishStatus(1).lifecycleStatus(0).contractVersion(99L).registrationMode(1).build();
-    final TimelineFactBO node = TimelineFactBO.builder().id(9L).nodeType("ACTIVITY_START")
+    final TimelineFact node = TimelineFact.builder().id(9L).nodeType("ACTIVITY_START")
             .startPrecision(2).startTime(now.plusMinutes(1)).build();
     ReminderExecution intent() {
         return new ReminderExecution(7L, 2L, 9L, 8, "ACTIVITY_START_REMINDER", now.plusMinutes(1), now.minusMinutes(59));

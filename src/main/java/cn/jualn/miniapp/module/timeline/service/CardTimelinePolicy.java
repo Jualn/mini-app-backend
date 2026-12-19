@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.timeline.service;
 
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
@@ -9,18 +9,18 @@ import java.util.Objects;
 
 /** Selects the canonical read-only card projection from an owning resource's timeline. */
 public final class CardTimelinePolicy {
-    private static final Comparator<TimelineFactBO> DISPLAY_ORDER = Comparator
+    private static final Comparator<TimelineFact> DISPLAY_ORDER = Comparator
             .comparingInt(CardTimelinePolicy::displayOrder)
             .thenComparing(CardTimelinePolicy::nodeKey);
 
     private CardTimelinePolicy() {
     }
 
-    public static TimelineFactBO select(List<TimelineFactBO> timeline, LocalDateTime now) {
+    public static TimelineFact select(List<TimelineFact> timeline, LocalDateTime now) {
         Objects.requireNonNull(now, "selection time");
-        List<TimelineFactBO> nodes = timeline == null ? List.of() : timeline;
+        List<TimelineFact> nodes = timeline == null ? List.of() : timeline;
 
-        TimelineFactBO current = nodes.stream()
+        TimelineFact current = nodes.stream()
                 .filter(node -> current(node, now))
                 .min(DISPLAY_ORDER)
                 .orElse(null);
@@ -29,7 +29,7 @@ public final class CardTimelinePolicy {
         }
 
         LocalDate today = now.toLocalDate();
-        TimelineFactBO future = nodes.stream()
+        TimelineFact future = nodes.stream()
                 .filter(node -> future(node, now, today))
                 .min(Comparator.comparing(CardTimelinePolicy::startDate)
                         .thenComparingInt(CardTimelinePolicy::precisionOrder)
@@ -47,7 +47,7 @@ public final class CardTimelinePolicy {
                 .orElse(null);
     }
 
-    private static boolean current(TimelineFactBO node, LocalDateTime now) {
+    private static boolean current(TimelineFact node, LocalDateTime now) {
         if (exact(node)) {
             LocalDateTime start = node.getStartTime();
             LocalDateTime end = node.getEndTime();
@@ -65,43 +65,43 @@ public final class CardTimelinePolicy {
         return false;
     }
 
-    private static boolean future(TimelineFactBO node, LocalDateTime now, LocalDate today) {
+    private static boolean future(TimelineFact node, LocalDateTime now, LocalDate today) {
         return exact(node) && node.getStartTime().isAfter(now)
                 || date(node) && node.getStartTime().toLocalDate().isAfter(today);
     }
 
-    private static boolean exact(TimelineFactBO node) {
+    private static boolean exact(TimelineFact node) {
         return node != null && Integer.valueOf(2).equals(node.getStartPrecision())
                 && node.getStartTime() != null;
     }
 
-    private static boolean date(TimelineFactBO node) {
+    private static boolean date(TimelineFact node) {
         return node != null && Integer.valueOf(1).equals(node.getStartPrecision())
                 && node.getStartTime() != null;
     }
 
-    private static boolean text(TimelineFactBO node) {
+    private static boolean text(TimelineFact node) {
         return node != null && Integer.valueOf(0).equals(node.getStartPrecision())
                 && node.getTimeDescription() != null && !node.getTimeDescription().isBlank();
     }
 
-    private static LocalDate startDate(TimelineFactBO node) {
+    private static LocalDate startDate(TimelineFact node) {
         return node.getStartTime().toLocalDate();
     }
 
-    private static int precisionOrder(TimelineFactBO node) {
+    private static int precisionOrder(TimelineFact node) {
         return date(node) ? 0 : 1;
     }
 
-    private static LocalDateTime exactStart(TimelineFactBO node) {
+    private static LocalDateTime exactStart(TimelineFact node) {
         return exact(node) ? node.getStartTime() : null;
     }
 
-    private static int displayOrder(TimelineFactBO node) {
+    private static int displayOrder(TimelineFact node) {
         return node.getSortOrder() == null ? 0 : node.getSortOrder();
     }
 
-    private static String nodeKey(TimelineFactBO node) {
+    private static String nodeKey(TimelineFact node) {
         return node.getNodeKey() == null ? "" : node.getNodeKey();
     }
 }

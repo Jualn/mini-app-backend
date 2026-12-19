@@ -8,7 +8,6 @@ import cn.jualn.miniapp.module.article.service.read.ArticleVisibility;
 import cn.jualn.miniapp.module.comment.service.access.CommentSubjectVisibility;
 import cn.jualn.miniapp.module.subject.mapper.SubjectExistenceMapper;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.RedisTemplate;
 
@@ -124,7 +123,7 @@ class SubjectExistenceServiceTest {
     @Test void unavailableCacheDegradesToTheProjectionButProjectionFailureIsNotAbsence() {
         RedisTemplate<String, Object> template = mock(RedisTemplate.class);
         when(template.opsForValue()).thenThrow(new IllegalStateException("synthetic Redis outage"));
-        var redis = new RedisService(template, new ObjectMapper());
+        var redis = new RedisService(template);
         var projection = mock(SubjectExistenceMapper.class);
         var service = new SubjectExistenceService(redis, projection,
                 mock(CommentSubjectVisibility.class), mock(ArticleVisibility.class));

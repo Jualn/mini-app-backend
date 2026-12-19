@@ -28,7 +28,7 @@ class MediaAuthorizationTest {
     @org.junit.jupiter.api.BeforeEach void metadata() {
         var entity=cn.jualn.miniapp.module.media.entity.MediaAttachment.builder().id(21L).registeredBy(9L).build();
         when(attachments.selectById(21L)).thenReturn(entity);
-        when(converter.toBO(entity)).thenReturn(cn.jualn.miniapp.module.media.bo.MediaAttachmentBO.builder().id(21L).registeredBy(9L).build());
+        when(converter.toMetadata(entity)).thenReturn(cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata.builder().id(21L).registeredBy(9L).build());
     }
     final AttachmentLifecycle service=new AttachmentLifecycle(converter,
             attachments,mock(SubjectExistenceService.class),cos,null,null,uploads);
@@ -57,7 +57,7 @@ class MediaAuthorizationTest {
     @Test void anotherUploaderBindingCannotBorrowTheCurrentActorsUploadPurpose() {
         var foreign=cn.jualn.miniapp.module.media.entity.MediaAttachment.builder().id(21L).registeredBy(10L).build();
         when(attachments.selectById(21L)).thenReturn(foreign);
-        when(converter.toBO(foreign)).thenReturn(cn.jualn.miniapp.module.media.bo.MediaAttachmentBO.builder().id(21L).registeredBy(10L).build());
+        when(converter.toMetadata(foreign)).thenReturn(cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata.builder().id(21L).registeredBy(10L).build());
         grants("ACTIVITY");when(attachments.selectTargets(21L)).thenReturn(List.of(new AttachmentTarget(3,44L)));
         assertThrows(ContractProblemException.class,()->access.authorizeReusableRead(21L,9));
         verify(uploads,never()).registeredPurpose(any(),anyLong());

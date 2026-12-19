@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.comment.service.query;
 
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import lombok.Builder;
 import lombok.Data;
 
@@ -18,7 +18,7 @@ public class ReplySummary {
     private String content;
     private Integer likeCount;
     private java.time.LocalDateTime createdAt;
-    private UserSimpleBO author;
-    private UserSimpleBO replyToUser;
+    private UserBrief author;
+    private UserBrief replyToUser;
     private Boolean liked;
 }

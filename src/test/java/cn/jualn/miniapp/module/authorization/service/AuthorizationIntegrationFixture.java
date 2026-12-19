@@ -17,7 +17,7 @@ import cn.jualn.miniapp.MiniAppApplication;
 import cn.jualn.miniapp.module.media.api.points.PointMaterial;
 import cn.jualn.miniapp.module.media.service.points.PointMaterialProvider;
 import cn.jualn.miniapp.third.wx.client.WxClient;
-import cn.jualn.miniapp.third.wx.dto.MiniSessionResponse;
+import cn.jualn.miniapp.third.wx.dto.identity.MiniSessionResponse;
 import com.fasterxml.jackson.databind.*;
 import java.net.URI;
 import java.net.http.*;
@@ -225,11 +225,11 @@ class AuthorizationIntegrationFixture {
     @Configuration(proxyBeanMethods=false) static class Fixture {
         @Bean @Primary cn.jualn.miniapp.module.article.api.ArticleSafetyChecks isolatedArticleSafety() {return new cn.jualn.miniapp.module.article.api.ArticleSafetyChecks() {
             public void text(long actor,String text) {assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());}
-            public void media(long actor,long id,java.util.List<cn.jualn.miniapp.module.media.bo.MediaAttachmentBO> media) {assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());}
+            public void media(long actor,long id,java.util.List<cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata> media) {assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());}
         };}
         @Bean @Primary cn.jualn.miniapp.module.officialcontent.api.OfficialContentSafetyChecks isolatedOfficialSafety() {return new cn.jualn.miniapp.module.officialcontent.api.OfficialContentSafetyChecks() {
             public void text(long actor,String text) {assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());}
-            public void media(long actor,long id,java.util.List<cn.jualn.miniapp.module.media.bo.MediaAttachmentBO> media) {assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());var hook=OFFICIAL_SAFETY_HOOK.getAndSet(null);if(hook!=null)hook.run();}
+            public void media(long actor,long id,java.util.List<cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata> media) {assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());var hook=OFFICIAL_SAFETY_HOOK.getAndSet(null);if(hook!=null)hook.run();}
         };}
         @Bean @Primary cn.jualn.miniapp.module.learningtask.api.LearningTaskTextSafety isolatedLearningSafety() {return (actor,text)->{if(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())throw new IllegalStateException("Safety must run outside transaction");};}
         @Bean @Primary WxClient integrationWx() {

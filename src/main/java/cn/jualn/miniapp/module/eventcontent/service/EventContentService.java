@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.eventcontent.service;
 
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.media.model.MediaType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.eventcontent.model.EventContentSection;
 import cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction;
@@ -9,7 +9,7 @@ import cn.jualn.miniapp.module.eventcontent.entity.EventAction;
 import cn.jualn.miniapp.module.eventcontent.entity.EventSection;
 import cn.jualn.miniapp.module.eventcontent.mapper.EventActionMapper;
 import cn.jualn.miniapp.module.eventcontent.mapper.EventSectionMapper;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.media.api.MediaQueries;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
@@ -68,8 +68,8 @@ public class EventContentService {
         checkTarget(type, id);
         if (actions == null) return;
         if (actions.size() > 50) throw invalid("参与入口最多50项");
-        Map<Long, MediaAttachmentBO> media = mediaQueries.listAttachments(type, id).stream()
-                .collect(Collectors.toMap(MediaAttachmentBO::getId, a -> a));
+        Map<Long, AttachmentMetadata> media = mediaQueries.listAttachments(type, id).stream()
+                .collect(Collectors.toMap(AttachmentMetadata::getId, a -> a));
         for (int i = 0; i < actions.size(); i++) {
             EventParticipationAction a = actions.get(i);
             validateAndResolveAction(a, media);
@@ -82,7 +82,7 @@ public class EventContentService {
         }
     }
 
-    private void validateAndResolveAction(EventParticipationAction a, Map<Long, MediaAttachmentBO> media) {
+    private void validateAndResolveAction(EventParticipationAction a, Map<Long, AttachmentMetadata> media) {
         if (a == null || a.getActionType() == null || a.getActionType() < 1 || a.getActionType() > 8)
             throw invalid("参与入口类型不合法");
         text(a.getActionKey(), 128, true);
@@ -105,7 +105,7 @@ public class EventContentService {
             throw invalid("邮件提交需要mailto地址");
         if (StringUtils.hasText(a.getAttachmentObjectKey())) {
             Long resolved = media.values().stream().filter(m -> a.getAttachmentObjectKey().equals(m.getObjectKey()))
-                    .map(MediaAttachmentBO::getId).findFirst().orElseThrow(() -> invalid("附件对象键不属于当前事项"));
+                    .map(AttachmentMetadata::getId).findFirst().orElseThrow(() -> invalid("附件对象键不属于当前事项"));
             if (a.getAttachmentId() != null && !resolved.equals(a.getAttachmentId())) throw invalid("附件ID与对象键不一致");
             a.setAttachmentId(resolved);
         }

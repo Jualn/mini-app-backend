@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.media.service.article;
 import cn.jualn.miniapp.module.media.entity.MediaAttachment;
 import cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper;
 import cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.media.service.attachment.AttachmentMapping;
 import cn.jualn.miniapp.module.media.service.inspection.ArticleDocumentInspector;
 import cn.jualn.miniapp.module.media.service.inspection.ManagedArticleMediaInspector;
@@ -26,7 +26,7 @@ class ArticleMediaReferenceTest {
         var video = MediaAttachment.builder().id(1L).registered(true).verified(true).kind("VIDEO")
                 .objectKey("article/retained/9/video").contentType("video/mp4").sizeBytes(12L).build();
         when(mapper.selectBatchIds(anyCollection())).thenReturn(List.of(video));
-        when(converter.toBOList(anyList())).thenReturn(List.of(MediaAttachmentBO.builder().id(1L).build()));
+        when(converter.toMetadataList(anyList())).thenReturn(List.of(AttachmentMetadata.builder().id(1L).build()));
         assertEquals(1, service.requireAttachments(Map.of(1L, "VIDEO")).size());
         video.setWidth(1920);
         assertThrows(ContractProblemException.class, () -> service.requireAttachments(Map.of(1L, "VIDEO")));
@@ -51,7 +51,7 @@ class ArticleMediaReferenceTest {
                 .objectKey("article/retained/9/pdf").originalName("material.pdf")
                 .contentType("application/pdf").sizeBytes(ArticleDocumentInspector.MAX_BYTES).build();
         when(mapper.selectBatchIds(anyCollection())).thenReturn(List.of(document));
-        when(converter.toBOList(anyList())).thenReturn(List.of(MediaAttachmentBO.builder().id(1L).build()));
+        when(converter.toMetadataList(anyList())).thenReturn(List.of(AttachmentMetadata.builder().id(1L).build()));
 
         assertEquals(1, service.requireDocuments(List.of(1L)).size());
         document.setObjectKey("article/upload/9/pdf");

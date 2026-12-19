@@ -9,7 +9,7 @@ import cn.jualn.miniapp.module.media.entity.MediaUploadRecord;
 import cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper;
 import cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper;
 import cn.jualn.miniapp.module.media.model.ArticleUploadFile;
-import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.media.model.MediaType;
 import cn.jualn.miniapp.module.media.service.attachment.AttachmentReplay;
 import cn.jualn.miniapp.module.media.service.inspection.ManagedArticleMediaInspector;
 import cn.jualn.miniapp.module.media.service.upload.MediaUploadRecordService;

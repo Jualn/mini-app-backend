@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.timeline.service;
 
 import cn.jualn.miniapp.common.mapper.EnumConverter;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.timeline.model.TimelineNodeDraft;
 import cn.jualn.miniapp.module.timeline.entity.Timeline;
 import org.mapstruct.Mapper;
@@ -13,9 +13,9 @@ import java.util.stream.Collectors;
 @Mapper(componentModel = "spring", uses = EnumConverter.class)
 public interface TimelineNodeMapping {
 
-    TimelineFactBO toFactBO(Timeline entity);
+    TimelineFact toFact(Timeline entity);
 
-    List<TimelineFactBO> toFactBOList(List<Timeline> entity);
+    List<TimelineFact> toFacts(List<Timeline> entity);
 
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)

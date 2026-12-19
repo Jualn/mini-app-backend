@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 import cn.jualn.miniapp.third.wx.client.WxClient;
-import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse;
+import cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckResponse;
 /** Owned MySQL/Redis/full HTTP/real Duty writer and Reader; only external providers are doubles. */
 @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="points.integration.jdbcUrl",
         matches="jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/points_integration_test_[a-z0-9]+")

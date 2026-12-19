@@ -9,7 +9,7 @@ import cn.jualn.miniapp.module.audit.api.AuditReservationService;
 import cn.jualn.miniapp.module.audit.service.candidate.PostCandidateAuditCallback;
 import cn.jualn.miniapp.module.audit.service.candidate.PostSafetyCheckService;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
-import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.media.model.MediaType;
 import cn.jualn.miniapp.module.post.api.MentorQualification;
 import cn.jualn.miniapp.module.post.model.PostWritePermission;
 import cn.jualn.miniapp.module.post.service.PostCursorCodec;
@@ -20,7 +20,7 @@ import cn.jualn.miniapp.module.post.service.mentor.UnavailableMentorQualificatio
 import cn.jualn.miniapp.module.post.web.PostEditRequest;
 import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import cn.jualn.miniapp.third.wx.client.WxClient;
-import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse;
+import cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Set;

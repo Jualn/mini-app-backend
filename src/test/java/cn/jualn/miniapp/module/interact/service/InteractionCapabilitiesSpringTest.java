@@ -11,7 +11,7 @@ import cn.jualn.miniapp.module.interact.service.subject.InteractionSubjects;
 import cn.jualn.miniapp.module.interact.service.view.InteractionViews;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
@@ -27,7 +27,7 @@ import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.post.api.PostNotificationFactsService;
 import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
 import cn.jualn.miniapp.module.publicevent.service.query.PublicEventPublicAccess;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import java.sql.Connection;
@@ -107,7 +107,7 @@ class InteractionCapabilitiesSpringTest {
         when(context.getBean(PostNotificationFactsService.class).published(42L))
                 .thenReturn(new PostNotificationFactsService.Fact(42, 8, "post title", "post quote"));
         when(context.getBean(PublicProfiles.class).getSimpleInfo(7L))
-                .thenReturn(UserSimpleBO.builder().id(7L).nickname("actor").build());
+                .thenReturn(UserBrief.builder().id(7L).nickname("actor").build());
     }
 
     @Test void newLikeFreezesNotificationInTheWriteTransactionAndInvalidatesLegacyCacheAfterCommit() {

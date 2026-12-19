@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.home.web;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.web.AdminQuery;
 import cn.jualn.miniapp.module.home.model.BannerTarget.Type;
 import cn.jualn.miniapp.module.home.service.banner.HomeBannerService;

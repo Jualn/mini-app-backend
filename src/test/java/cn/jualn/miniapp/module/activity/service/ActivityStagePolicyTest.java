@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.activity.service;
 import cn.jualn.miniapp.module.activity.service.query.ActivityStagePolicy;
 
 import cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -12,12 +12,12 @@ import static org.junit.jupiter.api.Assertions.*;
 class ActivityStagePolicyTest {
     final LocalDateTime now = LocalDateTime.of(2026,11,2,12,0);
     final ActivityParticipationPolicy admission = new ActivityParticipationPolicy();
-    TimelineFactBO main(int precision, LocalDateTime start, LocalDateTime end) {
-        return TimelineFactBO.builder().nodeType("ACTIVITY_START").startPrecision(precision).endPrecision(end == null ? 0 : precision)
+    TimelineFact main(int precision, LocalDateTime start, LocalDateTime end) {
+        return TimelineFact.builder().nodeType("ACTIVITY_START").startPrecision(precision).endPrecision(end == null ? 0 : precision)
                 .startTime(start).endTime(end).build();
     }
-    TimelineFactBO deadline(LocalDateTime at) {
-        return TimelineFactBO.builder().nodeType("REGISTRATION_END").startPrecision(2).startTime(at).build();
+    TimelineFact deadline(LocalDateTime at) {
+        return TimelineFact.builder().nodeType("REGISTRATION_END").startPrecision(2).startTime(at).build();
     }
     @Test void exactMainUsesLeftClosedRightOpenRangeAndPointHasNoInventedEnd() {
         var start = main(2, now, now.plusHours(2));
@@ -34,7 +34,7 @@ class ActivityStagePolicyTest {
     }
     @Test void ambiguousAndTextMainRemainUnknownAndLifecycleWins() {
         assertEquals("UNKNOWN",ActivityStagePolicy.state(0,List.of(main(2,now,null),main(2,now,null)),now));
-        assertEquals("UNKNOWN",ActivityStagePolicy.state(0,List.of(TimelineFactBO.builder().nodeType("ACTIVITY_START").startPrecision(0).timeDescription("TBD").build()),now));
+        assertEquals("UNKNOWN",ActivityStagePolicy.state(0,List.of(TimelineFact.builder().nodeType("ACTIVITY_START").startPrecision(0).timeDescription("TBD").build()),now));
         assertEquals("CANCELLED",ActivityStagePolicy.state(2,List.of(),now));
         assertEquals("ENDED",ActivityStagePolicy.state(1,List.of(),now));
     }

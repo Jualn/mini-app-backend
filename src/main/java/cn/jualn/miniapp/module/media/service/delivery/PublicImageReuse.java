@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.media.service.delivery;
 import cn.jualn.miniapp.module.media.api.MediaAccess;
 import cn.jualn.miniapp.module.media.api.MediaQueries;
 import cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.media.service.attachment.AttachmentReadService;
 import cn.jualn.miniapp.module.media.service.upload.MediaUploadRecordService;
 import cn.jualn.miniapp.common.enums.TargetType;
@@ -75,7 +75,7 @@ public class PublicImageReuse {
         }
     }
 
-    private String imageUrl(MediaAttachmentBO row) {
+    private String imageUrl(AttachmentMetadata row) {
         String url = row.getUrl();
         if (!"IMAGE".equals(row.getKind()) || url == null) return null;
         URI uri;

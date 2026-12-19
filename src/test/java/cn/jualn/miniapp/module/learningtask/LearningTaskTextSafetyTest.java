@@ -4,7 +4,7 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.audit.service.candidate.LearningTaskTextSafetyCheckService;
 import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import cn.jualn.miniapp.third.wx.client.WxClient;
-import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse;
+import cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckResponse;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -25,7 +25,7 @@ class LearningTaskTextSafetyTest {
     @Test void trustedOpenidAndUnicodeChunksAreUsed() {
         when(users.getMiniOpenid(9L)).thenReturn("trusted");
         when(wx.msgSecCheck(any())).thenAnswer(invocation -> {
-            var request=(cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckRequest)invocation.getArgument(0);
+            var request=(cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckRequest)invocation.getArgument(0);
             assertEquals("trusted",request.getOpenid()); assertEquals(1,request.getScene());
             org.junit.jupiter.api.Assertions.assertTrue(request.getContent().codePointCount(0,request.getContent().length())<=2000);
             return response("pass");

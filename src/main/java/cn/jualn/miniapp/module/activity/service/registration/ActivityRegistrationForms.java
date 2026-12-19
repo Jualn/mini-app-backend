@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.activity.service.registration;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.activity.api.ActivityVisibility;
@@ -9,7 +9,7 @@ import cn.jualn.miniapp.module.activity.entity.ActivityRegistration;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.activity.mapper.ActivityRegistrationMapper;
 import cn.jualn.miniapp.module.activity.mapper.SubmittedRegistrationCount;
-import cn.jualn.miniapp.module.activity.model.registration.ActivityFormBO;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationForm;
 import cn.jualn.miniapp.module.activity.service.query.ActivityStagePolicy;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -35,13 +35,13 @@ public class ActivityRegistrationForms {
     private final ActivityParticipationPolicy participationPolicy;
     private final TimelineService timelineService;
 
-    public ActivityFormBO getForm(Long activityId) {
+    public ActivityRegistrationForm getForm(Long activityId) {
         Activity a = activityMapper.selectRegistrationActivity(activityId);
         require(a != null && a.getDeletedAt() == null
                         && Integer.valueOf(1).equals(a.getPublishStatus()),
                 "活动不可访问");
         visibility.requireVisible(activityId, UserContext.getUserId());
-        return new ActivityFormBO(a.getId(), a.getFormVersion(), parse(a.getFormSchema()), a.getCapacity(), count(a.getId()),
+        return new ActivityRegistrationForm(a.getId(), a.getFormVersion(), parse(a.getFormSchema()), a.getCapacity(), count(a.getId()),
                 exists(a.getId()), true, state(a, LocalDateTime.now(TimeConfig.BUSINESS_ZONE)));
     }
 

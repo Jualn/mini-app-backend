@@ -3,8 +3,8 @@ package cn.jualn.miniapp.module.user.service.profile;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.user.bo.UserPublicProfileBO;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.PublicUserProfile;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -23,16 +23,16 @@ public class PublicProfiles {
     /**
      * 获取公开展示的用户资料。
      */
-    public UserPublicProfileBO getPublicProfile(Long userId) {
+    public PublicUserProfile getPublicProfile(Long userId) {
         if (userId == null) {
             throw ContractProblemException.badRequest("用户ID不能为空");
         }
 
-        UserPublicProfileBO userProfile = loadCachedValue(
+        PublicUserProfile userProfile = loadCachedValue(
                 RedisKeyConstant.userPublicProfile(userId),
-                UserPublicProfileBO.class,
+                PublicUserProfile.class,
                 RedisKeyConstant.USER_PUBLIC_PROFILE_TTL,
-                () -> userProfileMapper.selectPublicProfileBOById(userId)
+                () -> userProfileMapper.selectPublicProfileById(userId)
         );
 
         if (userProfile == null) {
@@ -44,21 +44,21 @@ public class PublicProfiles {
     /**
      * 获取用户简版资料。
      */
-    public UserSimpleBO getSimpleInfo(Long userId) {
+    public UserBrief getSimpleInfo(Long userId) {
         if (userId == null) {
             throw ContractProblemException.badRequest("用户ID不能为空");
         }
 
-        UserSimpleBO userSimpleBO = loadCachedValue(
+        UserBrief brief = loadCachedValue(
                 RedisKeyConstant.userSimpleProfile(userId),
-                UserSimpleBO.class,
+                UserBrief.class,
                 RedisKeyConstant.USER_SIMPLE_PROFILE_TTL,
-                () -> userProfileMapper.selectUserSimpleBOById(userId)
+                () -> userProfileMapper.selectBriefById(userId)
         );
-        if (userSimpleBO == null) {
+        if (brief == null) {
             throw ContractProblemException.notFound("用户不存在");
         }
-        return userSimpleBO;
+        return brief;
     }
 
     /**
@@ -73,9 +73,9 @@ public class PublicProfiles {
      * </ol>
      *
      * @param userIds 用户 ID 集合（允许含重复，内部去重）
-     * @return userId → UserSimpleBO 的 Map；查不到的用户不在 Map 中
+     * @return userId → UserBrief 的 Map；查不到的用户不在 Map 中
      */
-    public Map<Long, UserSimpleBO> batchGetSimple(Collection<Long> userIds) {
+    public Map<Long, UserBrief> batchGetSimple(Collection<Long> userIds) {
         if (userIds == null || userIds.isEmpty()) return Map.of();
 
         // 去重
@@ -86,17 +86,17 @@ public class PublicProfiles {
                 .map(RedisKeyConstant::userSimpleProfile)
                 .toList();
 
-        Map<String, UserSimpleBO> cached = redisService.multiGet(keys, UserSimpleBO.class);
+        Map<String, UserBrief> cached = redisService.multiGet(keys, UserBrief.class);
 
         // 2. 找出未命中的 userId
-        Map<Long, UserSimpleBO> result = new HashMap<>(distinctIds.size());
+        Map<Long, UserBrief> result = new HashMap<>(distinctIds.size());
         List<Long> missIds = new ArrayList<>();
 
         for (int i = 0; i < distinctIds.size(); i++) {
             Long userId = distinctIds.get(i);
-            UserSimpleBO bo = cached.get(keys.get(i));
-            if (bo != null) {
-                result.put(userId, bo); // 缓存命中
+            UserBrief brief = cached.get(keys.get(i));
+            if (brief != null) {
+                result.put(userId, brief); // 缓存命中
             } else {
                 missIds.add(userId);    // 未命中，需查 DB
             }
@@ -104,13 +104,13 @@ public class PublicProfiles {
 
         // 3. 批量查 DB（IN 查询，一次搞定）
         if (!missIds.isEmpty()) {
-            List<UserSimpleBO> dbResults = userProfileMapper.selectSimpleBatch(missIds);
+            List<UserBrief> dbResults = userProfileMapper.selectSimpleBatch(missIds);
 
             // 4. 回写缓存 + 合并结果
             Map<String, Object> toCache = new HashMap<>(dbResults.size());
-            for (UserSimpleBO bo : dbResults) {
-                result.put(bo.getId(), bo);
-                toCache.put(RedisKeyConstant.userSimpleProfile(bo.getId()), bo);
+            for (UserBrief brief : dbResults) {
+                result.put(brief.getId(), brief);
+                toCache.put(RedisKeyConstant.userSimpleProfile(brief.getId()), brief);
             }
             if (!toCache.isEmpty()) {
                 redisService.multiSet(toCache, RedisKeyConstant.USER_SIMPLE_PROFILE_TTL);

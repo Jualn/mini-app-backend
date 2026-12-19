@@ -24,7 +24,7 @@ import cn.jualn.miniapp.module.publicevent.service.subscription.PublicEventSubsc
 
 import cn.jualn.miniapp.module.notify.mapper.*;
 import cn.jualn.miniapp.module.notify.reminder.*;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import cn.jualn.miniapp.module.user.mapper.UserProfileMapper;
 import cn.jualn.miniapp.module.user.service.recipient.BroadcastRecipients;
@@ -168,8 +168,8 @@ class ActivityReminderDatabaseTest {
     void node(String semantic,LocalDateTime time,boolean range) {
         jdbc.update("INSERT INTO timeline(target_type,target_id,node_key,node_type,label,start_time,start_precision,end_time,end_precision) VALUES (2,?,?,?,?,?,2,?,?)",activityId,semantic,semantic,"display",time,range?time.plusHours(2):null,range?2:0);
     }
-    List<TimelineFactBO> nodes() {
-        return jdbc.query("SELECT * FROM timeline WHERE target_type=2 AND target_id=? ORDER BY id",(rs,n) -> TimelineFactBO.builder()
+    List<TimelineFact> nodes() {
+        return jdbc.query("SELECT * FROM timeline WHERE target_type=2 AND target_id=? ORDER BY id",(rs,n) -> TimelineFact.builder()
                 .id(rs.getLong("id")).nodeType(rs.getString("node_type")).label(rs.getString("label"))
                 .startTime(rs.getObject("start_time",LocalDateTime.class))
                 .endTime(rs.getObject("end_time",LocalDateTime.class))

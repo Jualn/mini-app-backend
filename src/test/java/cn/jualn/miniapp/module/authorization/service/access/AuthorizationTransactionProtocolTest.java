@@ -13,7 +13,7 @@ import cn.jualn.miniapp.module.authorization.model.RbacModels;
 
 import cn.jualn.miniapp.module.article.mapper.ArticleMapper;
 import cn.jualn.miniapp.module.article.service.access.ArticleOrganizationPolicy;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.media.web.attachment.CanonicalAttachmentController;
 import cn.jualn.miniapp.module.media.api.attachment.AttachmentConverter;
 import cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper;
@@ -115,7 +115,7 @@ class AuthorizationTransactionProtocolTest {
         when(attachments.readableArticleMedia(List.of(27L),9,true,List.of("org")))
                 .thenReturn(List.of(27L),List.of());
         var media=mock(MediaQueries.class);
-        when(media.getAttachment(27L)).thenReturn(MediaAttachmentBO.builder().id(27L).kind("IMAGE")
+        when(media.getAttachment(27L)).thenReturn(AttachmentMetadata.builder().id(27L).kind("IMAGE")
                 .objectKey("article/retained/9/image").retention("CANDIDATE").expiresAt(LocalDateTime.of(2026,12,4,12,0))
                 .registeredBy(9L).build());
         var articleMedia=mock(ArticleMediaService.class);

@@ -41,7 +41,7 @@ class ManagedArticleMediaInspectorTest {
   doAnswer(i->{Files.write(i.getArgument(1),header); return null;}).when(cos).downloadObject(anyString(),any(Path.class),anyLong());
   var metadata=inspector.inspect("article/retained/9/b","VIDEO","video/mp4",header.length);
   assertEquals("video/mp4",metadata.contentType()); assertNull(metadata.width()); assertNull(metadata.height()); assertNull(metadata.durationSeconds());
-  var attachment=cn.jualn.miniapp.module.media.bo.MediaAttachmentBO.builder().id(1L).kind("VIDEO")
+  var attachment=cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata.builder().id(1L).kind("VIDEO")
     .contentType(metadata.contentType()).url("https://media.example/video").build();
   var json=new ObjectMapper().valueToTree(new cn.jualn.miniapp.module.media.api.attachment.AttachmentConverter().toVO(attachment));
   assertEquals(1,json.path("playback").size()); assertEquals("video/mp4",json.path("playback").path("contentType").asText());

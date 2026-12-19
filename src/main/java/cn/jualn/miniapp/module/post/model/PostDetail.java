@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.post.model;
 
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentSummary;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.AllArgsConstructor;
@@ -33,6 +33,6 @@ public class PostDetail {
     private Integer viewCount;
     private LocalDateTime publishedAt;
 
-    private UserSimpleBO author;
+    private UserBrief author;
     private List<AttachmentSummary> attachments;
 }

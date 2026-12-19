@@ -7,7 +7,7 @@ import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.post.entity.Post;
 import cn.jualn.miniapp.module.post.mapper.PostMapper;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
@@ -47,7 +47,7 @@ class CommentNotificationSnapshotTest {
         var parent = Comment.builder().id(18L).userId(8L).content("original parent comment").status(1).build();
         when(community.get(18L)).thenReturn(parent);
         when(comments.selectById(18L)).thenReturn(parent);
-        var actor = UserSimpleBO.builder().id(7L).nickname("old nickname").avatarUrl("https://example.com/a.png").build();
+        var actor = UserBrief.builder().id(7L).nickname("old nickname").avatarUrl("https://example.com/a.png").build();
         when(users.getSimpleInfo(7L)).thenReturn(actor);
         callback().activateCommentAfterAuditPass(19L);
         var captured = ArgumentCaptor.forClass(NotifyPayload.class);
@@ -65,7 +65,7 @@ class CommentNotificationSnapshotTest {
     }
     @Test void topLevelCommentKeepsActorWithoutAvatarAndDoesNotQuoteNewComment() {
         comment(null);
-        when(users.getSimpleInfo(7L)).thenReturn(UserSimpleBO.builder().id(7L).nickname("actor").avatarUrl("").build());
+        when(users.getSimpleInfo(7L)).thenReturn(UserBrief.builder().id(7L).nickname("actor").avatarUrl("").build());
         callback().activateCommentAfterAuditPass(19L);
         var captured = ArgumentCaptor.forClass(NotifyPayload.class);
         verify(notifications).processNotificationPayload(captured.capture());

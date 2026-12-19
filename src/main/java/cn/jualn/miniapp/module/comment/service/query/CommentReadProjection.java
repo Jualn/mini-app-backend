@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.comment.service.query;
 
 import cn.jualn.miniapp.module.comment.entity.Comment;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import java.util.List;
 import java.util.Map;
 import org.mapstruct.*;
@@ -29,11 +29,11 @@ public interface CommentReadProjection {
 
     List<ReplySummary> replies(List<Comment> comments, @Context CommentReadContext context);
 
-    default UserSimpleBO mapUserSimple(Long userId, @Context Map<Long, UserSimpleBO> userMap) {
+    default UserBrief mapUserSimple(Long userId, @Context Map<Long, UserBrief> userMap) {
         return userMap.getOrDefault(userId, null);
     }
 
-    default UserSimpleBO mapReplyUserSimple(Long replyUserId, @Context Map<Long, UserSimpleBO> replyUserMap) {
+    default UserBrief mapReplyUserSimple(Long replyUserId, @Context Map<Long, UserBrief> replyUserMap) {
         return replyUserMap.getOrDefault(replyUserId, null);
     }
 

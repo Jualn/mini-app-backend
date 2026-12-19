@@ -13,7 +13,7 @@ import cn.jualn.miniapp.module.auth.service.login.MobileWebLogin;
 import cn.jualn.miniapp.module.auth.service.session.OrdinarySessions;
 import cn.jualn.miniapp.module.user.api.LoginAccount;
 import cn.jualn.miniapp.third.wx.client.WxClient;
-import cn.jualn.miniapp.third.wx.dto.MiniSessionResponse;
+import cn.jualn.miniapp.third.wx.dto.identity.MiniSessionResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;

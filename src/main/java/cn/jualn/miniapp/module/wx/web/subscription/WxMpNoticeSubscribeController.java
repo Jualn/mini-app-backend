@@ -1,6 +1,5 @@
 package cn.jualn.miniapp.module.wx.web.subscription;
 
-import cn.jualn.miniapp.third.wx.dto.WxMpSubscribeResultDTO;
 import cn.jualn.miniapp.module.wx.notice.WxNotificationTemplateRegistry;
 import cn.jualn.miniapp.module.wx.service.subscription.WxMpNoticeSubscribeService;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +24,7 @@ public class WxMpNoticeSubscribeController {
      * H5 wx-open-subscribe 回传结果。
      */
     @PostMapping("/result")
-    public void result(@RequestBody WxMpSubscribeResultDTO dto) {
+    public void result(@RequestBody WxMpSubscribeResultRequest dto) {
         // Provider detail/error remain wire-only; they are not proof of delivery permission.
         subscriptions.recordResult(dto == null ? null : dto.getState(), dto == null ? null : dto.getSuccess());
     }

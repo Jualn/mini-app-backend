@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.comment.service.author;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.config.TimeConfig;
@@ -16,7 +16,7 @@ import cn.jualn.miniapp.module.comment.service.access.CommentTargetAccess;
 import cn.jualn.miniapp.module.comment.service.article.ArticleComments;
 import cn.jualn.miniapp.module.comment.service.mentor.PostQaCommentPolicy;
 import cn.jualn.miniapp.module.comment.service.statistics.CommentCounters;
-import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.media.model.MediaType;
 import cn.jualn.miniapp.module.media.api.MediaService;
 import cn.jualn.miniapp.module.post.PostProblems;
 import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;

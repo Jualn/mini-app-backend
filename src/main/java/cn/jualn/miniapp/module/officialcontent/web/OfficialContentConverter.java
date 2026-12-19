@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.officialcontent.web;
 
 import cn.jualn.miniapp.config.TimeConfig;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.officialcontent.model.OfficialContentDetail;
 import cn.jualn.miniapp.module.officialcontent.service.query.OfficialContentPage;
 import java.time.LocalDateTime;
@@ -27,7 +27,7 @@ public class OfficialContentConverter {
         return value == null ? null : value.atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime().toString();
     }
 
-    private OfficialContentDetailResponse.Media media(MediaAttachmentBO value, String kind) {
+    private OfficialContentDetailResponse.Media media(AttachmentMetadata value, String kind) {
         return new OfficialContentDetailResponse.Media(value.getId().toString(), kind, value.getOriginalName(), value.getUrl());
     }
 }

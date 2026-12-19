@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.post.service.personal;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.pagination.QueryBoundCursor;
 import cn.jualn.miniapp.common.time.PlatformTime;

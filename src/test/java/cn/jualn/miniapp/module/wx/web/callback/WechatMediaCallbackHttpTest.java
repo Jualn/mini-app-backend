@@ -82,7 +82,7 @@ class WechatMediaCallbackHttpTest {
         proxy.addAdvice(tx);
         when(outbox.insert(any())).thenReturn(1);
         when(redis.opsForValue()).thenReturn(values);
-        var traces = new MediaAuditTraces(logs, new RedisService(redis, json), json);
+        var traces = new MediaAuditTraces(logs, new RedisService(redis), json);
         var results = new MediaAuditResults(traces, (AuditResultPersistenceService) proxy.getProxy());
         var config = new WxProperties(null, new WxProperties.Ma("ma-app", null, TOKEN, AES));
         var dispatcher = new WxEventDispatcher(new WebClientConfig().xmlMapper(),

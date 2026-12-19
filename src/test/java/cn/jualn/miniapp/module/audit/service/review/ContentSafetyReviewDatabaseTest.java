@@ -15,7 +15,7 @@ import cn.jualn.miniapp.module.post.service.mentor.PostCommentPermissions;
 
 import cn.dev33.satoken.SaManager;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.*;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.config.MybatisPlusConfig;
@@ -47,7 +47,7 @@ import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationRea
 import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 import cn.jualn.miniapp.module.comment.mapper.CommentMapper;
 import cn.jualn.miniapp.module.media.TestMediaService;
-import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.media.model.MediaType;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.post.mapper.PostMapper;
 import cn.jualn.miniapp.module.post.service.*;
@@ -451,7 +451,7 @@ class ContentSafetyReviewDatabaseTest {
             return new BusinessAuthorizationLease(locks,reader);
         }
         @Bean CurrentAuthorization authorization(RbacAuthorizationReader reader) {return new CurrentAuthorization(reader);}
-        @Bean TestMediaService media() {var m=mock(TestMediaService.class);when(m.listAttachments(any(),anyLong())).thenReturn(List.of(cn.jualn.miniapp.module.media.bo.MediaAttachmentBO.builder().id(99L).type(MediaType.IMAGE).url("https://fixture.invalid/image").originalName("image").build()));return m;}
+        @Bean TestMediaService media() {var m=mock(TestMediaService.class);when(m.listAttachments(any(),anyLong())).thenReturn(List.of(cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata.builder().id(99L).type(MediaType.IMAGE).url("https://fixture.invalid/image").originalName("image").build()));return m;}
         @Bean RedisService redis() {return mock(RedisService.class);}
         @Bean cn.jualn.miniapp.module.activity.service.management.ActivityReviewService activityReviews() { return mock(cn.jualn.miniapp.module.activity.service.management.ActivityReviewService.class); }
         @Bean ActivityInteractionSubject activity() {return mock(ActivityInteractionSubject.class);}

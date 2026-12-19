@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.media.model.attachment;
 
-import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.media.model.MediaType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

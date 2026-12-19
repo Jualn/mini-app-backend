@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.comment.web;
 
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import java.util.List;
 import lombok.Builder;
 import lombok.Data;
@@ -20,7 +20,7 @@ public class CommentResponse {
     private Integer likeCount;
     private Integer replyCount;
     private String createdAt;
-    private UserSimpleBO author;
+    private UserBrief author;
     private List<ReplyResponse> previewReplies;
     private Boolean liked;
 }

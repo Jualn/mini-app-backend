@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.wx.notice;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
@@ -9,15 +9,15 @@ import cn.jualn.miniapp.module.notify.api.ReminderPlanView;
 import cn.jualn.miniapp.module.notify.channel.NotificationChannels;
 import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.module.notify.service.capability.NotificationCatalogQueries;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import cn.jualn.miniapp.module.user.service.identity.MiniProgramIdentity;
 import cn.jualn.miniapp.module.wx.notice.delivery.WxMiniNoticeSendService;
 import cn.jualn.miniapp.module.wx.notice.delivery.WxNotificationChannelAdapter;
 import cn.jualn.miniapp.third.wx.client.WxClient;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
-import cn.jualn.miniapp.third.wx.dto.MiniSubscribeMessageRequest;
-import cn.jualn.miniapp.third.wx.dto.MiniSubscribeMessageResponse;
+import cn.jualn.miniapp.third.wx.dto.message.MiniSubscribeMessageRequest;
+import cn.jualn.miniapp.third.wx.dto.message.MiniSubscribeMessageResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -178,7 +178,7 @@ class WxNotificationDeploymentTemplatesTest {
 
     @Test void registrationOpeningFreezesTheUniqueExactDeadlineFromTheTimelineOwner() {
         var timelines = mock(TimelineService.class);
-        var deadline = new TimelineFactBO(); deadline.setNodeType("REGISTRATION_END");
+        var deadline = new TimelineFact(); deadline.setNodeType("REGISTRATION_END");
         deadline.setStartPrecision(2); deadline.setStartTime(LocalDateTime.of(2026, 11, 22, 20, 0));
         when(timelines.listTimelinesByTarget(TargetType.ACTIVITY, 42L)).thenReturn(List.of(deadline));
         var source = new ActivityNotificationSource(mock(ActivityEnrollmentService.class), timelines);

@@ -2,14 +2,14 @@ package cn.jualn.miniapp.module.activity.service.impl;
 
 import cn.jualn.miniapp.module.activity.service.ActivityTestServices;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.module.activity.model.ActivityStatus;
 import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.activity.model.query.ActivityCreateBO;
-import cn.jualn.miniapp.module.activity.model.query.ActivityDetailBO;
+import cn.jualn.miniapp.module.activity.model.query.ActivityDetail;
 import cn.jualn.miniapp.module.activity.model.query.ActivityUpdateBO;
 import cn.jualn.miniapp.module.activity.model.management.AdminActivityPageBO;
 import cn.jualn.miniapp.module.activity.model.management.AdminActivityListBO;
@@ -29,7 +29,7 @@ import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
@@ -149,9 +149,9 @@ class ActivityServiceImplTest {
         var saved = Activity.builder().id(102L).publishStatus(1).lifecycleStatus(0).contractVersion(2L)
                 .title("frozen title").summary("summary").organizer("org").audienceSummary("all")
                 .category(0).audienceDepartmentIds("[]").participantMode(1).registrationMode(1).location("new room").build();
-        var oldNode = cn.jualn.miniapp.module.timeline.bo.TimelineFactBO.builder().id(10L).nodeType("ACTIVITY_START")
+        var oldNode = cn.jualn.miniapp.module.timeline.model.TimelineFact.builder().id(10L).nodeType("ACTIVITY_START")
                 .label("start").startPrecision(2).startTime(LocalDateTime.of(2030, 1, 1, 15, 0)).build();
-        var newNode = cn.jualn.miniapp.module.timeline.bo.TimelineFactBO.builder().id(10L).nodeType("ACTIVITY_START")
+        var newNode = cn.jualn.miniapp.module.timeline.model.TimelineFact.builder().id(10L).nodeType("ACTIVITY_START")
                 .label("start").startPrecision(2).startTime(LocalDateTime.of(2030, 1, 1, 17, 0)).build();
         when(activityMapper.selectForUpdate(102L)).thenReturn(previous, saved);
         when(activityMapper.update(org.mockito.ArgumentMatchers.<Activity>isNull(), any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(1);
@@ -191,26 +191,26 @@ class ActivityServiceImplTest {
                 mediaService, userService, timelineService, redisService, interactService, notifyService, new cn.jualn.miniapp.module.eventcontent.service.EventContactCodec(new com.fasterxml.jackson.databind.ObjectMapper()), new cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy(), org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationForms.class));
         service.managementAudit(org.mockito.Mockito.mock(cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal.class));
         Activity activity = Activity.builder().id(5L).userId(11L).publishStatus(1).lifecycleStatus(0).build();
-        ActivityDetailBO detailBO = ActivityDetailBO.builder().id(5L).userId(11L).build();
+        ActivityDetail activityDetail = ActivityDetail.builder().id(5L).userId(11L).build();
 
-        when(redisService.get(RedisKeyConstant.activityDetail(5L), ActivityDetailBO.class)).thenReturn(null);
+        when(redisService.get(RedisKeyConstant.activityDetail(5L), ActivityDetail.class)).thenReturn(null);
         when(activityMapper.selectByIdNotDeleted(5L)).thenReturn(activity);
-        when(activityConverter.toDetailBO(activity)).thenReturn(detailBO);
-        when(userService.getSimpleInfo(11L)).thenReturn(UserSimpleBO.builder().id(11L).nickname("author").build());
+        when(activityConverter.toDetail(activity)).thenReturn(activityDetail);
+        when(userService.getSimpleInfo(11L)).thenReturn(UserBrief.builder().id(11L).nickname("author").build());
         when(mediaService.listAttachments(TargetType.ACTIVITY, 5L)).thenReturn(List.of());
         when(timelineService.listTimelinesByTarget(TargetType.ACTIVITY, 5L)).thenReturn(List.of());
         when(interactService.isLiked(TargetType.ACTIVITY, 5L)).thenReturn(true);
         when(activityMapper.countLikes(5L)).thenReturn(6, 7);
         when(activityEnrollmentService.isEnrolled(5L)).thenReturn(false);
 
-        ActivityDetailBO result = service.queries().getActivityDetail(5L);
+        ActivityDetail result = service.queries().getActivityDetail(5L);
 
         assertTrue(result.getLiked());
         assertFalse(result.getEnrolled());
-        verify(redisService).set(RedisKeyConstant.activityDetail(5L), detailBO, RedisKeyConstant.ACTIVITY_DETAIL_TTL);
+        verify(redisService).set(RedisKeyConstant.activityDetail(5L), activityDetail, RedisKeyConstant.ACTIVITY_DETAIL_TTL);
         assertEquals(6, result.getLikeCount());
-        when(redisService.get(RedisKeyConstant.activityDetail(5L), ActivityDetailBO.class))
-                .thenReturn(ActivityDetailBO.builder().id(5L).likeCount(99).build());
+        when(redisService.get(RedisKeyConstant.activityDetail(5L), ActivityDetail.class))
+                .thenReturn(ActivityDetail.builder().id(5L).likeCount(99).build());
         assertEquals(7, service.queries().getActivityDetail(5L).getLikeCount());
     }
 

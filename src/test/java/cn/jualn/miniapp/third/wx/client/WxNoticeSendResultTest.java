@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.third.wx.client;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.third.wx.dto.MiniSubscribeMessageResponse;
-import cn.jualn.miniapp.third.wx.dto.MpSubscribeMessageResponse;
+import cn.jualn.miniapp.third.wx.dto.message.MiniSubscribeMessageResponse;
+import cn.jualn.miniapp.third.wx.dto.message.MpSubscribeMessageResponse;
 import cn.jualn.miniapp.third.wx.notice.WxNoticeSendResult;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;

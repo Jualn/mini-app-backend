@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.post.service.author;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.audit.model.AuditStatus;
@@ -125,7 +125,7 @@ public class PostEditingService {
     }
 
     private record EditableTagFacts(EditablePost representation,
-                                    List<cn.jualn.miniapp.module.media.bo.MediaAttachmentBO> media) {
+                                    List<cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata> media) {
     }
 
     private void requireEditable(Post post) {

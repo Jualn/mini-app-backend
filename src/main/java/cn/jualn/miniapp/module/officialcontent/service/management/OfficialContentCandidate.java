@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.officialcontent.service.management;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.media.api.MediaQueries;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentLink;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -27,7 +27,7 @@ final class OfficialContentCandidate {
         if (ids.size() > 20 || new HashSet<>(ids).size() != ids.size())
             invalid("#/imageAttachmentIds", "DUPLICATE_KEY", "Invalid image references");
         List<AttachmentLink> links = new ArrayList<>();
-        Map<Long, MediaAttachmentBO> images = mediaQueries.batchGetAttachments(ids);
+        Map<Long, AttachmentMetadata> images = mediaQueries.batchGetAttachments(ids);
         for (int i = 0; i < ids.size(); i++) {
             var image = images.get(ids.get(i));
             requireReady(image);
@@ -45,7 +45,7 @@ final class OfficialContentCandidate {
         return links;
     }
 
-    private static void requireReady(MediaAttachmentBO value) {
+    private static void requireReady(AttachmentMetadata value) {
         if (value != null && "CANDIDATE".equals(value.getRetention())) {
             if (!value.getExpiresAt().isAfter(LocalDateTime.now(TimeConfig.BUSINESS_ZONE)))
                 throw ContractProblemException.conflict("attachment-candidate-expired", "Candidate expired");

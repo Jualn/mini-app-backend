@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.notify;
 
 import cn.jualn.miniapp.module.person.api.DeliveryBinding;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.notify.NotificationCatalogFixture.CatalogEntry;
 import cn.jualn.miniapp.module.notify.api.NotificationDeliveryContext;

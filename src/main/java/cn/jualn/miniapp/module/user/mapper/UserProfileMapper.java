@@ -2,8 +2,8 @@ package cn.jualn.miniapp.module.user.mapper;
 
 import cn.jualn.miniapp.common.web.NameRow;
 
-import cn.jualn.miniapp.module.user.bo.UserPublicProfileBO;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.PublicUserProfile;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import cn.jualn.miniapp.module.user.entity.UserProfile;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Select;
@@ -79,13 +79,13 @@ public interface UserProfileMapper extends BaseMapper<UserProfile> {
 
     @Select("SELECT id, nickname, avatar_url " +
             "FROM user_profile WHERE id = #{userId} AND deleted_at IS NULL")
-    UserSimpleBO selectUserSimpleBOById(Long userId);
+    UserBrief selectBriefById(Long userId);
 
-    List<UserSimpleBO> selectSimpleBatch(List<Long> ids);
+    List<UserBrief> selectSimpleBatch(List<Long> ids);
 
     @Select("SELECT id, nickname, avatar_url, background_url, bio, gender,created_at " +
             "FROM user_profile WHERE id = #{id} AND deleted_at IS NULL")
-    UserPublicProfileBO selectPublicProfileBOById(Long id);
+    PublicUserProfile selectPublicProfileById(Long id);
 
     @Select("SELECT id, status, ban_reason, ban_expire_at, last_login_at " +
             "FROM user_profile WHERE id = #{userId} AND deleted_at IS NULL")

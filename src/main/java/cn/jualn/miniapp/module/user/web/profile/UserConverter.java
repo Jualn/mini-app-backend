@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.user.web.profile;
 import cn.jualn.miniapp.module.user.enums.UserStatus;
 import cn.jualn.miniapp.module.user.service.profile.CurrentProfile;
 import cn.jualn.miniapp.module.user.service.profile.ProfileUpdateCommand;
-import cn.jualn.miniapp.module.user.bo.UserPublicProfileBO;
+import cn.jualn.miniapp.module.user.model.PublicUserProfile;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -18,7 +18,7 @@ public interface UserConverter {
     @Mapping(target = "capabilities", expression = "java(userProfile.capabilities())")
     UserProfileResponse toResponse(CurrentProfile userProfile);
 
-    UserPublicProfileResponse toPublicResponse(UserPublicProfileBO profileBO);
+    UserPublicProfileResponse toPublicResponse(PublicUserProfile profile);
 
     default String resolveStatusDesc(UserStatus statusCode) {
         return statusCode.getDesc();

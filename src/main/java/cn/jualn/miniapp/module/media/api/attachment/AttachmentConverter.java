@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.media.api.attachment;
 
 import cn.jualn.miniapp.module.media.model.attachment.AdminAttachmentRead;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.common.web.AdminQuery;
 import java.util.Objects;
@@ -20,7 +20,7 @@ public class AttachmentConverter {
         }
     }
 
-    public AttachmentResponse toVO(MediaAttachmentBO value) {
+    public AttachmentResponse toVO(AttachmentMetadata value) {
         boolean articleDocument = ("PDF".equals(value.getKind()) || "WORD".equals(value.getKind()))
                 && value.getObjectKey() != null && value.getObjectKey().startsWith("article/retained/");
         return new AttachmentResponse(value.getId().toString(), value.getKind() != null ? value.getKind() :

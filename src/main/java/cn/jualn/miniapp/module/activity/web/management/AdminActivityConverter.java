@@ -94,8 +94,8 @@ public class AdminActivityConverter {
         draft.setCapacityUnit(capacityUnit(value.getCapacityUnit()));
         draft.setRegistrationForm(form(value.getFormSchema()));
         draft.setTimeline(safe(value.getTimeline()).stream().sorted(java.util.Comparator
-                .comparingInt(cn.jualn.miniapp.module.timeline.bo.TimelineFactBO::getSortOrder)
-                .thenComparing(cn.jualn.miniapp.module.timeline.bo.TimelineFactBO::getNodeKey)).map(item -> new ActivityDetailResponse.TimelineNode(
+                .comparingInt(cn.jualn.miniapp.module.timeline.model.TimelineFact::getSortOrder)
+                .thenComparing(cn.jualn.miniapp.module.timeline.model.TimelineFact::getNodeKey)).map(item -> new ActivityDetailResponse.TimelineNode(
                 item.getNodeKey(), timelineType(item.getNodeType()), item.getLabel(), item.getDescription(),
                 TimelineScheduleConverter.view(item), item.getLocation(), item.getSortOrder())).toList());
         draft.setSections(safe(value.getSections()).stream().sorted(java.util.Comparator

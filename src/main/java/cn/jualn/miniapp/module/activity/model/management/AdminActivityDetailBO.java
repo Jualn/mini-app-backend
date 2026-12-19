@@ -2,9 +2,9 @@ package cn.jualn.miniapp.module.activity.model.management;
 
 import cn.jualn.miniapp.module.activity.model.ActivityCategory;
 import cn.jualn.miniapp.module.activity.model.ActivityStatus;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import lombok.Builder;
 import lombok.Data;
 
@@ -82,7 +82,7 @@ public class AdminActivityDetailBO {
     private LocalDateTime publishedAt;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
-    private UserSimpleBO author;
-    private List<MediaAttachmentBO> attachments;
-    private List<TimelineFactBO> timeline;
+    private UserBrief author;
+    private List<AttachmentMetadata> attachments;
+    private List<TimelineFact> timeline;
 }

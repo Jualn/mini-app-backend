@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.media.api;
 import cn.jualn.miniapp.module.media.model.ProfileMediaSnapshot;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentLink;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.media.model.attachment.ReplaceAttachments;
 import cn.jualn.miniapp.common.enums.TargetType;
 import java.util.*;
@@ -22,7 +22,7 @@ public interface MediaService {
 
     /** Retired unkeyed operation: always rejects writes. Use AttachmentRegistrationService. */
     @Deprecated
-    MediaAttachmentBO registerAttachment(String kind, String name, String url, Long operatorId);
+    AttachmentMetadata registerAttachment(String kind, String name, String url, Long operatorId);
 
     void replaceAttachmentLinks(TargetType targetType, Long targetId, List<AttachmentLink> links);
 

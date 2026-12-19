@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.media.service.attachment;
 
 import cn.jualn.miniapp.module.media.api.MediaQueries;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -28,8 +28,8 @@ public class AttachmentReads implements AttachmentReadService {
     private final cn.jualn.miniapp.module.post.service.access.PostPublicAccess posts;
 
     @Override
-    public MediaAttachmentBO getPublicAttachment(Long attachmentId) {
-        MediaAttachmentBO value = mediaService.getAttachment(attachmentId);
+    public AttachmentMetadata getPublicAttachment(Long attachmentId) {
+        AttachmentMetadata value = mediaService.getAttachment(attachmentId);
         if("CANDIDATE".equals(value.getRetention())) throw ContractProblemException.notFound("附件不存在");
         boolean display = cn.jualn.miniapp.web.PublicDisplay.isAnonymousRead();
         boolean web = cn.jualn.miniapp.common.web.MobileWebRequest.active();
@@ -66,7 +66,7 @@ public class AttachmentReads implements AttachmentReadService {
     }
 
     @Override
-    public MediaAttachmentBO getAdminAttachment(Long attachmentId) {
+    public AttachmentMetadata getAdminAttachment(Long attachmentId) {
         try {
             mediaAccess.authorizeAdminAttachmentRead(attachmentId,AdminStpUtil.STP_LOGIC.getLoginIdAsLong());
             var value=mediaService.getAttachment(attachmentId);

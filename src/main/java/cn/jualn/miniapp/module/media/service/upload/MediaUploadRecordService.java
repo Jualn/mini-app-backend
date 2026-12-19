@@ -152,7 +152,7 @@ public class MediaUploadRecordService {
         if (!matches) throw ContractProblemException.conflict("conflict", "Media kind differs from inspected bytes");
     }
 
-    public void requireVerifiedKind(Long actor, TargetType type, String key, cn.jualn.miniapp.module.media.enums.MediaType kind) {
+    public void requireVerifiedKind(Long actor, TargetType type, String key, cn.jualn.miniapp.module.media.model.MediaType kind) {
         var row = recordMapper.selectOne(new LambdaQueryWrapper<MediaUploadRecord>().eq(MediaUploadRecord::getObjectKey, key)
                 .eq(MediaUploadRecord::getUserId, actor).eq(MediaUploadRecord::getTargetType, type.getCode()).eq(MediaUploadRecord::getDeclaredKind, "VERIFIED"));
         if (row == null || !key.equals(row.getObjectKey()))

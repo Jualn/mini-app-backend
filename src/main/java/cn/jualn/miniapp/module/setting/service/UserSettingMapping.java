@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.setting.service;
 
-import cn.jualn.miniapp.module.setting.bo.UserSettingBO;
+import cn.jualn.miniapp.module.setting.model.UserSettings;
 import cn.jualn.miniapp.module.setting.entity.UserSetting;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -14,7 +14,7 @@ interface UserSettingMapping {
     @Mapping(target = "privacyAllowFollow", ignore = true)
     @Mapping(target = "privacyAllowMessage", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
-    UserSetting toEntity(UserSettingBO bo);
+    UserSetting toEntity(UserSettings settings);
 
-    UserSettingBO toSettings(UserSetting userSetting);
+    UserSettings toSettings(UserSetting userSetting);
 }

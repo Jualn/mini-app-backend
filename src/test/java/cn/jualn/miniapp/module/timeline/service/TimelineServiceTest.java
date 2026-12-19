@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.timeline.service;
 
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.timeline.model.TimelineNodeDraft;
 import cn.jualn.miniapp.module.timeline.entity.Timeline;
 import cn.jualn.miniapp.module.timeline.mapper.TimelineMapper;
@@ -50,9 +50,9 @@ class TimelineServiceTest {
     void listTimelinesByTarget_shouldMapResults() {
         TimelineService service = new TimelineService(timelineMapper, timelineConverter, targetValidator);
         when(timelineMapper.selectList(any())).thenReturn(List.of(Timeline.builder().id(1L).build()));
-        when(timelineConverter.toFactBOList(any())).thenReturn(List.of(TimelineFactBO.builder().label("L1").build()));
+        when(timelineConverter.toFacts(any())).thenReturn(List.of(TimelineFact.builder().label("L1").build()));
 
-        List<TimelineFactBO> result = service.listTimelinesByTarget(TargetType.EXAM, 5L);
+        List<TimelineFact> result = service.listTimelinesByTarget(TargetType.EXAM, 5L);
 
         assertEquals(1, result.size());
         verify(targetValidator).assertExists(TargetType.EXAM, 5L);

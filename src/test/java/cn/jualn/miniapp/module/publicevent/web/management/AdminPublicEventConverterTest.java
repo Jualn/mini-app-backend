@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.publicevent.web.management;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.publicevent.model.PublicEventDetail;
 import cn.jualn.miniapp.module.timeline.api.schedule.TimelineScheduleRequest;
 import java.time.OffsetDateTime;
@@ -46,7 +46,7 @@ class AdminPublicEventConverterTest {
     @Test
     void detailUsesZeroOrderForLegacyAttachmentWithoutSortOrder() {
         var detail = PublicEventDetail.builder().id(7L)
-                .attachmentItems(List.of(MediaAttachmentBO.builder().id(31L).build()))
+                .attachmentItems(List.of(AttachmentMetadata.builder().id(31L).build()))
                 .build();
 
         var result = converter.detail(detail);

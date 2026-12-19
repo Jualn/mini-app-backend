@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.interact.service.like;
 
 import cn.jualn.miniapp.module.interact.service.InteractionTestServices;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.interact.entity.LikeRecord;
 import cn.jualn.miniapp.module.interact.mapper.LikeRecordMapper;

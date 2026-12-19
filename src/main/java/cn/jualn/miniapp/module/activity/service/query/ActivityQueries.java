@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.activity.service.query;
 
-import cn.jualn.miniapp.module.activity.model.query.ActivityDetailBO;
+import cn.jualn.miniapp.module.activity.model.query.ActivityDetail;
 import cn.jualn.miniapp.module.activity.model.query.ActivityListBO;
 import cn.jualn.miniapp.module.activity.model.query.ActivityPageBO;
 import cn.jualn.miniapp.module.activity.model.query.ActivityDiscoveryPage;
@@ -11,7 +11,7 @@ import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistratio
 import cn.jualn.miniapp.config.TimeConfig;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.module.eventcontent.service.EventContactCodec;
 import cn.jualn.miniapp.module.eventcontent.service.EventContentService;
 import cn.jualn.miniapp.common.enums.TargetType;
@@ -22,11 +22,11 @@ import cn.jualn.miniapp.module.activity.service.query.ActivityReadModelMapper;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.timeline.service.CardTimelinePolicy;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -71,57 +71,57 @@ public class ActivityQueries {
      * @return 活动详情业务对象，包含完整的作者信息和媒体列表
      * @throws ContractProblemException 当活动不存在时返回资源不存在问题
      * @see #getVisibleActivityOrThrow(Long)
-     * @see #enrichUserState(ActivityDetailBO, Long)
-     * @see ActivityReadModelMapper#toDetailBO(Activity)
+     * @see #enrichUserState(ActivityDetail, Long)
+     * @see ActivityReadModelMapper#toDetail(Activity)
      */
-    public ActivityDetailBO getActivityDetail(Long id) {
+    public ActivityDetail getActivityDetail(Long id) {
         Activity visibleActivity = getVisibleActivityOrThrow(id);
         String cacheKey = RedisKeyConstant.activityDetail(id);
 
         // 1. 查缓存
-        ActivityDetailBO cached = redisService.get(cacheKey, ActivityDetailBO.class);
+        ActivityDetail cached = redisService.get(cacheKey, ActivityDetail.class);
 
-        ActivityDetailBO detailBO;
+        ActivityDetail activityDetail;
 
         if (cached != null) {
-            detailBO = cached;
+            activityDetail = cached;
         } else {
             // 2. 查数据库
             Activity activity = visibleActivity;
 
-            detailBO = activityConverter.toDetailBO(activity);
+            activityDetail = activityConverter.toDetail(activity);
 
             // TODO:这三个看变化频率，经常变化就不会放缓存中，就要跟用户状态一起获取
-            detailBO.setAuthor(resolveAuthor(activity.getUserId()));
-            detailBO.setAttachmentItems(loadMediaList(id));
-            detailBO.setTimelineItems(
+            activityDetail.setAuthor(resolveAuthor(activity.getUserId()));
+            activityDetail.setAttachmentItems(loadMediaList(id));
+            activityDetail.setTimelineItems(
                     timelineService.listTimelinesByTarget(TargetType.ACTIVITY, id)
             );
 
             // 3. 写缓存
-            redisService.set(cacheKey, detailBO, RedisKeyConstant.ACTIVITY_DETAIL_TTL);
+            redisService.set(cacheKey, activityDetail, RedisKeyConstant.ACTIVITY_DETAIL_TTL);
         }
 
         // 即使主体详情命中旧缓存，赞数仍读取当前关系。
-        detailBO.setLikeCount(activityMapper.countLikes(id));
-        detailBO.setParticipation(participation.publicPlan(id));
-        detailBO.setUnits(participation.units(id));
-        detailBO.setPublishStatus(visibleActivity.getPublishStatus());
-        detailBO.setRegistrationMode(visibleActivity.getRegistrationMode());
-        detailBO.setParticipantMode(visibleActivity.getParticipantMode());
-        detailBO.setSections(eventContentService.sections(TargetType.ACTIVITY, id));
-        detailBO.setActions(eventContentService.actions(TargetType.ACTIVITY, id));
-        detailBO.setLifecycleStatus(visibleActivity.getLifecycleStatus());
-        detailBO.setAudienceDepartmentIds(visibleActivity.getAudienceDepartmentIds());
-        detailBO.setContactsJson(visibleActivity.getContactsJson());
-        enrichUserState(detailBO, id);
-        return detailBO;
+        activityDetail.setLikeCount(activityMapper.countLikes(id));
+        activityDetail.setParticipation(participation.publicPlan(id));
+        activityDetail.setUnits(participation.units(id));
+        activityDetail.setPublishStatus(visibleActivity.getPublishStatus());
+        activityDetail.setRegistrationMode(visibleActivity.getRegistrationMode());
+        activityDetail.setParticipantMode(visibleActivity.getParticipantMode());
+        activityDetail.setSections(eventContentService.sections(TargetType.ACTIVITY, id));
+        activityDetail.setActions(eventContentService.actions(TargetType.ACTIVITY, id));
+        activityDetail.setLifecycleStatus(visibleActivity.getLifecycleStatus());
+        activityDetail.setAudienceDepartmentIds(visibleActivity.getAudienceDepartmentIds());
+        activityDetail.setContactsJson(visibleActivity.getContactsJson());
+        enrichUserState(activityDetail, id);
+        return activityDetail;
     }
 
     /** Canonical detail read with current visibility, content and participation facts. */
-    public ActivityDetailBO getActivityResource(Long id) {
+    public ActivityDetail getActivityResource(Long id) {
         Activity activity = getVisibleActivityOrThrow(id);
-        ActivityDetailBO result = activityConverter.toDetailBO(activity);
+        ActivityDetail result = activityConverter.toDetail(activity);
         result.setLikeCount(activityMapper.countLikes(id));
         result.setAttachmentItems(mediaQueries.listAttachments(TargetType.ACTIVITY, id));
         result.setTimelineItems(timelineService.listTimelinesByTarget(TargetType.ACTIVITY, id));
@@ -154,16 +154,16 @@ public class ActivityQueries {
         PageResult<ActivityListBO> page = pageActivityList(query);
         var coverIds = page.getList().stream().map(ActivityListBO::getCoverAttachmentId)
                 .filter(java.util.Objects::nonNull).toList();
-        Map<Long, MediaAttachmentBO> covers = mediaQueries.batchGetAttachments(coverIds);
+        Map<Long, AttachmentMetadata> covers = mediaQueries.batchGetAttachments(coverIds);
         var ids = page.getList().stream().filter(item -> participationPolicy.platform(item.getRegistrationMode()))
                 .map(ActivityListBO::getId).toList();
         Map<Long, Long> counts = registrationForms.countSubmittedByActivityIds(ids);
-        Map<Long, List<cn.jualn.miniapp.module.timeline.bo.TimelineFactBO>> timelines =
+        Map<Long, List<cn.jualn.miniapp.module.timeline.model.TimelineFact>> timelines =
                 timelineService.listTimelinesByTargets(TargetType.ACTIVITY,
                         page.getList().stream().map(ActivityListBO::getId).toList());
         LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         for (ActivityListBO item : page.getList()) {
-            MediaAttachmentBO cover = item.getCoverAttachmentId() == null ? null : covers.get(item.getCoverAttachmentId());
+            AttachmentMetadata cover = item.getCoverAttachmentId() == null ? null : covers.get(item.getCoverAttachmentId());
             if (cover != null && Integer.valueOf(TargetType.ACTIVITY.getCode()).equals(cover.getTargetType())
                     && item.getId().equals(cover.getTargetId())) {
                 item.setCoverAttachment(cover);
@@ -210,7 +210,7 @@ public class ActivityQueries {
 
     public record PublicCard(long id, String title, Long coverAttachmentId) {}
     public record PublicOptions(List<PublicCard> items, long totalItems) {}
-    public record StageCard(PublicCard card, String state, TimelineFactBO main) {}
+    public record StageCard(PublicCard card, String state, TimelineFact main) {}
 
     public PublicCard publicCard(long id, boolean discovery, boolean lock) {
         var rows = activityMapper.publicOptions(id, null, discovery, 0, 1, lock);
@@ -262,7 +262,7 @@ public class ActivityQueries {
         return new PublicCard(row.getId(), row.getTitle(), row.getCoverAttachmentId());
     }
 
-    private List<MediaAttachmentBO> loadMediaList(Long activityId) {
+    private List<AttachmentMetadata> loadMediaList(Long activityId) {
         return mediaQueries.listAttachments(TargetType.ACTIVITY, activityId);
     }
 
@@ -276,7 +276,7 @@ public class ActivityQueries {
      * @return 用户简版信息
      * @see PublicProfiles#getSimpleInfo(Long)
      */
-    private UserSimpleBO resolveAuthor(Long userId) {
+    private UserBrief resolveAuthor(Long userId) {
         return userService.getSimpleInfo(userId);
     }
 
@@ -292,12 +292,12 @@ public class ActivityQueries {
      * <p><b>重要</b>：这些字段不会被Redis缓存，每次都需要根据当前用户动态计算，
      * 防止不同用户看到彼此的状态。</p>
      *
-     * @param detailBO   活动详情业务对象
+     * @param activityDetail   活动详情业务对象
      * @param activityId 活动ID，用于查询报名状态
      */
-    private void enrichUserState(ActivityDetailBO detailBO, Long activityId) {
-        detailBO.setLiked(interactService.isLiked(TargetType.ACTIVITY, activityId));
-        detailBO.setEnrolled(activityEnrollmentService.isEnrolled(activityId));
+    private void enrichUserState(ActivityDetail activityDetail, Long activityId) {
+        activityDetail.setLiked(interactService.isLiked(TargetType.ACTIVITY, activityId));
+        activityDetail.setEnrolled(activityEnrollmentService.isEnrolled(activityId));
     }
 
     private PageResult<ActivityListBO> pageActivityList(ActivityPageBO command) {

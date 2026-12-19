@@ -6,7 +6,7 @@ import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.module.media.api.MediaQueries;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.officialcontent.api.OfficialContentSafetyChecks;
 import cn.jualn.miniapp.module.officialcontent.mapper.OfficialContentMapper;
 import cn.jualn.miniapp.module.officialcontent.model.OfficialContentCategory;
@@ -40,7 +40,7 @@ public class OfficialPublication {
         var attachments = mediaQueries.listLinkedAttachments(TargetType.OFFICIAL_CONTENT, id);
         if (action == OfficialPublicationAction.PUBLISH && !"PUBLISHED".equals(saved.getPublishStatus())) {
             authorization.require(actor, "OFFICIAL_CONTENT", "media:read");
-            var images = attachments.stream().filter(a -> !Objects.equals(a.getId(), saved.getVideoAttachmentId())).map(MediaAttachmentBO::getId).toList();
+            var images = attachments.stream().filter(a -> !Objects.equals(a.getId(), saved.getVideoAttachmentId())).map(AttachmentMetadata::getId).toList();
             var candidate = new SaveOfficialContentCommand(saved.getTitle(), saved.getSummary(), saved.getBody(), saved.getPublisher(),
                     OfficialContentCategory.valueOf(saved.getCategory()), OfficialContentStatus.PUBLISHED, images, saved.getVideoAttachmentId());
             var links = OfficialContentCandidate.validate(candidate, mediaQueries);

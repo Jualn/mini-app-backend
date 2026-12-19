@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import java.time.LocalDateTime;
 import java.util.List;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ActivityFormAvailabilityContextTest {
@@ -15,7 +15,7 @@ class ActivityFormAvailabilityContextTest {
             assertThat(context).hasNotFailed();
             var policy = context.getBean(ActivityParticipationPolicy.class);
             var now = LocalDateTime.of(2026, 10, 21, 12, 0);
-            var end = new TimelineFactBO();
+            var end = new TimelineFact();
             end.setNodeType("REGISTRATION_END");
             end.setStartTime(now.plusHours(1));
             end.setStartPrecision(2);

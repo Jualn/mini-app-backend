@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.activity.service.query;
 
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -8,8 +8,8 @@ import java.util.List;
 public final class ActivityStagePolicy {
     private ActivityStagePolicy() { }
 
-    public static TimelineFactBO main(List<TimelineFactBO> timeline) {
-        var matches = (timeline == null ? List.<TimelineFactBO>of() : timeline).stream()
+    public static TimelineFact main(List<TimelineFact> timeline) {
+        var matches = (timeline == null ? List.<TimelineFact>of() : timeline).stream()
                 .filter(node -> "ACTIVITY_START".equals(node.getNodeType())).toList();
         if (matches.size() != 1) return null;
         var node = matches.get(0);
@@ -21,7 +21,7 @@ public final class ActivityStagePolicy {
         return node;
     }
 
-    public static String state(Integer lifecycle, List<TimelineFactBO> timeline, LocalDateTime now) {
+    public static String state(Integer lifecycle, List<TimelineFact> timeline, LocalDateTime now) {
         if (Integer.valueOf(2).equals(lifecycle)) return "CANCELLED";
         if (Integer.valueOf(1).equals(lifecycle)) return "ENDED";
         var main = main(timeline);

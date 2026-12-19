@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.comment.service.query;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.result.PageResult;
@@ -12,7 +12,7 @@ import cn.jualn.miniapp.module.comment.service.mentor.MentorAnswers;
 import cn.jualn.miniapp.module.comment.service.mentor.PostQaCommentPolicy;
 import cn.jualn.miniapp.module.interact.service.count.InteractionCounts;
 import cn.jualn.miniapp.module.post.model.PostWritePermission;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import java.util.*;
@@ -119,7 +119,7 @@ public class CommentQueries {
             userIds.add(node.getUserId());
             if (node.getParentId() != null && node.getReplyToUid() != null) userIds.add(node.getReplyToUid());
         }
-        Map<Long, UserSimpleBO> profiles = userService.batchGetSimple(userIds);
+        Map<Long, UserBrief> profiles = userService.batchGetSimple(userIds);
         var likes = interactionCounts.pageLikes(TargetType.COMMENT, nodes.stream().map(Comment::getId).toList());
         return CommentReadContext.builder().userMap(profiles).replyUserMap(profiles)
                 .likedMap(likes.liked()).likeCountMap(likes.counts()).build();

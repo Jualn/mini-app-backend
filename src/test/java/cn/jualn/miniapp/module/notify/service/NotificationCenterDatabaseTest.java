@@ -13,7 +13,7 @@ import cn.jualn.miniapp.module.notify.service.inbox.NotificationSnapshotProjecti
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationInboxService;
 import cn.jualn.miniapp.module.notify.service.inbox.NotificationCenterService;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.config.JacksonConfig;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;

@@ -5,14 +5,14 @@ import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction;
 import cn.jualn.miniapp.module.eventcontent.model.EventContentSection;
 import cn.jualn.miniapp.module.media.api.attachment.AttachmentConverter;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.publicevent.model.PublicEventDetail;
 import cn.jualn.miniapp.module.publicevent.model.PublicEventSummary;
 import cn.jualn.miniapp.module.publicevent.service.query.PublicEventListQuery;
 import cn.jualn.miniapp.module.publicevent.service.subscription.SubscriptionState;
 import cn.jualn.miniapp.module.publicevent.web.PublicEventDetailResponse;
 import cn.jualn.miniapp.module.publicevent.web.PublicEventSummaryResponse;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.timeline.api.schedule.TimelineScheduleConverter;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -82,8 +82,8 @@ public class PublicEventResourceConverter {
                 .officialUrl(value.getOfficialUrl()).publishStatus(value.getPublishStatus())
                 .lifecycleStatus(value.getLifecycleStatus()).cardTimeline(value.getCardTimeline()).build(), result);
         result.setTimeline(value.getTimelineItems().stream()
-                .sorted(Comparator.comparing(TimelineFactBO::getSortOrder)
-                        .thenComparing(TimelineFactBO::getNodeKey)).map(this::timeline).toList());
+                .sorted(Comparator.comparing(TimelineFact::getSortOrder)
+                        .thenComparing(TimelineFact::getNodeKey)).map(this::timeline).toList());
         result.setSections(value.getSections().stream()
                 .sorted(Comparator.comparing(EventContentSection::getSortOrder)
                         .thenComparing(EventContentSection::getSectionKey)).map(item -> new PublicEventDetailResponse.Section(
@@ -107,13 +107,13 @@ public class PublicEventResourceConverter {
         return new PublicEventSubscriptionResponse(value.subscribed(), time(value.subscribedAt()));
     }
 
-    private PublicEventSummaryResponse.Attachment attachment(MediaAttachmentBO value) {
+    private PublicEventSummaryResponse.Attachment attachment(AttachmentMetadata value) {
         var resource=new AttachmentConverter().toVO(value);
         return new PublicEventSummaryResponse.Attachment(resource.attachmentId(),resource.kind(),resource.name(),resource.url(),
                 resource.retention(),resource.expiresAt());
     }
 
-    private PublicEventDetailResponse.TimelineNode timeline(TimelineFactBO item) {
+    private PublicEventDetailResponse.TimelineNode timeline(TimelineFact item) {
         return new PublicEventDetailResponse.TimelineNode(
                 Objects.requireNonNull(item.getNodeKey(), "timeline key"), timelineType(item.getNodeType()),
                 item.getLabel(), item.getDescription(), TimelineScheduleConverter.view(item), item.getLocation(), item.getSortOrder());

@@ -3,10 +3,10 @@ package cn.jualn.miniapp.module.user.service.agreement;
 import cn.jualn.miniapp.config.TimeConfig;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.user.bo.UserAgreementBO;
+import cn.jualn.miniapp.module.user.model.UserAgreementStatus;
 import cn.jualn.miniapp.module.user.entity.UserAgreement;
 import cn.jualn.miniapp.module.user.mapper.UserAgreementMapper;
 import lombok.RequiredArgsConstructor;
@@ -56,14 +56,14 @@ public class UserAgreementService {
     /**
      * 查询当前登录用户协议记录。
      */
-    public UserAgreementBO getCurrentAgreement() {
+    public UserAgreementStatus getCurrentAgreement() {
         Long userId = requireUserId();
         String key = RedisKeyConstant.userAgreement(userId);
-        UserAgreementBO cached = redisService.get(key, UserAgreementBO.class);
+        UserAgreementStatus cached = redisService.get(key, UserAgreementStatus.class);
         if (cached != null) return cached;
 
         UserAgreement row = userAgreementMapper.selectById(userId);
-        UserAgreementBO agreement = row == null ? null : UserAgreementBO.builder()
+        UserAgreementStatus agreement = row == null ? null : UserAgreementStatus.builder()
                 .userId(row.getUserId()).version(row.getVersion()).agreedAt(row.getAgreedAt()).build();
         redisService.set(key, agreement, RedisKeyConstant.USER_AGREEMENT_TTL);
         return agreement;

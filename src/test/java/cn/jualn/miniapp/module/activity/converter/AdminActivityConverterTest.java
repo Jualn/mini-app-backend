@@ -6,10 +6,10 @@ import cn.jualn.miniapp.module.activity.web.management.AdminActivityConverter;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.model.ActivityCategory;
-import cn.jualn.miniapp.module.activity.model.query.ActivityDetailBO;
+import cn.jualn.miniapp.module.activity.model.query.ActivityDetail;
 import cn.jualn.miniapp.module.activity.model.management.AdminActivityDetailBO;
 import cn.jualn.miniapp.module.activity.web.management.AdminActivitySaveRequest;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.OffsetDateTime;
 import cn.jualn.miniapp.module.timeline.api.schedule.TimelineScheduleRequest;
@@ -42,7 +42,7 @@ class AdminActivityConverterTest {
         assertThrows(ContractProblemException.class, () -> converter.toSaveBO(request, null, 9L));
         var publicConverter = new ActivityResourceConverter(new ObjectMapper());
         for (int mode : new int[]{0, 3, 9}) {
-            var value = ActivityDetailBO.builder().id(7L).category(ActivityCategory.OTHER)
+            var value = ActivityDetail.builder().id(7L).category(ActivityCategory.OTHER)
                     .audienceDepartmentIds("[]").registrationMode(1).participantMode(mode).build();
             var failure = assertThrows(IllegalStateException.class, () -> publicConverter.detail(value));
             assertTrue(failure.getMessage().contains("participant mode"));
@@ -91,7 +91,7 @@ class AdminActivityConverterTest {
     @Test
     void detailUsesZeroOrderForLegacyAttachmentWithoutSortOrder() {
         var detail = AdminActivityDetailBO.builder().id(7L)
-                .attachments(List.of(MediaAttachmentBO.builder().id(31L).build()))
+                .attachments(List.of(AttachmentMetadata.builder().id(31L).build()))
                 .build();
 
         var result = converter.toDetailVO(detail);
@@ -145,7 +145,7 @@ class AdminActivityConverterTest {
         }).toList();
         request.setActions(actions);
         var saved = converter.toSaveBO(request, 7L, 9L);
-        var detail = ActivityDetailBO.builder().id(7L)
+        var detail = ActivityDetail.builder().id(7L)
                 .category(ActivityCategory.OTHER).audienceDepartmentIds("[]")
                 .registrationMode(3).participantMode(1).publishStatus(1).lifecycleStatus(0)
                 .participationState("EXTERNAL").evaluatedAt(java.time.LocalDateTime.of(2026, 10, 8, 13, 0))

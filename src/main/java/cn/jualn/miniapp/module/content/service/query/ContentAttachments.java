@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.content.mapper.AdminContentDetailRow;
 import cn.jualn.miniapp.module.content.model.AdminContentType;
 import cn.jualn.miniapp.module.media.api.MediaQueries;
 import cn.jualn.miniapp.module.media.api.growth.GrowthMedia;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.media.service.delivery.MediaDeliveryUrls;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -49,7 +49,7 @@ class ContentAttachments {
         return List.of(attachment);
     }
 
-    private AdminContentDetail.Attachment toAttachment(MediaAttachmentBO media) {
+    private AdminContentDetail.Attachment toAttachment(AttachmentMetadata media) {
         AdminContentDetail.Attachment attachment = new AdminContentDetail.Attachment();
         attachment.setId(media.getId().toString());
         attachment.setType(media.getType() == null

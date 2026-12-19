@@ -3,8 +3,8 @@ package cn.jualn.miniapp.module.media.service.attachment;
 import cn.jualn.miniapp.module.media.api.MediaQueries;
 import cn.jualn.miniapp.module.media.entity.MediaAttachment;
 import cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper;
-import cn.jualn.miniapp.module.media.enums.MediaType;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.MediaType;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentSummary;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentTarget;
 import cn.jualn.miniapp.module.media.service.article.ArticleMediaService;
@@ -28,11 +28,11 @@ public class MediaQueriesService implements MediaQueries {
     private final SubjectExistenceService targetValidator;
     private final ArticleMediaService articleMediaService;
 
-    public List<MediaAttachmentBO> requireArticleAttachments(Map<Long,String> references) {
+    public List<AttachmentMetadata> requireArticleAttachments(Map<Long,String> references) {
         return articleMediaService.requireAttachments(references);
     }
 
-    public List<MediaAttachmentBO> listAttachments(TargetType targetType, Long targetId) {
+    public List<AttachmentMetadata> listAttachments(TargetType targetType, Long targetId) {
         AttachmentScope.requireTargetId(targetId);
         AttachmentScope.assertTargetTypeAllowed(targetType);
 
@@ -46,28 +46,28 @@ public class MediaQueriesService implements MediaQueries {
                         .orderByAsc(MediaAttachment::getSortOrder)
                         .orderByAsc(MediaAttachment::getId));
 
-        return mediaConverter.toBOList(attachments);
+        return mediaConverter.toMetadataList(attachments);
     }
 
-    public List<MediaAttachmentBO> listLinkedAttachments(TargetType targetType, Long targetId) {
+    public List<AttachmentMetadata> listLinkedAttachments(TargetType targetType, Long targetId) {
         if (targetType != TargetType.OFFICIAL_CONTENT && targetType != TargetType.ACTIVITY && targetType != TargetType.EXAM && targetType != TargetType.ARTICLE)
             throw ContractProblemException.badRequest("附件目标类型不支持");
-        return mediaConverter.toBOList(mediaAttachmentMapper.selectLinked(targetType.getCode(), targetId));
+        return mediaConverter.toMetadataList(mediaAttachmentMapper.selectLinked(targetType.getCode(), targetId));
     }
 
-    public MediaAttachmentBO getAttachment(Long attachmentId) {
+    public AttachmentMetadata getAttachment(Long attachmentId) {
         if (attachmentId == null || attachmentId <= 0) throw ContractProblemException.notFound("附件不存在");
         MediaAttachment value = mediaAttachmentMapper.selectById(attachmentId);
         if (value == null || Boolean.TRUE.equals(value.getDeleted()) || ("CANDIDATE".equals(value.getRetention()) && !value.getExpiresAt().isAfter(LocalDateTime.now(TimeConfig.BUSINESS_ZONE)))) throw ContractProblemException.notFound("附件不存在");
-        return mediaConverter.toBO(value);
+        return mediaConverter.toMetadata(value);
     }
 
-    public Map<Long, MediaAttachmentBO> batchGetAttachments(Collection<Long> attachmentIds) {
+    public Map<Long, AttachmentMetadata> batchGetAttachments(Collection<Long> attachmentIds) {
         if (CollectionUtils.isEmpty(attachmentIds)) {
             return Collections.emptyMap();
         }
-        Map<Long, MediaAttachmentBO> result = new HashMap<>();
-        for (MediaAttachmentBO attachment : mediaConverter.toBOList(
+        Map<Long, AttachmentMetadata> result = new HashMap<>();
+        for (AttachmentMetadata attachment : mediaConverter.toMetadataList(
                 mediaAttachmentMapper.selectBatchIds(new HashSet<>(attachmentIds)))) {
             if (!Boolean.TRUE.equals(attachment.getDeleted()))
                 result.put(attachment.getId(), attachment);
@@ -80,7 +80,7 @@ public class MediaQueriesService implements MediaQueries {
         return mediaAttachmentMapper.selectTargets(attachmentId);
     }
 
-    public List<MediaAttachmentBO> listAttachments(MediaType mediaType, TargetType targetType, Long targetId) {
+    public List<AttachmentMetadata> listAttachments(MediaType mediaType, TargetType targetType, Long targetId) {
         AttachmentScope.requireTargetId(targetId);
         AttachmentScope.assertTargetTypeAllowed(targetType);
 
@@ -93,7 +93,7 @@ public class MediaQueriesService implements MediaQueries {
                 .orderByAsc(MediaAttachment::getSortOrder)
                 .orderByAsc(MediaAttachment::getId));
 
-        return mediaConverter.toBOList(attachments);
+        return mediaConverter.toMetadataList(attachments);
     }
 
     public List<AttachmentSummary> listSimpleAttachments(TargetType targetType, Long targetId) {

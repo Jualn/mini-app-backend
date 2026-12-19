@@ -1,12 +1,12 @@
 package cn.jualn.miniapp.module.eventcontent.service;
 
 import cn.jualn.miniapp.common.enums.*;
-import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.media.model.MediaType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.eventcontent.model.*;
 import cn.jualn.miniapp.module.eventcontent.entity.*;
 import cn.jualn.miniapp.module.eventcontent.mapper.*;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.media.TestMediaService;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
@@ -51,7 +51,7 @@ class EventContentServiceTest {
     }
     @Test void resolvesSameSaveObjectKey() {
         when(media.listAttachments(TargetType.ACTIVITY, 1L)).thenReturn(List.of(
-                MediaAttachmentBO.builder().id(9L).type(MediaType.IMAGE).objectKey("activity/upload/1/qr.png").build()));
+                AttachmentMetadata.builder().id(9L).type(MediaType.IMAGE).objectKey("activity/upload/1/qr.png").build()));
         service.saveActions(TargetType.ACTIVITY, 1L, List.of(EventParticipationAction.builder().actionKey("join").actionType(5).label("加群")
                 .attachmentObjectKey("activity/upload/1/qr.png").isRequired(true).build()));
         ArgumentCaptor<EventAction> captor = ArgumentCaptor.forClass(EventAction.class);
@@ -60,7 +60,7 @@ class EventContentServiceTest {
         assertTrue(captor.getValue().getIsRequired());
     }
     @Test void viewAttachmentCanReferenceDocument() {
-        when(media.listAttachments(TargetType.ACTIVITY, 1L)).thenReturn(List.of(MediaAttachmentBO.builder().id(9L).type(MediaType.PDF).build()));
+        when(media.listAttachments(TargetType.ACTIVITY, 1L)).thenReturn(List.of(AttachmentMetadata.builder().id(9L).type(MediaType.PDF).build()));
         service.saveActions(TargetType.ACTIVITY, 1L,
                 List.of(EventParticipationAction.builder().actionKey("view").actionType(5).label("查看附件").attachmentId(9L).build()));
         verify(actions).insert(any(EventAction.class));
@@ -95,7 +95,7 @@ class EventContentServiceTest {
         verify(actions).delete(any());
     }
     @Test void coverMustBeOwnedImage() {
-        when(media.listAttachments(TargetType.ACTIVITY, 1L)).thenReturn(List.of(MediaAttachmentBO.builder().id(9L).type(MediaType.PDF).build()));
+        when(media.listAttachments(TargetType.ACTIVITY, 1L)).thenReturn(List.of(AttachmentMetadata.builder().id(9L).type(MediaType.PDF).build()));
         assertThrows(ContractProblemException.class, () -> service.validateCover(TargetType.ACTIVITY, 1L, 9L));
     }
 }

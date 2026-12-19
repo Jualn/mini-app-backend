@@ -14,7 +14,7 @@ import cn.jualn.miniapp.module.activity.service.registration.ActivityParticipati
 import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.security.AdminStpUtil;
 import cn.jualn.miniapp.module.authorization.service.access.BusinessAuthorizationLease;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
@@ -28,7 +28,7 @@ import cn.jualn.miniapp.module.activity.mapper.*;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationForms;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationRecords;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
 import java.time.*;
@@ -107,8 +107,8 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         factory.setMapperLocations(new ClassPathResource("mapper/ActivityAudienceProjection.xml"),
                 new ClassPathResource("mapper/ActivityMapper.xml"),new ClassPathResource("mapper/ActivityRegistrationMapper.xml"));
         var session=new SqlSessionTemplate(factory.getObject());var activities=session.getMapper(ActivityMapper.class);var registrations=session.getMapper(ActivityRegistrationMapper.class);
-        var timeline=mock(TimelineService.class);var end=new TimelineFactBO();end.setNodeType("REGISTRATION_END");end.setStartPrecision(2);end.setStartTime(LocalDateTime.now(ZoneId.of("Asia/Shanghai")).plusDays(1));
-        var main=new TimelineFactBO();main.setNodeType("ACTIVITY_START");main.setStartPrecision(2);main.setStartTime(LocalDateTime.now(ZoneId.of("Asia/Shanghai")).plusDays(2));
+        var timeline=mock(TimelineService.class);var end=new TimelineFact();end.setNodeType("REGISTRATION_END");end.setStartPrecision(2);end.setStartTime(LocalDateTime.now(ZoneId.of("Asia/Shanghai")).plusDays(1));
+        var main=new TimelineFact();main.setNodeType("ACTIVITY_START");main.setStartPrecision(2);main.setStartTime(LocalDateTime.now(ZoneId.of("Asia/Shanghai")).plusDays(2));
         when(timeline.listTimelinesByTarget(any(),anyLong())).thenReturn(List.of(end,main));
         var current=new CurrentAuthorization(reader());org.springframework.test.util.ReflectionTestUtils.setField(current,"lease",new BusinessAuthorizationLease(context.getBean(TransactionalAuthorization.class),reader()));
         var visibility = ActivityTestServices.publicVisibility();

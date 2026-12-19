@@ -271,8 +271,8 @@ class LearningTaskDraftHttpTest {
         var wx=context.getBean(cn.jualn.miniapp.third.wx.client.WxClient.class);
         org.mockito.Mockito.when(wx.msgSecCheck(org.mockito.ArgumentMatchers.any())).thenAnswer(invocation -> {
             assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
-            var response=new cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse(); response.setErrcode(0);
-            var result=new cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse.ResultInfo(); result.setSuggest("pass"); response.setResult(result); response.setVerifiedPassStructure(true); return response;
+            var response=new cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckResponse(); response.setErrcode(0);
+            var result=new cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckResponse.ResultInfo(); result.setSuggest("pass"); response.setResult(result); response.setVerifiedPassStructure(true); return response;
         });
         String command="""
                 {"title":"真实代码纵向学习","description":"请阅读本说明后主动确认完成。","requirements":{"confirmationRequired":true,"minimumTextLength":0,"minimumFiles":0,"maximumFiles":0,"allowedFileKinds":[]},"reviewRequired":false,"firstDeadline":"2026-10-30T18:00:00.123456+08:00","managementTarget":{"type":"PLATFORM"},"audience":{"userIds":["42","43"]}}
@@ -357,7 +357,7 @@ class LearningTaskDraftHttpTest {
         status(409,call("POST",taskPath+"/assignments/"+ownId+":revoke","{\"reason\":\"普通撤销不能删除完成\"}",admin,Map.of("If-Match",etag(adminAssignment),"Idempotency-Key",key())));
         status(400,call("POST",taskPath+"/assignments/"+ownId+":revoke","{\"reason\":\"例外另权\",\"allowParticipated\":true}",admin,Map.of("If-Match",etag(adminAssignment),"Idempotency-Key",key())));
         status(403,call("GET",taskPath,null,reader,Map.of()));
-        var unavailableSafety=new cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse(); unavailableSafety.setErrcode(50001);
+        var unavailableSafety=new cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckResponse(); unavailableSafety.setErrcode(50001);
         org.mockito.Mockito.when(wx.msgSecCheck(org.mockito.ArgumentMatchers.any())).thenReturn(unavailableSafety);
         var safetyFailure=create(command,key()); status(503,safetyFailure); assertEquals("CONTENT_SAFETY",tree(safetyFailure).path("dependency").asText());
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM learning_task",Integer.class));
@@ -371,8 +371,8 @@ class LearningTaskDraftHttpTest {
         facts.put("notifications",db.queryForList("SELECT id,user_id,type,source_key,inbox_seq,DATE_FORMAT(read_at,'%Y-%m-%d %H:%i:%s.%f') read_at,content_payload FROM notification WHERE JSON_UNQUOTE(JSON_EXTRACT(content_payload,'$.subject.resourceId'))=? ORDER BY id",task));
         facts.put("jobs",db.queryForList("SELECT id,job_type,dedupe_key,status,payload FROM async_job WHERE job_type='learning-task.reminder' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.taskId'))=? ORDER BY id",task));
         Files.writeString(Path.of("target/learning-task-vertical-facts.json"),json.writeValueAsString(facts));
-        var passing=new cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse(); passing.setErrcode(0);
-        var passingResult=new cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse.ResultInfo(); passingResult.setSuggest("pass"); passing.setResult(passingResult);
+        var passing=new cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckResponse(); passing.setErrcode(0);
+        var passingResult=new cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckResponse.ResultInfo(); passingResult.setSuggest("pass"); passing.setResult(passingResult);
         passing.setVerifiedPassStructure(true);
         org.mockito.Mockito.when(wx.msgSecCheck(org.mockito.ArgumentMatchers.any())).thenReturn(passing);
         verifyNotificationRollback(command);
@@ -577,8 +577,8 @@ class LearningTaskDraftHttpTest {
         db.update("DELETE FROM rbac_user_role_assignment WHERE user_id IN (9,10)");
         boundLearningDuty(9,"LEARNING_MANAGE");boundLearningDuty(10,"LEARNING_REVIEW");
         provider.integrated=TestTaskPorts.integrated(context);
-        var response=new cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse();response.setErrcode(0);response.setVerifiedPassStructure(true);
-        var result=new cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse.ResultInfo();result.setSuggest("pass");response.setResult(result);
+        var response=new cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckResponse();response.setErrcode(0);response.setVerifiedPassStructure(true);
+        var result=new cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckResponse.ResultInfo();result.setSuggest("pass");response.setResult(result);
         org.mockito.Mockito.when(context.getBean(cn.jualn.miniapp.third.wx.client.WxClient.class).msgSecCheck(org.mockito.ArgumentMatchers.any())).thenAnswer(invocation->{
             assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());return response;
         });
@@ -768,11 +768,11 @@ class LearningTaskDraftHttpTest {
                     registry.addInterceptor(new HandlerInterceptor() {
                         @Override public boolean preHandle(HttpServletRequest request,HttpServletResponse response,Object handler) {
                             if(request.getRequestURI().startsWith("/v1/admin/")) { AdminStpUtil.STP_LOGIC.checkLogin(); }
-                            else { StpUtil.checkLogin(); cn.jualn.miniapp.common.constant.UserContext.setUserId(StpUtil.getLoginIdAsLong()); }
+                            else { StpUtil.checkLogin(); cn.jualn.miniapp.common.context.UserContext.setUserId(StpUtil.getLoginIdAsLong()); }
                             return true;
                         }
                         @Override public void afterCompletion(HttpServletRequest request,HttpServletResponse response,Object handler,Exception error) {
-                            cn.jualn.miniapp.common.constant.UserContext.clear();
+                            cn.jualn.miniapp.common.context.UserContext.clear();
                         }
                     });
                 }

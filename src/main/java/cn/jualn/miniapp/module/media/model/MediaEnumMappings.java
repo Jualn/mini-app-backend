@@ -1,6 +1,5 @@
 package cn.jualn.miniapp.module.media.model;
 
-import cn.jualn.miniapp.module.media.enums.MediaType;
 
 /** Pure conversion of media-owned codes; contains no business decisions or persistence access. */
 public final class MediaEnumMappings {

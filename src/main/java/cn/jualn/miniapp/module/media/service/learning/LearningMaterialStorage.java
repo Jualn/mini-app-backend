@@ -9,7 +9,7 @@ import cn.jualn.miniapp.module.audit.service.history.PrivateMaterialAudits;
 
 import cn.jualn.miniapp.module.media.service.inspection.PrivateMaterialFailure;
 import cn.jualn.miniapp.module.media.mapper.LearningMaterialMapper;
-import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.media.model.MediaType;
 import cn.jualn.miniapp.module.media.service.inspection.ManagedArticleMediaInspector;
 import cn.jualn.miniapp.module.media.service.storage.CosPrivateMaterialTransport;
 import cn.jualn.miniapp.common.document.DocumentInspector;

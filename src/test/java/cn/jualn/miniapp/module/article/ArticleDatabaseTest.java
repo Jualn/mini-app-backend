@@ -17,7 +17,7 @@ import cn.jualn.miniapp.module.media.service.attachment.AttachmentReads;
 import cn.jualn.miniapp.module.media.service.inspection.ManagedArticleMediaInspector;
 import cn.jualn.miniapp.module.media.service.upload.MediaUploadRecordService;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.*;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -65,7 +65,7 @@ import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.post.mapper.PostMapper;
 import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import cn.jualn.miniapp.third.cos.service.CosService;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
@@ -566,7 +566,7 @@ class ArticleDatabaseTest {
   @Bean SubjectExistenceService targets() { return mock(SubjectExistenceService.class); }
   @Bean NotifyService notifyService() { return mock(NotifyService.class); }
   @Bean cn.jualn.miniapp.module.user.service.account.UserAccountService userAccounts() {return mock(cn.jualn.miniapp.module.user.service.account.UserAccountService.class);}
-  @Bean PublicProfiles users() { var users=mock(PublicProfiles.class); when(users.getSimpleInfo(anyLong())).thenAnswer(i->UserSimpleBO.builder().id(i.getArgument(0)).nickname("有效昵称").avatarUrl("https://example.org/avatar.png").build()); return users; }
+  @Bean PublicProfiles users() { var users=mock(PublicProfiles.class); when(users.getSimpleInfo(anyLong())).thenAnswer(i->UserBrief.builder().id(i.getArgument(0)).nickname("有效昵称").avatarUrl("https://example.org/avatar.png").build()); return users; }
   @Bean CosService cos() { var cos=mock(CosService.class); when(cos.buildPublicUrl(anyString())).thenAnswer(i->"https://cdn.example/"+i.getArgument(0)); return cos; }
   @Bean cn.jualn.miniapp.common.mapper.EnumConverter enums() { return new cn.jualn.miniapp.common.mapper.EnumConverter(); }
   @Bean AttachmentMapping mediaConverter() { return Mappers.getMapper(AttachmentMapping.class); }

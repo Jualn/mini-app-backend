@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.post.service.author;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.config.TimeConfig;
@@ -20,7 +20,7 @@ import cn.jualn.miniapp.module.post.mapper.PostMapper;
 import cn.jualn.miniapp.module.post.model.PostStatus;
 import cn.jualn.miniapp.module.post.model.PostSummary;
 import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -111,7 +111,7 @@ public class PostServiceImpl implements PostService {
             );
         }
 
-        UserSimpleBO author = userService.getSimpleInfo(userId);
+        UserBrief author = userService.getSimpleInfo(userId);
         List<AttachmentSummary> attachments =
                 mediaQueries.listSimpleAttachments(TargetType.POST,post.getId());
 

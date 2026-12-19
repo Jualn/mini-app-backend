@@ -3,7 +3,6 @@ package cn.jualn.miniapp.module.interact.service.count;
 import cn.jualn.miniapp.config.RedisConfig;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.support.ProjectTestResources;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
@@ -27,7 +26,7 @@ class PendingDeltaRedisTest {
         var factory = ProjectTestResources.redis();
         try {
             var template = new RedisConfig().redisTemplate(factory);
-            var redis = new RedisService(template, new ObjectMapper());
+            var redis = new RedisService(template);
             var threads = Executors.newFixedThreadPool(2);
             try {
                 // Historical writer used a raw counter and a JSON-serialized set member.

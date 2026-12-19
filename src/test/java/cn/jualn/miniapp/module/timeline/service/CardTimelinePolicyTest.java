@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import cn.jualn.miniapp.module.timeline.api.schedule.TimelineScheduleConverter;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -65,22 +65,22 @@ class CardTimelinePolicyTest {
         assertNull(CardTimelinePolicy.select(List.of(range), NOW.plusNanos(1)));
     }
 
-    private TimelineFactBO exact(String key, String type, String title, LocalDateTime start,
+    private TimelineFact exact(String key, String type, String title, LocalDateTime start,
             LocalDateTime end, int order) {
-        return TimelineFactBO.builder().nodeKey(key).nodeType(type).label(title)
+        return TimelineFact.builder().nodeKey(key).nodeType(type).label(title)
                 .startPrecision(2).endPrecision(end == null ? 0 : 2)
                 .startTime(start).endTime(end).sortOrder(order).build();
     }
 
-    private TimelineFactBO date(String key, String type, String title, LocalDateTime start,
+    private TimelineFact date(String key, String type, String title, LocalDateTime start,
             LocalDateTime end, int order) {
-        return TimelineFactBO.builder().nodeKey(key).nodeType(type).label(title)
+        return TimelineFact.builder().nodeKey(key).nodeType(type).label(title)
                 .startPrecision(1).endPrecision(end == null ? 0 : 1)
                 .startTime(start).endTime(end).sortOrder(order).build();
     }
 
-    private TimelineFactBO text(String key, String type, String description, int order) {
-        return TimelineFactBO.builder().nodeKey(key).nodeType(type).label("irrelevant")
+    private TimelineFact text(String key, String type, String description, int order) {
+        return TimelineFact.builder().nodeKey(key).nodeType(type).label("irrelevant")
                 .startPrecision(0).endPrecision(0).timeDescription(description)
                 .sortOrder(order).build();
     }

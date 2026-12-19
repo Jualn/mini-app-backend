@@ -5,7 +5,24 @@ import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
-import cn.jualn.miniapp.third.wx.dto.*;
+import cn.jualn.miniapp.third.wx.dto.WxApiResult;
+import cn.jualn.miniapp.third.wx.dto.code.MiniProgramCodeRequest;
+import cn.jualn.miniapp.third.wx.dto.credential.MiniAccessTokenResponse;
+import cn.jualn.miniapp.third.wx.dto.credential.MpAccessTokenResponse;
+import cn.jualn.miniapp.third.wx.dto.credential.MpJsApiTicketResponse;
+import cn.jualn.miniapp.third.wx.dto.identity.MiniSessionResponse;
+import cn.jualn.miniapp.third.wx.dto.identity.MpOauthAccessTokenResponse;
+import cn.jualn.miniapp.third.wx.dto.identity.MpUserInfoResponse;
+import cn.jualn.miniapp.third.wx.dto.message.MiniSubscribeMessageRequest;
+import cn.jualn.miniapp.third.wx.dto.message.MiniSubscribeMessageResponse;
+import cn.jualn.miniapp.third.wx.dto.message.MpSubscribeMessageRequest;
+import cn.jualn.miniapp.third.wx.dto.message.MpSubscribeMessageResponse;
+import cn.jualn.miniapp.third.wx.dto.message.MpTemplateMessageRequest;
+import cn.jualn.miniapp.third.wx.dto.message.MpTemplateMessageResponse;
+import cn.jualn.miniapp.third.wx.dto.safety.WxMediaCheckAsyncRequest;
+import cn.jualn.miniapp.third.wx.dto.safety.WxMediaCheckAsyncResponse;
+import cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckRequest;
+import cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -23,11 +40,6 @@ import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 import org.springframework.http.MediaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import javax.imageio.ImageIO;
-import javax.imageio.ImageReader;
-import javax.imageio.stream.ImageInputStream;
 
 /**
  * 微信第三方网关客户端。
@@ -390,7 +402,7 @@ public class WxClient {
                     .subscribeOn(Schedulers.boundedElastic())
                     .flatMap(token -> requestMiniCode(new MiniProgramCodeRequest(page, sceneCode, envVersion, checkPath, 430, false), token)
                             .flatMap(response -> {
-                                Integer code = miniCodeError(response);
+                                Integer code = response.errorCode();
                                 if (Integer.valueOf(40001).equals(code) || Integer.valueOf(42001).equals(code)) {
                                     return Mono.fromCallable(() -> safeMiniCodeToken(token))
                                             .subscribeOn(Schedulers.boundedElastic())
@@ -400,9 +412,9 @@ public class WxClient {
                                 return Mono.just(response);
                             }))
                     .map(response -> {
-                        Integer code = miniCodeError(response);
+                        Integer code = response.errorCode();
                         if (code != null) throw new MiniCodeFailure(Integer.toString(code), "remote");
-                        return normalizeMiniCode(response.body());
+                        return response.normalizedPng();
                     })
                     .timeout(Duration.ofSeconds(25)).block();
             if (png == null) throw new IllegalStateException("Empty WeChat code response");
@@ -425,10 +437,6 @@ public class WxClient {
             sample.stop(meterRegistry.timer("jualn.admin.qr.login.wechat.code.duration",
                     "result", result, "error.category", category));
         }
-    }
-
-    private record MiniCodeResponse(MediaType contentType, byte[] body) {
-        @Override public String toString() { return "MiniCodeResponse[body redacted]"; }
     }
 
     private String safeMiniCodeToken(String stale) {
@@ -461,46 +469,6 @@ public class WxClient {
                     return response.bodyToMono(byte[].class).map(body -> new MiniCodeResponse(contentType, body));
                 }).onErrorMap(failure -> failure instanceof MiniCodeFailure ? failure
                         : new MiniCodeFailure("TRANSPORT_UNAVAILABLE", miniCodeFailureCategory(failure)));
-    }
-
-    private Integer miniCodeError(MiniCodeResponse response) {
-        byte[] body = response.body();
-        if (body.length == 0 || body.length > 2 * 1024 * 1024) throw new IllegalStateException("Invalid WeChat code body size");
-        if (MediaType.APPLICATION_JSON.isCompatibleWith(response.contentType()) || body[0] == '{') {
-            try {
-                var json = new ObjectMapper().readTree(body);
-                if (!json.has("errcode") || !json.get("errcode").canConvertToInt()) throw new IllegalStateException("Invalid WeChat JSON response");
-                return json.get("errcode").intValue();
-            } catch (java.io.IOException e) { throw new IllegalStateException("Invalid WeChat JSON response"); }
-        }
-        if (!MediaType.IMAGE_PNG.isCompatibleWith(response.contentType())
-                && !MediaType.IMAGE_JPEG.isCompatibleWith(response.contentType())
-                && !MediaType.APPLICATION_OCTET_STREAM.isCompatibleWith(response.contentType())) {
-            throw new IllegalStateException("Unsupported WeChat code media type");
-        }
-        return null;
-    }
-
-    public static byte[] normalizeMiniCode(byte[] body) {
-        boolean png = body.length >= 8 && body[0] == (byte) 0x89 && body[1] == 'P' && body[2] == 'N' && body[3] == 'G';
-        boolean jpeg = body.length >= 3 && body[0] == (byte) 0xff && body[1] == (byte) 0xd8 && body[2] == (byte) 0xff;
-        if ((!png && !jpeg) || body.length > 2097152) throw new IllegalStateException("Invalid code image signature");
-        try (ImageInputStream stream = ImageIO.createImageInputStream(new ByteArrayInputStream(body))) {
-            var readers = ImageIO.getImageReaders(stream);
-            if (!readers.hasNext()) throw new IllegalStateException("Unreadable code image");
-            ImageReader reader = readers.next();
-            try {
-                reader.setInput(stream, true, true);
-                int width = reader.getWidth(0), height = reader.getHeight(0);
-                if (width <= 0 || height <= 0 || width > 2048 || height > 2048 || (long) width * height > 4194304) {
-                    throw new IllegalStateException("Code image dimensions exceeded");
-                }
-                var image = reader.read(0);
-                ByteArrayOutputStream out = new ByteArrayOutputStream();
-                if (!ImageIO.write(image, "png", out) || out.size() > 2097152) throw new IllegalStateException("Invalid normalized code size");
-                return out.toByteArray();
-            } finally { reader.dispose(); }
-        } catch (java.io.IOException e) { throw new IllegalStateException("Damaged code image"); }
     }
 
     /**

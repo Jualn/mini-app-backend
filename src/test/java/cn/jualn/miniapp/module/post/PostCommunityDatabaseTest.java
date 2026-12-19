@@ -28,7 +28,7 @@ import cn.jualn.miniapp.module.comment.service.publication.CommentAuditCallback;
 import cn.jualn.miniapp.module.comment.service.query.CommentQueries;
 import cn.jualn.miniapp.module.comment.service.statistics.CommentCounters;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.comment.service.author.CreateCommentCommand;
@@ -709,13 +709,13 @@ class PostCommunityDatabaseTest {
         @Bean TestMediaService media(){var m=mock(TestMediaService.class);when(m.prepareNewAttachments(any(),any())).thenAnswer(i->i.getArgument(1));when(m.listAttachments(any(),any())).thenReturn(List.of());when(m.listSimpleAttachments(any(),any())).thenReturn(List.of());return m;}
         @Bean PostProjectionMapper postProjectionMapper() { return org.mapstruct.factory.Mappers.getMapper(PostProjectionMapper.class); }
         @Bean cn.jualn.miniapp.module.post.web.PostConverter postConverter(){return org.mapstruct.factory.Mappers.getMapper(cn.jualn.miniapp.module.post.web.PostConverter.class);}
-        @Bean PublicProfiles users(){var u=mock(PublicProfiles.class);when(u.getSimpleInfo(anyLong())).thenAnswer(i->cn.jualn.miniapp.module.user.bo.UserSimpleBO.builder().id(i.getArgument(0)).nickname("synthetic").build());when(u.batchGetSimple(any())).thenAnswer(i->{var out=new HashMap<Long,cn.jualn.miniapp.module.user.bo.UserSimpleBO>();for(Long id:(java.util.Collection<Long>)i.getArgument(0))out.put(id,cn.jualn.miniapp.module.user.bo.UserSimpleBO.builder().id(id).nickname("synthetic").build());return out;});return u;}
+        @Bean PublicProfiles users(){var u=mock(PublicProfiles.class);when(u.getSimpleInfo(anyLong())).thenAnswer(i->cn.jualn.miniapp.module.user.model.UserBrief.builder().id(i.getArgument(0)).nickname("synthetic").build());when(u.batchGetSimple(any())).thenAnswer(i->{var out=new HashMap<Long,cn.jualn.miniapp.module.user.model.UserBrief>();for(Long id:(java.util.Collection<Long>)i.getArgument(0))out.put(id,cn.jualn.miniapp.module.user.model.UserBrief.builder().id(id).nickname("synthetic").build());return out;});return u;}
         @Bean UserAccountService accounts(){var s=mock(UserAccountService.class);when(s.canWriteCommunityContent(anyLong())).thenReturn(true);return s;}
         @Bean PostSafetyChecks safety(){return mock(PostSafetyChecks.class);}
         @Bean MentorQualification mentor(){var m=mock(MentorQualification.class);when(m.currentForOriginal(anyLong(),anyString())).thenAnswer(i->m.evaluate(i.getArgument(0)));return m;}
         @Bean cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization(){return mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class);}
         @Bean org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory redisConnection(){return new org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory("127.0.0.1",16381);}
-        @Bean cn.jualn.miniapp.infrastructure.cache.RedisService redis(org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory c,com.fasterxml.jackson.databind.ObjectMapper json){return new cn.jualn.miniapp.infrastructure.cache.RedisService(new cn.jualn.miniapp.config.RedisConfig().redisTemplate(c),json);}
+        @Bean cn.jualn.miniapp.infrastructure.cache.RedisService redis(org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory c){return new cn.jualn.miniapp.infrastructure.cache.RedisService(new cn.jualn.miniapp.config.RedisConfig().redisTemplate(c));}
         @Bean AuditReservationService reservation(){var r=mock(AuditReservationService.class);when(r.reserveAuditLogs(any())).thenReturn(cn.jualn.miniapp.module.audit.api.AuditReservationResult.builder().textAuditLogId(1L).build());return r;}
         @Bean ContentSafetyInvalidation invalidation(){return mock(ContentSafetyInvalidation.class);}
         @Bean ArticleComments canonical(){return mock(ArticleComments.class);}

@@ -9,7 +9,7 @@ import cn.jualn.miniapp.module.article.model.ArticleStatistics;
 import cn.jualn.miniapp.module.article.model.ArticleSummary;
 import cn.jualn.miniapp.module.article.web.ArticleRepresentations.*;
 import cn.jualn.miniapp.module.media.api.attachment.AttachmentResponse;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import java.time.*;
 import org.springframework.stereotype.Component;
 
@@ -50,8 +50,8 @@ public class ArticleConverter {
  public Detail detail(ArticleDetail a) { return new Detail(id(a.id()),a.title(),a.summary(),cover(a.coverAttachmentId(),a.media()),category(a.category()),
   a.publisherOrgId()==null?new PublicPublisher(id(a.publisherId()),a.publisher().displayName()):null,time(a.publishedAt()),a.commentsEnabled(),statistics(a.statistics()),
   a.body(),a.plainText(),a.media().stream().filter(m->java.util.Set.of("IMAGE","VIDEO").contains(m.getKind())).map(this::attachment).toList(),a.publisherOrgId(),a.publisherNameSnapshot(),a.attachmentIds().stream().map(id->a.media().stream().filter(m->id.equals(m.getId())).findFirst().map(this::attachment).orElseThrow(()->new IllegalStateException("Article document reference is missing"))).toList(),source(a.source())); }
- private AttachmentResponse cover(Long coverId,java.util.List<MediaAttachmentBO> media) { return coverId==null?null:media.stream().filter(m->coverId.equals(m.getId())).findFirst().map(this::attachment).orElseThrow(()->new IllegalStateException("Article cover reference is missing")); }
- public AttachmentResponse attachment(MediaAttachmentBO a) {
+ private AttachmentResponse cover(Long coverId,java.util.List<AttachmentMetadata> media) { return coverId==null?null:media.stream().filter(m->coverId.equals(m.getId())).findFirst().map(this::attachment).orElseThrow(()->new IllegalStateException("Article cover reference is missing")); }
+ public AttachmentResponse attachment(AttachmentMetadata a) {
   return new cn.jualn.miniapp.module.media.api.attachment.AttachmentConverter().toVO(a);
  }
 }

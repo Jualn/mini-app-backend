@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.interact.service.like;
 
 import cn.jualn.miniapp.module.interact.service.InteractionTestServices;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
@@ -13,7 +13,7 @@ import cn.jualn.miniapp.module.post.mapper.PostMapper;
 import cn.jualn.miniapp.module.post.api.PostNotificationFactsService;
 import cn.jualn.miniapp.module.comment.api.CommentNotificationFactsService;
 import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.notify.payload.NotifyPayload;
 import org.junit.jupiter.api.AfterEach;
@@ -42,7 +42,7 @@ class LikeNotificationProducerTest {
     @AfterEach void clear() { UserContext.clear(); }
     @Test void actualNewPostLikeFreezesActorAndUsesStableSourceWhileDuplicateInsertProducesNothing() {
         when(posts.published(42)).thenReturn(new PostNotificationFactsService.Fact(42, 8, "old post title", "old post content"));
-        UserSimpleBO actor = UserSimpleBO.builder().id(7L).nickname("old nickname").avatarUrl("https://example.com/avatar.png").build();
+        UserBrief actor = UserBrief.builder().id(7L).nickname("old nickname").avatarUrl("https://example.com/avatar.png").build();
         when(users.getSimpleInfo(7L)).thenReturn(actor);
         when(likes.insert(any(cn.jualn.miniapp.module.interact.entity.LikeRecord.class))).thenReturn(1).thenThrow(new DuplicateKeyException("synthetic duplicate"));
         var service = service();
@@ -82,7 +82,7 @@ class LikeNotificationProducerTest {
         when(likes.insert(any(cn.jualn.miniapp.module.interact.entity.LikeRecord.class))).thenReturn(1);
         when(comments.published(19)).thenReturn(new CommentNotificationFactsService.Fact(19, 8, 1, 42, "original comment"));
         when(posts.published(42)).thenReturn(new PostNotificationFactsService.Fact(42, 8, "post title"));
-        when(users.getSimpleInfo(7L)).thenReturn(UserSimpleBO.builder().id(7L).nickname("actor").avatarUrl("https://example.com/a.png").build());
+        when(users.getSimpleInfo(7L)).thenReturn(UserBrief.builder().id(7L).nickname("actor").avatarUrl("https://example.com/a.png").build());
         service().likes().like(TargetType.COMMENT, 19L);
         var payload = ArgumentCaptor.forClass(NotifyPayload.class);
         verify(notifications).processNotificationPayload(payload.capture());

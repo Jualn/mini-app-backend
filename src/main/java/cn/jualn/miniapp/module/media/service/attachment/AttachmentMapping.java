@@ -1,9 +1,9 @@
 package cn.jualn.miniapp.module.media.service.attachment;
 
 import cn.jualn.miniapp.module.media.entity.MediaAttachment;
-import cn.jualn.miniapp.module.media.enums.MediaType;
+import cn.jualn.miniapp.module.media.model.MediaType;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
-import cn.jualn.miniapp.module.media.bo.MediaAttachmentBO;
+import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentSummary;
 import cn.jualn.miniapp.module.media.model.attachment.ReplaceAttachments;
 import cn.jualn.miniapp.common.mapper.EnumConverter;
@@ -15,9 +15,9 @@ import java.util.stream.Collectors;
 @Mapper(componentModel = "spring", uses = {EnumConverter.class, cn.jualn.miniapp.module.media.model.MediaEnumMappings.class})
 public interface AttachmentMapping {
 
-    List<MediaAttachmentBO> toBOList(List<MediaAttachment> entities);
+    List<AttachmentMetadata> toMetadataList(List<MediaAttachment> entities);
 
-    MediaAttachmentBO toBO(MediaAttachment entity);
+    AttachmentMetadata toMetadata(MediaAttachment entity);
 
     List<AttachmentSummary> toSimpleBOList(List<MediaAttachment> entities);
 

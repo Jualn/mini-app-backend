@@ -12,7 +12,7 @@ import cn.jualn.miniapp.module.publicevent.mapper.PublicEventMapper;
 import cn.jualn.miniapp.module.publicevent.model.PublicEventDetail;
 import cn.jualn.miniapp.module.publicevent.service.projection.PublicEventProjection;
 import cn.jualn.miniapp.module.publicevent.service.query.PublicEventDetails;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.timeline.service.ReplaceTimelineCommand;
 import cn.jualn.miniapp.module.timeline.service.TimelineService;
 import java.time.LocalDateTime;
@@ -64,7 +64,7 @@ public class PublicEventDraftService {
         if(Integer.valueOf(1).equals(current.getPublishStatus())) authorization.require(command.getOperatorId(), "PUBLIC_EVENT","public-event:publish");
         boolean notifyActionableChange = Integer.valueOf(1).equals(current.getPublishStatus())
                 && Integer.valueOf(0).equals(current.getLifecycleStatus());
-        List<TimelineFactBO> previousTimeline = notifyActionableChange
+        List<TimelineFact> previousTimeline = notifyActionableChange
                 ? timelineService.listTimelinesByTarget(TargetType.EXAM, current.getId()) : List.of();
         long version = current.getContractVersion() == null ? 1L : current.getContractVersion();
         StrongEtag.require(ifMatch, "public-event", current.getId(), version);

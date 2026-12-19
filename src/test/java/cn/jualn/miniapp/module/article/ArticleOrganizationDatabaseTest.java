@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.article;
 
 import cn.dev33.satoken.SaManager;
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.exception.*;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.security.AdminStpUtil;

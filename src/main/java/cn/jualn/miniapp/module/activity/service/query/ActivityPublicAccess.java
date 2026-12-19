@@ -14,14 +14,14 @@ public class ActivityPublicAccess {
     private final ActivityMapper activities;
 
     public boolean isPubliclyVisible(Long id) {
-        return id != null && activities.existsPublicById(id) && visibility.visible(id,cn.jualn.miniapp.common.constant.UserContext.getUserId());
+        return id != null && activities.existsPublicById(id) && visibility.visible(id,cn.jualn.miniapp.common.context.UserContext.getUserId());
     }
 
     public void require(Long id, boolean mutation) {
         Activity activity = id == null ? null : mutation
                 ? activities.selectForUpdate(id) : activities.selectByIdNotDeleted(id);
         PublishedActivity.require(activity);
-        visibility.requireVisible(id,cn.jualn.miniapp.common.constant.UserContext.getUserId());
+        visibility.requireVisible(id,cn.jualn.miniapp.common.context.UserContext.getUserId());
     }
 
 }

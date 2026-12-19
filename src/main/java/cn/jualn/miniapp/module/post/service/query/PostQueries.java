@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.post.service.query;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.result.PageResult;
@@ -25,7 +25,7 @@ import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
 import cn.jualn.miniapp.module.post.service.dictionary.PostOrganizationService;
 import cn.jualn.miniapp.module.post.service.mentor.MentorQuestions;
 import cn.jualn.miniapp.module.post.service.mentor.PostCommentPermissions;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import java.time.LocalDateTime;
@@ -150,7 +150,7 @@ public class PostQueries {
 
         Post post = requireExistingPost(postId);
 
-        UserSimpleBO author = userService.getSimpleInfo(post.getUserId());
+        UserBrief author = userService.getSimpleInfo(post.getUserId());
         PostDetail detailBO = projections.toDetail(post);
         detailBO.setAuthor(author);
         detailBO.setAttachments(mediaService.listSimpleAttachments(TargetType.POST, postId));
@@ -172,7 +172,7 @@ public class PostQueries {
     private List<PostSummary> enrichPosts(List<Post> posts) {
         Set<Long> postIds = posts.stream().map(Post::getId).collect(Collectors.toSet());
 
-        Map<Long, UserSimpleBO> userMap = userService.batchGetSimple(
+        Map<Long, UserBrief> userMap = userService.batchGetSimple(
                 posts.stream().map(Post::getUserId).toList());
         Map<Long, List<AttachmentSummary>> attachmentMap =
                 mediaService.batchListSimpleAttachments(TargetType.POST, postIds);

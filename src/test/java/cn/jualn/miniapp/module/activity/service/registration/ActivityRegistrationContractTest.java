@@ -77,7 +77,7 @@ class ActivityRegistrationContractTest {
         row.setId(3L);
         row.setContractVersion(2L);
         org.mockito.Mockito.when(registrations.selectOne(org.mockito.ArgumentMatchers.any())).thenReturn(row);
-        cn.jualn.miniapp.common.constant.UserContext.setUserId(7L);
+        cn.jualn.miniapp.common.context.UserContext.setUserId(7L);
         try {
             var missing = org.junit.jupiter.api.Assertions.assertThrows(
                     cn.jualn.miniapp.common.exception.ContractProblemException.class,
@@ -92,7 +92,7 @@ class ActivityRegistrationContractTest {
             org.junit.jupiter.api.Assertions.assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,
                     () -> service.cancelMineContract(2L, new cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionCondition(4L, 2L)));
         } finally {
-            cn.jualn.miniapp.common.constant.UserContext.clear();
+            cn.jualn.miniapp.common.context.UserContext.clear();
         }
     }
 

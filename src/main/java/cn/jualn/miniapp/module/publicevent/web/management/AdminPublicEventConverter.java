@@ -11,7 +11,7 @@ import cn.jualn.miniapp.module.publicevent.service.management.AdminPublicEventPa
 import cn.jualn.miniapp.module.publicevent.service.management.AdminPublicEventQuery;
 import cn.jualn.miniapp.module.publicevent.service.management.SavePublicEventDraftCommand;
 import cn.jualn.miniapp.module.publicevent.web.PublicEventDetailResponse;
-import cn.jualn.miniapp.module.timeline.bo.TimelineFactBO;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.module.timeline.model.TimelineNodeDraft;
 import cn.jualn.miniapp.module.timeline.model.TimelineSemantic;
 import cn.jualn.miniapp.module.timeline.api.schedule.TimelineScheduleConverter;
@@ -73,8 +73,8 @@ public class AdminPublicEventConverter {
         draft.setSourceUrl(value.getSourceUrl());
         draft.setOfficialUrl(value.getOfficialUrl());
         draft.setTimeline(safe(value.getTimelineItems()).stream().sorted(Comparator
-                .comparingInt(TimelineFactBO::getSortOrder)
-                .thenComparing(TimelineFactBO::getNodeKey)).map(item ->
+                .comparingInt(TimelineFact::getSortOrder)
+                .thenComparing(TimelineFact::getNodeKey)).map(item ->
                 new PublicEventDetailResponse.TimelineNode(item.getNodeKey(), timelineType(item.getNodeType()), item.getLabel(),
                         item.getDescription(), TimelineScheduleConverter.view(item), item.getLocation(), item.getSortOrder())).toList());
         draft.setSections(safe(value.getSections()).stream().sorted(Comparator

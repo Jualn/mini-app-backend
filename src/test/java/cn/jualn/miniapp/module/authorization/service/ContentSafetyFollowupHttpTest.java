@@ -12,7 +12,7 @@ import java.util.concurrent.*;
 import java.time.*;
 import java.nio.file.*;
 import cn.jualn.miniapp.third.wx.client.WxClient;
-import cn.jualn.miniapp.third.wx.dto.WxMsgSecCheckResponse;
+import cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckResponse;
 /** Real HTTP, real authorization writer/Reader and MySQL locks. Only external WeChat is doubled. */
 @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="points.integration.jdbcUrl",
         matches="jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/points_integration_test_[a-z0-9]+")

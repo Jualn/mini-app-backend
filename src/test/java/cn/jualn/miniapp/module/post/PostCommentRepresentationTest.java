@@ -17,7 +17,7 @@ import cn.jualn.miniapp.module.post.service.author.PostService;
 import cn.jualn.miniapp.module.post.service.query.PostQueries;
 import cn.jualn.miniapp.module.post.web.PostController;
 import cn.jualn.miniapp.module.post.web.PostConverter;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -40,7 +40,7 @@ class PostCommentRepresentationTest {
         var time=LocalDateTime.of(2026,10,30,18,20,5);
         var reply=ReplySummary.builder().id(9007199254740993L).parentId(20L).replyToCommentId(21L)
                 .createdAt(time).content("reply").liked(true).likeCount(3)
-                .author(UserSimpleBO.builder().id(42L).build()).replyPermission(PostWritePermission.allowed()).build();
+                .author(UserBrief.builder().id(42L).build()).replyPermission(PostWritePermission.allowed()).build();
         var root=CommentSummary.builder().id(20L).createdAt(time).content("root").replyCount(4)
                 .liked(false).likeCount(2).previewReplies(List.of(reply)).replyPermission(PostWritePermission.blocked()).build();
         when(queries.pageComment(any())).thenReturn(PageResult.of(List.of(root),Boolean.TRUE,Long.valueOf(20)));

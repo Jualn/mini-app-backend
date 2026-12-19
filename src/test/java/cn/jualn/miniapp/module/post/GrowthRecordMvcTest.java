@@ -6,7 +6,7 @@ import cn.jualn.miniapp.module.post.api.GrowthQualification;
 import cn.jualn.miniapp.module.post.service.growth.GrowthRecord;
 import cn.jualn.miniapp.module.post.service.growth.GrowthRecordService;
 import cn.jualn.miniapp.module.post.web.growth.GrowthRecordController;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import java.time.OffsetDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -21,7 +21,7 @@ class GrowthRecordMvcTest {
     GrowthRecordService records=mock(GrowthRecordService.class);
     MockMvc mvc(){return MockMvcBuilders.standaloneSetup(new GrowthRecordController(records)).setControllerAdvice(new cn.jualn.miniapp.common.exception.GlobalExceptionHandler()).setMessageConverters(new MappingJackson2HttpMessageConverter(new JacksonConfig().objectMapper(new Jackson2ObjectMapperBuilder()))).build();}
     @Test void createsUnwrappedRepresentationWithStringIdsNumericCountsAndNoStore() throws Exception {
-        var at=OffsetDateTime.parse("2026-11-03T12:00:00+08:00");var value=new GrowthRecord.Record(new GrowthRecord.Link(123,"person","branch","GROWTH"),UserSimpleBO.builder().id(1L).nickname("author").build(),null,"content",List.of(),at,null,List.of(),new GrowthRecord.Lifecycle(at,"123:0",null,"PRIVATE","CHECKING",false,false,null),List.of("EDIT","DELETE"),0,0,0,0);
+        var at=OffsetDateTime.parse("2026-11-03T12:00:00+08:00");var value=new GrowthRecord.Record(new GrowthRecord.Link(123,"person","branch","GROWTH"),UserBrief.builder().id(1L).nickname("author").build(),null,"content",List.of(),at,null,List.of(),new GrowthRecord.Lifecycle(at,"123:0",null,"PRIVATE","CHECKING",false,false,null),List.of("EDIT","DELETE"),0,0,0,0);
         when(records.create(any(),any())).thenReturn(value);
         mvc().perform(post("/v1/growth-records").header("Idempotency-Key","growth-key-123456").contentType("application/json").content("{\"organizationId\":\"branch\",\"recordType\":\"GROWTH\",\"content\":\"content\",\"mediaIds\":[]}"))
             .andExpect(status().isCreated()).andExpect(header().string("Location","/v1/growth-records/123")).andExpect(header().string("Cache-Control","no-store")).andExpect(header().string("Vary","Authorization"))

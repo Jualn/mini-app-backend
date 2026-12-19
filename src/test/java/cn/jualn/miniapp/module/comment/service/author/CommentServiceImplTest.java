@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.comment.service.author;
 
-import cn.jualn.miniapp.common.constant.UserContext;
+import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject;
 import cn.jualn.miniapp.module.audit.api.AuditReservationResult;
@@ -19,7 +19,7 @@ import cn.jualn.miniapp.module.media.TestMediaService;
 import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
 import cn.jualn.miniapp.module.publicevent.service.interaction.PublicEventInteractionSubject;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
-import cn.jualn.miniapp.module.user.bo.UserSimpleBO;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -134,8 +134,8 @@ class CommentServiceImplTest {
         when(counts.pageLikes(TargetType.COMMENT, List.of(20L, 18L, 31L)))
                 .thenReturn(new InteractionCounts.PageLikes(Map.of(31L, 3), Map.of(31L, true)));
         when(userService.batchGetSimple(Set.of(10L, 11L))).thenReturn(Map.of(
-                10L, UserSimpleBO.builder().id(10L).nickname("u10").build(),
-                11L, UserSimpleBO.builder().id(11L).nickname("u11").build()
+                10L, UserBrief.builder().id(10L).nickname("u10").build(),
+                11L, UserBrief.builder().id(11L).nickname("u11").build()
         ));
         when(projection.summaries(any(), any())).thenReturn(List.of(
                 CommentSummary.builder().id(20L).build(),
