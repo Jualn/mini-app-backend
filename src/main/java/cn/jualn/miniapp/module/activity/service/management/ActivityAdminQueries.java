@@ -1,9 +1,9 @@
 package cn.jualn.miniapp.module.activity.service.management;
 
-import cn.jualn.miniapp.module.activity.model.management.AdminActivityDetailBO;
-import cn.jualn.miniapp.module.activity.model.management.AdminActivityListBO;
-import cn.jualn.miniapp.module.activity.model.management.AdminActivityPageBO;
-import cn.jualn.miniapp.module.activity.model.management.AdminActivityQueryBO;
+import cn.jualn.miniapp.module.activity.model.management.AdminActivityDetail;
+import cn.jualn.miniapp.module.activity.model.management.AdminActivityListItem;
+import cn.jualn.miniapp.module.activity.model.management.AdminActivityPage;
+import cn.jualn.miniapp.module.activity.model.management.AdminActivityQuery;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
 import cn.jualn.miniapp.module.activity.service.query.ActivityStagePolicy;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityFormPolicy;
@@ -40,7 +40,7 @@ public class ActivityAdminQueries {
     private final MediaQueries mediaQueries;
     private final TimelineService timelineService;
 
-    public AdminActivityPageBO pageAdminActivities(AdminActivityQueryBO query) {
+    public AdminActivityPage pageAdminActivities(AdminActivityQuery query) {
         var scope = participation.adminScope(AdminStpUtil.STP_LOGIC.getLoginIdAsLong());
 
         int page = query.getPage() == null ? 1 : query.getPage();
@@ -55,8 +55,8 @@ public class ActivityAdminQueries {
                 pageSize);
         var now = java.time.LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         var timelines = timelineService.listTimelinesByTargets(TargetType.ACTIVITY, rows.stream().map(AdminActivityListRow::getId).toList());
-        List<AdminActivityListBO> items = rows.stream().map(row -> {
-            var item = toAdminListBO(row);
+        List<AdminActivityListItem> items = rows.stream().map(row -> {
+            var item = toAdminListItem(row);
             item.setOwner(participation.owner(row.getId()));
             item.setDeletedAt(row.getDeletedAt());
             item.setEvaluatedAt(now);
@@ -66,7 +66,7 @@ public class ActivityAdminQueries {
         long totalItems = activityMapper.countAdminActivities(
                 scope, query.isDeleted(), query.getPublishStatus(), query.getLifecycleStatus(), query.getKeyword(), keywordId);
 
-        return AdminActivityPageBO.builder()
+        return AdminActivityPage.builder()
                 .items(items)
                 .page(page)
                 .pageSize(pageSize)
@@ -74,12 +74,12 @@ public class ActivityAdminQueries {
                 .build();
     }
 
-    public AdminActivityDetailBO getAdminActivityDetail(Long id) {
+    public AdminActivityDetail getAdminActivityDetail(Long id) {
         participation.require(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),id,"activity:read");
         return readAfterWrite(id);
     }
 
-    AdminActivityDetailBO readAfterWrite(Long id) {
+    AdminActivityDetail readAfterWrite(Long id) {
         Activity activity = activityMapper.selectAdminActivityById(id);
         if (activity == null) {
             throw ContractProblemException.notFound("活动不存在");
@@ -87,7 +87,7 @@ public class ActivityAdminQueries {
         // The caller has already authorized this management target. A recycled activity
         // keeps its linked facts, but must not pass the live-subject check used by public reads.
         boolean recycled = activity.getDeletedAt() != null;
-        var detail = AdminActivityDetailBO.builder()
+        var detail = AdminActivityDetail.builder()
                 .deletedAt(activity.getDeletedAt()).deletedBy(activity.getDeletedBy())
                 .allowRegistrationAfterStart(activity.getAllowRegistrationAfterStart())
                 .contractVersion(activity.getContractVersion()).lifecycleStatus(activity.getLifecycleStatus()).formVersion(activity.getFormVersion())
@@ -124,7 +124,7 @@ public class ActivityAdminQueries {
         return detail;
     }
 
-    public AdminActivityDetailBO getAdminActivityDraft(Long id) {
+    public AdminActivityDetail getAdminActivityDraft(Long id) {
         return getAdminActivityDetail(id);
     }
 
@@ -139,8 +139,8 @@ public class ActivityAdminQueries {
         }
     }
 
-    private AdminActivityListBO toAdminListBO(AdminActivityListRow row) {
-        return AdminActivityListBO.builder()
+    private AdminActivityListItem toAdminListItem(AdminActivityListRow row) {
+        return AdminActivityListItem.builder()
                 .id(row.getId())
                 .title(row.getTitle())
                 .summary(row.getSummary())

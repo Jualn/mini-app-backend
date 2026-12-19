@@ -104,7 +104,7 @@ class NotificationCenterDatabaseTest {
         assertNotNull(readAt);
         assertEquals(0, center.batchRead(List.of(row.getId().toString())).changedCount());
         assertEquals(readAt, center.get(row.getId().toString()).readAt());
-        var old = Mappers.getMapper(LegacyInboxMapping.class).toBO(mapper.selectOwned(row.getId(), user));
+        var old = Mappers.getMapper(LegacyInboxMapping.class).toInboxItem(mapper.selectOwned(row.getId(), user));
         assertTrue(old.getIsRead());
         assertEquals(0, mapper.countCanonicalUnread(user));
         assertEquals(row.getId(), mapper.selectLegacyInbox(user, null, 1, 1, 20).get(0).getId());

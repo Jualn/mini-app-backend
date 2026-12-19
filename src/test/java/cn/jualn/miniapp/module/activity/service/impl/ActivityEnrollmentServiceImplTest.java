@@ -8,7 +8,7 @@ import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
-import cn.jualn.miniapp.module.activity.model.notification.ActivityEnrollBO;
+import cn.jualn.miniapp.module.activity.model.notification.ActivityNotificationChange;
 import cn.jualn.miniapp.module.activity.entity.ActivityEnrollment;
 import cn.jualn.miniapp.module.activity.mapper.ActivityEnrollmentMapper;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
@@ -131,7 +131,7 @@ class ActivityEnrollmentServiceImplTest {
         UserContext.setUserId(3L);
         ActivityEnrollmentServiceImpl service = new ActivityEnrollmentServiceImpl(cn.jualn.miniapp.module.activity.service.ActivityTestServices.publicVisibility(), activityEnrollmentMapper, activityMapper, org.mockito.Mockito.mock(cn.jualn.miniapp.module.activity.service.notification.ActivityReminderCatchUp.class), redisService, targetValidator);
 
-        ActivityEnrollBO command = ActivityEnrollBO.builder()
+        ActivityNotificationChange command = ActivityNotificationChange.builder()
                 .activityId(8L)
                 .notifyEnable(1)
                 .build();

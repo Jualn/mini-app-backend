@@ -3,10 +3,10 @@ package cn.jualn.miniapp.module.activity.web.management;
 import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.activity.model.ActivityCategory;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.activity.model.management.AdminActivityDetailBO;
-import cn.jualn.miniapp.module.activity.model.management.AdminActivityListBO;
-import cn.jualn.miniapp.module.activity.model.management.AdminActivityPageBO;
-import cn.jualn.miniapp.module.activity.model.management.AdminActivityQueryBO;
+import cn.jualn.miniapp.module.activity.model.management.AdminActivityDetail;
+import cn.jualn.miniapp.module.activity.model.management.AdminActivityListItem;
+import cn.jualn.miniapp.module.activity.model.management.AdminActivityPage;
+import cn.jualn.miniapp.module.activity.model.management.AdminActivityQuery;
 import cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityFormPolicy;
 import cn.jualn.miniapp.module.activity.web.query.ActivityDetailResponse;
@@ -41,14 +41,14 @@ public class AdminActivityConverter {
     private static final ObjectMapper JSON = new ObjectMapper()
             .registerModule(new JavaTimeModule()).setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
 
-    public AdminActivityQueryBO toQueryBO(AdminActivityPageQuery query) {
-        return AdminActivityQueryBO.builder().deleted(query.isDeleted()).keyword(trim(query.getQ()))
+    public AdminActivityQuery toQuery(AdminActivityPageQuery query) {
+        return AdminActivityQuery.builder().deleted(query.isDeleted()).keyword(trim(query.getQ()))
                 .publishStatus(publication(query.getPublishStatus()))
                 .lifecycleStatus(lifecycle(query.getLifecycleStatus())).sort(query.getSort())
                 .page(query.getPage()).pageSize(query.getPageSize()).build();
     }
 
-    public ActivityDraftCommand toSaveBO(AdminActivitySaveRequest request, Long id, Long operatorId) {
+    public ActivityDraftCommand toDraftCommand(AdminActivitySaveRequest request, Long id, Long operatorId) {
         validateDraft(request);
         return ActivityDraftCommand.builder().canonicalFullReplacement(true).management(request.getManagement()).participationPlan(request.getParticipationPlan()).id(id).operatorId(operatorId)
                 .allowRegistrationAfterStart(Boolean.TRUE.equals(request.getAllowRegistrationAfterStart()))
@@ -70,12 +70,12 @@ public class AdminActivityConverter {
                         .toList()).build();
     }
 
-    public AdminActivityPageVO toPageVO(AdminActivityPageBO page) {
+    public AdminActivityPageVO toPageVO(AdminActivityPage page) {
         return AdminActivityPageVO.builder().items(page.getItems().stream().map(this::summary).toList())
                 .page(page.getPage()).pageSize(page.getPageSize()).totalItems(page.getTotalItems()).build();
     }
 
-    public AdminActivityDetailResourceVO toDetailVO(AdminActivityDetailBO value) {
+    public AdminActivityDetailResourceVO toDetailVO(AdminActivityDetail value) {
         var draft = new AdminActivityDraftResponse();
         draft.setManagement(value.getManagement());
         draft.setParticipationPlan(value.getParticipationPlan());
@@ -115,7 +115,7 @@ public class AdminActivityConverter {
                 time(value.getCreatedAt()), time(value.getUpdatedAt()), time(value.getPublishedAt()), value.getFormVersion()).withParticipation(value.getServiceItemId(), value.getSessionBindings()).withDeletion(time(value.getDeletedAt()), string(value.getDeletedBy()));
     }
 
-    private AdminActivityListVO summary(AdminActivityListBO value) {
+    private AdminActivityListVO summary(AdminActivityListItem value) {
         return AdminActivityListVO.builder().owner(value.getOwner()).deletedAt(time(value.getDeletedAt()))
                 .stage(new ActivitySummaryVO.Availability(value.getStageState(), time(value.getEvaluatedAt()))).activityId(value.getId().toString()).title(value.getTitle())
                 .publishStatus(publication(value.getPublishStatus())).lifecycleStatus(lifecycle(value.getLifecycleStatus()))

@@ -14,6 +14,7 @@ import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.infrastructure.cache.RedisPendingDeltas;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.activity.service.query.ActivityPublicAccess;
 import cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions;
@@ -81,6 +82,7 @@ class InteractionCapabilitiesSpringTest {
         @Bean LikeRecordMapper likes() { return mock(LikeRecordMapper.class); }
         @Bean ShareRecordMapper shares() { return mock(ShareRecordMapper.class); }
         @Bean ViewLogMapper views() { return mock(ViewLogMapper.class); }
+        @Bean RedisPendingDeltas deltas() { return mock(RedisPendingDeltas.class); }
         @Bean RedisService cache() { return mock(RedisService.class); }
         @Bean InteractionSubjects subjects() { return mock(InteractionSubjects.class); }
         @Bean PostNotificationFactsService posts() { return mock(PostNotificationFactsService.class); }
@@ -219,8 +221,8 @@ class InteractionCapabilitiesSpringTest {
             assertTrue(records.getAllValues().stream().allMatch(row -> row.getUserId().equals(7L)
                     && row.getViewDay().equals(LocalDate.now(ZoneId.of("Asia/Shanghai")))));
             verify(context.getBean(ArticleInteractions.class)).rebuildStatistics(42L);
-            var cache = context.getBean(RedisService.class);
-            verifyNoInteractions(cache);
+            var cache = context.getBean(RedisPendingDeltas.class);
+            verifyNoInteractions(cache, context.getBean(RedisService.class));
             var delta = RedisKeyConstant.viewDelta("post", 43L);
             when(cache.addPendingDelta(delta, RedisKeyConstant.VIEW_DIRTY_SET, 1L, RedisKeyConstant.VIEW_DELTA_TTL))
                     .thenAnswer(invocation -> {
@@ -228,6 +230,7 @@ class InteractionCapabilitiesSpringTest {
                         return true;
                     });
             views.view(TargetType.POST, 43L);
+            verifyNoInteractions(context.getBean(RedisService.class));
             verify(cache).addPendingDelta(delta, RedisKeyConstant.VIEW_DIRTY_SET, 1L, RedisKeyConstant.VIEW_DELTA_TTL);
             verifyNoMoreInteractions(cache);
             verifyNoInteractions(context.getBean(NotifyService.class), context.getBean(LikeRecordMapper.class));

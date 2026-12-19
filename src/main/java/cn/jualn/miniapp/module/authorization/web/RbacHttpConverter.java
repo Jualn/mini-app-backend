@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.authorization.web;
 
+import cn.jualn.miniapp.module.authorization.model.RbacQueryResults;
 import cn.jualn.miniapp.module.authorization.model.RbacModels;
-import cn.jualn.miniapp.module.authorization.service.access.RbacQueryService;
 import cn.jualn.miniapp.module.authorization.support.RbacTime;
 
 import org.springframework.stereotype.Component;
@@ -10,31 +10,31 @@ import static cn.jualn.miniapp.module.authorization.web.RbacHttpModels.*;
 
 @Component
 public class RbacHttpConverter {
-    public PermissionCatalog permissions(RbacQueryService.CatalogBO c) {
+    public PermissionCatalog permissions(RbacQueryResults.Catalog c) {
         return new PermissionCatalog(c.version(),c.permissions().stream().map(p -> new Permission(p.code(),p.description(),p.namespaces(),p.assignmentPolicy())).toList());
     }
-    public Role role(RbacQueryService.RoleBO r) {return new Role(r.code(),r.name(),r.permissionCodes(),r.namespaces(),r.assignmentPolicy());}
-    public RoleCatalog roles(RbacQueryService.CatalogBO c) {return new RoleCatalog(c.version(),c.roles().stream().map(this::role).toList());}
+    public Role role(RbacQueryResults.Role r) {return new Role(r.code(),r.name(),r.permissionCodes(),r.namespaces(),r.assignmentPolicy());}
+    public RoleCatalog roles(RbacQueryResults.Catalog c) {return new RoleCatalog(c.version(),c.roles().stream().map(this::role).toList());}
     public Assignment assignment(RbacModels.Assignment a,LocalDateTime evaluated) {
         return new Assignment(a.getId(),a.getUserId().toString(),a.getRoleCode(),a.getNamespace(),new Scope(a.getScopeType()),
                 RbacTime.wire(a.getGrantedAt()),RbacTime.wire(a.getExpiresAt()),a.status(evaluated),a.getVersion(),a.getGrantChangeId(),RbacTime.wire(a.getRevokedAt()),a.getRevokeChangeId());
     }
-    public AssignmentPage assignments(RbacQueryService.AssignmentPageBO p) {
+    public AssignmentPage assignments(RbacQueryResults.AssignmentPage p) {
         return new AssignmentPage(Long.toString(p.userId()),p.authorizationVersion(),p.catalogVersion(),RbacTime.wire(p.evaluatedAt()),
                 p.items().stream().map(a->assignment(a,p.evaluatedAt())).toList(),p.nextCursor());
     }
-    public AssignmentDetail detail(RbacQueryService.AssignmentPageBO p) {
+    public AssignmentDetail detail(RbacQueryResults.AssignmentPage p) {
         return new AssignmentDetail(Long.toString(p.userId()),p.authorizationVersion(),p.catalogVersion(),RbacTime.wire(p.evaluatedAt()),assignment(p.items().get(0),p.evaluatedAt()));
     }
-    public Capabilities capabilities(RbacQueryService.CapabilitiesBO c) {
+    public Capabilities capabilities(RbacQueryResults.Capabilities c) {
         return capabilities(c, null);
     }
-    public Capabilities capabilities(RbacQueryService.CapabilitiesBO c, DutyContext context) {
+    public Capabilities capabilities(RbacQueryResults.Capabilities c, DutyContext context) {
         var d=c.decision();return new Capabilities(Long.toString(d.userId()),"ASSIGNMENT",d.canUseAdmin(),d.authorizationVersion(),d.catalogVersion(),
                 RbacTime.wire(d.evaluatedAt()),RbacTime.wire(c.refreshAfter()),d.grants().stream().map(g->new CapabilityGrant(g.assignmentId(),g.roleCode(),g.namespace(),new Scope(g.scopeType()),g.permissionCodes(),RbacTime.wire(g.expiresAt()))).toList(),
                 d.ownerCapabilities().stream().map(caps -> new RbacHttpModels.OwnerCapability(caps.rootAssignmentId(),caps.namespace(),new Scope(caps.scopeType()),caps.permissionCodes())).toList(),context);
     }
-    public AuditPage audit(RbacQueryService.AuditPageBO page) {
+    public AuditPage audit(RbacQueryResults.AuditPage page) {
         return new AuditPage(page.items().stream().map(i->{var c=i.change();return new AuditEntry(c.getId(),c.getOperationId(),Long.toString(c.getActorUserId()),Long.toString(c.getTargetUserId()),c.getAction(),c.getAssignmentId(),RbacTime.wire(c.getOccurredAt()),c.getReason(),"SUCCEEDED",
                 i.before()==null?null:assignment(i.before(),c.getOccurredAt()),assignment(i.after(),c.getOccurredAt()));}).toList(),page.nextCursor());
     }

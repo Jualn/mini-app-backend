@@ -3,8 +3,8 @@ package cn.jualn.miniapp.module.activity.web.registration;
 import cn.jualn.miniapp.module.activity.web.management.AdminActivityConverter;
 import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
-import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationContractPageBO;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationDetails;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationPage;
 
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -42,12 +42,12 @@ public class AdminActivityRegistrationResourceConverter {
         };
     }
 
-    public AdminActivityRegistrationPageResponse page(ActivityRegistrationContractPageBO value) {
+    public AdminActivityRegistrationPageResponse page(ActivityRegistrationPage value) {
         return new AdminActivityRegistrationPageResponse(value.items().stream().map(this::registration).toList(),
                 value.page(), value.pageSize(), value.totalItems());
     }
 
-    public AdminActivityRegistrationResponse registration(ActivityRegistrationBO value) {
+    public AdminActivityRegistrationResponse registration(ActivityRegistrationDetails value) {
         var data = Objects.requireNonNull(value.getFormData(), "registration answers");
         if (!data.isObject()) throw new IllegalStateException("Stored registration answers must be an object");
         List<AdminActivityRegistrationResponse.Answer> answers = data.properties().stream()
@@ -63,7 +63,7 @@ public class AdminActivityRegistrationResourceConverter {
                         ? new AdminActivityRegistrationResponse.Invalidation(value.getInvalidatedBy().toString(), time(value.getInvalidatedAt()), value.getInvalidReason()) : null);
     }
 
-    public static String etag(ActivityRegistrationBO value) {
+    public static String etag(ActivityRegistrationDetails value) {
         return "\"activity-registration-" + value.getId() + "-v" + Objects.requireNonNull(value.getContractVersion()) + "\"";
     }
 

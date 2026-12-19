@@ -152,16 +152,16 @@ class MediaServiceImplTest {
                 .originalName("image.jpg")
                 .sortOrder(0)
                 .build();
-        ReplaceAttachments saveBO = ReplaceAttachments.builder()
+        ReplaceAttachments replacement = ReplaceAttachments.builder()
                 .targetType(TargetType.POST)
                 .targetId(11L)
                 .attachments(List.of(item))
                 .build();
         when(uploadRecordService.prepareVerified(7L,TargetType.POST,"post/upload/7/image.jpg","IMAGE")).thenReturn("post/retained/7/image.jpg");
 
-        mediaService.replaceAttachments(saveBO);
+        mediaService.replaceAttachments(replacement);
 
-        AttachmentDeclaration normalized = saveBO.getAttachments().get(0);
+        AttachmentDeclaration normalized = replacement.getAttachments().get(0);
         assertEquals("post/retained/7/image.jpg", normalized.getObjectKey());
         assertEquals("https://api.example/v1/media/delivery/test", normalized.getUrl());
         verify(mediaAttachmentMapper).insert(any(MediaAttachment.class));
@@ -170,7 +170,7 @@ class MediaServiceImplTest {
     @Test
     void replaceAttachments_shouldRejectAnotherUsersObjectKey() {
         UserContext.setUserId(7L);
-        ReplaceAttachments saveBO = ReplaceAttachments.builder()
+        ReplaceAttachments replacement = ReplaceAttachments.builder()
                 .targetType(TargetType.POST)
                 .targetId(11L)
                 .attachments(List.of(AttachmentDeclaration.builder()
@@ -180,7 +180,7 @@ class MediaServiceImplTest {
                         .build()))
                 .build();
 
-        assertThrows(ContractProblemException.class, () -> mediaService.replaceAttachments(saveBO));
+        assertThrows(ContractProblemException.class, () -> mediaService.replaceAttachments(replacement));
         verify(mediaConverter, never()).toMediaAttachmentList(any());
     }
 
@@ -217,7 +217,7 @@ class MediaServiceImplTest {
                         .build()));
         when(cosService.buildPublicUrl("post/upload/7/kept.jpg")).thenReturn(publicUrl);
 
-        ReplaceAttachments saveBO = ReplaceAttachments.builder()
+        ReplaceAttachments replacement = ReplaceAttachments.builder()
                 .targetType(TargetType.POST)
                 .targetId(11L)
                 .attachments(List.of(AttachmentDeclaration.builder()
@@ -226,9 +226,9 @@ class MediaServiceImplTest {
                         .build()))
                 .build();
 
-        mediaService.replaceAttachments(saveBO);
+        mediaService.replaceAttachments(replacement);
 
-        assertEquals("post/upload/7/kept.jpg", saveBO.getAttachments().get(0).getObjectKey());
+        assertEquals("post/upload/7/kept.jpg", replacement.getAttachments().get(0).getObjectKey());
         verify(cosService, never()).deleteObject(any());
     }
 
@@ -259,7 +259,7 @@ class MediaServiceImplTest {
 
     @Test
     void replaceAttachments_shouldRejectNewObjectWithoutUploadPrincipal() {
-        ReplaceAttachments saveBO = ReplaceAttachments.builder()
+        ReplaceAttachments replacement = ReplaceAttachments.builder()
                 .targetType(TargetType.POST)
                 .targetId(11L)
                 .attachments(List.of(AttachmentDeclaration.builder()
@@ -269,7 +269,7 @@ class MediaServiceImplTest {
                         .build()))
                 .build();
 
-        assertThrows(ContractProblemException.class, () -> mediaService.replaceAttachments(saveBO));
+        assertThrows(ContractProblemException.class, () -> mediaService.replaceAttachments(replacement));
         verify(mediaConverter, never()).toMediaAttachmentList(any());
     }
 

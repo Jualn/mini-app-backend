@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.activity.service.management;
 
-import cn.jualn.miniapp.module.activity.model.management.AdminActivityDetailBO;
+import cn.jualn.miniapp.module.activity.model.management.AdminActivityDetail;
 import cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand;
 import cn.jualn.miniapp.module.activity.service.query.ActivityPublicHistory;
 import cn.jualn.miniapp.module.activity.service.query.ActivityStagePolicy;
@@ -162,7 +162,7 @@ public class ActivityDraftService {
     }
 
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
-    public AdminActivityDetailBO replaceAdminActivity(ActivityDraftCommand command, String ifMatch) {
+    public AdminActivityDetail replaceAdminActivity(ActivityDraftCommand command, String ifMatch) {
         if (command == null || command.getId() == null) throw ContractProblemException.badRequest("活动参数不合法");
         Activity current = activityMapper.selectForUpdate(command.getId());
         if (current == null) throw ContractProblemException.notFound("活动不存在");

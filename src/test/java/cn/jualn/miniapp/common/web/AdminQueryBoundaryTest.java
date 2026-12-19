@@ -27,8 +27,8 @@ class AdminQueryBoundaryTest {
 
     @Test void unnamedReadyAndHiddenResourcesHaveDifferentWireShapes() throws Exception {
         var mapper = new JacksonConfig().objectMapper(new Jackson2ObjectMapperBuilder());
-        var ready = mapper.valueToTree(AdminNamesVO.user(new NameReadBO("1", "READY", null, null)));
-        var hidden = mapper.valueToTree(AdminNamesVO.user(new NameReadBO("2", "UNAVAILABLE", null, null)));
+        var ready = mapper.valueToTree(AdminNamesVO.user(new NameReadResult("1", "READY", null, null)));
+        var hidden = mapper.valueToTree(AdminNamesVO.user(new NameReadResult("2", "UNAVAILABLE", null, null)));
         assertTrue(ready.has("name"));
         assertTrue(ready.path("name").isNull());
         assertFalse(hidden.has("name"));

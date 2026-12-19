@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.wx.notice;
 import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.model.query.ActivityDetail;
-import cn.jualn.miniapp.module.activity.model.notification.ActivitySubscriptionBO;
+import cn.jualn.miniapp.module.activity.model.notification.ActivitySubscription;
 import cn.jualn.miniapp.module.activity.service.query.ActivityQueries;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
 import cn.jualn.miniapp.module.activity.mapper.ActivityEnrollmentMapper;
@@ -72,7 +72,7 @@ class NotificationSubscriptionScenesTest {
         var owner=new ActivitySubscriptionOptions(reads,follows,relations);
         var detail=ActivityDetail.builder().publishStatus(1).lifecycleStatus(0).stageState("NOT_STARTED").registrationMode(2)
                 .participationState("OPEN").timelineItems(List.of(node("REGISTRATION_START",1),node("REGISTRATION_END",2),node("ACTIVITY_START",3))).build();
-        when(reads.getActivityResource(42L)).thenReturn(detail); when(follows.getSubscriptionState(42L)).thenReturn(new ActivitySubscriptionBO(false,null));
+        when(reads.getActivityResource(42L)).thenReturn(detail); when(follows.getSubscriptionState(42L)).thenReturn(new ActivitySubscription(false,null));
         assertEquals(401, assertThrows(ContractProblemException.class,
                 () -> owner.types(NotificationSubscriptionScene.ACTIVITY_FOLLOW, 42)).getStatus().value());
         UserContext.setUserId(2L);
@@ -81,9 +81,9 @@ class NotificationSubscriptionScenesTest {
         detail.setParticipationState("CLOSED"); assertTrue(owner.types(NotificationSubscriptionScene.ACTIVITY_REGISTER,42).isEmpty());
         when(relations.isSubmittedRegistrant(42L,2L)).thenReturn(true);
         assertTrue(owner.types(NotificationSubscriptionScene.ACTIVITY_FOLLOW,42).isEmpty());
-        when(relations.isSubmittedRegistrant(42L,2L)).thenReturn(false); when(follows.getSubscriptionState(42L)).thenReturn(new ActivitySubscriptionBO(true,null));
+        when(relations.isSubmittedRegistrant(42L,2L)).thenReturn(false); when(follows.getSubscriptionState(42L)).thenReturn(new ActivitySubscription(true,null));
         assertTrue(owner.types(NotificationSubscriptionScene.ACTIVITY_FOLLOW,42).isEmpty());
-        when(follows.getSubscriptionState(42L)).thenReturn(new ActivitySubscriptionBO(false,null));
+        when(follows.getSubscriptionState(42L)).thenReturn(new ActivitySubscription(false,null));
         detail.setTimelineItems(List.of(node("REGISTRATION_START",1)));
         assertTrue(owner.types(NotificationSubscriptionScene.ACTIVITY_FOLLOW,42).isEmpty(),"start template must not invent its required deadline");
         detail.setLifecycleStatus(2); assertTrue(owner.types(NotificationSubscriptionScene.ACTIVITY_REGISTER,42).isEmpty());

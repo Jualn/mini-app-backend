@@ -11,10 +11,10 @@ import java.util.List;
 @Mapper(componentModel = "spring")
 public interface LegacyInboxMapping {
 
-	List<LegacyNotificationItem> toBOList(List<Notification> entity);
+	List<LegacyNotificationItem> toInboxItems(List<Notification> entity);
 
     @Mapping(target = "isRead", expression = "java(entity.getReadAt() != null)")
-    LegacyNotificationItem toBO(Notification entity);
+    LegacyNotificationItem toInboxItem(Notification entity);
 
 	default TargetType resolveTargetType(Integer targetType) {
 		return TargetType.fromCode(targetType);

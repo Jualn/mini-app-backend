@@ -6,9 +6,19 @@ import cn.jualn.miniapp.module.person.model.PersonScopeGrant;
 import cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Resource;
 import cn.jualn.miniapp.module.person.model.Verification;
 import cn.jualn.miniapp.module.person.model.roster.RosterCompleteness;
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.*;
+import cn.jualn.miniapp.module.person.model.PersonProfiles.Create;
+import cn.jualn.miniapp.module.person.model.PersonProfiles.NameChange;
+import cn.jualn.miniapp.module.person.model.PersonProfiles.Lifecycle;
+import cn.jualn.miniapp.module.person.model.PersonProfiles.MajorClassPatch;
+import cn.jualn.miniapp.module.person.model.PersonProfiles.Profile;
+import cn.jualn.miniapp.module.person.model.PersonIdentifiers.IdentifierCreate;
+import cn.jualn.miniapp.module.person.model.PersonIdentifiers.IdentifierChange;
+import cn.jualn.miniapp.module.person.model.PersonIdentifiers.Identifier;
+import cn.jualn.miniapp.module.person.model.PersonBindings.BindingVersion;
+import cn.jualn.miniapp.module.person.model.PersonBindings.Bind;
+import cn.jualn.miniapp.module.person.model.PersonBindings.Reassociate;
+import cn.jualn.miniapp.module.person.model.PersonBindings.End;
 
-import cn.jualn.miniapp.module.learningtask.service.assignment.LearningTaskResponsibilities;
 import cn.jualn.miniapp.module.learningtask.TestTaskPorts;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;

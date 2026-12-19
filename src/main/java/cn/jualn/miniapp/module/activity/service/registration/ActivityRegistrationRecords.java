@@ -6,8 +6,8 @@ import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.entity.ActivityRegistration;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.activity.mapper.ActivityRegistrationMapper;
-import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
-import cn.jualn.miniapp.module.activity.model.registration.MyActivityRegistrationPageBO;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationDetails;
+import cn.jualn.miniapp.module.activity.model.registration.MyActivityRegistrationPage;
 import cn.jualn.miniapp.module.activity.service.participation.ActivityParticipationManagement;
 import cn.jualn.miniapp.module.activity.service.query.ActivityPublicHistory;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -37,7 +37,7 @@ public class ActivityRegistrationRecords {
     private final ActivityPublicHistory publicHistory;
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public MyActivityRegistrationPageBO pageMine(String cursor, Integer status, int pageSize) {
+    public MyActivityRegistrationPage pageMine(String cursor, Integer status, int pageSize) {
         long userId = UserContext.requireUserId();
         validateStatus(status);
         require(pageSize >= 1 && pageSize <= 100, "分页大小须为1至100");
@@ -50,14 +50,14 @@ public class ActivityRegistrationRecords {
         var items = rows.stream().map(row -> {
             Activity activity = activityMapper.selectRegistrationActivity(row.getActivityId());
             if (activity == null) throw new IllegalStateException("Historical registration has no activity");
-            return new MyActivityRegistrationPageBO.Item(publicHistory.read(activity, now),
+            return new MyActivityRegistrationPage.Item(publicHistory.read(activity, now),
                     detail(row, parse(activity.getFormSchema()), activity));
         }).toList();
         String next = more ? ActivityRegistrationCursor.encode(userId, status, rows.get(rows.size() - 1)) : null;
-        return new MyActivityRegistrationPageBO(items, next);
+        return new MyActivityRegistrationPage(items, next);
     }
 
-    public ActivityRegistrationBO getMine(Long activityId) {
+    public ActivityRegistrationDetails getMine(Long activityId) {
         ActivityRegistration row = mine(activityId, UserContext.requireUserId());
         if (row == null) return null;
         // Historical answers remain readable after cancellation, take-down and soft deletion.
@@ -71,13 +71,13 @@ public class ActivityRegistrationRecords {
                 .eq(ActivityRegistration::getActivityId, id).eq(ActivityRegistration::getUserId, userId));
     }
 
-    ActivityRegistrationBO detail(ActivityRegistration r, JsonNode schema) {
+    ActivityRegistrationDetails detail(ActivityRegistration r, JsonNode schema) {
         return detail(r, schema, null);
     }
 
-    ActivityRegistrationBO detail(ActivityRegistration r, JsonNode schema, Activity activity) {
+    ActivityRegistrationDetails detail(ActivityRegistration r, JsonNode schema, Activity activity) {
         if (schema == null) schema = com.fasterxml.jackson.databind.node.MissingNode.getInstance();
-        ActivityRegistrationBO b = new ActivityRegistrationBO();
+        ActivityRegistrationDetails b = new ActivityRegistrationDetails();
         b.setId(r.getId());
         if (Integer.valueOf(1).equals(r.getStatus())) b.setSessionId(participation.assigned(r.getId()));
         b.setActivityId(r.getActivityId());
@@ -94,10 +94,10 @@ public class ActivityRegistrationRecords {
         b.setInvalidatedBy(r.getInvalidatedBy());
         b.setInvalidReason(r.getInvalidReason());
         b.setFormData(parse(r.getFormData()));
-        List<ActivityRegistrationBO.Answer> answers = new ArrayList<>();
+        List<ActivityRegistrationDetails.Answer> answers = new ArrayList<>();
         for (JsonNode f : schema.path("fields")) {
             String key = ActivityFormPolicy.fieldKey(f);
-            answers.add(new ActivityRegistrationBO.Answer(key, f.get("label").asText(),
+            answers.add(new ActivityRegistrationDetails.Answer(key, f.get("label").asText(),
                     ActivityFormPolicy.fieldType(f), display(f, b.getFormData().get(key))));
         }
         b.setCanCancel(Integer.valueOf(1).equals(r.getStatus()) && activity != null && forms.canCancel(activity));

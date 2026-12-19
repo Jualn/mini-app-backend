@@ -57,7 +57,7 @@ public class PartyPersonnelDirectory {
     public record MemberPage(List<Member> items, int page, int pageSize, long totalItems, Instant evaluatedAt) {
     }
 
-    public cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Page<cn.jualn.miniapp.module.person.bo.PersonnelAccountBO.AccountOption> accounts(
+    public cn.jualn.miniapp.module.person.model.PersonnelQueryModels.Page<cn.jualn.miniapp.module.person.model.PersonnelAccounts.AccountOption> accounts(
             long actor,String organization,String person,String q,int pageNumber,int pageSize) {
         page(pageNumber,pageSize);
         q=cn.jualn.miniapp.module.person.service.support.PersonnelValues.text(q,100,"q");

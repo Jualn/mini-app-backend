@@ -151,18 +151,18 @@ public class PostQueries {
         Post post = requireExistingPost(postId);
 
         UserBrief author = userService.getSimpleInfo(post.getUserId());
-        PostDetail detailBO = projections.toDetail(post);
-        detailBO.setAuthor(author);
-        detailBO.setAttachments(mediaService.listSimpleAttachments(TargetType.POST, postId));
+        PostDetail postDetail = projections.toDetail(post);
+        postDetail.setAuthor(author);
+        postDetail.setAttachments(mediaService.listSimpleAttachments(TargetType.POST, postId));
         var projection = organization.project(List.of(postId), post.getCategoryId() == null ? List.of() : List.of(post.getCategoryId()));
-        detailBO.setCategory(post.getCategoryId() == null ? null : projection.categories().get(post.getCategoryId()));
-        detailBO.setTopics(projection.topics().getOrDefault(postId, List.of()));
-        detailBO.setCommentPermission(permissions.answer(UserContext.getUserId(), post.getPostType()));
-        if("MENTOR_QA".equals(post.getPostType()))detailBO.setQaSummary(mentorQuestions.getObject().summary(postId));
-        detailBO.setLikeCount(postMapper.communityLikeCount(postId));
-        detailBO.setLiked(interactionLikeQueries.isLiked(TargetType.POST, postId));
-        if("NORMAL".equals(post.getPostType())) detailBO.setCommentCount(postMapper.communityCommentCounts(List.of(postId)).stream().findFirst().map(PostDiscussionCount::count).orElse(0));
-        return detailBO;
+        postDetail.setCategory(post.getCategoryId() == null ? null : projection.categories().get(post.getCategoryId()));
+        postDetail.setTopics(projection.topics().getOrDefault(postId, List.of()));
+        postDetail.setCommentPermission(permissions.answer(UserContext.getUserId(), post.getPostType()));
+        if("MENTOR_QA".equals(post.getPostType()))postDetail.setQaSummary(mentorQuestions.getObject().summary(postId));
+        postDetail.setLikeCount(postMapper.communityLikeCount(postId));
+        postDetail.setLiked(interactionLikeQueries.isLiked(TargetType.POST, postId));
+        if("NORMAL".equals(post.getPostType())) postDetail.setCommentCount(postMapper.communityCommentCounts(List.of(postId)).stream().findFirst().map(PostDiscussionCount::count).orElse(0));
+        return postDetail;
     }
 
     private void applyPublicAuditVisibleCondition(LambdaQueryWrapper<Post> wrapper) {

@@ -1,9 +1,9 @@
 package cn.jualn.miniapp.module.activity.service.registration;
 
 import cn.jualn.miniapp.common.security.AdminStpUtil;
-import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationDetails;
 import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationCandidates;
-import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationContractPageBO;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationPage;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.entity.ActivityRegistration;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
@@ -47,7 +47,7 @@ public class ActivityRegistrationReports {
                 : activityMapper.registrationCandidates(keyword, offset, pageSize), page, pageSize, total);
     }
 
-    public ActivityRegistrationContractPageBO pageAdminContract(Long activityId, Integer status, int page, int pageSize) {
+    public ActivityRegistrationPage pageAdminContract(Long activityId, Integer status, int page, int pageSize) {
         authorization.requireActivityRegistrationRead(AdminStpUtil.STP_LOGIC.getLoginIdAsLong());
 
         ActivityRegistrationRecords.validateStatus(status);
@@ -55,12 +55,12 @@ public class ActivityRegistrationReports {
         Activity activity = activityMapper.selectRegistrationActivity(activityId);
         require(activity != null, "活动不存在");
         if (!forms.hasPlatformForm(activity)) {
-            return new ActivityRegistrationContractPageBO(List.of(), page, pageSize, 0);
+            return new ActivityRegistrationPage(List.of(), page, pageSize, 0);
         }
         long offset = Math.multiplyExact((long) page - 1L, pageSize);
-        List<ActivityRegistrationBO> items = registrationMapper.pageContract(activityId, status, offset, pageSize)
+        List<ActivityRegistrationDetails> items = registrationMapper.pageContract(activityId, status, offset, pageSize)
                 .stream().map(row -> records.detail(row, parse(activity.getFormSchema()))).toList();
-        return new ActivityRegistrationContractPageBO(items, page, pageSize,
+        return new ActivityRegistrationPage(items, page, pageSize,
                 registrationMapper.countContract(activityId, status));
     }
 

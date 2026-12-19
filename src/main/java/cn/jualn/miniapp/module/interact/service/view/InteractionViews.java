@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.interact.service.view;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.config.TimeConfig;
-import cn.jualn.miniapp.infrastructure.cache.RedisService;
+import cn.jualn.miniapp.infrastructure.cache.RedisPendingDeltas;
 import cn.jualn.miniapp.module.article.service.interaction.ArticleInteractions;
 import cn.jualn.miniapp.module.interact.entity.ViewLog;
 import cn.jualn.miniapp.module.interact.mapper.PostInteractionMapper;
@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class InteractionViews {
-    private final RedisService redisService;
+    private final RedisPendingDeltas pendingDeltas;
     private final ArticleInteractions articleService;
     private final ViewLogMapper viewLogMapper;
     private final InteractionAccess access;
@@ -39,7 +39,7 @@ public class InteractionViews {
         }
 
         String deltaKey = RedisKeyConstant.viewDelta(targetType.getKey(), targetId);
-        redisService.addPendingDelta(deltaKey, RedisKeyConstant.VIEW_DIRTY_SET, 1L, RedisKeyConstant.VIEW_DELTA_TTL);
+        pendingDeltas.addPendingDelta(deltaKey, RedisKeyConstant.VIEW_DIRTY_SET, 1L, RedisKeyConstant.VIEW_DELTA_TTL);
     }
 
     /** 最近浏览每次更新；只有当天首次打开才由 Post 递增计数。 */

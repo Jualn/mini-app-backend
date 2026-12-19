@@ -4,9 +4,9 @@ import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.activity.model.ActivityCategory;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.model.query.ActivityDetail;
-import cn.jualn.miniapp.module.activity.model.query.ActivityListBO;
-import cn.jualn.miniapp.module.activity.model.query.ActivityPageBO;
-import cn.jualn.miniapp.module.activity.model.notification.ActivitySubscriptionBO;
+import cn.jualn.miniapp.module.activity.model.query.ActivityListItem;
+import cn.jualn.miniapp.module.activity.model.query.ActivityListQuery;
+import cn.jualn.miniapp.module.activity.model.notification.ActivitySubscription;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityFormPolicy;
 import cn.jualn.miniapp.module.activity.web.query.ActivityDetailResponse;
 import cn.jualn.miniapp.module.activity.web.query.ActivitySummaryVO;
@@ -34,12 +34,12 @@ public class ActivityResourceConverter {
             Set.of("information", "science", "finance", "humanities", "foundation");
     private final ObjectMapper objectMapper;
 
-    public ActivityPageBO query(String cursor, int pageSize, String query, String sort,
+    public ActivityListQuery query(String cursor, int pageSize, String query, String sort,
             String category, String lifecycleStatus) {
         return query(cursor, pageSize, query, sort, category, lifecycleStatus, null, null);
     }
 
-    public ActivityPageBO query(String cursor, int pageSize, String query, String sort,
+    public ActivityListQuery query(String cursor, int pageSize, String query, String sort,
             String category, String lifecycleStatus, String audienceFilter, String departmentId) {
         if (!"-publishedAt".equals(sort)) {
             throw queryError("sort", "sort only supports -publishedAt");
@@ -54,7 +54,7 @@ public class ActivityResourceConverter {
         } else if (departmentId != null) {
             throw queryError("departmentId", "departmentId is only allowed with DEPARTMENT");
         }
-        var result = new ActivityPageBO();
+        var result = new ActivityListQuery();
         if (query != null && query.isBlank()) {
             throw queryError("q", "q must not be blank");
         }
@@ -88,7 +88,7 @@ public class ActivityResourceConverter {
                 new ContractProblemException.Violation("query", "/" + field, "INVALID", detail));
     }
 
-    public ActivitySummaryVO summary(ActivityListBO value) {
+    public ActivitySummaryVO summary(ActivityListItem value) {
         var result = new ActivitySummaryVO();
         if (value.getUnits()!=null) {
             result.setHostNames(value.getUnits().get("hostNames"));
@@ -180,7 +180,7 @@ public class ActivityResourceConverter {
         return result;
     }
 
-    public ActivitySubscriptionVO subscription(ActivitySubscriptionBO value) {
+    public ActivitySubscriptionVO subscription(ActivitySubscription value) {
         return new ActivitySubscriptionVO(value.subscribed(), time(value.subscribedAt()));
     }
 

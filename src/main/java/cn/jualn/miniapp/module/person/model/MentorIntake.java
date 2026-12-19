@@ -1,8 +1,8 @@
-package cn.jualn.miniapp.module.person.bo;
+package cn.jualn.miniapp.module.person.model;
 
 
-public final class MentorWorkflowBO {
-    private MentorWorkflowBO() {}
+public final class MentorIntake {
+    private MentorIntake() {}
     public record Candidate(String personId, String realName, String distinguishingLabel, boolean hasMentorProfile) {}
     public record Create(String realName, String position, String affiliation, String reason, String verificationReference) {}
 }

@@ -157,9 +157,9 @@ class PublicEventServiceImplTest {
         service.managementAudit(org.mockito.Mockito.mock(AdminAuditJournal.class));
 
         PublicEvent examInfo = PublicEvent.builder().id(88L).userId(20L).publishStatus(1).build();
-        PublicEventDetail detailBO = PublicEventDetail.builder().id(88L).build();
+        PublicEventDetail eventDetail = PublicEventDetail.builder().id(88L).build();
         when(examInfoMapper.selectByIdNotDeleted(88L)).thenReturn(examInfo);
-        when(examConverter.toDetail(examInfo)).thenReturn(detailBO);
+        when(examConverter.toDetail(examInfo)).thenReturn(eventDetail);
         when(mediaService.listAttachments(TargetType.EXAM, 88L)).thenReturn(List.of());
         when(timelineService.listTimelinesByTarget(TargetType.EXAM, 88L)).thenReturn(List.of());
         when(interactService.isLiked(TargetType.EXAM, 88L)).thenReturn(false);
@@ -168,7 +168,7 @@ class PublicEventServiceImplTest {
 
         PublicEventDetail result = service.queries().getExamDetail(88L);
 
-        assertEquals(detailBO, result);
+        assertEquals(eventDetail, result);
         assertEquals(3, result.getLikeCount());
         verify(mediaService).listAttachments(TargetType.EXAM, 88L);
         verify(timelineService).listTimelinesByTarget(TargetType.EXAM, 88L);

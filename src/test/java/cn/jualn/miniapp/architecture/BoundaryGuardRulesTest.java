@@ -22,7 +22,7 @@ class BoundaryGuardRulesTest {
         String http="cn.jualn.miniapp.module.fixture.Entry",service="cn.jualn.miniapp.module.fixture.UseCase";
         model.classes.put(http,RootHttpEntry.class);model.classes.put(service,RootCapability.class);
         assertTrue(model.http(http));assertTrue(model.capability(service));assertFalse(model.capability(http));
-        assertFalse(model.http("cn.jualn.miniapp.common.web.NameReadBO"));
+        assertFalse(model.http("cn.jualn.miniapp.common.web.NameReadResult"));
         assertFalse(model.http("org.springframework.web.context.WebApplicationContext"));
     }
 

@@ -7,7 +7,7 @@ import cn.jualn.miniapp.module.activity.web.management.AdminActivityConverter;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.model.ActivityCategory;
 import cn.jualn.miniapp.module.activity.model.query.ActivityDetail;
-import cn.jualn.miniapp.module.activity.model.management.AdminActivityDetailBO;
+import cn.jualn.miniapp.module.activity.model.management.AdminActivityDetail;
 import cn.jualn.miniapp.module.activity.web.management.AdminActivitySaveRequest;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -26,20 +26,20 @@ class AdminActivityConverterTest {
 
     @Test void unknownParticipationIsOmittedAndUnsupportedCodesNeverBecomeIndividual() throws Exception {
         for (Integer mode : java.util.Arrays.asList(null, 0, 1, 2)) {
-            var detail = converter.toDetailVO(AdminActivityDetailBO.builder().id(7L).participantMode(mode).build());
+            var detail = converter.toDetailVO(AdminActivityDetail.builder().id(7L).participantMode(mode).build());
             var json = new ObjectMapper().valueToTree(detail.draft());
             if (mode == null || mode == 0) assertTrue(!json.has("participantMode"));
             else assertEquals(mode == 1 ? "INDIVIDUAL" : "TEAM", json.path("participantMode").asText());
         }
         for (int mode : new int[]{-1, 3, 9}) {
             assertThrows(IllegalStateException.class, () -> converter.toDetailVO(
-                    AdminActivityDetailBO.builder().id(7L).participantMode(mode).build()));
+                    AdminActivityDetail.builder().id(7L).participantMode(mode).build()));
         }
         var request = validRequest();
         request.setParticipantMode(null);
-        assertNull(converter.toSaveBO(request, null, 9L).getParticipantMode());
+        assertNull(converter.toDraftCommand(request, null, 9L).getParticipantMode());
         request.setParticipantMode("UNKNOWN");
-        assertThrows(ContractProblemException.class, () -> converter.toSaveBO(request, null, 9L));
+        assertThrows(ContractProblemException.class, () -> converter.toDraftCommand(request, null, 9L));
         var publicConverter = new ActivityResourceConverter(new ObjectMapper());
         for (int mode : new int[]{0, 3, 9}) {
             var value = ActivityDetail.builder().id(7L).category(ActivityCategory.OTHER)
@@ -58,7 +58,7 @@ class AdminActivityConverterTest {
         request.setAttachments(List.of(attachment));
         request.setCoverAttachmentId("31");
 
-        var result = converter.toSaveBO(request, 7L, 9L);
+        var result = converter.toDraftCommand(request, 7L, 9L);
 
         assertTrue(result.isCanonicalFullReplacement());
         assertEquals("node-a", result.getTimelineItems().get(0).getNodeKey());
@@ -72,7 +72,7 @@ class AdminActivityConverterTest {
     void coverMustReferenceDraftAttachments() {
         var request = validRequest();
         request.setCoverAttachmentId("31");
-        assertThrows(ContractProblemException.class, () -> converter.toSaveBO(request, null, 9L));
+        assertThrows(ContractProblemException.class, () -> converter.toDraftCommand(request, null, 9L));
     }
 
     @Test
@@ -85,12 +85,12 @@ class AdminActivityConverterTest {
         action.setDescription("查看官网");
         action.setDisplayOrder(0);
         request.setActions(List.of(action));
-        assertThrows(ContractProblemException.class, () -> converter.toSaveBO(request, null, 9L));
+        assertThrows(ContractProblemException.class, () -> converter.toDraftCommand(request, null, 9L));
     }
 
     @Test
     void detailUsesZeroOrderForLegacyAttachmentWithoutSortOrder() {
-        var detail = AdminActivityDetailBO.builder().id(7L)
+        var detail = AdminActivityDetail.builder().id(7L)
                 .attachments(List.of(AttachmentMetadata.builder().id(31L).build()))
                 .build();
 
@@ -105,10 +105,10 @@ class AdminActivityConverterTest {
         request.getAudienceScope().setType("DEPARTMENTS");
         for (List<String> ids : List.of(List.of("information", "finance"), List.of("1", "unknown-department"))) {
             request.getAudienceScope().setDepartmentIds(ids);
-            var saved = converter.toSaveBO(request, 7L, 9L);
+            var saved = converter.toDraftCommand(request, 7L, 9L);
             assertEquals(ids, new ObjectMapper().readValue(saved.getAudienceDepartmentIds(),
                     new com.fasterxml.jackson.core.type.TypeReference<List<String>>() {}));
-            var detail = AdminActivityDetailBO.builder().id(7L)
+            var detail = AdminActivityDetail.builder().id(7L)
                     .audienceDepartmentIds(saved.getAudienceDepartmentIds()).build();
             assertEquals(ids, converter.toDetailVO(detail).draft().getAudienceScope().departmentIds());
         }
@@ -117,14 +117,14 @@ class AdminActivityConverterTest {
     @Test
     void distinguishesCampusFromAnOmittedDraftAudience() {
         var request = validRequest();
-        var campus = converter.toSaveBO(request, 7L, 9L);
+        var campus = converter.toDraftCommand(request, 7L, 9L);
         assertEquals("[]", campus.getAudienceDepartmentIds());
-        assertEquals("CAMPUS", converter.toDetailVO(AdminActivityDetailBO.builder().id(7L)
+        assertEquals("CAMPUS", converter.toDetailVO(AdminActivityDetail.builder().id(7L)
                 .audienceDepartmentIds(campus.getAudienceDepartmentIds()).build()).draft().getAudienceScope().type());
         request.setAudienceScope(null);
-        var unset = converter.toSaveBO(request, 7L, 9L);
+        var unset = converter.toDraftCommand(request, 7L, 9L);
         assertNull(unset.getAudienceDepartmentIds());
-        assertNull(converter.toDetailVO(AdminActivityDetailBO.builder().id(7L).build()).draft().getAudienceScope());
+        assertNull(converter.toDetailVO(AdminActivityDetail.builder().id(7L).build()).draft().getAudienceScope());
     }
 
     @Test
@@ -144,7 +144,7 @@ class AdminActivityConverterTest {
             return action;
         }).toList();
         request.setActions(actions);
-        var saved = converter.toSaveBO(request, 7L, 9L);
+        var saved = converter.toDraftCommand(request, 7L, 9L);
         var detail = ActivityDetail.builder().id(7L)
                 .category(ActivityCategory.OTHER).audienceDepartmentIds("[]")
                 .registrationMode(3).participantMode(1).publishStatus(1).lifecycleStatus(0)

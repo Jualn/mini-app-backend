@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.person.model.LocalMembership;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels.*;
 
 import cn.jualn.miniapp.module.activity.service.ActivityTestServices;
-import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationDetails;
 import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionCondition;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityReminderCatchUp;
 import cn.jualn.miniapp.module.activity.service.query.ActivityPublicHistory;
@@ -132,7 +132,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
             assertEquals(404,assertThrows(ContractProblemException.class,()->service.invalidateContract(activity+99999,id,"wrong activity",initial)).getStatus().value());
             assertEquals(428,assertThrows(ContractProblemException.class,()->service.invalidateContract(activity,id,"required",null)).getStatus().value());
             var results=race(()->{sessionActor(disposer);return service.invalidateContract(activity,id,"first A",initial);},()->{sessionActor(disposer);return service.invalidateContract(activity,id,"first B",initial);});
-            assertEquals(1,results.stream().filter(ActivityRegistrationBO.class::isInstance).count(),results.toString());
+            assertEquals(1,results.stream().filter(ActivityRegistrationDetails.class::isInstance).count(),results.toString());
             assertEquals(1,results.stream().filter(x->x instanceof ContractProblemException e && e.getStatus().value()==412).count());
             sessionActor(disposer);var row=registrations.selectById(id);assertEquals(2,row.getStatus());assertEquals(2,row.getContractVersion());
             String firstReason=row.getInvalidReason();var currentVersion=new RegistrationVersionCondition(id,2);
@@ -147,7 +147,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
             long other=user();db.update("INSERT INTO activity_registration(activity_id,user_id,form_data,status,form_version,submitted_at,created_at,updated_at) VALUES(?,?,'{\"student\":\"other\"}',1,'f1',NOW(),NOW(),NOW())",activity,other);
             long competing=db.queryForObject("SELECT MAX(id) FROM activity_registration",Long.class);var observed=new RegistrationVersionCondition(competing,1);
             var competition=race(()->{sessionActor(disposer);return service.invalidateContract(activity,competing,"administrative race",observed);},()->{UserContext.setUserId(other);try{return service.cancelMineContract(activity,observed);}finally{UserContext.clear();}});
-            assertEquals(1,competition.stream().filter(ActivityRegistrationBO.class::isInstance).count(),competition.toString());
+            assertEquals(1,competition.stream().filter(ActivityRegistrationDetails.class::isInstance).count(),competition.toString());
             assertEquals(1,competition.stream().filter(x->x instanceof ContractProblemException e && e.getStatus().value()==412).count());
             assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM activity_registration WHERE activity_id=? AND status=1",Integer.class,activity));
             long unknownUser=user();db.update("INSERT INTO activity_registration(activity_id,user_id,form_data,status,form_version,submitted_at,created_at,updated_at) VALUES(?,?,'{}',1,'f1',NOW(),NOW(),NOW())",activity,unknownUser);
@@ -241,8 +241,8 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
     @Test void businessAuthorizationMentorScopesAndOperationsDoNotCross() {
         var workflow=context.getBean(cn.jualn.miniapp.module.person.service.qualification.MentorWorkflowService.class);
         var mentors=context.getBean(cn.jualn.miniapp.module.person.service.qualification.MentorManagementService.class);
-        var created=workflow.create(1,new cn.jualn.miniapp.module.person.bo.MentorWorkflowBO.Create("Mentor A","Lecturer","College","verified","source-a"),key());
-        var other=workflow.create(1,new cn.jualn.miniapp.module.person.bo.MentorWorkflowBO.Create("Mentor B","Lecturer","College","verified","source-b"),key());
+        var created=workflow.create(1,new cn.jualn.miniapp.module.person.model.MentorIntake.Create("Mentor A","Lecturer","College","verified","source-a"),key());
+        var other=workflow.create(1,new cn.jualn.miniapp.module.person.model.MentorIntake.Create("Mentor B","Lecturer","College","verified","source-b"),key());
         long staff=user();String p=created.value().personId();
         String nonMentor=create("NotMentorCandidate").value().personId();
         assertTrue(queries().targetOptions(1,root(),"MENTOR_PROFILE_MAINTAIN","PERSON","NotMentorCandidate",20,null).items().isEmpty());
@@ -255,7 +255,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         var body=new cn.jualn.miniapp.module.person.model.qualification.MentorQualification.ProfileWrite("Updated","College","verified","source");
         mentors.put(staff,p,body,key(),mentors.get(staff,p).etag(),null);
         assertEquals(403,assertThrows(ContractProblemException.class,()->mentors.put(staff,other.value().personId(),body,key(),null,"*")).getStatus().value());
-        assertEquals(403,assertThrows(ContractProblemException.class,()->workflow.create(staff,new cn.jualn.miniapp.module.person.bo.MentorWorkflowBO.Create("No permission","Lecturer","College","verified","source"),key())).getStatus().value());
+        assertEquals(403,assertThrows(ContractProblemException.class,()->workflow.create(staff,new cn.jualn.miniapp.module.person.model.MentorIntake.Create("No permission","Lecturer","College","verified","source"),key())).getStatus().value());
         assertEquals(403,assertThrows(ContractProblemException.class,()->mentors.change(staff,p,new cn.jualn.miniapp.module.person.model.qualification.MentorQualification.QualificationChange("APPROVE",null,"verified","source"),key(),mentors.get(staff,p).etag())).getStatus().value());
     }
 
@@ -289,23 +289,23 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         var mentors=context.getBean(cn.jualn.miniapp.module.person.service.qualification.MentorManagementService.class);
         long creator=user(),binder=user(),accountA=user(),accountB=user();var platform=new Target("PLATFORM",null,null);
         grant(1,creator,root(),"MENTOR_CREATE",platform);
-        var command=new cn.jualn.miniapp.module.person.bo.MentorWorkflowBO.Create("Accountless mentor","Lecturer","College","verified","source");String request=key();
+        var command=new cn.jualn.miniapp.module.person.model.MentorIntake.Create("Accountless mentor","Lecturer","College","verified","source");String request=key();
         var result=workflow.create(creator,command,request);String p=result.value().personId();
         assertEquals(p,workflow.create(creator,command,request).value().personId());
         assertEquals("UNBOUND",result.value().bindingState());assertEquals("NOT_GRANTED",result.value().qualificationStatus());
         assertTrue(workflow.candidates(creator,"Accountless mentor",1,20).items().stream().anyMatch(c->c.personId().equals(p)));
         grant(1,binder,root(),"MENTOR_BINDING_MANAGE",new Target("PERSON",p,null));
         var initial=bindings.getMentorBinding(binder,p);
-        var associate=new cn.jualn.miniapp.module.person.bo.PersonnelAccountBO.BindingChange("ASSOCIATE",Long.toString(accountA),"verified","source-a");
+        var associate=new cn.jualn.miniapp.module.person.model.PersonnelAccounts.BindingChange("ASSOCIATE",Long.toString(accountA),"verified","source-a");
         var linked=bindings.changeMentorBinding(binder,p,associate,key(),initial.etag());
         String original=linked.value().bindingId();assertNotNull(original);
         assertEquals(1,context.getBean(cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper.class).confirmedAdminBinding(original));
-        var next=new cn.jualn.miniapp.module.person.bo.PersonnelAccountBO.BindingChange("ASSOCIATE",Long.toString(accountB),"verified","source-b");
+        var next=new cn.jualn.miniapp.module.person.model.PersonnelAccounts.BindingChange("ASSOCIATE",Long.toString(accountB),"verified","source-b");
         assertEquals(412,assertThrows(ContractProblemException.class,()->bindings.changeMentorBinding(binder,p,next,key(),initial.etag())).getStatus().value());
         var changed=bindings.changeMentorBinding(binder,p,next,key(),linked.etag());
         assertEquals(p,changed.value().personId());assertNotEquals(original,changed.value().bindingId());
         assertEquals("ENDED",db.queryForObject("SELECT status FROM person_account_binding WHERE id=?",String.class,original));
-        var end=new cn.jualn.miniapp.module.person.bo.PersonnelAccountBO.BindingChange("END",null,"verified","source-end");
+        var end=new cn.jualn.miniapp.module.person.model.PersonnelAccounts.BindingChange("END",null,"verified","source-end");
         bindings.changeMentorBinding(binder,p,end,key(),changed.etag());
         assertNull(bindings.getMentorBinding(binder,p).value().userId());
         assertEquals("NOT_GRANTED",mentors.get(binder,p).value().qualificationStatus());
@@ -313,7 +313,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
 
     @Test void businessAuthorizationHttpMentorCreationAndAccountAssociation() throws Exception {
         String request=key();
-        String body=json.writeValueAsString(new cn.jualn.miniapp.module.person.bo.MentorWorkflowBO.Create("HttpMentor","Lecturer","College","verified","source"));
+        String body=json.writeValueAsString(new cn.jualn.miniapp.module.person.model.MentorIntake.Create("HttpMentor","Lecturer","College","verified","source"));
         var created=wire("POST","/v1/admin/mentors",body,request,null,"application/json",201);
         String person=created.body().path("personId").asText();assertFalse(person.isBlank());
         assertEquals(person,wire("POST","/v1/admin/mentors",body,request,null,"application/json",201).body().path("personId").asText());
@@ -323,11 +323,11 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         long user=user();
         var options=wire("GET","/v1/admin/mentors/"+person+"/account-options?q="+user,null,null,null,"application/json",200);
         assertEquals(Long.toString(user),options.body().path("items").get(0).path("userId").asText());
-        var command=new cn.jualn.miniapp.module.person.bo.PersonnelAccountBO.BindingChange("ASSOCIATE",Long.toString(user),"verified","source");
+        var command=new cn.jualn.miniapp.module.person.model.PersonnelAccounts.BindingChange("ASSOCIATE",Long.toString(user),"verified","source");
         String path="/v1/admin/mentors/"+person+"/account-binding",commandKey=key();
         var linked=wire("POST",path,json.writeValueAsString(command),commandKey,initial.etag(),"application/json",200);
         assertEquals(linked.body().path("bindingId"),wire("POST",path,json.writeValueAsString(command),commandKey,initial.etag(),"application/json",200).body().path("bindingId"));
-        wire("POST",path,json.writeValueAsString(new cn.jualn.miniapp.module.person.bo.PersonnelAccountBO.BindingChange("END",null,"verified","source")),key(),"W/"+linked.etag(),"application/json",400);
+        wire("POST",path,json.writeValueAsString(new cn.jualn.miniapp.module.person.model.PersonnelAccounts.BindingChange("END",null,"verified","source")),key(),"W/"+linked.etag(),"application/json",400);
         wire("POST",path,"{\"reason\":\"verified\",\"verificationReference\":\"source\"}",key(),linked.etag(),"application/json",400);
         assertEquals(1,context.getBean(cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper.class).confirmedAdminBinding(linked.body().path("bindingId").asText()));
         wire("POST",path,"{\"action\":\"END\",\"personId\":\"forged\",\"reason\":\"verified\",\"verificationReference\":\"source\"}",key(),linked.etag(),"application/json",400);
@@ -383,11 +383,11 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         assertThrows(ContractProblemException.class,()->bindings.getPartyBinding(binder,destination,person));
         long account=user();var before=bindings.getPartyBinding(binder,org,person);
         assertEquals(Long.toString(account),directory.accounts(binder,org,person,Long.toString(account),1,8).items().get(0).userId());
-        var cmd=new cn.jualn.miniapp.module.person.bo.PersonnelAccountBO.BindingChange("ASSOCIATE",Long.toString(account),"verified","source");String intent=key();
+        var cmd=new cn.jualn.miniapp.module.person.model.PersonnelAccounts.BindingChange("ASSOCIATE",Long.toString(account),"verified","source");String intent=key();
         var linked=bindings.changePartyBinding(binder,org,person,cmd,intent,before.etag());
         assertEquals(linked.value(),bindings.changePartyBinding(binder,org,person,cmd,intent,before.etag()).value());
         assertEquals(1,context.getBean(cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper.class).confirmedAdminBinding(linked.value().bindingId()));
-        var end=new cn.jualn.miniapp.module.person.bo.PersonnelAccountBO.BindingChange("END",null,"verified","source");
+        var end=new cn.jualn.miniapp.module.person.model.PersonnelAccounts.BindingChange("END",null,"verified","source");
         assertEquals(412,assertThrows(ContractProblemException.class,()->bindings.changePartyBinding(binder,org,person,end,key(),before.etag())).getStatus().value());
         bindings.changePartyBinding(binder,org,person,end,key(),linked.etag());assertNull(bindings.getPartyBinding(binder,org,person).value().userId());
         assertEquals(person,directory.member(adder,org,person).personId());
@@ -409,7 +409,7 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         var options=wire("GET",base+"/account-options?q="+account,null,null,null,"application/json",200);
         assertTrue(options.body().path("items").get(0).path("userId").isTextual());
         var initial=wire("GET",base+"/account-binding",null,null,null,"application/json",200);
-        var cmd=new cn.jualn.miniapp.module.person.bo.PersonnelAccountBO.BindingChange("ASSOCIATE",Long.toString(account),"verified","source");
+        var cmd=new cn.jualn.miniapp.module.person.model.PersonnelAccounts.BindingChange("ASSOCIATE",Long.toString(account),"verified","source");
         String body=json.writeValueAsString(cmd),intent=key();
         var linked=wire("POST",base+"/account-binding",body,intent,initial.etag(),"application/json",200);
         assertEquals(Long.toString(account),linked.body().path("userId").asText());

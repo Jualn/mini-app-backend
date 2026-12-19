@@ -11,14 +11,14 @@ import cn.jualn.miniapp.module.person.service.facts.PersonReadContext;
 import cn.jualn.miniapp.module.person.service.binding.PersonBindingTransitions;
 import cn.jualn.miniapp.module.person.service.support.ManagedPersonJournal;
 
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.AuditPage;
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Create;
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Lifecycle;
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.MajorClassPatch;
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.NameChange;
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Profile;
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Provenance;
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Registration;
+import cn.jualn.miniapp.module.person.model.PersonHistory.AuditPage;
+import cn.jualn.miniapp.module.person.model.PersonProfiles.Create;
+import cn.jualn.miniapp.module.person.model.PersonProfiles.Lifecycle;
+import cn.jualn.miniapp.module.person.model.PersonProfiles.MajorClassPatch;
+import cn.jualn.miniapp.module.person.model.PersonProfiles.NameChange;
+import cn.jualn.miniapp.module.person.model.PersonProfiles.Profile;
+import cn.jualn.miniapp.module.person.model.PersonProfiles.Provenance;
+import cn.jualn.miniapp.module.person.model.PersonProfiles.Registration;
 
 import cn.jualn.miniapp.module.person.entity.ManagedPersonRows;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;

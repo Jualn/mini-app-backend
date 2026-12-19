@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ActivityPageBO {
+public class ActivityListQuery {
 
     /** Canonical opaque cursor; lastId is decoded by the Service for SQL pagination. */
     private String cursor;

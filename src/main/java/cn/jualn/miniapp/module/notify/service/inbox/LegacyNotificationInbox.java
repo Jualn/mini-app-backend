@@ -31,7 +31,7 @@ public class LegacyNotificationInbox {
 
         List<Notification> list = notificationMapper.selectLegacyInbox(userId, actualQuery.getLastId(), type,
                 actualQuery.getIsRead(), pageSize);
-        List<LegacyNotificationItem> resultList = notifyConverter.toBOList(list);
+        List<LegacyNotificationItem> resultList = notifyConverter.toInboxItems(list);
 
         PageResult<LegacyNotificationItem> result = PageResult.of(resultList, list.size() == pageSize);
         result.setNextCursor(resultList.isEmpty() ? null : resultList.get(resultList.size() - 1).getId());

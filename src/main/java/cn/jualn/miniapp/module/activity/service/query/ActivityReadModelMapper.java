@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.activity.service.query;
 import cn.jualn.miniapp.common.mapper.EnumConverter;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.model.query.ActivityDetail;
-import cn.jualn.miniapp.module.activity.model.query.ActivityListBO;
+import cn.jualn.miniapp.module.activity.model.query.ActivityListItem;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
@@ -36,7 +36,7 @@ public interface ActivityReadModelMapper {
     @Mapping(target = "evaluatedAt", ignore = true)
     @Mapping(target = "coverAttachment", ignore = true)
     @Mapping(target = "cardTimeline", ignore = true)
-    ActivityListBO toListBO(Activity activity);
+    ActivityListItem toListItem(Activity activity);
 
-    List<ActivityListBO> toListBOList(List<Activity> activities);
+    List<ActivityListItem> toListItems(List<Activity> activities);
 }

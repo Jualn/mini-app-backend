@@ -7,9 +7,9 @@ import java.util.List;
 
 @Data
 @Builder
-public class AdminActivityPageBO {
+public class AdminActivityPage {
 
-    private List<AdminActivityListBO> items;
+    private List<AdminActivityListItem> items;
     private Integer page;
     private Integer pageSize;
     private Long totalItems;

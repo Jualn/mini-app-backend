@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.person.web.profile;
 import cn.jualn.miniapp.module.person.web.PersonCountSerializer;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Namespace;
+import cn.jualn.miniapp.module.person.model.PersonIdentifiers.Namespace;
 
 public final class ManagedPersonVO {
     private ManagedPersonVO() {}

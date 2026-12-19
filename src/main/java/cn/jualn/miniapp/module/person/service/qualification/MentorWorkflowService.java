@@ -7,8 +7,8 @@ import cn.jualn.miniapp.module.person.model.qualification.MentorQualification;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactJournal;
 
 import cn.jualn.miniapp.module.person.PersonProblems;
-import cn.jualn.miniapp.module.person.bo.MentorWorkflowBO;
-import cn.jualn.miniapp.module.person.bo.PersonnelAccountBO;
+import cn.jualn.miniapp.module.person.model.MentorIntake;
+import cn.jualn.miniapp.module.person.model.PersonnelAccounts;
 import cn.jualn.miniapp.module.person.mapper.MentorWorkflowMapper;
 import cn.jualn.miniapp.module.person.mapper.QualificationMapper;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
@@ -40,7 +40,7 @@ public class MentorWorkflowService {
     private final MentorManagementService mentors;
     private final PersonnelJournal journal;
 
-    public PersonnelQueryModels.Page<MentorWorkflowBO.Candidate> candidates(long actor, String q, int page, int size) {
+    public PersonnelQueryModels.Page<MentorIntake.Candidate> candidates(long actor, String q, int page, int size) {
         page(page,size); q=text(q,100,"q"); var c=readers.open(actor);
         // New scoped capability is required; the old qualification duty does not gain personnel search.
         var d=access.decision(actor,c.evaluatedAt());
@@ -48,9 +48,9 @@ public class MentorWorkflowService {
         return new PersonnelQueryModels.Page<>(mapper.candidates(q,(long)(page-1)*size,size),page,size,mapper.candidateCount(q),instant(c.evaluatedAt()));
     }
 
-    public PersonnelQueryModels.Resource<MentorQualification.Mentor> create(long actor, MentorWorkflowBO.Create input, String key) {
+    public PersonnelQueryModels.Resource<MentorQualification.Mentor> create(long actor, MentorIntake.Create input, String key) {
         if(input==null) throw invalid("body");
-        var command=new MentorWorkflowBO.Create(text(input.realName(),100,"realName"),text(input.position(),200,"position"),
+        var command=new MentorIntake.Create(text(input.realName(),100,"realName"),text(input.position(),200,"position"),
                 text(input.affiliation(),200,"affiliation"),text(input.reason(),2000,"reason"),text(input.verificationReference(),256,"verificationReference"));
         var c=readers.open(PersonAuthorityGate.Access.EXCLUSIVE,actor);
         if(!MentorOperationAccess.allows(access.decision(actor,c.evaluatedAt()),"mentor:create",null)) throw PersonProblems.denied();
@@ -65,7 +65,7 @@ public class MentorWorkflowService {
         return result;
     }
 
-    public PersonnelQueryModels.Page<PersonnelAccountBO.AccountOption> accounts(long actor,String person,String q,int page,int size) {
+    public PersonnelQueryModels.Page<PersonnelAccounts.AccountOption> accounts(long actor,String person,String q,int page,int size) {
         page(page,size);q=text(q,100,"q");var c=readers.open(actor);
         access.writable(actor,"mentor:binding-manage",person,c.evaluatedAt());
         if(mentorRecords.mentor(person)==null) throw PersonProblems.missing();

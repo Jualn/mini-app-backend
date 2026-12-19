@@ -4,6 +4,6 @@ import java.util.List;
 
 /** Public Activity cursor page independent of the legacy numeric cursor response. */
 public record ActivityDiscoveryPage(
-        List<ActivityListBO> items,
+        List<ActivityListItem> items,
         String nextCursor) {
 }

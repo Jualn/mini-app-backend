@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 
 @Data
 @Builder
-public class AdminActivityListBO {
+public class AdminActivityListItem {
     private com.fasterxml.jackson.databind.JsonNode owner;
     private java.time.LocalDateTime deletedAt;
     private String stageState;

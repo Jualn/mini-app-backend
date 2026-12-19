@@ -195,7 +195,7 @@
         IS NOT NULL AND after_json=JSON_OBJECT()
     </update>
 
-    <select id="history" resultType="cn.jualn.miniapp.module.person.bo.ManagedPersonBO$Audit" useCache="false"
+    <select id="history" resultType="cn.jualn.miniapp.module.person.model.PersonHistory$Audit" useCache="false"
             flushCache="true">
         SELECT id AS change_id,person_id,operation,CAST(operator_user_id AS CHAR) AS
         operator_user_id,recorded_at,reason,verification_reference,aggregate_type AS aggregate_kind,aggregate_id AS

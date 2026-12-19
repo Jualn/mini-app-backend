@@ -158,13 +158,13 @@ class PersonFoundationTestFixture {
         var persons=context.getBean(cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper.class);
         var binding=persons.accountBinding(user);if(binding!=null) return binding.getPersonId();
         var profiles=context.getBean(ManagedPersonService.class);var links=context.getBean(ManagedPersonBindingService.class);
-        var profile=profiles.createManagedPerson(1,new cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Create("Synthetic person "+user,null,"explicit fixture","synthetic source"),key());
+        var profile=profiles.createManagedPerson(1,new cn.jualn.miniapp.module.person.model.PersonProfiles.Create("Synthetic person "+user,null,"explicit fixture","synthetic source"),key());
         if(user==1) {
             String id=key();db.update("INSERT INTO person_account_binding(id,user_id,person_id,status,revision,started_at,verification_method,source_reference,started_by) VALUES(?,1,?,'ACTIVE',1,UTC_TIMESTAMP(6),'ADMIN_MANUAL','explicit synthetic self-governance fixture',2)",id,profile.value().personId());
             db.update("UPDATE person_profile SET binding_revision=binding_revision+1 WHERE id=?",profile.value().personId());db.update("INSERT INTO person_account_binding_slot(user_id,revision) VALUES(1,1)");
         } else {
             var personSlot=links.getPersonAccountBinding(1,profile.value().personId()).value().version();var accountSlot=links.getAccountPersonBinding(1,user).value().version();
-            links.createUserPersonBinding(1,new cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Bind(profile.value().personId(),Long.toString(user),profile.value().version(),personSlot,accountSlot,"explicit fixture","synthetic source"),key());
+            links.createUserPersonBinding(1,new cn.jualn.miniapp.module.person.model.PersonBindings.Bind(profile.value().personId(),Long.toString(user),profile.value().version(),personSlot,accountSlot,"explicit fixture","synthetic source"),key());
         }
         return profile.value().personId();
     }

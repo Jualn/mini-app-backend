@@ -8,8 +8,8 @@ import cn.jualn.miniapp.module.person.web.PersonnelAuditResponse;
 
 
 import cn.dev33.satoken.stp.StpUtil;
-import cn.jualn.miniapp.module.person.bo.MentorWorkflowBO;
-import cn.jualn.miniapp.module.person.bo.PersonnelAccountBO;
+import cn.jualn.miniapp.module.person.model.MentorIntake;
+import cn.jualn.miniapp.module.person.model.PersonnelAccounts;
 import cn.jualn.miniapp.module.person.model.qualification.MentorQualification.ProfileWrite;
 import cn.jualn.miniapp.module.person.model.qualification.MentorQualification.QualificationChange;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
@@ -57,30 +57,30 @@ public class MentorQualificationController {
     }
 
     @GetMapping("/v1/admin/mentor-candidates")
-    public ResponseEntity<PersonnelQueryModels.Page<MentorWorkflowBO.Candidate>> mentorCandidates(@RequestParam String q, @RequestParam(defaultValue="1") int page, @RequestParam(defaultValue="20") int pageSize) {
+    public ResponseEntity<PersonnelQueryModels.Page<MentorIntake.Candidate>> mentorCandidates(@RequestParam String q, @RequestParam(defaultValue="1") int page, @RequestParam(defaultValue="20") int pageSize) {
         return ok(mentorWorkflow.candidates(admin(),q,page,pageSize));
     }
 
     @PostMapping("/v1/admin/mentors")
     public ResponseEntity<MentorResponses.Mentor> createMentor(@RequestBody byte[] input,@RequestHeader(value="Idempotency-Key",required=false) String key) {
-        return resource(mentorWorkflow.create(admin(),body(input,MentorWorkflowBO.Create.class),key),MentorResponseMapper::mentor);
+        return resource(mentorWorkflow.create(admin(),body(input,MentorIntake.Create.class),key),MentorResponseMapper::mentor);
     }
 
     @GetMapping("/v1/admin/mentors/{personId}/account-options")
-    public ResponseEntity<PersonnelQueryModels.Page<PersonnelAccountBO.AccountOption>> mentorAccounts(@PathVariable String personId,@RequestParam String q,@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int pageSize) {
+    public ResponseEntity<PersonnelQueryModels.Page<PersonnelAccounts.AccountOption>> mentorAccounts(@PathVariable String personId,@RequestParam String q,@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int pageSize) {
         return ok(mentorWorkflow.accounts(admin(),personId,q,page,pageSize));
     }
 
     @GetMapping("/v1/admin/mentors/{personId}/account-binding")
-    public ResponseEntity<PersonnelAccountBO.BindingView> mentorBinding(@PathVariable String personId) {
+    public ResponseEntity<PersonnelAccounts.BindingView> mentorBinding(@PathVariable String personId) {
         var result=mentorBindings.getMentorBinding(admin(),personId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).eTag(result.etag()).body(result.value());
     }
 
     @PostMapping("/v1/admin/mentors/{personId}/account-binding")
-    public ResponseEntity<PersonnelAccountBO.BindingView> changeMentorBinding(@PathVariable String personId,@RequestBody byte[] input,
+    public ResponseEntity<PersonnelAccounts.BindingView> changeMentorBinding(@PathVariable String personId,@RequestBody byte[] input,
             @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestHeader(value="If-Match",required=false) String match) {
-        var result=mentorBindings.changeMentorBinding(admin(),personId,body(input,PersonnelAccountBO.BindingChange.class),key,match);
+        var result=mentorBindings.changeMentorBinding(admin(),personId,body(input,PersonnelAccounts.BindingChange.class),key,match);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).eTag(result.etag()).body(result.value());
     }
 

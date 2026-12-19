@@ -715,6 +715,9 @@ class PostCommunityDatabaseTest {
         @Bean MentorQualification mentor(){var m=mock(MentorQualification.class);when(m.currentForOriginal(anyLong(),anyString())).thenAnswer(i->m.evaluate(i.getArgument(0)));return m;}
         @Bean cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization(){return mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class);}
         @Bean org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory redisConnection(){return new org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory("127.0.0.1",16381);}
+        @Bean cn.jualn.miniapp.infrastructure.cache.RedisPendingDeltas deltas(org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory c) {
+            return new cn.jualn.miniapp.infrastructure.cache.RedisPendingDeltas(new cn.jualn.miniapp.config.RedisConfig().redisTemplate(c));
+        }
         @Bean cn.jualn.miniapp.infrastructure.cache.RedisService redis(org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory c){return new cn.jualn.miniapp.infrastructure.cache.RedisService(new cn.jualn.miniapp.config.RedisConfig().redisTemplate(c));}
         @Bean AuditReservationService reservation(){var r=mock(AuditReservationService.class);when(r.reserveAuditLogs(any())).thenReturn(cn.jualn.miniapp.module.audit.api.AuditReservationResult.builder().textAuditLogId(1L).build());return r;}
         @Bean ContentSafetyInvalidation invalidation(){return mock(ContentSafetyInvalidation.class);}

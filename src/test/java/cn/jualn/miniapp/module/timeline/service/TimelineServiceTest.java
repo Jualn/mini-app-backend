@@ -31,15 +31,15 @@ class TimelineServiceTest {
     @Test
     void replaceTimelines_shouldInsertNewNodesWithoutDeletingOtherTargets() {
         TimelineService service = new TimelineService(timelineMapper, timelineConverter, targetValidator);
-        ReplaceTimelineCommand saveBO = ReplaceTimelineCommand.builder()
+        ReplaceTimelineCommand replacement = ReplaceTimelineCommand.builder()
                 .targetType(TargetType.ACTIVITY)
                 .targetId(11L)
                 .timelines(List.of(TimelineNodeDraft.builder().label("L1").sortOrder(1).build()))
                 .build();
-        when(timelineConverter.toTimelineList(saveBO)).thenReturn(List.of(Timeline.builder().label("L1").sortOrder(1).build()));
+        when(timelineConverter.toTimelineList(replacement)).thenReturn(List.of(Timeline.builder().label("L1").sortOrder(1).build()));
 
         when(timelineMapper.insert(any(Timeline.class))).thenReturn(1);
-        service.replaceTimelines(saveBO);
+        service.replaceTimelines(replacement);
 
         verify(targetValidator).assertExists(TargetType.ACTIVITY, 11L);
         verify(timelineMapper, org.mockito.Mockito.never()).delete(any());

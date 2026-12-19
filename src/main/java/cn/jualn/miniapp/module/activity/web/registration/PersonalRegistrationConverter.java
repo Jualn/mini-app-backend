@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.activity.web.registration;
 
 import cn.jualn.miniapp.config.TimeConfig;
-import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationDetails;
 import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionCondition;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 
@@ -32,7 +32,7 @@ public class PersonalRegistrationConverter {
         }
     }
 
-    public PersonalRegistrationVO toVO(ActivityRegistrationBO value) {
+    public PersonalRegistrationVO toVO(ActivityRegistrationDetails value) {
         String status = switch (Objects.requireNonNull(value.getStatus(), "registration status")) {
             case 1 -> "SUBMITTED";
             case 2 -> "CANCELLED";

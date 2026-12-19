@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.person.web.roster;
 
-import cn.jualn.miniapp.module.person.bo.PersonnelAccountBO;
+import cn.jualn.miniapp.module.person.model.PersonnelAccounts;
 import cn.jualn.miniapp.module.person.model.PersonnelQueryModels;
 import cn.jualn.miniapp.module.person.model.roster.PartyPersonnelEffect;
 import cn.jualn.miniapp.module.person.service.roster.PartyPersonnelDirectory;
@@ -63,7 +63,7 @@ public final class PartyPersonnelResponses {
 
     public record AccountOption(String userId, String nickname, boolean available) {}
     public record AccountPage(List<AccountOption> items, int page, int pageSize, long totalItems, Instant evaluatedAt) {
-        static AccountPage from(PersonnelQueryModels.Page<PersonnelAccountBO.AccountOption> value) {
+        static AccountPage from(PersonnelQueryModels.Page<PersonnelAccounts.AccountOption> value) {
             return new AccountPage(value.items().stream()
                     .map(item -> new AccountOption(item.userId(), item.nickname(), item.available())).toList(),
                     value.page(), value.pageSize(), value.totalItems(), value.evaluatedAt());
@@ -72,7 +72,7 @@ public final class PartyPersonnelResponses {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Binding(String personId, String userId, String nickname, String bindingId, String version, Instant evaluatedAt) {
-        static Binding from(PersonnelAccountBO.BindingView value) {
+        static Binding from(PersonnelAccounts.BindingView value) {
             return new Binding(value.personId(), value.userId(), value.nickname(), value.bindingId(),
                     value.version(), value.evaluatedAt());
         }

@@ -9,7 +9,7 @@ import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.entity.ActivityRegistration;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.activity.mapper.ActivityRegistrationMapper;
-import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationDetails;
 import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationWriteResult;
 import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionCondition;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityReminderCatchUp;
@@ -90,7 +90,7 @@ public class ActivityRegistrationService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public ActivityRegistrationBO replaceMineContract(Long activityId, String formVersion, JsonNode answers,
+    public ActivityRegistrationDetails replaceMineContract(Long activityId, String formVersion, JsonNode answers,
             RegistrationVersionCondition expectedVersion, String sessionId) {
         Long userId = UserContext.requireUserId();
         Activity activity = forms.lockVisible(activityId);
@@ -116,7 +116,7 @@ public class ActivityRegistrationService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public ActivityRegistrationBO cancelMineContract(Long activityId, RegistrationVersionCondition expectedVersion) {
+    public ActivityRegistrationDetails cancelMineContract(Long activityId, RegistrationVersionCondition expectedVersion) {
         Long userId = UserContext.requireUserId();
         Activity activity = forms.lockVisible(activityId);
         ActivityRegistration existing = records.mine(activityId, userId);
@@ -170,7 +170,7 @@ public class ActivityRegistrationService {
     }
 
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
-    public ActivityRegistrationBO invalidateContract(Long activityId, Long registrationId, String reason,
+    public ActivityRegistrationDetails invalidateContract(Long activityId, Long registrationId, String reason,
                                                       RegistrationVersionCondition expected) {
         long actor = AdminStpUtil.STP_LOGIC.getLoginIdAsLong();
         authorization.requireWork(actor, "ACTIVITY_REGISTRATION_DISPOSE", "ACTIVITY",

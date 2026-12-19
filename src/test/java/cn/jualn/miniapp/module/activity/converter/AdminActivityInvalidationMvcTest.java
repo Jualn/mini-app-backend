@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.activity.converter;
 
 import cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationResourceConverter;
 
-import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationDetails;
 import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionCondition;
 
 import org.springframework.http.HttpStatus;
@@ -48,7 +48,7 @@ class AdminActivityInvalidationMvcTest {
     @AfterAll static void save() throws Exception {Files.createDirectories(Path.of("target/unified-v1"));json.writerWithDefaultPrettyPrinter().writeValue(Path.of("target/unified-v1/registration-http.json").toFile(),evidence);}
     void capture(MvcResult result) throws Exception {var response=result.getResponse();evidence.add(Map.of("method","POST","path",path,"status",response.getStatus(),"cacheControl",Objects.toString(response.getHeader("Cache-Control"),""),"body",json.readTree(response.getContentAsString())));}
     @Test void successUsesRegistrationEtagAndFirstDispositionProjection() throws Exception {
-        var value=new ActivityRegistrationBO();value.setId(3L);value.setActivityId(7L);value.setUserId(11L);value.setStatus(2);value.setFormVersion("f1");value.setContractVersion(2L);value.setFormData(json.readTree("{\"name\":\"answer\"}"));
+        var value=new ActivityRegistrationDetails();value.setId(3L);value.setActivityId(7L);value.setUserId(11L);value.setStatus(2);value.setFormVersion("f1");value.setContractVersion(2L);value.setFormData(json.readTree("{\"name\":\"answer\"}"));
         var now=LocalDateTime.of(2026,11,3,10,0);value.setSubmittedAt(now);value.setUpdatedAt(now);value.setCancelledAt(now);value.setInvalidatedAt(now);value.setInvalidatedBy(9L);value.setInvalidReason("checked");
         when(service.invalidateContract(7L,3L,"checked",new RegistrationVersionCondition(3,1))).thenReturn(value);
         var result=mvc.perform(post(path).header("If-Match",tag).contentType("application/json").content("{\"reason\":\"checked\"}"))

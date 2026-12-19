@@ -41,7 +41,7 @@ public final class AdminNamesVO {
                                     AdminQuery.Problem problem) implements OrganizationItem {
     }
 
-    public static UserItem user(NameReadBO value) {
+    public static UserItem user(NameReadResult value) {
         return switch (value.status()) {
             case "READY" -> new UserReady(value.id(), value.status(), value.name());
             case "UNAVAILABLE" -> new UserUnavailable(value.id(), value.status());
@@ -50,7 +50,7 @@ public final class AdminNamesVO {
         };
     }
 
-    public static OrganizationItem organization(NameReadBO value) {
+    public static OrganizationItem organization(NameReadResult value) {
         return switch (value.status()) {
             case "READY" -> new OrganizationReady(value.id(), value.status(), value.name());
             case "UNAVAILABLE" -> new OrganizationUnavailable(value.id(), value.status());

@@ -141,11 +141,11 @@ class PointsNotificationDatabaseTest {
             assertEquals("POINT_APPLICATION",item.subject().type());assertNull(item.target());
             String payload=db.queryForObject("SELECT content_payload FROM notification WHERE id=?",String.class,item.id());
             assertFalse(payload.contains("private"));
-            var legacy=Mappers.getMapper(LegacyInboxMapping.class).toBO(notifications.selectOwned(Long.parseLong(item.id()),user));
+            var legacy=Mappers.getMapper(LegacyInboxMapping.class).toInboxItem(notifications.selectOwned(Long.parseLong(item.id()),user));
             assertEquals(item.type(),legacy.getType().name());
             center.batchRead(List.of(item.id()));
             assertNotNull(center.get(item.id()).readAt());
-            assertTrue(Mappers.getMapper(LegacyInboxMapping.class).toBO(notifications.selectOwned(Long.parseLong(item.id()),user)).getIsRead());
+            assertTrue(Mappers.getMapper(LegacyInboxMapping.class).toInboxItem(notifications.selectOwned(Long.parseLong(item.id()),user)).getIsRead());
         }
         assertEquals(0,center.summary(null).unreadCount());
         var legacyService=context.getBean(PersonalNotificationInbox.class);

@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.interact.service.count;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.infrastructure.cache.RedisService;
+import cn.jualn.miniapp.infrastructure.cache.RedisPendingDeltas;
 import cn.jualn.miniapp.module.interact.api.InteractionSubject;
 import cn.jualn.miniapp.module.interact.service.subject.InteractionSubjects;
 import java.util.LinkedHashSet;
@@ -16,7 +16,7 @@ import static org.mockito.Mockito.*;
 
 class InteractCountSyncTaskTest {
     private static final String INDEX = RedisKeyConstant.VIEW_DIRTY_SET;
-    private final RedisService redis = mock(RedisService.class);
+    private final RedisPendingDeltas redis = mock(RedisPendingDeltas.class);
     private final InteractionSubjects subjects = mock(InteractionSubjects.class);
     private final InteractCountSyncTask task = new InteractCountSyncTask(redis, subjects);
 
@@ -103,8 +103,8 @@ class InteractCountSyncTaskTest {
         verify(redis, times(2)).takePendingDelta(first, INDEX);
         verify(redis).takePendingDelta(remaining, INDEX);
         verify(subject).incrementViews(2L, 6L);
-        verify(redis, never()).sRemove(INDEX, first);
-        verify(redis, never()).sRemove(INDEX, remaining);
+        verify(redis, never()).removeInvalidMember(INDEX, first);
+        verify(redis, never()).removeInvalidMember(INDEX, remaining);
     }
 
     @Test
@@ -113,7 +113,7 @@ class InteractCountSyncTaskTest {
         when(redis.sampleMembers(INDEX, 512)).thenReturn(keys);
         task.syncInteractCounts();
         verify(redis).sampleMembers(INDEX, 512);
-        for (String key : keys) verify(redis).sRemove(INDEX, key);
+        for (String key : keys) verify(redis).removeInvalidMember(INDEX, key);
         verifyNoMoreInteractions(redis);
         verifyNoInteractions(subjects);
     }

@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.user.web.management;
 
 import cn.jualn.miniapp.common.web.AdminNamesVO;
 import cn.jualn.miniapp.common.web.AdminQuery;
-import cn.jualn.miniapp.common.web.NameReadBO;
+import cn.jualn.miniapp.common.web.NameReadResult;
 import cn.jualn.miniapp.module.user.enums.UserStatus;
 import cn.jualn.miniapp.module.user.service.management.AdminUserDetail;
 import cn.jualn.miniapp.module.user.service.management.AdminUserListItem;
@@ -17,11 +17,11 @@ public class AdminUserConverter {
 
     public AdminNamesVO.UserItem toNameItem(AdminUserName result) {
         var wire = switch (result.outcome()) {
-            case READABLE -> new NameReadBO(result.userId(), "READY", result.name(), null);
-            case UNAVAILABLE -> new NameReadBO(result.userId(), "UNAVAILABLE", null, null);
-            case DEPENDENCY_FAILURE -> new NameReadBO(result.userId(), "ERROR", null,
+            case READABLE -> new NameReadResult(result.userId(), "READY", result.name(), null);
+            case UNAVAILABLE -> new NameReadResult(result.userId(), "UNAVAILABLE", null, null);
+            case DEPENDENCY_FAILURE -> new NameReadResult(result.userId(), "ERROR", null,
                     new AdminQuery.Problem("/problems/service-unavailable", 503, "Read unavailable"));
-            case INTERNAL_FAILURE -> new NameReadBO(result.userId(), "ERROR", null,
+            case INTERNAL_FAILURE -> new NameReadResult(result.userId(), "ERROR", null,
                     new AdminQuery.Problem("/problems/internal-error", 500, "Read failed"));
         };
         return AdminNamesVO.user(wire);

@@ -1,12 +1,12 @@
 package cn.jualn.miniapp.module.activity.service.management;
 
-import cn.jualn.miniapp.module.activity.model.query.ActivityCreateBO;
-import cn.jualn.miniapp.module.activity.model.query.ActivityUpdateBO;
+import cn.jualn.miniapp.module.activity.model.management.CreateActivity;
+import cn.jualn.miniapp.module.activity.model.management.UpdateActivity;
 
 
 /** Retired user-write compatibility. Operations reject; supported capabilities are separate. */
 public interface ActivityService {
-    Long createActivity(ActivityCreateBO command);
-    void updateActivity(ActivityUpdateBO command);
+    Long createActivity(CreateActivity command);
+    void updateActivity(UpdateActivity command);
     void removeActivity(Long id);
 }

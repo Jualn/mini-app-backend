@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.activity.web.registration;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.web.StrongEtag;
-import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationDetails;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationService;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityRegistrationRecords;
 import cn.jualn.miniapp.module.activity.web.registration.PersonalRegistrationConverter;
@@ -50,7 +50,7 @@ public class CanonicalActivityRegistrationController {
 
     @GetMapping("/me")
     public ResponseEntity<PersonalRegistrationVO> mine(@PathVariable Long activityId) {
-        ActivityRegistrationBO value = records.getMine(activityId);
+        ActivityRegistrationDetails value = records.getMine(activityId);
         if (value == null) {
             throw ContractProblemException.notFound("registration not found");
         }
@@ -73,7 +73,7 @@ public class CanonicalActivityRegistrationController {
         return response(service.cancelMineContract(activityId, converter.versionCondition(ifMatch)), HttpStatus.OK, null);
     }
 
-    private ResponseEntity<PersonalRegistrationVO> response(ActivityRegistrationBO value, HttpStatus status, URI location) {
+    private ResponseEntity<PersonalRegistrationVO> response(ActivityRegistrationDetails value, HttpStatus status, URI location) {
         var builder = ResponseEntity.status(status).cacheControl(CacheControl.noStore())
                 .eTag(StrongEtag.of("activity-registration", value.getId(), version(value)));
         if (location != null) {
@@ -82,7 +82,7 @@ public class CanonicalActivityRegistrationController {
         return builder.body(converter.toVO(value));
     }
 
-    private long version(ActivityRegistrationBO value) {
+    private long version(ActivityRegistrationDetails value) {
         return Objects.requireNonNull(value.getContractVersion(), "registration version");
     }
 }

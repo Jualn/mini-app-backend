@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.activity.service.participation;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.activity.model.management.AdminActivityDetailBO;
+import cn.jualn.miniapp.module.activity.model.management.AdminActivityDetail;
 import cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityParticipationMapper;
@@ -192,7 +192,7 @@ public class ActivityParticipationManagement {
         }
     }
 
-    public void detail(AdminActivityDetailBO value) {
+    public void detail(AdminActivityDetail value) {
         var row = db.management(value.getId());
         if (row == null) return;
         value.setManagement(parse(json, row.management()));

@@ -3,7 +3,7 @@ package cn.jualn.miniapp.module.search.service.index;
 import cn.jualn.miniapp.config.TimeConfig;
 
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.module.activity.model.query.ActivitySearchBO;
+import cn.jualn.miniapp.module.activity.model.query.ActivitySearchDocument;
 import cn.jualn.miniapp.module.post.api.PostSearchDocument;
 import cn.jualn.miniapp.module.post.model.PostStatus;
 import cn.jualn.miniapp.module.search.mapper.SearchDocMapper;
@@ -34,7 +34,7 @@ class SearchIndex {
         );
     }
 
-    void syncActivity(ActivitySearchBO activity) {
+    void syncActivity(ActivitySearchDocument activity) {
         if (activity == null || activity.getId() == null) {
             return;
         }

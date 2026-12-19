@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.person.service.profile;
 
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Namespace;
+import cn.jualn.miniapp.module.person.model.PersonIdentifiers.Namespace;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;

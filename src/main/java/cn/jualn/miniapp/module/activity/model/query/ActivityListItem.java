@@ -13,7 +13,7 @@ import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ActivityListBO {
+public class ActivityListItem {
     private com.fasterxml.jackson.databind.JsonNode units;
     private Boolean allowRegistrationAfterStart;
     private String stageState;

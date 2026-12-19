@@ -47,14 +47,14 @@ public class AdminActivityController {
     public ResponseEntity<AdminActivityPageVO> list(@Valid AdminActivityPageQuery query) {
         AdminStpUtil.STP_LOGIC.checkLogin();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(converter.toPageVO(activityAdminQueries.pageAdminActivities(converter.toQueryBO(query))));
+                .body(converter.toPageVO(activityAdminQueries.pageAdminActivities(converter.toQuery(query))));
     }
 
     @PostMapping
     public ResponseEntity<AdminActivityDetailResourceVO> create(@RequestBody @Valid AdminActivitySaveRequest request) {
         AdminStpUtil.STP_LOGIC.checkLogin();
         long operatorId = AdminStpUtil.STP_LOGIC.getLoginIdAsLong();
-        Long id = activityDraftService.createAdminActivity(converter.toSaveBO(request, null, operatorId));
+        Long id = activityDraftService.createAdminActivity(converter.toDraftCommand(request, null, operatorId));
         var value = activityAdminQueries.getAdminActivityDetail(id);
         return ResponseEntity.created(URI.create("/v1/admin/activities/" + id)).cacheControl(CacheControl.noStore())
                 .eTag(StrongEtag.of("activity", id, version(value))).body(detail(value));
@@ -74,12 +74,12 @@ public class AdminActivityController {
             @RequestBody @Valid AdminActivitySaveRequest request) {
         AdminStpUtil.STP_LOGIC.checkLogin();
         var value = activityDraftService.replaceAdminActivity(
-                converter.toSaveBO(request, activityId, AdminStpUtil.STP_LOGIC.getLoginIdAsLong()), ifMatch);
+                converter.toDraftCommand(request, activityId, AdminStpUtil.STP_LOGIC.getLoginIdAsLong()), ifMatch);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .eTag(StrongEtag.of("activity", activityId, version(value))).body(detail(value));
     }
 
-    private AdminActivityDetailResourceVO detail(cn.jualn.miniapp.module.activity.model.management.AdminActivityDetailBO value) {
+    private AdminActivityDetailResourceVO detail(cn.jualn.miniapp.module.activity.model.management.AdminActivityDetail value) {
         var response = converter.toDetailVO(value);
         var references = response.draft().getAttachments();
         var ids = references == null ? java.util.List.<Long>of() : references.stream()
@@ -91,7 +91,7 @@ public class AdminActivityController {
                 items.stream().map(attachmentConverter::toReadVO).toList()));
     }
 
-    private long version(cn.jualn.miniapp.module.activity.model.management.AdminActivityDetailBO value) {
+    private long version(cn.jualn.miniapp.module.activity.model.management.AdminActivityDetail value) {
         return value.getContractVersion() == null ? 1L : value.getContractVersion();
     }
 }

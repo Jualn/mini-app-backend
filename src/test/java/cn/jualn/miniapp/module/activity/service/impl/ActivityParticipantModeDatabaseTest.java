@@ -79,7 +79,7 @@ class ActivityParticipantModeDatabaseTest {
         request.setAudienceScope(audience); request.setRegistrationMode("NONE"); request.setParticipantMode(mode);
         request.setTimeline(List.of()); request.setSections(List.of()); request.setActions(List.of());
         request.setContacts(List.of()); request.setAttachments(List.of());
-        return converter.toSaveBO(request, id, 9L);
+        return converter.toDraftCommand(request, id, 9L);
     }
     void replace(ActivityDraftCommand command) {
         var before = mapper.selectById(command.getId());

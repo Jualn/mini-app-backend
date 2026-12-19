@@ -1,8 +1,8 @@
 package cn.jualn.miniapp.module.activity.service.query;
 
 import cn.jualn.miniapp.module.activity.model.query.ActivityDetail;
-import cn.jualn.miniapp.module.activity.model.query.ActivityListBO;
-import cn.jualn.miniapp.module.activity.model.query.ActivityPageBO;
+import cn.jualn.miniapp.module.activity.model.query.ActivityListItem;
+import cn.jualn.miniapp.module.activity.model.query.ActivityListQuery;
 import cn.jualn.miniapp.module.activity.model.query.ActivityDiscoveryPage;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityEnrollmentService;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityParticipationPolicy;
@@ -144,25 +144,25 @@ public class ActivityQueries {
         return result;
     }
 
-    public ActivityDiscoveryPage pageActivityResources(ActivityPageBO query) {
+    public ActivityDiscoveryPage pageActivityResources(ActivityListQuery query) {
         if (cn.jualn.miniapp.web.PublicDisplay.isAnonymousRead()) {
             query.setAnonymousDisplay(true);
             if (query.getAudienceFilter() == null) query.setCampusAudienceOnly(false);
         }
         query.setAudienceUserId(UserContext.getUserId());
         query.setLastId(ActivityPublicCursorCodec.decode(query));
-        PageResult<ActivityListBO> page = pageActivityList(query);
-        var coverIds = page.getList().stream().map(ActivityListBO::getCoverAttachmentId)
+        PageResult<ActivityListItem> page = pageActivityList(query);
+        var coverIds = page.getList().stream().map(ActivityListItem::getCoverAttachmentId)
                 .filter(java.util.Objects::nonNull).toList();
         Map<Long, AttachmentMetadata> covers = mediaQueries.batchGetAttachments(coverIds);
         var ids = page.getList().stream().filter(item -> participationPolicy.platform(item.getRegistrationMode()))
-                .map(ActivityListBO::getId).toList();
+                .map(ActivityListItem::getId).toList();
         Map<Long, Long> counts = registrationForms.countSubmittedByActivityIds(ids);
         Map<Long, List<cn.jualn.miniapp.module.timeline.model.TimelineFact>> timelines =
                 timelineService.listTimelinesByTargets(TargetType.ACTIVITY,
-                        page.getList().stream().map(ActivityListBO::getId).toList());
+                        page.getList().stream().map(ActivityListItem::getId).toList());
         LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
-        for (ActivityListBO item : page.getList()) {
+        for (ActivityListItem item : page.getList()) {
             AttachmentMetadata cover = item.getCoverAttachmentId() == null ? null : covers.get(item.getCoverAttachmentId());
             if (cover != null && Integer.valueOf(TargetType.ACTIVITY.getCode()).equals(cover.getTargetType())
                     && item.getId().equals(cover.getTargetId())) {
@@ -300,7 +300,7 @@ public class ActivityQueries {
         activityDetail.setEnrolled(activityEnrollmentService.isEnrolled(activityId));
     }
 
-    private PageResult<ActivityListBO> pageActivityList(ActivityPageBO command) {
+    private PageResult<ActivityListItem> pageActivityList(ActivityListQuery command) {
         int pageSize = command.getPageSize();
 
         // 复杂动态SQL下沉到Mapper XML，Service层只做业务编排
@@ -319,9 +319,9 @@ public class ActivityQueries {
             activities = activities.subList(0, pageSize);
         }
 
-        List<ActivityListBO> list = activityConverter.toListBOList(activities);
+        List<ActivityListItem> list = activityConverter.toListItems(activities);
         for (int index = 0; index < list.size(); index++) {
-            ActivityListBO item = list.get(index);
+            ActivityListItem item = list.get(index);
             item.setUnits(participation.units(activities.get(index).getId()));
             item.setAllowRegistrationAfterStart(activities.get(index).getAllowRegistrationAfterStart());
             item.setRegistrationMode(activities.get(index).getRegistrationMode());

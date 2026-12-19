@@ -6,7 +6,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @Data
-public class ActivityRegistrationBO {
+public class ActivityRegistrationDetails {
     private String sessionId;
     private Long contractVersion;
     private String formVersion;

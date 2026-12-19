@@ -295,7 +295,7 @@
         SELECT COUNT(*) FROM activity
         <include refid="registrationCandidateFilter"/>
     </select>
-    <select id="statistics" resultType="cn.jualn.miniapp.module.activity.model.query.ActivityStatisticsBO">
+    <select id="statistics" resultType="cn.jualn.miniapp.module.activity.model.query.ActivityStatistics">
         SELECT (SELECT COUNT(*) FROM activity_registration WHERE activity_id = a.id AND status = 1) AS submitted_count,
             (SELECT COUNT(*) FROM activity_registration WHERE activity_id = a.id AND status IN (2,3)) AS cancelled_count,
             (SELECT COUNT(*) FROM activity_registration WHERE activity_id = a.id) AS registration_total,

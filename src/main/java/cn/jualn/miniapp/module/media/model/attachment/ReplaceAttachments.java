@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.util.List;
 
 /**
- * 附件覆盖保存 BO（服务层/跨服务传输）。
+ * 附件覆盖保存命令。
  */
 @Data
 @Builder

@@ -66,7 +66,7 @@ WxClient
 - 业务模块决定通知类型、用户可见快照和业务目标。
 - Delivery 层分别决定是否存在 `WECHAT_MINI_PROGRAM`、`WECHAT_OFFICIAL_ACCOUNT` 渠道意图，并持久化每个渠道结果；禁止使用笼统 `WECHAT`。
 - WeChat Integration 按渠道解析身份与 permission、选择独立模板、把稳定字段映射成各自 provider DTO、调用对应 API，并分别分类 provider 结果。
-- `WxClient` 只负责 token、HTTP、序列化、微信响应码和一次受控 token refresh；不读取业务表，不判断 Activity/PublicEvent 状态，不创建 Notification。
+- `WxClient` 负责 HTTP 调用、序列化、微信响应码和一次受控的失效重试。`WxCredentials` 管理各账号的 token、JS-SDK 票据缓存和刷新锁。两者不读取业务表，不判断 Activity/PublicEvent 状态，不创建 Notification。
 - Integration 不得依赖 ActivityMapper、PublicEventMapper、NotifyPlan Entity 或业务 Controller DTO；模板映射只消费业务 owner 冻结的快照，不回查主体补字段。
 
 ## 2. 微信身份不是一个 openid

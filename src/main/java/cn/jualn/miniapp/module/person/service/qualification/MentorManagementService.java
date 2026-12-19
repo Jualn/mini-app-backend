@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.person.service.qualification;
 
 import org.springframework.http.HttpStatus;
-import cn.jualn.miniapp.module.person.bo.MentorWorkflowBO;
+import cn.jualn.miniapp.module.person.model.MentorIntake;
 import cn.jualn.miniapp.module.person.service.facts.PersonReadContext;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
@@ -99,7 +99,7 @@ public class MentorManagementService {
         var context=readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE,actor);
         return putWithin(actor,person,input,key,match,none,context);
     }
-    public Resource<Mentor> createWithin(long actor,String person,MentorWorkflowBO.Create input,String key,
+    public Resource<Mentor> createWithin(long actor,String person,MentorIntake.Create input,String key,
                                         PersonReadContext c) {
         return writeWithin(actor,person,new ProfileWrite(input.position(),input.affiliation(),input.reason(),input.verificationReference()),key,null,"*",c,
                 "createMentorWithPerson","MENTOR_DIRECTORY",input);

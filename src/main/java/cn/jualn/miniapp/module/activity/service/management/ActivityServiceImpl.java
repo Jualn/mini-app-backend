@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.activity.service.management;
 
-import cn.jualn.miniapp.module.activity.model.query.ActivityCreateBO;
-import cn.jualn.miniapp.module.activity.model.query.ActivityUpdateBO;
+import cn.jualn.miniapp.module.activity.model.management.CreateActivity;
+import cn.jualn.miniapp.module.activity.model.management.UpdateActivity;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import org.springframework.stereotype.Service;
@@ -17,7 +17,7 @@ public class ActivityServiceImpl implements ActivityService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long createActivity(ActivityCreateBO command) {
+    public Long createActivity(CreateActivity command) {
         throw ContractProblemException.conflict("conflict", "活动由运维管理，请使用管理端接口");
     }
 
@@ -26,7 +26,7 @@ public class ActivityServiceImpl implements ActivityService {
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateActivity(ActivityUpdateBO command) {
+    public void updateActivity(UpdateActivity command) {
         throw ContractProblemException.conflict("conflict", "活动由运维管理，请使用管理端接口");
     }
 

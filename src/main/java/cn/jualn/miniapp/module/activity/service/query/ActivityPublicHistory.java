@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.activity.service.query;
 
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.module.activity.model.query.RegisteredActivityBO;
+import cn.jualn.miniapp.module.activity.model.query.RegisteredActivity;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.timeline.model.TimelineFact;
@@ -32,7 +32,7 @@ public class ActivityPublicHistory {
         }
     }
 
-    public RegisteredActivityBO read(Activity activity, LocalDateTime now) {
+    public RegisteredActivity read(Activity activity, LocalDateTime now) {
         PublicFacts facts = null;
         if (Integer.valueOf(1).equals(activity.getPublishStatus()) && activity.getDeletedAt() == null) {
             facts = facts(activity);
@@ -42,7 +42,7 @@ public class ActivityPublicHistory {
                 throw new IllegalStateException("Invalid retained public activity summary", invalid);
             }
         }
-        return new RegisteredActivityBO(activity.getId(), facts == null ? "活动信息暂不可用" : facts.title(),
+        return new RegisteredActivity(activity.getId(), facts == null ? "活动信息暂不可用" : facts.title(),
                 facts == null ? null : facts.category(), facts == null ? null : facts.organizer(),
                 facts == null ? null : facts.primaryLocation(), facts == null ? null : facts.main(),
                 activity.getPublishStatus(), activity.getLifecycleStatus(),

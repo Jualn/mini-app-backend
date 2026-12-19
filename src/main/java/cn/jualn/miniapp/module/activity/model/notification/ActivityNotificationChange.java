@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ActivityEnrollBO {
+public class ActivityNotificationChange {
 
     private Long activityId;
     private Integer type;

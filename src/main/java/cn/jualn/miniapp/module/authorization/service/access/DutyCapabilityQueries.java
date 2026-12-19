@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.authorization.service.access;
 
+import cn.jualn.miniapp.module.authorization.model.RbacQueryResults;
 import cn.jualn.miniapp.module.person.api.PersonBusinessScope;
 import cn.jualn.miniapp.module.authorization.service.access.DutySummary.DutySummaryItem;
 
@@ -39,7 +40,7 @@ public class DutyCapabilityQueries {
     private final UnifiedDutyReader reader;
     private final PersonBusinessScopes persons;
 
-    public record AdminContext(RbacQueryService.CapabilitiesBO capabilities,
+    public record AdminContext(RbacQueryResults.Capabilities capabilities,
                                List<String> effectiveDutyCodes, boolean hasDelegationHistory) {}
 
     // One gate, actor and evaluation instant for grants, scope boundaries and duty flags.
@@ -55,7 +56,7 @@ public class DutyCapabilityQueries {
                 .map(DutySummaryItem::dutyCode).toList();
         boolean history = mapper.hasDelegationHistory(actor);
         if (!summary.refreshAfter().isAfter(rbac.now())) throw AdminQuery.unavailable();
-        return new AdminContext(new RbacQueryService.CapabilitiesBO(decision, summary.refreshAfter()), effective, history);
+        return new AdminContext(new RbacQueryResults.Capabilities(decision, summary.refreshAfter()), effective, history);
     }
 
     private record EvaluatedDuties(LocalDateTime refreshAfter, List<DutySummaryItem> items) {}

@@ -57,7 +57,7 @@ class PersonalReportsTest {
     }
 
     @Test
-    void createReport_shouldPersistAndReturnBO() {
+    void createReport_shouldPersistAndReturnResult() {
         // MySQL supplies these defaults; this unit fixture does not execute INSERT.
         org.mockito.Mockito.doAnswer(invocation -> {
             Report row = invocation.getArgument(0);

@@ -10,16 +10,14 @@ import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Redis 基础设施封装。
  *
- * <p>业务层统一通过本类访问 Redis，禁止在 Service 中直接注入 RedisTemplate。</p>
+ * <p>普通缓存使用本类，近似计数增量由 {@link RedisPendingDeltas} 维护。</p>
  *
  * <h2>读取方法选择原则</h2>
  * <pre>
@@ -50,8 +48,7 @@ import java.util.concurrent.atomic.AtomicLong;
 @Service
 @RequiredArgsConstructor
 public class RedisService {
-    private static final long FAILURE_LOG_INTERVAL_NANOS = TimeUnit.SECONDS.toNanos(30);
-    private final AtomicLong lastFailureLogAt = new AtomicLong();
+    private final RedisFailureLog failures = new RedisFailureLog(log);
 
     private final RedisTemplate<String, Object> redisTemplate;
 
@@ -74,7 +71,7 @@ public class RedisService {
         try {
             redisTemplate.opsForValue().set(key, value);
         } catch (Exception e) {
-            logFailure("set", e);
+            failures.recordFailure("set", e);
         }
     }
 
@@ -93,7 +90,7 @@ public class RedisService {
         try {
             redisTemplate.opsForValue().set(key, value, timeout.toMillis(), TimeUnit.MILLISECONDS);
         } catch (Exception e) {
-            logFailure("set", e);
+            failures.recordFailure("set", e);
         }
     }
 
@@ -197,7 +194,7 @@ public class RedisService {
             }
             return result;
         } catch (Exception e) {
-            logFailure("multiGet", e);
+            failures.recordFailure("multiGet", e);
             return Map.of(); // 全量降级，调用方走 DB
         }
     }
@@ -225,7 +222,7 @@ public class RedisService {
 
             return result;
         } catch (Exception e) {
-            logFailure("multiGetLong", e);
+            failures.recordFailure("multiGetLong", e);
             return Map.of();
         }
     }
@@ -274,7 +271,7 @@ public class RedisService {
                 return null; // pipeline 模式下 callback 必须返回 null
             });
         } catch (Exception e) {
-            logFailure("multiSet", e);
+            failures.recordFailure("multiSet", e);
         }
     }
 
@@ -334,7 +331,7 @@ public class RedisService {
         try {
             return redisTemplate.opsForValue().increment(key, delta);
         } catch (Exception e) {
-            logFailure("increment", e);
+            failures.recordFailure("increment", e);
             return null;
         }
     }
@@ -367,7 +364,7 @@ public class RedisService {
 
             return !results.isEmpty() ? (Long) results.get(0) : null;
         } catch (Exception e) {
-            logFailure("incrementByAndRefresh", e);
+            failures.recordFailure("incrementByAndRefresh", e);
             return null;
         }
     }
@@ -391,7 +388,7 @@ public class RedisService {
         try {
             return redisTemplate.delete(key);
         } catch (Exception e) {
-            logFailure("delete", e);
+            failures.recordFailure("delete", e);
             return false;
         }
     }
@@ -421,7 +418,7 @@ public class RedisService {
         try {
             return Boolean.TRUE.equals(redisTemplate.opsForValue().setIfAbsent(key, value, timeout));
         } catch (Exception e) {
-            logFailure("setIfAbsent", e);
+            failures.recordFailure("setIfAbsent", e);
             return false;
         }
     }
@@ -439,7 +436,7 @@ public class RedisService {
         try {
             return Boolean.TRUE.equals(redisTemplate.expire(key, timeout));
         } catch (Exception e) {
-            logFailure("expire", e);
+            failures.recordFailure("expire", e);
             return false;
         }
     }
@@ -463,7 +460,7 @@ public class RedisService {
         try {
             return redisTemplate.opsForZSet().incrementScore(key, member, delta);
         } catch (Exception e) {
-            logFailure("zIncrementScore", e);
+            failures.recordFailure("zIncrementScore", e);
             return null;
         }
     }
@@ -486,81 +483,8 @@ public class RedisService {
             Long removed = redisTemplate.opsForZSet().removeRange(key, start, end);
             return removed != null ? removed : 0L;
         } catch (Exception e) {
-            logFailure("zRemoveRange", e);
+            failures.recordFailure("zRemoveRange", e);
             return 0L;
-        }
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // 近似增量与扫描索引。脚本只串行化同一 Redis 内的竞争，不跨 MySQL 保证提交。
-    // 脚本依赖单实例或同槽；现有两类 key 不保证在 Redis Cluster 内同槽。
-    // 集合成员沿用现有模板的值序列化；KEYS 是原始字符串，两个字节序列不可混用。
-    private static final DefaultRedisScript<String> ADD_PENDING = new DefaultRedisScript<>("""
-            redis.call('SADD', KEYS[2], ARGV[1])
-            redis.call('INCRBY', KEYS[1], ARGV[2])
-            redis.call('PEXPIRE', KEYS[1], ARGV[3])
-            return 'OK'
-            """, String.class);
-
-    private static final DefaultRedisScript<String> TAKE_PENDING = new DefaultRedisScript<>("""
-            if redis.call('SISMEMBER', KEYS[2], ARGV[1]) == 0 then return '0' end
-            local value = redis.call('GET', KEYS[1])
-            if value and (not string.match(value, '^%d+$') or #value > 19 or
-                          (#value == 19 and value > '9223372036854775807')) then
-                return redis.error_reply('Invalid pending counter')
-            end
-            redis.call('SREM', KEYS[2], ARGV[1])
-            if not value then return '0' end
-            redis.call('DEL', KEYS[1])
-            return value
-            """, String.class);
-
-    /** Register first: a failed INCR may leave an empty marker, never a new unmarked increment. */
-    public boolean addPendingDelta(String key, String index, long delta, Duration ttl) {
-        if (delta <= 0 || ttl.toMillis() <= 0) throw new IllegalArgumentException("Positive delta and TTL required");
-        try {
-            return "OK".equals(redisTemplate.execute(ADD_PENDING, RedisSerializer.byteArray(),
-                    redisTemplate.getStringSerializer(), List.of(key, index), setMember(key),
-                    Long.toString(delta).getBytes(StandardCharsets.US_ASCII),
-                    Long.toString(ttl.toMillis()).getBytes(StandardCharsets.US_ASCII)));
-        } catch (RuntimeException failure) {
-            logFailure("addPendingDelta", failure);
-            return false;
-        }
-    }
-
-    /** 0 means expired/already taken. Null means unknown outcome: don't delete again or issue a DB write. */
-    public Long takePendingDelta(String key, String index) {
-        try {
-            String value = redisTemplate.execute(TAKE_PENDING, RedisSerializer.byteArray(),
-                    redisTemplate.getStringSerializer(), List.of(key, index), setMember(key));
-            return value == null ? null : Long.valueOf(value);
-        } catch (RuntimeException failure) {
-            logFailure("takePendingDelta", failure);
-            return null;
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private byte[] setMember(String key) {
-        var serializer = (RedisSerializer<Object>) redisTemplate.getValueSerializer();
-        return Objects.requireNonNull(serializer.serialize(key));
-    }
-
-    /** Non-destructive sample. Multiple scanners may receive the same key; only the atomic take grants a delta. */
-    public Set<String> sampleMembers(String index, int limit) {
-        if (limit <= 0) throw new IllegalArgumentException("Positive sample size required");
-        try {
-            Set<Object> sample = redisTemplate.opsForSet().distinctRandomMembers(index, limit);
-            if (sample == null || sample.isEmpty()) return Set.of();
-            Set<String> result = new HashSet<>();
-            for (Object member : sample) {
-                if (member instanceof String key) result.add(key);
-            }
-            return result;
-        } catch (RuntimeException failure) {
-            logFailure("sampleMembers", failure);
-            return Set.of();
         }
     }
 
@@ -576,30 +500,7 @@ public class RedisService {
             Long added = redisTemplate.opsForSet().add(key, (Object[]) members);
             return added != null ? added : 0L;
         } catch (Exception e) {
-            logFailure("sAdd", e);
-            return 0L;
-        }
-    }
-
-    /**
-     * 从集合中移除一个或多个成员（SREM）。
-     *
-     * 不用于增量提交后的清理，提交期间可能已有新成员。
-     *
-     * @param key     集合 key
-     * @param members 要移除的成员
-     * @return 实际移除数量；异常返回 0
-     */
-    public long sRemove(String key, Object... members) {
-        if (!StringUtils.hasText(key) || members == null || members.length == 0) {
-            return 0L;
-        }
-
-        try {
-            Long removed = redisTemplate.opsForSet().remove(key, members);
-            return removed != null ? removed : 0L;
-        } catch (Exception e) {
-            logFailure("sRemove", e);
+            failures.recordFailure("sAdd", e);
             return 0L;
         }
     }
@@ -617,7 +518,7 @@ public class RedisService {
         try {
             return redisTemplate.opsForValue().get(key);
         } catch (Exception e) {
-            logFailure("get", e);
+            failures.recordFailure("get", e);
             return null;
         }
     }
@@ -631,7 +532,7 @@ public class RedisService {
             redisTemplate.opsForValue().set(key, value, timeout);
             return true;
         } catch (RuntimeException failure) {
-            logFailure("setCacheProjection", failure);
+            failures.recordFailure("setCacheProjection", failure);
             return false;
         }
     }
@@ -647,7 +548,7 @@ public class RedisService {
         try {
             redisTemplate.opsForValue().set(key, value, timeout);
         } catch (Exception e) {
-            logFailure("setRequired", e);
+            failures.recordFailure("setRequired", e);
             throw new IllegalStateException("required Redis state write failed", e);
         }
     }
@@ -664,7 +565,7 @@ public class RedisService {
             Object value = redisTemplate.opsForValue().getAndDelete(key);
             return value instanceof String text ? text : null;
         } catch (Exception e) {
-            logFailure("getAndDeleteString", e);
+            failures.recordFailure("getAndDeleteString", e);
             return null;
         }
     }
@@ -682,18 +583,8 @@ public class RedisService {
             Long deleted = redisTemplate.execute(script, List.of(key), expectedValue);
             return Long.valueOf(1L).equals(deleted);
         } catch (Exception e) {
-            logFailure("deleteIfValueMatches", e);
+            failures.recordFailure("deleteIfValueMatches", e);
             return false;
-        }
-    }
-
-    private void logFailure(String operation, Exception failure) {
-        long now = System.nanoTime();
-        long previous = lastFailureLogAt.get();
-        if ((previous == 0 || now - previous >= FAILURE_LOG_INTERVAL_NANOS)
-                && lastFailureLogAt.compareAndSet(previous, now)) {
-            log.warn("result=degraded errorCategory=redis operation={} exceptionType={}",
-                    operation, failure.getClass().getSimpleName());
         }
     }
 

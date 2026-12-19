@@ -125,11 +125,11 @@ class PostServiceImplTest {
     void getPostDetail_shouldLoadFreshPermissionAndDictionaryProjection() {
         var service = new cn.jualn.miniapp.module.post.service.query.PostQueries(org.mockito.Mockito.mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class), organization, new cn.jualn.miniapp.module.post.service.mentor.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.mentor.UnavailableMentorQualification()), new cn.jualn.miniapp.module.post.service.PostCursorCodec(), postMapper, projections, mediaService, userService, interactionCounts, interactService);
         Post post = Post.builder().postType("NORMAL").id(88L).userId(11L).status(PostStatus.PUBLISHED.getCode()).auditStatus(AuditStatus.PASS.getCode()).build();
-        PostDetail detailBO = PostDetail.builder().id(88L).build();
+        PostDetail postDetail = PostDetail.builder().id(88L).build();
         when(postMapper.selectOne(any())).thenReturn(post);
         when(userService.getSimpleInfo(11L)).thenReturn(UserBrief.builder().id(11L).nickname("author").build());
         when(mediaService.listSimpleAttachments(TargetType.POST, 88L)).thenReturn(List.of());
-        when(projections.toDetail(post)).thenReturn(detailBO);
+        when(projections.toDetail(post)).thenReturn(postDetail);
         when(interactService.isLiked(TargetType.POST, 88L)).thenReturn(false);
 
         when(postMapper.communityLikeCount(88L)).thenReturn(5);
@@ -152,7 +152,7 @@ class PostServiceImplTest {
     }
 
     @Test
-    void createPost_shouldReturnListBOAndEnqueueBatchAudit() {
+    void createPost_shouldReturnListItemAndEnqueueBatchAudit() {
         UserContext.setUserId(7L);
         PostServiceImpl service = new PostServiceImpl(organization, new cn.jualn.miniapp.module.post.service.mentor.PostCommentPermissions(new cn.jualn.miniapp.module.post.service.mentor.UnavailableMentorQualification()), postMapper, mediaService, mediaService, userService, org.mockito.Mockito.mock(cn.jualn.miniapp.module.user.service.account.UserAccountService.class), redisService, auditReservationService);
 

@@ -40,7 +40,7 @@ public interface ActivityMapper extends BaseMapper<Activity> {
     @org.apache.ibatis.annotations.Select("SELECT COUNT(*) > 0 FROM activity WHERE id = #{id} AND deleted_at IS NULL AND publish_status = 1")
     boolean existsPublicById(@org.apache.ibatis.annotations.Param("id") Long id);
 
-    cn.jualn.miniapp.module.activity.model.query.ActivityStatisticsBO statistics(@Param("id") long id);
+    cn.jualn.miniapp.module.activity.model.query.ActivityStatistics statistics(@Param("id") long id);
     List<cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationCandidates.Item> registrationCandidates(
             @Param("q") String q, @Param("offset") long offset, @Param("limit") int limit);
     long countRegistrationCandidates(@Param("q") String q);

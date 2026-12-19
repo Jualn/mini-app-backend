@@ -2,5 +2,5 @@ package cn.jualn.miniapp.module.activity.model.notification;
 
 import java.time.LocalDateTime;
 
-public record ActivitySubscriptionBO(boolean subscribed, LocalDateTime subscribedAt) {
+public record ActivitySubscription(boolean subscribed, LocalDateTime subscribedAt) {
 }

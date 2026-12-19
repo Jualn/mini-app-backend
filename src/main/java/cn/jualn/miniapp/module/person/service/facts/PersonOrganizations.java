@@ -14,7 +14,7 @@ import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.pag
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
 import org.springframework.transaction.annotation.Isolation;
 import cn.jualn.miniapp.common.web.AdminQuery;
-import cn.jualn.miniapp.common.web.NameReadBO;
+import cn.jualn.miniapp.common.web.NameReadResult;
 import cn.jualn.miniapp.common.web.NameRow;
 import cn.jualn.miniapp.module.person.model.PersonOrganization;
 import cn.jualn.miniapp.module.person.service.facts.ChangePersonOrganization;
@@ -65,13 +65,13 @@ public class PersonOrganizations {
         return journal.result(PersonProjection.organization(org(id)), 200, null);
     }
 
-    public List<NameReadBO> organizationNames(long actor, List<String> ids) {
+    public List<NameReadResult> organizationNames(long actor, List<String> ids) {
         var c = readers.open(actor);
         capability(actor, Domain.ORGANIZATION, false, c.evaluatedAt());
         var local = readers.localOrganizationDuties(actor, c.evaluatedAt());
         boolean root = readers.rootOwner(actor, c.evaluatedAt());
         var sources = root ? List.<PersonRows.Scope>of() : scopes(actor);
-        var results = new LinkedHashMap<String, NameReadBO>();
+        var results = new LinkedHashMap<String, NameReadResult>();
         var allowed = new ArrayList<String>();
         for (var id : ids) {
             try {
@@ -80,10 +80,10 @@ public class PersonOrganizations {
                         && id.equals(s.getTargetId()) && PersonFactReaders.actions(s).contains(Action.READ) && effective(s, c.evaluatedAt()))) {
                     allowed.add(id);
                 } else {
-                    results.put(id, new NameReadBO(id, "UNAVAILABLE", null, null));
+                    results.put(id, new NameReadResult(id, "UNAVAILABLE", null, null));
                 }
             } catch (RuntimeException failure) {
-                results.put(id, new NameReadBO(id, "ERROR", null, AdminQuery.problem(failure)));
+                results.put(id, new NameReadResult(id, "ERROR", null, AdminQuery.problem(failure)));
             }
         }
         if (!allowed.isEmpty()) {
@@ -92,12 +92,12 @@ public class PersonOrganizations {
                         NameRow::id, java.util.function.Function.identity()));
                 for (var id : allowed) {
                     var row = names.get(id);
-                    results.put(id, new NameReadBO(id, row == null ? "UNAVAILABLE" : "READY", row == null ? null : row.name(), null));
+                    results.put(id, new NameReadResult(id, row == null ? "UNAVAILABLE" : "READY", row == null ? null : row.name(), null));
                 }
             } catch (RuntimeException failure) {
                 var problem = AdminQuery.problem(failure);
                 for (var id : allowed) {
-                    results.put(id, new NameReadBO(id, "ERROR", null, problem));
+                    results.put(id, new NameReadResult(id, "ERROR", null, problem));
                 }
             }
         }

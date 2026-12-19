@@ -5,8 +5,8 @@ import cn.jualn.miniapp.module.person.entity.ManagedPersonRows.Identifier;
 import cn.jualn.miniapp.module.person.entity.ManagedPersonRows.Profile;
 import cn.jualn.miniapp.module.person.entity.ManagedPersonRows.ProtectedValue;
 import cn.jualn.miniapp.module.person.entity.ManagedPersonRows.Registration;
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Audit;
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Namespace;
+import cn.jualn.miniapp.module.person.model.PersonHistory.Audit;
+import cn.jualn.miniapp.module.person.model.PersonIdentifiers.Namespace;
 import cn.jualn.miniapp.module.person.entity.PersonRows.Event;
 
 import java.time.LocalDateTime;

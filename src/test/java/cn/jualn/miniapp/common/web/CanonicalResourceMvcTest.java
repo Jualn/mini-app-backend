@@ -5,10 +5,10 @@ import cn.jualn.miniapp.module.media.model.MediaType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.GlobalExceptionHandler;
 import cn.jualn.miniapp.module.activity.model.query.ActivityDetail;
-import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationDetails;
 import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionCondition;
 import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationWriteResult;
-import cn.jualn.miniapp.module.activity.model.notification.ActivitySubscriptionBO;
+import cn.jualn.miniapp.module.activity.model.notification.ActivitySubscription;
 import cn.jualn.miniapp.module.activity.model.query.ActivityDiscoveryPage;
 import cn.jualn.miniapp.module.activity.web.query.CanonicalActivityController;
 import cn.jualn.miniapp.module.activity.web.registration.CanonicalActivityRegistrationController;
@@ -145,7 +145,7 @@ class CanonicalResourceMvcTest {
                 .param("departmentId", "information").param("category", "COMPETITION")
                 .param("lifecycleStatus", "ACTIVE").param("q", "robot"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items").isArray());
-        var captor = org.mockito.ArgumentCaptor.forClass(cn.jualn.miniapp.module.activity.model.query.ActivityPageBO.class);
+        var captor = org.mockito.ArgumentCaptor.forClass(cn.jualn.miniapp.module.activity.model.query.ActivityListQuery.class);
         org.mockito.Mockito.verify(activities).pageActivityResources(captor.capture());
         var query = captor.getValue();
         org.junit.jupiter.api.Assertions.assertEquals("DEPARTMENT", query.getAudienceFilter());
@@ -213,7 +213,7 @@ class CanonicalResourceMvcTest {
 
     @Test
     void subscriptionUsesPutAndOmitsTimestampForInactiveRelationship() throws Exception {
-        when(subscriptions.subscribeWithState(9L)).thenReturn(new ActivitySubscriptionBO(true,
+        when(subscriptions.subscribeWithState(9L)).thenReturn(new ActivitySubscription(true,
                 LocalDateTime.of(2026, 9, 13, 12, 0)));
         when(eventSubscriptions.getSubscriptionState(4L)).thenReturn(new SubscriptionState(false, null));
         mvc.perform(put("/v1/activities/9/subscription")).andExpect(status().isOk())
@@ -226,7 +226,7 @@ class CanonicalResourceMvcTest {
 
     @Test
     void submissionAndRestorationHaveDistinctStatusAndConditionalHeaders() throws Exception {
-        ActivityRegistrationBO receipt = receipt();
+        ActivityRegistrationDetails receipt = receipt();
         String request = "{\"formVersion\":\"form-v1\",\"answers\":[{\"fieldKey\":\"name\",\"value\":\"Alice\"}]}";
         var answers = new ObjectMapper().readTree(request).get("answers");
         var expectedVersion = new RegistrationVersionCondition(3L, 2L);
@@ -268,8 +268,8 @@ class CanonicalResourceMvcTest {
                 .andExpect(status().isPreconditionFailed());
     }
 
-    private ActivityRegistrationBO receipt() throws Exception {
-        var value = new ActivityRegistrationBO();
+    private ActivityRegistrationDetails receipt() throws Exception {
+        var value = new ActivityRegistrationDetails();
         value.setId(3L);
         value.setActivityId(9L);
         value.setUserId(99L);

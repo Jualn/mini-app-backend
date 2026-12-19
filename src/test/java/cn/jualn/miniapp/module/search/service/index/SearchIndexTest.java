@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.search.service.index;
 
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.module.activity.model.query.ActivitySearchBO;
+import cn.jualn.miniapp.module.activity.model.query.ActivitySearchDocument;
 import cn.jualn.miniapp.module.audit.model.AuditStatus;
 import cn.jualn.miniapp.module.post.api.PostSearchDocument;
 import cn.jualn.miniapp.module.post.model.PostStatus;
@@ -39,7 +39,7 @@ class SearchIndexTest {
     @Test
     void syncActivity_shouldHideUnpublishedActivity() {
         SearchIndex service = new SearchIndex(searchDocMapper);
-        ActivitySearchBO activity = ActivitySearchBO.builder()
+        ActivitySearchDocument activity = ActivitySearchDocument.builder()
                 .id(9L)
                 .publishStatus(0)
                 .title("activity")

@@ -6,7 +6,7 @@ import cn.jualn.miniapp.module.person.service.support.PersonnelValues;
 import static cn.jualn.miniapp.module.person.service.facts.PersonFactJournal.one;
 import static cn.jualn.miniapp.module.person.service.support.PersonnelValues.id;
 
-import cn.jualn.miniapp.module.person.bo.PersonnelAccountBO;
+import cn.jualn.miniapp.module.person.model.PersonnelAccounts;
 import cn.jualn.miniapp.module.person.service.qualification.MentorOperationAccess;
 import cn.jualn.miniapp.module.person.mapper.QualificationMapper;
 import cn.jualn.miniapp.module.person.mapper.PersonnelAccountMapper;
@@ -16,16 +16,16 @@ import cn.jualn.miniapp.module.person.service.profile.ManagedPersonService;
 import cn.jualn.miniapp.module.person.service.profile.ManagedPersonAccess;
 import cn.jualn.miniapp.module.person.service.support.ManagedPersonJournal;
 
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.AccountSlot;
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Bind;
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Binding;
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.BindingChange;
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.BindingVersion;
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.End;
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.MyBinding;
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.PersonSlot;
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Profile;
-import cn.jualn.miniapp.module.person.bo.ManagedPersonBO.Reassociate;
+import cn.jualn.miniapp.module.person.model.PersonBindings.AccountSlot;
+import cn.jualn.miniapp.module.person.model.PersonBindings.Bind;
+import cn.jualn.miniapp.module.person.model.PersonBindings.Binding;
+import cn.jualn.miniapp.module.person.model.PersonBindings.BindingChange;
+import cn.jualn.miniapp.module.person.model.PersonBindings.BindingVersion;
+import cn.jualn.miniapp.module.person.model.PersonBindings.End;
+import cn.jualn.miniapp.module.person.model.PersonBindings.MyBinding;
+import cn.jualn.miniapp.module.person.model.PersonBindings.PersonSlot;
+import cn.jualn.miniapp.module.person.model.PersonProfiles.Profile;
+import cn.jualn.miniapp.module.person.model.PersonBindings.Reassociate;
 
 import cn.jualn.miniapp.module.person.entity.ManagedPersonRows;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
@@ -201,32 +201,32 @@ public class ManagedPersonBindingService {
                 "etag", receipt.getEtag(), "location", receipt.getLocation());
     }
 
-    public Resource<PersonnelAccountBO.BindingView> getMentorBinding(long actor, String person) {
+    public Resource<PersonnelAccounts.BindingView> getMentorBinding(long actor, String person) {
         var c=readers.open(actor); mentorBindingAccess(actor,person,c.evaluatedAt());
         var value=accountBinding(person,c.evaluatedAt());
         return new Resource<>(value,"\""+value.version()+"\"",null,200);
     }
 
-    public Resource<PersonnelAccountBO.BindingView> getPartyBinding(long actor,String organization,String person) {
+    public Resource<PersonnelAccounts.BindingView> getPartyBinding(long actor,String organization,String person) {
         var c=readers.open(actor); partyAccess.requireBinding(actor,organization,person,c.evaluatedAt());
         var value=businessBinding(person,organization,c.evaluatedAt());
         return new Resource<>(value,"\""+value.version()+"\"",null,200);
     }
-    public Resource<PersonnelAccountBO.BindingView> changePartyBinding(long actor,String organization,String person,
-            PersonnelAccountBO.BindingChange input,String key,String match) {
+    public Resource<PersonnelAccounts.BindingView> changePartyBinding(long actor,String organization,String person,
+            PersonnelAccounts.BindingChange input,String key,String match) {
         return changeBusinessBinding(actor,organization,person,input,key,match);
     }
-    private record PartyBindingCommand(String organizationId,PersonnelAccountBO.BindingChange change) {}
+    private record PartyBindingCommand(String organizationId,PersonnelAccounts.BindingChange change) {}
     private void businessBindingAccess(long actor,String organization,String person,LocalDateTime at) {
         if(organization==null) mentorBindingAccess(actor,person,at);
         else partyAccess.requireBinding(actor,organization,person,at);
     }
-    private PersonnelAccountBO.BindingView businessBinding(String person,String organization,LocalDateTime at) {
+    private PersonnelAccounts.BindingView businessBinding(String person,String organization,LocalDateTime at) {
         var view=accountBinding(person,at);
         if(organization==null) return view;
         var cycle=facts.partyMembers(new cn.jualn.miniapp.module.person.mapper.PersonMapper.PartyMembers(organization,at,null,null,person,1,0));
         if(cycle.isEmpty()) throw missing();
-        return new PersonnelAccountBO.BindingView(person,view.userId(),view.nickname(),view.bindingId(),
+        return new PersonnelAccounts.BindingView(person,view.userId(),view.nickname(),view.bindingId(),
                 view.version()+":"+cycle.get(0).membershipId(),view.evaluatedAt());
     }
 
@@ -235,31 +235,31 @@ public class ManagedPersonBindingService {
         if(mentorRecords.mentor(person)==null) throw missing();
     }
 
-    private PersonnelAccountBO.BindingView accountBinding(String person,LocalDateTime at) {
+    private PersonnelAccounts.BindingView accountBinding(String person,LocalDateTime at) {
         var p=profiles.required(person); var row=persons.personBinding(person);
         String version="mentor-binding:"+p.getRevision()+":"+p.getBindingRevision();
-        return new PersonnelAccountBO.BindingView(person,row==null?null:Long.toString(row.getUserId()),
+        return new PersonnelAccounts.BindingView(person,row==null?null:Long.toString(row.getUserId()),
                 row==null?null:accountCandidates.nickname(row.getUserId()),row==null?null:row.getId(),version,at.toInstant(java.time.ZoneOffset.UTC));
     }
 
-    private record PersonnelBindingReceipt(PersonnelAccountBO.BindingView view, Binding binding) {}
+    private record PersonnelBindingReceipt(PersonnelAccounts.BindingView view, Binding binding) {}
 
-    public Resource<PersonnelAccountBO.BindingView> changeMentorBinding(long actor,String person,
-            PersonnelAccountBO.BindingChange input,String key,String match) {
+    public Resource<PersonnelAccounts.BindingView> changeMentorBinding(long actor,String person,
+            PersonnelAccounts.BindingChange input,String key,String match) {
         return changeBusinessBinding(actor,null,person,input,key,match);
     }
 
-    public void associateInvitedMentor(long actor, String person, PersonnelAccountBO.BindingChange input, String key) {
+    public void associateInvitedMentor(long actor, String person, PersonnelAccounts.BindingChange input, String key) {
         var current = accountBinding(person, facts.now());
         if (current.userId() != null || !"ASSOCIATE".equals(input.action())) throw bindingConflict();
         changeBusinessBinding(actor, null, person, input, key, "\"" + current.version() + "\"");
     }
-    private Resource<PersonnelAccountBO.BindingView> changeBusinessBinding(long actor,String organization,String person,
-            PersonnelAccountBO.BindingChange input,String key,String match) {
+    private Resource<PersonnelAccounts.BindingView> changeBusinessBinding(long actor,String organization,String person,
+            PersonnelAccounts.BindingChange input,String key,String match) {
         key(key);
         if(input==null || input.action()==null || !java.util.Set.of("ASSOCIATE","END").contains(input.action())
                 || "ASSOCIATE".equals(input.action()) && input.userId()==null || "END".equals(input.action()) && input.userId()!=null) throw invalid("body");
-        var command=new PersonnelAccountBO.BindingChange(input.action(),input.userId(),
+        var command=new PersonnelAccounts.BindingChange(input.action(),input.userId(),
                 text(input.reason(),2000,"reason"),text(input.verificationReference(),256,"verificationReference"));
         long user=input.userId()==null?actor:PersonAuthentication.userId(input.userId());
         var c=readers.open(cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.Access.EXCLUSIVE,actor,user);

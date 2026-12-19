@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.activity.service.notification;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.activity.model.notification.ActivityEnrollBO;
+import cn.jualn.miniapp.module.activity.model.notification.ActivityNotificationChange;
 
 import java.util.List;
 import java.util.Set;
@@ -12,9 +12,9 @@ import java.util.Set;
  */
 public interface ActivityEnrollmentService {
     /** 按当前可见范围读取本人订阅关系；已存在的关系不要求活动仍处于发布状态。 */
-    cn.jualn.miniapp.module.activity.model.notification.ActivitySubscriptionBO getSubscriptionState(Long activityId);
+    cn.jualn.miniapp.module.activity.model.notification.ActivitySubscription getSubscriptionState(Long activityId);
 
-    cn.jualn.miniapp.module.activity.model.notification.ActivitySubscriptionBO subscribeWithState(Long activityId);
+    cn.jualn.miniapp.module.activity.model.notification.ActivitySubscription subscribeWithState(Long activityId);
 
     /**
      * 订阅活动或恢复已取消的订阅。重复订阅不新增记录。
@@ -29,7 +29,7 @@ public interface ActivityEnrollmentService {
     boolean isEnrolled(Long activityId);
 
     /** 更新本人订阅记录的通知开关。 */
-    void updateNotifyEnable(ActivityEnrollBO command);
+    void updateNotifyEnable(ActivityNotificationChange command);
 
     /** 按用户 ID 升序列出当前开启通知的订阅者，游标不含 lastId。 */
     List<Long> listEnrolledUserIds(Long activityId, long lastId, int limit);

@@ -1,15 +1,9 @@
 package cn.jualn.miniapp.third.wx.client;
 
-import org.springframework.http.HttpStatus;
-import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.third.wx.config.WxProperties;
-import cn.jualn.miniapp.third.wx.dto.WxApiResult;
 import cn.jualn.miniapp.third.wx.dto.code.MiniProgramCodeRequest;
-import cn.jualn.miniapp.third.wx.dto.credential.MiniAccessTokenResponse;
-import cn.jualn.miniapp.third.wx.dto.credential.MpAccessTokenResponse;
-import cn.jualn.miniapp.third.wx.dto.credential.MpJsApiTicketResponse;
 import cn.jualn.miniapp.third.wx.dto.identity.MiniSessionResponse;
 import cn.jualn.miniapp.third.wx.dto.identity.MpOauthAccessTokenResponse;
 import cn.jualn.miniapp.third.wx.dto.identity.MpUserInfoResponse;
@@ -23,16 +17,10 @@ import cn.jualn.miniapp.third.wx.dto.safety.WxMediaCheckAsyncRequest;
 import cn.jualn.miniapp.third.wx.dto.safety.WxMediaCheckAsyncResponse;
 import cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckRequest;
 import cn.jualn.miniapp.third.wx.dto.safety.WxMsgSecCheckResponse;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import org.springframework.util.StringUtils;
 import org.springframework.web.reactive.function.client.WebClient;
-import org.springframework.web.util.UriComponentsBuilder;
 import java.net.URI;
-import java.util.LinkedHashMap;
-import java.util.Map;
-
 import java.time.Duration;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -40,6 +28,9 @@ import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 import org.springframework.http.MediaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import static cn.jualn.miniapp.third.wx.client.WxProtocol.assertWxSuccess;
+import static cn.jualn.miniapp.third.wx.client.WxProtocol.wxUri;
 
 /**
  * 微信第三方网关客户端。
@@ -55,14 +46,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class WxClient {
 
-    private static final String ACCESS_TOKEN_URL = "https://api.weixin.qq.com/cgi-bin/token";
     private static final String MP_TEMPLATE_SEND_URL = "https://api.weixin.qq.com/cgi-bin/message/template/send";
     private static final String MP_USER_INFO_URL = "https://api.weixin.qq.com/cgi-bin/user/info";
     private static final String MP_OAUTH_ACCESS_TOKEN_URL = "https://api.weixin.qq.com/sns/oauth2/access_token";
-    private static final String MP_JSAPI_TICKET_URL = "https://api.weixin.qq.com/cgi-bin/ticket/getticket";
     private static final String MP_SUBSCRIBE_BIZ_SEND_URL = "https://api.weixin.qq.com/cgi-bin/message/subscribe/bizsend";
     private static final String MINI_SUBSCRIBE_SEND_URL = "https://api.weixin.qq.com/cgi-bin/message/subscribe/send";
     private static final String MINI_CODE2SESSION_URL = "https://api.weixin.qq.com/sns/jscode2session";
@@ -71,12 +59,20 @@ public class WxClient {
 
     private final WebClient webClient;
     private final WxProperties wxProperties;
-    private final RedisService redisService;
     private final MeterRegistry meterRegistry;
-    private final java.util.concurrent.locks.ReentrantLock mpTokenMonitor = new java.util.concurrent.locks.ReentrantLock();
     private final ThreadLocal<Long> noticeDeadline = new ThreadLocal<>();
-    private final Object miniTokenMonitor = new Object();
-    private final Object jsTicketMonitor = new Object();
+    private final WxCredentials credentials;
+
+    public WxClient(WebClient webClient, WxProperties wxProperties, RedisService redisService, MeterRegistry meterRegistry) {
+        this.webClient = webClient;
+        this.wxProperties = wxProperties;
+        this.meterRegistry = meterRegistry;
+        this.credentials = new WxCredentials(webClient, wxProperties, redisService, this::remainingNoticeBudget);
+    }
+
+    public String getMpJsApiTicket(boolean forceRefresh) {
+        return credentials.getMpJsApiTicket(forceRefresh);
+    }
 
     /**
      * 小程序登录：用 code 换取 openid / session_key。
@@ -99,85 +95,6 @@ public class WxClient {
     }
 
     /**
-     * 获取服务号 access_token。
-     * token 会缓存到 Redis，避免高频请求触发微信限流。
-     *
-     * @param forceRefresh 是否强制跳过缓存并重新向微信请求 token
-     * @return 可用于服务号接口调用的 access_token
-     * @throws ContractProblemException 当微信接口返回失败或响应为空时抛出
-     */
-    public String getMpAccessToken(boolean forceRefresh) {
-        String cacheKey = RedisKeyConstant.wxAccessToken("mp", wxProperties.getMp().getAppId());
-        if (!forceRefresh) {
-            String cachedToken = redisService.getString(cacheKey);
-            if (StringUtils.hasText(cachedToken)) {
-                return cachedToken;
-            }
-        }
-        lockMpToken();
-        try {
-            if (!forceRefresh) {
-                String cachedToken = redisService.getString(cacheKey);
-                if (StringUtils.hasText(cachedToken)) return cachedToken;
-            }
-            return fetchMpAccessToken(cacheKey);
-        } finally { mpTokenMonitor.unlock(); }
-    }
-
-    private String fetchMpAccessToken(String cacheKey) {
-        URI url = wxUri(ACCESS_TOKEN_URL, "grant_type", "client_credential",
-                "appid", wxProperties.getMp().getAppId(), "secret", wxProperties.getMp().getAppSecret());
-        MpAccessTokenResponse response = webClient.get()
-                .uri(url)
-                .retrieve()
-                .bodyToMono(MpAccessTokenResponse.class)
-                .block(remainingNoticeBudget());
-        MpAccessTokenResponse valid = assertWxSuccess(response, "服务号 access_token 获取失败");
-        validateCredential(valid.getAccessToken(), valid.getExpiresIn(), "服务号 access_token");
-        redisService.set(cacheKey, valid.getAccessToken(), credentialTtl(valid.getExpiresIn()));
-        return valid.getAccessToken();
-    }
-
-    /**
-     * 获取小程序 access_token。
-     * token 会缓存到 Redis，避免高频请求触发微信限流。
-     *
-     * @param forceRefresh 是否强制跳过缓存并重新向微信请求 token
-     * @return 可用于小程序接口调用的 access_token
-     * @throws ContractProblemException 当微信接口返回失败或响应为空时抛出
-     */
-    public String getMiniAccessToken(boolean forceRefresh) {
-        String cacheKey = RedisKeyConstant.wxAccessToken("ma", wxProperties.getMa().getAppId());
-        if (!forceRefresh) {
-            String cachedToken = redisService.getString(cacheKey);
-            if (StringUtils.hasText(cachedToken)) {
-                return cachedToken;
-            }
-        }
-        synchronized (miniTokenMonitor) {
-            if (!forceRefresh) {
-                String cachedToken = redisService.getString(cacheKey);
-                if (StringUtils.hasText(cachedToken)) return cachedToken;
-            }
-            return fetchMiniAccessToken(cacheKey);
-        }
-    }
-
-    private String fetchMiniAccessToken(String cacheKey) {
-        URI url = wxUri(ACCESS_TOKEN_URL, "grant_type", "client_credential",
-                "appid", wxProperties.getMa().getAppId(), "secret", wxProperties.getMa().getAppSecret());
-        MiniAccessTokenResponse response = webClient.get()
-                .uri(url)
-                .retrieve()
-                .bodyToMono(MiniAccessTokenResponse.class)
-                .block();
-        MiniAccessTokenResponse valid = assertWxSuccess(response, "小程序 access_token 获取失败");
-        validateCredential(valid.getAccessToken(), valid.getExpiresIn(), "小程序 access_token");
-        redisService.set(cacheKey, valid.getAccessToken(), credentialTtl(valid.getExpiresIn()));
-        return valid.getAccessToken();
-    }
-
-    /**
      * 小程序文本内容安全检测。
      *
      * @param request 文本审核请求体
@@ -185,11 +102,11 @@ public class WxClient {
      * @throws ContractProblemException 当微信接口返回失败或响应为空时抛出
      */
     public WxMsgSecCheckResponse msgSecCheck(WxMsgSecCheckRequest request) {
-        String token = getMiniAccessToken(false);
+        String token = credentials.getMiniAccessToken(false);
         WxMsgSecCheckResponse response = callMsgSecCheck(request, token);
         if (response != null && response.isTokenExpired()) {
             log.warn("微信小程序 access_token 失效，刷新后重试文本审核");
-            token = refreshMiniAccessToken(token);
+            token = credentials.refreshMiniAccessToken(token);
             response = callMsgSecCheck(request, token);
         }
         return assertWxSuccess(response, "小程序文本内容审核失败");
@@ -203,11 +120,11 @@ public class WxClient {
      * @throws ContractProblemException 当微信接口返回失败或响应为空时抛出
      */
     public WxMediaCheckAsyncResponse mediaCheckAsync(WxMediaCheckAsyncRequest request) {
-        String token = getMiniAccessToken(false);
+        String token = credentials.getMiniAccessToken(false);
         WxMediaCheckAsyncResponse response = callMediaCheckAsync(request, token);
         if (response != null && response.isTokenExpired()) {
             log.warn("微信小程序 access_token 失效，刷新后重试多媒体审核提交");
-            token = refreshMiniAccessToken(token);
+            token = credentials.refreshMiniAccessToken(token);
             response = callMediaCheckAsync(request, token);
         }
         return assertWxSuccess(response, "小程序多媒体内容审核失败");
@@ -221,7 +138,7 @@ public class WxClient {
      * @throws ContractProblemException 当微信接口返回失败或响应为空时抛出
      */
     public MpUserInfoResponse getMpUserInfo(String mpOpenid) {
-        String token = getMpAccessToken(false);
+        String token = credentials.getMpAccessToken(false);
         URI url = wxUri(MP_USER_INFO_URL, "access_token", token, "openid", mpOpenid, "lang", "zh_CN");
         MpUserInfoResponse response = webClient.get()
                 .uri(url)
@@ -230,7 +147,7 @@ public class WxClient {
                 .block();
         if (response != null && response.isTokenExpired()) {
             log.warn("微信 access_token 失效，刷新后重试获取用户信息");
-            String refreshToken = refreshMpAccessToken(token);
+            String refreshToken = credentials.refreshMpAccessToken(token);
             URI refreshUrl = wxUri(MP_USER_INFO_URL, "access_token", refreshToken, "openid", mpOpenid, "lang", "zh_CN");
             response = webClient.get()
                     .uri(refreshUrl)
@@ -249,12 +166,12 @@ public class WxClient {
      * @return 模板消息发送结果（含 msgid）
      */
     public MpTemplateMessageResponse sendMpTemplateMessage(MpTemplateMessageRequest request) {
-        String token = getMpAccessToken(false);
+        String token = credentials.getMpAccessToken(false);
         MpTemplateMessageResponse response = callSendTemplate(request, token);
         if (response != null && response.isTokenExpired()) {
             log.warn("微信 access_token 失效，刷新后重试发送模板消息，templateId={}",
                     request.getTemplateId());
-            String refreshToken = refreshMpAccessToken(token);
+            String refreshToken = credentials.refreshMpAccessToken(token);
             response = callSendTemplate(request, refreshToken);
         }
         return assertWxSuccess(response, "发送服务号模板消息失败");
@@ -284,42 +201,6 @@ public class WxClient {
     }
 
     /**
-     * 获取服务号 JS-SDK jsapi_ticket。
-     * <p>
-     * ticket 需要配合当前页面 URL 生成 wx.config 签名。
-     * </p>
-     *
-     * @param forceRefresh 是否强制刷新
-     * @return jsapi_ticket
-     */
-    public String getMpJsApiTicket(boolean forceRefresh) {
-        String cacheKey = RedisKeyConstant.wxJsApiTicket(wxProperties.getMp().getAppId());
-        if (!forceRefresh) {
-            String cachedTicket = redisService.getString(cacheKey);
-            if (StringUtils.hasText(cachedTicket)) {
-                return cachedTicket;
-            }
-        }
-        synchronized (jsTicketMonitor) {
-            if (!forceRefresh) {
-                String cachedTicket = redisService.getString(cacheKey);
-                if (StringUtils.hasText(cachedTicket)) return cachedTicket;
-            }
-            String token = getMpAccessToken(false);
-            MpJsApiTicketResponse response = callGetJsApiTicket(token);
-            if (response != null && response.isTokenExpired()) {
-                log.warn("微信服务号 access_token 失效，刷新后重试获取 jsapi_ticket");
-                token = refreshMpAccessToken(token);
-                response = callGetJsApiTicket(token);
-            }
-            MpJsApiTicketResponse valid = assertWxSuccess(response, "获取服务号 jsapi_ticket 失败");
-            validateCredential(valid.getTicket(), valid.getExpiresIn(), "服务号 jsapi_ticket");
-            redisService.set(cacheKey, valid.getTicket(), credentialTtl(valid.getExpiresIn()));
-            return valid.getTicket();
-        }
-    }
-
-    /**
      * 发送服务号订阅通知。
      * <p>
      * 仅封装微信接口调用与 token 失效重试，不判断业务是否应该发送。
@@ -339,11 +220,11 @@ public class WxClient {
             return Mono.fromCallable(() -> {
                 noticeDeadline.set(deadline);
                 try {
-                    String token = getMpAccessToken(false);
+                    String token = credentials.getMpAccessToken(false);
                     MpSubscribeMessageResponse response = callSendMpSubscribeMessage(request, token);
                     if (response != null && response.isTokenExpired()) {
                         log.warn("WeChat official account token expired; refresh once");
-                        token = refreshMpAccessToken(token);
+                        token = credentials.refreshMpAccessToken(token);
                         response = callSendMpSubscribeMessage(request, token);
                     }
                     return assertWxSuccess(response, "WeChat subscription send failed");
@@ -367,10 +248,10 @@ public class WxClient {
             return Mono.fromCallable(() -> {
                 noticeDeadline.set(deadline);
                 try {
-                    String token = getMiniAccessToken(false);
+                    String token = credentials.getMiniAccessToken(false);
                     var response = callSendMiniSubscribeMessage(request, token);
                     if (response != null && response.isTokenExpired()) {
-                        token = refreshMiniAccessToken(token);
+                        token = credentials.refreshMiniAccessToken(token);
                         response = callSendMiniSubscribeMessage(request, token);
                     }
                     if (response == null || response.getErrcode() == null)
@@ -440,7 +321,7 @@ public class WxClient {
     }
 
     private String safeMiniCodeToken(String stale) {
-        try { return stale == null ? getMiniAccessToken(false) : refreshMiniAccessToken(stale); }
+        try { return stale == null ? credentials.getMiniAccessToken(false) : credentials.refreshMiniAccessToken(stale); }
         catch (RuntimeException failure) { throw new MiniCodeFailure("TOKEN_UNAVAILABLE", miniCodeFailureCategory(failure)); }
     }
 
@@ -484,19 +365,6 @@ public class WxClient {
                 .retrieve()
                 .bodyToMono(MpSubscribeMessageResponse.class)
                 .block(remainingNoticeBudget());
-    }
-
-    /**
-     * 调用微信获取 jsapi_ticket 接口。
-     */
-    private MpJsApiTicketResponse callGetJsApiTicket(String token) {
-        URI url = wxUri(MP_JSAPI_TICKET_URL, "access_token", token, "type", "jsapi");
-
-        return webClient.get()
-                .uri(url)
-                .retrieve()
-                .bodyToMono(MpJsApiTicketResponse.class)
-                .block();
     }
 
     /**
@@ -567,83 +435,10 @@ public class WxClient {
                 .block();
     }
 
-    // Treat dynamic values as opaque URI variables. Encoding only a concatenated query
-    // would leave '&'/'=' able to inject parameters and braces able to act as templates.
-    private URI wxUri(String endpoint, String... parameters) {
-        UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(endpoint);
-        Map<String, String> values = new LinkedHashMap<>();
-        for (int i = 0; i < parameters.length; i += 2) {
-            String variable = "value" + i;
-            builder.queryParam(parameters[i], "{" + variable + "}");
-            values.put(variable, parameters[i + 1]);
-        }
-        return builder.encode().buildAndExpand(values).toUri();
-    }
-
-    /**
-     * 校验微信接口通用返回码。
-     *
-     * @param response    微信接口返回对象
-     * @param errorPrefix 自定义错误前缀，用于拼接业务日志与异常文案
-     * @param <T>         继承自 WxApiResult 的具体响应类型
-     * @return 校验通过后的原始 response
-     * @throws ContractProblemException 当响应为空或 errcode 非 0 时抛出
-     */
-    private <T extends WxApiResult> T assertWxSuccess(T response, String errorPrefix) {
-        if (response == null) {
-            throw ContractProblemException.externalServiceUnavailable(errorPrefix + "，微信返回为空");
-        }
-        if (!response.isSuccess()) {
-            throw ContractProblemException.externalServiceUnavailable(
-                    errorPrefix, String.valueOf(response.getErrcode()));
-        }
-        return response;
-    }
-
-    private String refreshMpAccessToken(String staleToken) {
-        String cacheKey = RedisKeyConstant.wxAccessToken("mp", wxProperties.getMp().getAppId());
-        lockMpToken();
-        try {
-            String current = redisService.getString(cacheKey);
-            if (StringUtils.hasText(current) && !current.equals(staleToken)) return current;
-            return fetchMpAccessToken(cacheKey);
-        } finally { mpTokenMonitor.unlock(); }
-    }
-
     private Duration remainingNoticeBudget() {
         Long deadline = noticeDeadline.get();
         long nanos = deadline == null ? Duration.ofSeconds(10).toNanos() : deadline - System.nanoTime();
         if (nanos <= 0) throw new IllegalStateException("wechat call budget exhausted");
         return Duration.ofNanos(nanos);
     }
-
-    private void lockMpToken() {
-        try {
-            if (!mpTokenMonitor.tryLock(remainingNoticeBudget().toNanos(), java.util.concurrent.TimeUnit.NANOSECONDS))
-                throw new IllegalStateException("wechat token lock budget exhausted");
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("wechat token lock interrupted");
-        }
-    }
-
-    private String refreshMiniAccessToken(String staleToken) {
-        String cacheKey = RedisKeyConstant.wxAccessToken("ma", wxProperties.getMa().getAppId());
-        synchronized (miniTokenMonitor) {
-            String current = redisService.getString(cacheKey);
-            if (StringUtils.hasText(current) && !current.equals(staleToken)) return current;
-            return fetchMiniAccessToken(cacheKey);
-        }
-    }
-
-    private void validateCredential(String value, Integer expiresIn, String credentialName) {
-        if (!StringUtils.hasText(value) || expiresIn == null || expiresIn <= 200) {
-            throw ContractProblemException.externalServiceUnavailable(credentialName + " 返回内容无效");
-        }
-    }
-
-    private Duration credentialTtl(Integer expiresIn) {
-        return Duration.ofSeconds(expiresIn - 200L);
-    }
-
 }

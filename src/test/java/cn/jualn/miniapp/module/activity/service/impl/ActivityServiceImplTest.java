@@ -8,12 +8,12 @@ import cn.jualn.miniapp.module.notify.model.NotifyType;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.activity.model.query.ActivityCreateBO;
+import cn.jualn.miniapp.module.activity.model.management.CreateActivity;
 import cn.jualn.miniapp.module.activity.model.query.ActivityDetail;
-import cn.jualn.miniapp.module.activity.model.query.ActivityUpdateBO;
-import cn.jualn.miniapp.module.activity.model.management.AdminActivityPageBO;
-import cn.jualn.miniapp.module.activity.model.management.AdminActivityListBO;
-import cn.jualn.miniapp.module.activity.model.management.AdminActivityQueryBO;
+import cn.jualn.miniapp.module.activity.model.management.UpdateActivity;
+import cn.jualn.miniapp.module.activity.model.management.AdminActivityPage;
+import cn.jualn.miniapp.module.activity.model.management.AdminActivityListItem;
+import cn.jualn.miniapp.module.activity.model.management.AdminActivityQuery;
 import cn.jualn.miniapp.module.activity.web.management.AdminActivityPageQuery;
 import cn.jualn.miniapp.module.activity.web.management.AdminActivityConverter;
 import cn.jualn.miniapp.module.activity.service.query.ActivityReadModelMapper;
@@ -72,8 +72,8 @@ class ActivityServiceImplTest {
     @Test
     void adminPageConverter_shouldExposeCanonicalPageShape() {
         var updatedAt = LocalDateTime.of(2026, 9, 14, 0, 30);
-        var page = AdminActivityPageBO.builder()
-                .items(List.of(AdminActivityListBO.builder()
+        var page = AdminActivityPage.builder()
+                .items(List.of(AdminActivityListItem.builder()
                         .id(7L).title("活动").publishStatus(1).lifecycleStatus(0)
                         .updatedAt(updatedAt).build()))
                 .page(2).pageSize(20).totalItems(21L).build();
@@ -91,7 +91,7 @@ class ActivityServiceImplTest {
 
     @Test
     void adminDetailConverter_shouldAlwaysExposeDraftCollections() {
-        var value = cn.jualn.miniapp.module.activity.model.management.AdminActivityDetailBO.builder()
+        var value = cn.jualn.miniapp.module.activity.model.management.AdminActivityDetail.builder()
                 .id(7L).title("活动").publishStatus(0).lifecycleStatus(0)
                 .createdAt(LocalDateTime.of(2026, 9, 14, 0, 30))
                 .updatedAt(LocalDateTime.of(2026, 9, 14, 0, 31))
@@ -281,7 +281,7 @@ class ActivityServiceImplTest {
                 .thenReturn(List.of(row));
         when(activityMapper.countAdminActivities(scope, false, 1, 0, null, null)).thenReturn(41L);
 
-        AdminActivityPageBO result = service.adminQueries().pageAdminActivities(AdminActivityQueryBO.builder()
+        AdminActivityPage result = service.adminQueries().pageAdminActivities(AdminActivityQuery.builder()
                 .publishStatus(1)
                 .lifecycleStatus(0)
                 .sort("-updatedAt")

@@ -287,7 +287,7 @@ Q0/Q1/Q3 不使用 SELECT *。XML 优先显式列字段；完整 selectById 只�
 - 认证继续使用 Sa-Token。普通请求从 UserContext 等服务端上下文取得身份；管理请求使用独立 AdminStpUtil。需要的 operatorId/reason 显式传给用例。
 - Sa-Token 会话使用独立的 Jackson 转换器；`SaTokenConfig` 仅将历史类型名 `cn.jualn.miniapp.common.enums.UserRole` 兼容读取为所属模块的 `UserRole`，后续写入使用当前类型名。其他未知类型仍报错，不将反序列化失败当作会话不存在。
 - 全局和领域 Advice 通过 `ProblemResponses` 构造 RFC 9457 响应。可公开的失败使用契约定义的状态、类型和扩展字段。成功响应由操作的契约定义。兼容入口可使用契约指定的成功包装。异步处理根据实际发送边界和操作结果决定是否重试。
-- 普通派生缓存通过 infrastructure/cache 下的 RedisService 使用，键定义集中在 RedisKeyConstant；数据模块负责相关缓存的写入与失效。认证 session、ownership 等 correctness 状态使用所属机制的严格 Store，Redis 错误不得按普通 cache miss 降级；扫码登录设计见 [Admin QR Login](admin-qr-login.md)。
+- 普通派生缓存使用 `RedisService`，数据模块负责写入与失效。近似计数的增量登记、索引采样和原子领取使用 `RedisPendingDeltas`，两者位于 `infrastructure/cache`，键定义集中在 `RedisKeyConstant`。认证 session、ownership 等 correctness 状态使用所属机制的严格 Store，Redis 错误不得按普通 cache miss 降级；扫码登录设计见 [Admin QR Login](admin-qr-login.md)。
 - 普通数据库派生缓存采用提交后失效、读未命中回填。失败收敛与可接受陈旧范围遵循 Backend §2；协调锁和幂等状态不属于可随意降级的普通缓存。
 - 提交后回调只解决执行顺序，关键消息/外部效果的持久性仍按 Backend §5 设计；不把“提交后入队”写成可靠送达保证。
 - ReminderPlan、Notification、NotificationDelivery 是业务/应用持久事实，不能用 AsyncJob 或 Redis 消息代替；计划/Job 和 Notification/Delivery/Job 能在同一 MySQL 事务创建时不增加 Outbox。IN_APP Delivery 本地完成，微信远程调用在事务外执行并分别回写 Mini Program / Official Account Delivery 状态。

@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.authorization.service.access;
 
+import cn.jualn.miniapp.module.authorization.model.RbacQueryResults;
 import cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog;
 import cn.jualn.miniapp.module.authorization.service.cursor.RbacCursorCodec;
 import cn.jualn.miniapp.module.authorization.service.evidence.RbacEvidenceCodec;
@@ -27,25 +28,6 @@ import static cn.jualn.miniapp.module.authorization.model.RbacModels.*;
 @RequiredArgsConstructor
 @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.REPEATABLE_READ, readOnly = true)
 public class RbacQueryService {
-    public record PermissionBO(String code, String description, List<String> namespaces, String assignmentPolicy) {}
-    public record RoleBO(String code, String name, List<String> permissionCodes, List<String> namespaces, String assignmentPolicy) {}
-    public record CatalogBO(String version, List<PermissionBO> permissions, List<RoleBO> roles) {
-    }
-
-    public record AssignmentPageBO(long userId, String authorizationVersion, String catalogVersion,
-                                   LocalDateTime evaluatedAt,
-                                   List<Assignment> items, String nextCursor) {
-    }
-
-    public record CapabilitiesBO(Decision decision, LocalDateTime refreshAfter) {
-    }
-
-    public record AuditItemBO(Change change, Assignment before, Assignment after) {
-    }
-
-    public record AuditPageBO(List<AuditItemBO> items, String nextCursor) {
-    }
-
     public record AssignmentQuery(String status, String roleCode, String namespace, int pageSize) {
     }
 
@@ -59,20 +41,20 @@ public class RbacQueryService {
     private final RbacCursorCodec cursors;
     private final ObjectMapper json = RbacEvidenceCodec.mapper();
 
-    public CatalogBO catalog(long actor) {
+    public RbacQueryResults.Catalog catalog(long actor) {
         Decision d = root(actor, "authorization:read");
         // root() has already verified the persisted catalog in this transaction.
-        List<PermissionBO> permissions = catalog.permissions().stream().map(p -> new PermissionBO(p.code(), p.description(), sorted(p.namespaces()), p.assignmentPolicy())).toList();
-        List<RoleBO> roles = catalog.roles().stream().map(e -> new RoleBO(e.code(), e.name(), sorted(e.permissions()), sorted(e.namespaces()), e.assignmentPolicy())).toList();
-        return new CatalogBO(d.catalogVersion(), permissions, roles);
+        List<RbacQueryResults.Permission> permissions = catalog.permissions().stream().map(p -> new RbacQueryResults.Permission(p.code(), p.description(), sorted(p.namespaces()), p.assignmentPolicy())).toList();
+        List<RbacQueryResults.Role> roles = catalog.roles().stream().map(e -> new RbacQueryResults.Role(e.code(), e.name(), sorted(e.permissions()), sorted(e.namespaces()), e.assignmentPolicy())).toList();
+        return new RbacQueryResults.Catalog(d.catalogVersion(), permissions, roles);
     }
 
-    public RoleBO role(long actor, String code) {
+    public RbacQueryResults.Role role(long actor, String code) {
         return catalog(actor).roles().stream().filter(r -> r.code().equals(code)).findFirst()
                 .orElseThrow(() -> RbacProblems.problem(HttpStatus.NOT_FOUND, "not-found"));
     }
 
-    public AssignmentPageBO assignments(long actor, String userId, java.util.function.Supplier<AssignmentQuery> query, String cursor) {
+    public RbacQueryResults.AssignmentPage assignments(long actor, String userId, java.util.function.Supplier<AssignmentQuery> query, String cursor) {
         Decision d = root(actor, "authorization:read");
         long user = resolveUser(userId);
         AssignmentQuery q = query.get();
@@ -95,7 +77,7 @@ public class RbacQueryService {
                     a == null ? first.getGrantedAt().toString() : a.highTime(), a == null ? first.getId() : a.highId(), 0,
                     last.getGrantedAt().toString(), last.getId()));
         }
-        return new AssignmentPageBO(user, target.getVersion(), d.catalogVersion(), evaluated, List.copyOf(rows), next);
+        return new RbacQueryResults.AssignmentPage(user, target.getVersion(), d.catalogVersion(), evaluated, List.copyOf(rows), next);
     }
 
     private long resolveUser(String user) {
@@ -107,7 +89,7 @@ public class RbacQueryService {
         }
     }
 
-    public AssignmentPageBO assignment(long actor, String userId, String id) {
+    public RbacQueryResults.AssignmentPage assignment(long actor, String userId, String id) {
         Decision d = root(actor, "authorization:read");
         long user = resolveUser(userId);
         Subject target = target(user);
@@ -115,21 +97,21 @@ public class RbacQueryService {
                 .orElseThrow(() -> RbacProblems.problem(HttpStatus.NOT_FOUND, "not-found"));
         assignmentFact(item);
         RbacHistoricalEvidence.verifyOfflineAssignments(mapper, item);
-        return new AssignmentPageBO(user, target.getVersion(), d.catalogVersion(), d.evaluatedAt(), List.of(item), null);
+        return new RbacQueryResults.AssignmentPage(user, target.getVersion(), d.catalogVersion(), d.evaluatedAt(), List.of(item), null);
     }
 
-    public CapabilitiesBO capabilities(long actor) {
+    public RbacQueryResults.Capabilities capabilities(long actor) {
         return projectCapabilities(reader.readCurrent(actor, mapper.now()));
     }
 
-    static CapabilitiesBO projectCapabilities(Decision d) {
+    static RbacQueryResults.Capabilities projectCapabilities(Decision d) {
         LocalDateTime refresh = d.evaluatedAt().plusSeconds(60);
         for (var grant : d.grants())
             if (grant.expiresAt() != null && grant.expiresAt().isBefore(refresh)) refresh = grant.expiresAt();
-        return new CapabilitiesBO(d, refresh);
+        return new RbacQueryResults.Capabilities(d, refresh);
     }
 
-    public AuditPageBO changes(long actor, java.util.function.Supplier<AuditQuery> query, String cursor) {
+    public RbacQueryResults.AuditPage changes(long actor, java.util.function.Supplier<AuditQuery> query, String cursor) {
         Decision d = root(actor, "audit-log:read");
         AuditQuery q = query.get();
         if (q.pageSize() < 1 || q.pageSize() > 100 || q.action() != null && !Set.of("GRANT", "REVOKE").contains(q.action())
@@ -148,17 +130,17 @@ public class RbacQueryService {
             next = cursors.encode(new RbacCursorCodec.Anchor(1, "audit", actor, binding, a == null ? d.evaluatedAt().toString() : a.evaluatedAt(),
                     null, null, high, last.getOccurredAt().toString(), last.getId()));
         }
-        List<AuditItemBO> items = rows.stream().map(this::auditItem).toList();
+        List<RbacQueryResults.AuditItem> items = rows.stream().map(this::auditItem).toList();
         List<Assignment> snapshots = new ArrayList<>();
         for (var item : items) {
             snapshots.add(item.after());
             if (item.before() != null) snapshots.add(item.before());
         }
         RbacHistoricalEvidence.verifyOfflineAssignments(mapper, snapshots);
-        return new AuditPageBO(items, next);
+        return new RbacQueryResults.AuditPage(items, next);
     }
 
-    private AuditItemBO auditItem(Change c) {
+    private RbacQueryResults.AuditItem auditItem(Change c) {
         try {
             if (!Integer.valueOf(1).equals(c.getSnapshotVersion()) || !Set.of("GRANT", "REVOKE").contains(c.getAction()))
                 throw RbacProblems.unavailable();
@@ -169,7 +151,7 @@ public class RbacQueryService {
             if (after == null || !Objects.equals(c.getAssignmentId(), after.getId()) || !Objects.equals(c.getTargetUserId(), after.getUserId())
                     || "REVOKE".equals(c.getAction()) && (before == null || !Objects.equals(before.getId(), after.getId()))
                     || "GRANT".equals(c.getAction()) && before != null) throw RbacProblems.unavailable();
-            return new AuditItemBO(c, before, after);
+            return new RbacQueryResults.AuditItem(c, before, after);
         } catch (java.io.IOException e) {
             throw RbacProblems.unavailable();
         }

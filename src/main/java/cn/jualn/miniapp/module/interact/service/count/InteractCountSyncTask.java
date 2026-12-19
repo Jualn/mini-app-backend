@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.interact.service.count;
 
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.enums.TargetType;
-import cn.jualn.miniapp.infrastructure.cache.RedisService;
+import cn.jualn.miniapp.infrastructure.cache.RedisPendingDeltas;
 import cn.jualn.miniapp.module.interact.service.subject.InteractionSubjects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
 public class InteractCountSyncTask {
     private static final int MAX_TARGETS = 512;
     private static final String INDEX = RedisKeyConstant.VIEW_DIRTY_SET;
-    private final RedisService redisService;
+    private final RedisPendingDeltas pendingDeltas;
     private final InteractionSubjects subjects;
 
     @Scheduled(cron = "0 */5 * * * ?", zone = "Asia/Shanghai")
@@ -31,14 +31,14 @@ public class InteractCountSyncTask {
         int missing = 0;
         int failed = 0;
         boolean databaseUnavailable = false;
-        for (String key : redisService.sampleMembers(INDEX, MAX_TARGETS)) {
+        for (String key : pendingDeltas.sampleMembers(INDEX, MAX_TARGETS)) {
             CounterTarget target = parseCounterTarget(key);
             if (target == null) {
                 // No supported writer produces this key. Never take or delete an arbitrary Redis value.
-                redisService.sRemove(INDEX, key);
+                pendingDeltas.removeInvalidMember(INDEX, key);
                 continue;
             }
-            Long delta = redisService.takePendingDelta(key, INDEX);
+            Long delta = pendingDeltas.takePendingDelta(key, INDEX);
             if (delta == null) {
                 failed++;
                 continue;
@@ -88,7 +88,7 @@ public class InteractCountSyncTask {
 
     private void restoreDelta(String key, CounterTarget target, long delta) {
         // Add to (never overwrite) concurrent arrivals and re-register.
-        if (!redisService.addPendingDelta(key, INDEX, delta, RedisKeyConstant.VIEW_DELTA_TTL)) {
+        if (!pendingDeltas.addPendingDelta(key, INDEX, delta, RedisKeyConstant.VIEW_DELTA_TTL)) {
             log.warn("View delta restoration not confirmed, type={}", target.type());
         }
     }

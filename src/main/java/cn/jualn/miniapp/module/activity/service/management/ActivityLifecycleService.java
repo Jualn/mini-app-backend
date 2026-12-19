@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.activity.service.management;
 
-import cn.jualn.miniapp.module.activity.model.management.AdminActivityDetailBO;
+import cn.jualn.miniapp.module.activity.model.management.AdminActivityDetail;
 import cn.jualn.miniapp.module.activity.service.notification.ActivityReminderPolicy;
 import cn.jualn.miniapp.module.activity.service.query.ActivityPublicHistory;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityFormPolicy;
@@ -90,7 +90,7 @@ public class ActivityLifecycleService {
     }
 
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
-    public AdminActivityDetailBO transitionAdminActivity(Long activityId, Long operatorId, String ifMatch, String action) {
+    public AdminActivityDetail transitionAdminActivity(Long activityId, Long operatorId, String ifMatch, String action) {
         String permission=switch(action){case "publish"->"activity:publish";case "unpublish"->"activity:unpublish";case "cancel","end"->"activity:lifecycle";default->throw ContractProblemException.forbidden("无权限访问");};
         participation.require(operatorId, activityId,permission);
 
@@ -213,7 +213,7 @@ public class ActivityLifecycleService {
     }
 
     @Transactional(rollbackFor = Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
-    public AdminActivityDetailBO recycle(Long id, Long operator, String ifMatch, boolean restore) {
+    public AdminActivityDetail recycle(Long id, Long operator, String ifMatch, boolean restore) {
         participation.require(operator, id, restore ? "activity:edit" : "activity:unpublish");
         Activity current = activityMapper.lockRegistrationActivity(id);
         if (current == null) throw ContractProblemException.notFound("活动不存在");

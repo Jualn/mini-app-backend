@@ -109,7 +109,7 @@ public class MediaQueriesService implements MediaQueries {
                 .orderByAsc(MediaAttachment::getSortOrder)
                 .orderByAsc(MediaAttachment::getId));
 
-        return mediaConverter.toSimpleBOList(attachments);
+        return mediaConverter.toSummaries(attachments);
     }
 
     public Map<Long, List<AttachmentSummary>> batchListSimpleAttachments(TargetType targetType, Collection<Long> targetIds) {

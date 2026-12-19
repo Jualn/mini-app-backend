@@ -21,6 +21,7 @@ import cn.jualn.miniapp.module.interact.service.subject.InteractionSubjects;
 import cn.jualn.miniapp.module.notify.api.NotifyService;
 import cn.jualn.miniapp.module.post.api.PostNotificationFactsService;
 import cn.jualn.miniapp.module.user.service.account.UserAccountService;
+import cn.jualn.miniapp.infrastructure.cache.RedisPendingDeltas;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
 import cn.jualn.miniapp.module.interact.mapper.LikeRecordMapper;
 import cn.jualn.miniapp.module.interact.mapper.ShareRecordMapper;
@@ -58,7 +59,7 @@ public class InteractionTestServices {
         likeQueries = new InteractionLikeQueries(likeRecordMapper, access);
         counts = new InteractionCounts(likeRecordMapper, shareRecordMapper, redisService, subjects, articleService, access);
         shares = new InteractionShares(shareRecordMapper, articleService, access, org.mockito.Mockito.mock(cn.jualn.miniapp.module.interact.mapper.PostInteractionMapper.class));
-        views = new InteractionViews(redisService, articleService, viewLogMapper, access, org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.personal.SavedPosts.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.interact.mapper.PostInteractionMapper.class));
+        views = new InteractionViews(org.mockito.Mockito.mock(RedisPendingDeltas.class), articleService, viewLogMapper, access, org.mockito.Mockito.mock(cn.jualn.miniapp.module.post.service.personal.SavedPosts.class), org.mockito.Mockito.mock(cn.jualn.miniapp.module.interact.mapper.PostInteractionMapper.class));
     }
 
     public InteractionLikes likes() { return likes; }

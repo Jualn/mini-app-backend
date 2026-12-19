@@ -5,9 +5,9 @@ import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.infrastructure.cache.RedisService;
-import cn.jualn.miniapp.module.activity.model.notification.ActivitySubscriptionBO;
+import cn.jualn.miniapp.module.activity.model.notification.ActivitySubscription;
 import cn.jualn.miniapp.module.subject.service.SubjectExistenceService;
-import cn.jualn.miniapp.module.activity.model.notification.ActivityEnrollBO;
+import cn.jualn.miniapp.module.activity.model.notification.ActivityNotificationChange;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.entity.ActivityEnrollment;
 import cn.jualn.miniapp.module.activity.mapper.ActivityEnrollmentMapper;
@@ -45,7 +45,7 @@ public class ActivityEnrollmentServiceImpl implements ActivityEnrollmentService 
 
     /** 先检查活动可见性；仅在没有订阅关系时校验当前发布状态。 */
     @Override
-    public ActivitySubscriptionBO getSubscriptionState(Long activityId) {
+    public ActivitySubscription getSubscriptionState(Long activityId) {
         Long userId = requireUserId();
         visibility.requireVisible(activityId,userId);
         ActivityEnrollment relation = activityEnrollmentMapper.selectOne(new LambdaQueryWrapper<ActivityEnrollment>()
@@ -57,13 +57,13 @@ public class ActivityEnrollmentServiceImpl implements ActivityEnrollmentService 
             }
         }
         boolean subscribed = relation != null && Integer.valueOf(1).equals(relation.getStatus());
-        return new ActivitySubscriptionBO(subscribed,
+        return new ActivitySubscription(subscribed,
                 subscribed ? relation.getCreatedAt() : null);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public ActivitySubscriptionBO subscribeWithState(Long activityId) {
+    public ActivitySubscription subscribeWithState(Long activityId) {
         enrollActivity(activityId);
         return getSubscriptionState(activityId);
     }
@@ -172,7 +172,7 @@ public class ActivityEnrollmentServiceImpl implements ActivityEnrollmentService 
     /** 更新本人订阅的通知开关。 */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void updateNotifyEnable(ActivityEnrollBO command) {
+    public void updateNotifyEnable(ActivityNotificationChange command) {
         Long userId = requireUserId();
         ActivityEnrollment enrollment = getEnrollment(command.getActivityId());
         if (enrollment == null) {

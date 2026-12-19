@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.person.mapper;
 
-import cn.jualn.miniapp.module.person.bo.MentorWorkflowBO.Candidate;
+import cn.jualn.miniapp.module.person.model.MentorIntake.Candidate;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import java.util.List;

@@ -2,8 +2,8 @@ package cn.jualn.miniapp.module.activity.converter;
 
 import cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationResourceConverter;
 
-import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
-import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationContractPageBO;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationDetails;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationPage;
 import cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationQuery;
 import cn.jualn.miniapp.module.activity.service.registration.ActivityFormPolicy;
 import java.time.LocalDateTime;
@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class AdminActivityRegistrationResourceConverterTest {
     @Test
     void exposesRawContractAnswersWithoutPersonalCapabilities() {
-        var row = new ActivityRegistrationBO();
+        var row = new ActivityRegistrationDetails();
         row.setContractVersion(1L); row.setId(3L); row.setActivityId(7L); row.setUserId(9L); row.setStatus(2);
         row.setFormVersion("form-v1"); row.setFormData(ActivityFormPolicy.parse("{\"track\":[\"ai\"]}"));
         row.setSubmittedAt(LocalDateTime.of(2026, 9, 14, 10, 0));
@@ -23,7 +23,7 @@ class AdminActivityRegistrationResourceConverterTest {
         row.setCancelledAt(LocalDateTime.of(2026, 9, 14, 11, 0));
         var converter = new AdminActivityRegistrationResourceConverter();
 
-        var result = converter.page(new ActivityRegistrationContractPageBO(List.of(row), 1, 20, 1));
+        var result = converter.page(new ActivityRegistrationPage(List.of(row), 1, 20, 1));
 
         assertEquals("CANCELLED", result.items().get(0).status());
         assertEquals("ai", result.items().get(0).answers().get(0).value().get(0).asText());

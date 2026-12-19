@@ -1,6 +1,6 @@
 package cn.jualn.miniapp.module.person.web.roster;
 
-import cn.jualn.miniapp.module.person.bo.PersonnelAccountBO;
+import cn.jualn.miniapp.module.person.model.PersonnelAccounts;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthentication;
 import cn.jualn.miniapp.module.person.service.binding.ManagedPersonBindingService;
 import cn.jualn.miniapp.module.person.service.roster.PartyCohorts;
@@ -68,7 +68,7 @@ public class PartyPersonnelController {
     public ResponseEntity<PartyPersonnelResponses.Binding> changeBinding(@PathVariable String organizationId,@PathVariable String personId,@RequestBody byte[] body,
             @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestHeader(value="If-Match",required=false) String match) {
         var r=bindings.changePartyBinding(authentication.actor(),organizationId,personId,
-                PersonnelRequestBody.body(body,PersonnelAccountBO.BindingChange.class),key,match);
+                PersonnelRequestBody.body(body,PersonnelAccounts.BindingChange.class),key,match);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).eTag(r.etag()).body(PartyPersonnelResponses.Binding.from(r.value()));
     }
 

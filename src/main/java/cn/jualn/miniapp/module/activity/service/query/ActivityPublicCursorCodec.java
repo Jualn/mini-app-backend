@@ -2,7 +2,7 @@ package cn.jualn.miniapp.module.activity.service.query;
 
 import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
-import cn.jualn.miniapp.module.activity.model.query.ActivityPageBO;
+import cn.jualn.miniapp.module.activity.model.query.ActivityListQuery;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -17,7 +17,7 @@ public final class ActivityPublicCursorCodec {
     private ActivityPublicCursorCodec() {
     }
 
-    public static String encode(ActivityPageBO query, Long id) {
+    public static String encode(ActivityListQuery query, Long id) {
         if (id == null) {
             return null;
         }
@@ -26,7 +26,7 @@ public final class ActivityPublicCursorCodec {
                 .encodeToString(raw.getBytes(StandardCharsets.UTF_8));
     }
 
-    public static Long decode(ActivityPageBO query) {
+    public static Long decode(ActivityListQuery query) {
         String encoded = query.getCursor();
         if (encoded == null) {
             return null;
@@ -48,7 +48,7 @@ public final class ActivityPublicCursorCodec {
         }
     }
 
-    private static String fingerprint(ActivityPageBO query) {
+    private static String fingerprint(ActivityListQuery query) {
         String canonical = String.join("\n", SORT,
                 value(query.getKeyword()), value(query.getCategory()),
                 value(query.getLifecycleStatus()), Boolean.toString(query.isCampusAudienceOnly()));
@@ -72,7 +72,7 @@ public final class ActivityPublicCursorCodec {
         return value == null ? "" : value.toString();
     }
 
-    private static String version(ActivityPageBO query) {
+    private static String version(ActivityListQuery query) {
         return query.getAudienceFilter() == null ? VERSION : "v2";
     }
 

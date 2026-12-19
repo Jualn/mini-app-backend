@@ -1,7 +1,7 @@
 package cn.jualn.miniapp.module.activity.service.query;
 
 import org.springframework.http.HttpStatus;
-import cn.jualn.miniapp.module.activity.model.query.ActivityStatisticsBO;
+import cn.jualn.miniapp.module.activity.model.query.ActivityStatistics;
 import cn.jualn.miniapp.module.activity.mapper.ActivityMapper;
 import cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -13,9 +13,9 @@ import org.springframework.stereotype.Service;
 public class ActivityStatisticsQueries {
     private final CurrentAuthorization authorization;
     private final ActivityMapper mapper;
-    public ActivityStatisticsBO read(long id, long operator) {
+    public ActivityStatistics read(long id, long operator) {
         authorization.requireActivityRegistrationRead(operator);
-        cn.jualn.miniapp.module.activity.model.query.ActivityStatisticsBO result;
+        cn.jualn.miniapp.module.activity.model.query.ActivityStatistics result;
         try { result = mapper.statistics(id); }
         catch (org.springframework.dao.DataAccessResourceFailureException
                 | org.springframework.dao.TransientDataAccessException

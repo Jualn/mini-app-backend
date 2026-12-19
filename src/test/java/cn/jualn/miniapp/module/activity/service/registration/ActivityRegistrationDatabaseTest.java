@@ -10,7 +10,7 @@ import cn.jualn.miniapp.common.web.StrongEtag;
 import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.activity.api.ActivityVisibility;
 import cn.jualn.miniapp.module.activity.mapper.ActivityParticipationMapper;
-import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationBO;
+import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationDetails;
 import cn.jualn.miniapp.module.activity.model.registration.RegistrationVersionCondition;
 import cn.jualn.miniapp.module.activity.service.participation.ActivityParticipationManagement;
 import cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationController;
@@ -154,15 +154,15 @@ class ActivityRegistrationDatabaseTest {
                 .andExpect(jsonPath("$.answers").doesNotExist());
     }
 
-    private ActivityRegistrationBO submit() {
+    private ActivityRegistrationDetails submit() {
         return service.submitContract(activityId, formVersion, parse(answers), null, null).registration();
     }
 
-    private RegistrationVersionCondition version(ActivityRegistrationBO record) {
+    private RegistrationVersionCondition version(ActivityRegistrationDetails record) {
         return new RegistrationVersionCondition(record.getId(), record.getContractVersion());
     }
 
-    private String tag(ActivityRegistrationBO record) {
+    private String tag(ActivityRegistrationDetails record) {
         return StrongEtag.of("activity-registration", record.getId(), record.getContractVersion());
     }
 

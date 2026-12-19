@@ -1,4 +1,4 @@
-package cn.jualn.miniapp.module.activity.model.query;
+package cn.jualn.miniapp.module.activity.model.management;
 
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentDeclaration;
 import cn.jualn.miniapp.module.media.model.attachment.ReplaceAttachments;
@@ -12,13 +12,13 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 活动更新业务对象。
+ * 活动创建业务对象。
  */
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ActivityUpdateBO {
+public class CreateActivity {
     private Integer startPrecision;
     private Integer endPrecision;
     private String timeDescription;
@@ -31,7 +31,6 @@ public class ActivityUpdateBO {
     private java.util.List<cn.jualn.miniapp.module.eventcontent.model.EventParticipationAction> actions;
 
 
-    private Long id;
     private String title;
     private String content;
     private String location;
@@ -45,6 +44,6 @@ public class ActivityUpdateBO {
     private LocalDateTime enrollDeadline;
     private Integer maxParticipants;
 
-    private List<AttachmentDeclaration> attachmentItems;
     private List<TimelineNodeDraft> timelineItems;
+    private List<AttachmentDeclaration> attachmentItems;
 }

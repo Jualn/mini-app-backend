@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ActivitySearchBO {
+public class ActivitySearchDocument {
     private Long id;
 
     private String title;

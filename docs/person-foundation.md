@@ -76,7 +76,7 @@ Mini `createMyPartyIdentityApplication` 只接受正式档案姓名和当前已�
 
 当前已证明的成员可在业务范围内更正获准字段，不要求先核实完整个人组织集合；已登记共享关系须由同一合法范围覆盖，争议、损坏来源及历史本人治理仍阻断。canRemove、canAddAffiliation、editableFields 和 allowedOperations 共同投影当前可办理动作，不单凭页面总权限开放入口。
 
-PersonnelAccountBO / PersonnelAccountMapper 与 ManagedPersonBindingService 是导师和党建共用的账号办理机制。党建专用入口检查当前组织成员及账号关联操作，强 ETag 关联当前成员周期；关联、更换、解除仍维护同一个 Person 的唯一账号槽、ADMIN_MANUAL 核实证明、永久幂等收据和不可变历史，不产生党建专有绑定或更换 Person。对引用同一档案的其他业务同步生效。目录定义由前向 V100 发布，未部署环境不视为已启用。
+PersonnelAccounts / PersonnelAccountMapper 与 ManagedPersonBindingService 是导师和党建共用的账号办理机制。党建专用入口检查当前组织成员及账号关联操作，强 ETag 关联当前成员周期；关联、更换、解除仍维护同一个 Person 的唯一账号槽、ADMIN_MANUAL 核实证明、永久幂等收据和不可变历史，不产生党建专有绑定或更换 Person。对引用同一档案的其他业务同步生效。目录定义由前向 V100 发布，未部署环境不视为已启用。
 
 ## 导师与正式答疑
 

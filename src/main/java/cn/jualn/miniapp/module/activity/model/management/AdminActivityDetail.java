@@ -13,7 +13,7 @@ import java.util.List;
 
 @Data
 @Builder
-public class AdminActivityDetailBO {
+public class AdminActivityDetail {
     private com.fasterxml.jackson.databind.JsonNode management;
     private com.fasterxml.jackson.databind.JsonNode participationPlan;
     private String serviceItemId;

@@ -19,7 +19,7 @@ public interface AttachmentMapping {
 
     AttachmentMetadata toMetadata(MediaAttachment entity);
 
-    List<AttachmentSummary> toSimpleBOList(List<MediaAttachment> entities);
+    List<AttachmentSummary> toSummaries(List<MediaAttachment> entities);
 
     // 会对入参进行扁平化处理，item中的字段跟MediaAttachment字段有对应也能映射(仅限一级其余通过Mapping)
     @Mapping(target = "id", ignore = true)

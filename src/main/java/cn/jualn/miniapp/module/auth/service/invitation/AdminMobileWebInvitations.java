@@ -4,7 +4,7 @@ import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.admin.operation.service.AdminAuditJournal;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Source;
 import cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader;
-import cn.jualn.miniapp.module.person.bo.PersonnelAccountBO.BindingChange;
+import cn.jualn.miniapp.module.person.model.PersonnelAccounts.BindingChange;
 import cn.jualn.miniapp.module.person.service.binding.ManagedPersonBindingService;
 import cn.jualn.miniapp.module.person.service.binding.MobileInvitationPersonReader;
 import cn.jualn.miniapp.module.user.service.account.UserAccountService;
