@@ -1,5 +1,5 @@
 {
-  "sourceRevision": "26165378483a55443770e6a361f38a13b2cabbc7",
+  "sourceRevision": "2963adbce4770ab0033edcc711795d03f1f8af73",
   "candidate": false,
   "catalogs": {
     "rbac": "authorization-v1-r5",
@@ -7,7 +7,7 @@
   },
   "files": {
     "api/catalogs/duty-templates-v1.json": "29d343227955da0d24b3a4cf5df288c1e576f0ad7a4007a021d4e8d2646f43bb",
-    "api/catalogs/person-foundation-v1.json": "f8eecb6c154ee99218320a9d3ad5437b3d804225d14016a5093bd55d6f7b7731",
+    "api/catalogs/person-foundation-v1.json": "01753461d1d318e700d18298ee9ddd0b05a801f5932490ab03848c1a8f825f14",
     "api/catalogs/rbac-v1.json": "109e1328995be0ab6e4273270208be80157df4b57d1eb14fe3baaee86b7f8545",
     "api/examples/document-import-activity.sse": "70db081c5e984a5c939077e563cc210eb83ee16267479b08d3537d7ed59f9b83",
     "api/examples/document-import-failed.sse": "b037dd0316f02408ca067d48f75d939eefc74bbcf3754b06e34a1141c5445240",
