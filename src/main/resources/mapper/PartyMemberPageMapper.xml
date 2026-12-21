@@ -11,8 +11,14 @@
                EXISTS(SELECT 1 FROM person_account_binding b WHERE b.person_id=p.id AND b.user_id=#{actor}) AS ever_bound_to_actor,
                EXISTS(SELECT 1 FROM person_account_binding b WHERE b.person_id=p.id AND b.status='ACTIVE') AS currently_bound,
                x.stage_id AS experience_stage, x.effective_on, c.id AS cohort_id, c.stage_id AS cohort_stage,
-               c.cohort_number, c.starts_on AS cohort_starts_on
+               c.cohort_number, c.starts_on AS cohort_starts_on,
+               COALESCE(h.identity_verification='UNKNOWN' AND h.identity_change_id IS NULL
+                   AND h.identity_presence IS NULL AND h.current_record_id IS NULL AND h.stage_id IS NULL
+                   AND h.identity_status IS NULL AND h.identity_valid_from IS NULL AND h.identity_valid_until IS NULL
+                   AND h.identity_verified_by IS NULL AND h.identity_verified_at IS NULL
+                   AND NOT EXISTS(SELECT 1 FROM person_stage_experience past WHERE past.person_id=p.id), FALSE) AS initial_stage_unrecorded
         FROM person_profile p
+        LEFT JOIN person_fact_current h ON h.person_id=p.id
         LEFT JOIN person_major_class_registration r ON r.person_id=p.id
         LEFT JOIN person_stage_experience x ON x.person_id=p.id AND x.current_slot=1
         LEFT JOIN party_cohort c ON c.id=x.cohort_id AND c.organization_id=#{organization}

@@ -104,7 +104,9 @@ class PartyPersonnelCorrections {
 
     List<String> editable(long actor, String organization, String person, PersonReadContext context) {
         if (!canCorrect(actor, organization, person, context, false)) return List.of();
-        return editableFields(canSupplement(person), readers.identity(person, context));
+        var identity = readers.identity(person, context);
+        boolean initial = unverifiedIdentity(identity) && personIdentityFacts.initialStageUnrecorded(person, context);
+        return editableFields(canSupplement(person), identity, initial);
     }
 
     List<String> editableForList(long actor, String organization, PartyMemberPageMapper.Facts facts,
@@ -113,14 +115,19 @@ class PartyPersonnelCorrections {
         if (!"ACTIVE".equals(facts.profileStatus()) || facts.everBoundToActor() || !mayMaintain
                 || !withinCorrectionScope(actor, organization, facts.personId(), context, false, context.evaluatedAt()))
             return List.of();
-        return editableFields(!facts.currentlyBound() && !hasActiveRosterIdentifier, identity);
+        return editableFields(!facts.currentlyBound() && !hasActiveRosterIdentifier, identity,
+                unverifiedIdentity(identity) && facts.initialStageUnrecorded());
     }
 
-    private static List<String> editableFields(boolean canSupplement, PersonFactReaders.IdentityFact identity) {
+    private static boolean unverifiedIdentity(PersonFactReaders.IdentityFact identity) {
+        return identity.outcome() == PersonFactReaders.Outcome.INDETERMINATE && "UNVERIFIED".equals(identity.reason());
+    }
+
+    private static List<String> editableFields(boolean canSupplement, PersonFactReaders.IdentityFact identity, boolean initial) {
         var fields = new ArrayList<>(List.of("realName", "majorClass", "admissionYear"));
         if (canSupplement) fields.add("studentNumber");
-        if (identity.outcome() == PersonFactReaders.Outcome.KNOWN
-                && ("ACTIVE".equals(identity.status()) || "NONE".equals(identity.presence()))) fields.addAll(List.of("stageId", "stageEffectiveOn", "cohortId"));
+        if (initial || (identity.outcome() == PersonFactReaders.Outcome.KNOWN
+                && ("ACTIVE".equals(identity.status()) || "NONE".equals(identity.presence())))) fields.addAll(List.of("stageId", "stageEffectiveOn", "cohortId"));
         return fields;
     }
 

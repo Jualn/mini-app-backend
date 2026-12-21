@@ -11,7 +11,7 @@ import org.apache.ibatis.annotations.Param;
 public interface PartyMemberPageMapper {
     record Facts(String personId, String profileStatus, String majorClass, Integer admissionYear,
                  boolean everBoundToActor, boolean currentlyBound, String experienceStage, LocalDate effectiveOn,
-                 String cohortId, String cohortStage, Integer cohortNumber, LocalDate cohortStartsOn) {}
+                 String cohortId, String cohortStage, Integer cohortNumber, LocalDate cohortStartsOn, boolean initialStageUnrecorded) {}
 
     List<Facts> facts(@Param("ids") List<String> pageIds, @Param("actor") long actor,
                       @Param("organization") String organization);

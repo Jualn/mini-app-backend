@@ -79,7 +79,7 @@ class PartyPersonnelDirectoryTest {
         when(persons.identifiers("person")).thenReturn(List.of(number));
 
         when(batch.facts(List.of("person"), 7L, "organization")).thenReturn(List.of(new PartyMemberPageMapper.Facts(
-                "person", "ACTIVE", null, null, false, false, null, null, null, null, null, null)));
+                "person", "ACTIVE", null, null, false, false, null, null, null, null, null, null, false)));
         when(batch.activeRosterIdentifiers(List.of("person"), identifiers.rosterNamespace())).thenReturn(List.of(number));
         var member = directory.members(7L, "organization", 1, 20, null).items().get(0);
 
@@ -100,7 +100,7 @@ class PartyPersonnelDirectoryTest {
 
         when(batch.facts(List.of("person"), 7L, "organization")).thenReturn(List.of(new PartyMemberPageMapper.Facts(
                 "person", "ACTIVE", null, null, false, false, "FULL_PARTY_MEMBER", since,
-                "mine", "FULL_PARTY_MEMBER", 3, null)));
+                "mine", "FULL_PARTY_MEMBER", 3, null, false)));
         var listed = directory.members(7L, "organization", 1, 20, null).items().get(0);
         assertEquals("mine", listed.cohort().cohortId());
         assertEquals(since, listed.stageEffectiveOn());
@@ -212,8 +212,50 @@ class PartyPersonnelDirectoryTest {
         verifyNoInteractions(batch, persons);
     }
 
+    @Test
+    void onlyPristineUnverifiedIdentityCanBeRecordedFromRoster() {
+        var at = LocalDateTime.of(2026, 12, 21, 0, 0);
+        var context = mock(PersonReadContext.class);
+        when(context.evaluatedAt()).thenReturn(at);
+        var access = mock(RosterAccess.class);
+        var mapper = mock(PersonMapper.class);
+        var persons = mock(ManagedPersonMapper.class);
+        var readers = mock(PersonFactReaders.class);
+        var personAccess = mock(ManagedPersonAccess.class);
+        var stageFacts = mock(PersonIdentityFacts.class);
+        var corrections = new PartyPersonnelCorrections(access, mapper, personAccess, readers, persons,
+                mock(ManagedPersonService.class), mock(ManagedPersonIdentifierService.class), stageFacts,
+                mock(PersonCatalog.class), mock(PersonPrivateData.class));
+        var profile = new ManagedPersonRows.Profile(); profile.setStatus("ACTIVE");
+        when(persons.profile("p")).thenReturn(profile);
+        when(access.allows(7L, "org", "MAINTAIN_PROFILE", at)).thenReturn(true);
+        var local = mock(LocalMembership.class);
+        when(local.presence()).thenReturn("PRESENT");
+        when(readers.localMembership("p", "org", context)).thenReturn(new PersonFactReaders.LocalMembershipFact(context,
+                PersonFactReaders.Outcome.KNOWN, null, local));
+        when(personAccess.optionalWrite(7L, "p", at)).thenReturn(true);
+        var unknown = new PersonFactReaders.IdentityFact(context, PersonFactReaders.Outcome.INDETERMINATE,
+                "UNVERIFIED", null, null, null, null, null, null, null);
+        when(readers.identity("p", context)).thenReturn(unknown);
+        when(stageFacts.initialStageUnrecorded("p", context)).thenReturn(true);
+        assertTrue(corrections.editable(7L, "org", "p", context).contains("stageId"));
+        var newHead = new PartyMemberPageMapper.Facts("p", "ACTIVE", null, null, false, false,
+                null, null, null, null, null, null, true);
+        assertTrue(corrections.editableForList(7L, "org", newHead, true, false, unknown, context).contains("stageEffectiveOn"));
+        when(stageFacts.initialStageUnrecorded("p", context)).thenReturn(false);
+        assertFalse(corrections.editable(7L, "org", "p", context).contains("stageId"));
+        for (String reason : List.of("DISPUTED", "SOURCE_CORRUPT", "SOURCE_UNAVAILABLE")) {
+            var blocked = new PersonFactReaders.IdentityFact(context, PersonFactReaders.Outcome.INDETERMINATE,
+                    reason, null, null, null, null, null, null, null);
+            when(readers.identity("p", context)).thenReturn(blocked);
+            assertFalse(corrections.editable(7L, "org", "p", context).contains("stageId"));
+            assertFalse(corrections.editableForList(7L, "org", newHead, true, false, blocked, context).contains("stageId"));
+        }
+        assertFalse(corrections.editableForList(7L, "org", newHead, false, false, unknown, context).contains("stageId"));
+    }
+
     private static PartyMemberPageMapper.Facts facts(String person, boolean self, String stage, LocalDate since) {
         return new PartyMemberPageMapper.Facts(person, "ACTIVE", "Class 3", 2024, self, false,
-                stage, since, null, null, null, null);
+                stage, since, null, null, null, null, false);
     }
 }

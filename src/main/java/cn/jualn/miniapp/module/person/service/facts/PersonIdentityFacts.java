@@ -97,12 +97,27 @@ public class PersonIdentityFacts {
         return result;
     }
 
+    /** An untouched identity head is not the same as verified NONE or an explicit UNKNOWN decision. */
+    public boolean initialStageUnrecorded(String person, PersonReadContext context) {
+        context.requirePerson(person);
+        return initialStageUnrecorded(person, heads.head(person));
+    }
+
+    private boolean initialStageUnrecorded(String person, PersonRows.Head h) {
+        return h != null && "UNKNOWN".equals(h.getIdentityVerification()) && h.getIdentityChangeId() == null
+                && h.getIdentityPresence() == null && h.getCurrentRecordId() == null && h.getStageId() == null
+                && h.getIdentityStatus() == null && h.getIdentityValidFrom() == null && h.getIdentityValidUntil() == null
+                && h.getIdentityVerifiedBy() == null && h.getIdentityVerifiedAt() == null
+                && mapper.experiences(person).isEmpty();
+    }
+
     public void correctStageFromPartyPlan(long actor, String person, String stage, String reason, String reference,
                                           String key, PersonReadContext context, java.time.LocalDate effective) {
         context.requireUser(actor);
         var h = heads.head(person);
-        if (h == null || !"VERIFIED".equals(h.getIdentityVerification())) throw conflict();
-        boolean absent = "NONE".equals(h.getIdentityPresence());
+        boolean initial = initialStageUnrecorded(person, h);
+        if (!initial && (h == null || !"VERIFIED".equals(h.getIdentityVerification()))) throw conflict();
+        boolean absent = initial || "NONE".equals(h.getIdentityPresence());
         var command = new IdentityChange(absent ? ChangeKind.RECORD : ChangeKind.CORRECT, stage,
                 h.getIdentityValidUntil(), absent ? null : h.getLastChangeId(), reason, reference);
         writeIdentity(actor, person, command, key, context.evaluatedAt(), effective);
