@@ -1,5 +1,5 @@
 {
-  "sourceRevision": "cad901ff9a38573c9158309e51725b89ee7b1d96",
+  "sourceRevision": "26165378483a55443770e6a361f38a13b2cabbc7",
   "candidate": false,
   "catalogs": {
     "rbac": "authorization-v1-r5",
@@ -13,7 +13,7 @@
     "api/examples/document-import-failed.sse": "b037dd0316f02408ca067d48f75d939eefc74bbcf3754b06e34a1141c5445240",
     "api/examples/document-import-public-event.sse": "d6ff7abae82eb0ba4a3115228f0f1aa75f1521e943463cedcd9d35cfb4a86d0b",
     "api/examples/rbac-v1-http.json": "4bac01dd0cf80f01ed4efb4c43454e017d9f26075c06db9055f838df1f226940",
-    "api/openapi.yaml": "2eae01963c5a24f5ff98fc4e9051a4ed8b562035b72ddaeaeadf8d5f347eb40c",
+    "api/openapi.yaml": "f993230a17e39cd090a037e0f19ddc1c45622613dab40382fac3b47285524000",
     "api/paths/admin-audit.yaml": "848cfc90bcae3afb1effbaab441e8f676592c2d0038360134bd59f9c805f439b",
     "api/paths/admin-qr-login.yaml": "c76334ef6457e74c28da58ec06304315816ed6967bdf335dd0ddcec6e500a142",
     "api/paths/admin-query.yaml": "8b9e452bcccbc6cc2731ccfe0e55894e40481aaa8da840e085e711ddb18849b3",
@@ -29,7 +29,7 @@
     "api/paths/mobile-web-auth.yaml": "88df061ffb2655b7b0230b80d981e9eccedb33d8d01a4470cabfdd3c43843e9d",
     "api/paths/notification.yaml": "c4dd37d725ce684e082f1fe43902d070b30acdb41cab5f44eea938b2822d3428",
     "api/paths/official-content.yaml": "27bc7bfdf83241665a9130193c57e235f9c2c53667a38d2cb8b17f14d8a56dc0",
-    "api/paths/party-personnel.yaml": "1b12f062f353fd93a089f5be9e0e1790f8d30829bad669e45f445371dc6d422b",
+    "api/paths/party-personnel.yaml": "3fc832ca909dd3127e47f4fd545f20c03905c02a4add9351ef2d2252360fa576",
     "api/paths/people-qualification.yaml": "a5ba99980f7ac6a80f2a5283cbacf74b2e82dc193fa4c585887af3857e7665b0",
     "api/paths/person-foundation.yaml": "df7f179da52c611a5532e1a6ea7af6022315916118320c1c460b244c37759116",
     "api/paths/points-program.yaml": "9ee2148ae8d54853e4aa4587bf65235ef0efa90fa0983e51ebd5761735ab941f",
@@ -58,7 +58,7 @@
     "api/schemas/media.yaml": "121803d2ef9d3caba6792be174be0991a9d52027e8b6647d7d28030ccf80a431",
     "api/schemas/notification.yaml": "99e89fb2933cf43bd17a15519f88885ae5404896981eb29e953fc2325594cac5",
     "api/schemas/official-content.yaml": "d9b360298e5f1d2c02219200ffeb5375f9c7220e40ee6edb7285852d2bb3ab1f",
-    "api/schemas/party-personnel.yaml": "b34ff4c0fccf4a084b215054f9f56a240b3125a5bc0af2bea7c78f7c3a6acd60",
+    "api/schemas/party-personnel.yaml": "ab25376c621c599a73c4596608adfb4680a43000709e23f1b2394d20bcd58cb5",
     "api/schemas/people-qualification.yaml": "b525d78780c35bde19a071f68becdf947d0a7c25bd1a17c2210831167e6da15b",
     "api/schemas/person-foundation.yaml": "84579f9702c113325ca3fdeb94a20fc48737d712d04c494c09f6e622cd22fe6b",
     "api/schemas/points-program.yaml": "218ed42a66f0a8144654650addb83249cd6a54b84ec1526738f189768c88dccd",

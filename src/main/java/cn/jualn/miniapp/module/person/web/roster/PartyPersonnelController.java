@@ -120,6 +120,12 @@ public class PartyPersonnelController {
         return PersonHttp.ok(PartyPersonnelResponses.MemberPage.from(result));
     }
 
+    @GetMapping("/v1/admin/party-personnel/organizations/{organizationId}/member-filter-options")
+    public ResponseEntity<PartyPersonnelResponses.MemberFilterOptions> memberFilterOptions(@PathVariable String organizationId) {
+        return PersonHttp.ok(new PartyPersonnelResponses.MemberFilterOptions(
+                directory.memberAdmissionYears(authentication.actor(), organizationId)));
+    }
+
     @GetMapping("/v1/admin/party-personnel/organizations/{organizationId}/members/{personId}")
     public ResponseEntity<PartyPersonnelResponses.Member> member(@PathVariable String organizationId,
                                                                   @PathVariable String personId) {

@@ -108,6 +108,8 @@ public interface PersonMapper {
 
     long corruptOrganizationMembers(OrganizationMembers query);
 
+    List<Integer> partyMemberAdmissionYears(@Param("organization") String organization, @Param("now") LocalDateTime now);
+
     long organizationMemberCount(OrganizationMembers query);
 
     List<cn.jualn.miniapp.module.person.model.LocalMembership> organizationMembers(OrganizationMembers query);

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jualn.miniapp.module.person.mapper.PartyMemberPageMapper">
+    <sql id="pageIds">
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </sql>
+
+    <select id="facts" resultType="cn.jualn.miniapp.module.person.mapper.PartyMemberPageMapper$Facts"
+            flushCache="true" useCache="false">
+        SELECT p.id AS person_id, p.status AS profile_status, r.major_class, p.admission_year,
+               EXISTS(SELECT 1 FROM person_account_binding b WHERE b.person_id=p.id AND b.user_id=#{actor}) AS ever_bound_to_actor,
+               EXISTS(SELECT 1 FROM person_account_binding b WHERE b.person_id=p.id AND b.status='ACTIVE') AS currently_bound,
+               x.stage_id AS experience_stage, x.effective_on, c.id AS cohort_id, c.stage_id AS cohort_stage,
+               c.cohort_number, c.starts_on AS cohort_starts_on
+        FROM person_profile p
+        LEFT JOIN person_major_class_registration r ON r.person_id=p.id
+        LEFT JOIN person_stage_experience x ON x.person_id=p.id AND x.current_slot=1
+        LEFT JOIN party_cohort c ON c.id=x.cohort_id AND c.organization_id=#{organization}
+        WHERE p.id IN <include refid="pageIds"/>
+    </select>
+
+    <select id="activeRosterIdentifiers" resultType="cn.jualn.miniapp.module.person.entity.ManagedPersonRows$Identifier"
+            flushCache="true" useCache="false">
+        <!-- Keep the same first 101 IDs per person as ManagedPersonMapper.identifiers, before filtering.
+             An unverified active identifier blocks supplementation but must not expose its private value. -->
+        SELECT ranked.id, ranked.person_id, ranked.verification, i.value_masked, i.private_value
+        FROM (
+            SELECT id, person_id, namespace, status, verification,
+                   ROW_NUMBER() OVER (PARTITION BY person_id ORDER BY id) AS position_in_person
+            FROM person_identifier WHERE person_id IN <include refid="pageIds"/>
+        ) ranked
+        LEFT JOIN person_identifier i ON i.id=ranked.id AND ranked.verification='VERIFIED'
+        WHERE ranked.position_in_person &lt;= 101 AND ranked.namespace=#{namespace} AND ranked.status='ACTIVE'
+        ORDER BY ranked.person_id, ranked.id
+    </select>
+</mapper>

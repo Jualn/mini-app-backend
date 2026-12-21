@@ -3,7 +3,10 @@ package cn.jualn.miniapp.module.person.service.roster;
 import cn.jualn.miniapp.module.authorization.model.RbacModels.Source;
 import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 import cn.jualn.miniapp.module.person.api.PersonCohort;
+import cn.jualn.miniapp.module.person.entity.ManagedPersonRows.Identifier;
+import cn.jualn.miniapp.module.person.entity.PersonRows.PartyMember;
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
+import cn.jualn.miniapp.module.person.mapper.PartyMemberPageMapper;
 import cn.jualn.miniapp.module.person.mapper.PersonMapper;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.person.service.facts.PersonReadContext;
@@ -11,6 +14,8 @@ import cn.jualn.miniapp.module.person.service.profile.ManagedPersonIdentifierSer
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -36,6 +41,8 @@ public class PartyPersonnelDirectory {
     private final ManagedPersonMapper persons;
     private final ManagedPersonIdentifierService identifiers;
     private final cn.jualn.miniapp.module.person.mapper.PersonnelAccountMapper accountCandidates;
+
+    private final PartyMemberPageMapper pageMapper;
 
     public record Organization(String organizationId, String name, String type, List<String> allowedOperations) {
     }
@@ -83,8 +90,40 @@ public class PartyPersonnelDirectory {
         var query = new PersonMapper.PartyMembers(organization, at, search == null ? null : search.strip(),
                 search == null ? null : matchingPerson(search), null, pageSize, (long) (pageNumber - 1) * pageSize, stage, cohort, year);
         long total = mapper.partyMemberCount(query);
-        var items = mapper.partyMembers(query).stream().map(row -> member(actor, row, context, false)).toList();
+        var items = listedMembers(actor, organization, mapper.partyMembers(query), context);
         return new MemberPage(items, pageNumber, pageSize, total, at.toInstant(ZoneOffset.UTC));
+    }
+
+    private List<Member> listedMembers(long actor, String organization, List<PartyMember> rows, PersonReadContext context) {
+        if (rows.isEmpty()) return List.of();
+        var ids = rows.stream().map(PartyMember::personId).toList();
+        var facts = pageMapper.facts(ids, actor, organization).stream()
+                .collect(Collectors.toMap(PartyMemberPageMapper.Facts::personId, Function.identity()));
+        var numbers = pageMapper.activeRosterIdentifiers(ids, identifiers.rosterNamespace()).stream()
+                .collect(Collectors.toMap(Identifier::getPersonId, Function.identity()));
+        var at = context.evaluatedAt();
+        boolean hasNonSelf = facts.values().stream().anyMatch(f -> !f.everBoundToActor());
+        var operations = hasNonSelf ? access.operations(actor, organization, at) : List.<String>of();
+        boolean addElsewhere = hasNonSelf && access.canAddToAnotherOrganization(actor, organization, at);
+
+        return rows.stream().map(row -> {
+            var f = facts.get(row.personId());
+            if (f == null || !organization.equals(row.organizationId())) throw unavailable();
+            var identity = readers.identity(row.personId(), context);
+            var stage = "ACTIVE".equals(identity.status()) ? identity.stageId() : null;
+            boolean hasCurrent = stage != null && stage.equals(f.experienceStage());
+            var cohort = hasCurrent && f.cohortId() != null ? new PersonCohort(f.cohortId(), organization,
+                    f.cohortStage(), f.cohortNumber(), f.cohortStartsOn()) : null;
+            var number = numbers.get(row.personId());
+            boolean verified = number != null && "VERIFIED".equals(number.getVerification());
+            return new Member(row.personId(), row.membershipId(), organization, row.realName(),
+                    verified ? number.getValueMasked() : null, verified ? identifiers.rosterValue(number) : null,
+                    f.majorClass(), stage, f.admissionYear(), cohort, hasCurrent ? f.effectiveOn() : null, null,
+                    corrections.editableForList(actor, organization, f, operations.contains("MAINTAIN_PROFILE"),
+                            number != null, identity, context),
+                    !f.everBoundToActor() && operations.contains("REMOVE"), !f.everBoundToActor() && addElsewhere,
+                    f.everBoundToActor() ? List.of("READ") : operations);
+        }).toList();
     }
 
     public Member member(long actor, String organization, String person) {
@@ -92,7 +131,7 @@ public class PartyPersonnelDirectory {
         var rows = mapper.partyMembers(new PersonMapper.PartyMembers(organization, context.evaluatedAt(),
                 null, null, person, 1, 0));
         if (rows.isEmpty()) throw missing();
-        return member(actor, rows.get(0), context, true);
+        return memberDetail(actor, rows.get(0), context);
     }
 
     private PersonReadContext memberContext(long actor, String organization) {
@@ -104,6 +143,11 @@ public class PartyPersonnelDirectory {
         return context;
     }
 
+    public List<Integer> memberAdmissionYears(long actor, String organization) {
+        var context = memberContext(actor, organization);
+        return mapper.partyMemberAdmissionYears(organization, context.evaluatedAt());
+    }
+
     private String matchingPerson(String search) {
         try {
             return identifiers.rosterPerson(search);
@@ -113,7 +157,7 @@ public class PartyPersonnelDirectory {
         }
     }
 
-    private Member member(long actor, cn.jualn.miniapp.module.person.entity.PersonRows.PartyMember row, PersonReadContext context, boolean detail) {
+    private Member memberDetail(long actor, PartyMember row, PersonReadContext context) {
         var registration = persons.registration(row.personId());
         var identity = readers.identity(row.personId(), context);
         var number = persons.identifiers(row.personId()).stream().filter(identifier ->
@@ -132,7 +176,7 @@ public class PartyPersonnelDirectory {
                 registration == null ? null : registration.getMajorClass(),
                 "ACTIVE".equals(identity.status()) ? identity.stageId() : null,
                 mapper.admissionYear(row.personId()), current == null ? null : current.cohort(),
-                current == null ? null : current.effectiveOn(), detail && identity.outcome() == PersonFactReaders.Outcome.KNOWN
+                current == null ? null : current.effectiveOn(), identity.outcome() == PersonFactReaders.Outcome.KNOWN
                         && access.allows(actor, row.organizationId(), "READ", context.evaluatedAt()) ? history : null,
                 corrections.editable(actor, row.organizationId(), row.personId(), context), !persons.everBound(row.personId(), actor) && access.allows(actor,row.organizationId(),"REMOVE",context.evaluatedAt()),
                 access.canAddElsewhere(actor,row.organizationId(),row.personId(),context.evaluatedAt()),

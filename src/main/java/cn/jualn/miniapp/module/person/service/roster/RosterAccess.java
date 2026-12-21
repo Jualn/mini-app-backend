@@ -104,7 +104,10 @@ public class RosterAccess {
     }
 
     boolean canAddElsewhere(long actor,String source,String person,LocalDateTime at) {
-        if(persons.everBound(person,actor)) return false;
+        return !persons.everBound(person,actor) && canAddToAnotherOrganization(actor,source,at);
+    }
+
+    boolean canAddToAnotherOrganization(long actor,String source,LocalDateTime at) {
         var d=authorization.current(actor,at);
         if(allows(d,"",OPERATIONS.get("ADD")) || allows(d,"",PERMISSION)) {
             return mapper.partyOrganizationCount(new PersonMapper.PartyOrganizations(true,List.of(),PARTY_ORGANIZATION_TYPES,null,null,1,0))>1;

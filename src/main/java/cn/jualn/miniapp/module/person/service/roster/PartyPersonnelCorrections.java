@@ -4,6 +4,7 @@ import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.module.person.service.facts.PersonIdentityFacts;
 
 import cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper;
+import cn.jualn.miniapp.module.person.mapper.PartyMemberPageMapper;
 import cn.jualn.miniapp.module.person.service.facts.PersonCatalog;
 import cn.jualn.miniapp.module.person.service.facts.PersonFactReaders;
 import cn.jualn.miniapp.module.person.service.facts.PersonReadContext;
@@ -103,9 +104,21 @@ class PartyPersonnelCorrections {
 
     List<String> editable(long actor, String organization, String person, PersonReadContext context) {
         if (!canCorrect(actor, organization, person, context, false)) return List.of();
+        return editableFields(canSupplement(person), readers.identity(person, context));
+    }
+
+    List<String> editableForList(long actor, String organization, PartyMemberPageMapper.Facts facts,
+                                 boolean mayMaintain, boolean hasActiveRosterIdentifier,
+                                 PersonFactReaders.IdentityFact identity, PersonReadContext context) {
+        if (!"ACTIVE".equals(facts.profileStatus()) || facts.everBoundToActor() || !mayMaintain
+                || !withinCorrectionScope(actor, organization, facts.personId(), context, false, context.evaluatedAt()))
+            return List.of();
+        return editableFields(!facts.currentlyBound() && !hasActiveRosterIdentifier, identity);
+    }
+
+    private static List<String> editableFields(boolean canSupplement, PersonFactReaders.IdentityFact identity) {
         var fields = new ArrayList<>(List.of("realName", "majorClass", "admissionYear"));
-        if (canSupplement(person)) fields.add("studentNumber");
-        var identity = readers.identity(person, context);
+        if (canSupplement) fields.add("studentNumber");
         if (identity.outcome() == PersonFactReaders.Outcome.KNOWN
                 && ("ACTIVE".equals(identity.status()) || "NONE".equals(identity.presence()))) fields.addAll(List.of("stageId", "stageEffectiveOn", "cohortId"));
         return fields;
@@ -116,6 +129,11 @@ class PartyPersonnelCorrections {
         if (profile == null || !"ACTIVE".equals(profile.getStatus()) || persons.everBound(person, actor)) return false;
         LocalDateTime at = finalCheck ? context.finalEvaluatedAt() : context.evaluatedAt();
         if (!access.allows(actor, organization, "MAINTAIN_PROFILE", at)) return false;
+        return withinCorrectionScope(actor, organization, person, context, finalCheck, at);
+    }
+
+    private boolean withinCorrectionScope(long actor, String organization, String person, PersonReadContext context,
+                                          boolean finalCheck, LocalDateTime at) {
         var local = finalCheck ? readers.localMembershipFinal(person, organization, context)
                 : readers.localMembership(person, organization, context);
         if (local.outcome() != PersonFactReaders.Outcome.KNOWN || !"PRESENT".equals(local.fact().presence())) return false;

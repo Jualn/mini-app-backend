@@ -16,6 +16,8 @@ import java.util.function.Function;
 public final class PartyPersonnelResponses {
     private PartyPersonnelResponses() {}
 
+    public record MemberFilterOptions(List<Integer> admissionYears) {}
+
     public record Organization(String organizationId, String name, String type, List<String> allowedOperations) {
         static Organization from(PartyPersonnelDirectory.Organization value) {
             return new Organization(value.organizationId(), value.name(), value.type(), value.allowedOperations());

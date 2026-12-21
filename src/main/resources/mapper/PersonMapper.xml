@@ -349,6 +349,11 @@
  <if test="q!=null">AND (LOCATE(#{q},profile.real_name)&gt;0
   <if test="matchedPerson!=null">OR m.person_id=#{matchedPerson}</if>)</if>
 </sql>
+<select id="partyMemberAdmissionYears" resultType="int" flushCache="true" useCache="false">
+ SELECT DISTINCT profile.admission_year <include refid="registeredMembersFrom"/>
+ AND profile.admission_year IS NOT NULL
+ ORDER BY profile.admission_year DESC
+</select>
 <select id="partyNamedCandidates" resultType="cn.jualn.miniapp.module.person.mapper.PersonMapper$PartyNamedCandidate" flushCache="true" useCache="false">
  SELECT DISTINCT m.person_id,profile.real_name
  <include refid="registeredMembershipJoins"/>
