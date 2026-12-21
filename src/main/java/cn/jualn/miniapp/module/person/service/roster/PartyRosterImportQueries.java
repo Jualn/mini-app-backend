@@ -94,6 +94,20 @@ public class PartyRosterImportQueries {
         return new RosterImportResults(slice.items(), page, size, results.totalItems(), results.totals(), results.rosterConclusion());
     }
 
+    public Page<RosterImportModels.DraftImport> draftImports(long actor, String organization, int page, int size) {
+        page(page, size);
+        var at = readers.open(actor).evaluatedAt();
+        access.requireOrganization(actor, organization, false, at);
+        // List metadata only. Opening the chosen import rechecks ownership, file
+        // availability and the recoverable plan; listing must not repair plans.
+        if (mapper.draftImportCorruption(actor, organization, at) != 0) throw unavailable();
+        long count = mapper.draftImportCount(actor, organization, at);
+        var rows = mapper.draftImports(actor, organization, at, size, (long) (page - 1) * size).stream()
+                .map(row -> new RosterImportModels.DraftImport(row.importId(), row.sourceReference(),
+                        row.state(), instant(row.expiresAt()))).toList();
+        return new Page<>(rows, page, size, count, instant(at));
+    }
+
     public Page<RosterImportModels.OrganizationImport> organizationImports(long actor, String organization, int page, int size) {
         page(page, size);
         var at = readers.open(actor).evaluatedAt();

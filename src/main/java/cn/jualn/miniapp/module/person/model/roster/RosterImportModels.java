@@ -26,6 +26,7 @@ public final class RosterImportModels {
         }
     }
     public record PersonnelCandidate(String personId, String realName, String membershipId) {}
+    public record DraftImport(String importId, String sourceReference, String state, Instant expiresAt) {}
     public record OrganizationImport(String importId, String sourceReference, Instant committedAt, int importedCount) {}
     @JsonInclude(JsonInclude.Include.NON_NULL) public record Resolution(String visibility,String outcome,String membershipAction,String personAction,String personId,String sourceAction) {}
     /** Encrypted entry / parsed-row values, never a history or HTTP projection. */

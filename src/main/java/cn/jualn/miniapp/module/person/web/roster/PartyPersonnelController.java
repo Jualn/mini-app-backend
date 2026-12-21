@@ -133,6 +133,15 @@ public class PartyPersonnelController {
         return PersonHttp.ok(PartyPersonnelResponses.Member.from(result));
     }
 
+    @GetMapping("/v1/admin/party-personnel/organizations/{organizationId}/draft-imports")
+    public ResponseEntity<PersonnelPageResponse<RosterResponses.DraftImport>> draftImports(@PathVariable String organizationId,
+            @RequestParam(defaultValue = "1") String page, @RequestParam(defaultValue = "20") String pageSize) {
+        var results = partyRosterImportQueries.draftImports(authentication.actor(), organizationId,
+                PersonHttp.page(page), PersonHttp.size(pageSize));
+        return PersonHttp.ok(PersonnelPageResponse.from(results, row ->
+                new RosterResponses.DraftImport(row.importId(), row.sourceReference(), row.state(), row.expiresAt())));
+    }
+
     @GetMapping("/v1/admin/party-personnel/organizations/{organizationId}/imports")
     public ResponseEntity<PersonnelPageResponse<RosterResponses.OrganizationImport>> imports(@PathVariable String organizationId,
             @RequestParam(defaultValue = "1") String page, @RequestParam(defaultValue = "20") String pageSize) {

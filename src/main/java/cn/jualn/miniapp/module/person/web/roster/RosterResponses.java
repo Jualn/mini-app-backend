@@ -69,6 +69,7 @@ public final class RosterResponses {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record CreationRecovery(String state, String importId) {}
 
+    public record DraftImport(String importId, String sourceReference, String state, Instant expiresAt) {}
     public record OrganizationImport(String importId, String sourceReference, Instant committedAt, int importedCount) {}
 
     public record ImportResults(List<ImportEffect> items, int page, int pageSize, int totalItems, ImportTotals totals,

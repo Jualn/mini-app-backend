@@ -56,5 +56,12 @@ public interface QualificationMapper {
     record CommittedImport(String importId, String sourceReference, java.time.LocalDateTime committedAt, int importedCount) {}
     List<CommittedImport> committedImports(
             @Param("organization") String organization, @Param("limit") int limit, @Param("offset") long offset);
+    record DraftImport(String importId, String sourceReference, String state, java.time.LocalDateTime expiresAt) {}
+    long draftImportCount(@Param("actor") long actor, @Param("organization") String organization,
+                          @Param("at") java.time.LocalDateTime at);
+    long draftImportCorruption(@Param("actor") long actor, @Param("organization") String organization,
+                               @Param("at") java.time.LocalDateTime at);
+    List<DraftImport> draftImports(@Param("actor") long actor, @Param("organization") String organization,
+            @Param("at") java.time.LocalDateTime at, @Param("limit") int limit, @Param("offset") long offset);
     int restartUpload(@Param("id") String id,@Param("at") java.time.LocalDateTime at);
 }

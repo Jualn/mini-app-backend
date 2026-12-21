@@ -130,6 +130,30 @@
  WHERE e.aggregate_type='ROSTER_TRACE' AND e.aggregate_id=#{id} AND e.aggregate_version=1
  AND e.operation='recordPartyPersonnelImportResults'
  </select>
+ <sql id="recoverableDraftScope">
+ WHERE i.creator=#{actor} AND i.organization_id=#{organization}
+ AND i.state IN ('UPLOADED','PREVIEW_READY') AND i.expires_at&gt;#{at}
+ AND i.workbook IS NOT NULL AND i.file_retain_until&gt;#{at}
+ </sql>
+ <select id="draftImportCount" resultType="long" flushCache="true" useCache="false">
+ SELECT COUNT(*) FROM party_roster_import i
+ <include refid="recoverableDraftScope"/>
+ </select>
+ <select id="draftImportCorruption" resultType="long" flushCache="true" useCache="false">
+ SELECT COUNT(*) FROM party_roster_import i
+ LEFT JOIN person_foundation_event e ON e.id=i.last_event_id
+ LEFT JOIN person_foundation_event created ON created.aggregate_type='ROSTER_IMPORT'
+ AND created.aggregate_id=i.id AND created.aggregate_version=1
+ <include refid="recoverableDraftScope"/>
+ AND (created.id IS NULL OR <include refid="importInvalid"/>)
+ </select>
+ <select id="draftImports" resultType="cn.jualn.miniapp.module.person.mapper.QualificationMapper$DraftImport" flushCache="true" useCache="false">
+ SELECT i.id import_id,i.source_reference,i.state,i.expires_at
+ FROM party_roster_import i JOIN person_foundation_event created ON created.aggregate_type='ROSTER_IMPORT'
+ AND created.aggregate_id=i.id AND created.aggregate_version=1
+ <include refid="recoverableDraftScope"/>
+ ORDER BY created.recorded_at DESC,i.id DESC LIMIT #{limit} OFFSET #{offset}
+ </select>
  <select id="committedImportCount" resultType="long" flushCache="true" useCache="false">
  SELECT COUNT(*) FROM party_roster_import WHERE organization_id=#{organization} AND state='COMMITTED'
  </select>
