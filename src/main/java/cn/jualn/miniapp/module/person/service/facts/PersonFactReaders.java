@@ -228,10 +228,11 @@ public class PersonFactReaders {
             if (h.getMembershipVerifiedAt() == null || h.getMembershipVerifiedBy() == null)
                 return unknownMembership(context, "SOURCE_CORRUPT");
             var rows = mapper.memberships(person);
+            var states = mapper.organizationFacts(rows.stream().map(row -> row.getOrganizationId()).distinct().toList());
             for (var row : rows) {
-                var org = mapper.organization(row.getOrganizationId());
+                var org = states.get(row.getOrganizationId());
                 if (org == null) return unknownMembership(context, "SOURCE_CORRUPT");
-                if (!"ACTIVE".equals(org.getStatus())) return unknownMembership(context, "ORGANIZATION_INACTIVE");
+                if (!"ACTIVE".equals(org.status())) return unknownMembership(context, "ORGANIZATION_INACTIVE");
             }
             var current = PersonProjection.memberships(person, h, rows, at);
             return new MembershipFact(context, Outcome.KNOWN, null, current.currentMemberships().stream().map(Member::organizationId).toList(), current.version(), "LOCAL_MANUAL");

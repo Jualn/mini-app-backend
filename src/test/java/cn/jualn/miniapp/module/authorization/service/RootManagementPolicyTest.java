@@ -91,7 +91,7 @@ class RootManagementPolicyTest {
         var mapper=mock(LearningTaskMapper.class);
         var one=new LearningTask();one.setId(1L);one.setManagementTarget("{\"type\":\"ORGANIZATION\",\"organizationId\":\"A\"}");
         var two=new LearningTask();two.setId(2L);two.setManagementTarget("{\"type\":\"ORGANIZATION\",\"organizationId\":\"B\"}");
-        when(mapper.selectById(1L)).thenReturn(one);when(mapper.selectById(2L)).thenReturn(two);when(mapper.selectList(null)).thenReturn(List.of(one,two));
+        when(mapper.selectById(1L)).thenReturn(one);when(mapper.selectById(2L)).thenReturn(two);when(mapper.selectList(any())).thenReturn(List.of(one,two));
         when(auth.currentNow(9)).thenReturn(owner("LEARNING_TASK","learning-task:read","learning-task:edit"));
         var policy=new LearningTaskScopePolicy(persons,auth,duties,mapper,mock(UserCurrentLoginAccess.class),mock(LearningTaskResponsibilities.class));
         TransactionSynchronizationManager.setActualTransactionActive(true);

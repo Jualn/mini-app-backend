@@ -445,4 +445,10 @@ AND g.organization_id IN <foreach collection="growthOrganizations" item="org" op
           AND idempotency_key = #{idempotencyKey}
         LIMIT 1
     </select>
+
+    <select id="allPassed" resultType="boolean">
+        SELECT COUNT(*) > 0 AND COUNT(*) = COUNT(CASE WHEN final_result = #{pass} THEN 1 END)
+        FROM content_audit_log
+        WHERE target_type = #{scene} AND target_id = #{target}
+    </select>
 </mapper>

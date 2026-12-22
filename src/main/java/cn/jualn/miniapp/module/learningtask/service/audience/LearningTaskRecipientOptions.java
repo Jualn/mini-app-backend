@@ -18,6 +18,8 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.Objects;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -101,27 +103,42 @@ public class LearningTaskRecipientOptions {
         if (Set.of("PERSON", "ACCOUNT").contains(type)) {
             boolean scanMore;
             do {
-                var rows = candidates.candidates("ACCOUNT".equals(type), ceilings, orgs, stages, q, last == null ? after : last, size + 1, persons.now());
-                scanMore = rows.size() > size;
+                int capacity = size - result.size();
+                var rows = candidates.candidates("ACCOUNT".equals(type), ceilings, orgs, stages, q, last == null ? after : last, capacity + 1, persons.now());
+                scanMore = rows.size() > capacity;
                 more = scanMore;
-                for (var row : rows.stream().limit(size).toList()) {
+                var pageRows = rows.stream().limit(capacity).toList();
+                var covered = scopes.coveredRecipients(pageRows.stream().filter(row -> !excluded.contains(row.id()))
+                        .map(row -> subject(type, row.id())).toList(), ceilings, true);
+                var eligible = pageRows.stream()
+                        .filter(row -> covered.contains(subject(type, row.id()).key()))
+                        .filter(row -> !"ACCOUNT".equals(type) || row.personId() == null ||
+                                row.personId().equals(responsibilities.accountPerson(Long.parseLong(row.id())))).toList();
+                var at = persons.now();
+                var positive = persons.positiveOrganizationFacts(eligible.stream().map(LearningRecipientReader.Item::personId)
+                        .filter(Objects::nonNull).distinct().toList(), at);
+                var inOrganizations = eligible.stream().filter(row -> row.personId() == null || orgs.isEmpty() ||
+                        positive.getOrDefault(row.personId(), List.of()).stream().anyMatch(o -> orgs.contains(o.organizationId()))).toList();
+                var stageIds = persons.developmentStages(inOrganizations.stream().map(LearningRecipientReader.Item::personId)
+                        .filter(Objects::nonNull).distinct().toList(), at, !stages.isEmpty());
+                var eligibleRows = inOrganizations.stream().filter(row -> row.personId() == null || stages.isEmpty() ||
+                        stageIds.get(row.personId()) != null && stages.contains(stageIds.get(row.personId()))).toList();
+                var available = responsibilities.recipients(eligibleRows.stream().map(row -> subject(type, row.id())).toList())
+                        .stream().collect(Collectors.toMap(r -> r.subject().key(), Function.identity()));
+                var allowed = eligibleRows.stream().map(LearningRecipientReader.Item::id).collect(Collectors.toSet());
+                for (var row : pageRows) {
                     last = row.id();
-                    if (excluded.contains(row.id()) || !scopes.optionCovered(type, row.id(), ceilings)) continue;
-                    if ("ACCOUNT".equals(type) && row.personId() != null && !row.personId().equals(responsibilities.accountPerson(Long.parseLong(row.id()))))
-                        continue;
-                    List<Organization> organizations = new ArrayList<>();
+                    if (!allowed.contains(row.id())) continue;
+                    var organizations = new ArrayList<Organization>();
                     Stage stage = null;
                     if (row.personId() != null) {
-                        var positive = persons.positiveOrganizations(row.personId(), persons.now());
-                        if (!orgs.isEmpty() && positive.stream().noneMatch(orgs::contains)) continue;
-                        for (String o : positive)
-                            if (platform || visibleOrgs.contains(o))
-                                organizations.add(new Organization(o, persons.organizationName(o)));
-                        String stageId = displayStage(row.personId(), !stages.isEmpty());
-                        if (!stages.isEmpty() && !stages.contains(stageId)) continue;
+                        for (var o : positive.getOrDefault(row.personId(), List.of()))
+                            if (platform || visibleOrgs.contains(o.organizationId()))
+                                organizations.add(new Organization(o.organizationId(), o.name()));
+                        String stageId = stageIds.get(row.personId());
                         stage = catalog.value().stages().stream().filter(s -> s.stageId().equals(stageId) && catalog.confirmed(s.stageId())).map(s -> new Stage(s.stageId(), s.displayName())).findFirst().orElse(null);
                     }
-                    var recipient = responsibilities.recipient("PERSON".equals(type) ? AssignmentSubject.person(row.id()) : AssignmentSubject.account(Long.parseLong(row.id())));
+                    var recipient = available.get(subject(type, row.id()).key());
                     String reason = "AVAILABLE".equals(recipient.availability()) ? null : recipient.availability();
                     String name = row.name();
                     if (name == null || name.isBlank()) {
@@ -176,8 +193,7 @@ public class LearningTaskRecipientOptions {
         }
     }
 
-    private String displayStage(String person, boolean required) {
-        return required ? persons.developmentStage(person, persons.now())
-                : persons.developmentStageForDisplay(person, persons.now());
+    private AssignmentSubject subject(String type, String id) {
+        return "PERSON".equals(type) ? AssignmentSubject.person(id) : AssignmentSubject.account(Long.parseLong(id));
     }
 }

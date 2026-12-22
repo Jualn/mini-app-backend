@@ -1,6 +1,9 @@
 package cn.jualn.miniapp.module.points.service.participation;
 
 
+import java.util.Map;
+import java.util.List;
+import java.util.HashMap;
 import cn.jualn.miniapp.module.points.service.hours.ServiceCreditChanges;
 import cn.jualn.miniapp.module.points.service.hours.ServiceSessionArrangement;
 
@@ -69,12 +72,12 @@ public class ActivityServiceParticipationService implements ActivityServiceParti
     }
 
     @Override
-    public SessionView sessionView(String sessionId, boolean selectable) {
-        var session = store.session(sessionId, false);
-        if (session == null || !"ACTIVE".equals(session.status())) return null;
-        return new SessionView(session.id(), session.title(), session.from().toString(),
-                new AttendanceRule(session.mode(), session.fixedMinutes(), wireTime(session.starts()), wireTime(session.ends())),
-                session.fixedMinutes(), selectable && !store.full(session.id()));
+    public List<SessionView> sessionViews(long activityId, boolean selectable) {
+        return store.activitySessions(activityId, selectable).stream()
+                .map(session -> new SessionView(session.id(), session.title(), session.from().toString(),
+                        new AttendanceRule(session.mode(), session.fixedMinutes(), wireTime(session.starts()), wireTime(session.ends())),
+                        session.fixedMinutes(), session.selectable()))
+                .toList();
     }
 
     @Override
@@ -103,6 +106,16 @@ public class ActivityServiceParticipationService implements ActivityServiceParti
             store.insertParticipant(new Participant(session.id(), person, people.personName(person), "ACTIVITY_REGISTRATION",
                     registration, "ASSIGNED", null, null, 1, null), user);
         }
+    }
+
+    @Override
+    public Map<Long, String> assignedSessions(List<Long> registrations) {
+        Map<Long, String> sessions = new HashMap<>();
+        for (int start = 0; start < registrations.size(); start += 250) {
+            var ids = registrations.subList(start, Math.min(start + 250, registrations.size()));
+            for (var row : store.assignedRegistrations(ids)) sessions.put(row.registrationId(), row.sessionId());
+        }
+        return sessions;
     }
 
     @Override

@@ -585,6 +585,17 @@ class ActivityV1DatabaseTest {
         jdbc.update("INSERT INTO activity(user_id,title,publish_status,form_schema,form_version) VALUES(42,'second activity',1,?,'f1')",FORM);
         long second=jdbc.queryForObject("SELECT MAX(id) FROM activity",Long.class);
         jdbc.update("INSERT INTO activity_registration(activity_id,user_id,form_data,form_version,status,submitted_at) VALUES(?,55,?,'f1',1,'2098-01-01 09:00:00.000')",second,"{\"name\":\"001\"}");
+        var participation = ActivityTestServices.publicParticipation();
+        var pageRecords = proxy(new ActivityRegistrationRecords(activities, records, registrationForms, participation, history));
+        var ids = jdbc.queryForList("SELECT id FROM activity_registration WHERE user_id=55 AND activity_id IN (?,?) ORDER BY submitted_at DESC", Long.class, id, second);
+        when(participation.assignedSessions(ids)).thenReturn(java.util.Map.of(ids.get(1), "second-session"));
+        var both = pageRecords.pageMine(null, null, 2).items();
+        assertEquals(List.of(id, second), both.stream().map(item -> item.activity().activityId()).toList());
+        assertNull(both.get(0).registration().getSessionId());
+        assertEquals("second-session", both.get(1).registration().getSessionId());
+        verify(participation).assignedSessions(ids);
+        verify(participation, never()).assigned(anyLong());
+
         var first=personalRecords.pageMine(null,null,1);assertEquals(id,first.items().get(0).activity().activityId());assertNotNull(first.nextCursor());
         jdbc.update("UPDATE activity_registration SET submitted_at='2098-01-01 08:00:00.000' WHERE activity_id=?",id);
         var next=personalRecords.pageMine(first.nextCursor(),null,1);

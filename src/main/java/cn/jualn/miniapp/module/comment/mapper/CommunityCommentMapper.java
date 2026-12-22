@@ -13,11 +13,16 @@ public interface CommunityCommentMapper {
     @Select("SELECT id,operator_id,action,reason,0 AS revision,created_at FROM comment_management_history WHERE comment_id=#{id} ORDER BY id DESC")
     List<PostManagementRecord> historyFor(long id);
 
+    /** Raw facts for restore hints only; no logical-delete filtering or write authorization. */
+    record RestoreFact(long id, Integer targetType, Long targetId, Long parentId,
+                       Integer status, Integer auditStatus, Long postId, String postType,
+                       boolean provenTakeDown) {}
+    List<RestoreFact> restoreFacts(@Param("ids") List<Long> ids);
+
     @Update("UPDATE comment SET submission_notice=#{notice} WHERE id=#{id} AND first_published_at IS NULL")
     void notice(long id,String notice);
     @Select("SELECT * FROM comment WHERE id=#{id}") Comment get(long id);
     @Select("SELECT * FROM comment WHERE id=#{id} FOR UPDATE") Comment lock(long id);
-    @Select("<script>SELECT c.* FROM comment c WHERE c.target_type=1 AND c.target_id=#{post} AND c.parent_id IS NULL AND ((c.status=1 AND c.deleted_at IS NULL) OR (c.status IN(3,4) AND EXISTS(SELECT 1 FROM comment r WHERE r.parent_id=c.id AND r.target_type=1 AND r.target_id=c.target_id AND r.status=1 AND r.deleted_at IS NULL AND r.community_thread=TRUE)))<if test='after != null'> AND c.id &lt; #{after}</if> ORDER BY c.id DESC LIMIT #{size}</script>")
     List<Comment> roots(long post,Long after,int size);
     List<Comment> replies(@Param("post") long post, @Param("root") long root,
                           @Param("after") Long after, @Param("size") int size);
@@ -28,6 +33,14 @@ public interface CommunityCommentMapper {
     List<Comment> previews(@Param("post") long post, @Param("roots") List<Long> roots, @Param("size") int size);
     List<Comment> replyTargets(@Param("post") long post, @Param("ids") List<Long> ids);
 
-    @Select("<script>SELECT c.* FROM comment c JOIN post p ON p.id=c.target_id WHERE c.target_type=1 AND p.post_type IN('NORMAL','MENTOR_QA')<if test='postType != &quot;ALL&quot;'> AND p.post_type=#{postType}</if> AND NOT EXISTS(SELECT 1 FROM post_growth_record g WHERE g.post_id=p.id) AND c.user_id=#{actor} AND c.status!=3<if test='after != null'> AND c.id &lt; #{after}</if> ORDER BY c.id DESC LIMIT #{size}</script>")
-    List<Comment> mine(long actor,Long after,int size,String postType);
+    @lombok.Getter
+    @lombok.Setter
+    class PersonalRow {
+        private Long id;
+        private Comment comment;
+        private String postType;
+        private boolean visibleNode;
+    }
+
+    List<PersonalRow> mine(long actor,Long after,int size,String postType);
 }

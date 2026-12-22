@@ -4,6 +4,8 @@ import cn.jualn.miniapp.module.points.service.hours.ServiceCreditChanges;
 
 import cn.jualn.miniapp.module.points.service.plan.PointsPlanService;
 import cn.jualn.miniapp.module.points.service.plan.PointsPopulation;
+import cn.jualn.miniapp.module.points.service.plan.PointsEligibilityFacts;
+import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.EligibilityKey;
 
 import cn.jualn.miniapp.module.points.mapper.PointsEntryMapper;
 import cn.jualn.miniapp.module.points.mapper.CompetitionMapper;
@@ -66,20 +68,21 @@ public class PointsScoring {
     public Map<String,Score> scoreByPerson(Plan plan, Set<String> people, String organization, LocalDate from, LocalDate through,
                                    Selection selection) {
         var policies = new Policies(plan, from, through);
-        var grouped = entries.service(plan.id(), people, organization, null, from, through).stream()
-                .collect(Collectors.groupingBy(Fact::personId));
-        var learned = learning.facts(plan.id(), people, organization, null, null, from, through).stream()
-                .collect(Collectors.groupingBy(PointsLearningMapper.Entry::personId));
-        var competition = competitions.entries(plan.id(), people, organization, null, from, through).stream()
-                .collect(Collectors.groupingBy(CompetitionMapper.Entry::person));
+        var service = entries.service(plan.id(), people, organization, null, from, through);
+        var lessons = learning.facts(plan.id(), people, organization, null, null, from, through);
+        var awards = competitions.entries(plan.id(), people, organization, null, from, through);
+        policies.prefetch(service, lessons, awards, from, through);
+        var grouped = service.stream().collect(Collectors.groupingBy(Fact::personId));
+        var learned = lessons.stream().collect(Collectors.groupingBy(PointsLearningMapper.Entry::personId));
+        var competition = awards.stream().collect(Collectors.groupingBy(CompetitionMapper.Entry::person));
         var result = new HashMap<String,Score>();
         for (String person : people) {
-            var rows = new ArrayList<>(resolve(policies, grouped.getOrDefault(person, List.of()), from, through));
+            var rows = new ArrayList<>(resolveLoaded(policies, grouped.getOrDefault(person, List.of()), from, through));
             learned.getOrDefault(person, List.of()).forEach(entry -> rows.add(learningResult(policies, entry, from, through)));
             competition.getOrDefault(person, List.of()).forEach(entry -> rows.addAll(competitionPeriod(policies, entry, from, through)));
             rows.removeIf(row -> !selection.includes(row.fact().project())
                     || selection.membersDuringPeriod()
-                    && !member(row.fact(),plan.organization()));
+                    && !member(policies, row.fact(), plan.organization()));
             result.put(person, score(policies, rows, selection));
         }
         return result;
@@ -108,10 +111,13 @@ public class PointsScoring {
 
     List<Result> combined(Policies policies, List<Fact> facts, Set<String> people, String origin,
                                   LocalDate from, LocalDate through) {
-        var rows = new ArrayList<>(resolve(policies, facts, from, through));
-        for (var entry : learning.facts(policies.plan.id(), people, origin, null, null, from, through))
+        var learned = learning.facts(policies.plan.id(), people, origin, null, null, from, through);
+        var awards = competitions.entries(policies.plan.id(), people, origin, null, from, through);
+        policies.prefetch(facts, learned, awards, from, through);
+        var rows = new ArrayList<>(resolveLoaded(policies, facts, from, through));
+        for (var entry : learned)
             rows.add(learningResult(policies, entry, from, through));
-        for (var entry : competitions.entries(policies.plan.id(), people, origin, null, from, through))
+        for (var entry : awards)
             rows.addAll(competitionPeriod(policies, entry, from, through));
         rows.sort(java.util.Comparator.comparing((Result r) -> r.fact().from()).reversed().thenComparing(r -> r.fact().id()));
         return rows;
@@ -126,7 +132,7 @@ public class PointsScoring {
         var events = new java.util.TreeMap<LocalDate,java.math.BigDecimal>();
         var participation = new java.math.BigDecimal(rule.path("participationPoints").asText());
         events.put(entry.occurredOn(), participation);
-        for (var raw : competitions.history(entry.recordId())) {
+        for (var raw : policies.history.getOrDefault(entry.recordId(), List.of())) {
             JsonNode change;
             try { change = json.readTree(raw); }
             catch (JsonProcessingException e) { throw new IllegalStateException("Unreadable award history", e); }
@@ -208,7 +214,13 @@ public class PointsScoring {
         return eligible(policies,new Result(fact, rule, entry.state(), entry.reasonCode(), entry.statusText(), points, source));
     }
 
-    private boolean member(Fact fact, String org) {
+    private static EligibilityKey key(Fact fact) {
+        return PointsEligibilityFacts.key(fact.personId(), fact.organizationId(), fact.from(), fact.through(), fact.sessionId());
+    }
+
+    private boolean member(Policies policies, Fact fact, String org) {
+        if (org.equals(fact.organizationId()) && policies.eligibility.loaded(key(fact)))
+            return policies.eligibility.get(key(fact)).member();
         return clock.memberDuring(fact.personId(),org,start(fact.from().plusDays(1)),start(fact.through()));
     }
 
@@ -216,16 +228,22 @@ public class PointsScoring {
         var row = result.fact();
         var settings = policies.policy(row.revisionId()).path("settings");
         if (settings.isMissingNode() || !"COUNTED".equals(result.state())) return result;
-        var profile = clock.profile(row.personId(),row.organizationId(),row.from());
+        var evidence = policies.eligibility.get(key(row));
+        var profile = evidence.profile();
         var filter = settings.path("population");
         if (PointsPopulation.unknown(filter,profile))
             return new Result(row,result.rule(),"PENDING","AWAITING_CALCULATION","归属日人员资料待核对",null,result.source());
-        if (!member(row,row.organizationId()) || !PointsPopulation.matches(filter,row.personId(),profile))
+        if (!evidence.member() || !PointsPopulation.matches(filter,row.personId(),profile))
             return new Result(row,result.rule(),"NOT_COUNTED","RULE_NOT_APPLICABLE","归属日不满足成员或制度条件",null,result.source());
         return result;
     }
 
     List<Result> resolve(Policies policies, List<Fact> rows, LocalDate from, LocalDate through) {
+        policies.prefetch(rows, List.of(), List.of(), from, through);
+        return resolveLoaded(policies, rows, from, through);
+    }
+
+    private List<Result> resolveLoaded(Policies policies, List<Fact> rows, LocalDate from, LocalDate through) {
         var activities = PointsClassification.effectiveActivities(rows);
         var results = new ArrayList<Result>();
         for (var row : rows) {
@@ -242,8 +260,8 @@ public class PointsScoring {
                         results.add(eligibility);
                         continue;
                     }
-                    var participant = clock.participant(row.sessionId(),row.personId());
-                    if (participant == null) throw new IllegalStateException("Missing service participation");
+                    var participant = policies.eligibility.get(key(row));
+                    if (participant.participantId() == null) throw new IllegalStateException("Missing service participation");
                     if (!ServiceCreditChanges.evidence(rule.path("source").asText(row.project()), settings,
                                     participant.source(),participant.registrationId(),row.activityId())) {
                         results.add(new Result(row,rule,"NOT_COUNTED","RULE_NOT_APPLICABLE","人员资格或参与依据不满足制度要求",null));
@@ -309,8 +327,39 @@ public class PointsScoring {
 
     final class Policies {
         private final Plan plan;
+        private final PointsEligibilityFacts eligibility = new PointsEligibilityFacts(clock);
+        private final Map<String, List<String>> history = new HashMap<>();
         private final Map<String,JsonNode> rows = new HashMap<>();
         private final Set<String> projects = new java.util.HashSet<>();
+
+        private void prefetch(List<Fact> service, List<PointsLearningMapper.Entry> lessons,
+                              List<CompetitionMapper.Entry> awards, LocalDate from, LocalDate through) {
+            var keys = new ArrayList<EligibilityKey>();
+            for (var row : service) {
+                if (!"REVOKED".equals(row.state()) && !row.from().isBefore(from) && !row.through().isAfter(through)
+                        && policy(row.revisionId()).has("settings")) keys.add(key(row));
+            }
+            for (var row : lessons) {
+                if (!"COUNTED".equals(row.state()) || !policy(row.revisionId()).has("settings")) continue;
+                var date = row.creditedOn();
+                if (date == null && (row.scopeFrom().isBefore(from) || row.scopeThrough().isAfter(through))) continue;
+                keys.add(PointsEligibilityFacts.key(row.personId(), row.organizationId(),
+                        date == null ? row.scopeFrom() : date, date == null ? row.scopeThrough() : date, null));
+            }
+            for (var row : awards) {
+                if (policy(row.revisionId()).has("settings"))
+                    keys.add(PointsEligibilityFacts.key(row.person(), row.organization(), row.occurredOn(), row.occurredOn(), null));
+            }
+            eligibility.load(keys);
+            var records = awards.stream().filter(row -> "UPGRADE_DELTA".equals(
+                            policy(row.revisionId()).path("settings").path("awardPeriod").asText()))
+                    .map(CompetitionMapper.Entry::recordId).distinct().filter(id -> !history.containsKey(id)).toList();
+            for (int i = 0; i < records.size(); i += 100) {
+                var window = records.subList(i, Math.min(i + 100, records.size()));
+                for (var event : competitions.histories(window))
+                    history.computeIfAbsent(event.recordId(), ignored -> new ArrayList<>()).add(event.representation());
+            }
+        }
 
         Policies(Plan plan, LocalDate from, LocalDate through) {
             this.plan = plan;

@@ -25,7 +25,7 @@ class ArticleMediaReferenceTest {
                 mock(ManagedArticleMediaInspector.class), mock(ArticleAuthorization.class));
         var video = MediaAttachment.builder().id(1L).registered(true).verified(true).kind("VIDEO")
                 .objectKey("article/retained/9/video").contentType("video/mp4").sizeBytes(12L).build();
-        when(mapper.selectBatchIds(anyCollection())).thenReturn(List.of(video));
+        when(mapper.selectByIds(anyCollection())).thenReturn(List.of(video));
         when(converter.toMetadataList(anyList())).thenReturn(List.of(AttachmentMetadata.builder().id(1L).build()));
         assertEquals(1, service.requireAttachments(Map.of(1L, "VIDEO")).size());
         video.setWidth(1920);
@@ -50,7 +50,7 @@ class ArticleMediaReferenceTest {
         var document = MediaAttachment.builder().id(1L).registered(true).verified(true).kind("PDF")
                 .objectKey("article/retained/9/pdf").originalName("material.pdf")
                 .contentType("application/pdf").sizeBytes(ArticleDocumentInspector.MAX_BYTES).build();
-        when(mapper.selectBatchIds(anyCollection())).thenReturn(List.of(document));
+        when(mapper.selectByIds(anyCollection())).thenReturn(List.of(document));
         when(converter.toMetadataList(anyList())).thenReturn(List.of(AttachmentMetadata.builder().id(1L).build()));
 
         assertEquals(1, service.requireDocuments(List.of(1L)).size());

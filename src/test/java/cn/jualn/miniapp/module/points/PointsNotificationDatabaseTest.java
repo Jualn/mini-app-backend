@@ -276,7 +276,7 @@ class PointsNotificationDatabaseTest {
             var f=new MybatisSqlSessionFactoryBean();f.setDataSource(ds);var c=new MybatisConfiguration();c.setMapUnderscoreToCamelCase(true);f.setConfiguration(c);
             f.setGlobalConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig()
                     .setMetaObjectHandler(new MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC())));
-            f.setMapperLocations(new ClassPathResource("mapper/PersonMapper.xml"),new ClassPathResource("mapper/PointsMapper.xml"),new ClassPathResource("mapper/AsyncJobMapper.xml"),new ClassPathResource("mapper/NotificationMapper.xml"),new ClassPathResource("mapper/NotificationPreferenceMapper.xml"),new ClassPathResource("mapper/RbacMapper.xml"),new ClassPathResource("mapper/RbacOfflineMapper.xml"),new ClassPathResource("mapper/UserProfileMapper.xml"));return f.getObject();
+            f.setMapperLocations(new ClassPathResource("mapper/PersonMapper.xml"),new ClassPathResource("mapper/PointsMapper.xml"),new ClassPathResource("mapper/AsyncJobMapper.xml"),new ClassPathResource("mapper/NotificationMapper.xml"),new ClassPathResource("mapper/NotificationPreferenceMapper.xml"),new ClassPathResource("mapper/RbacMapper.xml"),new ClassPathResource("mapper/UserProfileMapper.xml"));return f.getObject();
         }
         @Bean MapperFactoryBean<AsyncJobMapper> jobs(SqlSessionFactory f) { return mapper(AsyncJobMapper.class,f); }
         @Bean MapperFactoryBean<NotificationMapper> notifications(SqlSessionFactory f) { return mapper(NotificationMapper.class,f); }

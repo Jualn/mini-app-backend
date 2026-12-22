@@ -64,6 +64,8 @@ class GrowthRecordDatabaseTest {
     GrowthRecordService service;
     GrowthRecordAccess access;
     GrowthQualification qualification;
+    PublicProfiles users;
+    GrowthMediaService pageMedia;
     CurrentAuthorization authorization;
     PostMapper posts;
     GrowthRecordMapper links;
@@ -92,12 +94,23 @@ class GrowthRecordDatabaseTest {
         when(accounts.canWriteCommunityContent(anyLong())).thenReturn(true);
         when(qualification.currentPerson(anyLong())).thenAnswer(i->people.get(i.<Long>getArgument(0)));
         when(qualification.organizationActive(anyString())).thenReturn(true);
+        when(qualification.activeBranches(anyList())).thenAnswer(i -> Set.copyOf(i.<List<String>>getArgument(0)));
+        when(qualification.memberships(anyLong())).thenAnswer(i -> {
+            String person = people.get(i.<Long>getArgument(0));
+            var branches = memberships.stream().filter(value -> value.startsWith(person + "/"))
+                    .map(value -> value.substring(value.indexOf('/') + 1)).collect(java.util.stream.Collectors.toSet());
+            return new GrowthQualification.Memberships(person, branches);
+        });
         when(qualification.member(anyLong(),anyString())).thenAnswer(i->memberships.contains(people.get(i.<Long>getArgument(0))+"/"+i.getArgument(1)));
         when(qualification.requirePublisher(anyLong(),anyString(),anyString())).thenAnswer(i->{long user=i.getArgument(0);String org=i.getArgument(1);if(!publishing || !memberships.contains(people.get(user)+"/"+org))throw GrowthProblems.forbidden();return people.get(user);});
         when(qualification.context(anyLong())).thenAnswer(i->{long user=i.getArgument(0);String person=people.get(user);var orgs=publishing?memberships.stream().filter(s->s.startsWith(person+"/")).map(s->new GrowthQualification.Organization(s.substring(s.indexOf('/')+1),"branch",List.of("GROWTH","POLITICAL_BIRTHDAY"))).toList():List.<GrowthQualification.Organization>of();return new GrowthQualification.Context(person,OffsetDateTime.now(),orgs);});
         access=new GrowthRecordAccess(links,posts,qualification,authorization,accounts);var organization=mock(PostOrganizationService.class);when(organization.project(any(),any())).thenReturn(new PostOrganizationService.Projection(Map.of(),Map.of(),Map.of()));
         var files=mock(GrowthMediaService.class);when(files.prepare(any(),any())).thenReturn(List.of());when(files.current(anyLong(),anyString())).thenReturn(List.of());when(files.currentIds(anyLong())).thenReturn(List.of());
-        var users=mock(PublicProfiles.class);when(users.getSimpleInfo(anyLong())).thenAnswer(i->cn.jualn.miniapp.module.user.model.UserBrief.builder().id(i.getArgument(0)).nickname("author").build());
+        pageMedia = files;
+        users=mock(PublicProfiles.class);
+        when(users.requireBriefs(anyCollection())).thenAnswer(i -> i.<java.util.Collection<Long>>getArgument(0).stream()
+                .collect(java.util.stream.Collectors.toMap(id -> id,
+                        id -> cn.jualn.miniapp.module.user.model.UserBrief.builder().id(id).nickname("author").build())));
         safety=mock(PostSafetyChecks.class);var states=mock(CommunitySafetyStates.class);when(states.current(anyInt(),anyLong(),any(),anyString())).thenAnswer(i->i.getArgument(3));var json=new ObjectMapper().findAndRegisterModules();
         var receipt=new CommunitySubmissions(sql.getMapper(PostCommunityMapper.class),json);
         var audit=mock(AuditReservationService.class);when(audit.reserveAuditLogs(any())).thenReturn(AuditReservationResult.builder().mediaItems(List.of()).textAuditLogIds(List.of()).build());
@@ -150,6 +163,15 @@ class GrowthRecordDatabaseTest {
     }
     @Test void tiesUsePostIdAndCursorCannotCrossIdentityOrFilters() {
         long one=create("growth-page-key-00001"),two=create("growth-page-key-00002");db.update("UPDATE post SET published_at='2026-11-01 10:00:00' WHERE id IN (?,?)",one,two);
+        clearInvocations(users, pageMedia, qualification);
+        var both = service.page(true, null, null, null, null, 2);
+        verify(users).requireBriefs(List.of(99801L));
+        verify(pageMedia).currentByPost(argThat(values -> values.keySet().equals(Set.of(one, two))));
+        verify(qualification).activeBranches(List.of("org-A"));
+        verify(qualification, times(2)).memberships(99801L);
+        verify(qualification, never()).member(anyLong(), anyString());
+        assertEquals(List.of(Math.max(one, two), Math.min(one, two)), both.items().stream().map(item -> item.link().postId()).toList());
+        assertTrue(both.items().stream().allMatch(item -> item.author() != null));
         var first=service.page(true,null,null,null,null,1);assertEquals(Math.max(one,two),first.items().get(0).link().postId());assertTrue(first.hasMore());assertEquals(Math.min(one,two),service.page(true,null,null,null,first.nextCursor(),1).items().get(0).link().postId());
         assertThrows(ContractProblemException.class,()->service.page(true,null,null,"GROWTH",first.nextCursor(),1));
     }
@@ -179,6 +201,7 @@ class GrowthRecordDatabaseTest {
         var registered=files.register(scope,allocation.uploadId(),0,()->{});assertEquals("CHECKING",registered.safety());assertTrue(registered.unboundExpiresAt().isAfter(allocation.registrationExpiresAt()));assertEquals(registered.unboundExpiresAt(),files.register(scope,allocation.uploadId(),0,()->{}).unboundExpiresAt());assertTrue(registered.contentUrl().startsWith("https://backend.example.test/v1/media/files/"));assertTrue(files.reserved(allocation.credentials().objectKeys().get(0)));
         assertThrows(ContractProblemException.class,()->files.prepare(new cn.jualn.miniapp.module.media.api.growth.GrowthMedia.Scope(99802,"person-B","org-A","GROWTH",null),List.of(registered.mediaId())));
         long post=create("growth-media-bind-001");new TransactionTemplate(manager).executeWithoutResult(tx->files.bind(scope,post,List.of(registered.mediaId())));
+        assertEquals(List.of(registered.mediaId()), files.current(post, "PASSED").stream().map(file -> file.mediaId()).toList());
         assertTrue(files.retainedFor(registered.mediaId(),post));db.update("DELETE FROM media_attachment WHERE target_type=1 AND target_id=?",post);
         new TransactionTemplate(manager).executeWithoutResult(tx->lifecycle.requestDeletion(records.selectById(registered.mediaId()).getObjectKey(),cn.jualn.miniapp.common.enums.TargetType.POST,post));assertEquals(1,records.selectById(registered.mediaId()).getStatus());
         var video=new cn.jualn.miniapp.module.media.api.growth.GrowthMedia.Declaration("VIDEO","video.mp4","video/mp4",100);

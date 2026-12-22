@@ -15,7 +15,9 @@ import cn.jualn.miniapp.module.post.service.mentor.MentorQuestions;
 import cn.jualn.miniapp.module.post.service.mentor.PostCommentPermissions;
 import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
+import cn.jualn.miniapp.module.interact.service.count.InteractionCounts;
 import java.time.Clock;
+import java.util.stream.Collectors;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -32,20 +34,43 @@ public class PersonalPostDetails {
     private final PostCommentPermissions permissions;
     private final MediaQueries media;
     private final PublicProfiles users;
-    private final cn.jualn.miniapp.module.interact.service.like.InteractionLikeQueries likes;
+    private final InteractionCounts interactions;
 
-    public PostDetail representation(Post p) {
-        var projection = organization.project(List.of(p.getId()), p.getCategoryId() == null ? List.of() : List.of(p.getCategoryId()));
-        return PostDetail.builder().id(p.getId()).postType(p.getPostType()).title(p.getTitle()).content(p.getContent())
-                .author(users.getSimpleInfo(p.getUserId())).attachments(media.listSimpleAttachments(TargetType.POST,p.getId()))
-                .category(p.getCategoryId()==null?null:projection.categories().get(p.getCategoryId())).topics(projection.topics().getOrDefault(p.getId(),List.of()))
-                .qaSummary("MENTOR_QA".equals(p.getPostType())?mentorQuestions.getObject().summary(p.getId()):null)
-                .commentPermission("MENTOR_QA".equals(p.getPostType())
-                        ? permissions.answer(UserContext.getUserId(), p.getPostType())
-                        : PostWritePermission.community(accounts.canWriteCommunityContent(UserContext.getUserId())))
-                .publishedAt(p.getPublishedAt())
-                .commentCount(PostPublicAccess.visible(p,PlatformTime.businessNow(clock))?posts.communityCommentCounts(List.of(p.getId())).stream().findFirst().map(PostDiscussionCount::count).orElse(0):0).viewCount(Objects.requireNonNullElse(p.getViewCount(),0))
-                .likeCount(posts.communityLikeCount(p.getId())).liked(likes.ownPostLike(p.getId())).build();
+    public PostDetail representation(Post post) {
+        return representations(List.of(post)).get(post.getId());
     }
 
+    public Map<Long, PostDetail> representations(List<Post> page) {
+        if (page.isEmpty()) return Map.of();
+        var ids = page.stream().map(Post::getId).toList();
+        var projection = organization.project(ids, page.stream().map(Post::getCategoryId)
+                .filter(Objects::nonNull).distinct().toList());
+        var authors = users.requireBriefs(page.stream().map(Post::getUserId).toList());
+        var attachments = media.batchListSimpleAttachments(TargetType.POST, ids);
+        var likes = interactions.personalPostLikes(ids);
+        var now = PlatformTime.businessNow(clock);
+        var visible = page.stream().filter(post -> PostPublicAccess.visible(post, now)).map(Post::getId).toList();
+        Map<Long, Integer> comments = visible.isEmpty() ? Map.of() : posts.communityCommentCounts(visible)
+                .stream().collect(Collectors.toMap(PostDiscussionCount::postId, PostDiscussionCount::count));
+        var questions = page.stream().filter(post -> "MENTOR_QA".equals(post.getPostType())).map(Post::getId).toList();
+        var summaries = questions.isEmpty() ? Map.<Long, cn.jualn.miniapp.module.post.api.MentorQuestionFacts.Summary>of()
+                : mentorQuestions.getObject().summaries(questions);
+        var grants = new HashMap<String, PostWritePermission>();
+        var result = new HashMap<Long, PostDetail>();
+        for (Post post : page) {
+            Long id = post.getId();
+            var permission = grants.computeIfAbsent(post.getPostType(), type -> "MENTOR_QA".equals(type)
+                    ? permissions.answer(UserContext.getUserId(), type)
+                    : PostWritePermission.community(accounts.canWriteCommunityContent(UserContext.getUserId())));
+            result.put(id, PostDetail.builder().id(id).postType(post.getPostType())
+                    .title(post.getTitle()).content(post.getContent()).author(authors.get(post.getUserId()))
+                    .attachments(attachments.getOrDefault(id, List.of()))
+                    .category(post.getCategoryId() == null ? null : projection.categories().get(post.getCategoryId()))
+                    .topics(projection.topics().getOrDefault(id, List.of())).qaSummary(summaries.get(id))
+                    .commentPermission(permission).publishedAt(post.getPublishedAt())
+                    .commentCount(comments.getOrDefault(id, 0)).viewCount(Objects.requireNonNullElse(post.getViewCount(), 0))
+                    .likeCount(likes.counts().getOrDefault(id, 0)).liked(likes.liked().getOrDefault(id, false)).build());
+        }
+        return result;
+    }
 }

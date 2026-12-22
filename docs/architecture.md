@@ -269,6 +269,20 @@ Service 可构建简单 LambdaWrapper，但不拼 SQL 字符串；Mapper 不承�
 注解不承载 script/foreach 或长动态 SQL。重复或复杂 Wrapper 提升为语义清楚的 Mapper 方法，不为一次简单查询机械增加方法。
 绑定参数与排序允许值必须受控，禁止拼接客户端字段或 SQL 片段。
 
+应用会话按 `application.yaml` 的 `mapper-locations` 加载 XML。ROOT 与搜索离线工具的 XML 分别放在 `offline/authorization/`、`offline/search/`，只由工具会话显式加载。仅将接口移出 Spring 扫描范围，仍可能让 MyBatis 通过 XML namespace 注册语句。`MapperScanConfigurationTest` 按应用扫描配置双向核对接口方法与已加载语句，并检查应用 Mapper 注解中是否混入动态 SQL 脚本。
+
+学习任务分配按单一授权来源核对整批责任主体，不拼接不同来源的权限。人员命中任一已核实组织即可通过该来源的组织范围检查，只有未知结果且无明确命中时保留依赖不可用错误。投递账号可去重并按 ID 顺序加共享锁，人员与账号责任主体分别保留。提交前复核重新解析当前事实。
+
+活动报名列表先按报名记录分页。小程序按页读取活动（含历史软删除记录）和时间线，历史摘要、阶段、取消及修改判断使用同一批时间线和评估时刻。两端只为有效报名批查场次。活动详情复用已通过发布与受众检查的活动，独立表单入口仍执行完整检查。
+
+积分计分与制度变更使用 `PointsEligibilityFacts`，按人员、组织、归属日、成员资格区间和场次批量读取证据。证据仅在当次计算中复用，预览和正式应用各自重新读取。时长导入按历史成员区间匹配姓名和班级，同名同班多人时不自动选人。核对和提交先锁定导入批次，再分批读取所选明细，按请求顺序验证并写入。
+
+服务场次批量安排在既有 Activity → 事项 → 场次锁边界内读取剩余容量，逐次成功占位消耗本命令的局部余额；独立场次无容量配置时保留不限额语义。直接选人时，按请求内人员 ID 一次查询已存在的参与事实（含历史状态，不仅有效状态），仍按输入顺序核实当前人员资格、容量与重复、写入；报名导入仍逐项解析报名与可信人员绑定。释放、取消、其他安排和正式写入不得绕开上述锁协议，不以批量查询替代提交前的实时核验。
+
+积分报表的模板、名册投影和冻结行归 `PointsReportMapper`。服务时长与报表通过 `ServiceHoursMapper.profileAtDay` 共享按日期读取人员资料的联接。模板按组织和 ID 分批读取，通过职责与历史规则检查后才计入对外分页。`PersonBusinessScopes.registeredRoster` 按同一评估时刻分批复核成员周期，名单中的周期 ID 必须与核实结果一致。
+
+个人帖子、收藏和浏览历史先按主体或本人关系分页，再由 `PersonalPostDetails` 批量组装获准展示的帖子。不可见的收藏或历史目标保留关系和游标位置。作者列表通过 `CommunitySafetyStates.latestStates` 读取每个目标的最新审核状态，版本不匹配时沿用主体状态。审核受理仍单独锁定最新轮次。
+
 | 查询目的 | 返回和字段 |
 |---|---|
 | Q0：存在/数量 | boolean、count 或必要 ID |
@@ -315,6 +329,8 @@ ROOT全局管理（含固定组织成长内容）复用Decision.managementOwner�
 ## 成长记录的 Post 关联
 
 成长内容由 Post owner 的 `GrowthRecordService` / `GrowthRecordAccess` 管理，`post_growth_record.post_id` 是唯一且永久的归属关联；创建 Post、关联、媒体接管和既有创建收据在同一本地事务提交。`PersonGrowthQualification` 通过 Person owner 读取可信绑定、正式身份和精确党支部成员事实，写入沿既有 Person gate → 账号 → Post 锁顺序，并在提交前重验有效期。普通 Post、QA 与成长的共享编辑入口根据服务端关联分派，不接受客户端声明转换。
+
+成长列表按永久关联分页。分页前通过 `PersonGrowthQualification.memberships` 获取可读党支部集合。读取帖子后由 `GrowthRecordAccess` 重新核实当前身份和成员资格，再批量读取作者、媒体和审核状态。本人可读的私有记录不返回互动统计。管理详情使用同一份已授权关联和媒体顺序生成展示与编辑版本。
 
 Media owner 的 `GrowthMediaService` 保存专属上传上下文和按 allocation/index 固定的登记结果，复用私有 COS transport、真实图片解码、`media_upload_record` 和既有清理机制。技术快照在远程核验前即关联上下文；已正式绑定的历史媒体由永久关联阻止清理，成员字节读取仍只允许当前引用，获准管理证据可读取保留引用。`GrowthMediaAuthorization` 由 Post 实现，Media 不查询 Person 或决定组织资格。当前未接通成长视频的完整技术与内容检查，VIDEO 请求明确返回 `growth-media-unavailable`，不登记成图片、普通 Post 附件或人工通过。
 

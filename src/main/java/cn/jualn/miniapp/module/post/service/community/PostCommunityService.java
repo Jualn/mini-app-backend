@@ -92,7 +92,18 @@ public class PostCommunityService {
                 .orderByDesc(Post::getId).last("LIMIT " + (size + 1)));
         boolean more = rows.size() > size;
         var page = more ? rows.subList(0, size) : rows;
-        return new Page<>(page.stream().map(p -> new Mine(details.representation(p), submission(p))).toList(), more,
+        var representations = details.representations(page);
+        var states = safetyStates.latestStates(1, page.stream().map(Post::getId).toList());
+        boolean canWrite = page.stream().anyMatch(post -> !Boolean.TRUE.equals(post.getAdminHidden()))
+                && accounts.canWriteCommunityContent(actor);
+        var now = PlatformTime.businessNow(clock);
+        var items = page.stream().map(post -> {
+            var base = PostLifecycle.current(post, now);
+            var review = states.get(post.getId());
+            String state = review == null ? base.safety() : review.resolve(post.getAuditRevision(), base.safety());
+            return new Mine(representations.get(post.getId()), submission(post, base, state, canWrite));
+        }).toList();
+        return new Page<>(items, more,
                 more ? QueryBoundCursor.encode(page.get(page.size()-1).getId().toString(), context) : null);
     }
 
@@ -107,11 +118,16 @@ public class PostCommunityService {
     private Submission submission(Post p) {
         var base=PostLifecycle.current(p, PlatformTime.businessNow(clock));
         var state=safetyStates.current(1,p.getId(),p.getAuditRevision(),base.safety());
+        return submission(p, base, state, !base.authorDeleted() && !base.adminHidden()
+                && accounts.canWriteCommunityContent(p.getUserId()));
+    }
+
+    private Submission submission(Post p, CommunityLifecycle base, String state, boolean canWrite) {
         var life=new CommunityLifecycle(base.acceptedAt(),base.submissionVersion(),base.effectiveVersion(),base.visibility(),state,base.authorDeleted(),base.adminHidden(),base.temporaryVisibleUntil());
         var actions = new ArrayList<String>();
         if (!life.authorDeleted()) {
             actions.add("VIEW"); actions.add("DELETE");
-            if (!life.adminHidden() && accounts.canWriteCommunityContent(p.getUserId())) {
+            if (!life.adminHidden() && canWrite) {
                 actions.add("EDIT"); if (!"PASSED".equals(life.safety())) actions.add("RESUBMIT");
             }
         }

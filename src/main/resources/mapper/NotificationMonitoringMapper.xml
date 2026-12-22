@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="cn.jualn.miniapp.module.notify.mapper.NotificationMonitoringMapper">
+    <sql id="deliveryWindow">
+        FROM notification_delivery d JOIN notification n ON n.id = d.notification_id
+        WHERE n.inbox_generation = 'V1'
+          AND d.created_at &gt;= #{from} AND d.created_at &lt; #{until}
+        <if test="channel != null">AND d.channel = #{channel}</if>
+    </sql>
+
+    <select id="unknown" resultType="long">
+        SELECT COUNT(*)
+        <include refid="deliveryWindow"/>
+        AND (d.notification_type IS NULL OR d.preference_category IS NULL)
+    </select>
+
+    <select id="summary" resultType="map">
+        SELECT d.notification_type AS notificationType, d.channel, d.status,
+               d.result_category AS resultCategory, d.provider_error_code AS errorCode, COUNT(*) AS total
+        <include refid="deliveryWindow"/>
+        <if test="category != null">AND d.preference_category = #{category}</if>
+        GROUP BY d.notification_type, d.channel, d.status, d.result_category, d.provider_error_code
+        ORDER BY d.notification_type, d.channel, d.status
+    </select>
+</mapper>

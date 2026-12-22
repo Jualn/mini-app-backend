@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="cn.jualn.miniapp.module.audit.mapper.ContentSafetyReviewMapper">
+    <!-- Author pages read the transaction snapshot. Intake still locks the latest round. -->
+    <select id="latestStates" resultType="cn.jualn.miniapp.module.audit.entity.ContentSafetyReview">
+        SELECT r.target_id, r.business_revision, r.state
+        FROM content_safety_review r
+        JOIN (
+            SELECT MAX(task_id) AS task_id
+            FROM content_safety_review
+            WHERE target_type = #{type} AND target_id IN
+            <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            GROUP BY target_id
+        ) latest ON latest.task_id = r.task_id
+    </select>
+</mapper>

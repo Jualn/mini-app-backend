@@ -8,6 +8,11 @@ import cn.jualn.miniapp.module.post.mapper.PostMapper;
 import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
 import java.time.Clock;
 import java.util.Objects;
+import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.stream.Collectors;
+import cn.jualn.miniapp.module.post.mapper.MentorQuestionMapper.AnswerCount;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
@@ -21,13 +26,28 @@ public class MentorQuestions {
     public void requireKnownFilter(cn.jualn.miniapp.module.post.service.query.PostFeedQuery query) {if(questions.unknownFiltered(query)>0)throw unavailable();}
     @Transactional(isolation=Isolation.REPEATABLE_READ)
     public Summary summary(long id) {
-        var p=posts.includingDeleted(id);
-        if(p==null || !"MENTOR_QA".equals(p.getPostType()))return null;
-        if(p.getQuestionVersion()==null || questions.unknownAnswers(id)>0)throw unavailable();
-        int retainedAnswers=questions.publicAnswers(id,p.getQuestionVersion());
-        if(retainedAnswers>0 && !Boolean.TRUE.equals(p.getQuestionContentLocked()))throw unavailable();
-        int count=PostPublicAccess.visible(p,PlatformTime.businessNow(clock))?retainedAnswers:0;
-        return new Summary(p.getQuestionVersion(),count==0?"UNANSWERED":"ANSWERED",count,Boolean.TRUE.equals(p.getQuestionContentLocked()),PlatformTime.toApi(PlatformTime.businessNow(clock)));
+        return summaries(List.of(id)).get(id);
+    }
+
+    @Transactional(isolation=Isolation.REPEATABLE_READ)
+    public Map<Long, Summary> summaries(List<Long> ids) {
+        if (ids.isEmpty()) return Map.of();
+        var rows = questions.questions(ids);
+        if (rows.isEmpty()) return Map.of();
+        var counts = questions.answerCounts(ids).stream().collect(Collectors.toMap(AnswerCount::postId, row -> row));
+        var result = new HashMap<Long, Summary>();
+        var now = PlatformTime.businessNow(clock);
+        for (var post : rows) {
+            var answers = counts.get(post.getId());
+            if (post.getQuestionVersion() == null || (answers != null && answers.unknownCount() > 0)) throw unavailable();
+            int retained = answers == null ? 0 : answers.publishedCount();
+            boolean locked = Boolean.TRUE.equals(post.getQuestionContentLocked());
+            if (retained > 0 && !locked) throw unavailable();
+            int count = PostPublicAccess.visible(post, now) ? retained : 0;
+            result.put(post.getId(), new Summary(post.getQuestionVersion(), count == 0 ? "UNANSWERED" : "ANSWERED",
+                    count, locked, PlatformTime.toApi(now)));
+        }
+        return result;
     }
     public boolean matchesVersion(long id,String version) {var p=posts.lockPost(id);return p!=null && Objects.equals(version,p.getQuestionVersion());}
     @Transactional(propagation=Propagation.MANDATORY)

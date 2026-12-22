@@ -57,13 +57,16 @@ public class ParticipationOptions {
         var now = people.now();
         switch (purpose) {
             case "HOST" -> {
-                for (var unit : people.organizations()) {
-                    var fact = people.organizationFact(unit);
+                var units = people.organizations();
+                var facts = people.organizationFacts(units);
+                for (var unit : units) {
+                    var fact = facts.get(unit);
                     if (fact != null && "ACTIVE".equals(fact.status()))
                         rows.add(wire("purpose",purpose,"id",unit,"displayName",fact.name()));
                 }
             }
             case "PERSON", "RESPONSIBLE" -> {
+                var selected = new ArrayList<String>();
                 for (var member : people.registeredRoster(org,now)) {
                     var person = member.personId();
                     if ("RESPONSIBLE".equals(purpose)) {
@@ -72,8 +75,11 @@ public class ParticipationOptions {
                                 || !auth.availableScope(auth.decision(binding.userId()),ServiceHoursAuthorization.coordinator(category)).includes(org))
                             continue;
                     }
-                    rows.add(wire("purpose",purpose,"id",person,"displayName",people.personName(person)));
+                    selected.add(person);
                 }
+                var names = people.personNames(selected);
+                for (var person : selected)
+                    rows.add(wire("purpose", purpose, "id", person, "displayName", names.get(person)));
             }
             case "COHORT" -> {
                 for (var cohort : people.organizationCohorts(org))
@@ -95,13 +101,22 @@ public class ParticipationOptions {
                 if (activity == null) throw invalid("activityId");
                 long id = numericId(activity);
                 var row = activities.participation(id);
-                if (row == null || !org.equals(row.organizationId()) || row.itemId()==null
-                        || category!=null && !category.equals(store.item(row.itemId(),false).category())) throw missing();
-                require(actor,decision,duty,purpose,org,store.item(row.itemId(),false).category());
-                for (var registration : activities.registrations(id)) {
-                    var person = people.trustedBoundPerson(registration.userId());
-                    if (person != null) rows.add(wire("purpose",purpose,"registrationId",Long.toString(registration.id()),
-                            "displayName",people.personName(person),"assigned",store.assignedActivityRegistration(registration.id())!=null));
+                if (row == null || !org.equals(row.organizationId()) || row.itemId() == null) throw missing();
+                var item = store.item(row.itemId(), false);
+                if (item == null || category != null && !category.equals(item.category())) throw missing();
+                require(actor, decision, duty, purpose, org, item.category());
+                var registrations = activities.registrations(id);
+                var bound = people.trustedBoundPersons(registrations.stream().map(r -> r.userId()).toList());
+                var names = people.personNames(bound.values().stream().distinct().toList());
+                var ids = registrations.stream().filter(r -> bound.containsKey(r.userId())).map(r -> r.id()).toList();
+                var assigned = new HashSet<Long>();
+                for (int start = 0; start < ids.size(); start += 250)
+                    store.assignedRegistrations(ids.subList(start, Math.min(start + 250, ids.size())))
+                            .forEach(assignment -> assigned.add(assignment.registrationId()));
+                for (var registration : registrations) {
+                    var person = bound.get(registration.userId());
+                    if (person != null) rows.add(wire("purpose", purpose, "registrationId", Long.toString(registration.id()),
+                            "displayName", names.get(person), "assigned", assigned.contains(registration.id())));
                 }
             }
             default -> throw invalid("purpose");

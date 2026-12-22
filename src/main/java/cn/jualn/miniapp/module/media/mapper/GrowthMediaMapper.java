@@ -6,6 +6,11 @@ import java.util.List;
 
 @Mapper
 public interface GrowthMediaMapper {
+    record CurrentFile(long postId, Long mediaId, String objectKey, String contentType,
+                       String originalName, Long sizeBytes, Long boundPostId, java.time.LocalDateTime unboundExpiresAt) {}
+    List<CurrentFile> currentFiles(@Param("ids") List<Long> ids);
+
+
     @Insert("INSERT INTO growth_media_context(upload_id,file_index,owner_user_id,person_id,organization_id,record_type,editing_post_id,source_key,original_name,content_type,size_bytes,created_at,expires_at) VALUES(#{uploadId},#{fileIndex},#{ownerUserId},#{personId},#{organizationId},#{recordType},#{editingPostId},#{sourceKey},#{originalName},#{contentType},#{sizeBytes},#{createdAt},#{expiresAt})") int insert(GrowthMediaRow row);
     @Select("SELECT * FROM growth_media_context WHERE upload_id=#{id} ORDER BY file_index") List<GrowthMediaRow> upload(String id);
     @Select("SELECT * FROM growth_media_context WHERE media_id=#{id}") GrowthMediaRow file(long id);

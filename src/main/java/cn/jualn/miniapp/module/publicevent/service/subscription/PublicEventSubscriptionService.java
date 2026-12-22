@@ -51,12 +51,17 @@ public class PublicEventSubscriptionService {
 
     @Transactional(rollbackFor = Exception.class)
     public SubscriptionState subscribeWithState(Long examId) {
-        subscribeExam(examId);
-        return getSubscriptionState(examId);
+        var unchanged = subscribeUnderLock(examId);
+        return unchanged != null ? unchanged : getSubscriptionState(examId);
     }
 
     @Transactional(rollbackFor = Exception.class)
     public void subscribeExam(Long examId) {
+        subscribeUnderLock(examId);
+    }
+
+    /** An unchanged active row already supplies the complete receipt; writes keep their transactional readback. */
+    private SubscriptionState subscribeUnderLock(Long examId) {
         Long userId = requireUserId();
         var event = examInfoMapper.selectForUpdate(examId);
         if (event == null || !Integer.valueOf(1).equals(event.getPublishStatus()))
@@ -75,6 +80,8 @@ public class PublicEventSubscriptionService {
                 throw ContractProblemException.conflict("conflict", "订阅恢复失败");
         }
         invalidateSubscriptionAfterCommit(examId, userId);
+        return existing != null && STATUS_ACTIVE.equals(existing.getStatus())
+                ? new SubscriptionState(true, existing.getCreatedAt()) : null;
     }
 
     /** 仍锁定同一主体；即使事项已下架也允许取消，重复取消不报错。 */

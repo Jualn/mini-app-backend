@@ -21,7 +21,6 @@ import cn.jualn.miniapp.module.post.api.PostSafetyChecks;
 import cn.jualn.miniapp.module.post.entity.Post;
 import cn.jualn.miniapp.module.post.mapper.GrowthRecordMapper;
 import cn.jualn.miniapp.module.post.mapper.PostCommunityMapper;
-import cn.jualn.miniapp.module.post.mapper.PostDiscussionCount;
 import cn.jualn.miniapp.module.post.mapper.PostEditUpdate;
 import cn.jualn.miniapp.module.post.mapper.PostMapper;
 import cn.jualn.miniapp.module.post.model.VersionedPostValue;
@@ -58,44 +57,127 @@ public class GrowthRecordService {
     private final Clock clock;
 
     public GrowthQualification.Context context() {long actor=UserContext.requireUserId();accounts.assertLoginAllowed(actor);var value=qualification.context(actor);return accounts.canWriteCommunityContent(actor)?value:new GrowthQualification.Context(value.personId(),value.evaluatedAt(),List.of());}
-    public Record get(long id) {return execute(status->read(id,UserContext.requireUserId()));}
-    private Record read(long id,long actor) {
-        accounts.assertLoginAllowed(actor);var p=posts.selectById(id);var link=access.link(id);
-        if(p==null || link==null || !access.readable(p,actor,false))throw GrowthProblems.missing();
-        var life=lifecycle(p);var dict=organization.project(List.of(id),p.getCategoryId()==null?List.of():List.of(p.getCategoryId()));
-        var actions=new ArrayList<String>();
-        if(Objects.equals(p.getUserId(),actor) && link.personId().equals(qualification.currentPerson(actor))) {
-            actions.add("DELETE");
-            if(!Boolean.TRUE.equals(p.getAdminHidden()) && qualification.context(actor).organizations().stream().anyMatch(o->o.organizationId().equals(link.organizationId()) && o.allowedRecordTypes().contains(link.recordType())) && accounts.canWriteCommunityContent(actor))actions.add("EDIT");
-        }
-        boolean publicVersion=access.readable(p,actor,true);
-            if(publicVersion){if(accounts.canWriteCommunityContent(actor))actions.add("COMMENT");actions.addAll(List.of("LIKE","FAVORITE","REPORT","SHARE"));}
-        return new Record(link,users.getSimpleInfo(p.getUserId()),p.getTitle(),p.getContent(),media.current(id,life.safety()),PlatformTime.toApi(p.getPublishedAt()),p.getCategoryId()==null?null:dict.categories().get(p.getCategoryId()),dict.topics().getOrDefault(id,List.of()),life,List.copyOf(actions),publicVersion?posts.communityLikeCount(id):0,publicVersion?posts.communityCommentCounts(List.of(id)).stream().findFirst().map(PostDiscussionCount::count).orElse(0):0,publicVersion?Objects.requireNonNullElse(p.getViewCount(),0):0,publicVersion?posts.communityShareCount(id):0);
+    public Record get(long id) {
+        return execute(status -> {
+            long actor = UserContext.requireUserId();
+            accounts.assertLoginAllowed(actor);
+            var link = access.link(id);
+            if (link == null) throw GrowthProblems.missing();
+            return read(List.of(link), actor, qualification.currentPerson(actor), null).items().get(0);
+        });
     }
+
+    private Page read(List<Link> page, long actor, String viewer, String nextBinding) {
+        if (page.isEmpty()) return new Page(List.of(), false, null);
+        var ids = page.stream().map(Link::postId).toList();
+        Map<Long, Post> rows = new HashMap<>();
+        for (var post : posts.selectByIds(ids)) rows.put(post.getId(), post);
+        var interactive = access.readablePage(page, rows, actor, viewer);
+        var authors = users.requireBriefs(rows.values().stream().map(Post::getUserId).distinct().toList());
+        var dict = organization.project(ids, rows.values().stream().map(Post::getCategoryId)
+                .filter(Objects::nonNull).distinct().toList());
+        var states = safetyStates.latestStates(1, ids);
+        var active = qualification.activeBranches(page.stream().map(Link::organizationId).distinct().toList());
+        Map<Long, Lifecycle> lives = new HashMap<>();
+        Map<Long, String> safety = new HashMap<>();
+        var now = PlatformTime.businessNow(clock);
+        for (var link : page) {
+            var post = rows.get(link.postId());
+            var base = PostLifecycle.current(post, now);
+            var evidence = states.get(post.getId());
+            var state = evidence == null ? base.safety() : evidence.resolve(post.getAuditRevision(), base.safety());
+            lives.put(post.getId(), lifecycle(base, state, active.contains(link.organizationId())));
+            safety.put(post.getId(), state);
+        }
+        var files = media.currentByPost(safety);
+        Map<Long, Integer> comments = new HashMap<>();
+        Map<Long, GrowthRecordMapper.Reactions> reactions = new HashMap<>();
+        if (!interactive.isEmpty()) {
+            for (var row : posts.communityCommentCounts(interactive)) comments.put(row.postId(), row.count());
+            for (var row : links.reactions(List.copyOf(interactive))) reactions.put(row.postId(), row);
+        }
+        boolean hasEditableCandidate = page.stream().anyMatch(link ->
+                owns(rows.get(link.postId()), link, actor, viewer) && !Boolean.TRUE.equals(rows.get(link.postId()).getAdminHidden()));
+        var grants = hasEditableCandidate ? qualification.context(actor).organizations() : List.<GrowthQualification.Organization>of();
+        boolean writable = (!interactive.isEmpty() || !grants.isEmpty()) && accounts.canWriteCommunityContent(actor);
+        var result = new ArrayList<Record>();
+        for (var link : page) {
+            long id = link.postId();
+            var p = rows.get(id);
+            var actions = actions(p, link, owns(p, link, actor, viewer), interactive.contains(id), writable, grants);
+            var counts = reactions.get(id);
+            result.add(new Record(link, authors.get(p.getUserId()), p.getTitle(), p.getContent(),
+                    files.getOrDefault(id, List.of()), PlatformTime.toApi(p.getPublishedAt()),
+                    p.getCategoryId() == null ? null : dict.categories().get(p.getCategoryId()),
+                    dict.topics().getOrDefault(id, List.of()), lives.get(id), actions,
+                    counts == null ? 0 : counts.likes(), comments.getOrDefault(id, 0),
+                    interactive.contains(id) ? Objects.requireNonNullElse(p.getViewCount(), 0) : 0,
+                    counts == null ? 0 : counts.shares()));
+        }
+        var last = rows.get(ids.get(ids.size() - 1));
+        String next = nextBinding == null ? null : QueryBoundCursor.encode(last.getPublishedAt() + "|" + last.getId(), nextBinding);
+        return new Page(List.copyOf(result), next != null, next);
+    }
+
+    private static boolean owns(Post post, Link link, long actor, String viewer) {
+        return Objects.equals(post.getUserId(), actor) && link.personId().equals(viewer);
+    }
+
+    private static List<String> actions(Post post, Link link, boolean owner, boolean interactive, boolean writable,
+                                        List<GrowthQualification.Organization> grants) {
+        var actions = new ArrayList<String>();
+        if (owner) {
+            actions.add("DELETE");
+            if (writable && !Boolean.TRUE.equals(post.getAdminHidden()) && grants.stream().anyMatch(org ->
+                    org.organizationId().equals(link.organizationId()) && org.allowedRecordTypes().contains(link.recordType()))) {
+                actions.add("EDIT");
+            }
+        }
+        if (interactive) {
+            if (writable) actions.add("COMMENT");
+            actions.addAll(List.of("LIKE", "FAVORITE", "REPORT", "SHARE"));
+        }
+        return List.copyOf(actions);
+    }
+
     public Lifecycle lifecycle(Post p) {
-        var base=PostLifecycle.current(p,PlatformTime.businessNow(clock));String state=safetyStates.current(1,p.getId(),p.getAuditRevision(),base.safety());
+        return lifecycle(p, access.link(p.getId()));
+    }
+
+    private Lifecycle lifecycle(Post p, Link link) {
+        var base = PostLifecycle.current(p, PlatformTime.businessNow(clock));
+        String state = safetyStates.current(1, p.getId(), p.getAuditRevision(), base.safety());
+        return lifecycle(base, state, qualification.organizationActive(link.organizationId()));
+    }
+
+    private Lifecycle lifecycle(cn.jualn.miniapp.module.post.api.CommunityLifecycle base, String state, boolean active) {
         String visible=switch(base.visibility()){case "PUBLIC"->"ORGANIZATION";case "TEMPORARY"->"TEMPORARY_ORGANIZATION";default->"PRIVATE";};
-        if(!qualification.organizationActive(access.link(p.getId()).organizationId()))visible="PRIVATE";
+        if(!active)visible="PRIVATE";
         return new Lifecycle(base.acceptedAt(),base.submissionVersion(),"PRIVATE".equals(visible)?null:base.effectiveVersion(),visible,state,base.authorDeleted(),base.adminHidden(),"TEMPORARY_ORGANIZATION".equals(visible)?base.temporaryVisibleUntil():null);
     }
     public record Page(List<Record> items,boolean hasMore,String nextCursor) {}
     public Page page(boolean mine,String person,String org,String type,String cursor,int size) {
         if(size<1 || size>50 || type!=null && !Set.of("GROWTH","POLITICAL_BIRTHDAY").contains(type) || !mine && person==null && org==null)throw PostProblems.invalid("query","INVALID_VALUE","Specify organizationId or personId and valid filters");
         return execute(status->{
-            long actor=UserContext.requireUserId();accounts.assertLoginAllowed(actor);String viewer=qualification.currentPerson(actor);
+            long actor = UserContext.requireUserId();
+            accounts.assertLoginAllowed(actor);
+            var membership = qualification.memberships(actor);
+            String viewer = membership.personId();
             String selected=mine?viewer:person;
             String binding=QueryBoundCursor.fingerprint(Arrays.asList("growth",actor,viewer,mine,person,org,type));String value=decodeCursor(cursor,binding);
             LocalDateTime time=null;Long id=null;
             if(value!=null)try {var parts=value.split("\\|",-1);if(parts.length!=2)throw new IllegalArgumentException();time=LocalDateTime.parse(parts[0]);id=Long.valueOf(parts[1]);if(id<1)throw new IllegalArgumentException();}catch(IllegalArgumentException e){throw cursorProblem("INVALID_CURSOR");}
             if(mine && viewer==null)return new Page(List.of(),false,null);
-            if(org!=null && !qualification.member(actor,org))throw GrowthProblems.missing();
-            var allowed=new ArrayList<String>();
-            for(String target:org!=null?List.of(org):links.organizations(selected))if(qualification.member(actor,target))allowed.add(target);
-            if(allowed.isEmpty())allowed.add("");
-            var ids=links.page(new GrowthRecordMapper.Query(selected,org,type,viewer,allowed,time,id,size+1));boolean more=ids.size()>size;var page=more?ids.subList(0,size):ids;
-            var result=page.stream().map(post->read(post,actor)).toList();String next=null;
-            if(more){var last=posts.selectById(page.get(page.size()-1));next=QueryBoundCursor.encode(last.getPublishedAt()+"|"+last.getId(),binding);}
-            return new Page(result,more,next);
+            var allowed = new ArrayList<String>();
+            if (org != null) {
+                if (!membership.branches().contains(org)) throw GrowthProblems.missing();
+                allowed.add(org);
+            } else {
+                allowed.addAll(membership.branches());
+            }
+            var rows = links.page(new GrowthRecordMapper.Query(selected, org, type, viewer, allowed, time, id, size + 1));
+            boolean more = rows.size() > size;
+            return read(more ? rows.subList(0, size) : rows, actor, viewer, more ? binding : null);
         });
     }
     public Record create(Create input,String key) {
@@ -131,10 +213,25 @@ public class GrowthRecordService {
     public VersionedPostValue<Editable> editable(long id) {return execute(status->{long actor=UserContext.requireUserId();qualification.guard(actor);var p=posts.lockPost(id);access.original(p,actor,false);return version(p);});}
     public record Management(Link growthRecord,Lifecycle growthLifecycle,List<File> growthMedia,String editableEtag,List<PostManagementRecord> managementHistory) {}
     public Management management(long id,long actor,String duty,String permission) {
-        access.requireAdmin(id,actor,duty,permission);var p=posts.includingDeleted(id);if(p==null)throw GrowthProblems.missing();
-        var life=lifecycle(p);return new Management(access.link(id),life,media.current(id,life.safety()),version(p).etag(),community.historyFor(id));
+        var link = access.requireAdmin(id, actor, duty, permission);
+        var post = posts.includingDeleted(id);
+        if (post == null) throw GrowthProblems.missing();
+        var life = lifecycle(post, link);
+        var files = media.current(id, life.safety());
+        var editable = version(post, link, files.stream().map(File::mediaId).toList());
+        return new Management(link, life, files, editable.etag(), community.historyFor(id));
     }
-    public VersionedPostValue<Editable> version(Post p) {var link=access.link(p.getId());var dict=organization.project(List.of(p.getId()),List.of());var value=new Editable(p.getId(),link.personId(),link.organizationId(),link.recordType(),p.getTitle(),p.getContent(),media.currentIds(p.getId()),p.getCategoryId(),dict.topicIds().getOrDefault(p.getId(),List.of()));return new VersionedPostValue<>(value,tags.tag(value,p.getRevision()));}
+
+    public VersionedPostValue<Editable> version(Post p) {
+        return version(p, access.link(p.getId()), media.currentIds(p.getId()));
+    }
+
+    private VersionedPostValue<Editable> version(Post p, Link link, List<Long> mediaIds) {
+        var dict = organization.project(List.of(p.getId()), List.of());
+        var value = new Editable(p.getId(), link.personId(), link.organizationId(), link.recordType(),
+                p.getTitle(), p.getContent(), mediaIds, p.getCategoryId(), dict.topicIds().getOrDefault(p.getId(), List.of()));
+        return new VersionedPostValue<>(value, tags.tag(value, p.getRevision()));
+    }
     public record Edit(String title,String content,List<Long> mediaIds,Long categoryId,List<Long> topicIds,Set<String> fields) {}
     public VersionedPostValue<Editable> edit(long id,Edit command,String ifMatch) {
         var before=editable(id);long actor=UserContext.requireUserId();var old=before.value();var scope=new Scope(actor,old.personId(),old.organizationId(),old.recordType(),id);publisher(scope);PostProblems.match(ifMatch,before.etag());

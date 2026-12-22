@@ -23,6 +23,7 @@ public interface PointsMapper {
     void ensureSubject(String personId);
     String lockSubject(String personId);
     PointApplication application(long id);
+    List<PointApplication> applicationsByIds(@Param("ids") List<Long> ids);
     PointApplication lockApplication(long id);
     PointLedger ledger(long id);
     Long reversal(long originalId);

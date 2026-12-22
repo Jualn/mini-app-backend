@@ -196,12 +196,28 @@ public class GrowthMediaService {
     }
 
     public List<Long> currentIds(long post) {
-        return attachments.selectList(new LambdaQueryWrapper<MediaAttachment>().eq(MediaAttachment::getTargetType, 1).eq(MediaAttachment::getTargetId, post).orderByAsc(MediaAttachment::getSortOrder)).stream()
-                .map(a -> records.selectOne(new LambdaQueryWrapper<cn.jualn.miniapp.module.media.entity.MediaUploadRecord>().eq(cn.jualn.miniapp.module.media.entity.MediaUploadRecord::getObjectKey, a.getObjectKey())).getId()).toList();
+        return contexts.currentFiles(List.of(post)).stream().map(row -> {
+            if (row.mediaId() == null) throw missing();
+            return row.mediaId();
+        }).toList();
     }
 
     public List<File> current(long post, String safety) {
-        return currentIds(post).stream().map(id -> file(contexts.file(id), safety)).toList();
+        return currentByPost(Collections.singletonMap(post, safety)).getOrDefault(post, List.of());
+    }
+
+    /** Only for posts already authorized by the caller. Keep missing references visible as errors. */
+    public Map<Long, List<File>> currentByPost(Map<Long, String> safety) {
+        if (safety.isEmpty()) return Map.of();
+        Map<Long, List<File>> result = new HashMap<>();
+        for (var row : contexts.currentFiles(List.copyOf(safety.keySet()))) {
+            if (row.mediaId() == null || row.objectKey() == null) throw missing();
+            var file = new File(row.mediaId(), kindFromContentType(row.contentType()), row.originalName(),
+                    row.contentType(), row.sizeBytes(), safety.get(row.postId()), urls.forKey(row.objectKey()),
+                    row.boundPostId() == null ? offset(row.unboundExpiresAt()) : null);
+            result.computeIfAbsent(row.postId(), ignored -> new ArrayList<>()).add(file);
+        }
+        return result;
     }
 
     /**

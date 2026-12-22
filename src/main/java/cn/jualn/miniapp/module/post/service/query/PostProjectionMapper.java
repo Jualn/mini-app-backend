@@ -18,6 +18,7 @@ public interface PostProjectionMapper {
     @Mapping(target = "attachments", ignore = true)
     @Mapping(target = "category", ignore = true)
     @Mapping(target = "topics", ignore = true)
+    @Mapping(target = "qaSummary", ignore = true)
     @Mapping(target = "commentPermission", ignore = true)
     @Mapping(target = "liked", ignore = true)
     PostDetail toDetail(Post post);
@@ -29,6 +30,7 @@ public interface PostProjectionMapper {
     @Mapping(target = "attachments", expression = "java(mapAttachments(post.getId(), context.getAttachmentMap()))")
     @Mapping(target = "category", ignore = true)
     @Mapping(target = "topics", ignore = true)
+    @Mapping(target = "qaSummary", ignore = true)
     @Mapping(target = "commentPermission", ignore = true)
     PostSummary toSummary(Post post, @Context PostListContext context);
 

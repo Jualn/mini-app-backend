@@ -90,7 +90,7 @@ public class ServiceHoursImports {
             var source = ServiceImportWorkbook.read(workbook, format, periodFrom, periodThrough);
             var rows = new ArrayList<ImportRow>(source.size());
             var seen = new HashSet<String>();
-            var memberships = new HashMap<Period,Set<String>>();
+            var memberships = new HashMap<DateSpan, ImportMembers>();
             for (var raw : source) {
                 String rowId = id();
                 var row = (ObjectNode) json.valueToTree(wire("rowId", rowId, "sheet", raw.sheet(), "row", raw.row(),
@@ -186,13 +186,16 @@ public class ServiceHoursImports {
         return core.command(actor, "ADMIN", "resolve-import", importId, key, body, () -> {
             requireVersion(batch, body);
             var seen = new HashSet<String>();
-            var memberships = new HashMap<Period,Set<String>>();
-            for (var input : array(body, "rows")) {
+            var memberships = new HashMap<DateSpan, ImportMembers>();
+            var inputs = array(body, "rows");
+            var savedRows = selectedRows(importId, inputs.stream().map(input -> input.path("rowId"))
+                    .filter(JsonNode::isTextual).map(JsonNode::textValue).filter(id -> id.length() <= 128).toList());
+            for (var input : inputs) {
                 fields(input, "rowId", "personId", "sessionId", "manualVerification");
                 String rowId = id(input, "rowId");
                 if (!seen.add(rowId) || (!input.has("personId") && !input.has("sessionId"))) throw invalid("rowId");
                 if (input.has("manualVerification") && !input.has("personId")) throw invalid("personId");
-                var previous = row(importId, rowId);
+                var previous = row(savedRows, rowId);
                 var row = parse(previous.representation());
                 if ("INVALID".equals(row.path("status").asText())) throw notCommittable();
                 if (input.has("sessionId")) row.put("sessionId", id(input, "sessionId"));
@@ -205,7 +208,7 @@ public class ServiceHoursImports {
     }
 
     private ImportRow resolvePerson(long actor, ImportBatch batch, ImportRow previous, JsonNode input, ObjectNode row,
-                                    Map<Period,Set<String>> memberships) {
+                                    Map<DateSpan, ImportMembers> memberships) {
         boolean manuallyMatched = previous.manuallyMatched();
         String reference = previous.verificationReference();
         Long verifiedBy = previous.verifiedBy();
@@ -215,7 +218,7 @@ public class ServiceHoursImports {
             reference = null;
             var verification = input.get("manualVerification");
             if (verification == null) {
-                manuallyMatched = members(batch.organization(), period(row), memberships).contains(person);
+                manuallyMatched = members(batch.organization(), period(row), memberships).ids().contains(person);
             } else {
                 String lookup = choice(verification, "lookup", EXACT_LOOKUPS);
                 String suppliedReference = text(verification, "sourceReference", 2000);
@@ -257,11 +260,12 @@ public class ServiceHoursImports {
             if (!"PREVIEW".equals(batch.status()) || !batch.expires().isAfter(now)) throw notCommittable();
             requireVersion(batch, body);
             var selected = selected(body);
+            var savedRows = selectedRows(importId, selected);
             var candidates = new ArrayList<ObjectNode>(selected.size());
-            var memberships = new HashMap<Period,Set<String>>();
+            var memberships = new HashMap<DateSpan, ImportMembers>();
             var seen = new HashSet<String>();
             for (String rowId : selected) {
-                var saved = row(importId, rowId);
+                var saved = row(savedRows, rowId);
                 var row = parse(saved.representation());
                 if (!"NEW".equals(row.path("status").asText())) throw notCommittable();
                 String person = id(row, "personId");
@@ -290,7 +294,7 @@ public class ServiceHoursImports {
                 }
                 core.ready(context, now);
                 var participant = store.participant(context.session().id(), person);
-                if (participant == null) participant = core.addManualParticipant(actor, context, person, "IMPORT");
+                if (participant == null) participant = core.insertManualParticipant(actor, context, person, "IMPORT");
                 if (participant.recordId() != null || "REMOVED".equals(participant.state())) throw importStale();
                 var fact = core.recognize(actor, participant, "IMPORT", positiveInt(row, "minutes"),
                         "核实工作簿导入", now, null, importId);
@@ -302,12 +306,12 @@ public class ServiceHoursImports {
         });
     }
 
-    private void evaluate(String organization, String format, ObjectNode row, Map<Period,Set<String>> memberships,
+    private void evaluate(String organization, String format, ObjectNode row, Map<DateSpan, ImportMembers> memberships,
                           boolean verified) {
         row.remove("matchingRecordIds");
         String person = row.path("personId").asText(null);
         if (person == null || !(verified ? people.personName(person) != null
-                : members(organization, period(row), memberships).contains(person))) {
+                : members(organization, period(row), memberships).ids().contains(person))) {
             status(row, "UNMATCHED_PERSON", "请从同期成员中选人，或根据原始服务名单人工核对已有人员档案");
             return;
         }
@@ -353,18 +357,16 @@ public class ServiceHoursImports {
         }
     }
 
-    private String match(String organization, ObjectNode row, String student, Map<Period,Set<String>> memberships) {
+    private String match(String organization, ObjectNode row, String student, Map<DateSpan, ImportMembers> memberships) {
         var members = members(organization, period(row), memberships);
         if (student != null) {
             String person = personForStudentNumber(student);
-            return members.contains(person) ? person : null;
+            return members.ids().contains(person) ? person : null;
         }
         String name = row.path("sourceName").asText(null);
         String majorClass = row.path("sourceClass").asText(null);
         if (name == null || majorClass == null) return null;
-        var matches = members.stream().filter(person -> name.equals(people.personName(person))
-                && majorClass.equals(people.registeredClass(person))).limit(2).toList();
-        return matches.size() == 1 ? matches.get(0) : null;
+        return members.unique().get(new NameClass(name, majorClass));
     }
 
     private String exactPerson(ImportRow row, String lookup, String exactName, String majorClass) {
@@ -392,9 +394,24 @@ public class ServiceHoursImports {
         }
     }
 
-    private Set<String> members(String organization, Period period, Map<Period,Set<String>> cached) {
-        return cached.computeIfAbsent(period, span -> new HashSet<>(people.historicalMembers(organization,
-                start(span.from()), start(span.through().plusDays(1)))));
+    private record DateSpan(LocalDate from, LocalDate through) {}
+    private record NameClass(String name, String majorClass) {}
+    private record ImportMembers(Set<String> ids, Map<NameClass, String> unique) {}
+
+    // Each preview, resolution or commit holds its own Person read gate. Ordinals do not change membership dates.
+    private ImportMembers members(String organization, Period period, Map<DateSpan, ImportMembers> cached) {
+        return cached.computeIfAbsent(new DateSpan(period.from(), period.through()), span -> {
+            var ids = new HashSet<String>();
+            var unique = new HashMap<NameClass, String>();
+            var ambiguous = new HashSet<NameClass>();
+            for (var row : people.importMembers(organization, start(span.from()), start(span.through().plusDays(1)))) {
+                if (!ids.add(row.personId()) || row.displayName() == null || row.majorClass() == null) continue;
+                var key = new NameClass(row.displayName(), row.majorClass());
+                if (unique.putIfAbsent(key, row.personId()) != null) ambiguous.add(key);
+            }
+            ambiguous.forEach(unique::remove);
+            return new ImportMembers(ids, unique);
+        });
     }
 
     private static List<String> selected(JsonNode body) {
@@ -456,8 +473,18 @@ public class ServiceHoursImports {
         return row;
     }
 
-    private ImportRow row(String batch, String id) {
-        var row = store.importRow(batch, id);
+    // Both writers hold the parent import lock. Validate missing rows in request order.
+    private Map<String, ImportRow> selectedRows(String batch, List<String> ids) {
+        var rows = new HashMap<String, ImportRow>();
+        for (int i = 0; i < ids.size(); i += 250) {
+            for (var row : store.selectedImportRows(batch, ids.subList(i, Math.min(i + 250, ids.size()))))
+                rows.put(row.id(), row);
+        }
+        return rows;
+    }
+
+    private ImportRow row(Map<String, ImportRow> rows, String id) {
+        var row = rows.get(id);
         if (row == null) throw notCommittable();
         return row;
     }

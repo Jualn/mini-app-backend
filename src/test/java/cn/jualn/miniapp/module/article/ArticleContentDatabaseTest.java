@@ -404,18 +404,18 @@ class ArticleContentDatabaseTest extends ArticleDatabaseTest {
       assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
       assertTrue(org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive());
       assertEquals(0, mapper.selectPublicationAuditStates(ids).get(0).getFinalResult());
-      assertEquals(0, mapper.selectBatchIds(ids).get(0).getFinalResult());
+      assertEquals(0, mapper.selectByIds(ids).get(0).getFinalResult());
       callback.executeWithoutResult(state -> jdbc.update(
           "UPDATE content_audit_log SET final_result=1, wx_trace_id='synthetic-callback' WHERE id=?", log.getId()));
       assertEquals(1, jdbc.queryForObject("SELECT final_result FROM content_audit_log WHERE id=?", Integer.class, log.getId()));
-      var cached = mapper.selectBatchIds(ids).get(0);
+      var cached = mapper.selectByIds(ids).get(0);
       assertEquals(0, cached.getFinalResult());
       assertNull(cached.getWxTraceId());
       var current = mapper.selectPublicationAuditStates(ids).get(0);
       assertEquals(1, current.getFinalResult());
       assertEquals("synthetic-callback", current.getWxTraceId());
   });
-  assertEquals(1, mapper.selectBatchIds(List.of(log.getId())).get(0).getFinalResult());
+  assertEquals(1, mapper.selectByIds(List.of(log.getId())).get(0).getFinalResult());
  }
  @Configuration @Import({ArticleFavorites.class,ArticleReferences.class,LearningTaskDrafts.class,
          LearningTaskQueries.class,

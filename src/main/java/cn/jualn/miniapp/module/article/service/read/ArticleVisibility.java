@@ -1,6 +1,8 @@
 package cn.jualn.miniapp.module.article.service.read;
 
+import cn.jualn.miniapp.module.article.entity.Article;
 import cn.jualn.miniapp.module.article.mapper.ArticleMapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -9,5 +11,7 @@ import org.springframework.stereotype.Service;
 public class ArticleVisibility {
  private final ArticleMapper mapper;
  public boolean visible(long id) { return mapper.visible(id); }
- public boolean exists(long id) { return mapper.selectCount(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<cn.jualn.miniapp.module.article.entity.Article>().eq(cn.jualn.miniapp.module.article.entity.Article::getId,id))>0; }
+ public boolean exists(long id) {
+     return mapper.exists(Wrappers.<Article>lambdaQuery().eq(Article::getId, id));
+ }
 }

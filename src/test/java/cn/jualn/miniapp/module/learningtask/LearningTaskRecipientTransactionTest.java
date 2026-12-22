@@ -45,7 +45,27 @@ import static org.mockito.Mockito.when;
 
 /** Real Spring proxies/transaction completion; JDBC, authorization and directory rows are doubles. */
 class LearningTaskRecipientTransactionTest {
+    @Test
+    void deliveryBatchesAccountsWithoutMergingPersonAndAccountSubjects() {
+        var directory = mock(PersonBusinessScopes.class);
+        var users = mock(cn.jualn.miniapp.module.user.service.recipient.UserLearningTaskRecipientService.class);
+        var service = new LearningTaskResponsibilities(directory, users);
+        var subjects = List.of(AssignmentSubject.account(9), AssignmentSubject.person("p"),
+                AssignmentSubject.person("unbound"), AssignmentSubject.person("missing"), AssignmentSubject.account(2));
+        when(directory.deliveryBindings(List.of("p", "unbound", "missing"))).thenReturn(java.util.Map.of(
+                "p", new cn.jualn.miniapp.module.person.api.DeliveryBinding("ACTIVE", 9L, "binding"),
+                "unbound", new cn.jualn.miniapp.module.person.api.DeliveryBinding("ACTIVE", null, null)));
+        when(users.available(List.of(2L, 9L))).thenReturn(List.of(9L));
+        var result = service.recipients(subjects);
+        assertEquals(subjects, result.stream().map(TaskRecipient::subject).toList());
+        assertEquals(List.of("AVAILABLE", "AVAILABLE", "NO_BINDING", "PERSON_UNAVAILABLE", "ACCOUNT_UNAVAILABLE"),
+                result.stream().map(TaskRecipient::availability).toList());
+        assertEquals("binding", result.get(1).bindingId());
+        verify(users).available(List.of(2L, 9L));
+    }
+
     private final PersonMapper facts = mock(PersonMapper.class);
+    private final PersonBusinessMapper batch = mock(PersonBusinessMapper.class);
     private LearningTaskRecipientOptions options;
     private PersonBusinessScopes persons;
     private Connection connection;
@@ -63,10 +83,16 @@ class LearningTaskRecipientTransactionTest {
         when(catalog.confirmed("stage-a")).thenReturn(true);
         when(facts.now()).thenReturn(LocalDateTime.of(2026, 11, 22, 15, 15));
         // No fact head: identity/stage evidence is unknown, not an explicit absence.
-        persons = proxied(new PersonBusinessScopes(mock(PersonBusinessMapper.class), facts,
+        persons = proxied(new PersonBusinessScopes(batch, facts,
                 mock(ManagedPersonMapper.class), catalog), manager);
         var authorization = mock(LearningTaskAuthorizationPolicy.class);
         var scopes = mock(LearningTaskScopePolicy.class);
+        when(scopes.coveredRecipients(anyList(), anyList(), anyBoolean())).thenAnswer(call ->
+                call.<List<AssignmentSubject>>getArgument(0).stream().filter(subject ->
+                        call.<Boolean>getArgument(2) ? scopes.optionCovered(subject.type(),
+                                subject.personId() == null ? subject.userId() : subject.personId(), call.getArgument(1))
+                                : scopes.selectedRecipientCovered(subject, call.getArgument(1)))
+                        .map(AssignmentSubject::key).collect(java.util.stream.Collectors.toSet()));
         var responsibilities = mock(LearningTaskResponsibilities.class);
         var reader = mock(LearningRecipientReader.class);
         var target = new Target("PLATFORM", null, null);
@@ -77,8 +103,8 @@ class LearningTaskRecipientTransactionTest {
         when(scopes.articleOptionsVersion(9L, 42L, null, null)).thenReturn("authority-v1");
         when(reader.candidates(anyBoolean(), anyList(), anyList(), anyList(), any(), any(), anyInt(), any()))
                 .thenReturn(List.of(new LearningRecipientReader.Item("p1", "p1", "候选人")));
-        when(responsibilities.recipient(AssignmentSubject.person("p1")))
-                .thenReturn(new TaskRecipient(AssignmentSubject.person("p1"), null, null, "NO_BINDING"));
+        when(responsibilities.recipients(List.of(AssignmentSubject.person("p1"))))
+                .thenReturn(List.of(new TaskRecipient(AssignmentSubject.person("p1"), null, null, "NO_BINDING")));
         options = proxied(new LearningTaskRecipientOptions(authorization, scopes, persons, catalog,
                 responsibilities, reader), manager);
     }
@@ -104,7 +130,7 @@ class LearningTaskRecipientTransactionTest {
 
     @Test
     void databaseFailureDuringOptionalStageReadStillRollsBack() throws Exception {
-        when(facts.head("p1")).thenReturn(null)
+        when(batch.recipientHeads(List.of("p1"))).thenReturn(List.of())
                 .thenThrow(new DataAccessResourceFailureException("fixture"));
         assertThrows(DataAccessResourceFailureException.class, () -> list(List.of()));
         verify(connection).rollback();

@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.points.api;
 
+import java.util.Map;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.config.TimeConfig;
 import java.time.LocalDate;
@@ -49,9 +50,10 @@ public interface ActivityServiceParticipation {
     record SessionView(String sessionId, String title, String date, AttendanceRule attendanceRule,
                        Integer estimatedMinutes, boolean selectable) {}
 
-    SessionView sessionView(String sessionId, boolean selectable);
+    List<SessionView> sessionViews(long activityId, boolean selectable);
     boolean creditEnabled(String itemId);
     void assign(String itemId, String sessionId, String person, long registration, long user);
+    Map<Long, String> assignedSessions(List<Long> registrations);
     String assigned(long registration);
     void release(long registration);
 }

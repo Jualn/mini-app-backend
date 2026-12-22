@@ -47,6 +47,8 @@ public interface ActivityMapper extends BaseMapper<Activity> {
     boolean hasRegistrationHistory(@Param("id") long id);
     int recycle(@Param("id") long id, @Param("operator") long operator, @Param("restore") boolean restore);
     int savePublicSummary(@Param("id") long id, @Param("summary") String summary);
+    List<Activity> selectRegistrationActivities(@Param("ids") List<Long> ids);
+
     Activity selectRegistrationActivity(@Param("id") Long id);
     Activity lockRegistrationActivity(@Param("id") Long id);
     List<Activity> publicOptions(@Param("id") Long id, @Param("q") String q,

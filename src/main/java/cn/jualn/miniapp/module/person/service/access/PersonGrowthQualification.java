@@ -41,31 +41,63 @@ public class PersonGrowthQualification implements GrowthQualification {
         try {
             String person=currentPerson(actor);var at=facts.now();
             if(person==null) return new Context(null,at.atOffset(ZoneOffset.UTC),List.of());
-            var types=types(facts.head(person),at);
-            if(types.isEmpty()) return new Context(person,at.atOffset(ZoneOffset.UTC),List.of());
-            var result=new ArrayList<Organization>();
-            for(String org:facts.memberships(person).stream().map(PersonRows.Membership::getOrganizationId).distinct().sorted().toList()) {
-                if(memberPerson(person,org,at)) {var row=facts.organization(org);result.add(new Organization(org,row.getName(),types));}
-            }
-            return new Context(person,at.atOffset(ZoneOffset.UTC),List.copyOf(result));
-        } catch(DataAccessException failure) {throw GrowthProblems.source();}
+            var head = facts.head(person);
+            var types = types(head, at);
+            if (types.isEmpty()) return new Context(person, at.atOffset(ZoneOffset.UTC), List.of());
+            var result = branches(person, null, head, at).entrySet().stream()
+                    .map(row -> new Organization(row.getKey(), row.getValue(), types)).toList();
+            return new Context(person, at.atOffset(ZoneOffset.UTC), result);
+        } catch (DataAccessException failure) { throw GrowthProblems.source(); }
     }
+
     @Override @Transactional(readOnly=true)
-    public boolean member(long actor,String organization) {
-        try {var person=currentPerson(actor);return person!=null && memberPerson(person,organization,facts.now());}
-        catch(DataAccessException failure) {throw GrowthProblems.source();}
+    public Memberships memberships(long actor) {
+        try {
+            var person = currentPerson(actor);
+            if (person == null) return new Memberships(null, Set.of());
+            var verified = branches(person, null, facts.head(person), facts.now());
+            return new Memberships(person, Set.copyOf(verified.keySet()));
+        } catch (DataAccessException failure) { throw GrowthProblems.source(); }
     }
-    boolean memberPerson(String person,String org,LocalDateTime at) {
-        var organization=facts.organization(org);
-        if(organization==null || !"ACTIVE".equals(organization.getStatus()) || !"PARTY_BRANCH".equals(organization.getType()))return false;
-        var head=facts.head(person);var local=facts.localMembership(person,org);
-        boolean global=head!=null && "VERIFIED".equals(head.getMembershipVerification()) && head.getMembershipVerifiedBy()!=null && head.getMembershipVerifiedAt()!=null;
-        return facts.memberships(person).stream().anyMatch(m->org.equals(m.getOrganizationId()) && m.getEndedEventId()==null
-            && m.getValidFrom()!=null && !at.isBefore(m.getValidFrom()) && (m.getValidUntil()==null || at.isBefore(m.getValidUntil()))
-            && (global || local!=null && "PRESENT".equals(local.getPresence()) && m.getId().equals(local.getMembershipId()) && local.getVerifiedAt()!=null && local.getVerifiedBy()>0));
-    }
+
     @Override @Transactional(readOnly=true)
-    public boolean organizationActive(String id){try{var org=facts.organization(id);return org!=null && "ACTIVE".equals(org.getStatus()) && "PARTY_BRANCH".equals(org.getType());}catch(DataAccessException failure){throw GrowthProblems.source();}}
+    public boolean member(long actor, String organization) {
+        try {
+            var person = currentPerson(actor);
+            return person != null && organization != null
+                    && branches(person, organization, facts.head(person), facts.now()).containsKey(organization);
+        } catch (DataAccessException failure) { throw GrowthProblems.source(); }
+    }
+
+    private Map<String, String> branches(String person, String organization, PersonRows.Head head, LocalDateTime at) {
+        boolean global = head != null && "VERIFIED".equals(head.getMembershipVerification())
+                && head.getMembershipVerifiedBy() != null && head.getMembershipVerifiedAt() != null;
+        var result = new TreeMap<String, String>();
+        for (var row : facts.branchMemberships(person, organization)) {
+            if (row.validFrom() == null || at.isBefore(row.validFrom())
+                    || row.validUntil() != null && !at.isBefore(row.validUntil())) continue;
+            if (global || "PRESENT".equals(row.presence()) && row.membershipId().equals(row.localCycle())
+                    && row.verifiedAt() != null && row.verifiedBy() != null && row.verifiedBy() > 0)
+                result.put(row.organizationId(), row.name());
+        }
+        return result;
+    }
+
+    @Override @Transactional(readOnly=true)
+    public Set<String> activeBranches(List<String> organizations) {
+        try {
+            var result = new HashSet<String>();
+            for (int i = 0; i < organizations.size(); i += 100)
+                result.addAll(facts.activeBranches(organizations.subList(i, Math.min(i + 100, organizations.size()))));
+            return Set.copyOf(result);
+        } catch (DataAccessException failure) { throw GrowthProblems.source(); }
+    }
+
+    @Override @Transactional(readOnly=true)
+    public boolean organizationActive(String id) {
+        return id != null && activeBranches(List.of(id)).contains(id);
+    }
+
     static List<String> types(PersonRows.Head head,LocalDateTime at) {
         if(head==null || !"VERIFIED".equals(head.getIdentityVerification()) || !"RECORDED".equals(head.getIdentityPresence())
             || !"ACTIVE".equals(head.getIdentityStatus()) || head.getIdentityVerifiedAt()==null || head.getIdentityVerifiedBy()==null

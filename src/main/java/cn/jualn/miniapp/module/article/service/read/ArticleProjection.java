@@ -54,14 +54,14 @@ public class ArticleProjection {
     List<ArticleSummary> summaries(List<Article> page) {
         if (page.isEmpty()) return List.of();
         Map<Long, ArticleCategory> categoryMap = new HashMap<>();
-        categories.selectBatchIds(page.stream().map(Article::getCategoryId).distinct().toList()).forEach(c -> categoryMap.put(c.getId(), c));
+        categories.selectByIds(page.stream().map(Article::getCategoryId).distinct().toList()).forEach(c -> categoryMap.put(c.getId(), c));
         var covers = media.batchGetAttachments(page.stream().map(Article::getCoverAttachmentId).filter(Objects::nonNull).toList());
         var statistics = interactionStatistics.articleCounts(page.stream().map(Article::getId).toList());
         List<ArticleSummary> results = new ArrayList<>();
         var publisherIds = page.stream().map(Article::getPublisherId).filter(Objects::nonNull).distinct().toList();
         Map<Long, ArticlePublisher> publisherMap = new HashMap<>();
         if (!publisherIds.isEmpty())
-            publishers.selectBatchIds(publisherIds).forEach(p -> publisherMap.put(p.getId(), p));
+            publishers.selectByIds(publisherIds).forEach(p -> publisherMap.put(p.getId(), p));
         for (var a : page) {
             var counts = ArticleAvailability.require(statistics.get(a.getId()));
             var cover = a.getCoverAttachmentId() == null ? List.<cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata>of() : List.of(ArticleAvailability.require(covers.get(a.getCoverAttachmentId())));
@@ -86,9 +86,10 @@ public class ArticleProjection {
 
     private ArticleDetail result(Article a, boolean publicRead, boolean detail) {
         var refs = publicRead ? media.listLinkedAttachments(cn.jualn.miniapp.common.enums.TargetType.ARTICLE, a.getId()) : List.<cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata>of();
+        String organization = effectiveOrganization(a);
         return new ArticleDetail(a.getId(), a.getTitle(), a.getSummary(), a.getCategoryId(), a.getPublisherId(), a.getCoverAttachmentId(), detail ? body(a) : null, a.getPlainText(), Boolean.TRUE.equals(a.getCommentsEnabled()), a.getPublishStatus(), a.getRevision(), a.getCreatedBy(), a.getUpdatedBy(), a.getCreatedAt(), a.getUpdatedAt(), a.getPublishedAt(), a.getLastPublishedAt(),
-                publicRead ? categoryDetail(ArticleAvailability.require(categories.selectById(a.getCategoryId()))) : null, publicRead && effectiveOrganization(a) == null ? publisherSnapshot(ArticleAvailability.require(publishers.selectById(a.getPublisherId()))) : null,
-                publicRead ? factStatistics(a.getId()) : null, refs, effectiveOrganization(a), effectiveOrganization(a) == null ? null : a.getPublisherNameSnapshot(), ArticleStoredFields.files(a, json), ArticleStoredFields.source(a, json), a.getDeletedAt(), a.getDeletedBy());
+                publicRead ? categoryDetail(ArticleAvailability.require(categories.selectById(a.getCategoryId()))) : null, publicRead && organization == null ? publisherSnapshot(ArticleAvailability.require(publishers.selectById(a.getPublisherId()))) : null,
+                publicRead ? factStatistics(a.getId()) : null, refs, organization, organization == null ? null : a.getPublisherNameSnapshot(), ArticleStoredFields.files(a, json), ArticleStoredFields.source(a, json), a.getDeletedAt(), a.getDeletedBy());
     }
 
     public String effectiveOrganization(Article a) {

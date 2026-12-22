@@ -76,6 +76,19 @@ public class PublicProfiles {
      * @return userId → UserBrief 的 Map；查不到的用户不在 Map 中
      */
     public Map<Long, UserBrief> batchGetSimple(Collection<Long> userIds) {
+        return loadBriefs(userIds, userProfileMapper::selectSimpleBatch);
+    }
+
+    /** Same author lookup as getSimpleInfo, including inactive but non-deleted accounts. */
+    public Map<Long, UserBrief> requireBriefs(Collection<Long> userIds) {
+        if (userIds.stream().anyMatch(Objects::isNull)) throw ContractProblemException.badRequest("用户ID不能为空");
+        var result = loadBriefs(userIds, userProfileMapper::selectBriefBatch);
+        if (!result.keySet().containsAll(userIds)) throw ContractProblemException.notFound("用户不存在");
+        return result;
+    }
+
+    private Map<Long, UserBrief> loadBriefs(Collection<Long> userIds,
+            java.util.function.Function<List<Long>, List<UserBrief>> loader) {
         if (userIds == null || userIds.isEmpty()) return Map.of();
 
         // 去重
@@ -104,7 +117,7 @@ public class PublicProfiles {
 
         // 3. 批量查 DB（IN 查询，一次搞定）
         if (!missIds.isEmpty()) {
-            List<UserBrief> dbResults = userProfileMapper.selectSimpleBatch(missIds);
+            List<UserBrief> dbResults = loader.apply(missIds);
 
             // 4. 回写缓存 + 合并结果
             Map<String, Object> toCache = new HashMap<>(dbResults.size());

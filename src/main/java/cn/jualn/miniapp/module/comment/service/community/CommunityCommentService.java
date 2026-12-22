@@ -89,20 +89,42 @@ public class CommunityCommentService {
         var rows = comments.mine(actor, after, size + 1, postType);
         boolean more = rows.size() > size;
         var page = more ? rows.subList(0, size) : rows;
-        return new PersonalCommentPage(page.stream().map(this::mineValue).toList(), more,
+        var states = safetyStates.latestStates(4, page.stream().map(CommunityCommentMapper.PersonalRow::getId).toList());
+        var targets = page.stream().filter(CommunityCommentMapper.PersonalRow::isVisibleNode)
+                .map(row -> row.getComment().getTargetId()).distinct().toList();
+        var visible = posts.interactionPage(targets).visibleIds();
+        var items = page.stream().map(row -> {
+            var comment = row.getComment();
+            var review = states.get(row.getId());
+            String fallback = defaultSafety(comment);
+            String safety = review == null ? fallback : review.resolve(null, fallback);
+            var result = submission(comment, safety, row.isVisibleNode() && visible.contains(comment.getTargetId()));
+            return mineValue(comment, result, "MENTOR_QA".equals(row.getPostType()));
+        }).toList();
+        return new PersonalCommentPage(items, more,
                 more ? QueryBoundCursor.encode(page.get(page.size() - 1).getId().toString(), context) : null);
     }
 
     private PersonalComment mineValue(Comment comment) {
-        return new PersonalComment(submission(comment), Objects.toString(comment.getContent(), ""),
-                comment.getImageUrl(), visibility.kind(comment),
-                visibility.formal(comment) ? mentorAnswers.getObject().attribution(comment.getId()) : null);
+        return mineValue(comment, submission(comment), posts.isQa(comment.getTargetId()));
+    }
+
+    private PersonalComment mineValue(Comment comment, CommentSubmission result, boolean qa) {
+        return new PersonalComment(result, Objects.toString(comment.getContent(), ""),
+                comment.getImageUrl(), CommunityVisibility.kind(comment, qa),
+                qa && comment.getParentId() == null ? mentorAnswers.getObject().attribution(comment) : null);
+    }
+
+    private String defaultSafety(Comment comment) {
+        return comment.getAuditStatus() == 1 ? "PASSED" : comment.getAuditStatus() == 2 ? "REJECTED" : "CHECKING";
     }
 
     private CommentSubmission submission(Comment comment) {
-        String safety = safetyStates.current(4, comment.getId(), null,
-                comment.getAuditStatus() == 1 ? "PASSED" : comment.getAuditStatus() == 2 ? "REJECTED" : "CHECKING");
-        boolean visible = visibility.visible(comment);
+        String safety = safetyStates.current(4, comment.getId(), null, defaultSafety(comment));
+        return submission(comment, safety, visibility.visible(comment));
+    }
+
+    private CommentSubmission submission(Comment comment, String safety, boolean visible) {
         var actions = new ArrayList<String>();
         if (comment.getStatus() != 3) actions.add("DELETE");
         if (visible) actions.add("VIEW_CONTEXT");

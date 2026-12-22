@@ -141,7 +141,7 @@ public class ArticleMediaService {
 
     public List<AttachmentMetadata> requireAttachments(Map<Long, String> references) {
         if (references.isEmpty()) return List.of();
-        var values = attachments.selectBatchIds(references.keySet());
+        var values = attachments.selectByIds(references.keySet());
         if (values.size() != references.size()) invalidReference();
         for (var value : values) {
             if (Boolean.TRUE.equals(value.getDeleted()) || "CANDIDATE".equals(value.getRetention()) && (value.getExpiresAt() == null
@@ -170,7 +170,7 @@ public class ArticleMediaService {
     public List<AttachmentMetadata> requireDocuments(List<Long> ids) {
         var refs = new LinkedHashMap<Long, String>();
         if (ids.isEmpty()) return List.of();
-        var rows = attachments.selectBatchIds(ids);
+        var rows = attachments.selectByIds(ids);
         if (rows.size() != ids.size()) invalidReference();
         for (var row : rows) {
             if (!ArticleDocumentInspector.isDocument(row.getKind())) invalidReference();

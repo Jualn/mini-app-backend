@@ -22,6 +22,7 @@ import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import cn.jualn.miniapp.module.points.mapper.PointsAssessmentMapper;
 import cn.jualn.miniapp.module.points.mapper.PointsAssessmentMapper.Appeal;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
+import cn.jualn.miniapp.module.points.mapper.PointsReportMapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.*;
@@ -51,6 +52,7 @@ import static cn.jualn.miniapp.module.points.model.PointsPage.page;
 public class PointsAppeals {
     private final PointsAssessmentMapper db;
     private final ServiceHoursMapper store;
+    private final PointsReportMapper reportMapper;
     private final ServiceHoursAuthorization auth;
     private final PointsAssessments assessments;
     private final PointsAppealNotifications notifications;
@@ -231,7 +233,7 @@ public class PointsAppeals {
         if (appeal.noticeId()!=null) {
             var notice = db.notice(appeal.noticeId());
             if (notice == null) throw missing();
-            var report = store.report(notice.report());
+            var report = reportMapper.report(notice.report());
             plan = ServiceCreditChanges.parse(json,report.specification()).at("/criteria/planId").asText();
             JsonNode match = null;
             for (var fact : frozenEvidence(notice.id(),appeal.person())) {

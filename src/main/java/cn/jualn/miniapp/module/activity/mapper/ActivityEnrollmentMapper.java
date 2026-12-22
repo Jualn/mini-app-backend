@@ -85,17 +85,5 @@ public interface ActivityEnrollmentMapper extends BaseMapper<ActivityEnrollment>
             """)
     long selectSubscriberOrRegisteredUpperBound(@Param("activityId") Long activityId);
 
-        @Select("""
-                        <script>
-                        SELECT activity_id
-                        FROM activity_enrollment
-                        WHERE user_id = #{userId}
-                            AND status = 1
-                            AND activity_id IN
-                            <foreach collection='activityIds' item='activityId' open='(' separator=',' close=')'>
-                                #{activityId}
-                            </foreach>
-                        </script>
-                        """)
-        List<Long> selectEnrolledActivityIds(@Param("userId") Long userId, @Param("activityIds") List<Long> activityIds);
+    List<Long> selectEnrolledActivityIds(@Param("userId") Long userId, @Param("activityIds") List<Long> activityIds);
 }

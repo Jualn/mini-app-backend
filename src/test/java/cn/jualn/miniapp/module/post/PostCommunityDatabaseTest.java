@@ -195,6 +195,14 @@ class PostCommunityDatabaseTest {
         new TransactionTemplate(context.getBean(DataSourceTransactionManager.class)).execute(tx->{callback.activateCommentAfterAuditPass(reply);return null;});
         db.update("INSERT INTO comment(target_type,target_id,user_id,parent_id,content,status,audit_status,community_thread) VALUES(1,?,99102,?,'old hidden reply',1,1,FALSE)",post,root);
         writer.removeComment(root);
+        var personal = context.getBean(CommunityCommentService.class);
+        var own = personal.mine(null, 1).items().get(0);
+        assertEquals(reply, own.submission().id());
+        assertEquals("PUBLIC", own.submission().visibility());
+        assertEquals("visible reply", own.content());
+        UserContext.setUserId(99102L);
+        assertEquals("PRIVATE", personal.mine(null, 1).items().get(0).submission().visibility());
+        UserContext.setUserId(99101L);
         var threads=context.getBean(cn.jualn.miniapp.module.comment.service.community.CommentThreads.class);var node=(cn.jualn.miniapp.module.comment.service.community.CommentThread.PlaceholderRoot)threads.roots(post,null,20).getList().get(0);
         assertEquals("AUTHOR_DELETED",node.state());var serialized=context.getBean(com.fasterxml.jackson.databind.ObjectMapper.class).valueToTree(node);assertFalse(serialized.has("author"));assertFalse(serialized.has("content"));assertEquals(1,node.replyCount());
         assertEquals(1,threads.replies(post,root,null,20,null).getList().size());assertEquals("AVAILABLE",threads.context(post,reply).availability());assertEquals("UNAVAILABLE",threads.context(post,root).availability());
@@ -261,6 +269,64 @@ class PostCommunityDatabaseTest {
             assertEquals("category",db.queryForObject("SELECT content FROM post WHERE id=?",String.class,id));
             assertThrows(ContractProblemException.class,()->edits.edit(id,new EditPostCommand(null,"old draft",null,null,null,Set.of("content")),before.etag()));
         } finally {cn.dev33.satoken.SaManager.getSaTokenContext().clearContext();}
+    }
+
+    @org.apache.ibatis.plugin.Intercepts(@org.apache.ibatis.plugin.Signature(
+            type = org.apache.ibatis.executor.statement.StatementHandler.class, method = "prepare",
+            args = {java.sql.Connection.class, Integer.class}))
+    static class PageStatements implements org.apache.ibatis.plugin.Interceptor {
+        private static final ThreadLocal<List<String>> capture = new ThreadLocal<>();
+
+        @Override
+        public Object intercept(org.apache.ibatis.plugin.Invocation invocation) throws Throwable {
+            var statements = capture.get();
+            if (statements != null) {
+                var handler = (org.apache.ibatis.executor.statement.StatementHandler) invocation.getTarget();
+                statements.add(handler.getBoundSql().getSql());
+            }
+            return invocation.proceed();
+        }
+
+        static int count(Runnable page) {
+            var sql = new java.util.ArrayList<String>();
+            capture.set(sql);
+            try {
+                page.run();
+                assertFalse(sql.isEmpty());
+                assertTrue(sql.stream().noneMatch(statement -> statement.toUpperCase(java.util.Locale.ROOT).contains("FOR UPDATE")));
+                return sql.size();
+            } finally {
+                capture.remove();
+            }
+        }
+    }
+
+    @Test void briefBatchPreservesInactiveAuthorsAndExcludesDeletedRows() {
+        var profiles = context.getBean(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class);
+        var db = new JdbcTemplate(context.getBean(DataSource.class));
+        new TransactionTemplate(context.getBean(DataSourceTransactionManager.class)).executeWithoutResult(tx -> {
+            tx.setRollbackOnly();
+            db.update("UPDATE user_profile SET status=0 WHERE id=99102");
+            var ids = List.of(99101L, 99102L);
+            assertEquals(2, profiles.selectBriefBatch(ids).size());
+            assertEquals(1, profiles.selectSimpleBatch(ids).size());
+            db.update("UPDATE user_profile SET deleted_at=NOW() WHERE id=99102");
+            assertTrue(profiles.selectBriefBatch(List.of(99102L)).isEmpty());
+        });
+    }
+
+    @Test void personalPageStatementCountDoesNotGrowWithRows() {
+        var saved = context.getBean(SavedPosts.class);
+        for (int i = 0; i < 5; i++) {
+            long id = create("batch page " + i);
+            passed(id);
+            saved.favorite(id, true);
+        }
+        int mine = PageStatements.count(() -> assertEquals(1, community.mine(null, 1).items().size()));
+        int favorites = PageStatements.count(() -> assertEquals(1, saved.saved(false, null, 1).items().size()));
+        assertEquals(mine, PageStatements.count(() -> assertEquals(5, community.mine(null, 5).items().size())));
+        assertEquals(favorites, PageStatements.count(() -> assertEquals(5, saved.saved(false, null, 5).items().size())));
+        System.out.printf("MyBatis statements for 1 and 5 posts: mine=%d favorites=%d%n", mine, favorites);
     }
 
     @Test void authorPrivatePaginationAndNoStoreHttp() throws Exception {
@@ -432,14 +498,11 @@ class PostCommunityDatabaseTest {
     }
     @Test void migratedCatalogMatchesTheArtifactAndDoesNotEnableLegacyRestore() {
         var catalog=new cn.jualn.miniapp.module.authorization.service.catalog.RbacCatalog();
-        var mapper=org.springframework.jdbc.core.BeanPropertyRowMapper.newInstance(cn.jualn.miniapp.module.authorization.model.RbacModels.Definition.class);
-        var permissions=db.query("SELECT code,namespaces,lifecycle,readiness,grantable,unavailable_reason,catalog_digest FROM rbac_permission_definition",mapper);
-        var roles=db.query("SELECT code,namespaces,lifecycle,readiness,grantable,unavailable_reason,catalog_digest FROM rbac_role",mapper);
-        var members=db.query("SELECT role_code,permission_code FROM rbac_role_permission",(row,index)->new cn.jualn.miniapp.module.authorization.model.RbacModels.Member(row.getString(1),row.getString(2)));
-        org.springframework.test.util.ReflectionTestUtils.invokeMethod(catalog,"verify",permissions,roles,members);
-        assertEquals("620bcf59e0b93c40460bc503cbdebfb426c6326acdc929bc4448329928b3409e",catalog.digest());
-        assertEquals("DISABLED",db.queryForObject("SELECT lifecycle FROM rbac_permission_definition WHERE code='post:restore'",String.class));
-        assertEquals(0,db.queryForObject("SELECT grantable FROM rbac_permission_definition WHERE code='post:restore'",Integer.class));
+        var mapper = context.getBean(cn.jualn.miniapp.module.authorization.mapper.RbacMapper.class);
+        catalog.verify(mapper.permissions(), mapper.roles(), mapper.members());
+        assertFalse(catalog.permissions().stream().anyMatch(entry -> "post:restore".equals(entry.code())));
+        assertEquals(0, db.queryForObject(
+                "SELECT COUNT(*) FROM rbac_permission_definition WHERE code='post:restore'", Integer.class));
     }
     @Test void currentAccountLockReturnsTheStableRestrictionProblem() {
         var actual=new UserAccountService(context.getBean(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class),context.getBean(cn.jualn.miniapp.infrastructure.cache.RedisService.class));
@@ -694,7 +757,7 @@ class PostCommunityDatabaseTest {
     static class Config {
         @Bean DataSource source(){var ds=new DriverManagerDataSource(System.getProperty("community.test.jdbcUrl")+"?allowPublicKeyRetrieval=true&sslMode=DISABLED&serverTimezone=Asia/Shanghai","root","");var properties=new java.util.Properties();properties.setProperty("sessionVariables","time_zone='+08:00'");ds.setConnectionProperties(properties);return ds;}
         @Bean DataSourceTransactionManager transactions(DataSource ds){return new DataSourceTransactionManager(ds);}
-        @Bean SqlSessionFactory sessions(DataSource ds)throws Exception{var f=new MybatisSqlSessionFactoryBean();f.setDataSource(ds);var c=new MybatisConfiguration();c.setMapUnderscoreToCamelCase(true);f.setConfiguration(c);var g=new com.baomidou.mybatisplus.core.config.GlobalConfig();g.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC()));g.setDbConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig.DbConfig());g.getDbConfig().setLogicNotDeleteValue("NULL");g.getDbConfig().setLogicDeleteValue("NOW()");f.setGlobalConfig(g);f.setMapperLocations(new ClassPathResource("mapper/PostOrganizationMapper.xml"),new ClassPathResource("mapper/MentorAnswerEvidence.xml"), new ClassPathResource("mapper/MentorQuestionMapper.xml"), new ClassPathResource("mapper/PostMapper.xml"),new ClassPathResource("mapper/CommentMapper.xml"),new ClassPathResource("mapper/CommunityCommentMapper.xml"),new ClassPathResource("mapper/ReportMapper.xml"),new ClassPathResource("mapper/LikeRecordMapper.xml"),new ClassPathResource("mapper/ActivityAudienceProjection.xml"),new ClassPathResource("mapper/SearchDocMapper.xml"));return f.getObject();}
+        @Bean SqlSessionFactory sessions(DataSource ds)throws Exception{var f=new MybatisSqlSessionFactoryBean();f.setDataSource(ds);var c=new MybatisConfiguration();c.setMapUnderscoreToCamelCase(true);f.setConfiguration(c);f.setPlugins(new PageStatements());var g=new com.baomidou.mybatisplus.core.config.GlobalConfig();g.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC()));g.setDbConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig.DbConfig());g.getDbConfig().setLogicNotDeleteValue("NULL");g.getDbConfig().setLogicDeleteValue("NOW()");f.setGlobalConfig(g);f.setMapperLocations(new ClassPathResource("mapper/RbacMapper.xml"),new ClassPathResource("mapper/UserProfileMapper.xml"),new ClassPathResource("mapper/PostOrganizationMapper.xml"),new ClassPathResource("mapper/MentorAnswerEvidence.xml"), new ClassPathResource("mapper/MentorQuestionMapper.xml"), new ClassPathResource("mapper/ContentSafetyReviewMapper.xml"), new ClassPathResource("mapper/PostCommunityMapper.xml"), new ClassPathResource("mapper/GrowthRecordMapper.xml"), new ClassPathResource("mapper/PostMapper.xml"),new ClassPathResource("mapper/CommentMapper.xml"),new ClassPathResource("mapper/CommunityCommentMapper.xml"),new ClassPathResource("mapper/ReportMapper.xml"), new ClassPathResource("mapper/ReportResolutionMapper.xml"),new ClassPathResource("mapper/LikeRecordMapper.xml"),new ClassPathResource("mapper/ActivityAudienceProjection.xml"),new ClassPathResource("mapper/SearchDocMapper.xml"));return f.getObject();}
         <T> MapperFactoryBean<T> mapper(Class<T> t,SqlSessionFactory s){var f=new MapperFactoryBean<>(t);f.setSqlSessionFactory(s);return f;}
         @Bean MapperFactoryBean<PostMapper> posts(SqlSessionFactory s){return mapper(PostMapper.class,s);}
         @Bean MapperFactoryBean<PostCommunityMapper> community(SqlSessionFactory s){return mapper(PostCommunityMapper.class,s);}
@@ -709,10 +772,18 @@ class PostCommunityDatabaseTest {
         @Bean TestMediaService media(){var m=mock(TestMediaService.class);when(m.prepareNewAttachments(any(),any())).thenAnswer(i->i.getArgument(1));when(m.listAttachments(any(),any())).thenReturn(List.of());when(m.listSimpleAttachments(any(),any())).thenReturn(List.of());return m;}
         @Bean PostProjectionMapper postProjectionMapper() { return org.mapstruct.factory.Mappers.getMapper(PostProjectionMapper.class); }
         @Bean cn.jualn.miniapp.module.post.web.PostConverter postConverter(){return org.mapstruct.factory.Mappers.getMapper(cn.jualn.miniapp.module.post.web.PostConverter.class);}
-        @Bean PublicProfiles users(){var u=mock(PublicProfiles.class);when(u.getSimpleInfo(anyLong())).thenAnswer(i->cn.jualn.miniapp.module.user.model.UserBrief.builder().id(i.getArgument(0)).nickname("synthetic").build());when(u.batchGetSimple(any())).thenAnswer(i->{var out=new HashMap<Long,cn.jualn.miniapp.module.user.model.UserBrief>();for(Long id:(java.util.Collection<Long>)i.getArgument(0))out.put(id,cn.jualn.miniapp.module.user.model.UserBrief.builder().id(id).nickname("synthetic").build());return out;});return u;}
+        @Bean PublicProfiles users(){var u=mock(PublicProfiles.class);when(u.getSimpleInfo(anyLong())).thenAnswer(i->cn.jualn.miniapp.module.user.model.UserBrief.builder().id(i.getArgument(0)).nickname("synthetic").build());when(u.requireBriefs(any())).thenAnswer(i -> u.batchGetSimple(i.getArgument(0)));when(u.batchGetSimple(any())).thenAnswer(i->{var out=new HashMap<Long,cn.jualn.miniapp.module.user.model.UserBrief>();for(Long id:(java.util.Collection<Long>)i.getArgument(0))out.put(id,cn.jualn.miniapp.module.user.model.UserBrief.builder().id(id).nickname("synthetic").build());return out;});return u;}
         @Bean UserAccountService accounts(){var s=mock(UserAccountService.class);when(s.canWriteCommunityContent(anyLong())).thenReturn(true);return s;}
         @Bean PostSafetyChecks safety(){return mock(PostSafetyChecks.class);}
         @Bean MentorQualification mentor(){var m=mock(MentorQualification.class);when(m.currentForOriginal(anyLong(),anyString())).thenAnswer(i->m.evaluate(i.getArgument(0)));return m;}
+        @Bean cn.jualn.miniapp.module.media.api.MediaEvidencePolicy evidencePolicy() {
+            return (type, target, actor) -> false;
+        }
+        @Bean cn.jualn.miniapp.module.authorization.service.access.BusinessAuthorizationLease lease() {
+            return new cn.jualn.miniapp.module.authorization.service.access.BusinessAuthorizationLease(
+                    mock(cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization.class),
+                    mock(cn.jualn.miniapp.module.authorization.service.access.RbacAuthorizationReader.class));
+        }
         @Bean cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization authorization(){return mock(cn.jualn.miniapp.module.authorization.service.access.CurrentAuthorization.class);}
         @Bean org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory redisConnection(){return new org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory("127.0.0.1",16381);}
         @Bean cn.jualn.miniapp.infrastructure.cache.RedisPendingDeltas deltas(org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory c) {
@@ -755,6 +826,9 @@ class PostCommunityDatabaseTest {
         @Bean MapperFactoryBean<LikeRecordMapper> likeRecords(SqlSessionFactory s){return mapper(LikeRecordMapper.class,s);}
         @Bean MapperFactoryBean<ShareRecordMapper> shareRecords(SqlSessionFactory s){return mapper(ShareRecordMapper.class,s);}
         @Bean ArticleCommentNotifications articleCommentNotifications(){return mock(ArticleCommentNotifications.class);}
+        @Bean MapperFactoryBean<cn.jualn.miniapp.module.authorization.mapper.RbacMapper> catalogRows(SqlSessionFactory s) {
+            return mapper(cn.jualn.miniapp.module.authorization.mapper.RbacMapper.class, s);
+        }
         @Bean MapperFactoryBean<cn.jualn.miniapp.module.user.mapper.UserProfileMapper> accountRows(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.user.mapper.UserProfileMapper.class,s);}
         @Bean MapperFactoryBean<cn.jualn.miniapp.module.search.mapper.SearchDocMapper> searchRows(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.search.mapper.SearchDocMapper.class,s);}
         @Bean MapperFactoryBean<cn.jualn.miniapp.module.post.mapper.MentorQuestionMapper> questionRows(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.post.mapper.MentorQuestionMapper.class,s);}

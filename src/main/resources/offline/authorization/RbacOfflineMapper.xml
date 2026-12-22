@@ -25,4 +25,38 @@
     INSERT INTO rbac_offline_effect(id,operation_id,user_id,assignment_id,before_snapshot,after_snapshot)
     VALUES(#{effect.id},#{operation},#{effect.userId},#{effect.assignmentId},#{before},#{after})
   </insert>
+
+    <select id="serverUuid" resultType="string">SELECT @@server_uuid</select>
+    <select id="database" resultType="string">SELECT DATABASE()</select>
+
+    <select id="lockEpoch" resultType="long" flushCache="true" useCache="false">
+        SELECT epoch FROM person_authority_epoch WHERE id = 1 FOR UPDATE
+    </select>
+    <update id="advanceEpoch">
+        UPDATE person_authority_epoch SET epoch = epoch + 1 WHERE id = 1 AND epoch = #{epoch}
+    </update>
+
+    <select id="impacts" resultType="cn.jualn.miniapp.module.authorization.service.root.RbacRootOperations$Impact"
+            flushCache="true" useCache="false">
+        SELECT 'DELEGATION' AS source_type, id, grantee_user_id, expires_at
+        FROM rbac_delegation_authority
+        WHERE root_assignment_id=#{root} AND revoked_at IS NULL AND expires_at>#{now}
+        UNION ALL
+        SELECT s.duty_code, s.id, s.grantee_user_id, s.expires_at
+        FROM person_business_scope s
+        JOIN rbac_user_role_assignment a ON a.id=s.assignment_id
+        LEFT JOIN rbac_delegation_authority d ON d.id=s.authority_id
+        WHERE s.revoked_at IS NULL AND s.expires_at>#{now} AND a.revoked_at IS NULL
+          AND (s.root_assignment_id=#{root} OR (d.root_assignment_id=#{root} AND d.revoked_at IS NULL AND d.expires_at>#{now}))
+        ORDER BY source_type,id
+    </select>
+
+    <select id="independentAssignments" resultType="cn.jualn.miniapp.module.authorization.service.root.RbacRootOperations$Impact"
+            flushCache="true" useCache="false">
+        SELECT role_code, id, user_id, expires_at
+        FROM rbac_user_role_assignment
+        WHERE role_code&lt;>'ROOT' AND revoked_at IS NULL AND NOT EXISTS (SELECT 1 FROM person_business_scope s WHERE s.assignment_id=rbac_user_role_assignment.id)
+          AND granted_at&lt;=UTC_TIMESTAMP(6) AND (expires_at IS NULL OR expires_at>UTC_TIMESTAMP(6))
+        ORDER BY user_id, role_code, id
+    </select>
 </mapper>

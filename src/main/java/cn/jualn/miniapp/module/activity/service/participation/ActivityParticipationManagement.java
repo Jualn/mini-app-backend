@@ -2,6 +2,7 @@ package cn.jualn.miniapp.module.activity.service.participation;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.model.management.AdminActivityDetail;
+import cn.jualn.miniapp.module.activity.model.query.ActivityDetail;
 import cn.jualn.miniapp.module.activity.model.management.ActivityDraftCommand;
 import cn.jualn.miniapp.module.activity.entity.Activity;
 import cn.jualn.miniapp.module.activity.mapper.ActivityParticipationMapper;
@@ -202,29 +203,35 @@ public class ActivityParticipationManagement {
                 .map(b -> Map.of("sessionKey",b.sessionKey(),"sessionId",b.sessionId())).toList());
     }
 
-    public JsonNode units(long activity) {
-        var row = db.management(activity);
-        if (row == null) return null;
-        var names = (com.fasterxml.jackson.databind.node.ObjectNode)parse(json, row.unitNames());
-        names.put("organizationOnly",!"PUBLIC".equals(row.visibility()));
+    public Map<Long, JsonNode> unitsByActivity(List<Long> ids) {
+        if (ids.isEmpty()) return Map.of();
+        Map<Long, JsonNode> units = new HashMap<>();
+        for (var row : db.units(ids)) units.put(row.activityId(), units(row.unitNames(), row.visibility()));
+        return units;
+    }
+
+    private JsonNode units(String unitNames, String visibility) {
+        var names = (com.fasterxml.jackson.databind.node.ObjectNode) parse(json, unitNames);
+        names.put("organizationOnly", !"PUBLIC".equals(visibility));
         return names;
     }
 
-    public JsonNode publicPlan(long activity) {
+    public void publicDetail(long activity, ActivityDetail detail) {
         var row = db.management(activity);
-        if (row == null || row.itemId() == null) return null;
+        detail.setUnits(row == null ? null : units(row.unitNames(), row.visibility()));
+        detail.setParticipation(row == null || row.itemId() == null ? null : publicPlan(row));
+    }
+
+    private JsonNode publicPlan(Management row) {
         var plan = parse(json, row.participationPlan());
         var sessions = new ArrayList<Map<String,Object>>();
         var allocation = plan.path("allocation").asText();
-        for (var binding : db.bindings(activity)) {
-            var session = serviceHours.sessionView(binding.sessionId(),"SELF_SELECT".equals(allocation));
-            if (session != null) {
-                var rule = session.attendanceRule();
-                sessions.add(wire("sessionId", session.sessionId(), "title", session.title(),
-                        "date", session.date(), "attendanceRule", wire("mode", rule.mode(), "minutes", rule.minutes(),
-                                "startsAt", rule.startsAt(), "endsAt", rule.endsAt()),
-                        "estimatedMinutes", session.estimatedMinutes(), "selectable", session.selectable()));
-            }
+        for (var session : serviceHours.sessionViews(row.activityId(), "SELF_SELECT".equals(allocation))) {
+            var rule = session.attendanceRule();
+            sessions.add(wire("sessionId", session.sessionId(), "title", session.title(),
+                    "date", session.date(), "attendanceRule", wire("mode", rule.mode(), "minutes", rule.minutes(),
+                            "startsAt", rule.startsAt(), "endsAt", rule.endsAt()),
+                    "estimatedMinutes", session.estimatedMinutes(), "selectable", session.selectable()));
         }
         return json.valueToTree(wire("category",plan.path("category"),"allocation",allocation,"sessions",sessions,
                 "creditEnabled",serviceHours.creditEnabled(row.itemId())));
@@ -245,6 +252,10 @@ public class ActivityParticipationManagement {
         var binding = db.bindings(activity).stream().filter(b -> requested==null || b.sessionId().equals(requested))
                 .findFirst().orElseThrow(() -> invalid("sessionId"));
         serviceHours.assign(row.itemId(),binding.sessionId(),person,registration,user);
+    }
+
+    public Map<Long, String> assignedSessions(List<Long> registrations) {
+        return serviceHours.assignedSessions(registrations);
     }
 
     public String assigned(long registration) { return serviceHours.assigned(registration); }

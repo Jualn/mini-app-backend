@@ -45,6 +45,8 @@ class ArticleReferenceOptionsTest {
     }
     @Test void categoryAndTimeOrderArePassedToOwningQueryAndBoundToCursor() {
         var articles = mock(ArticleMapper.class);
+        var configuration = new com.baomidou.mybatisplus.core.MybatisConfiguration();
+        configuration.addMapper(ArticleCategoryMapper.class);
         var categories = mock(ArticleCategoryMapper.class);
         var category = new ArticleCategory();
         category.setId(10L); category.setName("主栏目"); category.setCreatedAt(LocalDateTime.now());

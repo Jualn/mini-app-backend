@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="cn.jualn.miniapp.module.points.mapper.PointsReportMapper">
+    <select id="reportCohorts" resultType="cn.jualn.miniapp.module.points.mapper.PointsReportMapper$ReportCohort">
+        SELECT id AS cohort_id,organization_id,stage_id,cohort_number AS number,starts_on FROM party_cohort
+        WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="reportProfiles" resultType="cn.jualn.miniapp.module.points.mapper.PointsReportMapper$ReportProfile">
+        SELECT p.id AS person_id, p.admission_year, r.major_class, x.stage_id, c.id AS cohort_id
+        <include refid="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.profileAtDay"/>
+        WHERE p.id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <sql id="templateSelect">
+        SELECT id,organization_id organization,plan_id plan,version,definition FROM points_report_template
+    </sql>
+
+    <select id="templates" resultType="cn.jualn.miniapp.module.points.mapper.PointsReportMapper$Template">
+        <include refid="templateSelect"/>
+        WHERE organization_id = #{org}
+        <if test="after != null">AND id &gt; #{after}</if>
+        ORDER BY id LIMIT #{limit}
+    </select>
+
+    <select id="template" resultType="cn.jualn.miniapp.module.points.mapper.PointsReportMapper$Template" flushCache="true" useCache="false">
+        <include refid="templateSelect"/>
+        WHERE id=#{id} <if test='lock'>FOR UPDATE</if>
+    </select>
+
+    <insert id="insertTemplate">
+        INSERT INTO points_report_template(id,organization_id,plan_id,version,definition) VALUES(#{id},#{organization},#{plan},#{version},#{definition})
+    </insert>
+
+    <update id="updateTemplate">
+        UPDATE points_report_template SET version=#{version},definition=#{definition} WHERE id=#{id} AND version=#{version}-1
+    </update>
+
+    <insert id="insertReport">
+        INSERT INTO points_report(id, organization_id, record_basis, specification, generated_by)
+        VALUES (#{id}, #{organization}, #{basis}, #{metadata}, #{actor})
+    </insert>
+
+    <insert id="insertReportRows">
+        INSERT INTO points_report_row(report_id, report_position, representation, sources) VALUES
+        <foreach collection="rows" item="row" separator=",">(#{id}, #{row.position}, #{row.representation}, #{row.sources})</foreach>
+    </insert>
+
+    <select id="report" resultType="cn.jualn.miniapp.module.points.mapper.PointsReportMapper$Report">
+        SELECT organization_id AS organization, record_basis, specification FROM points_report WHERE id = #{id} AND JSON_CONTAINS_PATH(specification, 'one', '$.criteria.planId')
+    </select>
+
+    <select id="reportRows" resultType="java.lang.String">
+        SELECT representation FROM points_report_row WHERE report_id = #{report}
+        <if test="offset != null">AND report_position &gt; #{offset}</if>
+        ORDER BY report_position
+        <if test="limit != null">LIMIT #{limit}</if>
+    </select>
+</mapper>

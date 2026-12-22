@@ -61,13 +61,37 @@ public class CommentGovernanceService {
         else authorization.require(actor, managementNamespace(comment),permission);
     }
     public boolean canRestore(long id) {
-        var c=community.get(id);if(c==null)return false;
-        if(targets.isQaPostComment(id) && c.getParentId()==null && !mentorAnswers.getObject().restorable(id))return false;
-        if(!targets.isNormalPostComment(id))return c.getStatus()==4 && c.getAuditStatus()==1;
-        if(c.getStatus()!=4 || c.getAuditStatus()!=1 || community.historyFor(id).stream().noneMatch(h->"TAKE_DOWN".equals(h.action())))return false;
-        if(c.getTargetType()==1 && growth.link(c.getTargetId())!=null)return growth.safeVersion(c.getTargetId());
-        try {targets.requireSubject(cn.jualn.miniapp.common.enums.TargetType.POST,c.getTargetId(),false);return true;}
-        catch (ContractProblemException unavailable){if(unavailable.getStatus()==HttpStatus.NOT_FOUND)return false;throw unavailable;}
+        return restorableIds(List.of(id)).contains(id);
+    }
+
+    /** Read-only page hints. Restoration commands still recheck live evidence and authorization. */
+    public Set<Long> restorableIds(List<Long> ids) {
+        if (ids.isEmpty()) return Set.of();
+        Set<Long> result = new HashSet<>();
+        Map<Long, Boolean> availableSubjects = new HashMap<>();
+        for (var fact : community.restoreFacts(ids.stream().distinct().toList())) {
+            if (fact.postId() != null && "MENTOR_QA".equals(fact.postType())
+                    && fact.parentId() == null && !mentorAnswers.getObject().restorable(fact.id())) continue;
+            if (fact.status() != 4 || fact.auditStatus() != 1) continue;
+            if (fact.postId() == null || !cn.jualn.miniapp.module.post.model.PostType.isCommunityCode(fact.postType())) {
+                result.add(fact.id());
+                continue;
+            }
+            if (!fact.provenTakeDown()) continue;
+            if (availableSubjects.computeIfAbsent(fact.targetId(), this::restorableSubject)) result.add(fact.id());
+        }
+        return Set.copyOf(result);
+    }
+
+    private boolean restorableSubject(long targetId) {
+        if (growth.link(targetId) != null) return growth.safeVersion(targetId);
+        try {
+            targets.requireSubject(cn.jualn.miniapp.common.enums.TargetType.POST, targetId, false);
+            return true;
+        } catch (ContractProblemException unavailable) {
+            if (unavailable.getStatus() == HttpStatus.NOT_FOUND) return false;
+            throw unavailable;
+        }
     }
     public void lockForReport(long id) { targets.lockForRemoval(id); }
 

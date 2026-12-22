@@ -35,6 +35,26 @@ public class GrowthRecordAccess {
         if(!interaction && link.personId().equals(person))return true;
         return PostPublicAccess.visible(post,java.time.LocalDateTime.now(TimeConfig.BUSINESS_ZONE)) && qualification.member(actor,link.organizationId());
     }
+    /** Recheck the current identity and memberships after loading the page under READ_COMMITTED. */
+    Set<Long> readablePage(List<Link> page, Map<Long, Post> rows, long actor, String viewer) {
+        accounts.assertLoginAllowed(actor);
+        var membership = qualification.memberships(actor);
+        if (viewer == null || !viewer.equals(membership.personId())) throw GrowthProblems.missing();
+        Set<Long> interactive = new HashSet<>();
+        var now = java.time.LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
+        for (var link : page) {
+            var post = rows.get(link.postId());
+            if (post == null || post.getDeletedAt() != null) throw GrowthProblems.missing();
+            if (PostPublicAccess.visible(post, now)
+                    && membership.branches().contains(link.organizationId())) {
+                interactive.add(link.postId());
+            } else if (!viewer.equals(link.personId())) {
+                throw GrowthProblems.missing();
+            }
+        }
+        return interactive;
+    }
+
     public void original(Post post,long actor,boolean publishing) {
         accounts.assertLoginAllowed(actor);
         var link=post==null?null:link(post.getId());
@@ -52,10 +72,11 @@ public class GrowthRecordAccess {
             && link.organizationId().equals(g.businessTarget().organizationId()) && ("REPORT_HANDLE".equals(duty)?"REPORT":"POST").equals(g.namespace())
             && Arrays.stream(permissions).allMatch(g.permissionCodes()::contains)));
     }
-    public void requireAdmin(long post,long actor,String duty,String...permissions) {
+    public Link requireAdmin(long post,long actor,String duty,String...permissions) {
         var link=link(post);if(link==null)throw GrowthProblems.missing();
         java.util.function.Consumer<RbacModels.Decision> check=d->{if(!allowed(d,link,duty,permissions))throw GrowthProblems.missing();};
         if(lease==null)check.accept(authorization.current(actor));else lease.require(actor,check);
+        return link;
     }
     public void guard(long actor){qualification.guard(actor);}
     public static boolean growthFilter(String type,String organization) {

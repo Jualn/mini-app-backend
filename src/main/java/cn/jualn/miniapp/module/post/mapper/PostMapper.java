@@ -12,8 +12,7 @@ import org.apache.ibatis.annotations.Update;
 public interface PostMapper extends BaseMapper<Post> {
     @Select("SELECT * FROM post WHERE id=#{id}")
     Post includingDeleted(long id);
-    @Select("<script>SELECT c.target_id AS post_id,COUNT(*) AS count FROM comment c WHERE c.target_type=1 AND c.status=1 AND c.deleted_at IS NULL AND c.target_id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach> AND (c.parent_id IS NULL OR EXISTS(SELECT 1 FROM comment p WHERE p.id=c.parent_id AND p.parent_id IS NULL AND p.target_id=c.target_id AND p.target_type=1 AND ((p.status=1 AND p.deleted_at IS NULL) OR (p.status IN(3,4) AND c.community_thread=TRUE)))) GROUP BY c.target_id</script>")
-    java.util.List<cn.jualn.miniapp.module.post.mapper.PostDiscussionCount> communityCommentCounts(@Param("ids") java.util.Collection<Long> ids);
+    List<PostDiscussionCount> communityCommentCounts(@Param("ids") Collection<Long> ids);
     @Select("SELECT COUNT(*) FROM like_record WHERE target_type=1 AND target_id=#{id}")
     int communityLikeCount(long id);
     @Select("SELECT COUNT(*) FROM share_record WHERE target_type=1 AND target_id=#{id}") int communityShareCount(long id);

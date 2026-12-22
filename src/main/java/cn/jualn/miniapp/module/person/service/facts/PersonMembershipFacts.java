@@ -272,10 +272,14 @@ public class PersonMembershipFacts {
         var h = heads.head(person);
         var before = PersonProjection.memberships(person, h, old, now);
         journal.etag(match, before);
-        if (command.memberships() != null) for (var m : command.memberships()) {
-            var org = mapper.organization(m.organizationId());
+        var desired = command.memberships() == null ? List.<MemberInput>of() : command.memberships();
+        var states = mapper.organizationFacts(desired.stream().map(MemberInput::organizationId).toList());
+        var byOrganization = new java.util.HashMap<String, MemberInput>();
+        for (var m : desired) {
+            byOrganization.put(m.organizationId(), m);
+            var org = states.get(m.organizationId());
             if (org == null) throw missing();
-            if (!"ACTIVE".equals(org.getStatus())) throw problem(HttpStatus.CONFLICT, "person-organization-inactive");
+            if (!"ACTIVE".equals(org.status())) throw problem(HttpStatus.CONFLICT, "person-organization-inactive");
             future(m.validUntil(), now);
         }
         h = heads.mutable(person, h);
@@ -289,15 +293,15 @@ public class PersonMembershipFacts {
         var keep = new ArrayList<PersonRows.Membership>();
         var ended = new ArrayList<PersonRows.Membership>();
         var added = new ArrayList<PersonRows.Membership>();
-        var desired = command.memberships() == null ? List.<MemberInput>of() : command.memberships();
         for (var previous : old) {
-            var requested = desired.stream().filter(m -> m.organizationId().equals(previous.getOrganizationId())).findFirst().orElse(null);
+            var requested = byOrganization.get(previous.getOrganizationId());
             if (requested != null && Objects.equals(requested.validUntil(), previous.getValidUntil()) && (previous.getValidUntil() == null || previous.getValidUntil().isAfter(now)))
                 keep.add(previous);
             else ended.add(previous);
         }
+        var retained = keep.stream().map(PersonRows.Membership::getOrganizationId).collect(java.util.stream.Collectors.toSet());
         for (var m : desired)
-            if (keep.stream().noneMatch(k -> k.getOrganizationId().equals(m.organizationId()))) {
+            if (!retained.contains(m.organizationId())) {
                 var row = new PersonRows.Membership();
                 row.setId(id());
                 row.setPersonId(person);

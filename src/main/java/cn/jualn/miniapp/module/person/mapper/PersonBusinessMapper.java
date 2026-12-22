@@ -11,10 +11,16 @@ import java.time.LocalDateTime;
 import java.util.List;
 @Mapper public interface PersonBusinessMapper {
     List<ManagedPersonRows.Binding> recipientBindings(@Param("users") List<Long> users);
+    record AdmissionYear(String personId, int year) {}
+    List<AdmissionYear> admissionYears(@Param("persons") List<String> persons);
+    List<ManagedPersonRows.Binding> personBindings(@Param("persons") List<String> persons);
+    List<PersonRows.LocalMembership> candidateLocalFacts(@Param("persons") List<String> persons,
+                                                       @Param("organizations") List<String> organizations);
     List<ManagedPersonRows.Profile> recipientProfiles(@Param("persons") List<String> persons);
     List<PersonRows.Head> recipientHeads(@Param("persons") List<String> persons);
     List<PersonRows.LocalMembership> recipientLocalFacts(@Param("persons") List<String> persons,
                                                        @Param("organization") String organization);
+    List<PersonRows.Membership> candidateMemberships(@Param("persons") List<String> persons);
     List<PersonRows.Membership> recipientMemberships(@Param("persons") List<String> persons,
                                                    @Param("organization") String organization);
 
@@ -29,6 +35,8 @@ import java.util.List;
     List<RegisteredMember> currentMembers(@Param("organization") String organization,@Param("at") LocalDateTime at);
     List<String> historicalMembers(@Param("organization") String organization, @Param("from") LocalDateTime from,
                                    @Param("until") LocalDateTime until);
+    List<HistoricalMemberOption> importMembers(@Param("organization") String organization,
+            @Param("from") LocalDateTime from, @Param("until") LocalDateTime until);
     List<HistoricalMemberOption> historicalMemberOptions(
             @Param("organization") String organization, @Param("from") LocalDateTime from,
             @Param("until") LocalDateTime until, @Param("excludeUser") long excludeUser,

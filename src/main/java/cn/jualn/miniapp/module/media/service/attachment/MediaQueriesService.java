@@ -68,7 +68,7 @@ public class MediaQueriesService implements MediaQueries {
         }
         Map<Long, AttachmentMetadata> result = new HashMap<>();
         for (AttachmentMetadata attachment : mediaConverter.toMetadataList(
-                mediaAttachmentMapper.selectBatchIds(new HashSet<>(attachmentIds)))) {
+                mediaAttachmentMapper.selectByIds(new HashSet<>(attachmentIds)))) {
             if (!Boolean.TRUE.equals(attachment.getDeleted()))
                 result.put(attachment.getId(), attachment);
         }

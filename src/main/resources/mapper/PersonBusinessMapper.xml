@@ -10,16 +10,39 @@
  <sql id="recipientPeople">
    <foreach collection="persons" item="person" open="(" separator="," close=")">#{person}</foreach>
  </sql>
+ <select id="admissionYears" resultType="cn.jualn.miniapp.module.person.mapper.PersonBusinessMapper$AdmissionYear"
+         flushCache="true" useCache="false">
+   SELECT id AS person_id, admission_year AS `year` FROM person_profile
+   WHERE admission_year IS NOT NULL AND id IN <include refid="recipientPeople"/>
+ </select>
+ <select id="personBindings" resultType="cn.jualn.miniapp.module.person.entity.ManagedPersonRows$Binding"
+         flushCache="true" useCache="false">
+   SELECT id, user_id, person_id, status, verification_method, source_reference, ended_at
+   FROM person_account_binding WHERE status='ACTIVE' AND person_id IN <include refid="recipientPeople"/>
+ </select>
+ <select id="candidateLocalFacts" resultType="cn.jualn.miniapp.module.person.entity.PersonRows$LocalMembership"
+         flushCache="true" useCache="false">
+   SELECT person_id, organization_id, presence, membership_id, verified_by, verified_at, last_event_id
+   FROM person_local_membership WHERE person_id IN <include refid="recipientPeople"/>
+     AND organization_id IN
+     <foreach collection="organizations" item="org" open="(" separator="," close=")">#{org}</foreach>
+ </select>
  <select id="recipientProfiles" resultType="cn.jualn.miniapp.module.person.entity.ManagedPersonRows$Profile" flushCache="true" useCache="false">
    SELECT id, status FROM person_profile WHERE id IN <include refid="recipientPeople"/>
  </select>
  <select id="recipientHeads" resultType="cn.jualn.miniapp.module.person.entity.PersonRows$Head" flushCache="true" useCache="false">
-   SELECT person_id, revision, membership_verification, membership_verified_by, membership_verified_at
+   SELECT person_id, revision, membership_verification, membership_verified_by, membership_verified_at,
+          identity_verification, identity_presence, identity_status, identity_valid_from, identity_valid_until, stage_id
    FROM person_fact_current WHERE person_id IN <include refid="recipientPeople"/>
  </select>
  <select id="recipientLocalFacts" resultType="cn.jualn.miniapp.module.person.entity.PersonRows$LocalMembership" flushCache="true" useCache="false">
    SELECT person_id, organization_id, presence, membership_id, verified_by, verified_at, last_event_id
    FROM person_local_membership WHERE organization_id=#{organization} AND person_id IN <include refid="recipientPeople"/>
+ </select>
+ <select id="candidateMemberships" resultType="cn.jualn.miniapp.module.person.entity.PersonRows$Membership" flushCache="true" useCache="false">
+   SELECT id, person_id, organization_id, valid_from, valid_until
+   FROM person_membership WHERE ended_event_id IS NULL AND person_id IN <include refid="recipientPeople"/>
+   ORDER BY person_id, organization_id
  </select>
  <select id="recipientMemberships" resultType="cn.jualn.miniapp.module.person.entity.PersonRows$Membership" flushCache="true" useCache="false">
    SELECT id, person_id, organization_id, valid_from, valid_until
@@ -42,6 +65,14 @@
    LEFT JOIN person_foundation_event ended ON ended.id = m.ended_event_id
    WHERE <include refid="historicalMembership"/>
    ORDER BY m.person_id
+ </select>
+ <select id="importMembers" resultType="cn.jualn.miniapp.module.person.api.HistoricalMemberOption" useCache="false">
+   SELECT DISTINCT m.person_id, p.real_name AS display_name, c.major_class
+   FROM person_membership m
+   LEFT JOIN person_foundation_event ended ON ended.id = m.ended_event_id
+   LEFT JOIN person_profile p ON p.id = m.person_id
+   LEFT JOIN person_major_class_registration c ON c.person_id = m.person_id
+   WHERE <include refid="historicalMembership"/>
  </select>
  <select id="historicalMemberOptions" resultType="cn.jualn.miniapp.module.person.api.HistoricalMemberOption" useCache="false">
    SELECT DISTINCT m.person_id, p.real_name AS display_name, c.major_class

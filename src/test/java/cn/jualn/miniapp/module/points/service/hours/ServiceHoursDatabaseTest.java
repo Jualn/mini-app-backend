@@ -23,6 +23,7 @@ import cn.jualn.miniapp.module.points.service.report.PointsReports;
 import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
 
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
+import cn.jualn.miniapp.module.points.service.plan.PointsEligibilityFacts;
 import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.service.participation.ActivityServiceAttendanceAccess;
@@ -85,7 +86,78 @@ class ServiceHoursDatabaseTest {
     private static DriverManagerDataSource data;
     private JdbcTemplate db;
     private ServiceHoursMapper store;
+    private final QueryCounter queries = new QueryCounter();
+
+    @org.apache.ibatis.plugin.Intercepts(@org.apache.ibatis.plugin.Signature(
+            type = org.apache.ibatis.executor.statement.StatementHandler.class, method = "query",
+            args = {java.sql.Statement.class, org.apache.ibatis.session.ResultHandler.class}))
+    static final class QueryCounter implements org.apache.ibatis.plugin.Interceptor {
+        int count;
+        int rosterReads;
+
+        @Override
+        public Object intercept(org.apache.ibatis.plugin.Invocation invocation) throws Throwable {
+            Object result = invocation.proceed();
+            count++;
+            var sql = ((org.apache.ibatis.executor.statement.StatementHandler) invocation.getTarget())
+                    .getBoundSql().getSql().replaceAll("\\s+", " ").trim().toLowerCase(java.util.Locale.ROOT);
+            if (sql.contains("activity_session_binding") && sql.contains("count(*) from service_participant")
+                    || sql.contains("from service_participant p left join service_record r")
+                            && sql.contains("p.person_id = ?")
+                    || sql.startsWith("select person_id from service_participant where session_id")) rosterReads++;
+            return result;
+        }
+    }
+
+    @Test
+    void pageQueryCounts() throws Exception {
+        var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders
+                .standaloneSetup(new ServiceHoursController(core, schedule, recordQueries))
+                .setMessageConverters(new org.springframework.http.converter.json.MappingJackson2HttpMessageConverter(JSON))
+                .build();
+        var date = java.time.LocalDate.of(2099, 1, 1);
+        try {
+            for (int i = 0; i <= 100; i++) {
+                String id = "page-test-" + (1000 + i);
+                store.insertItem(new ServiceHoursMapper.Item(id, ORG, i % 2 == 0 ? "VOLUNTEERING" : "SOCIAL_PRACTICE",
+                        id, null, "ACTIVE", date.atStartOfDay()), ADMIN);
+                if (i % 2 != 0) store.setCredit(id, JSON.createObjectNode().put("enabled", false).toString());
+                store.insertSession(new ServiceHoursMapper.Session(id, id, id, date, date, null,
+                        "FIXED", 20, null, null, "ACTIVE"), ADMIN);
+                store.insertParticipant(new ServiceHoursMapper.Participant(id, PERSON, id, "PERSON_SELECTION",
+                        null, "ASSIGNED", null, null, 1, null), ADMIN);
+            }
+            for (boolean admin : List.of(true, false)) {
+                String path = admin ? "/v1/admin/service-items" : "/v1/users/me/service-assignments";
+                UserContext.setUserId(admin ? ADMIN : USER);
+                for (int limit : List.of(1, 20, 100)) {
+                    var request = get(path).param("limit", Integer.toString(limit));
+                    if (admin) request.with(adminRequest());
+                    queries.count = 0;
+                    var response = mvc.perform(request).andExpect(status().isOk()).andReturn().getResponse();
+                    var page = body(response.getContentAsString());
+                    assertEquals(limit, page.required("items").size());
+                    assertTrue(page.required("nextCursor").isTextual());
+                    for (int i = 0; i < limit; i++) {
+                        var row = page.path("items").get(i);
+                        var expected = "page-test-" + (1100 - i);
+                        assertEquals(expected, row.at(admin ? "/itemId" : "/item/itemId").asText());
+                        if (admin) assertFalse(row.required("credit").required("enabled").asBoolean());
+                        else assertEquals(expected, row.at("/session/sessionId").asText());
+                    }
+                    System.out.println(path + " " + limit + " SQL=" + queries.count);
+                    assertEquals(2, queries.count, path);
+                }
+            }
+        } finally {
+            db.update("DELETE FROM service_participant WHERE session_id LIKE 'page-test-%'");
+            db.update("DELETE FROM service_session WHERE id LIKE 'page-test-%'");
+            db.update("DELETE FROM service_item WHERE id LIKE 'page-test-%'");
+        }
+    }
+    private cn.jualn.miniapp.module.points.mapper.PointsReportMapper reportMapper;
     private PersonBusinessMapper personBusinessMapper;
+    private org.mybatis.spring.SqlSessionTemplate session;
     private PersonBusinessScopes people;
     private ServiceHoursService core;
     private ServiceSchedule schedule;
@@ -167,24 +239,42 @@ class ServiceHoursDatabaseTest {
         factory.setDataSource(data);
         var configuration = new org.apache.ibatis.session.Configuration();
         configuration.setMapUnderscoreToCamelCase(true);
-        configuration.addMapper(cn.jualn.miniapp.module.points.mapper.PointsPlanMapper.class);
-        configuration.addMapper(cn.jualn.miniapp.module.points.mapper.PointsEntryMapper.class);
-        configuration.addMapper(cn.jualn.miniapp.module.points.mapper.PointsLearningMapper.class);
-        configuration.addMapper(cn.jualn.miniapp.module.points.mapper.CompetitionMapper.class);
+        configuration.addInterceptor(queries);
         factory.setConfiguration(configuration);
         factory.setMapperLocations(new org.springframework.core.io.ClassPathResource("mapper/ServiceHoursMapper.xml"),
+                new org.springframework.core.io.ClassPathResource("mapper/PointsPlanMapper.xml"),
+                new org.springframework.core.io.ClassPathResource("mapper/PointsReportMapper.xml"),
+                new org.springframework.core.io.ClassPathResource("mapper/PointsEntryMapper.xml"),
+                new org.springframework.core.io.ClassPathResource("mapper/PointsAssessmentMapper.xml"),
+                new org.springframework.core.io.ClassPathResource("mapper/PointsLearningMapper.xml"),
+                new org.springframework.core.io.ClassPathResource("mapper/CompetitionMapper.xml"),
+                new org.springframework.core.io.ClassPathResource("mapper/PersonMapper.xml"),
+                new org.springframework.core.io.ClassPathResource("mapper/ManagedPersonMapper.xml"),
                 new org.springframework.core.io.ClassPathResource("mapper/PersonBusinessMapper.xml"));
-        var session = new org.mybatis.spring.SqlSessionTemplate(java.util.Objects.requireNonNull(factory.getObject()));
+        session = new org.mybatis.spring.SqlSessionTemplate(java.util.Objects.requireNonNull(factory.getObject()));
         store = session.getMapper(ServiceHoursMapper.class);
+        reportMapper = session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsReportMapper.class);
         personBusinessMapper = session.getMapper(PersonBusinessMapper.class);
         day = shanghaiDate(store.now()).minusDays(2);
         people = mock(PersonBusinessScopes.class);
+        var directory = new PersonBusinessScopes(personBusinessMapper,
+                session.getMapper(cn.jualn.miniapp.module.person.mapper.PersonMapper.class),
+                session.getMapper(cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper.class), null);
+        when(people.organizationFacts(anyList())).thenAnswer(call -> {
+            var result = new java.util.HashMap<String, OrganizationFact>();
+            for (String id : call.<List<String>>getArgument(0)) result.put(id, people.organizationFact(id));
+            return result;
+        });
+        when(people.personNames(anyList())).thenAnswer(call -> directory.personNames(call.getArgument(0)));
         when(people.now()).thenAnswer(invocation -> store.now());
         when(people.organizationFact(ORG)).thenReturn(new OrganizationFact(ORG, "组织", "ACTIVE"));
         when(people.personName(PERSON)).thenReturn("人员");
         when(people.cycle(eq(PERSON), eq(ORG), any())).thenReturn("membership");
         when(people.sameCycle(eq(PERSON), eq(ORG), eq("membership"), any())).thenReturn(true);
         when(people.historicalMembers(eq(ORG), any(), any())).thenReturn(List.of(PERSON));
+        when(people.importMembers(eq(ORG), any(), any())).thenAnswer(call ->
+                people.historicalMembers(ORG, call.getArgument(1), call.getArgument(2)).stream()
+                        .map(id -> new HistoricalMemberOption(id, people.personName(id), people.registeredClass(id))).toList());
         when(people.registeredRoster(eq(ORG), any())).thenReturn(List.of(new RegisteredMember(PERSON, "membership")));
         when(people.trustedBoundPerson(USER)).thenReturn(PERSON);
         when(people.currentAccountBinding(USER)).thenReturn(new AccountBinding(PERSON, "binding"));
@@ -252,11 +342,147 @@ class ServiceHoursDatabaseTest {
                 material, notifications, JSON));
         claims = proxy(new CompetitionClaims(session.getMapper(cn.jualn.miniapp.module.points.mapper.CompetitionMapper.class),
                 planMapper, plans, store, authorization, people, proposals, acceptance, material, notifications, JSON));
-        reports = proxy(new PointsReports(store, authorization, people, JSON, plans, scoring, claims));
+        reports = proxy(new PointsReports(store, reportMapper, authorization, people, JSON, plans, scoring, claims));
     }
 
     @AfterEach
     void clearUser() { UserContext.clear(); }
+
+    @Test
+    void templatePagesSkipFilteredRowsAcrossDatabaseWindows() {
+        String org = "template-window-org";
+        db.update("""
+                INSERT INTO points_report_template (id, organization_id, plan_id, version, definition)
+                WITH RECURSIVE sequence_numbers(n) AS (
+                    SELECT 1 UNION ALL SELECT n + 1 FROM sequence_numbers WHERE n < 103
+                )
+                SELECT CONCAT('template-', LPAD(n, 3, '0')), ?, ?, 1,
+                       JSON_OBJECT('recordBasis', 'ORIGIN_ORGANIZATION', 'name', IF(n > 100, 'match', 'skip'))
+                FROM sequence_numbers
+                """, org, planId);
+        var first = reports.templates(ADMIN, org, "match", 2, null);
+        assertEquals(List.of("template-101", "template-102"),
+                first.items().stream().map(PointsReports.ReportTemplate::templateId).toList());
+        assertNotNull(first.nextCursor());
+        var last = reports.templates(ADMIN, org, "match", 2, first.nextCursor());
+        assertEquals(List.of("template-103"), last.items().stream().map(PointsReports.ReportTemplate::templateId).toList());
+        assertNull(last.nextCursor());
+        assertThrows(ContractProblemException.class, () -> reports.templates(ADMIN, org, "skip", 2, first.nextCursor()));
+    }
+
+    @Test
+    void eligibilityDistinguishesDatesAndOrganizationsAcrossWindows() {
+        var facts = new PointsEligibilityFacts(store);
+        var keys = java.util.stream.IntStream.range(0, 101)
+                .mapToObj(i -> PointsEligibilityFacts.key(PERSON, ORG, day.minusDays(i), day.minusDays(i), null))
+                .toList();
+        facts.load(keys);
+        for (var key : keys) {
+            var evidence = facts.get(key);
+            assertTrue(evidence.member());
+            assertNull(evidence.participantId());
+        }
+        assertEquals(store.profile(PERSON, ORG, day), facts.get(keys.get(0)).profile());
+        assertFalse(facts.get(PointsEligibilityFacts.key(PERSON, ORG, day.minusYears(2), day, null)).member());
+        assertFalse(facts.get(PointsEligibilityFacts.key(PERSON, "outside", day, day, null)).member());
+        assertNull(facts.get(PointsEligibilityFacts.key("missing", ORG, day, day, null)).profile());
+    }
+
+    @Test
+    void reportInputsKeepPersonKeysAndEmptyScopesCannotExpand() {
+        var ids = List.of(PERSON, "missing-person");
+        assertEquals(Map.of(PERSON, people.personName(PERSON)), people.personNames(ids));
+        var rows = reportMapper.reportProfiles(ids, ORG, day);
+        assertEquals(1, rows.size());
+        assertEquals(PERSON, rows.get(0).personId());
+        assertEquals(store.profile(PERSON, ORG, day), rows.get(0).profile());
+        var facts = session.getMapper(cn.jualn.miniapp.module.person.mapper.PersonMapper.class);
+        db.update("""
+                INSERT INTO person_organization(id,name,description,status,revision,created_at,updated_at,last_change_id,type)
+                VALUES ('growth-branch','branch','fixture','ACTIVE',1,UTC_TIMESTAMP(),UTC_TIMESTAMP(),'service-member-event','PARTY_BRANCH')
+                """);
+        db.update("""
+                INSERT INTO person_membership(id,person_id,organization_id,valid_from,created_event_id)
+                VALUES ('growth-cycle',?,'growth-branch',UTC_TIMESTAMP(),'service-member-event')
+                """, PERSON);
+        assertEquals(java.util.Set.of("growth-branch"), facts.activeBranches(List.of("growth-branch", "missing")));
+        assertTrue(personBusinessMapper.candidateLocalFacts(ids, List.of("growth-branch", "other")).isEmpty());
+        assertTrue(personBusinessMapper.personBindings(ids).isEmpty());
+        assertTrue(personBusinessMapper.admissionYears(ids).isEmpty());
+        var branch = facts.branchMemberships(PERSON, "growth-branch");
+        assertEquals(1, branch.size());
+        assertEquals("growth-cycle", branch.get(0).membershipId());
+        assertTrue(personBusinessMapper.candidateMemberships(ids).stream()
+                .anyMatch(row -> "growth-cycle".equals(row.getId()) && PERSON.equals(row.getPersonId())));
+        assertNull(branch.get(0).localCycle());
+        var states = facts.organizationRows(List.of(ORG, "missing-organization"));
+        assertEquals(1, states.size());
+        assertEquals(ORG, states.get(0).organizationId());
+        assertEquals("ACTIVE", states.get(0).status());
+        var plans = session.getMapper(cn.jualn.miniapp.module.points.mapper.PointsPlanMapper.class);
+        assertTrue(plans.plans(java.util.Set.of(), 0, 10).isEmpty());
+        var competitions = session.getMapper(cn.jualn.miniapp.module.points.mapper.CompetitionMapper.class);
+        assertTrue(competitions.claims(java.util.Set.of(), null, 0, 10).isEmpty());
+    }
+
+    @Test
+    void boundedRosterQueriesAndCapacityRollback() throws Exception {
+        when(people.cycle(anyString(), eq(ORG), any())).thenReturn("membership");
+        when(people.personName(anyString())).thenAnswer(call -> call.getArgument(0));
+        for (int size : List.of(1, 20, 100)) {
+            String item = item("VOLUNTEERING", "batch-item-" + size);
+            String sessionId = truth(schedule.createSession(ADMIN, item, "batch-session-" + size, body("""
+                    {"title":"批量场次","date":"%s","attendanceRule":{"mode":"FIXED","minutes":20}}
+                    """.formatted(day))), "sessionId");
+            var ids = java.util.stream.IntStream.range(0, size).mapToObj(i -> "batch-person-" + size + "-" + i).toList();
+            queries.count = 0;
+            for (var person : ids) {
+                assertFalse(store.full(sessionId));
+                assertNull(store.participant(sessionId, person));
+            }
+            int oldReads = queries.count;
+            var request = JSON.createObjectNode().put("source", "PERSON_SELECTION");
+            var peopleIds = request.putArray("personIds");
+            ids.forEach(peopleIds::add);
+            queries.rosterReads = 0;
+            assertEquals(size, core.addParticipants(ADMIN, sessionId, "batch-roster-" + size, request).path("items").size());
+            int newReads = queries.rosterReads;
+            assertEquals(2 * size, oldReads);
+            assertEquals(2, newReads);
+            System.out.printf("service add-participants %d: capacity/duplicate SQL=%d -> %d%n", size, oldReads, newReads);
+            var duplicate = JSON.createObjectNode().put("source", "PERSON_SELECTION");
+            duplicate.putArray("personIds").add("will-roll-back").add(ids.get(0));
+            assertThrows(ContractProblemException.class, () -> core.addParticipants(ADMIN, sessionId, "batch-duplicate-" + size, duplicate));
+            assertNull(store.participant(sessionId, "will-roll-back"));
+        }
+
+        // Synthetic linked activity with an actual two-place capacity. The fixture uses an
+        // explicit Activity access double; this tests SQL and transactional rollback, not concurrent locking.
+        long activity = 712212L;
+        db.update("INSERT INTO activity(id,user_id,title) VALUES (?,?,'capacity fixture')", activity, ADMIN);
+        String item = id(), sessionId = id();
+        store.insertItem(new ServiceHoursMapper.Item(item, ORG, "VOLUNTEERING", "Capacity", activity, "ACTIVE", store.now()), ADMIN);
+        store.insertSession(new ServiceHoursMapper.Session(sessionId,item,"Capacity",day,day,null,"FIXED",20,null,null,"ACTIVE"), ADMIN);
+        db.update("INSERT INTO activity_management(activity_id,organization_id,visibility,management,unit_names,item_id) VALUES (?,?,'PUBLIC',JSON_OBJECT(),JSON_ARRAY(),?)", activity, ORG, item);
+        db.update("INSERT INTO activity_session_binding(activity_id,session_key,session_id,capacity) VALUES (?,'capacity',?,2)",activity,sessionId);
+        assertEquals(2L, store.remainingCapacity(sessionId));
+        var tooMany = body("""
+                {"source":"PERSON_SELECTION","personIds":["capacity-1","capacity-2","capacity-3"]}
+                """);
+        assertThrows(ContractProblemException.class, () -> core.addParticipants(ADMIN, sessionId, "capacity-overflow", tooMany));
+        assertEquals(2L, store.remainingCapacity(sessionId));
+        assertNull(store.participant(sessionId, "capacity-1"));
+        var justEnough = body("""
+                {"source":"PERSON_SELECTION","personIds":["capacity-1","capacity-2"]}
+                """);
+        assertEquals(2, core.addParticipants(ADMIN, sessionId, "capacity-exact", justEnough).path("items").size());
+        assertEquals(0L, store.remainingCapacity(sessionId));
+        assertTrue(store.full(sessionId));
+        assertThrows(ContractProblemException.class, () -> core.addParticipants(ADMIN, sessionId, "capacity-full", body("""
+                {"source":"PERSON_SELECTION","personIds":["capacity-3"]}
+                """)));
+        assertTrue(store.existingParticipantIds(sessionId, List.of()).isEmpty());
+    }
 
     @Test
     void recognizesCorrectsAndRevokesOnceThenUsesExactScoresAndReportSnapshot() throws Exception {
@@ -289,6 +515,10 @@ class ServiceHoursDatabaseTest {
                 {"planId":"%s","organizationId":"org-service","recordBasis":"ORIGIN_ORGANIZATION","rosterBasis":"CURRENT_MEMBERS",
                  "period":{"from":"%s","through":"%s"}}
                 """.formatted(planId, day, day))), "reportId");
+        assertTrue(store.affectedReports(ORG, List.of(planId), List.of(new ServiceHoursMapper.CreditPeriod(day, day))).contains(report));
+        assertFalse(store.affectedReports(ORG, List.of(planId), List.of(
+                new ServiceHoursMapper.CreditPeriod(day.minusDays(2), day.minusDays(1)),
+                new ServiceHoursMapper.CreditPeriod(day.plusDays(1), day.plusDays(2)))).contains(report));
         var correction = body("""
                 {"action":"CORRECT","expectedVersion":"1","minutes":60,"reason":"人工复核"}
                 """);
@@ -301,6 +531,26 @@ class ServiceHoursDatabaseTest {
                 """)).path("revisions").size());
         assertEquals("0.00", JSON.valueToTree(PointsSummaryResponse.from(points.summary(USER, planId, day, day))).at("/totalPoints").asText());
         assertNotNull(reports.export(ADMIN, report));
+    }
+
+    @Test
+    void manualBatchReadsOneHistoricalRosterAndRollsBackWhenLaterPersonIsIneligible() throws Exception {
+        var item = item("VOLUNTEERING", "shared-membership-item");
+        var date = day.minusDays(10);
+        var sessionId = truth(schedule.createSession(ADMIN, item, "shared-membership-session", body("""
+                {"title":"历史名单","date":"%s","attendanceRule":{"mode":"MANUAL"}}
+                """.formatted(date))), "sessionId");
+        var records = body("""
+                {"records":[{"personId":"person-service","minutes":20,"reason":"已复核"},
+                            {"personId":"outside-person","minutes":15,"reason":"复核"}]}
+                """);
+        clearInvocations(people);
+        var failure = assertThrows(ContractProblemException.class,
+                () -> core.register(ADMIN, sessionId, "outside-roster", records));
+        assertEquals(404, failure.getStatus().value());
+        verify(people).historicalMembers(ORG, start(date), start(date.plusDays(1)));
+        assertNull(store.participant(sessionId, PERSON));
+        assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM service_record WHERE session_id=?", Integer.class, sessionId));
     }
 
     @Test
@@ -497,7 +747,7 @@ class ServiceHoursDatabaseTest {
         assertEquals(45, recognized.at("/records/0/minutes").asInt());
         assertEquals("/problems/service-import-not-committable", assertThrows(ContractProblemException.class,
                 () -> imports.personOptions(ADMIN, importId, rowId, null, 50, null, null, null, null)).getType());
-        verify(people, atLeastOnce()).historicalMembers(ORG, start(periodStart),
+        verify(people, atLeastOnce()).importMembers(ORG, start(periodStart),
                 start(periodEnd.plusDays(1)));
     }
 
@@ -537,6 +787,14 @@ class ServiceHoursDatabaseTest {
                 VALUES ('import-prior-binding', ?, 'import-former-self', 'ENDED', 2, ?, 'ADMIN_MANUAL',
                     'fixture', ?, ?, ?, 'fixture')
                 """, ADMIN, from.minusDays(1), ADMIN, until, ADMIN);
+        db.update("UPDATE person_profile SET admission_year=2024 WHERE id='import-later'");
+        var years = personBusinessMapper.admissionYears(List.of("import-later", "import-eligible", "missing"));
+        assertEquals(1, years.size());
+        assertEquals("import-later", years.get(0).personId());
+        assertEquals(2024, years.get(0).year());
+        var all = personBusinessMapper.importMembers("import-scope-org", from, until);
+        assertEquals(java.util.Set.of("import-eligible", "import-former-self"), all.stream()
+                .map(HistoricalMemberOption::personId).collect(java.util.stream.Collectors.toSet()));
         var suggestions = personBusinessMapper.historicalMemberOptions("import-scope-org", from, until,
                 ADMIN, "同名", 0, 51);
         assertEquals(List.of("import-eligible"), suggestions.stream().map(HistoricalMemberOption::personId).toList());
@@ -611,6 +869,11 @@ class ServiceHoursDatabaseTest {
         ((com.fasterxml.jackson.databind.node.ObjectNode) approval).put("award", "PROVINCIAL");
         var improved = claims.review(ADMIN, truth(second, "claimId"), "competition-approve-two", approval);
         assertEquals(truth(approved, "recordId"), truth(improved, "recordId"));
+        var competition = session.getMapper(cn.jualn.miniapp.module.points.mapper.CompetitionMapper.class);
+        var history = competition.histories(List.of(truth(approved, "recordId"), "missing"));
+        assertEquals(2, history.size());
+        assertEquals("SCHOOL", JSON.readTree(history.get(0).representation()).path("award").asText());
+        assertEquals("PROVINCIAL", JSON.readTree(history.get(1).representation()).path("award").asText());
         assertEquals("2.00", points.summary(USER, planId, date, date).totalPoints());
         verify(notifications).enqueueCompetition(eq(truth(second, "claimId")), eq(PERSON), eq("APPROVED"), any());
     }

@@ -118,11 +118,31 @@ class CommentServiceImplTest {
 
     @Test
     void pageComment_shouldReturnMappedListAndNextCursor() {
+        assertCommentPage(false);
+    }
+
+    @Test
+    void mentorAnswerPageUsesProjectedRowsForAttribution() {
+        assertCommentPage(true);
+    }
+
+    private void assertCommentPage(boolean qa) {
         var access = new CommentTargetAccess(commentMapper, null, postService, null, null, null);
         var service = new CommentQueries(new cn.jualn.miniapp.module.comment.service.mentor.PostQaCommentPolicy(
                 new cn.jualn.miniapp.module.post.service.mentor.PostCommentPermissions(
                         new cn.jualn.miniapp.module.post.service.mentor.UnavailableMentorQualification())),
                 commentMapper, projection, userService, access, counts);
+
+        var mentorAnswers = org.mockito.Mockito.mock(cn.jualn.miniapp.module.comment.service.mentor.MentorAnswers.class);
+        if (qa) {
+            when(postService.require(100L, false)).thenReturn(
+                    new cn.jualn.miniapp.module.post.api.PostCommentAccess(10L, "MENTOR_QA"));
+            org.springframework.beans.factory.ObjectProvider<cn.jualn.miniapp.module.comment.service.mentor.MentorAnswers> provider =
+                    new org.springframework.beans.factory.support.StaticListableBeanFactory(
+                            Map.of("mentorAnswers", mentorAnswers)).getBeanProvider(
+                            cn.jualn.miniapp.module.comment.service.mentor.MentorAnswers.class);
+            org.springframework.test.util.ReflectionTestUtils.setField(service, "mentorAnswers", provider);
+        }
 
         Comment first = Comment.builder().id(20L).userId(10L).targetType(TargetType.POST.getCode()).targetId(100L).status(CommentStatus.NORMAL.getCode()).build();
         Comment second = Comment.builder().id(18L).userId(11L).replyToUid(99L).targetType(TargetType.POST.getCode()).targetId(100L).status(CommentStatus.NORMAL.getCode()).build();
@@ -156,6 +176,11 @@ class CommentServiceImplTest {
         verify(counts).pageLikes(TargetType.COMMENT, List.of(20L, 18L, 31L));
         org.mockito.Mockito.verifyNoMoreInteractions(counts);
         verify(projection).summaries(any(), any());
+        if (qa) {
+            verify(mentorAnswers).attribution(first);
+            verify(mentorAnswers).attribution(second);
+            org.mockito.Mockito.verifyNoMoreInteractions(mentorAnswers);
+        }
     }
 
 }

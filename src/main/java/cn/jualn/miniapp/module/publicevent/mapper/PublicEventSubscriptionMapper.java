@@ -50,17 +50,6 @@ public interface PublicEventSubscriptionMapper extends BaseMapper<PublicEventSub
      * @param status 订阅状态
      * @return 订阅记录列表
      */
-    @Select({
-	    "<script>",
-	    "SELECT * FROM exam_subscription",
-	    "WHERE user_id = #{userId}",
-	    "AND status = #{status}",
-	    "AND exam_info_id IN",
-	    "<foreach collection='examIds' item='examId' open='(' separator=',' close=')'>",
-	    "#{examId}",
-	    "</foreach>",
-	    "</script>"
-    })
     List<PublicEventSubscription> selectActiveByUserAndExamIds(@Param("userId") Long userId,
 							@Param("examIds") List<Long> examIds,
 							@Param("status") Integer status);

@@ -9,6 +9,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public interface ContentAuditLogMapper extends BaseMapper<ContentAuditLog> {
+    boolean allPassed(@Param("scene") int scene, @Param("target") long target, @Param("pass") int pass);
+
     @Select("""
             SELECT wx_trace_id, final_result
               FROM content_audit_log

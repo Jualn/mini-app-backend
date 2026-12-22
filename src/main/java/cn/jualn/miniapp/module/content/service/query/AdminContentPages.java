@@ -51,7 +51,7 @@ public class AdminContentPages {
             rows = rows.subList(0, pageSize);
         }
 
-        var items = rows.stream().map(projection::item).toList();
+        var items = projection.items(rows);
         resolveTargets(items, scope, decision);
         attachPostOrganization(items, rows);
         return AdminContentPage.builder()

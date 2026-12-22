@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="cn.jualn.miniapp.module.activity.mapper.ActivityEnrollmentMapper">
+    <select id="selectEnrolledActivityIds" resultType="long">
+        SELECT activity_id FROM activity_enrollment
+        WHERE user_id = #{userId} AND status = 1
+        <choose>
+            <when test="activityIds != null and !activityIds.isEmpty()">
+                AND activity_id IN
+                <foreach collection="activityIds" item="activityId" open="(" separator="," close=")">#{activityId}</foreach>
+            </when>
+            <otherwise>AND 1 = 0</otherwise>
+        </choose>
+    </select>
+</mapper>

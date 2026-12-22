@@ -104,8 +104,7 @@ public class ActivityQueries {
 
         // 即使主体详情命中旧缓存，赞数仍读取当前关系。
         activityDetail.setLikeCount(activityMapper.countLikes(id));
-        activityDetail.setParticipation(participation.publicPlan(id));
-        activityDetail.setUnits(participation.units(id));
+        participation.publicDetail(id, activityDetail);
         activityDetail.setPublishStatus(visibleActivity.getPublishStatus());
         activityDetail.setRegistrationMode(visibleActivity.getRegistrationMode());
         activityDetail.setParticipantMode(visibleActivity.getParticipantMode());
@@ -132,7 +131,7 @@ public class ActivityQueries {
         LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         result.setCardTimeline(CardTimelinePolicy.select(result.getTimelineItems(), now));
         if (participationPolicy.platform(result.getRegistrationMode())) {
-            var form = registrationForms.getForm(id);
+            var form = registrationForms.visibleForm(activity, result.getTimelineItems(), now);
             result.setRegistrationForm(form);
             result.setSubmittedCount(form.submittedCount());
         }
@@ -320,9 +319,10 @@ public class ActivityQueries {
         }
 
         List<ActivityListItem> list = activityConverter.toListItems(activities);
+        var units = participation.unitsByActivity(activities.stream().map(Activity::getId).toList());
         for (int index = 0; index < list.size(); index++) {
             ActivityListItem item = list.get(index);
-            item.setUnits(participation.units(activities.get(index).getId()));
+            item.setUnits(units.get(activities.get(index).getId()));
             item.setAllowRegistrationAfterStart(activities.get(index).getAllowRegistrationAfterStart());
             item.setRegistrationMode(activities.get(index).getRegistrationMode());
             item.setParticipantMode(activities.get(index).getParticipantMode());

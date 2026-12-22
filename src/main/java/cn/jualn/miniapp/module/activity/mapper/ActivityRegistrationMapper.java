@@ -9,6 +9,9 @@ import java.util.Collection;
 
 @Mapper
 public interface ActivityRegistrationMapper extends BaseMapper<ActivityRegistration> {
+    record FormCounts(long submitted, boolean frozen) {}
+    FormCounts formCounts(@Param("id") long id);
+
     List<ActivityRegistration> pageMine(@Param("user") long user, @Param("status") Integer status,
             @Param("before") java.time.LocalDateTime before, @Param("beforeId") Long beforeId, @Param("limit") int limit);
     List<ActivityRegistration> pageContract(@Param("activityId") Long activityId, @Param("status") Integer status,

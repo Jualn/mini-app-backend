@@ -16,6 +16,11 @@
         FROM person_profile WHERE id=#{id}
     </select>
 
+    <select id="personNames" resultType="cn.jualn.miniapp.common.web.NameRow" flushCache="true" useCache="false">
+        SELECT id, real_name AS name FROM person_profile
+        WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
     <insert id="insertProfile">
         INSERT INTO person_profile(id,real_name,status,revision,binding_revision,created_at,updated_at,last_change_id)
         VALUES(#{id},#{realName},#{status},#{revision},#{bindingRevision},#{createdAt},#{updatedAt},#{lastChangeId})

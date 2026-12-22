@@ -91,6 +91,13 @@ class PointsDatabaseHttpTest {
         String upgrade=url.replace("points_v1_test","points_v1_upgrade");
         Flyway.configure().dataSource(source(upgrade)).target("46").load().migrate();
         var prior=new JdbcTemplate(source(upgrade));prior.update("INSERT INTO user_profile(id,openid,nickname) VALUES(777,'points-upgrade-sentinel','preserve')");
+        // V102 requires the populated pre-migration schema to have an active ROOT and assignment authority.
+        // Establish those historical facts at V101, then let the unchanged migration enforce its guards.
+        Flyway.configure().dataSource(source(upgrade)).target("101").load().migrate();
+        prior.update("INSERT INTO rbac_authorization_authority SELECT id,'ASSIGNMENT',UUID(),UTC_TIMESTAMP(6) "
+                + "FROM user_profile WHERE id=777 ON DUPLICATE KEY UPDATE source='ASSIGNMENT'");
+        prior.update("INSERT INTO rbac_user_role_assignment(id,user_id,role_code,namespace,scope_type,granted_at,version,grant_change_id) "
+                + "VALUES(UUID(),777,'ROOT','AUTHORIZATION','GLOBAL',UTC_TIMESTAMP(6),UUID(),UUID())");
         var next=Flyway.configure().dataSource(source(upgrade)).load();next.migrate();next.validate();
         assertEquals("preserve",prior.queryForObject("SELECT nickname FROM user_profile WHERE id=777",String.class));
         assertEquals(4,prior.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=? AND table_name IN ('point_application','point_ledger','point_request','point_subject_lock')",Integer.class,upgradeDatabase));
@@ -379,6 +386,13 @@ class PointsDatabaseHttpTest {
             return access;
         }
 
+        // Spring still injects annotated fields on the explicit notification test double.
+        // This fixture must not accidentally exercise real recipient delivery authority.
+        @Bean cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes notificationRecipientScopes() {
+            var scopes = mock(cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes.class);
+            doThrow(new AssertionError("Unexpected delivery authority call in points accounting fixture")).when(scopes).deliveryBinding(anyString());
+            return scopes;
+        }
         @Bean PointsResultNotifications notices(TestDependencies deps) {
             var notices = mock(PointsResultNotifications.class);
             doAnswer(i -> { deps.acceptResult(i.getArgument(0), i.getArgument(1)); return null; })

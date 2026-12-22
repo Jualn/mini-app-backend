@@ -11,6 +11,24 @@
  <if test="keyword != null and keyword != ''">AND MATCH(p.content) AGAINST(#{keyword} IN BOOLEAN MODE)</if>
  AND (p.question_version IS NULL OR EXISTS(SELECT 1 FROM comment c WHERE c.target_type=1 AND c.target_id=p.id AND c.parent_id IS NULL AND c.status=1 AND c.deleted_at IS NULL AND (<include refid="unknown"/>)))
  </select>
+ <select id="questions" resultType="cn.jualn.miniapp.module.post.entity.Post">
+     SELECT id, question_version, question_content_locked, status, audit_status, deleted_at,
+            admin_hidden, community_version, temporary_visible_until
+     FROM post WHERE post_type = 'MENTOR_QA' AND id IN
+     <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+ </select>
+
+ <select id="answerCounts" resultType="cn.jualn.miniapp.module.post.mapper.MentorQuestionMapper$AnswerCount">
+     SELECT c.target_id AS post_id,
+            COUNT(CASE WHEN (<include refid="unknown"/>) THEN 1 END) AS unknown_count,
+            COUNT(CASE WHEN c.audit_status = 1 AND NOT (<include refid="unknown"/>) THEN 1 END) AS published_count
+     FROM comment c JOIN post p ON p.id = c.target_id
+     WHERE c.target_type = 1 AND c.parent_id IS NULL AND c.status = 1 AND c.deleted_at IS NULL
+       AND c.target_id IN
+     <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+     GROUP BY c.target_id
+ </select>
+
  <select id="unknownAnswers" resultType="int">
  SELECT COUNT(*) FROM comment c JOIN post p ON p.id=c.target_id WHERE c.target_type=1 AND c.target_id=#{id} AND c.parent_id IS NULL AND c.status=1 AND c.deleted_at IS NULL AND (<include refid="unknown"/>)
  </select>

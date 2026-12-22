@@ -16,6 +16,7 @@ import cn.jualn.miniapp.module.post.model.PostWritePermission;
 import cn.jualn.miniapp.module.post.service.access.PostPublicAccess;
 import cn.jualn.miniapp.module.user.service.account.UserAccountService;
 import cn.jualn.miniapp.module.user.service.profile.PublicProfiles;
+import cn.jualn.miniapp.module.user.model.UserBrief;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -95,16 +96,17 @@ public class CommentThreads {
                         : QueryBoundCursor.encode(node.getId().toString(), "thread/" + post + "/" + root.getId()));
     }
 
-    private record ThreadPage(boolean qa, PageLikes reactions, Map<Long, Comment> targets,
+    private record ThreadPage(boolean qa, PageLikes reactions, Map<Long, UserBrief> authors, Map<Long, Long> replyAuthors,
                               PostWritePermission permission) {}
 
     /** 仅组装本次请求的页面。占位根保留位置，不读其互动或作者；真实回复仍需通过主体和根资格核验。 */
     private ThreadPage threadPage(long post, boolean qa, List<Comment> nodes) {
-        var ids = nodes.stream()
+        var visible = nodes.stream()
                 .filter(c -> c.getParentId() != null || (c.getDeletedAt() == null && c.getStatus() == 1))
-                .map(Comment::getId).distinct().toList();
+                .toList();
+        var ids = visible.stream().map(Comment::getId).distinct().toList();
         if (ids.isEmpty()) return new ThreadPage(qa, new PageLikes(Map.of(), Map.of()),
-                Map.of(), PostWritePermission.denied("NOT_AUTHORIZED"));
+                Map.of(), Map.of(), PostWritePermission.denied("NOT_AUTHORIZED"));
         var reactions = counts.pageLikes(TargetType.COMMENT, ids);
         var targetIds = nodes.stream().filter(c -> c.getParentId() != null)
                 .map(CommentThreads::replyTargetId).distinct().toList();
@@ -113,7 +115,19 @@ public class CommentThreads {
             comments.replyTargets(post, targetIds).forEach(row -> targets.put(row.getId(), row));
         }
         var permission = PostWritePermission.community(accounts.canWriteCommunityContent(UserContext.getUserId()));
-        return new ThreadPage(qa, reactions, targets, permission);
+        var authors = new HashSet<Long>();
+        var replyAuthors = new HashMap<Long, Long>();
+        for (var node : visible) {
+            authors.add(node.getUserId());
+            if (node.getParentId() == null) continue;
+            var target = targets.get(replyTargetId(node));
+            if (target != null && (Objects.equals(target.getId(), node.getParentId())
+                    || Objects.equals(target.getParentId(), node.getParentId()))) {
+                authors.add(target.getUserId());
+                replyAuthors.put(node.getId(), target.getUserId());
+            }
+        }
+        return new ThreadPage(qa, reactions, users.requireBriefs(authors), replyAuthors, permission);
     }
 
     private Root root(Comment c, List<Comment> replies, int count, ThreadPage page) {
@@ -122,19 +136,17 @@ public class CommentThreads {
             return new PlaceholderRoot(c.getId(), c.getStatus() == 3 ? "AUTHOR_DELETED" : "ADMIN_HIDDEN",
                     c.getCreatedAt(), count, preview, PostWritePermission.denied("NOT_AUTHORIZED"));
         return new VisibleRoot(c.getId(), Objects.toString(c.getContent(), ""), c.getImageUrl(),
-                users.getSimpleInfo(c.getUserId()), c.getCreatedAt(),
+                page.authors().get(c.getUserId()), c.getCreatedAt(),
                 page.reactions().counts().getOrDefault(c.getId(), 0), page.reactions().liked().getOrDefault(c.getId(), false),
                 count, preview, page.permission(), "VISIBLE", CommunityVisibility.kind(c, page.qa()),
-                page.qa() ? mentorAnswers.getObject().attribution(c.getId()) : null);
+                page.qa() ? mentorAnswers.getObject().attribution(c) : null);
     }
 
     private Reply reply(Comment c, ThreadPage page) {
-        var target = page.targets().get(replyTargetId(c));
-        var replyTo = target != null && (Objects.equals(target.getId(), c.getParentId())
-                || Objects.equals(target.getParentId(), c.getParentId()))
-                ? users.getSimpleInfo(target.getUserId()) : null;
+        var replyAuthor = page.replyAuthors().get(c.getId());
+        var replyTo = replyAuthor == null ? null : page.authors().get(replyAuthor);
         return new Reply(c.getId(), c.getParentId(), Objects.toString(c.getContent(), ""),
-                users.getSimpleInfo(c.getUserId()), replyTo, c.getReplyToCommentId(), c.getCreatedAt(),
+                page.authors().get(c.getUserId()), replyTo, c.getReplyToCommentId(), c.getCreatedAt(),
                 page.reactions().counts().getOrDefault(c.getId(), 0), page.reactions().liked().getOrDefault(c.getId(), false),
                 page.permission(), CommunityVisibility.kind(c, page.qa()));
     }

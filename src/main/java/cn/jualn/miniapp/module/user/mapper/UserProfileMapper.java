@@ -15,17 +15,6 @@ import java.util.Collection;
 
 
 public interface UserProfileMapper extends BaseMapper<UserProfile> {
-    String LEARNING_ACCOUNT = """
-            (u.openid IS NOT NULL AND u.openid != '' OR #{webEnabled} AND EXISTS (
-                SELECT 1 FROM mobile_web_invitation i
-                JOIN person_account_binding b ON b.person_id=i.person_id AND b.user_id=i.user_id
-                JOIN person_profile p ON p.id=i.person_id
-                WHERE i.user_id=u.id AND i.purpose IN ('PARTY_WEB','MENTOR_WEB') AND i.completed_at IS NULL
-                  AND i.revoked_at IS NULL AND i.expires_at>UTC_TIMESTAMP(6) AND p.status='ACTIVE'
-                  AND b.status='ACTIVE' AND b.ended_at IS NULL AND b.verification_method IN ('ADMIN_MANUAL','ROSTER_EXACT_MATCH')
-                  AND b.source_reference IS NOT NULL AND TRIM(b.source_reference) != ''
-            ))
-            """;
     @Select("SELECT id,status,ban_reason,ban_expire_at,last_login_at FROM user_profile WHERE id=#{id} AND deleted_at IS NULL FOR UPDATE")
     UserAuthRow lockContentAccount(long id);
     @Select("SELECT session_version FROM user_profile WHERE id=#{userId} AND deleted_at IS NULL")
@@ -35,12 +24,8 @@ public interface UserProfileMapper extends BaseMapper<UserProfile> {
     int invalidateSessions(@Param("userId") long userId);
 
     List<NameRow> selectAdminNames(@Param("ids") java.util.Collection<Long> ids);
-    @Select({"<script>","SELECT u.id FROM user_profile u WHERE u.status=1 AND u.deleted_at IS NULL AND " + LEARNING_ACCOUNT + " AND u.id IN",
-            "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach>",
-            "ORDER BY id FOR SHARE","</script>"})
     List<Long> selectLearningTaskEligibleForShare(@Param("ids") List<Long> ids, @Param("webEnabled") boolean webEnabled);
 
-    @Select("SELECT u.id FROM user_profile u WHERE u.status=1 AND u.deleted_at IS NULL AND " + LEARNING_ACCOUNT + " ORDER BY u.id")
     List<Long> selectLearningTaskEligibleDirectory(@Param("webEnabled") boolean webEnabled);
 
     UserProfile selectProfileForUpdate(@Param("userId") Long userId);
@@ -61,8 +46,6 @@ public interface UserProfileMapper extends BaseMapper<UserProfile> {
     @Select("SELECT mp_openid FROM user_profile WHERE id = #{id} AND deleted_at IS NULL")
     String selectMpOpenIdById(Long id);
 
-    @Select({"<script>SELECT id FROM user_profile WHERE deleted_at IS NULL AND openid IS NOT NULL AND TRIM(openid) != '' AND id IN",
-            "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach></script>"})
     List<Long> selectMiniProgramUserIds(@Param("ids") Collection<Long> ids);
 
     List<Long> selectOfficialAccountUserIds(@Param("ids") Collection<Long> ids);
@@ -81,7 +64,9 @@ public interface UserProfileMapper extends BaseMapper<UserProfile> {
             "FROM user_profile WHERE id = #{userId} AND deleted_at IS NULL")
     UserBrief selectBriefById(Long userId);
 
-    List<UserBrief> selectSimpleBatch(List<Long> ids);
+    List<UserBrief> selectBriefBatch(@Param("ids") List<Long> ids);
+
+    List<UserBrief> selectSimpleBatch(@Param("ids") List<Long> ids);
 
     @Select("SELECT id, nickname, avatar_url, background_url, bio, gender,created_at " +
             "FROM user_profile WHERE id = #{id} AND deleted_at IS NULL")

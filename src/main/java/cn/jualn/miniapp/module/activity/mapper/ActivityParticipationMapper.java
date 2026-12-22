@@ -7,6 +7,9 @@ import org.apache.ibatis.annotations.*;
 public interface ActivityParticipationMapper {
     record Management(long activityId, String organizationId, String visibility, String management,
                       String participationPlan, String unitNames, String itemId) {}
+    record UnitRow(long activityId, String visibility, String unitNames) {}
+    List<UnitRow> units(@Param("ids") List<Long> ids);
+
     record Binding(String sessionKey, String sessionId, Integer capacity) {}
     record Registration(long id, long userId) {}
 

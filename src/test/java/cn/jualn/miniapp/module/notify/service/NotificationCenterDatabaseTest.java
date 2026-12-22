@@ -316,7 +316,7 @@ class NotificationCenterDatabaseTest {
             var global = new com.baomidou.mybatisplus.core.config.GlobalConfig();
             global.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC()));
             factory.setGlobalConfig(global);
-            factory.setMapperLocations(new ClassPathResource("mapper/NotificationMapper.xml"));
+            factory.setMapperLocations(new ClassPathResource("mapper/NotificationMapper.xml"), new ClassPathResource("mapper/UserProfileMapper.xml"));
             return factory.getObject();
         }
         @Bean MapperFactoryBean<NotificationMapper> mapper(SqlSessionFactory sf) {

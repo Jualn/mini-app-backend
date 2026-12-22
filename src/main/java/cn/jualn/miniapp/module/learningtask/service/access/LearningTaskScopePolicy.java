@@ -9,6 +9,7 @@ import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
 import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 import cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader;
 import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskMapper;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentSubject;
 import cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.Dependency;
@@ -252,7 +253,9 @@ public class LearningTaskScopePolicy implements cn.jualn.miniapp.module.learning
         var sources = new ArrayList<>(sources(actor, review ? "LEARNING_REVIEW" : "LEARNING_MANAGE"));
         var decision = authorization.currentNow(actor);
         boolean owner = decision.managementOwner("LEARNING_TASK", review ? "learning-submission:read" : "learning-task:read") != null;
-        var ids = tasks.selectList(null).stream().filter(t -> t.getManagementTarget() != null).filter(t -> {
+        var ids = tasks.selectList(Wrappers.lambdaQuery(LearningTask.class)
+                .select(LearningTask::getId, LearningTask::getManagementTarget)
+                .isNotNull(LearningTask::getManagementTarget)).stream().filter(t -> {
             var target = storedTarget(t.getManagementTarget());
             return owner || sources.stream().anyMatch(s -> covers(selection(s).target(), target));
         }).map(LearningTask::getId).toList();
@@ -260,18 +263,21 @@ public class LearningTaskScopePolicy implements cn.jualn.miniapp.module.learning
     }
 
     private boolean personCovered(String person, List<Target> ceilings, LocalDateTime at) {
-        if (ceilings.stream().anyMatch(t -> "PLATFORM".equals(t.type()) || "PERSON".equals(t.type()) && person.equals(t.personId())))
-            return true;
-        RuntimeException unknown = null;
-        for (var t : ceilings)
-            if ("ORGANIZATION".equals(t.type())) try {
-                if (personFact(() -> persons.cycle(person, t.organizationId(), at)) != null) return true;
-            } catch (ContractProblemException failure) {
-                if (failure.getStatus() == HttpStatus.SERVICE_UNAVAILABLE) unknown = failure;
-                else throw failure;
-            }
-        if (unknown != null) throw unknown;
-        return false;
+        return peopleCovered(List.of(person), ceilings, at);
+    }
+
+    private boolean peopleCovered(Collection<String> people, List<Target> ceilings, LocalDateTime at) {
+        if (people.isEmpty() || ceilings.stream().anyMatch(t -> "PLATFORM".equals(t.type()))) return true;
+        var explicit = new HashSet<String>();
+        var organizations = new LinkedHashSet<String>();
+        for (var target : ceilings) {
+            if ("PERSON".equals(target.type())) explicit.add(target.personId());
+            if ("ORGANIZATION".equals(target.type())) organizations.add(target.organizationId());
+        }
+        var remaining = people.stream().filter(person -> !explicit.contains(person)).toList();
+        if (remaining.isEmpty()) return true;
+        if (organizations.isEmpty()) return false;
+        return personFact(() -> persons.allInAnyOrganization(remaining, List.copyOf(organizations), at));
     }
 
     private boolean accountCovered(long user, List<Target> ceilings, LocalDateTime at) {
@@ -354,6 +360,29 @@ public class LearningTaskScopePolicy implements cn.jualn.miniapp.module.learning
         return person != null && personCovered(person, ceilings, now());
     }
 
+    /** Current read disclosure only; never substitutes for single-source write authorization. */
+    public Set<String> coveredRecipients(List<AssignmentSubject> subjects, List<Target> ceilings, boolean preview) {
+        if (subjects.isEmpty()) return Set.of();
+        if (ceilings.stream().anyMatch(t -> "PLATFORM".equals(t.type())))
+            return subjects.stream().map(AssignmentSubject::key).collect(java.util.stream.Collectors.toSet());
+        // Account previews and historical selections deliberately have different binding trust behavior.
+        // Preserve those exact checks (and their ordering) for mixed/account reads.
+        if (subjects.stream().anyMatch(s -> !"PERSON".equals(s.type())))
+            return subjects.stream().filter(s -> preview
+                    ? optionCovered(s.type(), s.userId() == null ? s.personId() : s.userId(), ceilings)
+                    : selectedRecipientCovered(s, ceilings))
+                    .map(AssignmentSubject::key).collect(java.util.stream.Collectors.toSet());
+        var explicit = ceilings.stream().filter(t -> "PERSON".equals(t.type()))
+                .map(Target::personId).collect(java.util.stream.Collectors.toSet());
+        var organizations = ceilings.stream().filter(t -> "ORGANIZATION".equals(t.type()))
+                .map(Target::organizationId).distinct().toList();
+        var remaining = subjects.stream().map(AssignmentSubject::personId)
+                .filter(person -> !explicit.contains(person)).toList();
+        var matched = personFact(() -> persons.peopleInAnyOrganization(remaining, organizations, now()));
+        return subjects.stream().filter(s -> explicit.contains(s.personId()) || matched.contains(s.personId()))
+                .map(AssignmentSubject::key).collect(java.util.stream.Collectors.toSet());
+    }
+
     public boolean optionCovered(String type, String id, List<Target> ceilings) {
         return "PERSON".equals(type) ? personCovered(id, ceilings, now()) : accountCovered(Long.parseLong(id), ceilings, now());
     }
@@ -416,19 +445,24 @@ public class LearningTaskScopePolicy implements cn.jualn.miniapp.module.learning
             var pool = new TreeSet<String>();
             if (filter.organizationIds().isEmpty()) pool.addAll(persons.people());
             else for (var org : filter.organizationIds()) pool.addAll(personFact(() -> persons.rosterMembers(org, at)));
-            if (!filter.developmentStageIds().isEmpty())
-                pool.removeIf(person -> !filter.developmentStageIds().contains(personFact(() -> persons.developmentStage(person, at))));
+            if (!filter.developmentStageIds().isEmpty()) {
+                var stages = Set.copyOf(filter.developmentStageIds());
+                var matched = personFact(() -> persons.filterRoster(List.copyOf(pool), null, stages, at));
+                pool.retainAll(new HashSet<>(matched));
+            }
             if (!filter.cohortIds().isEmpty())
                 pool.removeIf(person -> {
                     var cohort = personFact(() -> persons.currentCohort(person));
                     return cohort == null || !filter.cohortIds().contains(cohort);
                 });
-            if (!filter.admissionYears().isEmpty() || !filter.excludedAdmissionYears().isEmpty())
+            if (!filter.admissionYears().isEmpty() || !filter.excludedAdmissionYears().isEmpty()) {
+                var years = personFact(() -> persons.admissionYears(List.copyOf(pool)));
                 pool.removeIf(person -> {
-                    var year = personFact(() -> persons.admissionYear(person));
+                    var year = years.get(person);
                     return year == null || filter.excludedAdmissionYears().contains(year)
                             || !filter.admissionYears().isEmpty() && !filter.admissionYears().contains(year);
                 });
+            }
             people.addAll(pool);
         }
         if (audience.authorizedScopeId() != null) {
@@ -440,18 +474,17 @@ public class LearningTaskScopePolicy implements cn.jualn.miniapp.module.learning
         for (var candidate : candidates) {
             if (audience.authorizedScopeId() != null && !candidate.id().equals(audience.authorizedScopeId())) continue;
             var ceilings = audience(selection(candidate));
-            if (people.stream().allMatch(person -> personCovered(person, ceilings, at)) && accounts.stream().allMatch(user -> accountCovered(user, ceilings, at))) {
+            if (peopleCovered(people, ceilings, at) && accounts.stream().allMatch(user -> accountCovered(user, ceilings, at))) {
                 covered = true;
                 break;
             }
         }
         if (!covered) throw missing();
-        var result = new ArrayList<TaskRecipient>();
-        for (var person : people)
-            result.add(responsibilities.recipient(AssignmentSubject.person(person)));
-        for (var account : accounts)
-            result.add(responsibilities.recipient(AssignmentSubject.account(account)));
-        var resolved = result.stream().sorted(Comparator.comparing(r -> r.subject().key())).toList();
+        var subjects = new ArrayList<AssignmentSubject>();
+        for (var person : people) subjects.add(AssignmentSubject.person(person));
+        for (var account : accounts) subjects.add(AssignmentSubject.account(account));
+        var resolved = responsibilities.recipients(subjects).stream()
+                .sorted(Comparator.comparing(r -> r.subject().key())).toList();
         var context = (Context) TransactionSynchronizationManager.getResource(contextKey);
         var resolution = new Resolution(task, audience, resolved);
         if (context != null && !context.resolutions.contains(resolution)) context.resolutions.add(resolution);

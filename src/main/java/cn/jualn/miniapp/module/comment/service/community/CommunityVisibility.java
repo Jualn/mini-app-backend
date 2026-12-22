@@ -20,14 +20,6 @@ public final class CommunityVisibility {
         return ContractProblemException.notFound("评论不存在");
     }
 
-    boolean formal(Comment comment) {
-        return comment.getParentId() == null && posts.isQa(comment.getTargetId());
-    }
-
-    String kind(Comment comment) {
-        return kind(comment, posts.isQa(comment.getTargetId()));
-    }
-
     static String kind(Comment comment, boolean qa) {
         if (!qa) return null;
         return comment.getParentId() == null ? "MENTOR_ANSWER" : "DISCUSSION";

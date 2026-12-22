@@ -42,14 +42,25 @@ public class MentorAnswers {
         return currentQuestion;
     }
     public Attribution attribution(long id) {
-        var c=comments.get(id);if(c==null || !hasProof(c))throw failure(MentorQualification.State.UNAVAILABLE);
+        return attribution(comments.get(id));
+    }
+
+    public Attribution attribution(cn.jualn.miniapp.module.comment.entity.Comment c) {
+        if(c==null || !hasProof(c))throw failure(MentorQualification.State.UNAVAILABLE);
         var proof=original(c);String state;
         try {var current=qualifications.currentForOriginal(proof.userId(),proof.personId());state=current==null || current.state()==MentorQualification.State.UNAVAILABLE?"UNAVAILABLE":current.valid() && current.proof()!=null && Objects.equals(current.proof().personId(),proof.personId())?"VALID":"INACTIVE";}
         catch(org.springframework.dao.DataAccessException | cn.jualn.miniapp.common.exception.ContractProblemException unavailable){state="UNAVAILABLE";}
         return new Attribution(c.getQuestionVersion(),proof.qualifiedAt(),PlatformTime.toApi(c.getFirstPublishedAt()),proof.profileAtAnswer(),new Certification(state,PlatformTime.toApi(PlatformTime.businessNow(clock))));
     }
     public void invalidateChanged(long id) {var c=comments.get(id);if(c!=null && c.getFirstPublishedAt()==null && c.getQuestionVersion()!=null && !questions.matchesVersion(c.getTargetId(),c.getQuestionVersion()))comments.notice(id,"QUESTION_CHANGED");}
-    public boolean restorable(long id) {var c=comments.get(id);if(c!=null && hasProof(c))original(c);return c!=null && hasProof(c) && c.getFirstPublishedAt()!=null && questions.summary(c.getTargetId())!=null && Objects.equals(c.getQuestionVersion(),questions.summary(c.getTargetId()).questionVersion());}
+    public boolean restorable(long id) {
+        var comment = comments.get(id);
+        if (comment == null || !hasProof(comment)) return false;
+        original(comment);
+        if (comment.getFirstPublishedAt() == null) return false;
+        var summary = questions.summary(comment.getTargetId());
+        return summary != null && Objects.equals(comment.getQuestionVersion(), summary.questionVersion());
+    }
     private static boolean hasProof(cn.jualn.miniapp.module.comment.entity.Comment c) {
         return c.getMentorAttribution()!=null || c.getMentorEvidence()!=null && !c.getMentorEvidence().isBlank();
     }

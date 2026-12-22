@@ -54,7 +54,11 @@ class ActivityRegistrationContractTest {
         org.mockito.Mockito.when(activities.selectRegistrationActivity(2L)).thenReturn(
                 cn.jualn.miniapp.module.activity.entity.Activity.builder().id(2L).publishStatus(1)
                         .lifecycleStatus(2).registrationMode(2).formVersion("form-v1").formSchema(FORM).build());
+        org.mockito.Mockito.when(registrations.formCounts(2L)).thenReturn(
+                new cn.jualn.miniapp.module.activity.mapper.ActivityRegistrationMapper.FormCounts(0, true));
         var form = service.getForm(2L);
+        assertTrue(form.frozen());
+        assertEquals(0, form.submittedCount());
         org.junit.jupiter.api.Assertions.assertEquals("form-v1", form.formVersion());
         org.junit.jupiter.api.Assertions.assertEquals("UNAVAILABLE", form.registrationStatus());
     }

@@ -5,12 +5,18 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import org.apache.ibatis.annotations.Param;
 
 /**
  * 通知计划 Mapper（按 NOTIFICATION_DESIGN.md 设计）。
  */
 public interface NotifyPlanMapper extends BaseMapper<NotifyPlan> {
+    record Summary(long pending, long scheduledToday, long sentToday, long systemBroadcasts) {}
+
+    Summary summary(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
 
 	int freezeRecipientUpperBound(@org.apache.ibatis.annotations.Param("id") long id,
             @org.apache.ibatis.annotations.Param("upperUserId") long upperUserId);

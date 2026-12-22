@@ -28,8 +28,8 @@ class AuthorizationStructureTest {
         var configuration = new MybatisConfiguration();
         configuration.setMapUnderscoreToCamelCase(true);
         configuration.setEnvironment(new Environment("structure", new SpringManagedTransactionFactory(), mock(DataSource.class)));
-        for (String name : new String[]{"RbacMapper", "UnifiedMapper", "RbacOfflineMapper"}) {
-            String path = "mapper/" + name + ".xml";
+        for (String path : new String[]{"mapper/RbacMapper.xml", "mapper/UnifiedMapper.xml",
+                "offline/authorization/RbacOfflineMapper.xml"}) {
             try (var input = new ClassPathResource(path).getInputStream()) {
                 new XMLMapperBuilder(input, configuration, path, configuration.getSqlFragments()).parse();
             }
@@ -48,6 +48,10 @@ class AuthorizationStructureTest {
         assertTrue(configuration.hasMapper(RbacMapper.class));
         assertTrue(configuration.hasMapper(UnifiedMapper.class));
         assertTrue(configuration.hasMapper(RbacOfflineMapper.class));
+        assertFalse(new ClassPathResource("mapper/RbacOfflineMapper.xml").exists());
+        for (var method : RbacOfflineMapper.class.getDeclaredMethods()) {
+            assertTrue(configuration.hasStatement(RbacOfflineMapper.class.getName() + "." + method.getName()));
+        }
         assertEquals(RbacModels.Subject.class, configuration.getMappedStatement(RbacMapper.class.getName() + ".subject")
                 .getResultMaps().get(0).getType());
         assertEquals(RbacModels.AuthorityCoverage.class, configuration.getMappedStatement(RbacMapper.class.getName() + ".coverage")

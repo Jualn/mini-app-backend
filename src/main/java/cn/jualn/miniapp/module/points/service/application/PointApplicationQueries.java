@@ -26,6 +26,11 @@ import cn.jualn.miniapp.module.points.mapper.PointsR3Mapper;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import cn.jualn.miniapp.module.points.entity.PointLedger;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -161,8 +166,9 @@ public class PointApplicationQueries {
         validate(q);
         return transaction.execute(transactionStatus -> {
             access.begin(ApplicationAction.MY_READ, actor);
-            long count = checkedCount(db.applicationCount(records.ownSubject(actor).personId(), q));
-            return new ApplicationPage<>(db.applications(records.ownSubject(actor).personId(), q).stream().map(records::application).toList(), q.page(), q.pageSize(), count);
+            var person = records.ownSubject(actor).personId();
+            long count = checkedCount(db.applicationCount(person, q));
+            return new ApplicationPage<>(db.applications(person, q).stream().map(records::application).toList(), q.page(), q.pageSize(), count);
         });
     }
 
@@ -172,9 +178,11 @@ public class PointApplicationQueries {
         validate(q);
         return transaction.execute(transactionStatus -> {
             access.begin(ApplicationAction.MY_READ, actor);
-            if (q.applicationId() != null) records.requireOwn(actor, records.application(records.requiredApplication(q.applicationId())));
-            long count = checkedCount(db.ledgerCount(records.ownSubject(actor).personId(), q));
-            return new ApplicationPage<>(db.ledgers(records.ownSubject(actor).personId(), q).stream().map(records::ledger).toList(), q.page(), q.pageSize(), count);
+            var application = q.applicationId() == null ? null : records.application(records.requiredApplication(q.applicationId()));
+            var person = records.ownSubject(actor).personId();
+            if (application != null && !person.equals(application.personId())) throw missing();
+            long count = checkedCount(db.ledgerCount(person, q));
+            return new ApplicationPage<>(db.ledgers(person, q).stream().map(records::ledger).toList(), q.page(), q.pageSize(), count);
         });
     }
 
@@ -204,13 +212,19 @@ public class PointApplicationQueries {
             access.begin(ApplicationAction.READ, actor);
             var plan = access.applicationPlan(actor, personId, organizationId, q);
             long count = checkedCount(queries.managementLedgerCount(plan, q));
-            var rows = queries.managementLedgers(plan, q).stream().map(row -> {
-                var app = records.requiredApplication(row.getApplicationId());
-                if (!java.util.Objects.equals(row.getPersonId(), app.getPersonId())
-                        || !java.util.Objects.equals(row.getAcceptingOrganizationId(), app.getAcceptingOrganizationId())
-                        || !java.util.Objects.equals(row.getMembershipId(), app.getMembershipId())) throw unavailable(Dependency.AUTHORIZATION);
-                access.requireApplication(actor, records.application(app), ApplicationAction.READ);
-                return new ManagedLedgerEntry(records.ledger(row), managed(actor, app));
+            var ledgerPage = queries.managementLedgers(plan, q);
+            if (ledgerPage.isEmpty()) return new ApplicationPage<>(List.of(), q.page(), q.pageSize(), count);
+            var ids = ledgerPage.stream().map(PointLedger::getApplicationId).filter(Objects::nonNull).distinct().toList();
+            var applications = (ids.isEmpty() ? List.<PointApplication>of() : db.applicationsByIds(ids)).stream()
+                    .collect(Collectors.toMap(PointApplication::getId, Function.identity()));
+            var rows = ledgerPage.stream().map(row -> {
+                var app = applications.get(row.getApplicationId());
+                if (app == null) throw missing();
+                if (!Objects.equals(row.getPersonId(), app.getPersonId())
+                        || !Objects.equals(row.getAcceptingOrganizationId(), app.getAcceptingOrganizationId())
+                        || !Objects.equals(row.getMembershipId(), app.getMembershipId())) throw unavailable(Dependency.AUTHORIZATION);
+                var detail = managed(actor, app);
+                return new ManagedLedgerEntry(records.ledger(row), detail);
             }).toList();
             return new ApplicationPage<>(rows, q.page(), q.pageSize(), count);
         });

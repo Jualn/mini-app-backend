@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="cn.jualn.miniapp.module.points.mapper.PointsPlanMapper">
+    <select id="plans" resultType="cn.jualn.miniapp.module.points.mapper.PointsPlanMapper$Plan">
+        SELECT id, organization_id AS organization, name, status, version, latest_revision_id
+        FROM points_plan
+        <where>
+            <choose>
+                <when test="organizations != null and organizations.isEmpty()">AND 1 = 0</when>
+                <when test="organizations != null">
+                    organization_id IN
+                    <foreach collection="organizations" item="id" open="(" separator="," close=")">#{id}</foreach>
+                </when>
+            </choose>
+        </where>
+        ORDER BY id LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="plan" resultType="cn.jualn.miniapp.module.points.mapper.PointsPlanMapper$Plan" flushCache="true" useCache="false">
+        SELECT id, organization_id AS organization, name, status, version, latest_revision_id
+        FROM points_plan WHERE id = #{id}
+        <if test="lock">FOR UPDATE</if>
+    </select>
+
+    <insert id="create">
+        INSERT INTO points_plan (id, organization_id, name) VALUES (#{id}, #{organization}, #{name})
+    </insert>
+
+    <update id="retire">
+        UPDATE points_plan SET status = 'RETIRED', version = version + 1 WHERE id = #{id} AND status = 'ACTIVE'
+    </update>
+
+    <select id="revision" resultType="cn.jualn.miniapp.module.points.mapper.PointsPlanMapper$Revision">
+        SELECT id, plan_id, effective_from, policy, published_at FROM points_plan_revision
+        WHERE plan_id = #{plan} AND id = #{revision}
+    </select>
+
+    <select id="revisions" resultType="cn.jualn.miniapp.module.points.mapper.PointsPlanMapper$Revision">
+        SELECT id, plan_id, effective_from, policy, published_at FROM points_plan_revision
+        WHERE plan_id = #{plan} ORDER BY effective_from DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="effectiveThrough" resultType="cn.jualn.miniapp.module.points.mapper.PointsPlanMapper$Revision">
+        SELECT id, plan_id, effective_from, policy, published_at FROM points_plan_revision
+        WHERE plan_id = #{plan} AND effective_from &lt;= #{through}
+        ORDER BY effective_from DESC
+    </select>
+
+    <insert id="publish">
+        INSERT INTO points_plan_revision (id, plan_id, effective_from, policy, published_at)
+        VALUES (#{id}, #{planId}, #{effectiveFrom}, #{policy}, #{publishedAt})
+    </insert>
+
+    <update id="advance">
+        UPDATE points_plan SET version = version + 1, latest_revision_id = #{revision} WHERE id = #{plan}
+    </update>
+</mapper>

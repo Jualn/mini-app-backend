@@ -19,6 +19,8 @@ import org.apache.ibatis.annotations.Param;
 public interface ManagedPersonMapper {
     Profile profile(String id);
 
+    List<cn.jualn.miniapp.common.web.NameRow> personNames(@Param("ids") List<String> ids);
+
     List<String> people();
 
     int insertProfile(Profile row);

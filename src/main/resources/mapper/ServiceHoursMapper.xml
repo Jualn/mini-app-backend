@@ -30,21 +30,32 @@
         SELECT <include refid="itemColumns"/> FROM service_item WHERE id = #{id}
         <if test="lock">FOR UPDATE</if>
     </select>
-    <select id="items" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Item">
-        SELECT <include refid="itemColumns"/> FROM service_item
-        <where>
-            <if test="organizations != null">
+    <select id="items" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$ListedItem">
+        SELECT <include refid="itemColumns"/>, credit FROM service_item
+        WHERE
+        <foreach collection="scopes" item="scope" separator=" OR ">
+            (category = #{scope.category}
+            <if test="scope.organizations != null">
                 <choose>
-                    <when test="organizations.isEmpty()">AND 1 = 0</when>
+                    <when test="scope.organizations.isEmpty()">AND 1 = 0</when>
                     <otherwise>
                         AND organization_id IN
-                        <foreach collection="organizations" item="organization" open="(" separator="," close=")">#{organization}</foreach>
+                        <foreach collection="scope.organizations" item="org" open="(" separator="," close=")">#{org}</foreach>
                     </otherwise>
                 </choose>
-            </if>
-            <if test="category != null">AND category = #{category}</if>
-        </where>
+            </if>)
+        </foreach>
         ORDER BY created_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="itemRevisions" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$ItemRevision">
+        SELECT s.item_id, e.plan_id, e.revision_id, e.project
+        FROM service_session s
+        JOIN service_record r ON r.session_id = s.id
+        JOIN points_service_entry e ON e.record_id = r.id AND e.active = 1
+        WHERE s.item_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        GROUP BY s.item_id, e.plan_id, e.revision_id, e.project
+        ORDER BY s.item_id, e.plan_id, e.revision_id, MIN(e.record_id)
     </select>
     <insert id="insertItem">
         INSERT INTO service_item(id, organization_id, category, title, activity_id, created_at, created_by)
@@ -83,10 +94,14 @@
         WHERE p.session_id = #{session}
         ORDER BY p.person_id LIMIT #{limit} OFFSET #{offset}
     </select>
-    <select id="assignments" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Participant">
-        SELECT <include refid="participantColumns"/>
+    <select id="assignments" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$AssignmentRow">
+        SELECT <include refid="participantColumns"/>,
+               s.item_id, s.title AS session_title, s.occurred_from, s.occurred_through, s.source_ordinal,
+               s.attendance_mode, s.fixed_minutes, s.starts_at, s.ends_at, s.status AS session_status,
+               i.organization_id, i.category, i.title AS item_title, i.activity_id, i.status AS item_status, i.created_at
         FROM service_participant p
         JOIN service_session s ON s.id = p.session_id
+        JOIN service_item i ON i.id = s.item_id
         LEFT JOIN service_record r ON r.session_id = p.session_id AND r.person_id = p.person_id
         WHERE p.person_id = #{person} AND p.state &lt;&gt; 'REMOVED' AND p.source IN ('PERSON_SELECTION', 'ACTIVITY_REGISTRATION')
         ORDER BY s.occurred_from DESC, s.id DESC LIMIT #{limit} OFFSET #{offset}
@@ -160,24 +175,6 @@
         FROM service_record_revision WHERE record_id = #{id} ORDER BY version
     </select>
 
-    <insert id="insertReport">
-        INSERT INTO points_report(id, organization_id, record_basis, specification, generated_by)
-        VALUES (#{id}, #{organization}, #{basis}, #{metadata}, #{actor})
-    </insert>
-    <insert id="insertReportRows">
-        INSERT INTO points_report_row(report_id, report_position, representation, sources) VALUES
-        <foreach collection="rows" item="row" separator=",">(#{id}, #{row.position}, #{row.representation}, #{row.sources})</foreach>
-    </insert>
-    <select id="report" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Report">
-        SELECT organization_id AS organization, record_basis, specification FROM points_report WHERE id = #{id} AND JSON_CONTAINS_PATH(specification, 'one', '$.criteria.planId')
-    </select>
-    <select id="reportRows" resultType="java.lang.String">
-        SELECT representation FROM points_report_row WHERE report_id = #{report}
-        <if test="offset != null">AND report_position &gt; #{offset}</if>
-        ORDER BY report_position
-        <if test="limit != null">LIMIT #{limit}</if>
-    </select>
-
     <select id="proposal" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Proposal">
         SELECT <include refid="proposalColumns"/> FROM service_proposal WHERE id = #{id}
         <if test="lock">FOR UPDATE</if>
@@ -229,16 +226,23 @@
         SELECT id, organization_id, format, version, status, expires_at, row_count FROM service_import WHERE id = #{id}
         <if test="lock">FOR UPDATE</if>
     </select>
-    <select id="importRows" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$ImportRow">
+    <sql id="importRowSelect">
         SELECT row_id, representation, student_number, manually_matched, verification_reference, verified_by, verified_at
         FROM service_import_row
+    </sql>
+    <select id="importRows" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$ImportRow">
+        <include refid="importRowSelect"/>
         WHERE import_id = #{id} AND source_position &gt; #{offset}
         ORDER BY source_position LIMIT #{limit}
     </select>
     <select id="importRow" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$ImportRow">
-        SELECT row_id, representation, student_number, manually_matched, verification_reference, verified_by, verified_at
-        FROM service_import_row
+        <include refid="importRowSelect"/>
         WHERE import_id = #{batch} AND row_id = #{row}
+    </select>
+    <select id="selectedImportRows" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$ImportRow">
+        <include refid="importRowSelect"/>
+        WHERE import_id = #{batch} AND row_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
     <update id="updateImportRow">
         UPDATE service_import_row SET representation = #{row.representation}, manually_matched = #{row.manuallyMatched},
@@ -273,5 +277,203 @@
         UPDATE service_command SET response = #{response}
         WHERE actor_user_id = #{actor} AND actor_type = #{actorType} AND operation = #{operation}
             AND target = #{target} AND idempotency_key = #{key}
+    </update>
+
+    <select id="appealOwner" resultType="string">
+        SELECT person_id FROM points_appeal WHERE id=#{id}
+    </select>
+
+    <select id="memberDuring" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM person_membership WHERE person_id=#{person} AND organization_id=#{org}
+            AND valid_from &lt; #{firstEnd} AND (valid_until IS NULL OR valid_until > #{lastStart}))
+    </select>
+
+    <select id="eligibility" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$EligibilityRow">
+        SELECT k.seq, p.admission_year, r.major_class, x.stage_id, c.id AS cohort_id,
+               EXISTS(SELECT 1 FROM person_membership m
+                      WHERE m.person_id = k.person_id AND m.organization_id = k.org
+                        AND m.valid_from &lt; k.first_end
+                        AND (m.valid_until IS NULL OR m.valid_until > k.last_start)) AS is_member,
+               sp.person_id AS participant_id, sp.source, sp.registration_id
+        FROM (
+            <foreach collection="keys" item="key" index="idx" separator=" UNION ALL ">
+                SELECT #{idx} AS seq, #{key.person} AS person_id, #{key.organization} AS org,
+                       CAST(#{key.day} AS DATE) AS fact_day, CAST(#{key.firstEnd} AS DATETIME) AS first_end,
+                       CAST(#{key.lastStart} AS DATETIME) AS last_start, #{key.session,jdbcType=VARCHAR} AS session_id
+            </foreach>
+        ) k
+        LEFT JOIN person_profile p ON p.id = k.person_id
+        LEFT JOIN person_major_class_registration r ON r.person_id = p.id
+        LEFT JOIN person_stage_experience x ON x.person_id = p.id AND x.effective_on &lt;= k.fact_day
+            AND (x.ended_before IS NULL OR x.ended_before > k.fact_day)
+        LEFT JOIN party_cohort c ON c.id = x.cohort_id AND c.organization_id = k.org
+        LEFT JOIN service_participant sp ON sp.session_id = k.session_id AND sp.person_id = k.person_id
+    </select>
+
+    <sql id="profileAtDay">
+        FROM person_profile p
+        LEFT JOIN person_major_class_registration r ON r.person_id=p.id
+        LEFT JOIN person_stage_experience x ON x.person_id=p.id AND x.effective_on&lt;=#{day}
+          AND (x.ended_before IS NULL OR x.ended_before>#{day})
+        LEFT JOIN party_cohort c ON c.id=x.cohort_id AND c.organization_id=#{org}
+    </sql>
+
+    <select id="profile" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Profile">
+        SELECT p.admission_year, r.major_class, x.stage_id, c.id AS cohort_id
+        <include refid="profileAtDay"/>
+        WHERE p.id = #{person}
+    </select>
+
+    <select id="activitySessions" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$ActivitySession">
+        SELECT s.id, s.title, s.occurred_from, s.attendance_mode, s.fixed_minutes, s.starts_at, s.ends_at,
+               (#{selectable} AND (b.capacity IS NULL OR b.capacity > (
+                   SELECT COUNT(*) FROM service_participant p
+                   WHERE p.session_id = s.id AND p.state IN ('ASSIGNED', 'EFFECTIVE')
+               ))) AS selectable
+        FROM activity_session_binding b JOIN service_session s ON s.id = b.session_id
+        WHERE b.activity_id = #{activity} AND s.status = 'ACTIVE'
+        ORDER BY b.session_key
+    </select>
+
+    <select id="full" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM activity_session_binding b WHERE b.session_id=#{session}
+         AND b.capacity IS NOT NULL AND b.capacity&lt;=(SELECT COUNT(*) FROM service_participant p
+           WHERE p.session_id=b.session_id AND p.state IN ('ASSIGNED','EFFECTIVE')))
+    </select>
+
+    <select id="remainingCapacity" resultType="long">
+        SELECT CAST(b.capacity AS SIGNED) - CAST((SELECT COUNT(*) FROM service_participant p
+            WHERE p.session_id=b.session_id AND p.state IN ('ASSIGNED','EFFECTIVE')) AS SIGNED)
+        FROM activity_session_binding b
+        WHERE b.session_id=#{session} AND b.capacity IS NOT NULL
+    </select>
+
+    <select id="existingParticipantIds" resultType="string">
+        SELECT person_id FROM service_participant WHERE session_id=#{session} AND
+        <choose>
+            <when test="persons != null and persons.size() > 0">
+                person_id IN <foreach collection="persons" item="person" open="(" separator="," close=")">#{person}</foreach>
+            </when>
+            <otherwise>1 = 0</otherwise>
+        </choose>
+    </select>
+
+    <select id="assignedRegistrations" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Assignment">
+        SELECT p.registration_id, MIN(p.session_id) AS session_id
+        FROM service_participant p JOIN activity_session_binding b ON b.session_id = p.session_id
+        WHERE p.state IN ('ASSIGNED', 'EFFECTIVE') AND p.registration_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        GROUP BY p.registration_id
+    </select>
+
+    <select id="assignedActivityRegistration" resultType="string">
+        SELECT p.session_id FROM service_participant p JOIN activity_session_binding b ON b.session_id=p.session_id
+        WHERE p.registration_id=#{registration} AND p.state IN ('ASSIGNED','EFFECTIVE') ORDER BY p.session_id LIMIT 1
+    </select>
+
+    <update id="releaseActivityAssignment">
+        UPDATE service_participant p JOIN activity_session_binding b ON b.session_id=p.session_id
+        SET p.state='REMOVED',p.version=p.version+1
+        WHERE p.registration_id=#{registration} AND p.state='ASSIGNED' AND p.check_in_at IS NULL AND p.check_out_at IS NULL
+    </update>
+
+    <update id="restoreActivityAssignment">
+        UPDATE service_participant SET state='ASSIGNED',version=version+1,registration_id=#{registration}
+        WHERE session_id=#{session} AND person_id=#{person} AND state='REMOVED'
+          AND check_in_at IS NULL AND check_out_at IS NULL
+    </update>
+
+    <select id="pendingRecognition" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM service_participant WHERE session_id=#{session} AND state='ASSIGNED')
+    </select>
+
+    <select id="managedActivity" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM activity_management WHERE activity_id=#{activity} AND organization_id=#{org} AND item_id=#{item})
+    </select>
+
+    <select id="allocation" resultType="string">
+        SELECT JSON_UNQUOTE(JSON_EXTRACT(participation_plan,'$.allocation')) FROM activity_management WHERE item_id=#{item}
+    </select>
+
+    <select id="ownedActivity" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM activity_management WHERE activity_id=#{id} AND organization_id IS NOT NULL)
+    </select>
+
+    <select id="credit" resultType="string">
+        SELECT credit FROM service_item WHERE id=#{id}
+    </select>
+
+    <select id="creditVersion" resultType="long">
+        SELECT credit_version FROM service_item WHERE id=#{id}
+    </select>
+
+    <update id="setCredit">
+        UPDATE service_item SET credit=#{credit},credit_version=credit_version+1 WHERE id=#{id}
+    </update>
+
+    <select id="creditRule" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$CreditRule">
+        SELECT v.plan_id,v.id revision_id,p.organization_id organization,p.name,v.effective_from,v.policy,p.status
+        FROM points_plan_revision v JOIN points_plan p ON p.id=v.plan_id WHERE v.id=#{revision}
+    </select>
+
+    <select id="creditOptions" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$CreditRule">
+        SELECT v.plan_id,v.id revision_id,p.organization_id organization,p.name,v.effective_from,v.policy,p.status
+        FROM points_plan_revision v JOIN points_plan p ON p.id=v.plan_id
+        WHERE p.organization_id=#{org} AND p.status='ACTIVE' AND v.effective_from&lt;=#{day}
+        ORDER BY p.name,p.id,v.effective_from DESC
+    </select>
+
+    <select id="creditFacts" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$CreditFact" flushCache="true" useCache="false">
+        SELECT r.id,r.person_id person,s.occurred_from AS `day`,s.occurred_through through,r.state,r.version,
+               p.source,p.registration_id,p.version participant_version,r.minutes
+        FROM service_session s JOIN service_record r ON r.session_id=s.id
+        JOIN service_participant p ON p.session_id=s.id AND p.person_id=r.person_id
+        WHERE s.item_id=#{item} ORDER BY r.id FOR UPDATE
+    </select>
+
+    <select id="bindings" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$CreditBinding">
+        SELECT e.plan_id,e.revision_id,e.project,e.record_id FROM points_service_entry e
+        JOIN service_record r ON r.id=e.record_id JOIN service_session s ON s.id=r.session_id
+        WHERE s.item_id=#{item} AND e.active=1 ORDER BY e.plan_id,e.revision_id,e.record_id
+    </select>
+
+    <select id="affectedReports" resultType="string">
+        SELECT id FROM points_report WHERE organization_id=#{org}
+          AND JSON_UNQUOTE(JSON_EXTRACT(specification,'$.criteria.planId')) IN
+          <foreach collection="plans" item="plan" open="(" separator="," close=")">#{plan}</foreach>
+          AND <foreach collection="periods" item="period" open="(" separator=" OR " close=")">
+              (JSON_UNQUOTE(JSON_EXTRACT(specification,'$.criteria.period.from')) &lt;= #{period.through}
+               AND JSON_UNQUOTE(JSON_EXTRACT(specification,'$.criteria.period.through')) >= #{period.day})
+          </foreach>
+        ORDER BY id
+    </select>
+
+    <update id="deactivateCredit">
+        UPDATE points_service_entry e JOIN service_record r ON r.id=e.record_id
+        JOIN service_session s ON s.id=r.session_id SET e.active=0,e.binding_version=e.binding_version+1
+        WHERE s.item_id=#{item} AND e.active=1
+    </update>
+
+    <insert id="bindCredits">
+        INSERT INTO points_service_entry(id,plan_id,revision_id,record_id,project) VALUES
+        <foreach collection="rows" item="row" separator=",">
+            (UUID(),#{row.planId},#{row.revisionId},#{row.recordId},#{row.project})
+        </foreach> AS incoming
+        ON DUPLICATE KEY UPDATE revision_id=incoming.revision_id,project=incoming.project,
+          active=1,binding_version=binding_version+1
+    </insert>
+
+    <insert id="previewCredit">
+        INSERT INTO service_credit_preview(id,item_id,actor,proposal,impact,evidence_digest,expires_at)
+        VALUES(#{id},#{itemId},#{actor},#{proposal},#{impact},#{evidenceDigest},#{expiresAt})
+    </insert>
+
+    <select id="creditPreview" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$CreditPreview" flushCache="true" useCache="false">
+        SELECT id,item_id,actor,proposal,impact,evidence_digest,expires_at,applied_at
+        FROM service_credit_preview WHERE id=#{id} FOR UPDATE
+    </select>
+
+    <update id="applyCredit">
+        UPDATE service_credit_preview SET applied_at=#{now} WHERE id=#{id} AND applied_at IS NULL AND expires_at>#{now}
     </update>
 </mapper>

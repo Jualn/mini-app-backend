@@ -58,13 +58,18 @@ public class SavedPosts {
         catch(IllegalArgumentException failure) { throw QueryBoundCursor.invalid(); }
         var rows = history ? community.views(actor,PlatformTime.businessNow(clock).minusDays(90),time,id,size+1,postType) : community.favorites(actor,time,id,size+1,postType);
         boolean more=rows.size()>size; var page=more?rows.subList(0,size):rows;
-        return new Page<>(page.stream().map(r -> saved(r,history)).toList(),more,
-                more?QueryBoundCursor.encode(page.get(page.size()-1).time()+"|"+page.get(page.size()-1).postId(),context):null);
+        if (page.isEmpty()) return new Page<>(java.util.List.of(), false, null);
+        var now = PlatformTime.businessNow(clock);
+        var visible = posts.selectByIds(page.stream().map(PostCommunityMapper.SavedRow::postId).toList())
+                .stream().filter(post -> !"PRIVATE".equals(PostLifecycle.current(post, now).visibility())).toList();
+        var details = personalPosts.representations(visible);
+        var last = page.get(page.size() - 1);
+        return new Page<>(page.stream().map(row -> saved(row, history, details.get(row.postId()))).toList(), more,
+                more ? QueryBoundCursor.encode(last.time() + "|" + last.postId(), context) : null);
     }
-    private Saved saved(PostCommunityMapper.SavedRow r,boolean history) {
-        Post p=posts.selectById(r.postId());
-        boolean visible=p!=null && !"PRIVATE".equals(PostLifecycle.current(p,PlatformTime.businessNow(clock)).visibility());
-        return new Saved(r.postId(),visible?"AVAILABLE":"UNAVAILABLE",visible?personalPosts.representation(p):null,
+
+    private Saved saved(PostCommunityMapper.SavedRow r, boolean history, PostDetail detail) {
+        return new Saved(r.postId(), detail == null ? "UNAVAILABLE" : "AVAILABLE", detail,
                 history?null:PlatformTime.toApi(r.time()),history?PlatformTime.toApi(r.time()):null,history?PlatformTime.toApi(r.time().plusDays(90)):null);
     }
     public OffsetDateTime clearHistory() { return new TransactionTemplate(transactions).execute(tx -> { long actor=UserContext.requireUserId();  community.clearViews(actor); return PlatformTime.toApi(PlatformTime.businessNow(clock)); }); }

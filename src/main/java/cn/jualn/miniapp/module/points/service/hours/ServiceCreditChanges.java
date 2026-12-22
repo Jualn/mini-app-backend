@@ -25,7 +25,7 @@ import static cn.jualn.miniapp.module.points.model.ServiceHoursProblems.invalid;
 import static cn.jualn.miniapp.module.points.model.PointsIdentifiers.id;
 import static cn.jualn.miniapp.module.points.model.PointsJsonFields.text;
 import static cn.jualn.miniapp.module.points.model.PointsJsonFields.fields;
-import static cn.jualn.miniapp.module.points.model.PointsCalendar.start;
+import cn.jualn.miniapp.module.points.service.plan.PointsEligibilityFacts;
 import static cn.jualn.miniapp.module.points.model.PointsCalendar.wireTime;
 import static cn.jualn.miniapp.module.points.model.receipt.PointsFingerprint.hash;
 import static cn.jualn.miniapp.module.points.model.receipt.PointsFingerprint.canonical;
@@ -102,14 +102,49 @@ public class ServiceCreditChanges {
         if (raw != null) return parse(json,raw);
         var refs = store.bindings(item.id()).stream().map(b -> wire("planId",b.planId(),"revisionId",b.revisionId(),
                 "project",b.project())).distinct().toList();
+        return legacyCredit(json, refs);
+    }
+
+    static Map<String, JsonNode> pageCredits(ServiceHoursMapper store, ObjectMapper json, List<ListedItem> items) {
+        var legacy = items.stream().filter(row -> row.credit() == null).map(ListedItem::id).toList();
+        var refs = new HashMap<String, List<Map<String, Object>>>();
+        if (!legacy.isEmpty()) {
+            for (var row : store.itemRevisions(legacy)) {
+                refs.computeIfAbsent(row.itemId(), ignored -> new ArrayList<>()).add(
+                        wire("planId", row.planId(), "revisionId", row.revisionId(), "project", row.project()));
+            }
+        }
+        var credits = new HashMap<String, JsonNode>();
+        for (var row : items) {
+            credits.put(row.id(), row.credit() == null
+                    ? legacyCredit(json, refs.getOrDefault(row.id(), List.of())) : parse(json, row.credit()));
+        }
+        return credits;
+    }
+
+    private static JsonNode legacyCredit(ObjectMapper json, List<?> refs) {
         return json.valueToTree(wire("enabled",!refs.isEmpty(),"revisions",refs.isEmpty() ? null : refs));
     }
 
     static void bind(ServiceHoursMapper store, ObjectMapper json, Item item, String record) {
         var raw = store.credit(item.id());
         if (raw == null) return;
-        for (var ref : selection(store,json,item,parse(json,raw),false))
-            store.bindCredit(new CreditBinding(ref.planId(),ref.revisionId(),ref.project(),record));
+        var bindings = selection(store, json, item, parse(json, raw), false);
+        bindRecords(store, List.of(record), bindings);
+    }
+
+    private static void bindRecords(ServiceHoursMapper store, List<String> records, List<CreditBinding> selected) {
+        var rows = new ArrayList<CreditBinding>();
+        for (var record : records) {
+            for (var ref : selected) {
+                rows.add(new CreditBinding(ref.planId(), ref.revisionId(), ref.project(), record));
+                if (rows.size() == 250) {
+                    store.bindCredits(List.copyOf(rows));
+                    rows.clear();
+                }
+            }
+        }
+        if (!rows.isEmpty()) store.bindCredits(rows);
     }
 
     public JsonNode change(long actor, String itemId, String key, JsonNode body, boolean apply) {
@@ -145,15 +180,27 @@ public class ServiceCreditChanges {
         existing.forEach(b -> plans.add(b.planId()));
         selected.forEach(b -> plans.add(b.planId()));
         if (!"ACTIVE".equals(item.status())) blockers.add("事项已取消");
-        for (var fact : facts) {
-            for (var plan : plans) reports.addAll(store.affectedReports(item.organization(),plan,fact.day(),fact.through()));
-            if (!"EFFECTIVE".equals(fact.state())) continue;
-            var profile = store.profile(fact.person(),item.organization(),fact.day());
-            boolean member = store.memberDuring(fact.person(),item.organization(),start(fact.day().plusDays(1)),start(fact.through()));
+        var periods = facts.stream().map(fact -> new CreditPeriod(fact.day(), fact.through())).distinct().toList();
+        var planIds = List.copyOf(plans);
+        for (int i = 0; i < planIds.size(); i += 100) {
+            for (int j = 0; j < periods.size(); j += 100) {
+                reports.addAll(store.affectedReports(item.organization(), planIds.subList(i, Math.min(i + 100, planIds.size())),
+                        periods.subList(j, Math.min(j + 100, periods.size()))));
+            }
+        }
+        var eligibility = new PointsEligibilityFacts(store);
+        var effective = facts.stream().filter(f -> "EFFECTIVE".equals(f.state())).toList();
+        eligibility.load(effective.stream().map(f -> PointsEligibilityFacts.key(f.person(), item.organization(), f.day(), f.through(), null)).toList());
+        var rules = new HashMap<String, CreditRule>();
+        var settingsByRevision = new HashMap<String, JsonNode>();
+        for (var fact : effective) {
+            var evidence = eligibility.get(PointsEligibilityFacts.key(fact.person(), item.organization(), fact.day(), fact.through(), null));
+            var profile = evidence.profile();
+            boolean member = evidence.member();
             versions.add(Arrays.asList(fact.id(),profile,member));
             for (var ref : selected) {
-                var rule = store.creditRule(ref.revisionId());
-                var settings = parse(json,rule.policy()).path("settings");
+                var rule = rules.computeIfAbsent(ref.revisionId(), store::creditRule);
+                var settings = settingsByRevision.computeIfAbsent(ref.revisionId(), id -> parse(json, rule.policy()).path("settings"));
                 if (fact.day().isBefore(rule.effectiveFrom())) blockers.add("事项发生日早于制度生效日");
                 if (!member || !PointsPopulation.matches(settings.path("population"),fact.person(),profile)) blockers.add("人员资格不匹配或待核实");
                 if (!evidence(item.category(),settings,fact.source(),fact.registrationId(),item.activityId()))
@@ -169,8 +216,7 @@ public class ServiceCreditChanges {
                 throw expired();
             store.deactivateCredit(item.id());
             store.setCredit(item.id(),after.toString());
-            for (var fact : facts)
-                for (var ref : selected) store.bindCredit(new CreditBinding(ref.planId(),ref.revisionId(),ref.project(),fact.id()));
+            bindRecords(store, facts.stream().map(CreditFact::id).toList(), selected);
         } else if (blockers.isEmpty()) {
             var preview = id();
             var expires = store.now().plusMinutes(10);

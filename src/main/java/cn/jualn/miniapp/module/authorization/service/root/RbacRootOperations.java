@@ -51,7 +51,7 @@ public final class RbacRootOperations {
 
     Receipt execute(Plan plan) {
         return db.writes.execute(tx -> {
-            Long epoch = db.jdbc.queryForObject("SELECT epoch FROM person_authority_epoch WHERE id=1 FOR UPDATE", Long.class);
+            Long epoch = db.offline.lockEpoch();
             if (epoch == null || !"ROOT".equals(db.mapper.lockGovernance())) throw rejected("Governance locks unavailable");
             validateIdentity(plan);
             var users = new ArrayList<Long>();
@@ -89,7 +89,7 @@ public final class RbacRootOperations {
                     before, db.state(plan.nextUserId())));
             var receipt = new Receipt(4, plan.operationId(), plan.environmentId(), plan.action().name(), now, List.copyOf(effects));
             persist(plan, receipt);
-            requireOne(db.jdbc.update("UPDATE person_authority_epoch SET epoch=epoch+1 WHERE id=1 AND epoch=?", epoch));
+            requireOne(db.offline.advanceEpoch(epoch));
             if (!db.mapper.rootUsers().equals(List.of(plan.nextUserId()))) throw rejected("Unique ROOT check failed");
             RbacOfflineAudit.verify(db.mapper, assignment);
             if (!rootReady(db.mapper.permissions(), db.mapper.roles())) throw rejected("ROOT is not ready after the operation");
@@ -163,20 +163,7 @@ public final class RbacRootOperations {
 
     private List<Impact> impacts(String root, LocalDateTime now) {
         if (root == null) return List.of();
-        return db.jdbc.query("""
-                SELECT 'DELEGATION' AS source_type, id, grantee_user_id, expires_at
-                FROM rbac_delegation_authority
-                WHERE root_assignment_id=? AND revoked_at IS NULL AND expires_at>?
-                UNION ALL
-                SELECT s.duty_code, s.id, s.grantee_user_id, s.expires_at
-                FROM person_business_scope s
-                JOIN rbac_user_role_assignment a ON a.id=s.assignment_id
-                LEFT JOIN rbac_delegation_authority d ON d.id=s.authority_id
-                WHERE s.revoked_at IS NULL AND s.expires_at>? AND a.revoked_at IS NULL
-                  AND (s.root_assignment_id=? OR (d.root_assignment_id=? AND d.revoked_at IS NULL AND d.expires_at>?))
-                ORDER BY source_type,id
-                """, (rs, row) -> new Impact(rs.getString(1), rs.getString(2), rs.getLong(3),
-                rs.getObject(4, LocalDateTime.class)), root, now, now, root, root, now);
+        return db.offline.impacts(root, now);
     }
 
     private void validateIdentity(Plan plan) {
@@ -247,14 +234,7 @@ public final class RbacRootOperations {
     }
 
     private List<Impact> independentAssignments() {
-        return db.reads.execute(tx -> db.jdbc.query("""
-                SELECT role_code, id, user_id, expires_at
-                FROM rbac_user_role_assignment
-                WHERE role_code<>'ROOT' AND revoked_at IS NULL AND NOT EXISTS (SELECT 1 FROM person_business_scope s WHERE s.assignment_id=rbac_user_role_assignment.id)
-                  AND granted_at<=UTC_TIMESTAMP(6) AND (expires_at IS NULL OR expires_at>UTC_TIMESTAMP(6))
-                ORDER BY user_id, role_code, id
-                """, (rs, row) -> new Impact(rs.getString(1), rs.getString(2), rs.getLong(3),
-                rs.getObject(4, LocalDateTime.class))));
+        return db.reads.execute(tx -> db.offline.independentAssignments());
     }
 
     private static void requireOne(int rows) {

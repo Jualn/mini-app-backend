@@ -95,22 +95,12 @@ public class AdminNotificationPlanQueries {
     private AdminNotificationPlanSummary loadSummary() {
         LocalDateTime todayStart = LocalDate.now(TimeConfig.BUSINESS_ZONE).atStartOfDay();
         LocalDateTime tomorrowStart = todayStart.plusDays(1);
-        return summary(todayStart, tomorrowStart);
-    }
-
-    private AdminNotificationPlanSummary summary(LocalDateTime todayStart, LocalDateTime tomorrowStart) {
+        var counts = notifyPlanMapper.summary(todayStart, tomorrowStart);
         return AdminNotificationPlanSummary.builder()
-                .pending(notifyPlanMapper.selectCount(new LambdaQueryWrapper<NotifyPlan>()
-                        .eq(NotifyPlan::getStatus, 0)))
-                .scheduledToday(notifyPlanMapper.selectCount(new LambdaQueryWrapper<NotifyPlan>()
-                        .ge(NotifyPlan::getSendAt, todayStart)
-                        .lt(NotifyPlan::getSendAt, tomorrowStart)))
-                .sentToday(notifyPlanMapper.selectCount(new LambdaQueryWrapper<NotifyPlan>()
-                        .eq(NotifyPlan::getStatus, 1)
-                        .ge(NotifyPlan::getSendAt, todayStart)
-                        .lt(NotifyPlan::getSendAt, tomorrowStart)))
-                .systemBroadcasts(notifyPlanMapper.selectCount(new LambdaQueryWrapper<NotifyPlan>()
-                        .eq(NotifyPlan::getSourceType, 3)))
+                .pending(counts.pending())
+                .scheduledToday(counts.scheduledToday())
+                .sentToday(counts.sentToday())
+                .systemBroadcasts(counts.systemBroadcasts())
                 .build();
     }
 

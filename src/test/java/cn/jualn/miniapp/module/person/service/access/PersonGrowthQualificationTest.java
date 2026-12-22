@@ -27,11 +27,23 @@ class PersonGrowthQualificationTest {
         var at=LocalDateTime.of(2026,11,1,0,0);when(facts.now()).thenReturn(at);
         var binding=new cn.jualn.miniapp.module.person.entity.ManagedPersonRows.Binding();binding.setId("binding");binding.setPersonId("person");binding.setStatus("ACTIVE");binding.setVerificationMethod("ROSTER_EXACT_MATCH");binding.setSourceReference("confirmed-roster");when(profiles.accountBinding(1)).thenReturn(binding);
         var profile=new cn.jualn.miniapp.module.person.entity.ManagedPersonRows.Profile();profile.setStatus("ACTIVE");when(profiles.profile("person")).thenReturn(profile);var h=head("FULL_PARTY_MEMBER");h.setMembershipVerification("UNKNOWN");when(facts.head("person")).thenReturn(h);
-        var org=new PersonRows.Organization();org.setId("branch");org.setName("branch");org.setType("PARTY_BRANCH");org.setStatus("ACTIVE");when(facts.organization("branch")).thenReturn(org);
-        var member=new PersonRows.Membership();member.setId("cycle");member.setOrganizationId("branch");member.setValidFrom(at.minusDays(1));when(facts.memberships("person")).thenReturn(List.of(member));
-        var local=new PersonRows.LocalMembership();local.setPresence("PRESENT");local.setMembershipId("cycle");local.setVerifiedAt(at.minusDays(1));local.setVerifiedBy(9);when(facts.localMembership("person","branch")).thenReturn(local);
-        assertEquals("person",service.requirePublisher(1,"branch","POLITICAL_BIRTHDAY"));assertTrue(service.member(1,"branch"));
-        member.setValidUntil(at);assertFalse(service.member(1,"branch"));assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->service.requirePublisher(1,"branch","GROWTH"));
+        var local = new cn.jualn.miniapp.module.person.mapper.PersonMapper.BranchMembership(
+                "branch", "branch", "cycle", at, null, "PRESENT", "cycle", 9L, at);
+        var stale = new cn.jualn.miniapp.module.person.mapper.PersonMapper.BranchMembership(
+                "other", "other", "current", at, null, "PRESENT", "prior", 9L, at);
+        var expired = new cn.jualn.miniapp.module.person.mapper.PersonMapper.BranchMembership(
+                "expired", "expired", "old", at.minusDays(1), at, "PRESENT", "old", 9L, at);
+        when(facts.branchMemberships("person", null)).thenReturn(List.of(local, stale, expired));
+        when(facts.branchMemberships("person", "branch")).thenReturn(List.of(local));
+        assertEquals("person", service.requirePublisher(1, "branch", "POLITICAL_BIRTHDAY"));
+        assertTrue(service.member(1, "branch"));
+        assertEquals(java.util.Set.of("branch"), service.memberships(1).branches());
+        verify(facts, never()).localMembership(anyString(), anyString());
+        h.setMembershipVerification("VERIFIED");
+        h.setMembershipVerifiedBy(9L);
+        h.setMembershipVerifiedAt(at);
+        assertEquals(java.util.Set.of("branch", "other"), service.memberships(1).branches());
+        assertThrows(ContractProblemException.class, () -> service.requirePublisher(1, "expired", "GROWTH"));
         binding.setVerificationMethod("LEGACY_UNVERIFIED");assertEquals(503,assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,()->service.currentPerson(1)).getStatus().value());
     }
 }

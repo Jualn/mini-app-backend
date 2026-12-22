@@ -66,24 +66,28 @@ public class ServiceSchedule {
     public record ItemCreditRevision(String planId, String revisionId, String project) {}
 
     private ItemDetail itemDetail(Item item) {
+        return itemDetail(item, ServiceCreditChanges.current(store, json, item));
+    }
+
+    private ItemDetail itemDetail(Item item, JsonNode credit) {
         return new ItemDetail(item.id(), item.organization(), item.category(), item.title(), stringId(item.activityId()),
-                item.status(), wireTime(item.createdAt()), json.convertValue(ServiceCreditChanges.current(store, json, item), ItemCredit.class));
+                item.status(), wireTime(item.createdAt()), json.convertValue(credit, ItemCredit.class));
     }
 
     public PageResult<ItemDetail> items(long actor, String organization, String category, int limit, String cursor) {
         var decision = authorization.decision(actor);
         var page = page("service-items", actor, limit, cursor, organization, category);
-        var results = new java.util.ArrayList<Item>();
-        boolean allowed = false;
+        var scopes = new ArrayList<ItemScope>();
         for (var type : category == null ? CATEGORIES : Set.of(category(category))) {
-            var scope = authorization.availableScope(decision,matching(ITEM_READ,type));
+            var scope = authorization.availableScope(decision, matching(ITEM_READ, type));
             if (scope.isEmpty() || organization != null && !scope.includes(organization)) continue;
-            allowed = true;
-            results.addAll(store.items(scope.filter(organization),type,0,Math.addExact(page.offset(),page.fetch())));
+            scopes.add(new ItemScope(type, scope.filter(organization)));
         }
-        if (!allowed) throw denied();
-        results.sort(java.util.Comparator.comparing(Item::createdAt).thenComparing(Item::id).reversed());
-        return page.fromWindow(results.stream().skip(page.offset()).limit(page.fetch()).map(this::itemDetail).toList());
+        if (scopes.isEmpty()) throw denied();
+        var window = page.fromWindow(store.items(scopes, page.offset(), page.fetch()));
+        var credits = ServiceCreditChanges.pageCredits(store, json, window.items());
+        return new PageResult<>(window.items().stream()
+                .map(row -> itemDetail(row.item(), credits.get(row.id()))).toList(), window.nextCursor());
     }
 
     public ItemDetail item(long actor, String itemId) {

@@ -169,7 +169,8 @@
 
     <select id="adminPage" resultType="cn.jualn.miniapp.module.article.entity.Article">
         SELECT
-        id,title,summary,category_id,publisher_id,publisher_org_id,publisher_name_snapshot,cover_attachment_id,comments_enabled,publish_status,revision,created_by,updated_by,created_at,updated_at,published_at,last_published_at,deleted_at,deleted_by
+        id,title,summary,category_id,publisher_id,publisher_org_id,publisher_name_snapshot,cover_attachment_id,comments_enabled,publish_status,revision,created_by,updated_by,created_at,updated_at,published_at,last_published_at,deleted_at,deleted_by,
+        <include refid="organizationRepresentation"/> AS organization_representation
         FROM article
         <include refid="adminFilter"/>
         ORDER BY

@@ -35,7 +35,7 @@ class PostAuditCallbackTest {
     @Test
     void onPass_shouldPublishWhenAllAuditLogsPassed() {
         PostAuditCallback callback = new PostAuditCallback(postMapper, new cn.jualn.miniapp.module.audit.service.history.AutomaticAuditHistory(contentAuditLogMapper), redisService);
-        when(contentAuditLogMapper.selectCount(any())).thenReturn(1L, 0L, 1L);
+        when(contentAuditLogMapper.allPassed(1, 7L, 1)).thenReturn(true);
 
         callback.onPass(7L, 1L);
 

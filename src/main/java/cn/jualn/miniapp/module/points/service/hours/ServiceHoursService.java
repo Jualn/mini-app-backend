@@ -84,14 +84,14 @@ public class ServiceHoursService {
                 ? people.historicalMembers(owner, start(session.from()),
                         start(session.through().plusDays(1)))
                 : people.registeredRoster(owner, now).stream().map(member -> member.personId()).distinct().sorted().toList();
-        var candidates = source.stream()
-                .filter(person -> organization == null || organization.equals(owner)
-                        || people.positiveOrganizations(person, now).contains(organization))
-                .filter(person -> stage == null || stage.equals(people.developmentStage(person, now)))
-                .map(this::personLabel)
+        var candidates = people.filterRoster(source, owner.equals(organization) ? null : organization,
+                stage == null ? Set.of() : Set.of(stage), now);
+        var names = people.personNames(candidates);
+        var labels = candidates.stream()
+                .map(person -> new PointsPersonLabel(person, names.get(person)))
                 .filter(person -> q == null || person.displayName().contains(q))
                 .toList();
-        return page("service-person-options", actor, limit, cursor, sessionId, organization, stage, q).sliceResult(candidates);
+        return page("service-person-options", actor, limit, cursor, sessionId, organization, stage, q).sliceResult(labels);
     }
 
     public JsonNode addParticipants(long actor, String sessionId, String key, JsonNode body) {
@@ -113,6 +113,12 @@ public class ServiceHoursService {
             if (mode != null && (!registrations || !"ASSIGN".equals(mode))) throw state("该活动不允许手工安排");
             var result = new ArrayList<Map<String,Object>>();
             var now = store.now();
+            // The item/session lock (and linked Activity lock, when present) serializes roster writes.
+            // Read capacity once, then account for only the rows this command successfully inserts.
+            // Keep registration attribution and member/current-time checks in original candidate order.
+            Long remaining = null;
+            boolean capacityRead = false;
+            Set<String> existing = null;
             for (String candidate : ids) {
                 Long registrationId = registrations ? numericId(candidate) : null;
                 String person;
@@ -124,12 +130,24 @@ public class ServiceHoursService {
                     person = candidate;
                     requireMember(person, context.item().organization(), people.now());
                 }
-                if (store.full(sessionId)) throw state("场次名额已满");
-                if (store.participant(sessionId, person) != null) throw duplicate();
+                if (!capacityRead) {
+                    remaining = store.remainingCapacity(sessionId);
+                    capacityRead = true;
+                }
+                if (remaining != null && remaining <= 0) throw state("场次名额已满");
+                // Selection has the whole bounded Person ID list. Registration identities are
+                // resolved at their original validation point, so do not pre-resolve those.
+                if (registrations) {
+                    if (store.participant(sessionId, person) != null) throw duplicate();
+                } else {
+                    if (existing == null) existing = new HashSet<>(store.existingParticipantIds(sessionId, ids));
+                    if (!existing.add(person)) throw duplicate();
+                }
                 var row = new Participant(sessionId, person, personLabel(person).displayName(),
                         registrations ? "ACTIVITY_REGISTRATION" : source, registrationId, "ASSIGNED",
                         null, null, 1, null);
                 store.insertParticipant(row, actor);
+                if (remaining != null) remaining--;
                 result.add(view(context.session(), row, now));
             }
             return wire("items", result);
@@ -156,7 +174,7 @@ public class ServiceHoursService {
         var page = page("service-assignments", user, limit, cursor, person);
         var now = store.now();
         return page.result(store.assignments(person, page.offset(), page.fetch()).stream()
-                .map(row -> assignment(context(row.sessionId()), row, now)).toList());
+                .map(row -> assignment(new Context(row.item(), row.session()), row.participant(), now)).toList());
     }
 
     public Map<String,Object> assignment(long user, String sessionId) {
@@ -211,6 +229,7 @@ public class ServiceHoursService {
             if (manual != "MANUAL".equals(context.session().mode())) throw state("场次认定方式不匹配");
             var result = new ArrayList<Map<String,Object>>();
             var seen = new HashSet<String>();
+            Set<String> eligible = null;
             for (var input : inputs) {
                 String person = id(input, "personId");
                 if (!seen.add(person)) throw invalid("personId");
@@ -219,8 +238,12 @@ public class ServiceHoursService {
                     fields(input, "personId", "minutes", "reason");
                     var row = store.participant(sessionId,person);
                     if (row == null) {
-                        if (store.allocation(context.item().id()) != null) throw state("活动参与人须先完成报名安排");
-                        row = manualParticipant(actor, context, person, "MANUAL");
+                        if (eligible == null) {
+                            if (store.allocation(context.item().id()) != null) throw state("活动参与人须先完成报名安排");
+                            eligible = new HashSet<>(historicalRoster(context));
+                        }
+                        if (!eligible.contains(person)) throw missing();
+                        row = insertManualParticipant(actor, context, person, "MANUAL");
                     } else if (row.recordId()!=null || !"ASSIGNED".equals(row.state())) throw duplicate();
                     verifyRegistration(context.item(),row);
                     result.add(view(recognize(actor, row, "MANUAL", recognizedMinutes(input, "minutes", context.item().category()),
@@ -340,16 +363,20 @@ public class ServiceHoursService {
         return new Context(item, session);
     }
 
-    public Participant manualParticipant(long actor, Context context, String person, String source) {
-        if (!people.historicalMembers(context.item().organization(), start(context.session().from()),
-                start(context.session().through().plusDays(1))).contains(person)) throw missing();
-        return addManualParticipant(actor, context, person, source);
+    private List<String> historicalRoster(Context context) {
+        return people.historicalMembers(context.item().organization(), start(context.session().from()),
+                start(context.session().through().plusDays(1)));
     }
 
-    public Participant addManualParticipant(long actor, Context context, String person, String source) {
-        var row = store.participant(context.session().id(), person);
-        if (row != null) throw duplicate();
-        row = new Participant(context.session().id(), person, personLabel(person).displayName(), source, null, "ASSIGNED",
+    public Participant manualParticipant(long actor, Context context, String person, String source) {
+        if (!historicalRoster(context).contains(person)) throw missing();
+        if (store.participant(context.session().id(), person) != null) throw duplicate();
+        return insertManualParticipant(actor, context, person, source);
+    }
+
+    /** Caller has locked or created the session and established that this participant is absent. */
+    public Participant insertManualParticipant(long actor, Context context, String person, String source) {
+        var row = new Participant(context.session().id(), person, personLabel(person).displayName(), source, null, "ASSIGNED",
                 null, null, 1, null);
         store.insertParticipant(row, actor);
         return row;

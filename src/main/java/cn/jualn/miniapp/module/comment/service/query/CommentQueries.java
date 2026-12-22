@@ -41,7 +41,8 @@ public class CommentQueries {
 
         LambdaQueryWrapper<Comment> wrapper = new LambdaQueryWrapper<Comment>()
                 .select(Comment::getId, Comment::getContent, Comment::getImageUrl,
-                        Comment::getReplyCount, Comment::getCreatedAt, Comment::getUserId, Comment::getMentorEvidence)
+                        Comment::getReplyCount, Comment::getCreatedAt, Comment::getUserId, Comment::getMentorEvidence,
+                        Comment::getMentorAttribution, Comment::getQuestionVersion, Comment::getFirstPublishedAt)
                 .eq(Comment::getTargetType, query.getTargetType().getCode())
                 .eq(Comment::getTargetId, targetId)
                 .eq(Comment::getStatus, CommentStatus.NORMAL.getCode())
@@ -70,7 +71,7 @@ public class CommentQueries {
             list.get(i).setReplyPermission(permission);
             if (qa) {
                 list.get(i).setKind("MENTOR_ANSWER");
-                list.get(i).setMentorAnswer(mentorAnswers.getObject().attribution(comments.get(i).getId()));
+                list.get(i).setMentorAnswer(mentorAnswers.getObject().attribution(comments.get(i)));
             }
         }
 

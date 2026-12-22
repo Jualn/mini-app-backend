@@ -67,7 +67,7 @@ mybatis-plus:
     banner: false
     db-config:
       logic-delete-field: deletedAt # logical delete field
-      logic-delete-value: "now()" # deletedAt set by MetaObjectHandler (app-generated); database NOW() is fallback only
+      logic-delete-value: "now()" # SQL expression used for MyBatis-Plus logical deletes
       logic-not-delete-value: "NULL" # value used when not deleted
       id-type: auto # auto-increment primary key strategy
   mapper-locations: classpath*:/mapper/*.xml

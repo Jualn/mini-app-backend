@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="cn.jualn.miniapp.module.publicevent.mapper.PublicEventSubscriptionMapper">
+    <select id="selectActiveByUserAndExamIds" resultType="cn.jualn.miniapp.module.publicevent.entity.PublicEventSubscription">
+        SELECT id, exam_info_id, user_id, notify_enable, status, created_at, updated_at
+        FROM exam_subscription
+        WHERE user_id = #{userId} AND status = #{status}
+        <choose>
+            <when test="examIds != null and !examIds.isEmpty()">
+                AND exam_info_id IN
+                <foreach collection="examIds" item="examId" open="(" separator="," close=")">#{examId}</foreach>
+            </when>
+            <otherwise>AND 1 = 0</otherwise>
+        </choose>
+    </select>
+</mapper>

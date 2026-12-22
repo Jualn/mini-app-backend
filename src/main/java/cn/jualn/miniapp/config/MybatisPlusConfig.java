@@ -1,7 +1,5 @@
 package cn.jualn.miniapp.config;
 
-import cn.jualn.miniapp.config.TimeConfig;
-
 import cn.jualn.miniapp.common.time.PlatformTime;
 import com.baomidou.mybatisplus.annotation.DbType;
 import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
@@ -17,7 +15,7 @@ import java.time.LocalDateTime;
 /**
  * MyBatis-Plus configuration
  * 1. pagination plugin
- * 2. autofill created_at / updated_at / agreed_at / deleted_at
+ * 2. autofill created_at / updated_at / agreed_at
  * <p>
  * Auto-fill timestamps are business datetime (Asia/Shanghai), sourced from the
  * unified {@link TimeConfig#applicationClock()} and converted through
@@ -48,8 +46,7 @@ public class MybatisPlusConfig {
      * TableField(fill = FieldFill.INSERT) fills created_at
      * TableField(fill = FieldFill.INSERT_UPDATE) fills updated_at
      * <p>
-     * deletedAt is set on logical delete (updateFill) to an application-generated
-     * timestamp, replacing the previous database NOW().
+     * Logical deletion uses the configured SQL expression. Ordinary updates must never fill deletedAt.
      */
     @Bean
     public MetaObjectHandler metaObjectHandler(Clock clock) {
@@ -66,7 +63,6 @@ public class MybatisPlusConfig {
             public void updateFill(MetaObject metaObject) {
                 LocalDateTime now = PlatformTime.businessNow(clock);
                 this.strictUpdateFill(metaObject, "updatedAt", LocalDateTime.class, now);
-                this.strictUpdateFill(metaObject, "deletedAt", LocalDateTime.class, now);
             }
         };
     }

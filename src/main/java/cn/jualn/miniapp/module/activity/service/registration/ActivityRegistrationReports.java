@@ -58,8 +58,9 @@ public class ActivityRegistrationReports {
             return new ActivityRegistrationPage(List.of(), page, pageSize, 0);
         }
         long offset = Math.multiplyExact((long) page - 1L, pageSize);
-        List<ActivityRegistrationDetails> items = registrationMapper.pageContract(activityId, status, offset, pageSize)
-                .stream().map(row -> records.detail(row, parse(activity.getFormSchema()))).toList();
+        var rows = registrationMapper.pageContract(activityId, status, offset, pageSize);
+        List<ActivityRegistrationDetails> items = rows.isEmpty() ? List.of()
+                : records.adminDetails(rows, parse(activity.getFormSchema()));
         return new ActivityRegistrationPage(items, page, pageSize,
                 registrationMapper.countContract(activityId, status));
     }

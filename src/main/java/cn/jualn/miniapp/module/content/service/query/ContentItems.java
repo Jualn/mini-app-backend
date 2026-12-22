@@ -8,9 +8,11 @@ import cn.jualn.miniapp.module.content.mapper.AdminContentListRow;
 import cn.jualn.miniapp.module.post.service.dictionary.PostOrganizationService;
 import cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess;
 import cn.jualn.miniapp.module.post.service.mentor.MentorQuestions;
+import cn.jualn.miniapp.module.post.api.MentorQuestionFacts.Summary;
 import cn.jualn.miniapp.module.user.enums.UserStatus;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
@@ -25,17 +27,32 @@ class ContentItems {
     private final CommentGovernanceService commentService;
     private final GrowthRecordAccess growthAccess;
 
-    AdminContentItem item(AdminContentListRow row) {
-        AdminContentItem item = new AdminContentItem();
-        copyListFields(row, item);
-        item.setAvailableActions(availableActions(row));
-        return item;
+    List<AdminContentItem> items(List<AdminContentListRow> rows) {
+        var questionIds = rows.stream().filter(ContentItems::mentorQuestion)
+                .map(AdminContentListRow::getId).distinct().toList();
+        Map<Long, Summary> summaries = questionIds.isEmpty() ? Map.of()
+                : mentorQuestions.getObject().summaries(questionIds);
+        var restoreIds = rows.stream().filter(ContentItems::restoreCandidate)
+                .map(AdminContentListRow::getId).distinct().toList();
+        Set<Long> restorable = restoreIds.isEmpty() ? Set.of() : commentService.restorableIds(restoreIds);
+        return rows.stream().map(row -> {
+            var item = new AdminContentItem();
+            copyListFields(row, item);
+            if (mentorQuestion(row)) item.setQaSummary(summaries.get(row.getId()));
+            item.setAvailableActions(availableActions(row, restorable.contains(row.getId())));
+            return item;
+        }).toList();
+    }
+
+    private static boolean mentorQuestion(AdminContentListRow row) {
+        return "post".equals(row.getType()) && "MENTOR_QA".equals(row.getPostType());
     }
 
     AdminContentDetail detail(AdminContentDetailRow row) {
         AdminContentDetail detail = new AdminContentDetail();
         copyListFields(row, detail);
-        detail.setAvailableActions(availableActions(row));
+        if (mentorQuestion(row)) detail.setQaSummary(mentorQuestions.getObject().summary(row.getId()));
+        detail.setAvailableActions(availableActions(row, restoreCandidate(row) && commentService.canRestore(row.getId())));
         detail.setContent(row.getContent());
         detail.setRejectReason(row.getRejectReason());
 
@@ -67,9 +84,7 @@ class ContentItems {
         item.setShareCount(row.getShareCount());
         item.setPublishedAt(row.getPublishedAt());
         item.setUpdatedAt(row.getUpdatedAt());
-        if ("post".equals(row.getType()) && "MENTOR_QA".equals(row.getPostType())) {
-            item.setQaSummary(mentorQuestions.getObject().summary(row.getId()));
-        }
+
     }
 
     static AdminContentItem.PostOrganization organization(AdminContentListRow row,
@@ -111,7 +126,14 @@ class ContentItems {
         }).toList());
     }
 
-    private List<String> availableActions(AdminContentListRow row) {
+    private static boolean restoreCandidate(AdminContentListRow row) {
+        return "comment".equals(row.getType()) && "removed".equals(row.getStatus())
+                && row.getRawStatus() != null
+                && row.getRawStatus() == CommentStatus.ADMIN_DELETED.getCode()
+                && "approved".equals(row.getAuditStatus());
+    }
+
+    private List<String> availableActions(AdminContentListRow row, boolean restorable) {
         List<String> actions = new ArrayList<>();
         if ("post".equals(row.getType()) && "published".equals(row.getStatus())) {
             actions.add(Boolean.TRUE.equals(row.getPinned()) ? "unpin" : "pin");
@@ -119,10 +141,7 @@ class ContentItems {
             actions.add("take-down");
         } else if ("comment".equals(row.getType()) && "published".equals(row.getStatus())) {
             actions.add("take-down");
-        } else if ("comment".equals(row.getType()) && "removed".equals(row.getStatus())
-                && row.getRawStatus() != null
-                && row.getRawStatus() == CommentStatus.ADMIN_DELETED.getCode()
-                && "approved".equals(row.getAuditStatus()) && commentService.canRestore(row.getId())) {
+        } else if (restoreCandidate(row) && restorable) {
             actions.add("restore");
         }
         return actions;

@@ -44,9 +44,9 @@ public class MediaContentService {
         }
         if(file.getStatus()!=1 || file.getBoundTargetId()==null)throw missing();
         TargetType type=TargetType.fromCode(file.getTargetType());
-        if(type==TargetType.POST && attachments.selectCount(new LambdaQueryWrapper<MediaAttachment>()
+        if(type==TargetType.POST && !attachments.exists(new LambdaQueryWrapper<MediaAttachment>()
                 .eq(MediaAttachment::getTargetType,type.getCode()).eq(MediaAttachment::getTargetId,file.getBoundTargetId())
-                .eq(MediaAttachment::getObjectKey,file.getObjectKey()).eq(MediaAttachment::getDeleted,false))==0 && !(admin && growth.retainedFor(id,file.getBoundTargetId())))throw missing();
+                .eq(MediaAttachment::getObjectKey,file.getObjectKey()).eq(MediaAttachment::getDeleted,false)) && !(admin && growth.retainedFor(id,file.getBoundTargetId())))throw missing();
         var matching=policies.stream().filter(p->p.targetType()==type).toList();
         if(matching.size()!=1)throw missing();
         boolean allowed=admin?actor!=null && matching.get(0).mayReadAdmin(file.getBoundTargetId(),file.getObjectKey(),actor)

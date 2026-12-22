@@ -198,6 +198,13 @@ public class PointsPlanService {
         return row;
     }
 
+    public Set<String> projectsThrough(String plan, java.time.LocalDate through) {
+        var projects = new java.util.HashSet<String>();
+        for (var revision : plans.effectiveThrough(plan, through))
+            policy(revision).path("rules").forEach(rule -> projects.add(rule.path("project").asText()));
+        return projects;
+    }
+
     public Revision requireRevision(String plan, String revision) {
         var row = plans.revision(plan, revision);
         if (row == null) throw missingPlan();

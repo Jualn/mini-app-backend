@@ -46,6 +46,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -134,6 +136,12 @@ class LearningTaskRecipientDisplayTest {
         var persons = mock(PersonBusinessScopes.class);
         var catalog = mock(PersonCatalog.class);
         var names = mock(LearningRecipientReader.class);
+        when(scopes.coveredRecipients(anyList(), anyList(), anyBoolean())).thenAnswer(call ->
+                call.<List<AssignmentSubject>>getArgument(0).stream().filter(subject ->
+                        call.<Boolean>getArgument(2) ? scopes.optionCovered(subject.type(),
+                                subject.personId() == null ? subject.userId() : subject.personId(), call.getArgument(1))
+                                : scopes.selectedRecipientCovered(subject, call.getArgument(1)))
+                        .map(AssignmentSubject::key).collect(java.util.stream.Collectors.toSet()));
         var reader = new LearningTaskRecipientDisplays(scopes, persons, catalog, names);
         var person = AssignmentSubject.person("person-1");
         var account = AssignmentSubject.account(42L);
@@ -152,9 +160,10 @@ class LearningTaskRecipientDisplayTest {
         when(names.selectedNames(true, List.of("42"))).thenReturn(List.of(
                 new LearningRecipientReader.Item("42", null, "学习账号", null)));
         when(persons.now()).thenReturn(now);
-        when(persons.positiveOrganizations("person-1", now)).thenReturn(List.of("org-1", "org-2"));
-        when(persons.organizationName("org-1")).thenReturn("第一党支部");
-        when(persons.developmentStageForDisplay("person-1", now)).thenReturn(null);
+        when(persons.positiveOrganizationFacts(List.of("person-1"), now)).thenReturn(Map.of("person-1", List.of(
+                new cn.jualn.miniapp.module.person.api.OrganizationFact("org-1", "第一党支部", "ACTIVE"),
+                new cn.jualn.miniapp.module.person.api.OrganizationFact("org-2", "hidden", "ACTIVE"))));
+        when(persons.developmentStages(List.of("person-1"), now, false)).thenReturn(Map.of());
         when(catalog.value()).thenReturn(new PersonCatalog.Catalog("test", "PROPOSED", List.of()));
 
         var result = reader.assignments(9L, 1L, List.of(person, account, unavailable, hidden));

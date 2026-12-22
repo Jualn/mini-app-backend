@@ -61,4 +61,9 @@
         <if test="before != null">AND (submitted_at &lt; #{before} OR (submitted_at = #{before} AND id &lt; #{beforeId}))</if>
         ORDER BY submitted_at DESC, id DESC LIMIT #{limit}
     </select>
+
+    <select id="formCounts" resultType="cn.jualn.miniapp.module.activity.mapper.ActivityRegistrationMapper$FormCounts">
+        SELECT COUNT(CASE WHEN status = 1 THEN 1 END) AS submitted, COUNT(*) > 0 AS frozen
+        FROM activity_registration WHERE activity_id = #{id}
+    </select>
 </mapper>

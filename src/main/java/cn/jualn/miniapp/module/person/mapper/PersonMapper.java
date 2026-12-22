@@ -4,6 +4,7 @@ import cn.jualn.miniapp.module.person.api.OrganizationGroup;
 import cn.jualn.miniapp.module.person.api.PersonCohort;
 import cn.jualn.miniapp.module.person.model.PersonSummary;
 import cn.jualn.miniapp.common.web.NameRow;
+import cn.jualn.miniapp.module.person.api.OrganizationFact;
 import cn.jualn.miniapp.module.person.entity.PersonRows.Event;
 import cn.jualn.miniapp.module.person.entity.PersonRows.Head;
 import cn.jualn.miniapp.module.person.entity.PersonRows.LocalMembership;
@@ -61,6 +62,17 @@ public interface PersonMapper {
 
     Organization organization(String id);
 
+    List<OrganizationFact> organizationRows(@Param("ids") List<String> ids);
+
+    default java.util.Map<String, OrganizationFact> organizationFacts(List<String> ids) {
+        var result = new java.util.HashMap<String, OrganizationFact>();
+        for (int start = 0; start < ids.size(); start += 100) {
+            var window = ids.subList(start, Math.min(start + 100, ids.size()));
+            for (var row : organizationRows(window)) result.put(row.organizationId(), row);
+        }
+        return result;
+    }
+
     record PartyOrganizations(boolean platform, List<String> organizationIds, List<String> partyTypes,
                               String type, String q, int limit, long offset) {
     }
@@ -72,6 +84,12 @@ public interface PersonMapper {
     List<NameRow> organizationNames(@Param("ids") List<String> ids);
 
     List<Membership> memberships(String person);
+
+    record BranchMembership(String organizationId, String name, String membershipId, LocalDateTime validFrom,
+                            LocalDateTime validUntil, String presence, String localCycle, Long verifiedBy,
+                            LocalDateTime verifiedAt) {}
+    List<BranchMembership> branchMemberships(@Param("person") String person, @Param("organization") String organization);
+    java.util.Set<String> activeBranches(@Param("ids") List<String> ids);
 
     Scope scope(String id);
 

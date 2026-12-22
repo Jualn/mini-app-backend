@@ -35,7 +35,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.Objects;
@@ -80,11 +79,38 @@ public class PersonBusinessScopes {
     public DeliveryBinding deliveryBinding(String personId) {
         var profile = managed.profile(personId);
         if (profile == null) return null;
-        var binding = managed.personBinding(personId);
+        return deliveryBinding(profile, managed.personBinding(personId));
+    }
+
+    public Map<String, DeliveryBinding> deliveryBindings(List<String> persons) {
+        var result = new HashMap<String, DeliveryBinding>();
+        for (int i = 0; i < persons.size(); i += 100) {
+            var window = persons.subList(i, Math.min(i + 100, persons.size()));
+            var bindings = mapper.personBindings(window).stream()
+                    .collect(Collectors.toMap(ManagedPersonRows.Binding::getPersonId, Function.identity()));
+            for (var profile : mapper.recipientProfiles(window))
+                result.put(profile.getId(), deliveryBinding(profile, bindings.get(profile.getId())));
+        }
+        return result;
+    }
+
+    private DeliveryBinding deliveryBinding(ManagedPersonRows.Profile profile, ManagedPersonRows.Binding binding) {
         if (binding != null && !PersonBindingTrust.trusted(binding))
             return new DeliveryBinding("VERIFICATION_REQUIRED", null, null);
         return new DeliveryBinding(profile.getStatus(), binding == null ? null : binding.getUserId(),
                 binding == null ? null : binding.getId());
+    }
+
+    public Map<Long, String> trustedBoundPersons(List<Long> users) {
+        var result = new HashMap<Long, String>();
+        var ids = users.stream().distinct().toList();
+        for (int start = 0; start < ids.size(); start += 100) {
+            var window = ids.subList(start, Math.min(start + 100, ids.size()));
+            for (var binding : mapper.recipientBindings(window)) {
+                if (PersonBindingTrust.trusted(binding)) result.put(binding.getUserId(), binding.getPersonId());
+            }
+        }
+        return result;
     }
 
     public String trustedBoundPerson(long userId) {
@@ -120,20 +146,24 @@ public class PersonBusinessScopes {
         requireOrganization(organization);
         // corruptFacts includes the same head/event/revision check as corruptPerson for every person.
         if (facts.corruptSource() != 0 || facts.corruptFacts() != 0) throw unavailable();
+        return Set.copyOf(verifiedCycles(organization, persons, at).keySet());
+    }
+
+    private Map<String, String> verifiedCycles(String organization, List<String> persons, LocalDateTime at) {
         var heads = mapper.recipientHeads(persons).stream()
                 .collect(Collectors.toMap(PersonRows.Head::getPersonId, Function.identity()));
         var locals = mapper.recipientLocalFacts(persons, organization).stream()
                 .collect(Collectors.toMap(PersonRows.LocalMembership::getPersonId, Function.identity()));
         var memberships = mapper.recipientMemberships(persons, organization).stream()
                 .collect(Collectors.groupingBy(PersonRows.Membership::getPersonId));
-        Set<String> present = new HashSet<>();
+        var present = new HashMap<String, String>();
         for (String person : persons) {
             var fact = PersonProjection.localMembership(person, organization, heads.get(person), locals.get(person),
                     memberships.getOrDefault(person, List.of()), at);
             if (fact.verification() != Verification.VERIFIED) throw unavailable();
-            if ("PRESENT".equals(fact.presence()) && fact.membershipId() != null) present.add(person);
+            if ("PRESENT".equals(fact.presence()) && fact.membershipId() != null) present.put(person, fact.membershipId());
         }
-        return Set.copyOf(present);
+        return present;
     }
 
     public String boundPerson(long userId) {
@@ -153,9 +183,27 @@ public class PersonBusinessScopes {
         return profile == null ? null : new PersonLifecycle(profile.getStatus());
     }
 
+    public Map<String, String> personNames(List<String> personIds) {
+        var names = new HashMap<String, String>();
+        for (int start = 0; start < personIds.size(); start += 250) {
+            var window = personIds.subList(start, Math.min(start + 250, personIds.size()));
+            for (var row : managed.personNames(window)) names.put(row.id(), row.name());
+        }
+        return names;
+    }
+
     public String personName(String personId) {
         var profile = managed.profile(personId);
         return profile == null ? null : profile.getRealName();
+    }
+
+    public Map<String, Integer> admissionYears(List<String> persons) {
+        var result = new HashMap<String, Integer>();
+        for (int i = 0; i < persons.size(); i += 100) {
+            var window = persons.subList(i, Math.min(i + 100, persons.size()));
+            for (var row : mapper.admissionYears(window)) result.put(row.personId(), row.year());
+        }
+        return result;
     }
 
     public Integer admissionYear(String person) { return facts.admissionYear(person); }
@@ -223,9 +271,21 @@ public class PersonBusinessScopes {
     public List<RegisteredMember> registeredRoster(String organization, LocalDateTime at) {
         requireOrganization(organization);
         var members = mapper.currentMembers(organization, at);
-        for (var member : members)
-            if (!member.membershipId().equals(cycle(member.personId(), organization, at))) throw unavailable();
+        if (members.isEmpty()) return members;
+        if (facts.corruptSource() != 0 || facts.corruptFacts() != 0) throw unavailable();
+        for (int start = 0; start < members.size(); start += 100) {
+            var window = members.subList(start, Math.min(start + 100, members.size()));
+            var cycles = verifiedCycles(organization, window.stream().map(RegisteredMember::personId).toList(), at);
+            for (var member : window)
+                if (!member.membershipId().equals(cycles.get(member.personId()))) throw unavailable();
+        }
         return members;
+    }
+
+    public List<HistoricalMemberOption> importMembers(String organization, LocalDateTime from, LocalDateTime until) {
+        if (facts.organization(organization) == null) throw missing();
+        verifyDirectoryFacts();
+        return mapper.importMembers(organization, from, until);
     }
 
     public List<String> historicalMembers(String organization, LocalDateTime from, LocalDateTime until) {
@@ -295,10 +355,56 @@ public class PersonBusinessScopes {
         if (stages.stream().anyMatch(id -> !catalog.confirmed(id))) throw unavailable();
     }
 
+    /** Preserve the owner roster order. Only require stage evidence after the organization filter passes. */
+    public List<String> filterRoster(List<String> source, String organization, Set<String> stages, LocalDateTime at) {
+        if (source.isEmpty() || organization == null && stages.isEmpty()) return source;
+        verifyDirectoryFacts();
+        var result = new java.util.ArrayList<String>();
+        for (int i = 0; i < source.size(); i += 100) {
+            var window = source.subList(i, Math.min(i + 100, source.size()));
+            var heads = mapper.recipientHeads(window).stream()
+                    .collect(Collectors.toMap(PersonRows.Head::getPersonId, Function.identity()));
+            var members = organization == null ? null : positiveMembers(window, organization, heads, at);
+            for (var person : window) {
+                if (members != null && !members.contains(person)) continue;
+                if (!stages.isEmpty()) {
+                    var stage = verifiedStage(heads.get(person), at);
+                    if (stage == null || !stages.contains(stage)) continue;
+                }
+                result.add(person);
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    private Set<String> positiveMembers(List<String> persons, String organization,
+                                        Map<String, PersonRows.Head> heads, LocalDateTime at) {
+        var rows = mapper.candidateMemberships(persons);
+        var orgs = facts.organizationFacts(rows.stream().map(PersonRows.Membership::getOrganizationId).distinct().toList());
+        for (var row : rows) {
+            if (!orgs.containsKey(row.getOrganizationId())) throw unavailable();
+        }
+        var target = orgs.get(organization);
+        if (target == null || !"ACTIVE".equals(target.status())) return Set.of();
+        var locals = mapper.recipientLocalFacts(persons, organization).stream()
+                .collect(Collectors.toMap(PersonRows.LocalMembership::getPersonId, Function.identity()));
+        var current = rows.stream().filter(row -> organization.equals(row.getOrganizationId()))
+                .collect(Collectors.groupingBy(PersonRows.Membership::getPersonId));
+        var members = new java.util.HashSet<String>();
+        current.forEach((person, memberships) -> {
+            var local = PersonProjection.localMembership(person, organization, heads.get(person), locals.get(person), memberships, at);
+            if (local.verification() == Verification.VERIFIED && "PRESENT".equals(local.presence())) members.add(person);
+        });
+        return members;
+    }
+
     public String developmentStage(String person, LocalDateTime at) {
         if (facts.corruptSource() != 0 || facts.corruptFacts() != 0 || facts.corruptPerson(person) != 0)
             throw unavailable();
-        var h = facts.head(person);
+        return verifiedStage(facts.head(person), at);
+    }
+
+    private String verifiedStage(PersonRows.Head h, LocalDateTime at) {
         if (h == null || !"VERIFIED".equals(h.getIdentityVerification())) throw unavailable();
         if (!"RECORDED".equals(h.getIdentityPresence())) return null;
         if (!"ACTIVE".equals(h.getIdentityStatus()) || h.getIdentityValidFrom().isAfter(at) || (h.getIdentityValidUntil() != null && !h.getIdentityValidUntil().isAfter(at)))
@@ -318,6 +424,10 @@ public class PersonBusinessScopes {
                 throw failure;
             return null;
         }
+    }
+
+    public Map<String, OrganizationFact> organizationFacts(List<String> ids) {
+        return facts.organizationFacts(ids);
     }
 
     public OrganizationFact organizationFact(String id) {
@@ -344,16 +454,94 @@ public class PersonBusinessScopes {
             throw unavailable();
         var rows = facts.memberships(person);
         var head = facts.head(person);
-        var result = new java.util.TreeSet<String>();
-        for (var row : rows) {
-            var org = facts.organization(row.getOrganizationId());
+        var ids = rows.stream().map(PersonRows.Membership::getOrganizationId).distinct().toList();
+        var organizations = facts.organizationFacts(ids);
+        var active = ids.stream().filter(id -> {
+            var org = organizations.get(id);
             if (org == null) throw unavailable();
-            if (!"ACTIVE".equals(org.getStatus())) continue;
-            var local = PersonProjection.localMembership(person, org.getId(), head, facts.localMembership(person, org.getId()), rows, at);
+            return "ACTIVE".equals(org.status());
+        }).toList();
+        var locals = new HashMap<String, PersonRows.LocalMembership>();
+        for (int start = 0; start < active.size(); start += 100) {
+            var window = active.subList(start, Math.min(start + 100, active.size()));
+            for (var row : mapper.candidateLocalFacts(List.of(person), window))
+                locals.put(row.getOrganizationId(), row);
+        }
+        var result = new java.util.TreeSet<String>();
+        for (var id : active) {
+            var local = PersonProjection.localMembership(person, id, head, locals.get(id), rows, at);
             if (local.verification() == Verification.VERIFIED && "PRESENT".equals(local.presence()))
-                result.add(org.getId());
+                result.add(id);
         }
         return List.copyOf(result);
+    }
+
+    /** Page-local positive organization evidence, including names from the same snapshot.
+     * The global corruptFacts proof includes the entire corruptPerson predicate.
+     */
+    public Map<String, List<OrganizationFact>> positiveOrganizationFacts(List<String> people, LocalDateTime at) {
+        if (people.isEmpty()) return Map.of();
+        verifyDirectoryFacts();
+        var result = new HashMap<String, List<OrganizationFact>>();
+        var ids = people.stream().distinct().toList();
+        for (int start = 0; start < ids.size(); start += 100) {
+            var window = ids.subList(start, Math.min(start + 100, ids.size()));
+            var heads = mapper.recipientHeads(window).stream()
+                    .collect(Collectors.toMap(PersonRows.Head::getPersonId, Function.identity()));
+            var memberships = mapper.candidateMemberships(window).stream()
+                    .collect(Collectors.groupingBy(PersonRows.Membership::getPersonId));
+            var organizations = facts.organizationFacts(memberships.values().stream().flatMap(List::stream)
+                    .map(PersonRows.Membership::getOrganizationId).distinct().toList());
+            for (var rows : memberships.values()) for (var row : rows)
+                if (!organizations.containsKey(row.getOrganizationId())) throw unavailable();
+            var active = organizations.values().stream().filter(o -> "ACTIVE".equals(o.status()))
+                    .map(OrganizationFact::organizationId).sorted().toList();
+            record Pair(String person, String organization) {}
+            var locals = new HashMap<Pair, PersonRows.LocalMembership>();
+            for (int i = 0; i < active.size(); i += 100)
+                for (var row : mapper.candidateLocalFacts(window, active.subList(i, Math.min(i + 100, active.size()))))
+                    locals.put(new Pair(row.getPersonId(), row.getOrganizationId()), row);
+            for (var person : window) {
+                var rows = memberships.getOrDefault(person, List.of());
+                var positive = new java.util.ArrayList<OrganizationFact>();
+                for (var organization : rows.stream().map(PersonRows.Membership::getOrganizationId)
+                        .distinct().sorted().toList()) {
+                    var fact = organizations.get(organization);
+                    if (!"ACTIVE".equals(fact.status())) continue;
+                    var local = PersonProjection.localMembership(person, organization, heads.get(person),
+                            locals.get(new Pair(person, organization)), rows, at);
+                    if (local.verification() == Verification.VERIFIED && "PRESENT".equals(local.presence()))
+                        positive.add(fact);
+                }
+                result.put(person, List.copyOf(positive));
+            }
+        }
+        return result;
+    }
+
+    /** Optional display failures are handled inside the transaction; strict filters still fail closed. */
+    public Map<String, String> developmentStages(List<String> people, LocalDateTime at, boolean required) {
+        if (people.isEmpty()) return Map.of();
+        if (facts.corruptSource() != 0 || facts.corruptFacts() != 0) {
+            if (required) throw unavailable();
+            return Map.of();
+        }
+        var result = new HashMap<String, String>();
+        var ids = people.stream().distinct().toList();
+        for (int start = 0; start < ids.size(); start += 100) {
+            var window = ids.subList(start, Math.min(start + 100, ids.size()));
+            var heads = mapper.recipientHeads(window).stream()
+                    .collect(Collectors.toMap(PersonRows.Head::getPersonId, Function.identity()));
+            for (var person : window) {
+                try {
+                    var stage = verifiedStage(heads.get(person), at);
+                    if (stage != null) result.put(person, stage);
+                } catch (ContractProblemException failure) {
+                    if (required || failure.getStatus() != HttpStatus.SERVICE_UNAVAILABLE) throw failure;
+                }
+            }
+        }
+        return result;
     }
 
     public List<String> completeMemberships(String person, LocalDateTime now) {
@@ -362,7 +550,13 @@ public class PersonBusinessScopes {
         var h = facts.head(person);
         if (h == null || !"VERIFIED".equals(h.getMembershipVerification())) throw unavailable();
         var rows = facts.memberships(person);
-        for (var m : rows) requireOrganization(m.getOrganizationId());
+        var ids = rows.stream().map(PersonRows.Membership::getOrganizationId).distinct().toList();
+        var organizations = facts.organizationFacts(ids);
+        for (var id : ids) {
+            var org = organizations.get(id);
+            if (org == null) throw missing();
+            if (!"ACTIVE".equals(org.status())) throw conflict();
+        }
         return PersonProjection.memberships(person, h, rows, now).currentMemberships().stream().map(m -> m.organizationId()).toList();
     }
 
@@ -370,6 +564,63 @@ public class PersonBusinessScopes {
         var org = facts.organization(id);
         if (org == null) throw missing();
         if (!"ACTIVE".equals(org.getStatus())) throw conflict();
+    }
+
+    /** Evaluate in caller order. A verified match overrides unknown membership, never a missing or inactive scope. */
+    public boolean allInAnyOrganization(List<String> persons, List<String> organizations, LocalDateTime at) {
+        if (persons.isEmpty()) return true;
+        return organizationCoverage(persons, organizations, at, true).containsAll(persons);
+    }
+
+    /** Exact current positive coverage, preserving caller order and unknown-evidence rejection. */
+    public Set<String> peopleInAnyOrganization(List<String> persons, List<String> organizations, LocalDateTime at) {
+        return organizationCoverage(persons, organizations, at, false);
+    }
+
+    private Set<String> organizationCoverage(List<String> persons, List<String> organizations, LocalDateTime at,
+                                               boolean stopOnAbsent) {
+        var covered = new java.util.HashSet<String>();
+        if (persons.isEmpty() || organizations.isEmpty()) return covered;
+        var orgs = facts.organizationFacts(organizations);
+        boolean corrupt = facts.corruptSource() != 0 || facts.corruptFacts() != 0;
+        for (int i = 0; i < persons.size(); i += 100) {
+            var window = persons.subList(i, Math.min(i + 100, persons.size()));
+            var heads = mapper.recipientHeads(window).stream()
+                    .collect(Collectors.toMap(PersonRows.Head::getPersonId, Function.identity()));
+            var memberships = mapper.candidateMemberships(window).stream()
+                    .collect(Collectors.groupingBy(PersonRows.Membership::getPersonId));
+            record Pair(String person, String organization) {}
+            var locals = new HashMap<Pair, PersonRows.LocalMembership>();
+            for (int j = 0; j < organizations.size(); j += 100) {
+                var subset = organizations.subList(j, Math.min(j + 100, organizations.size()));
+                for (var local : mapper.candidateLocalFacts(window, subset))
+                    locals.put(new Pair(local.getPersonId(), local.getOrganizationId()), local);
+            }
+            for (String person : window) {
+                boolean unknown = false;
+                boolean matched = false;
+                for (var id : organizations) {
+                    var org = orgs.get(id);
+                    if (org == null) throw missing();
+                    if (!"ACTIVE".equals(org.status())) throw conflict();
+                    if (corrupt) {
+                        unknown = true;
+                        continue;
+                    }
+                    var fact = PersonProjection.localMembership(person, id, heads.get(person),
+                            locals.get(new Pair(person, id)), memberships.getOrDefault(person, List.of()), at);
+                    if (fact.verification() != Verification.VERIFIED) unknown = true;
+                    else if ("PRESENT".equals(fact.presence()) && fact.membershipId() != null) {
+                        matched = true;
+                        break;
+                    }
+                }
+                if (!matched && unknown) throw unavailable();
+                if (matched) covered.add(person);
+                else if (stopOnAbsent) return covered;
+            }
+        }
+        return covered;
     }
 
     public String cycle(String person, String organization, LocalDateTime now) {

@@ -16,6 +16,7 @@ import cn.jualn.miniapp.module.points.service.plan.PointsPlanService;
 import cn.jualn.miniapp.module.points.service.receipt.PointsCommandReceipts;
 
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
+import cn.jualn.miniapp.module.points.mapper.PointsReportMapper;
 import cn.jualn.miniapp.module.points.model.PointsProblems;
 import cn.jualn.miniapp.module.person.service.access.PersonBusinessScopes;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -34,6 +35,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.HashMap;
+import java.util.Objects;
 import java.util.Set;
 
 import static cn.jualn.miniapp.common.exception.ContractProblemException.conflict;
@@ -53,6 +56,7 @@ import static cn.jualn.miniapp.module.points.model.receipt.PointsSnapshotFields.
 public class PointsReports {
     private static final String PERSON_HISTORY = "PERSON_HISTORY";
     private final ServiceHoursMapper store;
+    private final PointsReportMapper reportMapper;
     private final ServiceHoursAuthorization authorization;
     private final PersonBusinessScopes people;
     private final ObjectMapper json;
@@ -73,9 +77,10 @@ public class PointsReports {
         }
         var scope = authorization.read(actor, permission);
         people.lock(false);
-        var organizations = (scope.platform() ? people.allOrganizations() : scope.organizations()).stream()
-                .distinct()
-                .map(this::organizationFact)
+        var ids = (scope.platform() ? people.allOrganizations() : scope.organizations()).stream().distinct().toList();
+        var facts = people.organizationFacts(ids);
+        var organizations = ids.stream()
+                .map(id -> requireOrganization(facts.get(id)))
                 .filter(org -> selectable(permission, org))
                 .sorted(Comparator.comparing(OrganizationFact::name)
                         .thenComparing(OrganizationFact::organizationId))
@@ -83,8 +88,7 @@ public class PointsReports {
         return page("service-organization-options", actor, limit, cursor, duty).sliceResult(organizations);
     }
 
-    private OrganizationFact organizationFact(String id) {
-        var organization = people.organizationFact(id);
+    private OrganizationFact requireOrganization(OrganizationFact organization) {
         if (organization == null || organization.name() == null || organization.name().isBlank() || organization.status() == null)
             throw PointsProblems.unavailable(PointsProblems.Dependency.PERSON_RESOLVER);
         return organization;
@@ -102,8 +106,26 @@ public class PointsReports {
         };
     }
 
-    private PointsPersonLabel personLabel(String person) {
-        return new PointsPersonLabel(person, people.personName(person));
+    private Map<String, PointsReportMapper.ReportCohort> cohorts(List<String> ids) {
+        var result = new HashMap<String, PointsReportMapper.ReportCohort>();
+        for (int start = 0; start < ids.size(); start += 250) {
+            var window = ids.subList(start, Math.min(start + 250, ids.size()));
+            for (var row : reportMapper.reportCohorts(window)) result.put(row.cohortId(), row);
+        }
+        return result;
+    }
+
+    private Map<String, ServiceHoursMapper.Profile> profiles(List<String> ids, String organization, LocalDate day) {
+        var result = new HashMap<String, ServiceHoursMapper.Profile>();
+        for (int start = 0; start < ids.size(); start += 250) {
+            var window = ids.subList(start, Math.min(start + 250, ids.size()));
+            for (var row : reportMapper.reportProfiles(window, organization, day)) {
+                if (result.containsKey(row.personId()))
+                    throw new IllegalStateException("Multiple personnel profiles on the report date");
+                result.put(row.personId(), row.profile());
+            }
+        }
+        return result;
     }
 
     public PageResult<PointsPersonLabel> candidates(long actor, String planId, String organization, String recordBasis, String rosterBasis,
@@ -111,8 +133,10 @@ public class PointsReports {
         authorization.read(actor, duty(recordBasis)).require(organization);
         people.lock(false);
         reportPlan(planId, organization, recordBasis, from, through);
-        var candidates = population(organization, rosterBasis, from, through).stream()
-                .map(this::personLabel)
+        var ids = population(organization, rosterBasis, from, through);
+        var names = people.personNames(ids);
+        var candidates = ids.stream()
+                .map(id -> new PointsPersonLabel(id, names.get(id)))
                 .filter(row -> keyword == null || row.displayName().contains(keyword))
                 .toList();
         return page("points-report-person-options", actor, limit, cursor, planId, organization, recordBasis,
@@ -122,32 +146,46 @@ public class PointsReports {
     private static final Set<String> COLUMNS = Set.of("MAJOR_CLASS", "ADMISSION_YEAR", "STAGE", "COHORT",
             "MINUTES", "COUNT", "PROJECT_POINTS", "TRAINING_RESULT");
 
-    private Map<String,Object> templateReceipt(ServiceHoursMapper.Template row) {
+    private Map<String,Object> templateReceipt(PointsReportMapper.Template row) {
         return wire("templateId", row.id(), "version", Long.toString(row.version()), "definition", parse(row.definition()));
     }
 
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
     public PageResult<ReportTemplate> templates(long actor, String org, String q, int limit, String cursor) {
         var decision = authorization.decision(actor);
         authorization.scope(decision, POINTS_HOURS_REPORT, POINTS_PERSON_HISTORY_REPORT).require(org);
         if (q != null && (q.isBlank() || q.length() > 100)) throw invalid("q");
+        var page = page("points-templates", actor, limit, cursor, org, q);
         var rows = new ArrayList<ReportTemplate>();
-        for (var row : store.templates(org)) {
-            var definition = parse(row.definition());
-            var def = json.valueToTree(definition);
-            var basis = def.path("recordBasis").asText();
-            if (!authorization.availableScope(decision, duty(basis)).includes(org)) continue;
-            if (q != null && !def.path("name").asText().contains(q)) continue;
-            if (PERSON_HISTORY.equals(basis)) {
-                var range = period(def);
-                try { reportPlan(row.plan(), org, basis, range[0], range[1]); }
-                catch (cn.jualn.miniapp.common.exception.ContractProblemException failure) {
-                    if (failure.getStatus().value() == 409 || failure.getStatus().value() == 403) continue;
-                    throw failure;
+        int skip = page.offset();
+        String after = null;
+        int batchSize = 100;
+        while (true) {
+            var batch = reportMapper.templates(org, after, batchSize);
+            for (var row : batch) {
+                var definition = parse(row.definition());
+                var def = json.valueToTree(definition);
+                var basis = def.path("recordBasis").asText();
+                if (!authorization.availableScope(decision, duty(basis)).includes(org)) continue;
+                if (q != null && !def.path("name").asText().contains(q)) continue;
+                if (PERSON_HISTORY.equals(basis)) {
+                    var range = period(def);
+                    try { reportPlan(row.plan(), org, basis, range[0], range[1]); }
+                    catch (cn.jualn.miniapp.common.exception.ContractProblemException failure) {
+                        if (failure.getStatus().value() == 409 || failure.getStatus().value() == 403) continue;
+                        throw failure;
+                    }
                 }
+                if (skip > 0) {
+                    skip--;
+                    continue;
+                }
+                rows.add(new ReportTemplate(row.id(), Long.toString(row.version()), definition));
+                if (rows.size() == page.fetch()) return page.fromWindow(rows);
             }
-            rows.add(new ReportTemplate(row.id(), Long.toString(row.version()), definition));
+            if (batch.size() < batchSize) return page.fromWindow(rows);
+            after = batch.get(batch.size() - 1).id();
         }
-        return page("points-templates", actor, limit, cursor, org, q).sliceResult(rows);
     }
 
     private LocalDate[] period(JsonNode def) {
@@ -181,7 +219,7 @@ public class PointsReports {
         var basis = text(def, "recordBasis", 32);
         var decision = authorization.begin(actor);
         authorization.requireWrite(decision, org, duty(basis));
-        var prior = templateId == null ? null : store.template(templateId, true);
+        var prior = templateId == null ? null : reportMapper.template(templateId, true);
         if (templateId != null) {
             if (prior == null || !org.equals(prior.organization()) || !plan.equals(prior.plan())) throw missing();
             authorization.requireWrite(decision, org, duty((String) parse(prior.definition()).get("recordBasis")));
@@ -197,10 +235,10 @@ public class PointsReports {
             if (def.has("personIds") && !population(org, roster, range[0], range[1]).containsAll(ids(def,"personIds",1000)))
                 throw missing();
             validateSelection(def, plan, org, range[1], true);
-            var row = new ServiceHoursMapper.Template(prior == null ? id() : templateId, org, plan,
+            var row = new PointsReportMapper.Template(prior == null ? id() : templateId, org, plan,
                     prior == null ? 1 : prior.version() + 1, def.toString());
-            if (prior == null) store.insertTemplate(row);
-            else if (store.updateTemplate(row) != 1) throw conflict("points-stale-version", "模板已经修订");
+            if (prior == null) reportMapper.insertTemplate(row);
+            else if (reportMapper.updateTemplate(row) != 1) throw conflict("points-stale-version", "模板已经修订");
             return templateReceipt(row);
         }, true);
     }
@@ -210,17 +248,17 @@ public class PointsReports {
         if (def.has("population")) {
             var filter = def.path("population");
             PointsPlanRules.population(filter);
-            for (var id : filter.path("cohortIds")) {
-                var cohort = store.reportCohort(id.asText());
+            var ids = new ArrayList<String>();
+            filter.path("cohortIds").forEach(id -> ids.add(id.asText()));
+            var cohorts = cohorts(ids);
+            for (var id : ids) {
+                var cohort = cohorts.get(id);
                 if (cohort == null || !org.equals(cohort.organizationId())) throw missing();
             }
         }
         if (template || def.has("projects")) {
-            var known = new java.util.HashSet<String>();
-            for (var revision : store.reportRevisions(plan, through))
-                plans.policy(plans.requireRevision(plan, revision)).path("rules")
-                        .forEach(r -> known.add(r.path("project").asText()));
-            if (!known.containsAll(ids(def, "projects", Integer.MAX_VALUE))) throw invalid("projects");
+            if (!plans.projectsThrough(plan, through).containsAll(ids(def, "projects", Integer.MAX_VALUE)))
+                throw invalid("projects");
         }
     }
 
@@ -245,7 +283,7 @@ public class PointsReports {
             validateSelection(body, planId, organization, through, false);
             if (body.has("templateId") != body.has("templateVersion")) throw invalid("templateId");
             if (body.has("templateId")) {
-                var template = store.template(id(body, "templateId"), true);
+                var template = reportMapper.template(id(body, "templateId"), true);
                 if (template == null || !planId.equals(template.plan()) || !organization.equals(template.organization())) throw missing();
                 if (!Long.toString(template.version()).equals(text(body, "templateVersion", 128)))
                     throw conflict("points-stale-version", "模板已经修订");
@@ -263,8 +301,7 @@ public class PointsReports {
             if ("EXPLICIT".equals(rosterBasis) && !candidates.containsAll(requested)) throw missing();
             var selected = requested.isEmpty() ? candidates
                     : candidates.stream().filter(Set.copyOf(requested)::contains).toList();
-            var profiles = new java.util.HashMap<String,ServiceHoursMapper.Profile>();
-            for (var person : selected) profiles.put(person, store.profile(person, organization, day));
+            var profiles = profiles(selected, organization, day);
             if (selected.stream().anyMatch(person -> unknown(body.path("population"),profiles.get(person))))
                 throw conflict("points-state-conflict","名册筛选所需的人员资料待核对");
             selected = selected.stream().filter(person -> matches(body.path("population"),person,profiles.get(person))).toList();
@@ -273,13 +310,13 @@ public class PointsReports {
     }
 
     public Map<String,Object> refresh(long actor, String reportId, boolean persist) {
-        var source = store.report(reportId);
+        var source = reportMapper.report(reportId);
         if (source == null || !"ORIGIN_ORGANIZATION".equals(source.recordBasis())) throw missing();
         JsonNode body = json.valueToTree(parse(source.specification()).get("criteria"));
         var from = LocalDate.parse(body.at("/period/from").asText());
         var through = LocalDate.parse(body.at("/period/through").asText());
         var plan = reportPlan(id(body, "planId"), source.organization(), source.recordBasis(), from, through);
-        var frozen = store.reportRows(reportId, null, null).stream().map(this::parse).toList();
+        var frozen = reportMapper.reportRows(reportId, null, null).stream().map(this::parse).toList();
         var ids = frozen.stream().map(row -> row.get("personId").toString()).toList();
         return snapshot(actor, body, ids, Map.of(), plan, from, through, frozen, persist);
     }
@@ -303,6 +340,11 @@ public class PointsReports {
             var evidence = new ArrayList<String>();
             long excluded = 0, unresolved = 0, identities = 0, learning = 0;
             var selection = scoreSelection(body);
+            var names = people.personNames(selected);
+            var cohortIds = profiles.values().stream().filter(Objects::nonNull)
+                    .map(ServiceHoursMapper.Profile::cohortId)
+                    .filter(Objects::nonNull).distinct().toList();
+            var cohorts = cohorts(body.has("columns") && includes(body, "columns", "COHORT") ? cohortIds : List.of());
             for (int offset = 0; offset < selected.size(); offset += 250) {
                 var people = selected.subList(offset, Math.min(selected.size(), offset + 250));
                 var scores = scoring.scoreByPerson(plan, Set.copyOf(people), PERSON_HISTORY.equals(basis) ? null : organization,
@@ -316,14 +358,14 @@ public class PointsReports {
                     learning += score.learning();
                     evidence.add(json.valueToTree(score.evidence()).toString());
                     revisions.addAll(score.revisions());
-                    var row = wire("personId", person, "displayName", personLabel(person).displayName(),
+                    var row = wire("personId", person, "displayName", names.get(person),
                             "totalPoints", score.total(), "projects", score.projects());
                     var p = profiles.get(person);
                     if (p != null && body.has("columns")) {
                         if (p.admissionYear() != null && includes(body,"columns","ADMISSION_YEAR")) row.put("admissionYear",p.admissionYear());
                         if (p.stageId() != null && includes(body,"columns","STAGE")) row.put("stageId",p.stageId());
                         if (p.majorClass() != null && includes(body,"columns","MAJOR_CLASS")) row.put("majorClass",p.majorClass());
-                        if (p.cohortId() != null && includes(body,"columns","COHORT")) row.put("cohort",store.reportCohort(p.cohortId()));
+                        if (p.cohortId() != null && includes(body,"columns","COHORT")) row.put("cohort",cohorts.get(p.cohortId()));
                     }
                     if (frozen != null) {
                         var prior = frozen.get(rows.size());
@@ -340,13 +382,13 @@ public class PointsReports {
             specification.put("learningCount",learning);
             specification.put("scoreDigest", hash(canonical(json.valueToTree(rows)).toString() + sources));
             if (!persist) return specification;
-            store.insertReport(report, organization, basis, actor, json.valueToTree(specification).toString());
+            reportMapper.insertReport(report, organization, basis, actor, json.valueToTree(specification).toString());
             for (int start = 0; start < rows.size(); start += 250) {
-                var batch = new ArrayList<ServiceHoursMapper.ReportRow>();
+                var batch = new ArrayList<PointsReportMapper.ReportRow>();
                 for (int index = start; index < Math.min(rows.size(), start + 250); index++) {
-                    batch.add(new ServiceHoursMapper.ReportRow(index + 1, json.valueToTree(rows.get(index)).toString(),evidence.get(index)));
+                    batch.add(new PointsReportMapper.ReportRow(index + 1, json.valueToTree(rows.get(index)).toString(),evidence.get(index)));
                 }
-                store.insertReportRows(report, batch);
+                reportMapper.insertReportRows(report, batch);
             }
             return specification;
     }
@@ -365,16 +407,16 @@ public class PointsReports {
     public PageResult<Map<String,Object>> rows(long actor, String report, int limit, String cursor) {
         authorized(actor, report);
         var page = page("points-report-rows", actor, limit, cursor, report);
-        return page.fromWindow(store.reportRows(report, page.offset(), page.fetch()).stream().map(this::parse).toList());
+        return page.fromWindow(reportMapper.reportRows(report, page.offset(), page.fetch()).stream().map(this::parse).toList());
     }
 
     public byte[] export(long actor, String report) {
         var metadata = get(actor,report);
-        return ServiceHoursWorkbook.report(metadata, store.reportRows(report, null, null).stream().map(this::parse).toList());
+        return ServiceHoursWorkbook.report(metadata, reportMapper.reportRows(report, null, null).stream().map(this::parse).toList());
     }
 
-    private ServiceHoursMapper.Report authorized(long actor, String report) {
-        var row = store.report(report);
+    private PointsReportMapper.Report authorized(long actor, String report) {
+        var row = reportMapper.report(report);
         if (row == null) throw missing();
         authorization.read(actor, duty(row.recordBasis())).require(row.organization());
         return row;

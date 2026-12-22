@@ -384,7 +384,7 @@ class PostOrganizationDatabaseTest {
         @Bean SqlSessionFactory sessions(DataSource source) throws Exception {
             var factory=new MybatisSqlSessionFactoryBean();factory.setDataSource(source);var config=new MybatisConfiguration();config.setMapUnderscoreToCamelCase(true);factory.setConfiguration(config);
             var global=new com.baomidou.mybatisplus.core.config.GlobalConfig();global.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC()));global.setDbConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig.DbConfig());global.getDbConfig().setLogicNotDeleteValue("NULL");global.getDbConfig().setLogicDeleteValue("NOW()");factory.setGlobalConfig(global);
-            factory.setMapperLocations(new ClassPathResource("mapper/MentorAnswerEvidence.xml"), new ClassPathResource("mapper/MentorQuestionMapper.xml"), new ClassPathResource("mapper/PostMapper.xml"),new ClassPathResource("mapper/PostOrganizationMapper.xml"),new ClassPathResource("mapper/CommentMapper.xml"),new ClassPathResource("mapper/CommunityCommentMapper.xml"));return factory.getObject();
+            factory.setMapperLocations(new ClassPathResource("mapper/MentorAnswerEvidence.xml"), new ClassPathResource("mapper/MentorQuestionMapper.xml"), new ClassPathResource("mapper/ContentSafetyReviewMapper.xml"), new ClassPathResource("mapper/PostCommunityMapper.xml"), new ClassPathResource("mapper/GrowthRecordMapper.xml"), new ClassPathResource("mapper/PostMapper.xml"),new ClassPathResource("mapper/PostOrganizationMapper.xml"),new ClassPathResource("mapper/CommentMapper.xml"),new ClassPathResource("mapper/CommunityCommentMapper.xml"));return factory.getObject();
         }
         <T> MapperFactoryBean<T> mapper(Class<T> type,SqlSessionFactory s) {var bean=new MapperFactoryBean<>(type);bean.setSqlSessionFactory(s);return bean;}
         @Bean MapperFactoryBean<cn.jualn.miniapp.module.post.mapper.PostCommunityMapper> community(org.apache.ibatis.session.SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.post.mapper.PostCommunityMapper.class,s);}
@@ -416,11 +416,12 @@ class PostOrganizationDatabaseTest {
             var counts=mock(cn.jualn.miniapp.module.interact.service.count.InteractionCounts.class);
             var likes = new InteractionCounts.PageLikes(Map.of(), Map.of());
             when(counts.pageLikes(any(),any())).thenReturn(likes);
+            when(counts.personalPostLikes(any())).thenReturn(likes);
             when(counts.contentPage(any(),any())).thenReturn(new InteractionCounts.ContentPage(likes, Map.of()));
             return counts;
         }
         @Bean InteractionLikeQueries interactions() {return mock(InteractionLikeQueries.class);}
-        @Bean PublicProfiles users() {var u=mock(PublicProfiles.class);when(u.getSimpleInfo(anyLong())).thenAnswer(i->UserBrief.builder().id(i.getArgument(0)).build());when(u.batchGetSimple(any())).thenAnswer(i->{Map<Long,UserBrief> map=new HashMap<>();for(Long id:(Collection<Long>)i.getArgument(0)){ map.put(id,UserBrief.builder().id(id).build()); }return map;});return u;}
+        @Bean PublicProfiles users() {var u=mock(PublicProfiles.class);when(u.getSimpleInfo(anyLong())).thenAnswer(i->UserBrief.builder().id(i.getArgument(0)).build());when(u.requireBriefs(any())).thenAnswer(i -> u.batchGetSimple(i.getArgument(0)));when(u.batchGetSimple(any())).thenAnswer(i->{Map<Long,UserBrief> map=new HashMap<>();for(Long id:(Collection<Long>)i.getArgument(0)){ map.put(id,UserBrief.builder().id(id).build()); }return map;});return u;}
         @Bean AuditReservationService reservations() {var r=mock(AuditReservationService.class);when(r.reserveAuditLogs(any())).thenReturn(AuditReservationResult.builder().textAuditLogId(99L).build());return r;}
         @Bean cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject activity() {return mock(cn.jualn.miniapp.module.activity.service.interaction.ActivityInteractionSubject.class);}
         @Bean cn.jualn.miniapp.module.publicevent.service.interaction.PublicEventInteractionSubject exam() {return mock(cn.jualn.miniapp.module.publicevent.service.interaction.PublicEventInteractionSubject.class);}

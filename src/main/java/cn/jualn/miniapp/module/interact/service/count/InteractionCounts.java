@@ -49,6 +49,13 @@ public class InteractionCounts {
         return new ContentPage(likes(page), views(page));
     }
 
+    /** Personal posts may be private. The Post owner selects authorized rows before projection. */
+    public PageLikes personalPostLikes(List<Long> ids) {
+        long actor = access.requireLogin();
+        access.assertLikeAllowed(TargetType.POST);
+        return likes(new LikePage(actor, TargetType.POST, ids, true));
+    }
+
     private PageLikes likes(LikePage page) {
         if (page.ids().isEmpty()) return new PageLikes(Map.of(), Map.of());
         int type = page.type().getCode();

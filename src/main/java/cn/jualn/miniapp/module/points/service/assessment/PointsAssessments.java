@@ -11,6 +11,7 @@ import cn.jualn.miniapp.module.points.mapper.PointsAssessmentMapper;
 import cn.jualn.miniapp.module.points.mapper.PointsAssessmentMapper.Assessment;
 import cn.jualn.miniapp.module.points.mapper.PointsAssessmentMapper.Notice;
 import cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper;
+import cn.jualn.miniapp.module.points.mapper.PointsReportMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import cn.jualn.miniapp.module.points.service.entry.PointsProjectSummary;
@@ -41,6 +42,7 @@ import static cn.jualn.miniapp.module.points.model.PointsPage.page;
 public class PointsAssessments {
     private final PointsAssessmentMapper db;
     private final ServiceHoursMapper store;
+    private final PointsReportMapper reportMapper;
     private final ServiceHoursAuthorization auth;
     private final PersonBusinessScopes people;
     private final PointsReports reports;
@@ -55,13 +57,13 @@ public class PointsAssessments {
     }
 
     private JsonNode report(String id) {
-        var row = store.report(id);
+        var row = reportMapper.report(id);
         if (row == null || !"ORIGIN_ORGANIZATION".equals(row.recordBasis())) throw missing();
         return json.valueToTree(read(row.specification()));
     }
 
     private List<Map<String,Object>> roster(String report) {
-        return store.reportRows(report, null, null).stream().map(this::read).toList();
+        return reportMapper.reportRows(report, null, null).stream().map(this::read).toList();
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)

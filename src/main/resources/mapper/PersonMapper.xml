@@ -12,6 +12,11 @@
 <select id="now" resultType="java.time.LocalDateTime" flushCache="true" useCache="false">SELECT UTC_TIMESTAMP(6)</select>
 <select id="head" resultType="cn.jualn.miniapp.module.person.entity.PersonRows$Head" flushCache="true" useCache="false">SELECT person_id,revision,identity_verification,identity_presence,current_record_id,stage_id,identity_status,identity_valid_from,identity_valid_until,identity_verified_by,identity_verified_at,membership_verification,membership_verified_by,membership_verified_at,last_change_id,identity_change_id,membership_change_id FROM person_fact_current WHERE person_id=#{person}</select>
 <select id="organization" resultType="cn.jualn.miniapp.module.person.entity.PersonRows$Organization" flushCache="true" useCache="false">SELECT id,name,type,description,status,revision,created_at,updated_at,last_change_id FROM person_organization WHERE id=#{id}</select>
+<select id="organizationRows" resultType="cn.jualn.miniapp.module.person.api.OrganizationFact"
+        flushCache="true" useCache="false">
+    SELECT id AS organization_id, name, status FROM person_organization
+    WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+</select>
 <sql id="partyOrganizationFilter">
  WHERE status='ACTIVE' AND type IN
  <foreach collection="partyTypes" item="partyType" open="(" separator="," close=")">#{partyType}</foreach>
@@ -36,6 +41,21 @@
 <select id="scope" resultType="cn.jualn.miniapp.module.person.entity.PersonRows$Scope" flushCache="true" useCache="false">SELECT id,grantee_user_id,mode,domain,actions,target_type,target_id,valid_from,valid_until,revoked_at,revoked_by,revoke_reason,source,authority_grant_id,granted_by,reason,verification_reference,revision,last_event_id,current_slot FROM person_scope_grant WHERE id=#{id}</select>
 <select id="event" resultType="cn.jualn.miniapp.module.person.entity.PersonRows$Event" flushCache="true" useCache="false">SELECT id,aggregate_type,aggregate_id,aggregate_version,operation,before_json,after_json,operator_user_id,recorded_at,reason,verification_reference,source,corrects_event_id,receipt_id,trace_id,verification_method,source_reference,source_version,source_approver FROM person_foundation_event WHERE id=#{id}</select>
 <select id="memberships" resultType="cn.jualn.miniapp.module.person.entity.PersonRows$Membership" flushCache="true" useCache="false">SELECT id,person_id,organization_id,valid_from,valid_until,created_event_id,ended_event_id FROM person_membership WHERE person_id=#{person} AND ended_event_id IS NULL ORDER BY organization_id</select>
+<select id="branchMemberships" resultType="cn.jualn.miniapp.module.person.mapper.PersonMapper$BranchMembership"
+        flushCache="true" useCache="false">
+    SELECT m.organization_id, o.name, m.id AS membership_id, m.valid_from, m.valid_until,
+           l.presence, l.membership_id AS local_cycle, l.verified_by, l.verified_at
+    FROM person_membership m
+    JOIN person_organization o ON o.id = m.organization_id
+    LEFT JOIN person_local_membership l ON l.person_id = m.person_id AND l.organization_id = m.organization_id
+    WHERE m.person_id = #{person} AND m.ended_event_id IS NULL
+      AND o.status = 'ACTIVE' AND o.type = 'PARTY_BRANCH'
+    <if test="organization != null">AND m.organization_id = #{organization}</if>
+</select>
+<select id="activeBranches" resultType="string" flushCache="true" useCache="false">
+    SELECT id FROM person_organization WHERE status = 'ACTIVE' AND type = 'PARTY_BRANCH'
+      AND id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+</select>
 <select id="actorScopes" resultType="cn.jualn.miniapp.module.person.entity.PersonRows$Scope" flushCache="true" useCache="false">SELECT id,grantee_user_id,mode,domain,actions,target_type,target_id,valid_from,valid_until,revoked_at,revoked_by,revoke_reason,source,authority_grant_id,granted_by,reason,verification_reference,revision,last_event_id,current_slot FROM person_scope_grant WHERE grantee_user_id=#{actor} ORDER BY id</select>
 <select id="receipt" resultType="cn.jualn.miniapp.module.person.entity.PersonRows$Receipt" flushCache="true" useCache="false">SELECT id,actor,operation,target,command_key,fingerprint,result_json,etag,location,status,event_id,created_at FROM person_command_receipt WHERE actor=#{actor} AND operation=#{operation} AND target=#{target} AND command_key=#{key}</select>
 <insert id="insertEvent">INSERT INTO person_foundation_event(id,aggregate_type,aggregate_id,aggregate_version,operation,before_json,after_json,operator_user_id,recorded_at,reason,verification_reference,source,corrects_event_id,receipt_id,trace_id,local_organization_id,local_before_json,local_after_json,verification_method,source_reference,source_version,source_approver,person_id) VALUES(#{id},#{aggregateType},#{aggregateId},#{aggregateVersion},#{operation},#{beforeJson},#{afterJson},#{operatorUserId},#{recordedAt},#{reason},#{verificationReference},#{source},#{correctsEventId},#{receiptId},#{traceId},#{localOrganizationId},#{localBeforeJson},#{localAfterJson},#{verificationMethod},#{sourceReference},#{sourceVersion},#{sourceApprover},#{personId})</insert>

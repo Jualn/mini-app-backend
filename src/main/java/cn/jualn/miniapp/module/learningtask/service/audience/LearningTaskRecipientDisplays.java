@@ -39,16 +39,22 @@ public class LearningTaskRecipientDisplays {
     }
 
     private Map<String, Display> read(List<AssignmentSubject> subjects, List<Target> ceilings, boolean preview) {
-        var disclosed = subjects.stream().distinct()
-                .filter(subject -> preview
-                        ? scopes.optionCovered(subject.type(), id(subject), ceilings)
-                        : scopes.selectedRecipientCovered(subject, ceilings))
-                .toList();
+        var distinct = subjects.stream().distinct().toList();
+        var covered = scopes.coveredRecipients(distinct, ceilings, preview);
+        var disclosed = distinct.stream().filter(subject -> covered.contains(subject.key())).toList();
         var personNames = names(false, disclosed);
         var accountNames = names(true, disclosed);
         boolean platform = ceilings.stream().anyMatch(target -> "PLATFORM".equals(target.type()));
         var visibleOrganizations = ceilings.stream().filter(target -> "ORGANIZATION".equals(target.type()))
                 .map(Target::organizationId).distinct().sorted().toList();
+        var people = disclosed.stream().map(subject -> "PERSON".equals(subject.type())
+                ? personNames.get(subject.personId()) : accountNames.get(subject.userId()))
+                .filter(name -> name != null && displayable(name.name(), 120))
+                .map(LearningRecipientReader.Item::personId).filter(java.util.Objects::nonNull).distinct().toList();
+        var at = persons.now();
+        var positive = platform || !visibleOrganizations.isEmpty()
+                ? persons.positiveOrganizationFacts(people, at) : Map.<String, List<cn.jualn.miniapp.module.person.api.OrganizationFact>>of();
+        var stageIds = persons.developmentStages(people, at, false);
         var result = new LinkedHashMap<String, Display>();
         for (var subject : disclosed) {
             var name = "PERSON".equals(subject.type())
@@ -58,14 +64,13 @@ public class LearningTaskRecipientDisplays {
             Stage stage = null;
             if (name.personId() != null) {
                 if (platform || !visibleOrganizations.isEmpty()) {
-                    var positive = persons.positiveOrganizations(name.personId(), persons.now());
-                    for (String organization : positive) {
-                        if ((platform || visibleOrganizations.contains(organization)) && organizations.size() < 100) {
-                            organizations.add(new Organization(organization, persons.organizationName(organization)));
+                    for (var organization : positive.getOrDefault(name.personId(), List.of())) {
+                        if ((platform || visibleOrganizations.contains(organization.organizationId())) && organizations.size() < 100) {
+                            organizations.add(new Organization(organization.organizationId(), organization.name()));
                         }
                     }
                 }
-                String stageId = persons.developmentStageForDisplay(name.personId(), persons.now());
+                String stageId = stageIds.get(name.personId());
                 stage = catalog.value().stages().stream()
                         .filter(candidate -> candidate.stageId().equals(stageId) && catalog.confirmed(candidate.stageId()))
                         .map(candidate -> new Stage(candidate.stageId(), candidate.displayName()))
@@ -89,10 +94,6 @@ public class LearningTaskRecipientDisplays {
                     .collect(Collectors.toMap(LearningRecipientReader.Item::id, Function.identity())));
         }
         return result;
-    }
-
-    private String id(AssignmentSubject subject) {
-        return "PERSON".equals(subject.type()) ? subject.personId() : subject.userId();
     }
 
     private static boolean displayable(String value, int maximum) {

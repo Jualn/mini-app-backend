@@ -26,9 +26,7 @@ public interface PostCommunityMapper {
     void unfavorite(long actor, long post);
     @Select("SELECT COUNT(*)>0 FROM post_favorite WHERE actor_id=#{actor} AND post_id=#{post}")
     boolean favorited(long actor, long post);
-    @Select("<script>SELECT f.post_id,f.favorited_at AS time FROM post_favorite f JOIN post p ON p.id=f.post_id WHERE NOT EXISTS(SELECT 1 FROM post_growth_record g WHERE g.post_id=p.id) AND f.actor_id=#{actor}<if test='postType != &quot;ALL&quot;'> AND p.post_type=#{postType}</if><if test='time != null'> AND (favorited_at &lt; #{time} OR (favorited_at=#{time} AND p.id &lt; #{id}))</if> ORDER BY favorited_at DESC,p.id DESC LIMIT #{size}</script>")
     List<SavedRow> favorites(long actor, LocalDateTime time, Long id, int size,String postType);
-    @Select("<script>SELECT h.post_id,h.last_viewed_at AS time FROM post_view_history h JOIN post p ON p.id=h.post_id WHERE NOT EXISTS(SELECT 1 FROM post_growth_record g WHERE g.post_id=p.id) AND h.actor_id=#{actor}<if test='postType != &quot;ALL&quot;'> AND p.post_type=#{postType}</if> AND last_viewed_at &gt; #{cutoff}<if test='time != null'> AND (last_viewed_at &lt; #{time} OR (last_viewed_at=#{time} AND p.id &lt; #{id}))</if> ORDER BY last_viewed_at DESC,p.id DESC LIMIT #{size}</script>")
     List<SavedRow> views(long actor, LocalDateTime cutoff, LocalDateTime time, Long id, int size,String postType);
     @Insert("INSERT INTO post_view_history(actor_id,post_id,last_viewed_at) VALUES(#{actor},#{post},#{now}) ON DUPLICATE KEY UPDATE last_viewed_at=GREATEST(last_viewed_at,#{now})")
     void viewed(long actor, long post, LocalDateTime now);

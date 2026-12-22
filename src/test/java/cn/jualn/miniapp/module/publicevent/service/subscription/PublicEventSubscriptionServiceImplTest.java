@@ -66,6 +66,25 @@ class PublicEventSubscriptionServiceImplTest {
     }
 
     @Test
+    void subscribeWithStateUsesAlreadyActiveRelationshipWithoutReadback() {
+        UserContext.setUserId(12L);
+        var service = new PublicEventSubscriptionService(examInfoMapper, examSubscriptionMapper, redisService);
+        var created = java.time.LocalDateTime.of(2026, 12, 21, 12, 0);
+        when(examInfoMapper.selectForUpdate(88L)).thenReturn(
+                PublicEvent.builder().id(88L).publishStatus(1).lifecycleStatus(0).build());
+        when(examSubscriptionMapper.selectOne(any())).thenReturn(
+                PublicEventSubscription.builder().id(1L).status(1).createdAt(created).build());
+
+        var result = service.subscribeWithState(88L);
+
+        assertTrue(result.subscribed());
+        org.junit.jupiter.api.Assertions.assertEquals(created, result.subscribedAt());
+        verify(examInfoMapper).selectForUpdate(88L);
+        verify(examSubscriptionMapper).selectOne(any());
+        org.mockito.Mockito.verifyNoMoreInteractions(examSubscriptionMapper);
+    }
+
+    @Test
     void cancelledRelationshipRemainsReadableWithoutLoadingUnavailableSubject() {
         UserContext.setUserId(7L);
         var service = new PublicEventSubscriptionService(examInfoMapper, examSubscriptionMapper, redisService);

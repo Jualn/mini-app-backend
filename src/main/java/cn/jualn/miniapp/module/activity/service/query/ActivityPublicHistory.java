@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.activity.service.query;
 
+import java.util.List;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.module.activity.model.query.RegisteredActivity;
 import cn.jualn.miniapp.module.activity.entity.Activity;
@@ -23,7 +24,7 @@ public class ActivityPublicHistory {
     @Transactional(propagation = Propagation.MANDATORY)
     public void remember(Activity activity) {
         if (!Integer.valueOf(1).equals(activity.getPublishStatus()) || activity.getDeletedAt() != null) return;
-        var facts = facts(activity);
+        var facts = facts(activity, timeline.listTimelinesByTarget(TargetType.ACTIVITY, activity.getId()));
         try {
             if (mapper.savePublicSummary(activity.getId(), json.writeValueAsString(facts)) != 1)
                 throw new IllegalStateException("Public activity summary update failed");
@@ -32,10 +33,10 @@ public class ActivityPublicHistory {
         }
     }
 
-    public RegisteredActivity read(Activity activity, LocalDateTime now) {
+    public RegisteredActivity read(Activity activity, LocalDateTime now, List<TimelineFact> nodes) {
         PublicFacts facts = null;
         if (Integer.valueOf(1).equals(activity.getPublishStatus()) && activity.getDeletedAt() == null) {
-            facts = facts(activity);
+            facts = facts(activity, nodes);
         } else if (activity.getLastPublicSummary() != null) {
             try { facts = json.readValue(activity.getLastPublicSummary(), PublicFacts.class); }
             catch (com.fasterxml.jackson.core.JsonProcessingException invalid) {
@@ -47,10 +48,10 @@ public class ActivityPublicHistory {
                 facts == null ? null : facts.primaryLocation(), facts == null ? null : facts.main(),
                 activity.getPublishStatus(), activity.getLifecycleStatus(),
                 Integer.valueOf(1).equals(activity.getPublishStatus()) && activity.getDeletedAt() == null ? "AVAILABLE" : "UNAVAILABLE",
-                ActivityStagePolicy.state(activity.getLifecycleStatus(), timeline.listTimelinesByTarget(TargetType.ACTIVITY, activity.getId()), now), now);
+                ActivityStagePolicy.state(activity.getLifecycleStatus(), nodes, now), now);
     }
-    private PublicFacts facts(Activity activity) {
-        var main = ActivityStagePolicy.main(timeline.listTimelinesByTarget(TargetType.ACTIVITY, activity.getId()));
+    private PublicFacts facts(Activity activity, List<TimelineFact> nodes) {
+        var main = ActivityStagePolicy.main(nodes);
         // The retained node includes only the schedule facts used by the history projection.
         var minimal = main == null ? null : TimelineFact.builder().nodeType("ACTIVITY_START")
                 .startTime(main.getStartTime()).endTime(main.getEndTime()).startPrecision(main.getStartPrecision())

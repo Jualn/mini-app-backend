@@ -1,5 +1,9 @@
 package cn.jualn.miniapp.module.activity.service.registration;
 
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.config.TimeConfig;
 import cn.jualn.miniapp.module.activity.entity.Activity;
@@ -46,12 +50,19 @@ public class ActivityRegistrationRecords {
                 seek == null ? null : seek.id(), pageSize + 1);
         boolean more = rows.size() > pageSize;
         if (more) rows = rows.subList(0, pageSize);
+        if (rows.isEmpty()) return new MyActivityRegistrationPage(List.of(), null);
+        var ids = rows.stream().map(ActivityRegistration::getActivityId).distinct().toList();
+        var activities = activityMapper.selectRegistrationActivities(ids).stream()
+                .collect(Collectors.toMap(Activity::getId, Function.identity()));
+        var timelines = forms.timelines(ids);
+        var sessions = sessions(rows);
         LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         var items = rows.stream().map(row -> {
-            Activity activity = activityMapper.selectRegistrationActivity(row.getActivityId());
+            Activity activity = activities.get(row.getActivityId());
             if (activity == null) throw new IllegalStateException("Historical registration has no activity");
-            return new MyActivityRegistrationPage.Item(publicHistory.read(activity, now),
-                    detail(row, parse(activity.getFormSchema()), activity));
+            var nodes = timelines.getOrDefault(activity.getId(), List.of());
+            return new MyActivityRegistrationPage.Item(publicHistory.read(activity, now, nodes),
+                    detail(row, parse(activity.getFormSchema()), activity, sessions.get(row.getId()), now, nodes));
         }).toList();
         String next = more ? ActivityRegistrationCursor.encode(userId, status, rows.get(rows.size() - 1)) : null;
         return new MyActivityRegistrationPage(items, next);
@@ -76,10 +87,29 @@ public class ActivityRegistrationRecords {
     }
 
     ActivityRegistrationDetails detail(ActivityRegistration r, JsonNode schema, Activity activity) {
+        boolean active = Integer.valueOf(1).equals(r.getStatus());
+        var nodes = active && activity != null ? forms.timeline(activity.getId()) : List.<TimelineFact>of();
+        return detail(r, schema, activity, active ? participation.assigned(r.getId()) : null,
+                LocalDateTime.now(TimeConfig.BUSINESS_ZONE), nodes);
+    }
+
+    private Map<Long, String> sessions(List<ActivityRegistration> rows) {
+        var active = rows.stream().filter(r -> Integer.valueOf(1).equals(r.getStatus()))
+                .map(ActivityRegistration::getId).distinct().toList();
+        return active.isEmpty() ? Map.of() : participation.assignedSessions(active);
+    }
+
+    List<ActivityRegistrationDetails> adminDetails(List<ActivityRegistration> rows, JsonNode schema) {
+        var sessions = sessions(rows);
+        return rows.stream().map(row -> detail(row, schema, null, sessions.get(row.getId()), null, List.of())).toList();
+    }
+
+    private ActivityRegistrationDetails detail(ActivityRegistration r, JsonNode schema, Activity activity,
+                                               String session, LocalDateTime now, List<TimelineFact> nodes) {
         if (schema == null) schema = com.fasterxml.jackson.databind.node.MissingNode.getInstance();
         ActivityRegistrationDetails b = new ActivityRegistrationDetails();
         b.setId(r.getId());
-        if (Integer.valueOf(1).equals(r.getStatus())) b.setSessionId(participation.assigned(r.getId()));
+        b.setSessionId(session);
         b.setActivityId(r.getActivityId());
         b.setUserId(r.getUserId());
         b.setStatus(r.getStatus() == 3 ? 2 : r.getStatus());
@@ -100,9 +130,9 @@ public class ActivityRegistrationRecords {
             answers.add(new ActivityRegistrationDetails.Answer(key, f.get("label").asText(),
                     ActivityFormPolicy.fieldType(f), display(f, b.getFormData().get(key))));
         }
-        b.setCanCancel(Integer.valueOf(1).equals(r.getStatus()) && activity != null && forms.canCancel(activity));
+        b.setCanCancel(Integer.valueOf(1).equals(r.getStatus()) && activity != null && forms.canCancel(activity, now, nodes));
         b.setCanModify(Integer.valueOf(1).equals(r.getStatus()) && schema.path("allowModification").asBoolean(true)
-                && activity != null && "OPEN".equals(forms.state(activity, LocalDateTime.now(TimeConfig.BUSINESS_ZONE))));
+                && activity != null && "OPEN".equals(forms.state(activity, now, nodes)));
         b.setAnswers(answers);
         return b;
     }

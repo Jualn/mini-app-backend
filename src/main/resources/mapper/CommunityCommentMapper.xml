@@ -11,6 +11,62 @@
           AND <include refid="visibleRootOrPlaceholder"/>
     </sql>
 
+    <sql id="communityFields">
+        c.id, c.target_id, c.user_id, c.parent_id, c.content, c.image_url, c.created_at,
+        c.status, c.deleted_at, c.mentor_evidence, c.mentor_attribution, c.question_version, c.first_published_at
+    </sql>
+
+    <select id="restoreFacts" resultType="cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper$RestoreFact">
+        SELECT c.id, c.target_type, c.target_id, c.parent_id, c.status, c.audit_status,
+               p.id AS post_id, p.post_type,
+               EXISTS (SELECT 1 FROM comment_management_history h
+                       WHERE h.comment_id = c.id AND BINARY h.action = BINARY 'TAKE_DOWN') AS proven_take_down
+        FROM comment c LEFT JOIN post p ON c.target_type = 1 AND p.id = c.target_id
+        WHERE <choose>
+            <when test="ids != null and ids.size() > 0">
+                c.id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </when>
+            <otherwise>1 = 0</otherwise>
+        </choose>
+    </select>
+
+    <select id="roots" resultType="cn.jualn.miniapp.module.comment.entity.Comment">
+        SELECT <include refid="communityFields"/>
+        FROM comment c
+        WHERE c.target_type = 1 AND c.target_id = #{post} AND c.parent_id IS NULL
+          AND ((c.status = 1 AND c.deleted_at IS NULL) OR (c.status IN (3, 4) AND EXISTS (
+              SELECT 1 FROM comment r
+              WHERE r.parent_id = c.id AND r.target_type = 1 AND r.target_id = c.target_id
+                AND r.status = 1 AND r.deleted_at IS NULL AND r.community_thread = TRUE
+          )))
+        <if test="after != null">AND c.id &lt; #{after}</if>
+        ORDER BY c.id DESC LIMIT #{size}
+    </select>
+
+    <resultMap id="personalRow" type="cn.jualn.miniapp.module.comment.mapper.CommunityCommentMapper$PersonalRow">
+        <id column="id" property="id"/>
+        <result column="post_type" property="postType"/>
+        <result column="visible_node" property="visibleNode"/>
+        <association property="comment" javaType="cn.jualn.miniapp.module.comment.entity.Comment" autoMapping="true">
+            <id column="id" property="id"/>
+        </association>
+    </resultMap>
+
+    <select id="mine" resultMap="personalRow">
+        SELECT <include refid="communityFields"/>, c.audit_status, c.submission_notice, post.post_type,
+               (c.status = 1 AND c.deleted_at IS NULL AND (c.parent_id IS NULL
+                   OR (p.status = 1 AND p.deleted_at IS NULL)
+                   OR (p.status IN (3, 4) AND c.community_thread = TRUE))) AS visible_node
+        FROM comment c JOIN post ON post.id = c.target_id
+        LEFT JOIN comment p ON p.id = c.parent_id
+        WHERE c.target_type = 1 AND post.post_type IN ('NORMAL', 'MENTOR_QA')
+          AND NOT EXISTS (SELECT 1 FROM post_growth_record g WHERE g.post_id = post.id)
+          AND c.user_id = #{actor} AND c.status != 3
+        <if test="postType != 'ALL'">AND post.post_type = #{postType}</if>
+        <if test="after != null">AND c.id &lt; #{after}</if>
+        ORDER BY c.id DESC LIMIT #{size}
+    </select>
+
     <select id="replies" resultType="cn.jualn.miniapp.module.comment.entity.Comment">
         SELECT r.id, r.parent_id, r.user_id, r.reply_to_comment_id, r.content, r.created_at
         <include refid="visibleReplies"/>

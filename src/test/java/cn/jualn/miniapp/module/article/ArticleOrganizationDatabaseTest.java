@@ -34,6 +34,7 @@ import cn.jualn.miniapp.module.authorization.service.catalog.UnifiedDutyCatalog;
 import cn.jualn.miniapp.module.authorization.service.duty.UnifiedDutyReader;
 import cn.jualn.miniapp.module.authorization.service.governance.UnifiedAuthorizationQueries;
 import cn.jualn.miniapp.module.authorization.service.governance.UnifiedAuthorizationService;
+import cn.jualn.miniapp.module.authorization.service.root.AuthorizationTestRoot;
 import cn.jualn.miniapp.module.authorization.support.AuthorizationPermissions;
 import cn.jualn.miniapp.module.person.mapper.*;
 import cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate;
@@ -73,7 +74,7 @@ class ArticleOrganizationDatabaseTest {
 
 
   db.update("DELETE FROM article_publisher_migration_evidence");db.update("DELETE FROM article_organization_audit");db.update("DELETE FROM article_publisher_organization_mapping");db.update("DELETE FROM event_attachment_link WHERE target_type=8");db.update("DELETE FROM article");db.update("DELETE FROM article_category WHERE parent_id IS NOT NULL");db.update("DELETE FROM article_category WHERE scene_codes IS NULL OR JSON_LENGTH(scene_codes)=0"); db.update("UPDATE article_category SET enabled=TRUE");db.update("DELETE FROM article_publisher");
-  root=user();editor=user();rootAssignment=assignment(root,"ROOT","AUTHORIZATION");a=org("Same name");b=org("Same name");
+  initializeRoot();editor=user();a=org("Same name");b=org("Same name");
   db.update("INSERT INTO article_category(name,display_order,enabled,created_by,updated_by,created_at,updated_at) VALUES(?,0,1,?,?,NOW(6),NOW(6))",UUID.randomUUID().toString(),root,root);
   category=db.queryForObject("SELECT MAX(id) FROM article_category",Long.class);
   var storage=mock(cn.dev33.satoken.context.model.SaStorage.class);Map<String,Object> values=new HashMap<>();
@@ -87,7 +88,17 @@ class ArticleOrganizationDatabaseTest {
  void record(String schema,org.springframework.mock.web.MockHttpServletResponse response)throws Exception {evidence.add(Map.of("schema",schema,"status",response.getStatus(),"body",new ObjectMapper().readTree(response.getContentAsByteArray())));}
  long user(){long id=ids.incrementAndGet();db.update("INSERT INTO user_profile(id,openid,status) VALUES(?,?,1)",id,"article-org-"+id);db.update("INSERT INTO rbac_authorization_authority(user_id,version,updated_at) VALUES(?,?,UTC_TIMESTAMP(6))",id,key());return id;}
  String key(){return UUID.randomUUID().toString();}
- String assignment(long user,String role,String namespace){String id=key();db.update("INSERT INTO rbac_user_role_assignment(id,user_id,role_code,namespace,scope_type,granted_at,version,grant_change_id) VALUES(?,?,?,?,'GLOBAL',UTC_TIMESTAMP(6)-INTERVAL 5 SECOND,?,?)",id,user,role,namespace,key(),key());return id;}
+ void initializeRoot() throws Exception {
+  var roots=db.queryForList("SELECT a.user_id FROM rbac_user_role_assignment a JOIN user_profile u ON u.id=a.user_id WHERE a.role_code='ROOT' AND a.revoked_at IS NULL AND u.openid LIKE 'article-org-%'",Long.class);
+  if(roots.isEmpty()) {
+   root=user();
+   AuthorizationTestRoot.bootstrap(System.getProperty("event.test.jdbcUrl"),context.getBean(DataSource.class),root);
+  } else {
+   assertEquals(1,roots.size());root=roots.get(0);
+  }
+  rootAssignment=db.queryForObject("SELECT id FROM rbac_user_role_assignment WHERE user_id=? AND role_code='ROOT' AND revoked_at IS NULL",String.class,root);
+ }
+ String assignment(long user,String role,String namespace){String id=key();db.update("INSERT INTO rbac_user_role_assignment(id,user_id,role_code,namespace,granted_at,version,grant_change_id) VALUES(?,?,?,?,UTC_TIMESTAMP(6)-INTERVAL 5 SECOND,?,?)",id,user,role,namespace,key(),key());return id;}
  String org(String name){String id=key(),event=key();db.update("INSERT INTO person_foundation_event(id,aggregate_type,aggregate_id,aggregate_version,operation,after_json,operator_user_id,recorded_at,reason,verification_reference,source,receipt_id) VALUES(?,'ORGANIZATION',?,1,'createPersonOrganization','{}',?,UTC_TIMESTAMP(6),'synthetic','test-only','LOCAL_MANUAL',?)",event,id,root,key());db.update("INSERT INTO person_organization(id,name,description,status,revision,created_at,updated_at,last_change_id) VALUES(?,?,'','ACTIVE',1,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6),?)",id,name,event);return id;}
  UnifiedModels.Selection selection(String duty,String org){return new UnifiedModels.Selection(duty,new UnifiedModels.Target("ORGANIZATION",null,org),"2099-01-01T00:00:00Z",null);}
  UnifiedModels.Receipt grant(long user,String duty,String org){return grantBy(root,user,selection(duty,org),rootAssignment);}
@@ -117,7 +128,10 @@ class ArticleOrganizationDatabaseTest {
   record("ArticleDetail",mvc.perform(get("/v1/articles/"+published.id())).andExpect(status().isOk()).andExpect(jsonPath("$.publisherNameSnapshot").value("Same name")).andExpect(jsonPath("$.publisher").doesNotExist()).andReturn().getResponse());
   record("ArticlePage",mvc.perform(get("/v1/articles")).andExpect(status().isOk()).andReturn().getResponse());
   record("ArticleAdminPage",mvc.perform(get("/v1/admin/articles")).andExpect(status().isOk()).andReturn().getResponse());
-  assertEquals(2,policy.candidates(50,null).items().size());assertEquals(1,adminQueries.listAdmin(1,20,null,null,null,null,a,null,"-updatedAt").totalItems());
+  assertEquals(2,policy.candidates(50,null).items().size());var filtered=adminQueries.listAdmin(1,20,null,null,null,null,a,null,"-updatedAt");
+  assertEquals(1,filtered.totalItems());
+  assertEquals(a,filtered.items().get(0).publisherOrgId());
+  assertEquals("Same name",filtered.items().get(0).publisherNameSnapshot());
   assertTrue(db.queryForObject("SELECT COUNT(*) FROM article_organization_audit WHERE article_id IN (?,?)",Integer.class,draft.id(),second.id())>=2);
  }
  @Test void rootManagesAllOrganizationsWithoutSelfGrantButStillChecksStateAndRevocation() throws Exception {
@@ -134,9 +148,15 @@ class ArticleOrganizationDatabaseTest {
   assertEquals(rootAssignment,db.queryForObject("SELECT JSON_UNQUOTE(JSON_EXTRACT(authorization_sources,'$[0].rootAssignmentId')) FROM article_organization_audit WHERE article_id=? AND operation='PUBLISH'",String.class,first.id()));
   db.update("UPDATE person_organization SET status='INACTIVE' WHERE id=?",b);
   problem("article-publisher-organization-inactive",()->articleAdmin.publish(second.id(),tag(second)));
-  db.update("UPDATE rbac_user_role_assignment SET revoked_at=UTC_TIMESTAMP(6),revoke_change_id=?,version=? WHERE id=?",key(),key(),rootAssignment);
-  mvc.perform(get("/v1/admin/articles/"+first.id())).andExpect(status().isForbidden());
-  assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM person_business_scope WHERE grantee_user_id=?",Integer.class,root));
+  var savedVersion=db.queryForObject("SELECT version FROM rbac_user_role_assignment WHERE id=?",String.class,rootAssignment);
+  try {
+   db.update("UPDATE rbac_user_role_assignment SET revoked_at=UTC_TIMESTAMP(6),revoke_change_id=?,version=? WHERE id=?",key(),key(),rootAssignment);
+   mvc.perform(get("/v1/admin/articles/"+first.id())).andExpect(status().isForbidden());
+   assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM person_business_scope WHERE grantee_user_id=?",Integer.class,root));
+  } finally {
+   // Restore the deliberate fixture corruption; subsequent cases share the formally bootstrapped ROOT.
+   db.update("UPDATE rbac_user_role_assignment SET revoked_at=NULL,revoke_change_id=NULL,version=? WHERE id=?",savedVersion,rootAssignment);
+  }
  }
  @Test void wireRejectsForgedSignatureAndNamespaceConfusion() throws Exception {
   grant(editor,"ARTICLE_EDIT",a);
@@ -301,7 +321,8 @@ class ArticleOrganizationDatabaseTest {
   assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM article_organization_audit",Integer.class));
  }
 
- @Configuration @Import({cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,PersonBusinessScopes.class,PersonCatalog.class,cn.jualn.miniapp.module.person.service.access.DutyCandidateDirectory.class,TransactionalAuthorization.class,UnifiedDutyCatalog.class,UnifiedDutyReader.class,UnifiedAuthorizationService.class,UnifiedAuthorizationQueries.class,DutyCapabilityQueries.class,
+ @Configuration @org.springframework.transaction.annotation.EnableTransactionManagement(proxyTargetClass=true)
+ @Import({cn.jualn.miniapp.module.media.service.inspection.ManagedAttachmentInspector.class,cn.jualn.miniapp.module.person.service.access.PersonAuthorityGate.class,cn.jualn.miniapp.module.admin.operation.AdminAuditTestConfiguration.class,PersonBusinessScopes.class,PersonCatalog.class,cn.jualn.miniapp.module.person.service.access.DutyCandidateDirectory.class,TransactionalAuthorization.class,UnifiedDutyCatalog.class,UnifiedDutyReader.class,UnifiedAuthorizationService.class,UnifiedAuthorizationQueries.class,DutyCapabilityQueries.class,
  cn.jualn.miniapp.module.learningtask.service.draft.LearningTaskArticleOptions.class,cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy.class,cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthorizationPolicy.class,cn.jualn.miniapp.module.article.service.read.ArticleReferences.class,cn.jualn.miniapp.module.user.service.account.UserCurrentLoginAccess.class})
  static class Config extends ArticleDatabaseTest.Config {
   @Override @Bean SqlSessionFactory sessions(DataSource source)throws Exception {

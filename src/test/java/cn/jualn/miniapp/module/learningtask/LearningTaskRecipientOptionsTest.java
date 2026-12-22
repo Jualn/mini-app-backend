@@ -27,6 +27,12 @@ class LearningTaskRecipientOptionsTest {
     final Target target=new Target("ORGANIZATION",null,"org-a");
     LearningTaskRecipientOptions options;
     @BeforeEach void setup() {
+        when(scopes.coveredRecipients(anyList(), anyList(), anyBoolean())).thenAnswer(call ->
+                call.<List<AssignmentSubject>>getArgument(0).stream().filter(subject ->
+                        call.<Boolean>getArgument(2) ? scopes.optionCovered(subject.type(),
+                                subject.personId() == null ? subject.userId() : subject.personId(), call.getArgument(1))
+                                : scopes.selectedRecipientCovered(subject, call.getArgument(1)))
+                        .map(AssignmentSubject::key).collect(java.util.stream.Collectors.toSet()));
         options=new LearningTaskRecipientOptions(authorization,scopes,persons,catalog,responsibilities,reader);
         when(authorization.authorize(any(),any(),any())).thenReturn(9L);
         when(scopes.optionTarget(9L,42L,null,null)).thenReturn(target);when(scopes.optionCeilings(9,target,false)).thenReturn(List.of(target));
@@ -34,6 +40,18 @@ class LearningTaskRecipientOptionsTest {
         when(persons.now()).thenReturn(LocalDateTime.of(2026,11,2,12,0));
         when(persons.organizationName("org-a")).thenReturn("可见组织");
         when(catalog.value()).thenReturn(new PersonCatalog.Catalog("fixture","CONFIRMED",List.of()));
+        when(persons.positiveOrganizationFacts(anyList(), any())).thenAnswer(call -> {
+            Map<String, List<cn.jualn.miniapp.module.person.api.OrganizationFact>> facts = new HashMap<>();
+            for (String person : call.<List<String>>getArgument(0)) {
+                facts.put(person, persons.positiveOrganizations(person, persons.now()).stream()
+                        .map(id -> new cn.jualn.miniapp.module.person.api.OrganizationFact(id,
+                                "org-a".equals(id) ? persons.organizationName(id) : "hidden", "ACTIVE")).toList());
+            }
+            return facts;
+        });
+        when(responsibilities.recipients(anyList())).thenAnswer(call ->
+                call.<List<AssignmentSubject>>getArgument(0).stream().map(responsibilities::recipient).toList());
+
     }
     @Test void minimalNamesStayInsideAudienceCeilingAndUnavailableOptionsCannotBeSelected() throws Exception {
         when(reader.candidates(anyBoolean(),anyList(),anyList(),anyList(),any(),any(),anyInt(),any())).thenReturn(List.of(new LearningRecipientReader.Item("p1","p1","同名","专业A班"),new LearningRecipientReader.Item("p2","p2",null),new LearningRecipientReader.Item("outside","outside","不应披露")));
@@ -42,6 +60,7 @@ class LearningTaskRecipientOptionsTest {
         when(responsibilities.recipient(AssignmentSubject.person("p1"))).thenReturn(new TaskRecipient(AssignmentSubject.person("p1"),42L,"b1","AVAILABLE"));
         when(responsibilities.recipient(AssignmentSubject.person("p2"))).thenReturn(new TaskRecipient(AssignmentSubject.person("p2"),null,null,"NO_BINDING"));
         var result=options.list(42L,null,null,"PERSON",null,List.of(),List.of(),null,20);
+        verify(responsibilities).recipients(List.of(AssignmentSubject.person("p1"), AssignmentSubject.person("p2")));
         assertEquals(2,result.items().size());assertTrue(result.items().get(0).selectable());
         assertEquals(List.of(new LearningTaskRecipientOptions.Organization("org-a","可见组织")),result.items().get(0).display().organizations());
         assertNull(result.items().get(0).display().developmentStage());assertFalse(result.items().get(1).selectable());assertEquals("NAME_UNAVAILABLE",result.items().get(1).unavailableReason());

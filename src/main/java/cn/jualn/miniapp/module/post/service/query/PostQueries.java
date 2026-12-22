@@ -116,7 +116,7 @@ public class PostQueries {
 
         List<Post> posts = postMapper.selectList(wrapper);
 
-        // 按 likeRecords 顺序排列（selectBatchIds 不保证顺序）
+        // 按 likeRecords 顺序排列（selectByIds 不保证顺序）
         Map<Long, Post> postMap = posts.stream()
                 .collect(Collectors.toMap(Post::getId, p -> p));
         List<Post> orderedPosts = postIds.stream()
@@ -208,12 +208,15 @@ public class PostQueries {
 
     private void enrichOrganization(List<Post> posts, List<PostSummary> rows) {
         var projection = organization.project(posts.stream().map(Post::getId).toList(), posts.stream().map(Post::getCategoryId).filter(Objects::nonNull).collect(Collectors.toSet()));
+        var questions = posts.stream().filter(post -> "MENTOR_QA".equals(post.getPostType())).map(Post::getId).toList();
+        var summaries = questions.isEmpty() ? Map.<Long, cn.jualn.miniapp.module.post.api.MentorQuestionFacts.Summary>of()
+                : mentorQuestions.getObject().summaries(questions);
         Map<String, PostWritePermission> permissionMap = new HashMap<>();
         for (int i = 0; i < rows.size(); i++) {
             var row = rows.get(i);
             var post = posts.get(i);
             row.setPostType(post.getPostType());
-            if("MENTOR_QA".equals(post.getPostType()))row.setQaSummary(mentorQuestions.getObject().summary(post.getId()));
+            row.setQaSummary(summaries.get(post.getId()));
             row.setCategory(post.getCategoryId() == null ? null : projection.categories().get(post.getCategoryId()));
             row.setTopics(projection.topics().getOrDefault(post.getId(), List.of()));
             row.setCommentPermission(permissionMap.computeIfAbsent(post.getPostType(), type -> permissions.answer(UserContext.getUserId(), type)));

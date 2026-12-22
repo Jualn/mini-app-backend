@@ -27,6 +27,8 @@ public interface ContentSafetyReviewMapper {
     @Select("SELECT * FROM content_safety_review WHERE task_id=#{id}") ContentSafetyReview find(long id);
     @Select("SELECT * FROM content_safety_review WHERE task_id=#{id} FOR UPDATE") ContentSafetyReview lock(long id);
     @Select("SELECT r.* FROM content_safety_review r JOIN content_safety_check c ON c.task_id=r.task_id WHERE c.audit_log_id=#{id}") ContentSafetyReview forCheck(long id);
+    java.util.List<ContentSafetyReview> latestStates(@Param("type") int type, @Param("ids") java.util.List<Long> ids);
+
     @Select("SELECT * FROM content_safety_review WHERE target_type=#{type} AND target_id=#{id} ORDER BY task_id DESC LIMIT 1 FOR UPDATE")
     ContentSafetyReview latest(@Param("type") int type,@Param("id") long id);
     @Insert("INSERT INTO content_safety_review(task_id,target_type,target_id,submission_version,scene,resource_namespace,business_revision,snapshot_title,snapshot_content,snapshot_attachments,snapshot_qa_relation,growth_organization_id,expected_checks,manual_intake,state,previous_task_id,created_at) VALUES(#{taskId},#{targetType},#{targetId},#{submissionVersion},#{scene},#{resourceNamespace},#{businessRevision},#{snapshotTitle},#{snapshotContent},#{snapshotAttachments},#{snapshotQaRelation},#{growthOrganizationId},#{expectedChecks},#{manualIntake},#{state},#{previousTaskId},#{createdAt})")

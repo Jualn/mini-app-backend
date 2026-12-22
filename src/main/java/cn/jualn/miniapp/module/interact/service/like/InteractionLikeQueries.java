@@ -21,13 +21,6 @@ public class InteractionLikeQueries {
     private final LikeRecordMapper likeRecordMapper;
     private final InteractionAccess access;
 
-    /** 仅供 Post 组装已确认有权查看的个人详情；不解析主体，不授予读取资格。 */
-    public boolean ownPostLike(long id) {
-        long actor = access.requireLogin();
-        access.assertLikeAllowed(TargetType.POST);
-        return hasLike(actor, TargetType.POST, id);
-    }
-
     private boolean hasLike(Long userId, TargetType type, Long targetId) {
         return likeRecordMapper.exists(new LambdaQueryWrapper<LikeRecord>()
                 .eq(LikeRecord::getUserId, userId)

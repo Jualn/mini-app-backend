@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="cn.jualn.miniapp.module.article.mapper.ArticleFavoriteMapper">
+    <select id="page" resultType="cn.jualn.miniapp.module.article.entity.ArticleFavorite">
+        SELECT article_id, favorited_at
+        FROM article_favorite
+        WHERE user_id = #{user}
+        <if test="at != null">
+            AND (favorited_at &lt; #{at} OR (favorited_at = #{at} AND article_id &lt; #{id}))
+        </if>
+        ORDER BY favorited_at DESC, article_id DESC
+        LIMIT #{size}
+    </select>
+</mapper>

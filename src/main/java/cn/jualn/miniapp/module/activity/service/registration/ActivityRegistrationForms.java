@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.activity.service.registration;
 
+import java.util.List;
+import cn.jualn.miniapp.module.timeline.model.TimelineFact;
 import cn.jualn.miniapp.common.context.UserContext;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.config.TimeConfig;
@@ -41,15 +43,34 @@ public class ActivityRegistrationForms {
                         && Integer.valueOf(1).equals(a.getPublishStatus()),
                 "活动不可访问");
         visibility.requireVisible(activityId, UserContext.getUserId());
-        return new ActivityRegistrationForm(a.getId(), a.getFormVersion(), parse(a.getFormSchema()), a.getCapacity(), count(a.getId()),
-                exists(a.getId()), true, state(a, LocalDateTime.now(TimeConfig.BUSINESS_ZONE)));
+        return visibleForm(a, timeline(activityId), LocalDateTime.now(TimeConfig.BUSINESS_ZONE));
+    }
+
+    /** Caller has checked publication and audience for this activity. */
+    public ActivityRegistrationForm visibleForm(Activity a, List<TimelineFact> nodes, LocalDateTime now) {
+        var counts = registrationMapper.formCounts(a.getId());
+        return new ActivityRegistrationForm(a.getId(), a.getFormVersion(), parse(a.getFormSchema()), a.getCapacity(),
+                counts.submitted(), counts.frozen(), true, state(a, now, nodes));
+    }
+
+    List<TimelineFact> timeline(Long id) {
+        return timelineService.listTimelinesByTarget(TargetType.ACTIVITY, id);
+    }
+
+    Map<Long, List<TimelineFact>> timelines(List<Long> activityIds) {
+        return timelineService.listTimelinesByTargets(TargetType.ACTIVITY, activityIds);
     }
 
     String state(Activity a, LocalDateTime now) {
         if (a.getDeletedAt() != null) return "UNAVAILABLE";
+        return state(a, now, timelineService.listTimelinesByTarget(TargetType.ACTIVITY, a.getId()));
+    }
+
+    String state(Activity a, LocalDateTime now, List<TimelineFact> nodes) {
+        if (a.getDeletedAt() != null) return "UNAVAILABLE";
         // Capacity is checked separately for new places. A full form may still be edited by its registrant.
         return participationPolicy.evaluate(a.getPublishStatus(), a.getLifecycleStatus(), a.getRegistrationMode(),
-                timelineService.listTimelinesByTarget(TargetType.ACTIVITY, a.getId()),
+                nodes,
                 null, null, now, Boolean.TRUE.equals(a.getAllowRegistrationAfterStart()));
     }
 
@@ -98,10 +119,14 @@ public class ActivityRegistrationForms {
     }
 
     boolean canCancel(Activity activity) {
+        return canCancel(activity, LocalDateTime.now(TimeConfig.BUSINESS_ZONE),
+                timelineService.listTimelinesByTarget(TargetType.ACTIVITY, activity.getId()));
+    }
+
+    boolean canCancel(Activity activity, LocalDateTime now, List<TimelineFact> nodes) {
         return participationPolicy.canCancel(activity.getLifecycleStatus(), activity.getDeletedAt() != null,
                 Boolean.TRUE.equals(activity.getAllowRegistrationAfterStart()),
-                timelineService.listTimelinesByTarget(TargetType.ACTIVITY, activity.getId()),
-                LocalDateTime.now(TimeConfig.BUSINESS_ZONE));
+                nodes, now);
     }
 
     boolean invalidationOpen(Activity activity) {

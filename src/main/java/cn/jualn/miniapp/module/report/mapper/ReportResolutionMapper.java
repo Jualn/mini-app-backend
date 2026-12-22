@@ -9,6 +9,5 @@ public interface ReportResolutionMapper {
     void insert(cn.jualn.miniapp.module.report.entity.ReportResolution resolution);
     @Select("SELECT * FROM report_resolution WHERE target_type=#{type} AND target_id=#{id} ORDER BY id DESC")
     List<Resolution> history(String type,long id);
-    @Update("<script>UPDATE report SET outcome=#{outcome} WHERE id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach></script>")
-    void outcome(java.util.List<Long> ids,String outcome);
+    void outcome(@Param("ids") List<Long> ids, @Param("outcome") String outcome);
 }

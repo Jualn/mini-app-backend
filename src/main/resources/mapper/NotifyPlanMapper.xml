@@ -17,4 +17,12 @@
         SELECT COALESCE(MAX(generation),0) FROM notify_plan
         WHERE source_type=#{sourceType} AND source_id=#{sourceId} AND timeline_id=#{timelineId} AND rule_key=#{ruleKey}
     </select>
+
+    <select id="summary" resultType="cn.jualn.miniapp.module.notify.mapper.NotifyPlanMapper$Summary">
+        SELECT COUNT(CASE WHEN status = 0 THEN 1 END) AS pending,
+               COUNT(CASE WHEN send_at >= #{start} AND send_at &lt; #{end} THEN 1 END) AS scheduled_today,
+               COUNT(CASE WHEN status = 1 AND send_at >= #{start} AND send_at &lt; #{end} THEN 1 END) AS sent_today,
+               (SELECT COUNT(*) FROM notify_plan WHERE source_type = 3) AS system_broadcasts
+        FROM notify_plan
+    </select>
 </mapper>

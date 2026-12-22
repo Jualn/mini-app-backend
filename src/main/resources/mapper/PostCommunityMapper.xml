@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="cn.jualn.miniapp.module.post.mapper.PostCommunityMapper">
+    <sql id="savedPostFilter">
+        s.actor_id = #{actor}
+        AND NOT EXISTS (SELECT 1 FROM post_growth_record g WHERE g.post_id = s.post_id)
+        <if test="postType != 'ALL'">AND p.post_type = #{postType}</if>
+    </sql>
+
+    <select id="favorites" resultType="cn.jualn.miniapp.module.post.mapper.PostCommunityMapper$SavedRow">
+        SELECT s.post_id, s.favorited_at AS time
+        FROM post_favorite s JOIN post p ON p.id = s.post_id
+        WHERE <include refid="savedPostFilter"/>
+        <if test="time != null">
+            AND (s.favorited_at &lt; #{time} OR (s.favorited_at = #{time} AND s.post_id &lt; #{id}))
+        </if>
+        ORDER BY s.favorited_at DESC, s.post_id DESC LIMIT #{size}
+    </select>
+
+    <select id="views" resultType="cn.jualn.miniapp.module.post.mapper.PostCommunityMapper$SavedRow">
+        SELECT s.post_id, s.last_viewed_at AS time
+        FROM post_view_history s JOIN post p ON p.id = s.post_id
+        WHERE <include refid="savedPostFilter"/>
+          AND s.last_viewed_at &gt; #{cutoff}
+        <if test="time != null">
+            AND (s.last_viewed_at &lt; #{time} OR (s.last_viewed_at = #{time} AND s.post_id &lt; #{id}))
+        </if>
+        ORDER BY s.last_viewed_at DESC, s.post_id DESC LIMIT #{size}
+    </select>
+</mapper>
