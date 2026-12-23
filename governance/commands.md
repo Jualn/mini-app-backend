@@ -128,7 +128,42 @@ Linux/CI 等价入口：
 
 ## CI 与数据库
 
-本地依赖由 [Operations 环境管理](../../operations/environments/local/README.md) 编排。Backend 的 `tools/local-dev.ps1` 兼容转发，默认 DEV，支持 `-Environment Test` 和 `-Environment Special -Instance <名称>`。Start 仅启动依赖。Info 与 Validate 用于读取状态与校验。Prepare、Migrate 和 Baseline 有数据库写入，按[数据库说明](../src/main/resources/db/README.md#本地开发容器管理)核对目标及前提。
+### 分支与迁移检查
+
+[本地开发入口](../tools/local-dev.ps1) 调用 [Operations 环境管理](../../Operations/environments/local/README.md)。在 Backend 根目录运行。分支名称、工作树文件和已执行历史是三种不同信息。
+
+```powershell
+# 查看当前分支或 worktree 解析到的目标，不启动 Docker
+.\tools\local-dev.ps1 -Action Target
+# 查看所选环境的服务状态
+.\tools\local-dev.ps1 -Action Status
+# 对比本地 origin/main 与当前工作树，不连接数据库。合并前先确认远端跟踪引用是最新的。
+.\tools\local-dev.ps1 -Action Compare
+# 查看所选数据库已执行与待执行的迁移，校验已执行历史
+.\tools\local-dev.ps1 -Action Info
+.\tools\local-dev.ps1 -Action Validate
+# IDE 启动前先重新构建，再校验数据库、当前源码与构建产物的 RBAC 目录
+.\tools\local-dev.ps1 -Action Preflight -BackendArtifact ./target/classes
+# 启动已构建的本地 JAR，先执行预检
+.\tools\local-dev.ps1 -Action Run -BackendArtifact ./target/app.jar
+```
+
+每次执行时重新选库。切换 Git 分支不会改写配置、创建数据库、迁移或切换已运行的 JVM。先用 `Target` 核对目标。显式指定 `-Environment Dev|Test|Special` 仅影响本次调用，Special 需 `-Instance <名称>`。已有带分支识别的脚本和对应 Operations 入口才支持以下行为。
+
+| 工作区 | 默认环境 |
+|---|---|
+| main | Special/main-dev |
+| codex/service-hours-points | 原 DEV |
+| 已创建专用环境的其他分支 | 复用该仓库与分支对应的 Special，换 worktree 仍可识别 |
+| 其他有名分支，包含本地 main 且迁移与 RBAC 未变化 | 可使用 main-dev；`Prepare` 会单独建库，停止共享服务需要显式选目标 |
+| 分离 HEAD 的 Codex worktree 或不兼容分支 | 按 worktree 路径或分支名选择独立 Special，缺少时提示初始化 |
+
+在新功能分支或分离 HEAD 的工作树，执行 `.\tools\local-dev.ps1 -Action Prepare` 可创建专用 MySQL、Redis 并执行当前工作树的 Flyway 迁移。只要依赖时用 `Start`，不会执行迁移。专用环境建立后，`Migrate` 可追加迁移，`Stop` 保留卷。只需要兼容环境时不必 Prepare。main 和 Points 的 Prepare 仍操作各自原目标。未自动克隆业务数据。分支改名、仓库搬迁会改变专用目标标识，复用旧分支名会命中原目标，先核对历史。删除分支不会自动清理环境。
+
+Windows IDEA 使用共享配置 [MiniAppApplication - branch](../.run/MiniAppApplication-branch.run.xml)，构建后通过 [环境脚本](../tools/idea-env.cmd) 执行预检并设置本次 Run/Debug 的连接。固定的旧配置不会跟随切换。IDEA 需支持环境脚本，编译输出应在 `target/classes`。主工作区与关联 worktree 共用主仓库旁的 Operations，迁移和构建产物来自当前工作树。配置文件、端口及隔离要求见 [Operations 本地环境](../../Operations/environments/local/README.md#迁移与应用启动顺序)。
+
+- Compare 使用 Git Bash 或 Bash，读取已有的 `origin/main`，不执行 fetch。合并前可用 `git fetch origin main` 刷新。未同步的正式迁移、同号冲突、历史改写或插入旧版本均会失败。失败时按[数据库说明](../src/main/resources/db/README.md#分支合并与迁移历史)处理。独立验证路由和检查规则可运行 `pwsh -NoProfile -File tools/local-dev.Tests.ps1`。
+- Info、Validate、Preflight 复用 Operations 的一次性 Flyway 容器。Preflight 不执行迁移。Prepare、Migrate 和 Baseline 涉及数据库写入，先核对目标和[本地开发容器前提](../src/main/resources/db/README.md#本地开发容器管理)。
 
 ### 自动管理测试资源
 

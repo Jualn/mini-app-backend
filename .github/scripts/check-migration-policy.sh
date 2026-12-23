@@ -15,7 +15,7 @@ die() {
 
 declare -A versions=()
 mapfile -t migration_files < <(
-  find "$MIGRATION_DIR" -maxdepth 1 -type f -name 'V*__*.sql' -print | sort
+  find "$MIGRATION_DIR" -maxdepth 1 -type f -name '*.sql' -print | sort
 )
 [[ ${#migration_files[@]} -gt 0 ]] || die "no versioned migrations found"
 
@@ -39,17 +39,42 @@ fi
 git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null \
   || die "comparison base is unavailable: $BASE_SHA"
 
+# Compare the complete target histories. A three-dot diff alone misses a
+# migration added to the target after the development branch forked.
+declare -A base_versions=()
+base_max_version=0
+base_tree="$(git ls-tree -r --name-only "$BASE_SHA" -- "$MIGRATION_DIR")"
+mapfile -t base_paths <<< "$base_tree"
+conflicts=0
+for path in "${base_paths[@]}"; do
+  filename="${path##*/}"
+  [[ "$filename" =~ ^V([1-9][0-9]*)__[a-z0-9]+(_[a-z0-9]+)*\.sql$ ]] || continue
+  version="${BASH_REMATCH[1]}"
+  [[ -z "${base_versions[$version]:-}" ]] || die "comparison base has duplicate V${version}"
+  base_versions[$version]="$filename"
+  if (( version > base_max_version )); then base_max_version=$version; fi
+
+  current="${versions[$version]:-}"
+  if [[ "$current" != "$filename" ]]; then
+    printf 'V%s baseline: %s, candidate: %s\n' "$version" "$filename" "${current:-missing}" >&2
+    conflicts=1
+  fi
+done
+
+printf 'Baseline %s through V%s, candidate has %s migrations.\n' "$BASE_SHA" "$base_max_version" "${#migration_files[@]}"
+(( conflicts == 0 )) || die "integrate missing or conflicting baseline migrations before merging"
+changed_baseline_files="$(git diff --name-only --no-renames --diff-filter=MTD "$BASE_SHA" -- "$MIGRATION_DIR")"
+[[ -z "$changed_baseline_files" ]] || die "candidate changes baseline migrations: $changed_baseline_files"
+
+for version in "${!versions[@]}"; do
+  if [[ -z "${base_versions[$version]:-}" ]] && (( version <= base_max_version )); then
+    die "candidate migration ${versions[$version]} is below or at the target watermark V${base_max_version}"
+  fi
+done
+
 readonly DIFF_RANGE="${BASE_SHA}...HEAD"
 added_migration=0
-
-while IFS=$'\t' read -r status first_path second_path; do
-  [[ -n "$status" ]] || continue
-  if [[ "$status" != A* ]]; then
-    changed_path="${second_path:-$first_path}"
-    die "historical migration cannot be modified, deleted, copied, or renamed: $status $changed_path"
-  fi
-  added_migration=1
-done < <(git diff --name-status --find-renames "$DIFF_RANGE" -- "$MIGRATION_DIR")
+if (( ${#versions[@]} > ${#base_versions[@]} )); then added_migration=1; fi
 
 if [[ "$EVENT_NAME" == "pull_request" ]]; then
   mapfile -t entity_changes < <(

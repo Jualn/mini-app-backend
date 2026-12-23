@@ -106,6 +106,9 @@ jobs:
       # - 有比较基线时禁止修改、删除或重命名历史迁移；
       # - PR 修改 Entity 却没新增迁移时阻断。
       # ----------------------------------------------------
+      - name: Test migration policy and local routing
+        run: pwsh -NoProfile -File tools/local-dev.Tests.ps1
+
       - name: Check migration policy
         env:
           MIGRATION_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -153,33 +156,34 @@ jobs:
       # 使用与生产运维脚本相同的固定 Flyway CLI 版本。
       # ----------------------------------------------------
       - name: Verify Flyway migrations
+        env:
+          MIGRATION_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          docker run --rm \
-            --network host \
-            --volume "${GITHUB_WORKSPACE}/${MIGRATION_PATH}:/flyway/sql:ro" \
-            --env FLYWAY_URL='jdbc:mysql://127.0.0.1:3306/jualncampus?sslMode=DISABLED&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai' \
-            --env FLYWAY_USER=root \
-            --env FLYWAY_PASSWORD=ci-root-password \
-            --env FLYWAY_LOCATIONS=filesystem:/flyway/sql \
-            --env FLYWAY_CLEAN_DISABLED=true \
-            --env FLYWAY_BASELINE_ON_MIGRATE=false \
-            --env FLYWAY_VALIDATE_MIGRATION_NAMING=true \
-            "$FLYWAY_IMAGE" \
-            -connectRetries=60 \
-            migrate
+          verify_migrations() {
+            docker run --rm --network host \
+              --volume "$1:/flyway/sql:ro" \
+              --env "FLYWAY_URL=jdbc:mysql://127.0.0.1:3306/$2?sslMode=DISABLED&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai" \
+              --env FLYWAY_USER=root \
+              --env FLYWAY_PASSWORD=ci-root-password \
+              --env FLYWAY_LOCATIONS=filesystem:/flyway/sql \
+              --env FLYWAY_CLEAN_DISABLED=true \
+              --env FLYWAY_BASELINE_ON_MIGRATE=false \
+              --env FLYWAY_VALIDATE_MIGRATION_NAMING=true \
+              "$FLYWAY_IMAGE" -connectRetries=60 migrate validate
+          }
+          candidate="$GITHUB_WORKSPACE/$MIGRATION_PATH"
+          verify_migrations "$candidate" jualncampus
 
-          docker run --rm \
-            --network host \
-            --volume "${GITHUB_WORKSPACE}/${MIGRATION_PATH}:/flyway/sql:ro" \
-            --env FLYWAY_URL='jdbc:mysql://127.0.0.1:3306/jualncampus?sslMode=DISABLED&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai' \
-            --env FLYWAY_USER=root \
-            --env FLYWAY_PASSWORD=ci-root-password \
-            --env FLYWAY_LOCATIONS=filesystem:/flyway/sql \
-            --env FLYWAY_CLEAN_DISABLED=true \
-            --env FLYWAY_BASELINE_ON_MIGRATE=false \
-            --env FLYWAY_VALIDATE_MIGRATION_NAMING=true \
-            "$FLYWAY_IMAGE" \
-            validate
+          # Exercise the actual base-to-candidate transition on a separate CI schema.
+          if [[ -n "$MIGRATION_BASE_SHA" && ! "$MIGRATION_BASE_SHA" =~ ^0+$ ]] &&
+             ! git diff --quiet "$MIGRATION_BASE_SHA" HEAD -- "$MIGRATION_PATH"; then
+            base=$(mktemp -d)
+            git archive "$MIGRATION_BASE_SHA" "$MIGRATION_PATH" | tar -x -C "$base"
+            docker exec ${{ job.services.mysql.id }} mysql -uroot -pci-root-password \
+              -e 'CREATE DATABASE jualncampus_upgrade'
+            verify_migrations "$base/$MIGRATION_PATH" jualncampus_upgrade
+            verify_migrations "$candidate" jualncampus_upgrade
+          fi
 
       # ----------------------------------------------------
       # 7. 正式 CI

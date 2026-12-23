@@ -26,6 +26,7 @@
 | 业务状态与产品约束 | [业务规则](docs/domain.md)及本次已明确需求 |
 | 对外路由、请求响应、错误、枚举、兼容性 | [共享契约](../contracts/README.md)、其规则及实际覆盖的 [OpenAPI](../contracts/api/openapi.yaml) |
 | 数据库设计、SQL/Mapper、事务或迁移 | 先定位相关 SQL/Mapper/迁移及必要业务契约，再按 [Database Engineering 快速路由](standards/database-engineering.md#quick-routing-read-only-what-changed) 读取受影响章节；本地流程见 [数据库说明](src/main/resources/db/README.md)，结构权威见 [迁移历史](src/main/resources/db/migration/) |
+| 新分支、Codex worktree、IDEA 环境与选库、并行开发、合并前迁移检查、生产热修回流 | [分支与迁移检查](governance/commands.md#分支与迁移检查)、[分支合并与迁移历史](src/main/resources/db/README.md#分支合并与迁移历史) |
 | 常用构建、测试或运维命令 | [commands](governance/commands.md) |
 | 持久事实或文件路径变化后的联动检查 | [maintenance-map](governance/maintenance-map.md) |
 
