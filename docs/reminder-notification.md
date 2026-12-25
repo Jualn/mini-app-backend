@@ -423,6 +423,7 @@ V33 是 expand：Timeline label 120、description 2000、time_description 500，
 
 跨端语义跟随 Contracts 当前 notification paths/schema 及 notification-delivery 协调文档。首版直接采用90天站内生命周期和单一响应，不维护旧版本通知表示或导入旧消息。目标环境部署与设备收件需分别验证。
 
+- V138 的 notification_controls 仅存本人通知和小程序微信两个开关，缺行均放行。notification_preference_v1 继续保存类别选择，关闭或恢复开关不改类别。规划按接收者集合批量读取开关，外部发送前与类别偏好一起复核，已规划 IN_APP 沿用 D1。先迁移并更新全部规划与投递实例，再开放小程序控制，避免旧实例忽略关停选择。
 - 新内部 producer 使用 `NotificationCreator.create(NotifyPayload)`，稳定 sourceKey、接收账号、类型和非空标题必填。结果为 CREATED / DUPLICATE / SKIPPED；非法输入及来源/冻结内容冲突抛异常并回滚。业务需要原子性时在原业务事务调用。`allowedChannels` 只收窄渠道，不能覆盖偏好、身份和实际 capability。所有既有合法 producer 统一生成 V1 渠道事实。重复不补建渠道、不改原内容、不复活收件箱。
 - `NotificationProducer` 实现 `NotifyService`，提供通知意图与提醒协调；`NotificationFanOut` 负责 Job 补发及分批执行，`LegacyNotificationInbox` 隔离兼容收件箱读取；`NotificationCreationService` 在原事务内受理、恢复来源回执并写入通知，`NotificationContentSnapshot` 只负责冻结 V1 内容与内容摘要（持久化 eventTime，摘要不含 eventTime，保留渠道限制）。回执与历史行复核优先于新通知的主体存在性判断；`NotificationDeliveryService` 在同一事务内规划渠道，`NotificationDispatch` 执行外部渠道投递与结果落库。`NotificationSource` 由 Activity/PublicEvent owner 提供分批接收者、提醒 payload 与业务内容字段。`NotificationDeliveryEligibility` 由业务 owner 实现；notify 的 registry 不依赖 Activity 实现。学习、积分继续使用各自业务封装和既有 Job，不强制经过 ReminderPlan。
 - DELETE 只对当前本人 V 内项设置 deleted_at，不设置 readAt；合法 ID 不存在/他人/R-only/已到期/重复删除均为 204 且无额外效果。列表、R 恢复、summary、计数和已读 SQL 使用同一删除/到期条件。批量已读混入隐藏项整体失败；read-through 跳过隐藏项。用户删除不取消外部发送。

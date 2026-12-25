@@ -139,7 +139,7 @@ class NotificationFoundationDatabaseTest {
     @AfterAll static void stop(){if(context!=null)context.close();}
     @BeforeEach void setup(){
         // This schema is fresh and exclusively owned by this test run; no application DB is read.
-        for(String table:List.of("notification_delivery_resolution","async_job","notification_source_receipt","notification","notification_inbox_counter","notification_preference_v1"))db.update("DELETE FROM "+table);
+        for(String table:List.of("notification_delivery_resolution","async_job","notification_source_receipt","notification","notification_inbox_counter","notification_preference_v1","notification_controls"))db.update("DELETE FROM "+table);
         UserContext.setUserId(2L);
         preferences=context.getBean(NotificationPreferences.class);creator=context.getBean(NotificationCreator.class);
         center=context.getBean(NotificationCenterService.class);delivery=context.getBean(NotificationDispatch.class);
@@ -242,6 +242,46 @@ class NotificationFoundationDatabaseTest {
         assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM async_job",Integer.class));
         assertEquals(expected.size(), context.getBean(PersonalNotificationInbox.class).unreadCount());
     }
+    @Test void controlsRoundTripAcrossBothPersonalHttpWrites() throws Exception {
+        String path = "/v1/users/me/notification-preferences";
+        var result = mvc.perform(post(path + ":batch-update").header("X-Test-User", "2")
+                .contentType("application/json").content("{\"notificationsEnabled\":false}")).andReturn().getResponse();
+        assertEquals(200, result.getStatus());
+        var body = json.readTree(result.getContentAsByteArray());
+        assertTrue(body.required("notificationsEnabled").isBoolean());
+        assertFalse(body.get("notificationsEnabled").booleanValue());
+        assertTrue(body.required("wechatMiniProgramEnabled").booleanValue());
+        assertEquals(27, body.required("items").size());
+        var patchResult = mvc.perform(patch(path).header("X-Test-User", "2")
+                .contentType("application/json").content("{\"wechatMiniProgramEnabled\":false}")).andReturn().getResponse();
+        assertEquals(200, patchResult.getStatus());
+        assertFalse(preferences.getPreferences().notificationsEnabled());
+        assertFalse(preferences.getPreferences().wechatMiniProgramEnabled());
+        assertEquals(400, mvc.perform(patch(path).header("X-Test-User", "2").contentType("application/json")
+                .content("{\"notificationsEnabled\":true,\"changes\":[]}")).andReturn().getResponse().getStatus());
+        assertFalse(preferences.getPreferences().notificationsEnabled());
+    }
+
+    @Test void controlsPreservePreferencesAndRecheckPendingWechat() {
+        var defaults = preferences.getPreferences();
+        assertTrue(defaults.notificationsEnabled() && defaults.wechatMiniProgramEnabled());
+        set(NotificationCategory.COMMENT, NotificationChannel.WECHAT_MINI_PROGRAM, true);
+        var saved = preferences.getPreferences().items();
+        creator.create(payload(NotifyType.POST_COMMENTED, "before"));
+        long id = db.queryForObject("SELECT id FROM notification_delivery WHERE channel='WECHAT_MINI_PROGRAM'", Long.class);
+        preferences.updatePreferences(new NotificationPreferenceSettings.Patch(List.of(), null, false));
+        delivery.execute(id);
+        assertEquals("SKIPPED", db.queryForObject("SELECT status FROM notification_delivery WHERE id=?", String.class, id));
+        creator.create(payload(NotifyType.POST_COMMENTED, "in-app-only"));
+        preferences.updatePreferences(new NotificationPreferenceSettings.Patch(List.of(), false, null));
+        creator.create(payload(NotifyType.POST_COMMENTED, "off"));
+        assertEquals(2, db.queryForObject("SELECT COUNT(*) FROM notification_delivery WHERE channel='IN_APP'", Integer.class));
+        assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM notification_delivery WHERE channel='WECHAT_MINI_PROGRAM'", Integer.class));
+        var restored = preferences.updatePreferences(new NotificationPreferenceSettings.Patch(List.of(), true, null));
+        assertFalse(restored.wechatMiniProgramEnabled());
+        assertEquals(saved, restored.items());
+    }
+
     @Test void existingRealCommentTemplatePlansDurableJobAndRetainsNotificationIdentity(){
         set(NotificationCategory.COMMENT,NotificationChannel.WECHAT_MINI_PROGRAM,true);
         var result=creator.create(payload(NotifyType.POST_COMMENTED,"comment:19:receiver:2:approved"));

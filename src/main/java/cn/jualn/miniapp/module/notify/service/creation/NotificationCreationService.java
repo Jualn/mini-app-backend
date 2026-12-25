@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.notify.service.creation;
 
+import cn.jualn.miniapp.module.notify.entity.NotificationControls;
 import cn.jualn.miniapp.common.constant.RedisKeyConstant;
 import cn.jualn.miniapp.common.enums.TargetType;
 import cn.jualn.miniapp.config.TimeConfig;
@@ -192,7 +193,7 @@ public class NotificationCreationService implements NotificationAcceptance {
     private PlanningSnapshot planningSnapshot(Collection<Long> rawUserIds) {
         List<Long> userIds = rawUserIds == null ? List.of() : rawUserIds.stream()
                 .filter(Objects::nonNull).distinct().toList();
-        if (userIds.isEmpty()) return new PlanningSnapshot(Map.of(), Set.of());
+        if (userIds.isEmpty()) return new PlanningSnapshot(Map.of(), Set.of(), Map.of());
         Set<Long> miniProgramUsers = userIdentities.miniProgramUsers(userIds);
         Map<PreferenceKey, Set<NotificationChannel>> enabled = new HashMap<>();
         // Overrides are sparse. Allocate a set only for recipient/category pairs with a row.
@@ -203,7 +204,9 @@ public class NotificationCreationService implements NotificationAcceptance {
                     new PreferenceKey(preference.getUserId(), category), ignored -> new HashSet<>(NotificationChannel.ENABLED_BY_DEFAULT));
             if (Boolean.TRUE.equals(preference.getEnabled())) channels.add(channel); else channels.remove(channel);
         }
-        return new PlanningSnapshot(enabled, Set.copyOf(miniProgramUsers));
+        var controls = new HashMap<Long, NotificationControls>();
+        for (var row : preferenceMapper.selectControls(userIds)) controls.put(row.userId(), row);
+        return new PlanningSnapshot(enabled, Set.copyOf(miniProgramUsers), controls);
     }
 
     private void afterCommit(Runnable action) {
@@ -220,10 +223,15 @@ public class NotificationCreationService implements NotificationAcceptance {
     private record PreferenceKey(Long userId, NotificationCategory category) { }
 
     private record PlanningSnapshot(Map<PreferenceKey, Set<NotificationChannel>> enabledChannels,
-                                    Set<Long> miniProgramUsers) {
+                                    Set<Long> miniProgramUsers, Map<Long, NotificationControls> controls) {
         Set<NotificationChannel> channelsFor(NotifyPayload payload, NotificationCategory category) {
             var key = new PreferenceKey(payload.getReceiverId(), category);
             var enabled = new HashSet<>(enabledChannels.getOrDefault(key, NotificationChannel.ENABLED_BY_DEFAULT));
+            var control = controls.get(payload.getReceiverId());
+            if (control != null) {
+                if (!control.notificationsEnabled()) enabled.clear();
+                if (!control.wechatMiniProgramEnabled()) enabled.remove(NotificationChannel.WECHAT_MINI_PROGRAM);
+            }
             if (payload.getAllowedChannels() != null) enabled.retainAll(payload.getAllowedChannels());
             // A stored preference cannot enable the disabled product or supply a missing identity.
             enabled.remove(NotificationChannel.WECHAT_OFFICIAL_ACCOUNT);

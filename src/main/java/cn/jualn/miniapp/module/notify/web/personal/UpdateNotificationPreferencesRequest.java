@@ -5,7 +5,7 @@ import cn.jualn.miniapp.module.notify.model.NotificationChannel;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotEmpty;
+import com.fasterxml.jackson.annotation.Nulls;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -18,8 +18,12 @@ import java.util.Map;
 @Getter
 @Setter
 public class UpdateNotificationPreferencesRequest {
-    @NotEmpty
-    @Size(max = 27)
+    @JsonSetter(nulls = Nulls.FAIL)
+    private Boolean notificationsEnabled;
+    @JsonSetter(nulls = Nulls.FAIL)
+    private Boolean wechatMiniProgramEnabled;
+    @JsonSetter(nulls = Nulls.FAIL)
+    @Size(min = 1, max = 27)
     @Valid
     private List<@NotNull @Valid Change> changes;
     @Getter(lombok.AccessLevel.NONE)

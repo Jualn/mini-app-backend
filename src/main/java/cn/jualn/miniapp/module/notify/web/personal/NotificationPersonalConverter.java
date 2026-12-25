@@ -22,20 +22,23 @@ public class NotificationPersonalConverter {
     public NotificationPreferenceSettings.Patch patch(UpdateNotificationPreferencesRequest value) {
         if(value==null)throw invalid("/","REQUIRED","请求体不能为空");
         unknown(value.unknownProperties(),"");
-        if(value.getChanges()==null)throw invalid("/changes","REQUIRED","changes 不能为空");
+        if (value.getChanges() == null && value.getNotificationsEnabled() == null && value.getWechatMiniProgramEnabled() == null)
+            throw invalid("/changes","REQUIRED","请提交要修改的通知设置");
         var changes=new ArrayList<NotificationPreferenceSettings.Change>();
-        for(int i=0;i<value.getChanges().size();i++) {
+        for(int i=0;value.getChanges()!=null && i<value.getChanges().size();i++) {
             var change=value.getChanges().get(i);
             if(change==null)throw invalid("/changes/"+i,"REQUIRED","category 与 channel 不能为空");
             unknown(change.unknownProperties(),"/changes/"+i);
             if(!change.enabledPresent())throw invalid("/changes/"+i+"/enabled","REQUIRED","缺少 enabled");
             changes.add(new NotificationPreferenceSettings.Change(change.getCategory(),change.getChannel(),change.getEnabled()));
         }
-        return new NotificationPreferenceSettings.Patch(java.util.List.copyOf(changes));
+        return new NotificationPreferenceSettings.Patch(java.util.List.copyOf(changes),
+                value.getNotificationsEnabled(), value.getWechatMiniProgramEnabled());
     }
     public NotificationPreferencesResponse preferences(NotificationPreferenceSettings value) {
         return new NotificationPreferencesResponse(value.defaultVersion(),value.items().stream()
-                .map(v->new NotificationPreferencesResponse.Item(v.category(),v.channel(),v.enabled(),v.source())).toList());
+                .map(v->new NotificationPreferencesResponse.Item(v.category(),v.channel(),v.enabled(),v.source())).toList(),
+                value.notificationsEnabled(), value.wechatMiniProgramEnabled());
     }
     public ChannelCapabilitiesResponse capabilities(ChannelCapabilities value) {
         return new ChannelCapabilitiesResponse(value.evaluatedAt().toString(),value.items().stream()

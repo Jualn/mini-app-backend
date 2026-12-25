@@ -22,6 +22,7 @@ import java.util.Set;
 public class NotificationPreferences {
     private final NotificationPreferenceMapper preferenceMapper;
 
+    @Transactional(readOnly = true)
     public NotificationPreferenceSettings getPreferences() {
         try { return preferences(user()); }
         catch (DataAccessException unavailable) { throw ContractProblemException.notificationPreferencesUnavailable(); }
@@ -30,7 +31,7 @@ public class NotificationPreferences {
     @Transactional(rollbackFor = Exception.class)
     public NotificationPreferenceSettings updatePreferences(NotificationPreferenceSettings.Patch request) {
         long userId = user();
-        if (request == null || request.changes() == null || request.changes().isEmpty() || request.changes().size() > 27)
+        if (request == null || request.changes() == null || (request.changes().isEmpty() && request.notificationsEnabled() == null && request.wechatMiniProgramEnabled() == null) || request.changes().size() > 27)
             throw invalid("/changes", "SIZE");
         Set<String> seen = new HashSet<>();
         for (var change : request.changes()) {
@@ -38,6 +39,8 @@ public class NotificationPreferences {
             if (!seen.add(change.category()+":"+change.channel())) throw invalid("/changes", "DUPLICATE_KEY");
         }
         try {
+            if (request.notificationsEnabled() != null || request.wechatMiniProgramEnabled() != null)
+                preferenceMapper.updateControls(userId, request.notificationsEnabled(), request.wechatMiniProgramEnabled());
             // Stable row-lock order, without replacing the user's other combinations.
             for (var change : request.changes().stream().sorted(Comparator.comparing(c -> c.category()+":"+c.channel())).toList()) {
                 if (change.enabled() == null) preferenceMapper.delete(userId, change.category().name(), change.channel().name());
@@ -57,7 +60,10 @@ public class NotificationPreferences {
                     value == null ? NotificationChannel.ENABLED_BY_DEFAULT.contains(channel) : value,
                     value == null ? "SYSTEM_DEFAULT" : "USER_OVERRIDE"));
         }
-        return new NotificationPreferenceSettings("1", List.copyOf(items));
+        var controls = preferenceMapper.selectControls(List.of(userId));
+        return controls.isEmpty() ? new NotificationPreferenceSettings("1", List.copyOf(items))
+                : new NotificationPreferenceSettings("1", List.copyOf(items), controls.get(0).notificationsEnabled(),
+                        controls.get(0).wechatMiniProgramEnabled());
     }
     private long user() {
         Long id = UserContext.getUserId();

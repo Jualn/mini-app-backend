@@ -16,6 +16,16 @@ class NotificationPersonalBoundaryTest {
     final NotificationPersonalConverter converter=new NotificationPersonalConverter();
     final ObjectMapper json=new ObjectMapper();
 
+    @Test void independentControlsDoNotRequireCategoryUpdates() throws Exception {
+        var patch = converter.patch(json.readValue("{\"notificationsEnabled\":false}", UpdateNotificationPreferencesRequest.class));
+        assertFalse(patch.notificationsEnabled());
+        assertNull(patch.wechatMiniProgramEnabled());
+        assertTrue(patch.changes().isEmpty());
+        assertThrows(ContractProblemException.class, () -> converter.patch(new UpdateNotificationPreferencesRequest()));
+        assertThrows(com.fasterxml.jackson.databind.JsonMappingException.class, () ->
+                json.readValue("{\"wechatMiniProgramEnabled\":null}", UpdateNotificationPreferencesRequest.class));
+    }
+
     @Test void explicitNullResetsButAbsentAndUnknownFieldsAreRejected() throws Exception {
         String body="{\"changes\":[{\"category\":\"ACTIVITY\",\"channel\":\"IN_APP\",\"enabled\":null}]}";
         assertNull(converter.patch(json.readValue(body,UpdateNotificationPreferencesRequest.class)).changes().get(0).enabled());
