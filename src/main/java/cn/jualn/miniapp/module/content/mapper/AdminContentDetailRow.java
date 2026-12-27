@@ -16,6 +16,4 @@ public class AdminContentDetailRow extends AdminContentListRow {
     private Long parentId;
     private Integer authorStatus;
     private LocalDateTime authorCreatedAt;
-    private Long authorPublishedCount;
-    private Long authorViolationCount;
 }

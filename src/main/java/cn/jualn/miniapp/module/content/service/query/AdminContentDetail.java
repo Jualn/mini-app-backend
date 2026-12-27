@@ -29,8 +29,6 @@ public class AdminContentDetail extends AdminContentItem {
         private String avatarText;
         private String statusLabel;
         private LocalDateTime joinedAt;
-        private Long publishedCount;
-        private Long violationCount;
     }
 
     @Data

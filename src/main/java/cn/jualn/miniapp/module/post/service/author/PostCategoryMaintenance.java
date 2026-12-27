@@ -36,6 +36,7 @@ public class PostCategoryMaintenance {
         PostProblems.match(tag,(isGrowth?growthRecords.version(p):editing.version(p)).etag());
         if(Boolean.TRUE.equals(p.getAdminHidden()))throw cn.jualn.miniapp.common.exception.ContractProblemException.conflict("post-moderation-conflict","Content is managed hidden");
         if("MENTOR_QA".equals(p.getPostType()) && category==null)throw PostProblems.invalid("categoryId","REQUIRED","A mentor question requires a category");
+        if(java.util.Objects.equals(p.getCategoryId(),category))return isGrowth?growthRecords.version(p):editing.version(p);
         organization.validateReferences(p.getPostType(),category,List.of());
         if(posts.applyEdit(new PostEditUpdate(id,p.getTitle(),p.getContent(),category,p.getRevision(),false))!=1)throw cn.jualn.miniapp.common.exception.ContractProblemException.preconditionFailed();
         community.history(id,actor,"CHANGE_CATEGORY","分类归属调整",p.getRevision());

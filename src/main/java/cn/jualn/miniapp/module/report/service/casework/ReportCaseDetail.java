@@ -10,8 +10,7 @@ public record ReportCaseDetail(
         List<Evidence> evidence, List<ContextItem> context, List<ResolutionHistoryEntry> resolutions,
         PreviousHandling previousHandling) {
 
-    public record Author(String nickname, String avatarText, String statusLabel, LocalDateTime joinedAt,
-                         Long publishedCount, Long rejectedCount) {}
+    public record Author(String nickname, String avatarText, String statusLabel, LocalDateTime joinedAt) {}
 
     public record Evidence(Long reportId, String reporterName, Long reporterId, String reason, String remark,
                            LocalDateTime createdAt) {}

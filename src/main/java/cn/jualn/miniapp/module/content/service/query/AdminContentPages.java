@@ -53,6 +53,7 @@ public class AdminContentPages {
 
         var items = projection.items(rows);
         resolveTargets(items, scope, decision);
+        AdminCommentContexts.attach(mapper, decision, items);
         attachPostOrganization(items, rows);
         return AdminContentPage.builder()
                 .items(items)

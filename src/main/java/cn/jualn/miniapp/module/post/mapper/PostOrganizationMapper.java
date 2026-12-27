@@ -32,11 +32,11 @@ public interface PostOrganizationMapper {
     @Insert("INSERT INTO post_topic(post_id,topic_id,position) VALUES(#{post},#{topic},#{position})")
     void link(@Param("post") long post, @Param("topic") long topic, @Param("position") int position);
 
-    @Insert("INSERT INTO post_category(code,name,status,display_order) VALUES(#{code},#{name},#{status},#{displayOrder})")
+    @Insert("INSERT INTO post_category(name,status,display_order) VALUES(#{name},#{status},#{displayOrder})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     void createCategory(PostDictionary value);
 
-    @Insert("INSERT INTO topic(code,name,status,display_order) VALUES(#{code},#{name},#{status},#{displayOrder})")
+    @Insert("INSERT INTO topic(name,status,display_order) VALUES(#{name},#{status},#{displayOrder})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     void createTopic(PostDictionary value);
 

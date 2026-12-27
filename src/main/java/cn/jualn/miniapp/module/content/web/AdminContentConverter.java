@@ -82,8 +82,6 @@ public class AdminContentConverter {
         author.setAvatarText(detail.getAuthor().getAvatarText());
         author.setStatusLabel(detail.getAuthor().getStatusLabel());
         author.setJoinedAt(detail.getAuthor().getJoinedAt());
-        author.setPublishedCount(detail.getAuthor().getPublishedCount());
-        author.setViolationCount(detail.getAuthor().getViolationCount());
         response.setAuthor(author);
 
         response.setAttachments(detail.getAttachments().stream().map(item -> {
@@ -128,6 +126,12 @@ public class AdminContentConverter {
         }
         response.setCommunityLifecycle(item.getCommunityLifecycle());
         response.setQaSummary(item.getQaSummary());
+        var comment = item.getCommentContext();
+        if (comment != null) {
+            response.setCommentContext(new AdminContentItemResponse.CommentContext(comment.targetKind(), comment.level(),
+                    comment.targetId(), comment.targetTitle(), comment.targetContentPreview(),
+                    comment.parentCommentId(), comment.parentContentPreview(), comment.parentAuthorName()));
+        }
         response.setId(item.getId().toString());
         response.setType(item.getType());
         response.setPostOrganization(item.getPostOrganization());

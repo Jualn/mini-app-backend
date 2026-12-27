@@ -7,7 +7,9 @@
         SELECT a.target_id AS post_id, g.media_id, u.object_key, g.content_type, g.original_name,
                g.size_bytes, g.bound_post_id, g.unbound_expires_at
         FROM media_attachment a
-        LEFT JOIN media_upload_record u ON u.object_key = a.object_key
+        LEFT JOIN media_upload_record u
+          ON u.object_key = a.object_key COLLATE utf8mb4_0900_ai_ci
+         AND BINARY u.object_key = BINARY a.object_key
         LEFT JOIN growth_media_context g ON g.media_id = u.id
         WHERE a.target_type = 1 AND a.target_id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>

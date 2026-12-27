@@ -110,6 +110,40 @@ class AdminContentOwnerScopeTest {
         assertEquals("/problems/invalid-cursor",failure.getType());verifyNoInteractions(mapper);
     }
 
+    @Test void commentContextUsesOneBoundedReadOfTheAuthorizedPage() {
+        formalReader();
+        var first = commentRow(11L);
+        var second = commentRow(12L);
+        var outsidePage = commentRow(13L);
+        when(mapper.selectPage(any(),any(),any(),any(),any(),any(),any(),any(),any(),any(),any(),any(),any(),any(),any()))
+                .thenReturn(List.of(first, second, outsidePage));
+        var platform = new ManagementTarget("POST", new ManagementTarget.BusinessTarget("PLATFORM", null));
+        when(targets.locations(anyList())).thenReturn(Map.of(
+                "comment:11", new GrowthManagementTargets.Resolved(platform, null),
+                "comment:12", new GrowthManagementTargets.Resolved(platform, null)));
+        var readable = new cn.jualn.miniapp.module.content.mapper.AdminCommentContextRow();
+        readable.setCommentId(11L);
+        readable.setTargetKind("POST"); readable.setLevel("REPLY");
+        readable.setTargetId(41L); readable.setTargetTitle("readable title");
+        readable.setTargetContentPreview("readable post");
+        readable.setParentCommentId(51L); readable.setParentContentPreview("readable reply");
+        var unavailable = new cn.jualn.miniapp.module.content.mapper.AdminCommentContextRow();
+        unavailable.setCommentId(12L); unavailable.setTargetKind("POST"); unavailable.setLevel("ROOT");
+        when(mapper.selectCommentContexts(List.of(11L,12L),true)).thenReturn(List.of(readable,unavailable));
+        var page = service.pageContents(ContentPageQuery.builder().type("comment").pageSize(2).build());
+        assertEquals(2,page.getItems().size());
+        assertEquals("41",page.getItems().get(0).getCommentContext().targetId());
+        assertEquals("51",page.getItems().get(0).getCommentContext().parentCommentId());
+        assertEquals("ROOT",page.getItems().get(1).getCommentContext().level());
+        org.junit.jupiter.api.Assertions.assertNull(page.getItems().get(1).getCommentContext().targetId());
+        verify(mapper).selectCommentContexts(List.of(11L,12L),true);
+    }
+
+    private static AdminContentListRow commentRow(long id) {
+        var row = new AdminContentListRow(); row.setId(id); row.setType("comment");
+        row.setUpdatedAt(LocalDateTime.now()); return row;
+    }
+
     @Test
     void growthSummaryCannotUseThePlatformScopeOrAnotherOrganization() {
         formalReader();

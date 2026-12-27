@@ -54,8 +54,16 @@ public class CanonicalAttachmentController {
     public record MyPage(java.util.List<AttachmentResponse> items,int page,int pageSize,long totalItems) {}
     @GetMapping("/v1/admin/attachments")
     public ResponseEntity<MyPage> mine(@org.springframework.web.bind.annotation.RequestParam(defaultValue="1") int page,
-            @org.springframework.web.bind.annotation.RequestParam(defaultValue="20") int pageSize) {
-        var result=AdminQuery.read(() -> management.list(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),page,pageSize));
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue="20") int pageSize,
+            @org.springframework.web.bind.annotation.RequestParam(required=false) String q,
+            @org.springframework.web.bind.annotation.RequestParam(required=false) String kind,
+            jakarta.servlet.http.HttpServletRequest request) {
+        // The declared array style is a single comma-separated value; reject ambiguous repeated keys.
+        for (String parameter : java.util.List.of("q", "kind")) {
+            String[] values = request.getParameterValues(parameter);
+            if (values != null && values.length != 1) throw AdminQuery.invalid(parameter);
+        }
+        var result=AdminQuery.read(() -> management.list(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(),page,pageSize,q,kind));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new MyPage(
             result.items().stream().map(converter::toVO).toList(),page,pageSize,result.totalItems()));
     }

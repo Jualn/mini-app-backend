@@ -3,6 +3,7 @@ package cn.jualn.miniapp.module.content.service.target;
 import cn.jualn.miniapp.module.content.mapper.GrowthContentMapper;
 import cn.jualn.miniapp.module.content.model.ManagementTarget;
 import cn.jualn.miniapp.module.post.service.growth.GrowthProblems;
+import cn.jualn.miniapp.module.post.service.growth.GrowthProblems.SourceFailure;
 import cn.jualn.miniapp.module.post.service.growth.GrowthRecord.Link;
 import cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess;
 import java.util.HashMap;
@@ -27,12 +28,12 @@ public class GrowthManagementTargets {
             var result = new HashMap<String, Resolved>();
             for (var row : mapper.locations(references)) {
                 if (row.namespace() == null) {
-                    throw GrowthProblems.source();
+                    throw GrowthProblems.source(SourceFailure.TARGET_NAMESPACE_MISSING);
                 }
                 Link growth = null;
                 if (row.postId() != null) {
                     if (row.organizationId() == null || row.personId() == null || row.recordType() == null) {
-                        throw GrowthProblems.source();
+                        throw GrowthProblems.source(SourceFailure.TARGET_LINK_INCOMPLETE);
                     }
                     growth = new Link(row.postId(), row.personId(), row.organizationId(), row.recordType());
                 }
@@ -41,11 +42,11 @@ public class GrowthManagementTargets {
                 result.put(row.type() + ":" + row.id(), new Resolved(target, growth));
             }
             if (result.size() != references.stream().distinct().count()) {
-                throw GrowthProblems.source();
+                throw GrowthProblems.source(SourceFailure.TARGET_MISSING);
             }
             return Map.copyOf(result);
         } catch (DataAccessException failure) {
-            throw GrowthProblems.source();
+            throw GrowthProblems.source(SourceFailure.TARGET_LOOKUP, failure);
         }
     }
 
@@ -57,7 +58,7 @@ public class GrowthManagementTargets {
         try {
             return mapper.root(type, id);
         } catch (DataAccessException failure) {
-            throw GrowthProblems.source();
+            throw GrowthProblems.source(SourceFailure.ROOT_LOOKUP, failure);
         }
     }
 

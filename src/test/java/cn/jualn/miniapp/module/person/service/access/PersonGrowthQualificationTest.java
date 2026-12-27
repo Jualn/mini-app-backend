@@ -22,6 +22,24 @@ class PersonGrowthQualificationTest {
         h.setIdentityValidFrom(now);h.setIdentityVerification("UNKNOWN");assertTrue(PersonGrowthQualification.types(h,now).isEmpty());
         h.setIdentityVerification("VERIFIED");h.setIdentityStatus("INACTIVE");assertTrue(PersonGrowthQualification.types(h,now).isEmpty());
     }
+    @Test void distinguishesInvalidSourceFromLookupFailureAndUnboundAccount() {
+        var facts = mock(cn.jualn.miniapp.module.person.mapper.PersonMapper.class);
+        var profiles = mock(cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper.class);
+        var service = new PersonGrowthQualification(facts, profiles,
+                mock(cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization.class));
+        var db = new org.springframework.dao.DataAccessResourceFailureException("private SQL");
+        when(facts.corruptSource()).thenReturn(1L).thenThrow(db).thenReturn(0L);
+
+        var invalid = assertThrows(ContractProblemException.class, () -> service.memberships(1));
+        assertEquals("SOURCE_INTEGRITY", invalid.getDiagnostic());
+        assertNull(invalid.getCause());
+        var unavailable = assertThrows(ContractProblemException.class, () -> service.memberships(1));
+        assertEquals("PERSON_LOOKUP", unavailable.getDiagnostic());
+        assertSame(db, unavailable.getCause());
+        verifyNoInteractions(profiles);
+        assertNull(service.memberships(1).personId());
+    }
+
     @Test void trustedRosterBindingAndLocalPositiveMembershipDoNotRequireGlobalRosterCompleteness(){
         var facts=mock(cn.jualn.miniapp.module.person.mapper.PersonMapper.class);var profiles=mock(cn.jualn.miniapp.module.person.mapper.ManagedPersonMapper.class);var service=new PersonGrowthQualification(facts,profiles,mock(cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization.class));
         var at=LocalDateTime.of(2026,11,1,0,0);when(facts.now()).thenReturn(at);

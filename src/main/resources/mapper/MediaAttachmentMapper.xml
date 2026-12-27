@@ -34,6 +34,13 @@
                 <foreach collection="types" item="type" open="(" separator="," close=")">#{type}</foreach>)
           </if>)
         <include refid="articleMediaScope"/>
+        <if test="keyword != null">
+          AND LOCATE(#{keyword}, a.original_name) &gt; 0
+        </if>
+        <if test="kinds != null and !kinds.isEmpty()">
+          AND a.kind IN
+          <foreach collection="kinds" item="kind" open="(" separator="," close=")">#{kind}</foreach>
+        </if>
         ORDER BY a.created_at DESC,a.id DESC
     </select>
 

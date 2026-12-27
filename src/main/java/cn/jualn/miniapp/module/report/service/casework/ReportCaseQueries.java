@@ -11,6 +11,7 @@ import cn.jualn.miniapp.module.content.model.ManagementTarget;
 import cn.jualn.miniapp.module.content.service.query.AdminContentDetails;
 import cn.jualn.miniapp.module.content.service.target.GrowthManagementTargets;
 import cn.jualn.miniapp.module.post.service.growth.GrowthProblems;
+import cn.jualn.miniapp.module.post.service.growth.GrowthProblems.SourceFailure;
 import cn.jualn.miniapp.module.post.service.growth.GrowthRecordAccess;
 import cn.jualn.miniapp.module.report.mapper.AdminReportCaseRow;
 import cn.jualn.miniapp.module.report.mapper.AdminReportCaseSummaryRow;
@@ -120,7 +121,7 @@ public class ReportCaseQueries {
             if (link == null || !growthOrgs.contains(link.organizationId())
                     || query.getGrowthOrganizationId() != null && !query.getGrowthOrganizationId().equals(link.organizationId())
                     || !"ALL".equals(query.getGrowthType()) && !query.getGrowthType().equals(link.recordType())) {
-                throw GrowthProblems.source();
+                throw GrowthProblems.source(SourceFailure.REPORT_LINK_MISMATCH);
             }
             item.setGrowthRecord(link);
         }
@@ -139,8 +140,7 @@ public class ReportCaseQueries {
         ReportCaseItem item = toItem(row);
         item.setGrowthRecord(content.getGrowthRecord());
         var author = new ReportCaseDetail.Author(content.getAuthorName(), content.getAuthor().getAvatarText(),
-                content.getAuthor().getStatusLabel(), content.getAuthor().getJoinedAt(),
-                content.getAuthor().getPublishedCount(), content.getAuthor().getViolationCount());
+                content.getAuthor().getStatusLabel(), content.getAuthor().getJoinedAt());
         var evidence = reportMapper.selectAdminCaseEvidence(targetType, targetId).stream()
                 .map(entry -> new ReportCaseDetail.Evidence(entry.getReportId(), entry.getReporterName(),
                         entry.getReporterId(), entry.getReason(), entry.getRemark(), entry.getCreatedAt()))

@@ -23,8 +23,7 @@ public class ReportCaseDetailResponse extends ReportCaseItemResponse {
     public record Resolution(Long id, Long operatorId, OffsetDateTime resolvedAt, String decision,
                              String contentAction, String outcome, String remark, List<String> reportIds) {}
 
-    public record Author(String nickname, String avatarText, String statusLabel, LocalDateTime joinedAt,
-                         Long publishedCount, Long rejectedCount) {}
+    public record Author(String nickname, String avatarText, String statusLabel, LocalDateTime joinedAt) {}
 
     public record Evidence(String reportId, String reporterName, String reporterId, String reason,
                            String remark, LocalDateTime createdAt) {}

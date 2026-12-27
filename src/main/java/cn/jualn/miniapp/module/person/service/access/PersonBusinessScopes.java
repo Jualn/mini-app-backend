@@ -7,6 +7,7 @@ import cn.jualn.miniapp.module.person.api.MemberBinding;
 import cn.jualn.miniapp.module.person.api.OrganizationFact;
 import cn.jualn.miniapp.module.person.api.PersonBusinessScope;
 import cn.jualn.miniapp.module.person.api.PersonLifecycle;
+import cn.jualn.miniapp.module.person.api.PersonResolutionReason;
 import cn.jualn.miniapp.module.person.api.RegisteredMember;
 import cn.jualn.miniapp.module.person.model.Verification;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
@@ -146,10 +147,11 @@ public class PersonBusinessScopes {
         requireOrganization(organization);
         // corruptFacts includes the same head/event/revision check as corruptPerson for every person.
         if (facts.corruptSource() != 0 || facts.corruptFacts() != 0) throw unavailable();
-        return Set.copyOf(verifiedCycles(organization, persons, at).keySet());
+        return Set.copyOf(verifiedCycles(organization, persons, at, false).keySet());
     }
 
-    private Map<String, String> verifiedCycles(String organization, List<String> persons, LocalDateTime at) {
+    private Map<String, String> verifiedCycles(String organization, List<String> persons, LocalDateTime at,
+                                               boolean strictRoster) {
         var heads = mapper.recipientHeads(persons).stream()
                 .collect(Collectors.toMap(PersonRows.Head::getPersonId, Function.identity()));
         var locals = mapper.recipientLocalFacts(persons, organization).stream()
@@ -160,7 +162,7 @@ public class PersonBusinessScopes {
         for (String person : persons) {
             var fact = PersonProjection.localMembership(person, organization, heads.get(person), locals.get(person),
                     memberships.getOrDefault(person, List.of()), at);
-            if (fact.verification() != Verification.VERIFIED) throw unavailable();
+            if (fact.verification() != Verification.VERIFIED) throw memberFactsUnavailable(strictRoster);
             if ("PRESENT".equals(fact.presence()) && fact.membershipId() != null) present.put(person, fact.membershipId());
         }
         return present;
@@ -255,29 +257,51 @@ public class PersonBusinessScopes {
         requireOrganization(organization);
         var roster = mapper.completeness(organization);
 
-        // 完整性检查
-        requireCompletenessEvidence(roster);
+        // Only distinguish a known state after validating its evidence. Do not classify persistence or
+        // transport exceptions as a roster problem, or turn an unavailable proof into a valid empty roster.
+        if (roster == null || roster.getRevision() == 0 && "UNCONFIRMED".equals(roster.getStatus()))
+            throw strictRosterUnavailable(PersonResolutionReason.ROSTER_UNCONFIRMED);
+        if (!organization.equals(roster.getOrganizationId()) || roster.getStatus() == null
+                || !hasCompletenessEvidence(roster))
+            throw strictRosterUnavailable(PersonResolutionReason.ROSTER_EVIDENCE_INVALID);
 
-        // Exhaustive consumers require evidence for these exact current membership cycles.
-        if (roster == null
-                || !"COMPLETE".equals(roster.getStatus())
-                || !membershipVersion(organization, at)
-                .equals(roster.getConfirmedMembershipVersion()))
-            throw unavailable();
+        switch (roster.getStatus()) {
+            case "UNCONFIRMED" -> throw strictRosterUnavailable(PersonResolutionReason.ROSTER_UNCONFIRMED);
+            case "REVOKED" -> throw strictRosterUnavailable(PersonResolutionReason.ROSTER_REVOKED);
+            case "INVALIDATED" -> throw strictRosterUnavailable(PersonResolutionReason.ROSTER_CHANGED);
+            case "COMPLETE" -> {
+                if (!membershipVersion(organization, at).equals(roster.getConfirmedMembershipVersion()))
+                    throw strictRosterUnavailable(PersonResolutionReason.ROSTER_CHANGED);
+            }
+            default -> throw strictRosterUnavailable(PersonResolutionReason.ROSTER_EVIDENCE_INVALID);
+        }
+        registeredRoster(organization, at, true);
+    }
 
-        registeredRoster(organization, at);
+    private static ContractProblemException strictRosterUnavailable(PersonResolutionReason reason) {
+        var problem = unavailable();
+        problem.initCause(reason.evidenceCause());
+        return problem;
+    }
+
+    private static ContractProblemException memberFactsUnavailable(boolean strictRoster) {
+        return strictRoster ? strictRosterUnavailable(PersonResolutionReason.MEMBER_FACTS_UNAVAILABLE) : unavailable();
     }
 
     public List<RegisteredMember> registeredRoster(String organization, LocalDateTime at) {
+        return registeredRoster(organization, at, false);
+    }
+
+    private List<RegisteredMember> registeredRoster(String organization, LocalDateTime at, boolean strictRoster) {
         requireOrganization(organization);
         var members = mapper.currentMembers(organization, at);
         if (members.isEmpty()) return members;
-        if (facts.corruptSource() != 0 || facts.corruptFacts() != 0) throw unavailable();
+        if (facts.corruptSource() != 0 || facts.corruptFacts() != 0) throw memberFactsUnavailable(strictRoster);
         for (int start = 0; start < members.size(); start += 100) {
             var window = members.subList(start, Math.min(start + 100, members.size()));
-            var cycles = verifiedCycles(organization, window.stream().map(RegisteredMember::personId).toList(), at);
+            var cycles = verifiedCycles(organization, window.stream().map(RegisteredMember::personId).toList(), at, strictRoster);
             for (var member : window)
-                if (!member.membershipId().equals(cycles.get(member.personId()))) throw unavailable();
+                if (!member.membershipId().equals(cycles.get(member.personId()))) throw memberFactsUnavailable(strictRoster);
         }
         return members;
     }
@@ -292,6 +316,42 @@ public class PersonBusinessScopes {
         if (facts.organization(organization) == null) throw missing();
         verifyDirectoryFacts();
         return mapper.historicalMembers(organization, from, until);
+    }
+
+    /** Display-only current class label for already authorized people. Never resolve arbitrary directory records. */
+    public Map<String,String> currentMemberIdentityHints(String organization,List<String> persons,LocalDateTime at) {
+        if (persons.isEmpty()) return Map.of();
+        if (persons.size()>100) throw new IllegalArgumentException("Too many member labels");
+        lock(false);
+        Set<String> present;
+        try {
+            present=verifiedCurrentMembers(organization,persons.stream().distinct().toList(),at);
+        } catch (ContractProblemException failure) {
+            if(failure.getStatus()==HttpStatus.SERVICE_UNAVAILABLE||failure.getStatus()==HttpStatus.NOT_FOUND) return Map.of();
+            throw failure;
+        }
+        if(present.isEmpty()) return Map.of();
+        var result=new HashMap<String,String>();
+        for(var row:mapper.registeredMemberHints(organization,at,present.stream().sorted().toList())) {
+            if(present.contains(row.personId())&&row.majorClass()!=null&&!row.majorClass().isBlank())
+                result.put(row.personId(),row.majorClass());
+        }
+        return result;
+    }
+
+    /** Page the exact organization's positive current memberships, then verify rather than silently omit facts. */
+    public List<HistoricalMemberOption> registeredMemberOptions(String organization, LocalDateTime at, String keyword,
+                                                               int offset, int limit) {
+        requireOrganization(organization);
+        if (limit < 1 || limit > 101) throw new IllegalArgumentException("Invalid member page window");
+        verifyDirectoryFacts();
+        var rows = mapper.registeredMemberOptions(organization, at, keyword, offset, limit);
+        for (int start = 0; start < rows.size(); start += 100) {
+            var window = rows.subList(start, Math.min(start + 100, rows.size())).stream()
+                    .map(HistoricalMemberOption::personId).toList();
+            if (!verifiedCurrentMembers(organization, window, at).containsAll(window)) throw memberFactsUnavailable(false);
+        }
+        return rows;
     }
 
     public List<HistoricalMemberOption> historicalMemberOptions(String organization, LocalDateTime from,
@@ -564,6 +624,18 @@ public class PersonBusinessScopes {
         var org = facts.organization(id);
         if (org == null) throw missing();
         if (!"ACTIVE".equals(org.getStatus())) throw conflict();
+    }
+
+    /** Guard the positive-membership SQL projection used by an already authorized LearningTask name search. */
+    public void requireMembershipSearchEvidence(List<String> organizations) {
+        if (organizations.isEmpty()) return;
+        var orgs = facts.organizationFacts(organizations);
+        for (var id : organizations) {
+            var organization = orgs.get(id);
+            if (organization == null) throw missing();
+            if (!"ACTIVE".equals(organization.status())) throw conflict();
+        }
+        if (facts.corruptSource() != 0 || facts.corruptFacts() != 0) throw unavailable();
     }
 
     /** Evaluate in caller order. A verified match overrides unknown membership, never a missing or inactive scope. */

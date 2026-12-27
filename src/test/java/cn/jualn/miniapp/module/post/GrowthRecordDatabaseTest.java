@@ -187,7 +187,7 @@ class GrowthRecordDatabaseTest {
         try{Callable<Long> call=()->{UserContext.setUserId(99801L);try{ready.await();return create("growth-race-key-00001");}finally{UserContext.clear();}};var a=pool.submit(call);var b=pool.submit(call);ready.countDown();assertEquals(a.get(20,TimeUnit.SECONDS),b.get(20,TimeUnit.SECONDS));assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM post_growth_record",Integer.class));}
         finally{pool.shutdownNow();assertTrue(pool.awaitTermination(10,TimeUnit.SECONDS));}
     }
-    @Test void imageRegistrationUsesRealDecoderRetainsHistoryAndRejectsVideoWithoutCapability() throws Exception {
+    @Test void imageRegistrationUsesRealDecoderRetainsHistoryAndAllowsVideoAllocationWithoutFfprobe() throws Exception {
         var records=sql.getMapper(cn.jualn.miniapp.module.media.mapper.MediaUploadRecordMapper.class);var attachments=sql.getMapper(cn.jualn.miniapp.module.media.mapper.MediaAttachmentMapper.class);var contexts=sql.getMapper(cn.jualn.miniapp.module.media.mapper.GrowthMediaMapper.class);
         var storage=mock(cn.jualn.miniapp.third.cos.service.CosService.class);var urls=new MediaDeliveryUrls(records);org.springframework.test.util.ReflectionTestUtils.setField(urls,"baseUrl","https://backend.example.test");
         var bytes=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2,2,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",bytes);byte[] content=bytes.toByteArray();
@@ -202,10 +202,15 @@ class GrowthRecordDatabaseTest {
         assertThrows(ContractProblemException.class,()->files.prepare(new cn.jualn.miniapp.module.media.api.growth.GrowthMedia.Scope(99802,"person-B","org-A","GROWTH",null),List.of(registered.mediaId())));
         long post=create("growth-media-bind-001");new TransactionTemplate(manager).executeWithoutResult(tx->files.bind(scope,post,List.of(registered.mediaId())));
         assertEquals(List.of(registered.mediaId()), files.current(post, "PASSED").stream().map(file -> file.mediaId()).toList());
+        assertEquals(1, db.update("UPDATE media_attachment SET object_key=UPPER(object_key) WHERE target_type=1 AND target_id=?", post));
+        assertEquals("/problems/growth-media-not-found",
+                assertThrows(ContractProblemException.class, () -> files.current(post, "PASSED")).getType());
         assertTrue(files.retainedFor(registered.mediaId(),post));db.update("DELETE FROM media_attachment WHERE target_type=1 AND target_id=?",post);
         new TransactionTemplate(manager).executeWithoutResult(tx->lifecycle.requestDeletion(records.selectById(registered.mediaId()).getObjectKey(),cn.jualn.miniapp.common.enums.TargetType.POST,post));assertEquals(1,records.selectById(registered.mediaId()).getStatus());
         var video=new cn.jualn.miniapp.module.media.api.growth.GrowthMedia.Declaration("VIDEO","video.mp4","video/mp4",100);
-        assertEquals("/problems/growth-media-unavailable",assertThrows(ContractProblemException.class,()->files.upload(scope,List.of(video),()->{})).getType());
+        var videoUpload = files.upload(scope, List.of(video), () -> {});
+        assertEquals(1, videoUpload.credentials().objectKeys().size());
+        assertTrue(files.reserved(videoUpload.credentials().objectKeys().get(0)));
     }
     @Test void managementPredicatesApplyBeforeSearchPaginationAndCounts() {
         long id=create("growth-management-001");var content=sql.getMapper(AdminContentMapper.class);

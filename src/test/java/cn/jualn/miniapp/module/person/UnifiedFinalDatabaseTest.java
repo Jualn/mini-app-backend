@@ -202,6 +202,19 @@ class UnifiedFinalDatabaseTest extends ManagedPersonDatabaseHttpTest {
         var summaries=session.getMapper(cn.jualn.miniapp.module.content.mapper.AdminContentMapper.class);
         assertEquals(2,summaries.selectGrowthSummary(null,"ALL",null,List.of(organization)).getPublished());
         assertEquals(0,summaries.selectGrowthSummary(null,"ALL",null,List.of("another-org")).getPublished());
+        // Multiple effects for one target on the same day count once, even after restoration.
+        db.update("INSERT INTO post_management_history(post_id,operator_id,action,reason,revision,created_at) VALUES(?,1,'TAKE_DOWN','test',1,NOW()),(?,1,'RESTORE','test',1,NOW()),(?,1,'TAKE_DOWN','test',1,NOW())",post,post,post);
+        db.update("INSERT INTO comment_management_history(comment_id,operator_id,action,reason,created_at) VALUES(?,1,'TAKE_DOWN','test',NOW())",activityComment);
+        db.update("UPDATE comment SET deleted_at=NOW(),status=3 WHERE id=?",comment);
+        assertEquals(1,summaries.selectGrowthSummary(null,"ALL",null,List.of(organization)).getRemovedToday());
+        assertEquals(0,summaries.selectGrowthSummary(null,"ALL",null,List.of("another-org")).getRemovedToday());
+        assertEquals(0,summaries.selectScopedSummary(null,List.of("POST")).getRemovedToday());
+        assertEquals(1,summaries.selectScopedSummary("comment",List.of("ACTIVITY")).getRemovedToday());
+        db.update("UPDATE post SET content='literal %_ marker' WHERE id=?",post);
+        assertEquals(List.of(post),summaries.selectGrowthPage("%_",null,"post",null,null,"latest",null,null,null,null,
+                null,null,null,"ALL",null,List.of(organization),10,List.of("POST")).stream().map(row->row.getId()).toList());
+        assertTrue(summaries.selectGrowthPage("missing%",null,"post",null,null,"latest",null,null,null,null,
+                null,null,null,"ALL",null,List.of(organization),10,List.of("POST")).isEmpty());
         assertNotNull(session.getMapper(cn.jualn.miniapp.module.audit.mapper.ContentAuditLogMapper.class).selectGrowthReviewSummary(List.of("POST"),"ALL",null,List.of(organization)));
 
         // A platform moderator may read this organization only through the new POST_READ grant.

@@ -28,7 +28,7 @@ class ReportCaseRepresentationTest {
         var resolution = new ResolutionHistoryEntry(57L, 9L, time, "violation", "NONE",
                 "UPHELD_RETAINED", "已核实举报", List.of("3", "5"));
         var detail = new ReportCaseDetail(item, "管理证据", null,
-                new ReportCaseDetail.Author("作者", "作", "正常", time, 3L, 0L),
+                new ReportCaseDetail.Author("作者", "作", "正常", time),
                 List.of(new ReportCaseDetail.Evidence(3L, "举报人", 19L, "虚假信息", null, time)),
                 List.of(), List.of(resolution), new ReportCaseDetail.PreviousHandling(9L, time));
 
@@ -44,6 +44,8 @@ class ReportCaseRepresentationTest {
         assertEquals("2026-11-07 10:05:42", response.at("/relatedAudit/0/createdAt").asText());
         assertEquals("2026-11-07T10:05:42+08:00", response.at("/resolutions/0/resolvedAt").asText());
         assertEquals(mapper.readTree("[\"3\",\"5\"]"), response.at("/resolutions/0/reportIds"));
+        assertFalse(response.path("author").has("publishedCount"));
+        assertFalse(response.path("author").has("rejectedCount"));
         assertFalse(response.has("growthRecord"));
         assertFalse(response.has("growthMedia"));
         assertFalse(response.has("handleRemark"));
@@ -95,7 +97,7 @@ class ReportCaseRepresentationTest {
         var entry = new ResolutionHistoryEntry(51L, Long.MAX_VALUE, time, "normal", "NONE",
                 "NOT_UPHELD", historicalRemark, List.of("3", "5"));
         var detail = new ReportCaseDetail(item, "证据", null,
-                new ReportCaseDetail.Author("作者", "作", "正常", time, 3L, 0L),
+                new ReportCaseDetail.Author("作者", "作", "正常", time),
                 List.of(), List.of(), List.of(entry), new ReportCaseDetail.PreviousHandling(Long.MAX_VALUE, time));
 
         var response = new AdminReportCaseConverter().toDetail(detail);

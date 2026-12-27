@@ -37,6 +37,11 @@ import java.util.List;
                                    @Param("until") LocalDateTime until);
     List<HistoricalMemberOption> importMembers(@Param("organization") String organization,
             @Param("from") LocalDateTime from, @Param("until") LocalDateTime until);
+    List<HistoricalMemberOption> registeredMemberOptions(@Param("organization") String organization,
+            @Param("at") LocalDateTime at, @Param("keyword") String keyword,
+            @Param("offset") int offset, @Param("limit") int limit);
+    List<HistoricalMemberOption> registeredMemberHints(@Param("organization") String organization,
+            @Param("at") LocalDateTime at,@Param("persons") List<String> persons);
     List<HistoricalMemberOption> historicalMemberOptions(
             @Param("organization") String organization, @Param("from") LocalDateTime from,
             @Param("until") LocalDateTime until, @Param("excludeUser") long excludeUser,

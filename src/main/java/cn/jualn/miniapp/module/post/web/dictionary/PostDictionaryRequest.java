@@ -11,16 +11,11 @@ import lombok.Getter;
 
 @Getter
 public class PostDictionaryRequest {
-    private String code, name, status;
+    private String name, status;
     private Integer displayOrder;
     private List<String> postTypes;
     @JsonIgnore
     private final Set<String> fields = new HashSet<>();
-
-    public void setCode(String v) {
-        fields.add("code");
-        code = v;
-    }
 
     public void setName(String v) {
         fields.add("name");
@@ -48,6 +43,6 @@ public class PostDictionaryRequest {
     }
 
     public SavePostDictionaryCommand command() {
-        return new SavePostDictionaryCommand(code, name, status, displayOrder, postTypes, Set.copyOf(fields));
+        return new SavePostDictionaryCommand(name, status, displayOrder, postTypes, Set.copyOf(fields));
     }
 }

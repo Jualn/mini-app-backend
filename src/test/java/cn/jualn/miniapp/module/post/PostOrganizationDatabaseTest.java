@@ -112,6 +112,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @EnabledIfSystemProperty(named="event.test.jdbcUrl",matches="jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/post_organization_test")
 class PostOrganizationDatabaseTest {
     static String url;
+    static long academicCategoryId;
     static final List<Map<String,Object>> responses=new ArrayList<>();
     AnnotationConfigApplicationContext context;
     JdbcTemplate jdbc; cn.jualn.miniapp.module.post.service.query.PostQueries postQueries; cn.jualn.miniapp.module.comment.service.query.CommentQueries commentQueries; PostService posts; PostEditingService edits; PostOrganizationService dictionaries;
@@ -130,7 +131,27 @@ class PostOrganizationDatabaseTest {
         db.update("INSERT INTO comment(id,target_type,target_id,user_id,content,status,audit_status) VALUES(1,1,1,43,'legacy comment',1,1)");
         db.update("INSERT INTO like_record(user_id,target_type,target_id) VALUES(43,1,1)");
         var before=db.queryForMap("SELECT user_id,title,content,status,audit_status,like_count,comment_count,created_at,updated_at FROM post WHERE id=1");
+        var dictionaryBaseline=Flyway.configure().dataSource(url+options,"root","").target("133").load();
+        dictionaryBaseline.migrate();dictionaryBaseline.validate();
+        academicCategoryId=db.queryForObject("SELECT id FROM post_category WHERE code='ACADEMIC'",Long.class);
+        db.update("INSERT INTO topic(code,name,status,display_order,revision) VALUES('RETIRE_CODE_SAMPLE','retained topic','INACTIVE',7,4)");
+        long retainedTopicId=db.queryForObject("SELECT id FROM topic WHERE code='RETIRE_CODE_SAMPLE'",Long.class);
+        db.update("INSERT INTO post(id,user_id,title,content,status,audit_status,post_type,category_id) VALUES(2,42,'migration sample','migration sample',2,1,'MENTOR_QA',?)",academicCategoryId);
+        db.update("INSERT INTO post_topic(post_id,topic_id,position) VALUES(2,?,0)",retainedTopicId);
+        var categoriesBefore=db.queryForList("SELECT id,name,status,display_order,revision FROM post_category ORDER BY id");
+        var topicsBefore=db.queryForList("SELECT id,name,status,display_order,revision FROM topic ORDER BY id");
+        var typesBefore=db.queryForList("SELECT category_id,post_type FROM post_category_type ORDER BY category_id,post_type");
         var upgrade=Flyway.configure().dataSource(url+options,"root","").load();upgrade.migrate();upgrade.validate();
+        assertEquals(categoriesBefore,db.queryForList("SELECT id,name,status,display_order,revision FROM post_category ORDER BY id"));
+        assertEquals(topicsBefore,db.queryForList("SELECT id,name,status,display_order,revision FROM topic ORDER BY id"));
+        assertEquals(typesBefore,db.queryForList("SELECT category_id,post_type FROM post_category_type ORDER BY category_id,post_type"));
+        assertEquals(academicCategoryId,db.queryForObject("SELECT category_id FROM post WHERE id=2",Long.class));
+        assertEquals(retainedTopicId,db.queryForObject("SELECT topic_id FROM post_topic WHERE post_id=2 AND position=0",Long.class));
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name IN('post_category','topic') AND column_name='code'",Integer.class));
+        // Remove only the migration sample, leaving the independent legacy fixture untouched.
+        db.update("DELETE FROM post_topic WHERE post_id=2");
+        db.update("DELETE FROM post WHERE id=2");
+        db.update("DELETE FROM topic WHERE id=?",retainedTopicId);
         assertEquals(before,db.queryForMap("SELECT user_id,title,content,status,audit_status,like_count,comment_count,created_at,updated_at FROM post WHERE id=1"));
         assertEquals("NORMAL",db.queryForObject("SELECT post_type FROM post WHERE id=1",String.class));
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM comment WHERE id=1",Integer.class));
@@ -156,8 +177,8 @@ class PostOrganizationDatabaseTest {
     void capture(String schema,org.springframework.test.web.servlet.MvcResult result) throws Exception {
         responses.add(Map.of("schema",schema,"status",result.getResponse().getStatus(),"body",context.getBean(ObjectMapper.class).readTree(result.getResponse().getContentAsString())));
     }
-    long category() {return jdbc.queryForObject("SELECT id FROM post_category WHERE code='ACADEMIC'",Long.class);}
-    long topic(String code) {return ((PostTopic)dictionaries.create(false,new SavePostDictionaryCommand(code,code,null,null,null,Set.of("code","name")),9).value()).id();}
+    long category() {return academicCategoryId;}
+    long topic(String name) {return ((PostTopic)dictionaries.create(false,new SavePostDictionaryCommand(name,null,null,null,Set.of("name")),9).value()).id();}
     long post(boolean qa,List<Long> topics) {
         var value=posts.createPost(CreatePostCommand.builder().content("test body").postType(qa?PostType.MENTOR_QA:PostType.NORMAL).categoryId(qa?category():null).topicIds(topics).build());
         jdbc.update("UPDATE post SET audit_status=1 WHERE id=?",value.getId());return value.getId();
@@ -190,12 +211,12 @@ class PostOrganizationDatabaseTest {
     }
     @Test void disabledHistoryRemainsReadableButExplicitResubmissionFails() {
         long t=topic("HISTORY_A"),id=post(true,List.of(t));
-        var old=dictionaries.get(false,t);dictionaries.edit(false,t,new SavePostDictionaryCommand(null,null,"INACTIVE",null,null,Set.of("status")),old.etag(),9);
+        var old=dictionaries.get(false,t);dictionaries.edit(false,t,new SavePostDictionaryCommand(null,"INACTIVE",null,null,Set.of("status")),old.etag(),9);
         assertEquals("INACTIVE",postQueries.getPostDetail(id).getTopics().get(0).status());
         var before=edits.get(id);var changed=edits.edit(id,change("new text"),before.etag());assertEquals(List.of(t),changed.value().topicIds());
         assertThrows(ContractProblemException.class,()->edits.edit(id,new EditPostCommand(null,null,null,List.of(t),null,Set.of("topicIds")),changed.etag()));
         var cat=dictionaries.get(true,category());
-        assertThrows(ContractProblemException.class,()->dictionaries.edit(true,category(),new SavePostDictionaryCommand(null,null,null,null,List.of("NORMAL"),Set.of("postTypes")),cat.etag(),9));
+        assertThrows(ContractProblemException.class,()->dictionaries.edit(true,category(),new SavePostDictionaryCommand(null,null,null,List.of("NORMAL"),Set.of("postTypes")),cat.etag(),9));
     }
     @Test void safetyRejectionUnavailableAndConcurrentChangePreserveEffectiveContent() {
         long id=post(false,List.of());var before=edits.get(id);
@@ -292,11 +313,11 @@ class PostOrganizationDatabaseTest {
     }
     @Test void dictionaryTagsConflictsAuditAndQueryBindingAreEnforced() {
         long t=topic("DICTIONARY_A");var before=dictionaries.get(false,t);
-        var rename=new SavePostDictionaryCommand(null,"renamed",null,null,null,Set.of("name"));
+        var rename=new SavePostDictionaryCommand("renamed",null,null,null,Set.of("name"));
         assertEquals(428,assertThrows(ContractProblemException.class,()->dictionaries.edit(false,t,rename,null,9)).getStatus().value());
         var after=dictionaries.edit(false,t,rename,before.etag(),9);assertNotEquals(before.etag(),after.etag());
         assertEquals(412,assertThrows(ContractProblemException.class,()->dictionaries.edit(false,t,rename,before.etag(),9)).getStatus().value());
-        assertEquals(409,assertThrows(ContractProblemException.class,()->topic("DICTIONARY_A")).getStatus().value());
+        assertNotEquals(t,topic("renamed"),"Names are not a unique identifier; independent IDs remain distinct");
         assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM admin_operation_log WHERE target_type='topic' AND target_id=?",Integer.class,t));
         var page=dictionaries.categories("ACTIVE","MENTOR_QA",null,1);assertNotNull(page.nextCursor());
         assertThrows(ContractProblemException.class,()->dictionaries.categories("ALL","MENTOR_QA",page.nextCursor(),1));
@@ -352,7 +373,7 @@ class PostOrganizationDatabaseTest {
         });
         try {
             cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.switchTo(9L);
-            var created=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v1/admin/topics").contentType("application/json").content("{\"code\":\"HTTP_ADMIN_A\",\"name\":\"topic\"}")).andExpect(status().isCreated()).andReturn();capture("PostTopic",created);
+            var created=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v1/admin/topics").contentType("application/json").content("{\"name\":\"topic\"}")).andExpect(status().isCreated()).andReturn();capture("PostTopic",created);
             String location=created.getResponse().getHeader("Location"),tag=created.getResponse().getHeader("ETag");assertNotNull(location);assertNotNull(tag);
             capture("PostTopic",mvc.perform(get(location)).andExpect(status().isOk()).andExpect(header().string("ETag",tag)).andReturn());
             mvc.perform(patch(location).contentType("application/json").content("{\"name\":\"renamed\"}")).andExpect(status().isPreconditionRequired());
@@ -361,7 +382,7 @@ class PostOrganizationDatabaseTest {
             capture("PostCategory",mvc.perform(get("/v1/admin/post-categories/{id}",category())).andExpect(status().isOk()).andReturn());
             capture("PostTopicPage",mvc.perform(get("/v1/admin/topics")).andExpect(status().isOk()).andReturn());
             capture("PostCategoryPage",mvc.perform(get("/v1/admin/post-categories")).andExpect(status().isOk()).andReturn());
-            var categoryCreated=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v1/admin/post-categories").contentType("application/json").content("{\"code\":\"HTTP_CATEGORY_A\",\"name\":\"qa category\",\"postTypes\":[\"MENTOR_QA\"]}")).andExpect(status().isCreated()).andReturn();capture("PostCategory",categoryCreated);
+            var categoryCreated=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/v1/admin/post-categories").contentType("application/json").content("{\"name\":\"qa category\",\"postTypes\":[\"MENTOR_QA\"]}")).andExpect(status().isCreated()).andReturn();capture("PostCategory",categoryCreated);
             var categoryJson=context.getBean(ObjectMapper.class).readTree(categoryCreated.getResponse().getContentAsString());long categoryId=categoryJson.get("id").asLong();
             long qa=posts.createPost(CreatePostCommand.builder().content("question").postType(PostType.MENTOR_QA).categoryId(categoryId).build()).getId();jdbc.update("UPDATE post SET audit_status=1 WHERE id=?",qa);
             var categoryDisabled=mvc.perform(patch(categoryCreated.getResponse().getHeader("Location")).header("If-Match",categoryCreated.getResponse().getHeader("ETag")).contentType("application/json").content("{\"status\":\"INACTIVE\"}")).andExpect(status().isOk()).andReturn();capture("PostCategory",categoryDisabled);

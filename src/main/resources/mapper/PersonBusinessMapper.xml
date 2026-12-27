@@ -74,6 +74,24 @@
    LEFT JOIN person_major_class_registration c ON c.person_id = m.person_id
    WHERE <include refid="historicalMembership"/>
  </select>
+ <select id="registeredMemberOptions" resultType="cn.jualn.miniapp.module.person.api.HistoricalMemberOption" useCache="false">
+   SELECT m.person_id,p.real_name AS display_name,c.major_class
+   FROM person_membership m JOIN person_profile p ON p.id=m.person_id
+   LEFT JOIN person_major_class_registration c ON c.person_id=m.person_id
+   WHERE m.organization_id=#{organization} AND m.active_slot=1 AND m.ended_event_id IS NULL
+     AND m.valid_from &lt;= #{at} AND (m.valid_until IS NULL OR m.valid_until &gt; #{at})
+     <if test="keyword != null">AND LOCATE(#{keyword},p.real_name) &gt; 0</if>
+   ORDER BY m.person_id LIMIT #{limit} OFFSET #{offset}
+ </select>
+ <select id="registeredMemberHints" resultType="cn.jualn.miniapp.module.person.api.HistoricalMemberOption" useCache="false">
+   SELECT m.person_id,p.real_name AS display_name,c.major_class
+   FROM person_membership m JOIN person_profile p ON p.id=m.person_id
+   JOIN person_major_class_registration c ON c.person_id=m.person_id
+   WHERE m.organization_id=#{organization} AND m.active_slot=1 AND m.ended_event_id IS NULL
+     AND m.valid_from &lt;= #{at} AND (m.valid_until IS NULL OR m.valid_until &gt; #{at})
+     AND m.person_id IN <foreach collection="persons" item="pid" open="(" separator="," close=")">#{pid}</foreach>
+     AND c.major_class IS NOT NULL
+ </select>
  <select id="historicalMemberOptions" resultType="cn.jualn.miniapp.module.person.api.HistoricalMemberOption" useCache="false">
    SELECT DISTINCT m.person_id, p.real_name AS display_name, c.major_class
    FROM person_membership m

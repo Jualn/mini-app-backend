@@ -23,7 +23,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -157,19 +156,14 @@ public class PostOrganizationService {
         authorization.write(operator);
         validateSave(category, command, true);
         var d = new PostDictionary();
-        d.setCode(command.code());
         d.setName(command.name());
         d.setStatus(command.status() == null ? "ACTIVE" : command.status());
         d.setDisplayOrder(command.displayOrder() == null ? 0 : command.displayOrder());
         d.setRevision(0L);
-        try {
-            if (category) {
-                mapper.createCategory(d);
-            } else {
-                mapper.createTopic(d);
-            }
-        } catch (DuplicateKeyException failure) {
-            throw ContractProblemException.conflict("post-dictionary-conflict", "Dictionary code already exists");
+        if (category) {
+            mapper.createCategory(d);
+        } else {
+            mapper.createTopic(d);
         }
         if (category) {
             for (String type : command.postTypes()) {
@@ -231,11 +225,8 @@ public class PostOrganizationService {
         if (c == null || c.fields().isEmpty()) {
             throw PostProblems.invalid("body", "REQUIRED", "Provide dictionary fields");
         }
-        if (create && (c.code() == null || !c.code().matches("[A-Z][A-Z0-9_]{0,63}"))) {
-            throw PostProblems.invalid("code", "INVALID_VALUE", "Invalid code");
-        }
-        if (!create && c.fields().contains("code")) {
-            throw PostProblems.invalid("code", "INVALID_VALUE", "Code is immutable");
+        if (c.fields().contains("code")) {
+            throw PostProblems.invalid("code", "UNKNOWN_FIELD", "Unknown dictionary field");
         }
         if ((create || c.fields().contains("name")) && (c.name() == null || c.name().isBlank() || c.name().length() > 64)) {
             throw PostProblems.invalid("name", "INVALID_VALUE", "Invalid name");
@@ -271,11 +262,11 @@ public class PostOrganizationService {
     }
 
     private PostCategory category(PostDictionary d, List<PostCategoryType> types) {
-        return new PostCategory(d.getId(), d.getCode(), d.getName(), types.stream().filter(t -> d.getId().equals(t.getCategoryId())).map(PostCategoryType::getPostType).sorted().toList(), d.getStatus(), d.getDisplayOrder());
+        return new PostCategory(d.getId(), d.getName(), types.stream().filter(t -> d.getId().equals(t.getCategoryId())).map(PostCategoryType::getPostType).sorted().toList(), d.getStatus(), d.getDisplayOrder());
     }
 
     private PostTopic topic(PostDictionary d) {
-        return new PostTopic(d.getId(), d.getCode(), d.getName(), d.getStatus(), d.getDisplayOrder());
+        return new PostTopic(d.getId(), d.getName(), d.getStatus(), d.getDisplayOrder());
     }
 
     private ContractProblemException notFound() {

@@ -7,6 +7,7 @@ import cn.jualn.miniapp.module.person.service.binding.PersonBindingTrust;
 import cn.jualn.miniapp.module.authorization.service.access.TransactionalAuthorization;
 import cn.jualn.miniapp.module.post.api.GrowthQualification;
 import cn.jualn.miniapp.module.post.service.growth.GrowthProblems;
+import cn.jualn.miniapp.module.post.service.growth.GrowthProblems.SourceFailure;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.dao.DataAccessException;
@@ -25,16 +26,17 @@ public class PersonGrowthQualification implements GrowthQualification {
     @Override @Transactional(readOnly=true)
     public String currentPerson(long actor) {
         try {
-            if(facts.corruptSource()!=0) throw GrowthProblems.source();
+            if(facts.corruptSource()!=0) throw GrowthProblems.source(SourceFailure.SOURCE_INTEGRITY);
             var binding=profiles.accountBinding(actor);
             if(binding==null) return null;
-            if(!PersonBindingTrust.trusted(binding)) throw GrowthProblems.source();
-            if("ADMIN_MANUAL".equals(binding.getVerificationMethod()) && profiles.confirmedAdminBinding(binding.getId())!=1) throw GrowthProblems.source();
+            if(!PersonBindingTrust.trusted(binding)) throw GrowthProblems.source(SourceFailure.BINDING_UNTRUSTED);
+            if("ADMIN_MANUAL".equals(binding.getVerificationMethod()) && profiles.confirmedAdminBinding(binding.getId())!=1) throw GrowthProblems.source(SourceFailure.ADMIN_BINDING_UNCONFIRMED);
             var person=profiles.profile(binding.getPersonId());
-            if(person==null) throw GrowthProblems.source();
-            if(!"ACTIVE".equals(person.getStatus()) || facts.corruptPerson(binding.getPersonId())!=0)throw GrowthProblems.source();
+            if(person==null) throw GrowthProblems.source(SourceFailure.PROFILE_MISSING);
+            if(!"ACTIVE".equals(person.getStatus())) throw GrowthProblems.source(SourceFailure.PROFILE_INACTIVE);
+            if(facts.corruptPerson(binding.getPersonId())!=0) throw GrowthProblems.source(SourceFailure.PERSON_INTEGRITY);
             return binding.getPersonId();
-        } catch(DataAccessException failure) {throw GrowthProblems.source();}
+        } catch(DataAccessException failure) {throw GrowthProblems.source(SourceFailure.PERSON_LOOKUP, failure);}
     }
     @Override @Transactional(readOnly=true)
     public Context context(long actor) {
@@ -47,7 +49,7 @@ public class PersonGrowthQualification implements GrowthQualification {
             var result = branches(person, null, head, at).entrySet().stream()
                     .map(row -> new Organization(row.getKey(), row.getValue(), types)).toList();
             return new Context(person, at.atOffset(ZoneOffset.UTC), result);
-        } catch (DataAccessException failure) { throw GrowthProblems.source(); }
+        } catch (DataAccessException failure) { throw GrowthProblems.source(SourceFailure.CONTEXT_LOOKUP, failure); }
     }
 
     @Override @Transactional(readOnly=true)
@@ -57,7 +59,7 @@ public class PersonGrowthQualification implements GrowthQualification {
             if (person == null) return new Memberships(null, Set.of());
             var verified = branches(person, null, facts.head(person), facts.now());
             return new Memberships(person, Set.copyOf(verified.keySet()));
-        } catch (DataAccessException failure) { throw GrowthProblems.source(); }
+        } catch (DataAccessException failure) { throw GrowthProblems.source(SourceFailure.MEMBERSHIPS_LOOKUP, failure); }
     }
 
     @Override @Transactional(readOnly=true)
@@ -66,7 +68,7 @@ public class PersonGrowthQualification implements GrowthQualification {
             var person = currentPerson(actor);
             return person != null && organization != null
                     && branches(person, organization, facts.head(person), facts.now()).containsKey(organization);
-        } catch (DataAccessException failure) { throw GrowthProblems.source(); }
+        } catch (DataAccessException failure) { throw GrowthProblems.source(SourceFailure.MEMBER_LOOKUP, failure); }
     }
 
     private Map<String, String> branches(String person, String organization, PersonRows.Head head, LocalDateTime at) {
@@ -90,7 +92,7 @@ public class PersonGrowthQualification implements GrowthQualification {
             for (int i = 0; i < organizations.size(); i += 100)
                 result.addAll(facts.activeBranches(organizations.subList(i, Math.min(i + 100, organizations.size()))));
             return Set.copyOf(result);
-        } catch (DataAccessException failure) { throw GrowthProblems.source(); }
+        } catch (DataAccessException failure) { throw GrowthProblems.source(SourceFailure.ACTIVE_BRANCHES_LOOKUP, failure); }
     }
 
     @Override @Transactional(readOnly=true)
@@ -114,6 +116,6 @@ public class PersonGrowthQualification implements GrowthQualification {
     @Override @Transactional(propagation=Propagation.MANDATORY)
     public void guard(long actor) {
         try {authorization.begin(PersonAuthorityGate.Access.SHARED,actor);}
-        catch(DataAccessException failure) {throw GrowthProblems.source();}
+        catch(DataAccessException failure) {throw GrowthProblems.source(SourceFailure.AUTHORITY_GUARD, failure);}
     }
 }

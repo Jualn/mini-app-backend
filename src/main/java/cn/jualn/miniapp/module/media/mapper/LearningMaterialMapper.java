@@ -39,6 +39,11 @@ public interface LearningMaterialMapper {
     @Select("SELECT assignment_id,submission_id FROM media_learning_file WHERE file_id=#{id}")
     Reference reference(long id);
 
+    record AttachmentFact(long fileId, String kind, String contentType, int sizeBytes) {}
+
+    List<AttachmentFact> boundAttachmentFacts(@Param("assignment") long assignment, @Param("submission") long submission,
+                                               @Param("ids") List<Long> ids);
+
     @Select("SELECT * FROM media_learning_file WHERE retained_key=#{key} FOR UPDATE")
     LearningMaterialRow retained(String key);
 

@@ -166,6 +166,7 @@ public class PostGovernanceService {
         LambdaUpdateWrapper<Post> update = new LambdaUpdateWrapper<Post>()
                 .eq(Post::getId, command.getPostId())
                 .eq(Post::getStatus, PostStatus.PUBLISHED.getCode())
+                .eq(Post::getAdminHidden, false)
                 .isNull(Post::getDeletedAt);
         if (pinnedFlag) {
             update.set(Post::getIsPinned, enabled).eq(Post::getIsPinned, !enabled);

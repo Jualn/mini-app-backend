@@ -93,7 +93,11 @@ public class AdminContentDetails {
             detail.setManagementHistory(historyAllowed ? comments.managementHistory(contentId) : List.of());
         }
 
-        detail.setAttachments(attachments.attachments(type, row));
+        // Growth has its own retained-media projection and must never depend on the ordinary live-subject query.
+        detail.setAttachments(link == null ? attachments.attachments(type, row) : List.of());
+        if (type == AdminContentType.COMMENT && purpose == Purpose.MODERATION) {
+            AdminCommentContexts.attach(mapper, authorization.current(actor), List.of(detail));
+        }
         detail.setContext(buildContext(type, row));
         detail.setQaContext(purpose == Purpose.REPORT_EVIDENCE
                 ? qa.reportEvidence(type.getCode(), contentId) : qa.management(type.getCode(), contentId));
@@ -183,8 +187,7 @@ public class AdminContentDetails {
             context.add(contextItem("关联评论", valueOrZero(row.getCommentCount()) + " 条"));
         } else {
             TargetType targetType = TargetType.fromCode(row.getTargetType());
-            context.add(contextItem("所属目标", (targetType == null ? "未知类型" : targetType.getDesc())
-                    + " #" + row.getTargetId()));
+            context.add(contextItem("所属目标", targetType == null ? "未知类型" : targetType.getDesc()));
             context.add(contextItem("评论层级", row.getParentId() == null ? "一级评论" : "回复"));
             context.add(contextItem("子回复", valueOrZero(row.getCommentCount()) + " 条"));
         }

@@ -23,7 +23,7 @@ public class GrowthRecordAccess {
     private final CurrentAuthorization authorization;
     private final cn.jualn.miniapp.module.user.service.account.UserAccountService accounts;
     @org.springframework.beans.factory.annotation.Autowired private cn.jualn.miniapp.module.authorization.service.access.BusinessAuthorizationLease lease;
-    public Link link(long id) {try{return links.find(id);}catch(DataAccessException e){throw GrowthProblems.source();}}
+    public Link link(long id) {try{return links.find(id);}catch(DataAccessException e){throw GrowthProblems.source(GrowthProblems.SourceFailure.LINK_LOOKUP, e);}}
     public boolean mayRead(long id,Long actor,boolean interaction){var post=posts.selectById(id);return post!=null && readable(post,actor,interaction);}
     public boolean safeVersion(long id){var post=posts.selectById(id);return post!=null && PostPublicAccess.visible(post,java.time.LocalDateTime.now(TimeConfig.BUSINESS_ZONE));}
     public boolean readable(Post post,Long actor,boolean interaction) {

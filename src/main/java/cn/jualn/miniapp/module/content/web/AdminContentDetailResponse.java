@@ -34,8 +34,6 @@ public class AdminContentDetailResponse extends AdminContentItemResponse {
         private String avatarText;
         private String statusLabel;
         private LocalDateTime joinedAt;
-        private Long publishedCount;
-        private Long violationCount;
     }
 
     @Data

@@ -153,9 +153,9 @@
                 <if test="keywordId != null">
                     content.id = #{keywordId} OR
                 </if>
-                content.title LIKE CONCAT('%', #{keyword}, '%')
-                OR content.content_preview LIKE CONCAT('%', #{keyword}, '%')
-                OR content.author_name LIKE CONCAT('%', #{keyword}, '%')
+                LOCATE(#{keyword}, content.title) &gt; 0
+                OR LOCATE(#{keyword}, content.content_preview) &gt; 0
+                OR LOCATE(#{keyword}, content.author_name) &gt; 0
                 OR CAST(content.author_id AS CHAR) = #{keyword}
             )
         </if>
@@ -230,9 +230,9 @@
                 <if test="keywordId != null">
                     content.id = #{keywordId} OR
                 </if>
-                content.title LIKE CONCAT('%', #{keyword}, '%')
-                OR content.content_preview LIKE CONCAT('%', #{keyword}, '%')
-                OR content.author_name LIKE CONCAT('%', #{keyword}, '%')
+                LOCATE(#{keyword}, content.title) &gt; 0
+                OR LOCATE(#{keyword}, content.content_preview) &gt; 0
+                OR LOCATE(#{keyword}, content.author_name) &gt; 0
                 OR CAST(content.author_id AS CHAR) = #{keyword}
             )
         </if>
@@ -277,11 +277,13 @@
         SELECT COALESCE(SUM(content.status = 'published'), 0) AS published,
                COALESCE(SUM(content.status = 'pending'), 0) AS pending,
                COALESCE(SUM(content.report_count &gt; 0), 0) AS reported,
-               COALESCE(SUM(content.status = 'removed'
-                    AND content.deleted_at &gt;= CURRENT_DATE), 0) AS removed_today
+               COALESCE(SUM(content.removed_today), 0) AS removed_today
         FROM (
             SELECT 'post' AS type, 'POST' AS authorization_namespace, <include refid="postStatus"/> AS status,
-                   p.deleted_at,
+                   EXISTS(SELECT 1 FROM post_management_history h WHERE h.post_id=p.id
+                       AND BINARY h.action = BINARY 'TAKE_DOWN'
+                       AND h.created_at &gt;= CURRENT_DATE
+                       AND h.created_at &lt; DATE_ADD(CURRENT_DATE, INTERVAL 1 DAY)) AS removed_today,
                    EXISTS(
                        SELECT 1 FROM report post_report
                        WHERE post_report.target_type = 1
@@ -293,7 +295,10 @@
             UNION ALL
 
             SELECT 'comment' AS type, CASE c.target_type WHEN 1 THEN 'POST' WHEN 2 THEN 'ACTIVITY' WHEN 3 THEN 'PUBLIC_EVENT' ELSE 'UNSUPPORTED' END AS authorization_namespace, <include refid="commentStatus"/> AS status,
-                   c.deleted_at,
+                   EXISTS(SELECT 1 FROM comment_management_history h WHERE h.comment_id=c.id
+                       AND BINARY h.action = BINARY 'TAKE_DOWN'
+                       AND h.created_at &gt;= CURRENT_DATE
+                       AND h.created_at &lt; DATE_ADD(CURRENT_DATE, INTERVAL 1 DAY)) AS removed_today,
                    EXISTS(
                        SELECT 1 FROM report comment_report
                        WHERE comment_report.target_type = 4
@@ -305,7 +310,13 @@
     </sql>
     <select id="selectGrowthSummary" resultType="cn.jualn.miniapp.module.content.mapper.AdminContentSummaryRow">
         SELECT COALESCE(SUM(content.status='published'),0) published,COALESCE(SUM(content.status='pending'),0) pending,
-          COALESCE(SUM(content.report_count&gt;0),0) reported,COALESCE(SUM(content.status='removed' AND content.deleted_at&gt;=CURRENT_DATE),0) removed_today
+          COALESCE(SUM(content.report_count&gt;0),0) reported,COALESCE(SUM(CASE WHEN content.type='post' THEN EXISTS(
+            SELECT 1 FROM post_management_history h WHERE h.post_id=content.id AND BINARY h.action=BINARY 'TAKE_DOWN'
+              AND h.created_at &gt;= CURRENT_DATE AND h.created_at &lt; DATE_ADD(CURRENT_DATE, INTERVAL 1 DAY))
+          ELSE EXISTS(
+            SELECT 1 FROM comment_management_history h WHERE h.comment_id=content.id AND BINARY h.action=BINARY 'TAKE_DOWN'
+              AND h.created_at &gt;= CURRENT_DATE AND h.created_at &lt; DATE_ADD(CURRENT_DATE, INTERVAL 1 DAY))
+          END),0) removed_today
         FROM (<include refid="contentListUnion"/>) content
         WHERE EXISTS(SELECT 1 FROM post_growth_record g WHERE g.post_id=CASE WHEN content.type='post' THEN content.id ELSE (SELECT c.target_id FROM comment c WHERE c.id=content.id AND c.target_type=1) END
         <if test="growthType!=null and growthType!='ALL'">AND g.record_type=#{growthType}</if>
@@ -319,25 +330,31 @@
         <if test="type != null">AND content.type=#{type}</if>
     </select>
 
-    <sql id="authorPublishedCount">
-        (SELECT COUNT(*) FROM post published_post
-         WHERE NOT EXISTS(SELECT 1 FROM post_growth_record g WHERE g.post_id=published_post.id) AND published_post.user_id = author.id
-           AND published_post.status = 2 AND published_post.deleted_at IS NULL)
-        +
-        (SELECT COUNT(*) FROM comment published_comment
-         WHERE NOT EXISTS(SELECT 1 FROM post_growth_record g WHERE published_comment.target_type=1 AND g.post_id=published_comment.target_id) AND published_comment.user_id = author.id
-           AND published_comment.status = 1 AND published_comment.deleted_at IS NULL)
-    </sql>
-
-    <sql id="authorViolationCount">
-        (SELECT COUNT(*) FROM post violation_post
-         WHERE NOT EXISTS(SELECT 1 FROM post_growth_record g WHERE g.post_id=violation_post.id) AND violation_post.user_id = author.id
-           AND violation_post.audit_status = 2)
-        +
-        (SELECT COUNT(*) FROM comment violation_comment
-         WHERE NOT EXISTS(SELECT 1 FROM post_growth_record g WHERE violation_comment.target_type=1 AND g.post_id=violation_comment.target_id) AND violation_comment.user_id = author.id
-           AND violation_comment.audit_status = 2)
-    </sql>
+    <!-- Only the already-authorized page's comment IDs are projected; the source post and reply target
+         must independently satisfy the narrower disclosure policy, even if the managed comment is visible. -->
+    <select id="selectCommentContexts" resultType="cn.jualn.miniapp.module.content.mapper.AdminCommentContextRow">
+        SELECT c.id AS comment_id,
+               CASE c.target_type WHEN 1 THEN 'POST' WHEN 2 THEN 'ACTIVITY' WHEN 3 THEN 'PUBLIC_EVENT' END AS target_kind,
+               CASE WHEN c.parent_id IS NULL THEN 'ROOT' ELSE 'REPLY' END AS level,
+               p.id AS target_id, LEFT(p.title,160) AS target_title, LEFT(p.content,160) AS target_content_preview,
+               reply.id AS parent_comment_id, LEFT(reply.content,160) AS parent_content_preview,
+               LEFT(reply_author.nickname,160) AS parent_author_name
+        FROM comment c
+        LEFT JOIN post p ON #{ordinaryPostRead}=TRUE AND c.target_type=1 AND p.id=c.target_id
+            AND p.post_type IN('NORMAL','MENTOR_QA') AND p.status=2 AND p.audit_status=1
+            AND p.deleted_at IS NULL AND p.admin_hidden=FALSE
+            AND NOT EXISTS (SELECT 1 FROM post_growth_record growth WHERE growth.post_id=p.id)
+        LEFT JOIN comment thread_root ON p.id IS NOT NULL AND thread_root.id=c.parent_id
+            AND thread_root.parent_id IS NULL AND thread_root.target_type=1 AND thread_root.target_id=p.id
+            AND thread_root.status=1 AND thread_root.audit_status=1 AND thread_root.deleted_at IS NULL
+        LEFT JOIN comment reply ON thread_root.id IS NOT NULL AND reply.id=COALESCE(c.reply_to_comment_id,c.parent_id)
+            AND reply.target_type=1 AND reply.target_id=p.id AND reply.id!=c.id
+            AND (reply.id=thread_root.id OR reply.parent_id=thread_root.id)
+            AND reply.status=1 AND reply.audit_status=1 AND reply.deleted_at IS NULL
+        LEFT JOIN user_profile reply_author ON reply_author.id=reply.user_id
+        WHERE c.target_type IN(1,2,3) AND c.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
 
     <select id="selectPostDetail"
             resultType="cn.jualn.miniapp.module.content.mapper.AdminContentDetailRow">
@@ -364,9 +381,7 @@
                p.status AS raw_status,
                p.reject_reason,
                author.status AS author_status,
-               author.created_at AS author_created_at,
-               <include refid="authorPublishedCount"/> AS author_published_count,
-               <include refid="authorViolationCount"/> AS author_violation_count
+               author.created_at AS author_created_at
         FROM post p
         LEFT JOIN user_profile author ON author.id = p.user_id
         WHERE p.id = #{contentId}
@@ -401,9 +416,7 @@
                c.target_id,
                c.parent_id,
                author.status AS author_status,
-               author.created_at AS author_created_at,
-               <include refid="authorPublishedCount"/> AS author_published_count,
-               <include refid="authorViolationCount"/> AS author_violation_count
+               author.created_at AS author_created_at
         FROM comment c
         LEFT JOIN user_profile author ON author.id = c.user_id
         WHERE c.id = #{contentId}

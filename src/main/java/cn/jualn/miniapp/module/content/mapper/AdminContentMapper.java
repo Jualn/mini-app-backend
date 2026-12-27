@@ -48,6 +48,9 @@ public interface AdminContentMapper {
     AdminContentSummaryRow selectSummary();
     AdminContentSummaryRow selectScopedSummary(@Param("type") String type,@Param("namespaces") List<String> namespaces);
 
+    List<AdminCommentContextRow> selectCommentContexts(@Param("ids") List<Long> ids,
+                                                      @Param("ordinaryPostRead") boolean ordinaryPostRead);
+
     AdminContentDetailRow selectPostDetail(@Param("contentId") Long contentId);
 
     AdminContentDetailRow selectCommentDetail(@Param("contentId") Long contentId);

@@ -60,8 +60,6 @@ class ContentItems {
         author.setAvatarText(firstCharacter(row.getAuthorName()));
         author.setStatusLabel(UserStatus.fromCode(row.getAuthorStatus()).getDesc());
         author.setJoinedAt(row.getAuthorCreatedAt());
-        author.setPublishedCount(valueOrZero(row.getAuthorPublishedCount()));
-        author.setViolationCount(valueOrZero(row.getAuthorViolationCount()));
         detail.setAuthor(author);
         return detail;
     }

@@ -38,8 +38,15 @@ public class AttachmentManagementService {
 
     @Transactional(isolation = Isolation.REPEATABLE_READ)
     public Page list(long actor, int page, int size) {
+        return list(actor, page, size, null, null);
+    }
+
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
+    public Page list(long actor, int page, int size, String q, String kind) {
         authorize(actor);
         if (page < 1 || size < 1 || size > 100) throw AdminQuery.invalid("page/pageSize");
+        String keyword = normalizeKeyword(q);
+        List<String> kinds = attachmentKinds(kind);
         var decision = authorization.current(actor);
         var types = java.util.stream.Stream.of(TargetType.ACTIVITY,
                         TargetType.EXAM, TargetType.OFFICIAL_CONTENT,
@@ -49,8 +56,28 @@ public class AttachmentManagementService {
         var paging = new com.baomidou.mybatisplus.extension.plugins.pagination.Page<MediaAttachment>(page, size);
         // MySQL byte-exact COS identity is not parsed by JSqlParser; count the complete authorized query.
         paging.setOptimizeCountSql(false);
-        var values = attachments.selectMine(paging, actor, types,types.contains(8),types.contains(8)?articleOrganizations.mediaOrganizations():List.of());
+        var values = attachments.selectMine(paging, actor, types,types.contains(8),
+                types.contains(8)?articleOrganizations.mediaOrganizations():List.of(), keyword, kinds);
         return new Page(converter.toMetadataList(values), page, size, paging.getTotal());
+    }
+
+    private static String normalizeKeyword(String q) {
+        if (q == null) return null;
+        String keyword = q.strip();
+        if (keyword.isEmpty() || q.codePointCount(0, q.length()) > 100)
+            throw AdminQuery.invalid("q");
+        return keyword;
+    }
+
+    private static List<String> attachmentKinds(String kind) {
+        if (kind == null) return List.of();
+        var allowed = Set.of("IMAGE", "VIDEO", "PDF", "WORD", "POSTER", "QR_CODE", "LINK");
+        // Limit raw input before splitting; seven distinct canonical values cannot exceed 40 chars.
+        if (kind.length() > 40) throw AdminQuery.invalid("kind");
+        var values = List.of(kind.split(",", -1));
+        if (values.size() > allowed.size() || new HashSet<>(values).size() != values.size()
+                || !allowed.containsAll(values)) throw AdminQuery.invalid("kind");
+        return values;
     }
 
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)

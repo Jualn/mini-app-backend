@@ -25,6 +25,12 @@ public class AdminContentItemResponse {
     private CommunityLifecycle communityLifecycle;
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private MentorQuestionFacts.Summary qaSummary;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private CommentContext commentContext;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record CommentContext(String targetKind, String level, String targetId, String targetTitle,
+                                 String targetContentPreview, String parentCommentId,
+                                 String parentContentPreview, String parentAuthorName) {}
     private String type;
     private String title;
     private String contentPreview;

@@ -18,6 +18,7 @@ public class AdminContentItem {
     private PostOrganization postOrganization;
     private CommunityLifecycle communityLifecycle;
     private MentorQuestionFacts.Summary qaSummary;
+    private CommentContext commentContext;
     private String type;
     private String title;
     private String contentPreview;
@@ -35,6 +36,10 @@ public class AdminContentItem {
     private LocalDateTime publishedAt;
     private LocalDateTime updatedAt;
     private List<String> availableActions;
+
+    public record CommentContext(String targetKind, String level, String targetId, String targetTitle,
+                                 String targetContentPreview, String parentCommentId,
+                                 String parentContentPreview, String parentAuthorName) {}
 
     public record PostOrganization(String postType, PostCategory category, List<PostTopic> topics) {}
 }

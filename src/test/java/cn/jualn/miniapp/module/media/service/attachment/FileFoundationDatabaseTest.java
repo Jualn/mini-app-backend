@@ -253,6 +253,23 @@ class FileFoundationDatabaseTest {
   assertDoesNotThrow(()->access.authorizeReusableRead(first.getId(),9));
   var page=management.list(9,1,1);assertEquals(1,page.totalItems());assertEquals(List.of(first.getId()),page.items().stream().map(AttachmentMetadata::getId).toList());
  }
+ @Test void ownerFilenameAndKindFiltersAreLiteralAndAppliedBeforeCountAndPage() {
+  // Persist synthetic formal rows directly: this test is about the list and its SQL,
+  // not upload inspection. Each formal row gets its authorized business link.
+  jdbc.update("INSERT INTO media_attachment(type,kind,registered,registered_by,url,original_name,retention,created_at) VALUES (3,'PDF',1,9,'https://fixture.example/pdf','文件%_!a','FORMAL',NOW())");
+  jdbc.update("INSERT INTO media_attachment(type,kind,registered,registered_by,url,original_name,retention,created_at) VALUES (4,'WORD',1,9,'https://fixture.example/word','文件%_!b','FORMAL',NOW())");
+  jdbc.update("INSERT INTO media_attachment(type,kind,registered,registered_by,url,original_name,retention,created_at) VALUES (3,'PDF',1,9,'https://fixture.example/no','文件XYZ!c','FORMAL',NOW())");
+  jdbc.update("INSERT INTO media_attachment(type,kind,registered,registered_by,url,original_name,retention,created_at) VALUES (4,'WORD',1,10,'https://fixture.example/private','文件%_!d','FORMAL',NOW())");
+  jdbc.update("INSERT INTO media_attachment(type,kind,registered,registered_by,url,original_name,retention,expires_at,created_at) VALUES (3,'PDF',1,9,'https://fixture.example/candidate','文件%_!e','CANDIDATE',NOW()+INTERVAL 1 HOUR,NOW())");
+  jdbc.update("INSERT INTO event_attachment_link(target_type,target_id,attachment_id,display_order) SELECT 2,101,id,0 FROM media_attachment");
+  var first=management.list(9,1,1,"%_!","PDF,WORD");
+  var second=management.list(9,2,1,"%_!","PDF,WORD");
+  assertEquals(2,first.totalItems());assertEquals(2,second.totalItems());
+  assertEquals(List.of("文件%_!b"),first.items().stream().map(AttachmentMetadata::getOriginalName).toList());
+  assertEquals(List.of("文件%_!a"),second.items().stream().map(AttachmentMetadata::getOriginalName).toList());
+  assertEquals(1,management.list(9,1,20,"%_!","PDF").totalItems());
+  assertEquals(1,management.list(9,1,20,"%_!","WORD").totalItems());
+ }
  @Configuration(proxyBeanMethods=false) @EnableTransactionManagement(proxyTargetClass=true)
  @cn.jualn.miniapp.module.post.OrdinaryGrowthTestConfiguration.Fixture
     static class Config {

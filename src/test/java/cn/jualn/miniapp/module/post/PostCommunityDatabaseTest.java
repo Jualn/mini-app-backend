@@ -246,10 +246,37 @@ class PostCommunityDatabaseTest {
         assertNull(replies.getList().get(1).replyToUser());
     }
 
+    @Test void managementCommentContextCannotDiscloseHiddenPostsOrForeignReplyTargets() {
+        long post=create("readable content"); passed(post);
+        var writer=context.getBean(CommentService.class);
+        long root=writer.createComment(comment(post,null,null,"readable root")); publish(root);
+        long reply=writer.createComment(comment(post,root,root,"readable reply")); publish(reply);
+        long other=writer.createComment(comment(post,null,null,"foreign thread")); publish(other);
+        var mapper=context.getBean(cn.jualn.miniapp.module.content.mapper.AdminContentMapper.class);
+        var available=mapper.selectCommentContexts(List.of(reply),true).get(0);
+        assertEquals(post,available.getTargetId());
+        assertEquals(root,available.getParentCommentId());
+        assertEquals("readable root",available.getParentContentPreview());
+        var unauthorized=mapper.selectCommentContexts(List.of(reply),false).get(0);
+        assertNull(unauthorized.getTargetId()); assertNull(unauthorized.getParentCommentId());
+        db.update("UPDATE comment SET reply_to_comment_id=? WHERE id=?",other,reply);
+        var invalidReply=mapper.selectCommentContexts(List.of(reply),true).get(0);
+        assertEquals(post,invalidReply.getTargetId()); assertNull(invalidReply.getParentCommentId());
+        db.update("UPDATE comment SET reply_to_comment_id=? WHERE id=?",root,reply);
+        db.update("UPDATE comment SET status=3,deleted_at=NOW(6) WHERE id=?",root);
+        assertNull(mapper.selectCommentContexts(List.of(reply),true).get(0).getParentCommentId());
+        db.update("UPDATE post SET admin_hidden=TRUE WHERE id=?",post);
+        var hidden=mapper.selectCommentContexts(List.of(reply),true).get(0);
+        assertNull(hidden.getTargetId()); assertNull(hidden.getTargetTitle()); assertNull(hidden.getParentCommentId());
+    }
+
     @Test void provenHideRestoreAndAuthorDeletionAreIndependent() {
         long id=create("managed");passed(id);var governance=context.getBean(PostGovernanceService.class);
         var action=PostModerationCommand.builder().operatorId(99102L).postId(id).reason("management correction").build();
         governance.takeDownPost(action);assertEquals("PRIVATE",community.mine(id).submission().lifecycle().visibility());
+        assertThrows(ContractProblemException.class,()->governance.pinPost(action));
+        assertThrows(ContractProblemException.class,()->governance.featurePost(action));
+        assertFalse(db.queryForObject("SELECT is_pinned OR is_featured FROM post WHERE id=?",Boolean.class,id));
         assertThrows(ContractProblemException.class,()->context.getBean(PostEditingService.class).get(id));
         db.update("UPDATE post SET audit_status=2 WHERE id=?",id);assertThrows(ContractProblemException.class,()->governance.restorePost(action));
         db.update("UPDATE post SET audit_status=1 WHERE id=?",id);governance.restorePost(action);context.getBean(PostPublicAccess.class).require(id,false);
@@ -257,7 +284,7 @@ class PostCommunityDatabaseTest {
         assertThrows(RuntimeException.class,()->community.mine(id));
     }
     @Test void categoryAndAuthorEditShareOneStrongVersion() {
-        db.update("INSERT IGNORE INTO post_category(id,code,name) VALUES(99109,'COMMUNITY_TEST','synthetic')");
+        db.update("INSERT IGNORE INTO post_category(id,name) VALUES(99109,'synthetic')");
         db.update("INSERT IGNORE INTO post_category_type(category_id,post_type) VALUES(99109,'NORMAL')");
         long id=create("category");passed(id);var edits=context.getBean(PostEditingService.class);var before=edits.get(id);
         var storage=mock(cn.dev33.satoken.context.model.SaStorage.class);Map<String,Object> values=new HashMap<>();
@@ -265,7 +292,11 @@ class PostCommunityDatabaseTest {
         cn.dev33.satoken.SaManager.getSaTokenContext().setContext(mock(cn.dev33.satoken.context.model.SaRequest.class),mock(cn.dev33.satoken.context.model.SaResponse.class),storage);
         try {
             cn.jualn.miniapp.common.security.AdminStpUtil.STP_LOGIC.switchTo(99102L);
-            var after=context.getBean(PostCategoryMaintenance.class).set(id,99109L,before.etag());assertNotEquals(before.etag(),after.etag());
+            var maintenance=context.getBean(PostCategoryMaintenance.class);
+            var after=maintenance.set(id,99109L,before.etag());assertNotEquals(before.etag(),after.etag());
+            var repeated=maintenance.set(id,99109L,after.etag());
+            assertEquals(after.etag(),repeated.etag());
+            assertEquals(1L,db.queryForObject("SELECT COUNT(*) FROM post_management_history WHERE post_id=? AND action='CHANGE_CATEGORY'",Long.class,id));
             assertEquals("category",db.queryForObject("SELECT content FROM post WHERE id=?",String.class,id));
             assertThrows(ContractProblemException.class,()->edits.edit(id,new EditPostCommand(null,"old draft",null,null,null,Set.of("content")),before.etag()));
         } finally {cn.dev33.satoken.SaManager.getSaTokenContext().clearContext();}
@@ -550,7 +581,7 @@ class PostCommunityDatabaseTest {
         assertEquals("report-9",converter.item(item).target().reportId());
     }
     private long question(String text) {
-        db.update("INSERT IGNORE INTO post_category(id,code,name) VALUES(99110,'QA_TEST','qa')");db.update("INSERT IGNORE INTO post_category_type(category_id,post_type) VALUES(99110,'MENTOR_QA')");
+        db.update("INSERT IGNORE INTO post_category(id,name) VALUES(99110,'qa')");db.update("INSERT IGNORE INTO post_category_type(category_id,post_type) VALUES(99110,'MENTOR_QA')");
         return community.create(CreatePostCommand.builder().postType(PostType.MENTOR_QA).categoryId(99110L).content(text).build(),null).id();
     }
     private void mentor(long user,String person) {
@@ -757,8 +788,9 @@ class PostCommunityDatabaseTest {
     static class Config {
         @Bean DataSource source(){var ds=new DriverManagerDataSource(System.getProperty("community.test.jdbcUrl")+"?allowPublicKeyRetrieval=true&sslMode=DISABLED&serverTimezone=Asia/Shanghai","root","");var properties=new java.util.Properties();properties.setProperty("sessionVariables","time_zone='+08:00'");ds.setConnectionProperties(properties);return ds;}
         @Bean DataSourceTransactionManager transactions(DataSource ds){return new DataSourceTransactionManager(ds);}
-        @Bean SqlSessionFactory sessions(DataSource ds)throws Exception{var f=new MybatisSqlSessionFactoryBean();f.setDataSource(ds);var c=new MybatisConfiguration();c.setMapUnderscoreToCamelCase(true);f.setConfiguration(c);f.setPlugins(new PageStatements());var g=new com.baomidou.mybatisplus.core.config.GlobalConfig();g.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC()));g.setDbConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig.DbConfig());g.getDbConfig().setLogicNotDeleteValue("NULL");g.getDbConfig().setLogicDeleteValue("NOW()");f.setGlobalConfig(g);f.setMapperLocations(new ClassPathResource("mapper/RbacMapper.xml"),new ClassPathResource("mapper/UserProfileMapper.xml"),new ClassPathResource("mapper/PostOrganizationMapper.xml"),new ClassPathResource("mapper/MentorAnswerEvidence.xml"), new ClassPathResource("mapper/MentorQuestionMapper.xml"), new ClassPathResource("mapper/ContentSafetyReviewMapper.xml"), new ClassPathResource("mapper/PostCommunityMapper.xml"), new ClassPathResource("mapper/GrowthRecordMapper.xml"), new ClassPathResource("mapper/PostMapper.xml"),new ClassPathResource("mapper/CommentMapper.xml"),new ClassPathResource("mapper/CommunityCommentMapper.xml"),new ClassPathResource("mapper/ReportMapper.xml"), new ClassPathResource("mapper/ReportResolutionMapper.xml"),new ClassPathResource("mapper/LikeRecordMapper.xml"),new ClassPathResource("mapper/ActivityAudienceProjection.xml"),new ClassPathResource("mapper/SearchDocMapper.xml"));return f.getObject();}
+        @Bean SqlSessionFactory sessions(DataSource ds)throws Exception{var f=new MybatisSqlSessionFactoryBean();f.setDataSource(ds);var c=new MybatisConfiguration();c.setMapUnderscoreToCamelCase(true);f.setConfiguration(c);f.setPlugins(new PageStatements());var g=new com.baomidou.mybatisplus.core.config.GlobalConfig();g.setMetaObjectHandler(new cn.jualn.miniapp.config.MybatisPlusConfig().metaObjectHandler(java.time.Clock.systemUTC()));g.setDbConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig.DbConfig());g.getDbConfig().setLogicNotDeleteValue("NULL");g.getDbConfig().setLogicDeleteValue("NOW()");f.setGlobalConfig(g);f.setMapperLocations(new ClassPathResource("mapper/RbacMapper.xml"),new ClassPathResource("mapper/UserProfileMapper.xml"),new ClassPathResource("mapper/PostOrganizationMapper.xml"),new ClassPathResource("mapper/MentorAnswerEvidence.xml"), new ClassPathResource("mapper/MentorQuestionMapper.xml"), new ClassPathResource("mapper/ContentSafetyReviewMapper.xml"), new ClassPathResource("mapper/PostCommunityMapper.xml"), new ClassPathResource("mapper/GrowthRecordMapper.xml"), new ClassPathResource("mapper/PostMapper.xml"),new ClassPathResource("mapper/CommentMapper.xml"),new ClassPathResource("mapper/CommunityCommentMapper.xml"),new ClassPathResource("mapper/ReportMapper.xml"), new ClassPathResource("mapper/ReportResolutionMapper.xml"),new ClassPathResource("mapper/LikeRecordMapper.xml"),new ClassPathResource("mapper/ActivityAudienceProjection.xml"),new ClassPathResource("mapper/SearchDocMapper.xml"),new ClassPathResource("mapper/AdminContentMapper.xml"));return f.getObject();}
         <T> MapperFactoryBean<T> mapper(Class<T> t,SqlSessionFactory s){var f=new MapperFactoryBean<>(t);f.setSqlSessionFactory(s);return f;}
+        @Bean MapperFactoryBean<cn.jualn.miniapp.module.content.mapper.AdminContentMapper> adminContent(SqlSessionFactory s){return mapper(cn.jualn.miniapp.module.content.mapper.AdminContentMapper.class,s);}
         @Bean MapperFactoryBean<PostMapper> posts(SqlSessionFactory s){return mapper(PostMapper.class,s);}
         @Bean MapperFactoryBean<PostCommunityMapper> community(SqlSessionFactory s){return mapper(PostCommunityMapper.class,s);}
         @Bean MapperFactoryBean<CommentMapper> comments(SqlSessionFactory s){return mapper(CommentMapper.class,s);}

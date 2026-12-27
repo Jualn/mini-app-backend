@@ -244,6 +244,20 @@ public class LearningMaterialService {
         return new File(Long.toString(row.fileId()), Long.toString(row.assignmentId()), row.fileName(), row.kind(), row.contentType(), row.sizeBytes(), wire(row.createdAt()), row.unboundExpiresAt() == null ? null : wire(row.unboundExpiresAt()));
     }
 
+    public record AttachmentSummary(String fileId, String kind, String contentType, int sizeBytes) {}
+
+    /** Local immutable metadata only. Caller must already authorize the exact historical submission. */
+    public List<AttachmentSummary> boundAttachmentSummaries(long assignment, long submission, List<Long> ids) {
+        if (ids.isEmpty()) return List.of();
+        Map<Long, LearningMaterialMapper.AttachmentFact> byId = new HashMap<>();
+        for (var row : files.boundAttachmentFacts(assignment, submission, ids)) {
+            byId.put(row.fileId(), row);
+        }
+        return ids.stream().map(byId::get).filter(Objects::nonNull)
+                .map(row -> new AttachmentSummary(Long.toString(row.fileId()), row.kind(), row.contentType(), row.sizeBytes()))
+                .toList();
+    }
+
     public Access access(String retained) {
         outside();
         var expires = utcNow().plusMinutes(5);

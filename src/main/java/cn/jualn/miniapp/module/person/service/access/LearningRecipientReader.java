@@ -1,5 +1,7 @@
 package cn.jualn.miniapp.module.person.service.access;
 import cn.jualn.miniapp.module.person.mapper.LearningRecipientMapper;
+import cn.jualn.miniapp.module.person.service.profile.ManagedPersonIdentifierService;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -13,6 +15,18 @@ public class LearningRecipientReader {
         public Item(String id,String personId,String name) {this(id,personId,name,null);}
     }
     private final LearningRecipientMapper mapper;
+    private final ManagedPersonIdentifierService identifiers;
+
+    /** Exact current verified roster identifier; no sensitive value is disclosed to LearningTask. */
+    public String matchingStudentPerson(String keyword) {
+        try {
+            return identifiers.rosterPerson(keyword);
+        } catch (ContractProblemException failure) {
+            if ("/problems/person-identifier-conflict".equals(failure.getType())
+                    || "/problems/validation-error".equals(failure.getType())) return null;
+            throw failure;
+        }
+    }
     /** The caller has already authorized disclosure of these exact identifiers. */
     public List<Item> selectedNames(boolean account, List<String> ids) {
         if (ids.size() > 50) throw new IllegalArgumentException("Bounded LearningTask selection required");

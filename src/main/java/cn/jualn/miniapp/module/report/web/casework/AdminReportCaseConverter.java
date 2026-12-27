@@ -68,7 +68,7 @@ public class AdminReportCaseConverter {
         response.setGrowthMedia(detail.growthMedia());
         var author = detail.author();
         response.setAuthor(new ReportCaseDetailResponse.Author(author.nickname(), author.avatarText(),
-                author.statusLabel(), author.joinedAt(), author.publishedCount(), author.rejectedCount()));
+                author.statusLabel(), author.joinedAt()));
         response.setEvidence(detail.evidence().stream().map(entry ->
                 new ReportCaseDetailResponse.Evidence(entry.reportId().toString(), entry.reporterName(),
                         entry.reporterId().toString(), entry.reason(), entry.remark(), entry.createdAt())).toList());

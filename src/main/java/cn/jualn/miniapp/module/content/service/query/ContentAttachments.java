@@ -8,6 +8,7 @@ import cn.jualn.miniapp.module.media.api.growth.GrowthMedia;
 import cn.jualn.miniapp.module.media.model.attachment.AttachmentMetadata;
 import cn.jualn.miniapp.module.media.service.delivery.MediaDeliveryUrls;
 import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
@@ -34,6 +35,11 @@ class ContentAttachments {
             AdminContentType type,
             AdminContentDetailRow row) {
         if (type == AdminContentType.POST) {
+            if (row.getDeletedAt() != null) {
+                // The owning management read has already authorized the exact retained post. The ordinary
+                // attachment listing asserts a live subject and must keep doing so for its other callers.
+                return retainedPostAttachments(row.getId());
+            }
             return mediaService.listAttachments(TargetType.POST, row.getId()).stream()
                     .map(this::toAttachment)
                     .toList();
@@ -47,6 +53,24 @@ class ContentAttachments {
         attachment.setName("评论图片");
         attachment.setUrl(previewUrl(row.getImageUrl()));
         return List.of(attachment);
+    }
+
+    private List<AdminContentDetail.Attachment> retainedPostAttachments(long postId) {
+        var links = mediaService.batchListSimpleAttachments(TargetType.POST, List.of(postId))
+                .getOrDefault(postId, List.of());
+        var ids = links.stream().filter(link -> Objects.equals(link.getTargetId(), postId))
+                .map(link -> link.getId()).filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) return List.of();
+        var metadata = mediaService.batchGetAttachments(ids);
+        return ids.stream().map(metadata::get).filter(Objects::nonNull)
+                .filter(media -> Objects.equals(media.getTargetType(), TargetType.POST.getCode())
+                        && Objects.equals(media.getTargetId(), postId)
+                        && Boolean.FALSE.equals(media.getDeleted()) && !"CANDIDATE".equals(media.getRetention()))
+                // Never newly disclose an uncontrolled legacy URL on a deleted post. The controlled
+                // download still checks retained binding, current admin permissions and the file's state.
+                .filter(media -> media.getUrl() != null && media.getUrl().contains(MediaDeliveryUrls.PATH)
+                        && deliveryUrls.getObject().fileId(media.getUrl()) != null)
+                .map(this::toAttachment).toList();
     }
 
     private AdminContentDetail.Attachment toAttachment(AttachmentMetadata media) {
