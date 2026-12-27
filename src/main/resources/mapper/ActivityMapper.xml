@@ -27,7 +27,9 @@
 
     <sql id="publicActivity">publish_status = 1 AND deleted_at IS NULL</sql>
     <sql id="campusAudience">
-        (audience_department_ids IS NULL OR JSON_LENGTH(audience_department_ids) = 0)
+        (JSON_LENGTH(audience_department_ids) = 0 OR (audience_department_ids IS NULL AND NOT EXISTS (
+            SELECT 1 FROM activity_management am WHERE am.activity_id=activity.id AND am.visibility IN ('ORGANIZATION','PERSONS')
+            AND JSON_UNQUOTE(JSON_EXTRACT(am.participation_plan,'$.category'))='VOLUNTEERING')))
     </sql>
     <sql id="publicOptionFilter">
         WHERE <include refid="publicActivity"/>
@@ -77,7 +79,7 @@
         </if>
         <if test="departmentId != null">
             AND (
-                (audience_department_ids IS NULL OR JSON_LENGTH(audience_department_ids) = 0)
+                <include refid="campusAudience"/>
                 OR JSON_CONTAINS(audience_department_ids, JSON_QUOTE(#{departmentId}))
             )
         </if>

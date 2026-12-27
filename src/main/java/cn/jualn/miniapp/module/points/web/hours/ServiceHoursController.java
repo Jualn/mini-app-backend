@@ -36,9 +36,10 @@ public class ServiceHoursController {
     @GetMapping(ITEMS)
     public ResponseEntity<cn.jualn.miniapp.module.points.model.PointsPage.PageResult<ServiceSchedule.ItemDetail>> items(@RequestParam(required = false) String organizationId,
                                    @RequestParam(required = false) String category,
+                                   @RequestParam(required = false) String source,
                                    @RequestParam(defaultValue = "50") int limit,
                                    @RequestParam(required = false) String cursor) {
-        return ok(schedule.items(admin(), organizationId, category, limit, cursor));
+        return ok(schedule.items(admin(), organizationId, category, source, limit, cursor));
     }
 
     @PostMapping(ITEMS)
@@ -94,8 +95,9 @@ public class ServiceHoursController {
     @GetMapping(SESSIONS + "/{sessionId}/participants")
     public ResponseEntity<Map<String,Object>> participants(@PathVariable String sessionId,
                                           @RequestParam(defaultValue = "50") int limit,
-                                          @RequestParam(required = false) String cursor) {
-        return ok(service.participants(admin(), sessionId, limit, cursor));
+                                          @RequestParam(required = false) String cursor,
+                                          @RequestParam(required = false) String filter) {
+        return ok(service.participants(admin(), sessionId, limit, cursor,filter));
     }
 
     @PostMapping(SESSIONS + "/{sessionId}/participants")
@@ -124,8 +126,9 @@ public class ServiceHoursController {
 
     @GetMapping(ASSIGNMENTS)
     public ResponseEntity<Map<String,Object>> assignments(@RequestParam(defaultValue = "50") int limit,
-                                         @RequestParam(required = false) String cursor) {
-        return ok(service.assignments(user(), limit, cursor));
+                                         @RequestParam(required = false) String cursor,
+                                         @RequestParam(required = false) String schedule) {
+        return ok(service.assignments(user(), limit, cursor, schedule));
     }
 
     @GetMapping(ASSIGNMENTS + "/{sessionId}")
@@ -134,13 +137,15 @@ public class ServiceHoursController {
     }
 
     @PostMapping(ASSIGNMENTS + "/{sessionId}:check-in")
-    public ResponseEntity<JsonNode> checkIn(@PathVariable String sessionId, @RequestHeader(KEY) String key) {
-        return ok(service.check(user(), sessionId, key, false));
+    public ResponseEntity<JsonNode> checkIn(@PathVariable String sessionId, @RequestHeader(KEY) String key,
+                                             @RequestBody(required=false) JsonNode body) {
+        return ok(service.check(user(), sessionId, key, false,body));
     }
 
     @PostMapping(ASSIGNMENTS + "/{sessionId}:check-out")
-    public ResponseEntity<JsonNode> checkOut(@PathVariable String sessionId, @RequestHeader(KEY) String key) {
-        return ok(service.check(user(), sessionId, key, true));
+    public ResponseEntity<JsonNode> checkOut(@PathVariable String sessionId, @RequestHeader(KEY) String key,
+                                             @RequestBody(required=false) JsonNode body) {
+        return ok(service.check(user(), sessionId, key, true,body));
     }
 
     @PostMapping(ADMIN_POINTS + "/service-records")
@@ -151,14 +156,16 @@ public class ServiceHoursController {
     @GetMapping(ADMIN_POINTS + "/service-records")
     public ResponseEntity<PageResult<ServiceRecordQueries.ServiceRecordDetail>> adminRecords(@RequestParam(required = false) String organizationId,
                                           @RequestParam(required = false) String personId,
+                                          @RequestParam(required = false) String itemId,
                                           @RequestParam(required = false) String sessionId,
                                           @RequestParam(required = false) String category,
                                           @RequestParam(required = false) String from,
                                           @RequestParam(required = false) String through,
+                                          @RequestParam(required = false) String state,
                                           @RequestParam(defaultValue = "50") int limit,
                                           @RequestParam(required = false) String cursor) {
-        return ok(records.records(admin(), true, organizationId, personId, sessionId, category,
-                date(from, "from"), date(through, "through"), null, limit, cursor));
+        return ok(records.records(admin(), true, organizationId, personId, sessionId, itemId, category,
+                date(from, "from"), date(through, "through"), state, limit, cursor));
     }
 
     @GetMapping(ADMIN_POINTS + "/service-records/{recordId}")

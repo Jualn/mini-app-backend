@@ -8,4 +8,98 @@
         WHERE activity_id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
+    <!-- Scoped, read-only registration projection. Caller first checks exact activity ownership,
+         category/role, and holds the common Person authority gate; the Java boundary independently
+         rechecks the returned current binding using the Person owner. Binary LOCATE retains the
+         prior Java String.contains literal, case-sensitive search, including percent/underscore. -->
+    <select id="registrationCandidates" resultType="cn.jualn.miniapp.module.activity.mapper.ActivityParticipationMapper$Registration">
+        SELECT r.id, r.user_id, b.person_id, p.real_name AS display_name
+        FROM activity_registration r
+        JOIN person_account_binding b ON b.user_id=r.user_id AND b.status='ACTIVE' AND b.active_slot=1
+            AND b.ended_at IS NULL AND b.verification_method IN ('ADMIN_MANUAL','ROSTER_EXACT_MATCH')
+            AND b.source_reference IS NOT NULL AND REGEXP_LIKE(b.source_reference,'[^[:space:][:cntrl:]]')
+        JOIN person_profile p ON p.id=b.person_id
+        WHERE r.activity_id=#{activity} AND r.status=1
+        <if test="keyword != null">AND LOCATE(CAST(#{keyword} AS BINARY), CAST(p.real_name AS BINARY))&gt;0</if>
+        <if test="after != null">AND r.id &gt; #{after}</if>
+        ORDER BY r.id LIMIT #{limit}
+    </select>
+    <select id="owners" resultType="cn.jualn.miniapp.module.activity.mapper.ActivityParticipationMapper$Owner">
+        SELECT activity_id, JSON_EXTRACT(management,'$.owner') FROM activity_management
+        WHERE activity_id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    </select>
+    <!-- Never multiply registrations by sessions. Both aggregates are bounded to the authorized page. -->
+    <select id="progress" resultType="cn.jualn.miniapp.module.activity.mapper.ActivityParticipationMapper$Progress">
+        WITH selected AS (
+            SELECT activity_id,recruitment_paused,schedule_published,
+                   participation_plan->>'$.allocation'='AUTO_SINGLE' AS automatic
+            FROM activity_management
+            WHERE activity_id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+              AND item_id IS NOT NULL AND participation_plan->>'$.category'='VOLUNTEERING'
+        ), registration_stats AS (
+            SELECT r.activity_id, COUNT(*) AS registered, MAX(CASE WHEN r.draft_sessions IS NOT NULL AND EXISTS (
+                SELECT 1 FROM activity_session_binding b
+                JOIN service_session s ON s.id=b.session_id AND s.status='ACTIVE' AND s.service_start&gt;UTC_TIMESTAMP(6)
+                LEFT JOIN service_participant p ON p.session_id=b.session_id AND p.registration_id=r.id AND p.state!='REMOVED'
+                WHERE b.activity_id=r.activity_id
+                  AND (p.session_id IS NULL OR (p.state='ASSIGNED' AND p.check_in_at IS NULL AND p.check_out_at IS NULL))
+                  AND JSON_CONTAINS(r.draft_sessions,JSON_QUOTE(b.session_id)) != (p.session_id IS NOT NULL)
+            ) THEN 1 ELSE 0 END) AS drafts
+            FROM selected m JOIN activity_registration r ON r.activity_id=m.activity_id AND r.status=1
+            GROUP BY r.activity_id
+        ), roster_stats AS (
+            SELECT b.activity_id,
+                COUNT(DISTINCT CASE WHEN r.state='EFFECTIVE' THEN p.person_id END) AS attended,
+                COUNT(CASE WHEN r.state='EFFECTIVE' THEN 1 END) AS attendance,
+                SUM(CASE WHEN r.state='EFFECTIVE' THEN r.minutes ELSE 0 END) AS minutes_total,
+                COUNT(CASE WHEN p.state='ASSIGNED' THEN 1 END) AS pending,
+                COUNT(DISTINCT p.person_id) AS assigned, COUNT(CASE WHEN p.state='ABSENT' THEN 1 END) AS absent,
+                MAX(<include refid="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.recognitionAt"/>) AS last_close,
+                COUNT(DISTINCT s.id) AS session_count
+            FROM selected m JOIN activity_session_binding b ON b.activity_id=m.activity_id
+            JOIN service_session s ON s.id=b.session_id AND s.status='ACTIVE'
+            LEFT JOIN service_participant p ON p.session_id=b.session_id AND p.state!='REMOVED'
+            LEFT JOIN service_record r ON r.session_id=p.session_id AND r.person_id=p.person_id
+            GROUP BY b.activity_id
+        )
+        SELECT m.activity_id,COALESCE(g.registered,0),COALESCE(f.attended,0),COALESCE(f.attendance,0),
+            COALESCE(f.minutes_total,0),COALESCE(f.pending,0),COALESCE(f.assigned,0),COALESCE(f.absent,0),f.last_close,
+            m.recruitment_paused,COALESCE(g.drafts,0),m.automatic OR m.schedule_published,COALESCE(f.session_count,0)>1
+        FROM selected m LEFT JOIN registration_stats g ON g.activity_id=m.activity_id
+        LEFT JOIN roster_stats f ON f.activity_id=m.activity_id
+    </select>
+    <select id="myPlacements" resultType="cn.jualn.miniapp.module.activity.mapper.ActivityParticipationMapper$Placement">
+        SELECT registration_id,session_id,(state!='ASSIGNED' OR check_in_at IS NOT NULL OR check_out_at IS NOT NULL)
+        FROM service_participant WHERE state!='REMOVED' AND registration_id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+        ORDER BY registration_id,session_id
+    </select>
+    <select id="conflicts" resultType="cn.jualn.miniapp.module.activity.mapper.ActivityParticipationMapper$Conflict">
+        SELECT DISTINCT p.person_id,b.session_id
+        FROM service_participant p JOIN service_session occupied ON occupied.id=p.session_id
+        JOIN service_item i ON i.id=occupied.item_id
+        LEFT JOIN activity a ON a.id=i.activity_id
+        LEFT JOIN duty_plan_session duty ON duty.session_id=occupied.id
+        JOIN activity_session_binding b ON b.activity_id=#{id}
+        JOIN service_session target ON target.id=b.session_id
+        WHERE p.person_id IN <foreach collection="people" item="p" open="(" close=")" separator=",">#{p}</foreach>
+          AND (i.activity_id IS NULL OR (i.activity_id!=#{id} AND a.lifecycle_status!=2 AND a.deleted_at IS NULL))
+          AND p.state IN ('ASSIGNED','EFFECTIVE') AND i.status='ACTIVE' AND occupied.status='ACTIVE'
+          AND COALESCE(occupied.service_start,occupied.starts_at,duty.starts_at)&lt;target.service_end
+          AND COALESCE(occupied.service_end,occupied.ends_at,duty.ends_at)&gt;target.service_start
+        ORDER BY p.person_id,b.session_id
+    </select>
+    <update id="saveDrafts">
+        UPDATE activity_registration SET draft_sessions=CASE id
+        <foreach collection="rows" item="r"> WHEN #{r.registrationId} THEN #{r.sessionIds} </foreach>
+        END WHERE activity_id=#{id} AND status=1
+    </update>
+    <update id="markPublished">
+        UPDATE activity_registration SET draft_sessions=NULL
+        <if test="!changed.isEmpty()">
+        , contract_version=contract_version + (id IN
+        <foreach collection="changed" item="row" open="(" separator="," close=")">#{row}</foreach>)
+        </if>
+        WHERE activity_id=#{id} AND status=1
+    </update>
 </mapper>

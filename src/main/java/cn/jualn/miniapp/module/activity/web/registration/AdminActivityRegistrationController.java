@@ -48,6 +48,16 @@ public class AdminActivityRegistrationController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(converter.page(value));
     }
 
+    @GetMapping("/v1/admin/activities/{activityId}/registrations/{registrationId}")
+    public ResponseEntity<AdminActivityRegistrationResponse> get(
+            @PathVariable @Positive Long activityId, @PathVariable @Positive Long registrationId) {
+        AdminStpUtil.STP_LOGIC.checkPermission(AuthorizationPermissions.ACTIVITY_REGISTRATION_READ);
+        var value = cn.jualn.miniapp.common.web.AdminQuery.read(() ->
+                reports.getAdminContract(AdminStpUtil.STP_LOGIC.getLoginIdAsLong(), activityId, registrationId));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .eTag(AdminActivityRegistrationResourceConverter.etag(value)).body(converter.registration(value));
+    }
+
     @org.springframework.web.bind.annotation.PostMapping("/v1/admin/activities/{activityId}/registrations/{registrationId}:invalidate")
     public ResponseEntity<cn.jualn.miniapp.module.activity.web.registration.AdminActivityRegistrationResponse> invalidate(
             @PathVariable @Positive Long activityId, @PathVariable @Positive Long registrationId,

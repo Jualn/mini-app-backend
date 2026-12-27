@@ -18,9 +18,9 @@ class ActivityParticipationOptionsQuery implements ActivityParticipationOptions 
     }
 
     @Override
-    public List<Registration> registrations(long activityId) {
-        return activities.registrations(activityId).stream()
-                .map(row -> new Registration(row.id(), row.userId()))
+    public List<Registration> registrationCandidates(long activityId, String keyword, Long after, int limit) {
+        return activities.registrationCandidates(activityId, keyword, after, limit).stream()
+                .map(row -> new Registration(row.id(), row.userId(), row.personId(), row.displayName()))
                 .toList();
     }
 }

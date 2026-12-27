@@ -2,9 +2,44 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper">
     <sql id="itemColumns">id, organization_id, category, title, activity_id, status, created_at</sql>
+    <!-- Participant evidence and the inclusive checkout deadline are shared by all roster reads. -->
+    <sql id="attendanceMethod">COALESCE(s.attendance_method,IF(s.attendance_mode='CHECK_IN_OUT','SELF','MANUAL'))</sql>
+    <sql id="recognitionAt">
+        CASE <include refid="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.attendanceMethod"/>
+            WHEN 'QR_IN_OUT' THEN DATE_ADD(DATE_ADD(s.service_end,INTERVAL 15 MINUTE),INTERVAL 1 MICROSECOND)
+            WHEN 'SELF' THEN DATE_ADD(COALESCE(s.service_end,s.ends_at),INTERVAL 1 MICROSECOND)
+            ELSE COALESCE(s.service_end,s.ends_at) END
+    </sql>
+    <sql id="attendanceIssue">
+        CASE WHEN <include refid="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.attendanceMethod"/>='MANUAL' OR #{now}&lt;(<include refid="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.recognitionAt"/>) THEN NULL
+             WHEN p.check_in_at IS NULL THEN 'MISSING_CHECK_IN'
+             WHEN <include refid="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.attendanceMethod"/>!='QR_IN' AND p.check_out_at IS NULL THEN 'MISSING_CHECK_OUT'
+             WHEN s.attendance_mode='CHECK_IN_OUT' AND TIMESTAMPDIFF(SECOND,
+                  GREATEST(p.check_in_at,COALESCE(s.service_start,s.starts_at)),
+                  LEAST(p.check_out_at,COALESCE(s.service_end,s.ends_at)))&lt;60 THEN 'NO_EFFECTIVE_TIME'
+             ELSE NULL END
+    </sql>
+    <select id="attendanceSummaries" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$AttendanceSummary">
+        SELECT s.id AS session_id,<include refid="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.attendanceMethod"/> AS method,COUNT(p.person_id) AS participant_count,
+            SUM(CASE WHEN ((<include refid="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.recognitionAt"/>) IS NULL OR (<include refid="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.recognitionAt"/>)&lt;=#{now}) AND p.state='ASSIGNED' THEN 1 ELSE 0 END) AS pending_recognition_count,
+            SUM(CASE WHEN p.state='EFFECTIVE' THEN 1 ELSE 0 END) AS effective_count,
+            SUM(CASE WHEN p.state='ABSENT' THEN 1 ELSE 0 END) AS absent_count,
+            SUM(CASE WHEN p.state='REVOKED' THEN 1 ELSE 0 END) AS revoked_count,
+            SUM(CASE WHEN p.check_in_at IS NOT NULL OR p.check_out_at IS NOT NULL THEN 1 ELSE 0 END) AS checked_in_count,
+            SUM(CASE WHEN p.check_out_at IS NOT NULL THEN 1 ELSE 0 END) AS checked_out_count,
+            SUM(CASE WHEN p.person_id IS NOT NULL AND (<include refid="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.attendanceIssue"/>) IS NOT NULL
+                THEN 1 ELSE 0 END) AS attendance_issue_count
+        FROM service_session s
+        JOIN service_item i ON i.id=s.item_id AND i.organization_id=#{organization} AND i.status='ACTIVE'
+        LEFT JOIN service_participant p ON p.session_id=s.id AND p.state&lt;&gt;'REMOVED'
+        WHERE s.status='ACTIVE' AND s.id IN
+            <foreach collection="sessionIds" item="sessionId" open="(" separator="," close=")">#{sessionId}</foreach>
+        GROUP BY s.id,s.attendance_mode
+    </select>
+
     <sql id="sessionColumns">
         id, item_id, title, occurred_from, occurred_through, source_ordinal, attendance_mode,
-        fixed_minutes, starts_at, ends_at, status
+        fixed_minutes, COALESCE(service_start, starts_at) AS starts_at, COALESCE(service_end, ends_at) AS ends_at, status, attendance_method, roster_source
     </sql>
     <sql id="participantColumns">
         p.session_id, p.person_id, p.display_name, p.source, p.registration_id, p.state, p.check_in_at,
@@ -30,22 +65,36 @@
         SELECT <include refid="itemColumns"/> FROM service_item WHERE id = #{id}
         <if test="lock">FOR UPDATE</if>
     </select>
+    <sql id="activityAllocationValue">
+        CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(am.participation_plan,'$.allocation')) IN ('ASSIGN','AUTO_SINGLE','SELF_SELECT')
+            THEN JSON_UNQUOTE(JSON_EXTRACT(am.participation_plan,'$.allocation')) END
+    </sql>
+    <sql id="ownedItemActivityJoin">
+        LEFT JOIN activity_management am ON am.item_id=i.id AND am.activity_id=i.activity_id
+            AND am.organization_id=i.organization_id
+    </sql>
     <select id="items" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$ListedItem">
-        SELECT <include refid="itemColumns"/>, credit FROM service_item
-        WHERE
+        SELECT i.id, i.organization_id, i.category, i.title, i.activity_id, i.status, i.created_at, i.credit,
+            <include refid="activityAllocationValue"/> AS activity_allocation
+        FROM service_item i
+        <include refid="ownedItemActivityJoin"/>
+        WHERE (
         <foreach collection="scopes" item="scope" separator=" OR ">
-            (category = #{scope.category}
+            (i.category = #{scope.category}
             <if test="scope.organizations != null">
                 <choose>
                     <when test="scope.organizations.isEmpty()">AND 1 = 0</when>
                     <otherwise>
-                        AND organization_id IN
+                        AND i.organization_id IN
                         <foreach collection="scope.organizations" item="org" open="(" separator="," close=")">#{org}</foreach>
                     </otherwise>
                 </choose>
             </if>)
         </foreach>
-        ORDER BY created_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}
+        )
+        <if test="source == 'OFFLINE'">AND i.activity_id IS NULL</if>
+        <if test="source == 'ACTIVITY'">AND i.activity_id IS NOT NULL</if>
+        ORDER BY i.created_at DESC, i.id DESC LIMIT #{limit} OFFSET #{offset}
     </select>
     <select id="itemRevisions" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$ItemRevision">
         SELECT s.item_id, e.plan_id, e.revision_id, e.project
@@ -87,6 +136,17 @@
         LEFT JOIN service_record r ON r.session_id = p.session_id AND r.person_id = p.person_id
         WHERE p.session_id = #{session} AND p.person_id = #{person}
     </select>
+    <select id="filteredParticipants" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Participant">
+        SELECT <include refid="participantColumns"/>
+        FROM service_participant p
+        JOIN service_session s ON s.id=p.session_id
+        LEFT JOIN service_record r ON r.session_id=p.session_id AND r.person_id=p.person_id
+        WHERE p.session_id=#{session} AND p.state='ASSIGNED'
+        <if test="exception">
+            AND (<include refid="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.attendanceIssue"/>) IS NOT NULL
+        </if>
+        ORDER BY p.person_id LIMIT #{limit} OFFSET #{offset}
+    </select>
     <select id="participants" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Participant">
         SELECT <include refid="participantColumns"/>
         FROM service_participant p
@@ -94,23 +154,48 @@
         WHERE p.session_id = #{session}
         ORDER BY p.person_id LIMIT #{limit} OFFSET #{offset}
     </select>
+    <sql id="upcomingAssignment">
+        s.occurred_from &gt;= #{day} AND s.status='ACTIVE' AND i.status='ACTIVE' AND p.state='ASSIGNED'
+    </sql>
     <select id="assignments" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$AssignmentRow">
         SELECT <include refid="participantColumns"/>,
                s.item_id, s.title AS session_title, s.occurred_from, s.occurred_through, s.source_ordinal,
-               s.attendance_mode, s.fixed_minutes, s.starts_at, s.ends_at, s.status AS session_status,
-               i.organization_id, i.category, i.title AS item_title, i.activity_id, i.status AS item_status, i.created_at
+               s.attendance_mode, s.fixed_minutes, COALESCE(s.service_start,s.starts_at) AS starts_at, COALESCE(s.service_end,s.ends_at) AS ends_at, s.status AS session_status,
+               i.organization_id, i.category, i.title AS item_title, i.activity_id, i.status AS item_status, i.created_at,
+               <include refid="activityAllocationValue"/> AS activity_allocation,
+               d.starts_at AS duty_starts, d.ends_at AS duty_ends, d.location AS duty_location, s.attendance_method,s.roster_source
         FROM service_participant p
         JOIN service_session s ON s.id = p.session_id
         JOIN service_item i ON i.id = s.item_id
         LEFT JOIN service_record r ON r.session_id = p.session_id AND r.person_id = p.person_id
+        <include refid="ownedItemActivityJoin"/>
+        LEFT JOIN duty_plan_session d ON d.session_id=s.id
         WHERE p.person_id = #{person} AND p.state &lt;&gt; 'REMOVED' AND p.source IN ('PERSON_SELECTION', 'ACTIVITY_REGISTRATION')
-        ORDER BY s.occurred_from DESC, s.id DESC LIMIT #{limit} OFFSET #{offset}
+        <choose>
+            <when test="schedule == 'UPCOMING'">
+                AND (<include refid="upcomingAssignment"/>)
+                ORDER BY s.occurred_from, s.id
+            </when>
+            <when test="schedule == 'HISTORY'">
+                AND NOT (<include refid="upcomingAssignment"/>)
+                ORDER BY s.occurred_from DESC, s.id DESC
+            </when>
+            <otherwise>ORDER BY s.occurred_from DESC, s.id DESC</otherwise>
+        </choose>
+        LIMIT #{limit} OFFSET #{offset}
     </select>
     <insert id="insertParticipant">
         INSERT INTO service_participant(session_id, person_id, display_name, source, registration_id, assigned_by, state)
         VALUES (#{row.sessionId}, #{row.personId}, #{row.name}, #{row.source}, #{row.registrationId,jdbcType=BIGINT},
                 #{actor}, #{row.state})
     </insert>
+    <update id="restoreParticipant">
+        UPDATE service_participant p SET state='ASSIGNED', version=version+1,
+            source=#{source},registration_id=#{registration,jdbcType=BIGINT},assigned_by=#{actor}
+        WHERE p.session_id=#{row.sessionId} AND p.person_id=#{row.personId} AND p.version=#{row.version}
+          AND p.state='REMOVED' AND p.check_in_at IS NULL AND p.check_out_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM service_record r WHERE r.session_id=p.session_id AND r.person_id=p.person_id)
+    </update>
     <update id="changeParticipation">
         UPDATE service_participant
         SET state = #{state}, check_in_at = #{checkIn,jdbcType=TIMESTAMP}, check_out_at = #{checkOut,jdbcType=TIMESTAMP},
@@ -118,7 +203,8 @@
         WHERE session_id = #{row.sessionId} AND person_id = #{row.personId} AND version = #{row.version}
     </update>
     <update id="absence">
-        UPDATE service_participant SET absent_by = #{actor}, absent_at = #{time}, absence_reason = #{reason}
+        UPDATE service_participant SET absent_by = #{actor}, absent_at = #{time}, absence_reason = #{reason},
+            overdue_reason = #{overdueReason,jdbcType=VARCHAR}
         WHERE session_id = #{row.sessionId} AND person_id = #{row.personId}
     </update>
 
@@ -139,6 +225,7 @@
             </if>
             <if test="filter.person != null">AND r.person_id = #{filter.person}</if>
             <if test="filter.session != null">AND r.session_id = #{filter.session}</if>
+            <if test="filter.item != null">AND s.item_id = #{filter.item}</if>
             <if test="filter.category != null">AND i.category = #{filter.category}</if>
             <if test="filter.from != null">AND s.occurred_through &gt;= #{filter.from}</if>
             <if test="filter.through != null">AND s.occurred_from &lt;= #{filter.through}</if>
@@ -166,9 +253,10 @@
     </update>
     <insert id="revision">
         INSERT INTO service_record_revision(record_id, version, action, actor_user_id, acted_at, minutes, reason,
-            proposal_id, import_id)
+            proposal_id, import_id, overdue_reason)
         VALUES (#{recordId}, #{row.version}, #{row.action}, #{row.actor}, #{row.at}, #{row.minutes,jdbcType=INTEGER},
-                #{row.reason,jdbcType=VARCHAR}, #{row.proposalId,jdbcType=VARCHAR}, #{row.importId,jdbcType=VARCHAR})
+                #{row.reason,jdbcType=VARCHAR}, #{row.proposalId,jdbcType=VARCHAR}, #{row.importId,jdbcType=VARCHAR},
+                #{overdueReason,jdbcType=VARCHAR})
     </insert>
     <select id="revisions" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Revision">
         SELECT version, action, actor_user_id, acted_at, minutes, reason, proposal_id, import_id
@@ -366,23 +454,55 @@
         GROUP BY p.registration_id
     </select>
 
+    <select id="practiceRoster" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM service_item i
+            JOIN service_session s ON s.item_id=i.id AND s.id=#{session} AND s.status='ACTIVE' AND s.roster_source='DIRECT'
+            JOIN activity_session_binding b ON b.session_id=s.id AND b.activity_id=i.activity_id
+            JOIN activity_management m ON m.activity_id=b.activity_id AND m.item_id=i.id AND m.organization_id=i.organization_id
+            WHERE i.id=#{item} AND i.organization_id=#{org} AND i.activity_id=#{activity} AND i.status='ACTIVE'
+                AND i.category='SOCIAL_PRACTICE' AND m.participation_plan->>'$.allocation'='ASSIGN')
+    </select>
+    <select id="rosterRegistrations" resultType="long">
+        SELECT registration_id FROM service_participant
+        WHERE session_id=#{session} AND state!='REMOVED' AND registration_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
     <select id="assignedActivityRegistration" resultType="string">
         SELECT p.session_id FROM service_participant p JOIN activity_session_binding b ON b.session_id=p.session_id
         WHERE p.registration_id=#{registration} AND p.state IN ('ASSIGNED','EFFECTIVE') ORDER BY p.session_id LIMIT 1
     </select>
 
+    <select id="occurredActivityAssignment" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM service_participant p JOIN activity_session_binding b ON b.session_id=p.session_id
+          WHERE p.registration_id=#{registration} AND (p.check_in_at IS NOT NULL OR p.check_out_at IS NOT NULL
+            OR p.state IN ('ABSENT','EFFECTIVE','REVOKED')
+            OR EXISTS(SELECT 1 FROM service_record r WHERE r.session_id=p.session_id AND r.person_id=p.person_id)))
+    </select>
     <update id="releaseActivityAssignment">
         UPDATE service_participant p JOIN activity_session_binding b ON b.session_id=p.session_id
         SET p.state='REMOVED',p.version=p.version+1
         WHERE p.registration_id=#{registration} AND p.state='ASSIGNED' AND p.check_in_at IS NULL AND p.check_out_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM service_record r WHERE r.session_id=p.session_id AND r.person_id=p.person_id)
     </update>
 
     <update id="restoreActivityAssignment">
-        UPDATE service_participant SET state='ASSIGNED',version=version+1,registration_id=#{registration}
+        UPDATE service_participant p SET state='ASSIGNED',version=version+1,registration_id=#{registration}
         WHERE session_id=#{session} AND person_id=#{person} AND state='REMOVED'
           AND check_in_at IS NULL AND check_out_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM service_record r WHERE r.session_id=p.session_id AND r.person_id=p.person_id)
     </update>
 
+    <select id="sessionRecognitionFacts" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$SessionRecognitionFact">
+        SELECT s.id AS session_id,d.ends_at AS duty_ends,
+            EXISTS(SELECT 1 FROM service_participant p WHERE p.session_id=s.id AND p.state='ASSIGNED') AS pending
+        FROM service_session s LEFT JOIN duty_plan_session d ON d.session_id=s.id
+        WHERE
+        <choose>
+            <when test="ids == null or ids.isEmpty()">1 = 0</when>
+            <otherwise>s.id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach></otherwise>
+        </choose>
+    </select>
     <select id="pendingRecognition" resultType="boolean">
         SELECT EXISTS(SELECT 1 FROM service_participant WHERE session_id=#{session} AND state='ASSIGNED')
     </select>
@@ -395,6 +515,17 @@
         SELECT JSON_UNQUOTE(JSON_EXTRACT(participation_plan,'$.allocation')) FROM activity_management WHERE item_id=#{item}
     </select>
 
+    <select id="activityAllocation" resultType="string">
+        SELECT <include refid="activityAllocationValue"/> FROM service_item i
+        <include refid="ownedItemActivityJoin"/>
+        WHERE i.id=#{item}
+    </select>
+    <select id="managedDutyItem" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM duty_plan WHERE item_id=#{itemId})
+    </select>
+    <select id="dutySchedule" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$DutySchedule">
+        SELECT starts_at, ends_at, location FROM duty_plan_session WHERE session_id=#{sessionId}
+    </select>
     <select id="ownedActivity" resultType="boolean">
         SELECT EXISTS(SELECT 1 FROM activity_management WHERE activity_id=#{id} AND organization_id IS NOT NULL)
     </select>
@@ -416,6 +547,12 @@
         FROM points_plan_revision v JOIN points_plan p ON p.id=v.plan_id WHERE v.id=#{revision}
     </select>
 
+    <select id="boundCreditRules" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$CreditRule">
+        SELECT v.plan_id,v.id revision_id,p.organization_id organization,p.name,v.effective_from,v.policy,p.status
+        FROM points_plan_revision v JOIN points_plan p ON p.id=v.plan_id
+        WHERE p.organization_id=#{org} AND v.id IN
+        <foreach collection="revisions" item="revision" open="(" separator="," close=")">#{revision}</foreach>
+    </select>
     <select id="creditOptions" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$CreditRule">
         SELECT v.plan_id,v.id revision_id,p.organization_id organization,p.name,v.effective_from,v.policy,p.status
         FROM points_plan_revision v JOIN points_plan p ON p.id=v.plan_id
@@ -476,4 +613,70 @@
     <update id="applyCredit">
         UPDATE service_credit_preview SET applied_at=#{now} WHERE id=#{id} AND applied_at IS NULL AND expires_at>#{now}
     </update>
+    <select id="attendanceSites" resultType="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper$Site">
+        SELECT s.id,i.organization_id,s.title,s.service_start,s.service_end,s.attendance_method,i.category
+        FROM service_session s JOIN service_item i ON i.id=s.item_id
+        LEFT JOIN activity_session_binding b ON b.session_id=s.id AND b.activity_id=i.activity_id
+        LEFT JOIN activity a ON a.id=b.activity_id AND a.deleted_at IS NULL AND a.lifecycle_status!=2 AND a.publish_status=1
+        LEFT JOIN duty_plan_occurrence o ON o.session_id=s.id AND o.status='SCHEDULED'
+        LEFT JOIN duty_plan d ON d.id=o.plan_id AND d.item_id=i.id AND d.organization_id=i.organization_id
+        WHERE i.status='ACTIVE' AND s.status='ACTIVE'
+          AND (a.id IS NOT NULL OR d.id IS NOT NULL)
+          AND s.attendance_method IN ('QR_IN','QR_IN_OUT')
+          AND s.occurred_from BETWEEN #{from} AND #{through}
+          <if test="session != null">AND s.id=#{session}</if>
+          AND (FALSE
+            <foreach collection="scopes" item="scope">
+              OR (i.category=#{scope.category} AND s.roster_source=#{scope.rosterSource} AND (FALSE
+                <choose>
+                    <when test="scope.organizations == null">OR TRUE</when>
+                    <when test="!scope.organizations.isEmpty()">OR i.organization_id IN
+                    <foreach collection="scope.organizations" item="org" open="(" close=")" separator=",">#{org}</foreach></when>
+                </choose>
+                <if test="!helpers.isEmpty()">
+                    OR (i.organization_id IN
+                    <foreach collection="helpers" item="org" open="(" close=")" separator=",">#{org}</foreach>
+                    AND EXISTS (SELECT 1 FROM service_attendance_helper h WHERE h.session_id=s.id AND h.person_id=#{person}))
+                </if>
+              ))
+            </foreach>
+          )
+        ORDER BY s.service_start,s.id LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <!-- Sorted Person locks are acquired before checking overlapping commitments on other activities. -->
+    <insert id="lockCalendars">
+        INSERT INTO service_volunteer_calendar(person_id) VALUES
+        <foreach collection="persons" item="id" separator=",">(#{id})</foreach>
+        ON DUPLICATE KEY UPDATE person_id=service_volunteer_calendar.person_id
+    </insert>
+    <sql id="placementKeys">
+        (p.session_id,p.person_id,p.registration_id) IN
+        <foreach collection="rows" item="row" open="(" close=")" separator=",">
+            (#{row.sessionId},#{row.personId},#{row.registrationId})
+        </foreach>
+    </sql>
+    <update id="removePlacements">
+        UPDATE service_participant p JOIN service_session s ON s.id=p.session_id
+        SET p.state='REMOVED',p.version=p.version+1
+        WHERE s.item_id=#{item} AND s.status='ACTIVE' AND s.service_start>UTC_TIMESTAMP(6)
+          AND p.state='ASSIGNED' AND p.check_in_at IS NULL AND p.check_out_at IS NULL
+          AND <include refid="placementKeys"/>
+    </update>
+    <insert id="putPlacements">
+        INSERT INTO service_participant(session_id,person_id,display_name,source,registration_id,assigned_by,state)
+        VALUES <foreach collection="rows" item="row" separator=",">
+            (#{row.sessionId},#{row.personId},#{row.displayName},'ACTIVITY_REGISTRATION',#{row.registrationId},#{actor},'ASSIGNED')
+        </foreach> AS incoming
+        ON DUPLICATE KEY UPDATE
+          registration_id=IF(service_participant.state='REMOVED',incoming.registration_id,service_participant.registration_id),
+          assigned_by=IF(service_participant.state='REMOVED',incoming.assigned_by,service_participant.assigned_by),
+          version=IF(service_participant.state='REMOVED',service_participant.version+1,service_participant.version),
+          state=IF(service_participant.state='REMOVED','ASSIGNED',service_participant.state)
+    </insert>
+    <select id="countPlacements" resultType="int">
+        SELECT COUNT(*) FROM service_participant p JOIN service_session s ON s.id=p.session_id
+        WHERE s.item_id=#{item} AND s.status='ACTIVE' AND s.service_start>UTC_TIMESTAMP(6)
+          AND p.state='ASSIGNED' AND p.check_in_at IS NULL AND p.check_out_at IS NULL
+          AND <include refid="placementKeys"/>
+    </select>
 </mapper>

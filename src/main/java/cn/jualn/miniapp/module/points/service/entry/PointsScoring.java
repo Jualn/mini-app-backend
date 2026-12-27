@@ -11,6 +11,7 @@ import cn.jualn.miniapp.module.points.mapper.PointsEntryMapper;
 import cn.jualn.miniapp.module.points.mapper.CompetitionMapper;
 import cn.jualn.miniapp.module.points.mapper.PointsEntryMapper.Fact;
 import cn.jualn.miniapp.module.points.mapper.PointsLearningMapper;
+import cn.jualn.miniapp.module.points.api.LearningCreditAccounting.CreditPeriod;
 import cn.jualn.miniapp.module.points.mapper.PointsPlanMapper;
 import cn.jualn.miniapp.module.points.mapper.PointsPlanMapper.Plan;
 import cn.jualn.miniapp.module.points.mapper.PointsPlanMapper.Revision;
@@ -102,7 +103,12 @@ public class PointsScoring {
     }
 
     record Result(Fact fact, JsonNode rule, String state, String reason, String text, PointsValue points,
-                  PointsEntrySource source) {
+                  PointsEntrySource source, CreditPeriod learningPeriod) {
+        Result(Fact fact, JsonNode rule, String state, String reason, String text, PointsValue points,
+               PointsEntrySource source) {
+            this(fact, rule, state, reason, text, points, source, null);
+        }
+
         Result(Fact fact, JsonNode rule, String state, String reason, String text, PointsValue points) {
             this(fact, rule, state, reason, text, points,
                     PointsEntrySource.service(fact.recordId(), fact.sessionId()));
@@ -200,18 +206,26 @@ public class PointsScoring {
         };
     }
 
+    static LocalDate learningDay(PointsLearningMapper.Entry entry) {
+        if (entry.creditedOn() == null) throw new IllegalStateException("Learning credit missing explicit creditedOn");
+        return entry.creditedOn();
+    }
+
     Result learningResult(Policies policies, PointsLearningMapper.Entry entry, LocalDate from, LocalDate through) {
+        var day = learningDay(entry);
+        var period = new CreditPeriod(entry.scopeFrom(), entry.scopeThrough());
         var fact = new Fact(entry.id(), entry.revisionId(), entry.personId(), entry.organizationId(), entry.project(),
-                null, null, null, entry.title(), entry.creditedOn()==null ? entry.scopeFrom() : entry.creditedOn(),
-                entry.creditedOn()==null ? entry.scopeThrough() : entry.creditedOn(), entry.state(), null, entry.version(),
+                null, null, null, entry.title(), day, day, entry.state(), null, entry.version(),
                 entry.postedAt(), entry.updatedAt(), entry.changeReason(), null, null, null, null, null);
         var source = PointsEntrySource.learning(Long.toString(entry.taskId()), Long.toString(entry.assignmentId()),
                 Long.toString(entry.submissionId()));
         var rule = policies.project(entry.revisionId(), entry.project());
-        if (entry.creditedOn()==null && "COUNTED".equals(entry.state()) && (entry.scopeFrom().isBefore(from) || entry.scopeThrough().isAfter(through)))
-            return new Result(fact, rule, "NOT_COUNTED", "OUTSIDE_PERIOD", "任务未完整落在所选期间", null, source);
+        if (day.isBefore(from) || day.isAfter(through))
+            return new Result(fact, rule, "NOT_COUNTED", "OUTSIDE_PERIOD", "积分归属日不在所选期间", null, source, period);
         var points = "COUNTED".equals(entry.state()) ? PointsValue.decimal(rule.path("points").asText()) : null;
-        return eligible(policies,new Result(fact, rule, entry.state(), entry.reasonCode(), entry.statusText(), points, source));
+        var result = eligible(policies, new Result(fact, rule, entry.state(), entry.reasonCode(), entry.statusText(), points, source));
+        // Keep the original business period for entry presentation, not eligibility or scoring.
+        return new Result(fact, rule, result.state(), result.reason(), result.text(), result.points(), source, period);
     }
 
     private static EligibilityKey key(Fact fact) {
@@ -341,10 +355,9 @@ public class PointsScoring {
             }
             for (var row : lessons) {
                 if (!"COUNTED".equals(row.state()) || !policy(row.revisionId()).has("settings")) continue;
-                var date = row.creditedOn();
-                if (date == null && (row.scopeFrom().isBefore(from) || row.scopeThrough().isAfter(through))) continue;
-                keys.add(PointsEligibilityFacts.key(row.personId(), row.organizationId(),
-                        date == null ? row.scopeFrom() : date, date == null ? row.scopeThrough() : date, null));
+                var date = learningDay(row);
+                if (date.isBefore(from) || date.isAfter(through)) continue;
+                keys.add(PointsEligibilityFacts.key(row.personId(), row.organizationId(), date, date, null));
             }
             for (var row : awards) {
                 if (policy(row.revisionId()).has("settings"))

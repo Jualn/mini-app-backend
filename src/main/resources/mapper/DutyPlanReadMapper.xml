@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jualn.miniapp.module.points.mapper.DutyPlanReadMapper">
+    <select id="personOccurrences" resultType="cn.jualn.miniapp.module.points.mapper.DutyPlanReadMapper$PersonOccurrence">
+        SELECT o.service_date AS date,o.slot_id,s.id AS session_id,o.starts_at,o.ends_at,o.location,o.group_name,
+            o.exception,s.item_id,s.attendance_mode,s.fixed_minutes,s.starts_at AS attendance_starts_at, s.ends_at AS attendance_ends_at,p.display_name AS name,p.source,p.registration_id,
+            p.state AS participation_state,p.check_in_at AS check_in,p.check_out_at AS check_out,p.version,
+            <choose>
+                <when test="recordReadable">r.id AS record_id,r.state AS record_state,r.minutes AS recognized_minutes</when>
+                <otherwise>NULL AS record_id,NULL AS record_state,NULL AS recognized_minutes</otherwise>
+            </choose>,s.attendance_method
+        FROM duty_plan_occurrence o
+        JOIN service_session s ON s.id=o.session_id AND s.item_id=#{itemId} AND s.status='ACTIVE'
+        JOIN service_item i ON i.id=s.item_id AND i.organization_id=#{organization} AND i.category='DUTY_SERVICE'
+        JOIN service_participant p ON p.session_id=s.id AND p.person_id=#{personId} AND p.state&lt;&gt;'REMOVED'
+        <if test="recordReadable">
+            LEFT JOIN service_record r ON r.session_id=p.session_id AND r.person_id=p.person_id
+        </if>
+        WHERE o.plan_id=#{planId} AND o.status='SCHEDULED'
+        <if test="from != null">AND o.service_date &gt;= #{from} AND o.service_date &lt;= #{through}</if>
+        <if test="participationState != null">AND p.state=#{participationState}</if>
+        <if test="attendanceIssue != null">AND (<include refid="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.attendanceIssue"/>)=#{attendanceIssue}</if>
+        <if test="afterDate != null">
+            AND (o.service_date &gt; #{afterDate}
+                OR (o.service_date=#{afterDate} AND (o.starts_at &gt; #{afterStarts}
+                    OR (o.starts_at=#{afterStarts} AND o.slot_id &gt; #{afterSlot}))))
+        </if>
+        ORDER BY o.service_date,o.starts_at,o.slot_id LIMIT #{limit}
+    </select>
+
+    <!-- Weekdays through a Shanghai date, plus an arbitrary fixed constant which cancels when
+         subtracting two dates. This counts Monday-Friday, excluding the service day itself.
+         At least recognitionWorkdays in (date,yesterday] means dueOn is strictly before today.
+         Same inverse as ServiceSchedule.recognitionOverdueThrough, with variable per-plan workdays. -->
+    <sql id="weekdaysThroughYesterday">
+        (5*FLOOR((TO_DAYS(DATE_SUB(#{today},INTERVAL 1 DAY))-WEEKDAY(DATE_SUB(#{today},INTERVAL 1 DAY)))/7)
+          + LEAST(WEEKDAY(DATE_SUB(#{today},INTERVAL 1 DAY))+1,5))
+    </sql>
+    <sql id="weekdaysThroughOccurrence">
+        (5*FLOOR((TO_DAYS(service_date)-WEEKDAY(service_date))/7)+LEAST(WEEKDAY(service_date)+1,5))
+    </sql>
+    <select id="crossOccurrences" resultType="cn.jualn.miniapp.module.points.mapper.DutyPlanReadMapper$CrossOccurrence">
+        WITH window_plans AS (
+            SELECT d.id,d.item_id,JSON_UNQUOTE(JSON_EXTRACT(d.configuration,'$.title')) AS plan_title,
+                CASE WHEN d.status IN ('ACTIVE','PAUSED')
+                    AND CAST(JSON_UNQUOTE(JSON_EXTRACT(d.configuration,'$.period.through')) AS DATE)&lt;#{today}
+                    THEN 'ENDED' ELSE d.status END AS plan_status
+            FROM duty_plan d
+            WHERE d.organization_id=#{organization}
+            <if test="planId != null">AND d.id=#{planId}</if>
+            AND EXISTS (SELECT 1 FROM duty_plan_occurrence o
+                WHERE o.plan_id=d.id AND o.service_date BETWEEN #{from} AND #{through})
+        ), credit_rules AS (
+            SELECT wp.id AS plan_id,
+                COALESCE(MIN(COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(v.policy,'$.settings.recognitionWorkdays')) AS SIGNED),3)),3)
+                    AS recognition_workdays,
+                COUNT(j.revision_id)&gt;COUNT(v.id) AS credit_invalid
+            FROM window_plans wp
+            LEFT JOIN service_item i ON i.id=wp.item_id AND i.organization_id=#{organization} AND i.category='DUTY_SERVICE'
+            LEFT JOIN JSON_TABLE(COALESCE(i.credit,JSON_OBJECT()),'$.revisions[*]'
+                COLUMNS(revision_id VARCHAR(128) PATH '$.revisionId')) j ON TRUE
+            LEFT JOIN points_plan_revision v ON v.id=CONVERT(j.revision_id USING utf8mb4) COLLATE utf8mb4_0900_bin
+            GROUP BY wp.id
+        ), relevant AS (
+            SELECT wp.id AS plan_id,wp.plan_title,wp.plan_status,o.service_date,o.slot_id,o.starts_at,o.ends_at,
+                o.location,o.group_name,o.people,o.status,o.exception,o.session_id,o.skip_reason,
+                EXISTS(SELECT 1 FROM service_participant ep WHERE ep.session_id=o.session_id
+                    AND (ep.check_in_at IS NOT NULL OR ep.check_out_at IS NOT NULL OR ep.state IN ('ABSENT','EFFECTIVE','REVOKED')))
+                    OR EXISTS(SELECT 1 FROM service_record er WHERE er.session_id=o.session_id) AS occurred,
+                CASE WHEN i.id IS NOT NULL THEN s.id ELSE NULL END AS active_session_id,
+                <include refid="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.recognitionAt"/> AS recognition_at,
+                EXISTS(SELECT 1 FROM service_participant pp WHERE pp.session_id=s.id AND pp.state='ASSIGNED') AS pending,
+                cr.recognition_workdays,cr.credit_invalid
+            FROM window_plans wp
+            JOIN duty_plan_occurrence o ON o.plan_id=wp.id
+            JOIN credit_rules cr ON cr.plan_id=wp.id
+            LEFT JOIN service_session s ON s.id=o.session_id AND s.item_id=wp.item_id
+                AND o.status='SCHEDULED' AND s.status='ACTIVE'
+            LEFT JOIN service_item i ON i.id=s.item_id AND i.organization_id=#{organization} AND i.category='DUTY_SERVICE'
+            WHERE o.service_date BETWEEN #{from} AND #{through}
+            <if test="status != null">AND o.status=#{status}</if>
+            <if test="personId != null">
+                AND ((s.id IS NOT NULL AND i.id IS NOT NULL AND EXISTS (
+                    SELECT 1 FROM service_participant p WHERE p.session_id=s.id AND p.person_id=#{personId}
+                        AND p.state&lt;&gt;'REMOVED'))
+                    OR (o.status IN ('CANCELLED','SKIPPED') AND JSON_CONTAINS(o.people,JSON_OBJECT('personId',#{personId}))))
+            </if>
+            <if test="afterDate != null">
+                AND (o.service_date &gt; #{afterDate} OR (o.service_date=#{afterDate} AND
+                    (o.starts_at &gt; #{afterStarts} OR (o.starts_at=#{afterStarts} AND
+                        (wp.id &gt; #{afterPlan} OR (wp.id=#{afterPlan} AND o.slot_id &gt; #{afterSlot}))))))
+            </if>
+        ), classified AS (
+            SELECT relevant.*,
+                CASE WHEN active_session_id IS NULL THEN NULL
+                     WHEN recognition_at &gt; #{now} THEN 'NOT_ENDED'
+                     WHEN NOT pending THEN 'COMPLETED'
+                     WHEN service_date &lt; #{today}
+                          AND (<include refid="weekdaysThroughYesterday"/> - <include refid="weekdaysThroughOccurrence"/>)
+                            &gt;= recognition_workdays THEN 'OVERDUE'
+                     ELSE 'PENDING' END AS recognition_status
+            FROM relevant
+        )
+        SELECT plan_id,plan_title,plan_status,service_date AS date,slot_id,starts_at,ends_at,location,group_name,
+            people,status,exception,session_id,occurred,skip_reason,recognition_status,recognition_workdays,credit_invalid
+        FROM classified
+        <if test="recognitionStatus != null">
+            WHERE recognition_status=#{recognitionStatus} OR (active_session_id IS NOT NULL AND credit_invalid)
+        </if>
+        ORDER BY service_date,starts_at,plan_id,slot_id LIMIT #{limit}
+    </select>
+
+    <select id="changes" resultType="cn.jualn.miniapp.module.points.mapper.DutyPlanReadMapper$ChangeHistory">
+        SELECT id,actor_user_id,changed_at,previous_version,version,change_type,summary
+        FROM duty_plan_change_history WHERE plan_id=#{planId}
+        <if test="afterTime != null">
+            AND (changed_at &lt; #{afterTime} OR (changed_at=#{afterTime} AND id &lt; #{afterId}))
+        </if>
+        ORDER BY changed_at DESC,id DESC LIMIT #{limit}
+    </select>
+</mapper>

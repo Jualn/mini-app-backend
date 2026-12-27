@@ -17,6 +17,11 @@ public final class ServiceRecognition {
         return category;
     }
 
+    static boolean canSetMinutes(String rosterSource, String mode, Integer candidate) {
+        return "VOLUNTEER_SCHEDULE".equals(rosterSource) || "DUTY_PLAN".equals(rosterSource)
+                || "DIRECT".equals(rosterSource) && "CHECK_IN_OUT".equals(mode) && candidate == null;
+    }
+
     static Integer recognizedMinutes(JsonNode body, String field, String category) {
         if (!body.has(field) && "SOCIAL_PRACTICE".equals(category)) return null;
         return PointsJsonFields.positiveInt(body, field);

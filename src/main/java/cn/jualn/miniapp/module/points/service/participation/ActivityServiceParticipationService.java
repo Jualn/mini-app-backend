@@ -72,6 +72,40 @@ public class ActivityServiceParticipationService implements ActivityServiceParti
     }
 
     @Override
+    public boolean validAttendancePeople(String organization,List<String> ids) {
+        return cn.jualn.miniapp.module.points.service.hours.ServiceAttendance
+                .eligibleHelpers(people,organization,ids,people.now()).size()==ids.size();
+    }
+
+    @Override
+    public void configureVolunteer(String sessionId, VolunteerWindow window) {
+        store.configureVolunteer(sessionId,window.method(),window.starts(),window.ends(),window.location());
+        for (var person : window.helpers()) store.addHelper(sessionId,person);
+    }
+
+    @Override
+    public void lockCalendars(List<String> persons) {
+        if (!persons.isEmpty()) store.lockCalendars(persons);
+    }
+
+    @Override
+    public void replacePlacements(String itemId,long actor,List<Placement> removed,List<Placement> added) {
+        if (removed.isEmpty() && added.isEmpty()) return;
+        var item = store.item(itemId,true);
+        if (item == null || !"ACTIVE".equals(item.status()) || !"VOLUNTEERING".equals(item.category()))
+            throw missing();
+        for (int at=0;at<removed.size();at+=250) {
+            var batch=removed.subList(at,Math.min(at+250,removed.size()));
+            if (store.removePlacements(itemId,batch) != batch.size()) throw ContractProblemException.preconditionFailed();
+        }
+        for (int at=0;at<added.size();at+=250) {
+            var batch=added.subList(at,Math.min(at+250,added.size()));
+            store.putPlacements(itemId,batch,actor);
+            if (store.countPlacements(itemId,batch) != batch.size()) throw ContractProblemException.preconditionFailed();
+        }
+    }
+
+    @Override
     public List<SessionView> sessionViews(long activityId, boolean selectable) {
         return store.activitySessions(activityId, selectable).stream()
                 .map(session -> new SessionView(session.id(), session.title(), session.from().toString(),
@@ -125,6 +159,8 @@ public class ActivityServiceParticipationService implements ActivityServiceParti
 
     @Override
     public void release(long registration) {
+        if (store.occurredActivityAssignment(registration))
+            throw ContractProblemException.conflict("registration-cancellation-closed", "已有出席事实，不能取消报名");
         store.releaseActivityAssignment(registration);
     }
 }

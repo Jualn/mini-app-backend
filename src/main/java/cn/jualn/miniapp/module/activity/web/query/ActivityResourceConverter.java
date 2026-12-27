@@ -102,7 +102,8 @@ public class ActivityResourceConverter {
         result.setSummary(value.getSummary());
         result.setCategory(category(value.getCategory()));
         result.setOrganizer(value.getOrganizer());
-        result.setAudienceScope(audience(value.getAudienceDepartmentIds()));
+        if (!Boolean.TRUE.equals(result.getOrganizationOnly()) || value.getAudienceDepartmentIds() != null)
+            result.setAudienceScope(audience(value.getAudienceDepartmentIds()));
         result.setAudienceSummary(value.getAudienceSummary());
         result.setPrimaryLocation(value.getLocation());
         result.setRegistrationMode(registrationMode(value.getRegistrationMode(), value.getId()));
@@ -138,7 +139,8 @@ public class ActivityResourceConverter {
         result.setSummary(value.getSummary());
         result.setCategory(category(value.getCategory()));
         result.setOrganizer(value.getOrganizer());
-        result.setAudienceScope(audience(value.getAudienceDepartmentIds()));
+        if (!Boolean.TRUE.equals(result.getOrganizationOnly()) || value.getAudienceDepartmentIds() != null)
+            result.setAudienceScope(audience(value.getAudienceDepartmentIds()));
         result.setAudienceSummary(value.getAudienceSummary());
         result.setPrimaryLocation(value.getLocation());
         result.setRegistrationMode(registrationMode(value.getRegistrationMode(), value.getId()));

@@ -46,11 +46,24 @@ public class ActivityRegistrationForms {
         return visibleForm(a, timeline(activityId), LocalDateTime.now(TimeConfig.BUSINESS_ZONE));
     }
 
+    public Map<Long,ActivityRegistrationMapper.Recruitment> recruitment(List<Long> ids) {
+        if(ids.isEmpty()) return Map.of();
+        return registrationMapper.recruitment(ids).stream().collect(java.util.stream.Collectors.toMap(
+                ActivityRegistrationMapper.Recruitment::activityId,java.util.function.Function.identity()));
+    }
+
+    public static String availability(String state, ActivityRegistrationMapper.Recruitment rule, Long count) {
+        if(rule==null || !("OPEN".equals(state) || "FULL".equals(state))) return state;
+        if(rule.paused()) return "CLOSED";
+        return rule.limited() && count!=null && count>=500 ? "FULL" : state;
+    }
+
     /** Caller has checked publication and audience for this activity. */
     public ActivityRegistrationForm visibleForm(Activity a, List<TimelineFact> nodes, LocalDateTime now) {
         var counts = registrationMapper.formCounts(a.getId());
         return new ActivityRegistrationForm(a.getId(), a.getFormVersion(), parse(a.getFormSchema()), a.getCapacity(),
-                counts.submitted(), counts.frozen(), true, state(a, now, nodes));
+                counts.submitted(), counts.frozen(), true,
+                availability(state(a,now,nodes),recruitment(List.of(a.getId())).get(a.getId()),counts.submitted()));
     }
 
     List<TimelineFact> timeline(Long id) {

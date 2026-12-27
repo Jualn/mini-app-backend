@@ -53,7 +53,7 @@ class UnifiedR3IntegrationHttpTest extends AuthorizationIntegrationFixture {
         checked(412,call("PUT",path,c,Map.of("name","stale","displayOrder",3,"enabled",true),Map.of("If-Match",tag)));
         expect(403,"GET","/v1/admin/articles",c,null);expect(403,"GET","/v1/admin/article-publishers",c,null);
         duty(dictionary,"POST_DICTIONARY_MAINTAIN",new UnifiedModels.Target("PLATFORM",null,null));String d=qr(dictionary);
-        var topic=checked(201,call("POST","/v1/admin/topics",d,Map.of("code","R3_NARROW_TOPIC","name","R3 narrow topic"),Map.of()));assertFalse(topic.path("id").asText().isBlank());
+        var topic=checked(201,call("POST","/v1/admin/topics",d,Map.of("name","R3 narrow topic"),Map.of()));assertFalse(topic.path("id").asText().isBlank());
         expect(403,"GET","/v1/admin/contents?type=post",d,null);expect(403,"GET","/v1/admin/reviews",d,null);
     }
     @Test void publisherOnlyUsesStatusCommandsWithoutBodyEditAndStaleReplayFails() throws Exception {

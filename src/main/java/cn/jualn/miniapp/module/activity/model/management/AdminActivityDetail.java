@@ -18,6 +18,7 @@ public class AdminActivityDetail {
     private com.fasterxml.jackson.databind.JsonNode participationPlan;
     private String serviceItemId;
     private java.util.List<java.util.Map<String,String>> sessionBindings;
+    private java.util.List<java.util.Map<String,String>> attendancePeople;
     private Boolean allowRegistrationAfterStart;
     private java.time.LocalDateTime deletedAt;
     private Long deletedBy;

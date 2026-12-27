@@ -42,6 +42,18 @@
         WHERE plan_id = #{plan} ORDER BY effective_from DESC LIMIT #{limit} OFFSET #{offset}
     </select>
 
+    <select id="currentLearningCandidates" resultType="cn.jualn.miniapp.module.points.mapper.PointsPlanMapper$EffectivePlanRevision">
+        SELECT p.id AS plan_id, p.organization_id AS organization, p.name AS plan_name,
+               r.id AS revision_id, r.effective_from, r.policy, r.published_at
+        FROM points_plan p
+        JOIN points_plan_revision r ON r.plan_id = p.id AND r.effective_from = (
+            SELECT MAX(candidate.effective_from) FROM points_plan_revision candidate
+            WHERE candidate.plan_id = p.id AND candidate.effective_from &lt;= #{through}
+        )
+        WHERE p.organization_id = #{organization} AND p.status = 'ACTIVE'
+        ORDER BY p.id LIMIT #{limit} OFFSET #{offset}
+    </select>
+
     <select id="effectiveThrough" resultType="cn.jualn.miniapp.module.points.mapper.PointsPlanMapper$Revision">
         SELECT id, plan_id, effective_from, policy, published_at FROM points_plan_revision
         WHERE plan_id = #{plan} AND effective_from &lt;= #{through}

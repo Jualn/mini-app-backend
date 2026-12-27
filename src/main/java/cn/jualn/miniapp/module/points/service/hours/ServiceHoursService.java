@@ -1,5 +1,8 @@
 package cn.jualn.miniapp.module.points.service.hours;
 
+import cn.jualn.miniapp.module.points.api.ServiceAttendancePolicy;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
 import cn.jualn.miniapp.module.points.model.PointsPersonLabel;
 
@@ -24,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -64,12 +68,36 @@ public class ServiceHoursService {
     }
 
     public Map<String,Object> participants(long actor, String sessionId, int limit, String cursor) {
+        return participants(actor,sessionId,limit,cursor,null);
+    }
+
+    public Map<String,Object> participants(long actor, String sessionId, int limit, String cursor,String filter) {
+        if (filter!=null && !Set.of("PENDING","EXCEPTION").contains(filter)) throw invalid("filter");
         var context = context(sessionId);
         authorization.read(actor, matching(ROSTER_READ,context.item().category())).require(context.item().organization());
-        var page = page("service-participants", actor, limit, cursor, sessionId);
+        var page = filter==null ? page("service-participants",actor,limit,cursor,sessionId)
+                : page("service-participants",actor,limit,cursor,sessionId,filter);
         var now = store.now();
-        return page.result(store.participants(sessionId, page.offset(), page.fetch()).stream()
-                .map(row -> view(context.session(), row, now)).toList());
+        boolean exceptions="EXCEPTION".equals(filter);
+        if (exceptions && !canHaveAttendanceIssue(context.session(),now)) return page.result(List.of());
+        var rows = filter==null ? store.participants(sessionId, page.offset(), page.fetch())
+                : store.filteredParticipants(sessionId,page.offset(),page.fetch(),exceptions,now);
+        // Only the already authorized managed-duty roster may disclose current class hints.
+        // The lookahead row is pagination evidence, not a requested person's information.
+        Map<String,String> identityHints = Map.of();
+        if (!rows.isEmpty() && "DUTY_SERVICE".equals(context.item().category())
+                && "DUTY_PLAN".equals(context.session().rosterSource())) {
+            var ids = rows.stream().limit(page.limit()).map(Participant::personId).toList();
+            identityHints = people.currentMemberIdentityHints(context.item().organization(), ids, now);
+        }
+        var result = new ArrayList<Map<String,Object>>();
+        for (var row : rows) {
+            var representation = view(context.session(), row, now);
+            var hint = identityHints.get(row.personId());
+            if (hint != null) representation.put("identityHint", hint);
+            result.add(representation);
+        }
+        return page.result(result);
     }
 
     public PageResult<PointsPersonLabel> personOptions(long actor, String sessionId, String organization, String stage, String q,
@@ -108,9 +136,11 @@ public class ServiceHoursService {
         if (registrations && !store.managedActivity(context.item().activityId(),context.item().organization(),context.item().id()))
             activities.requireRegistrationRead(actor);
         return command(actor, "ADMIN", "add-participants", sessionId, key, body, () -> {
+            requireStandaloneArrangement(store, context.item());
             ServiceSessionFacts.active(activities, context.item(), context.session());
+            if (!"DIRECT".equals(context.session().rosterSource())) throw state("请通过所属活动或值班计划调整名单");
             var mode = store.allocation(context.item().id());
-            if (mode != null && (!registrations || !"ASSIGN".equals(mode))) throw state("该活动不允许手工安排");
+            if (mode != null && (!registrations || !"SOCIAL_PRACTICE".equals(context.item().category()) || !"ASSIGN".equals(mode))) throw state("该活动不允许手工安排");
             var result = new ArrayList<Map<String,Object>>();
             var now = store.now();
             // The item/session lock (and linked Activity lock, when present) serializes roster writes.
@@ -137,16 +167,23 @@ public class ServiceHoursService {
                 if (remaining != null && remaining <= 0) throw state("场次名额已满");
                 // Selection has the whole bounded Person ID list. Registration identities are
                 // resolved at their original validation point, so do not pre-resolve those.
-                if (registrations) {
-                    if (store.participant(sessionId, person) != null) throw duplicate();
-                } else {
+                Participant prior = null;
+                if (registrations) prior = store.participant(sessionId, person);
+                else {
                     if (existing == null) existing = new HashSet<>(store.existingParticipantIds(sessionId, ids));
-                    if (!existing.add(person)) throw duplicate();
+                    if (!existing.add(person)) prior = participant(sessionId, person);
                 }
-                var row = new Participant(sessionId, person, personLabel(person).displayName(),
-                        registrations ? "ACTIVITY_REGISTRATION" : source, registrationId, "ASSIGNED",
-                        null, null, 1, null);
-                store.insertParticipant(row, actor);
+                String assignedSource = registrations ? "ACTIVITY_REGISTRATION" : source;
+                Participant row;
+                if (prior != null) {
+                    if (!unoccurred(prior, "REMOVED")) throw duplicate();
+                    if (store.restoreParticipant(prior, assignedSource, registrationId, actor) != 1) throw stale();
+                    row = participant(sessionId, person);
+                } else {
+                    row = new Participant(sessionId, person, personLabel(person).displayName(), assignedSource,
+                            registrationId, "ASSIGNED", null, null, 1, null);
+                    store.insertParticipant(row, actor);
+                }
                 if (remaining != null) remaining--;
                 result.add(view(context.session(), row, now));
             }
@@ -161,20 +198,60 @@ public class ServiceHoursService {
         authorization.requireWrite(decision, context.item().organization(), SERVICE_ROSTER_MANAGE,
                 ServiceHoursAuthorization.coordinator(context.item().category()));
         return command(actor, "ADMIN", "remove-participant", sessionId + "/" + personId, key, body, () -> {
+            requireStandaloneArrangement(store, context.item());
             var row = participant(sessionId, personId);
             version(body, row.version());
-            if (!"ASSIGNED".equals(row.state()) || row.checkIn() != null) throw state("已产生出席事实的安排不可移除");
+            if (!"DIRECT".equals(context.session().rosterSource())) throw state("请通过所属活动或值班计划调整名单");
+            var mode = store.allocation(context.item().id());
+            if (mode != null && (!"SOCIAL_PRACTICE".equals(context.item().category()) || !"ASSIGN".equals(mode))) throw state("请通过报名管理取消安排");
+            if (!unoccurred(row, "ASSIGNED")) throw state("已产生出席事实的安排不可移除");
             updateParticipation(row, "REMOVED", row.checkIn(), row.checkOut());
             return view(context.session(), participant(sessionId, personId), store.now());
         });
     }
 
-    public Map<String,Object> assignments(long user, int limit, String cursor) {
+    private static boolean unoccurred(Participant row, String state) {
+        return state.equals(row.state()) && row.checkIn() == null && row.checkOut() == null && row.recordId() == null;
+    }
+
+    public Map<String,Object> assignments(long user, int limit, String cursor, String schedule) {
         String person = authorization.self(user);
-        var page = page("service-assignments", user, limit, cursor, person);
         var now = store.now();
-        return page.result(store.assignments(person, page.offset(), page.fetch()).stream()
-                .map(row -> assignment(new Context(row.item(), row.session()), row.participant(), now)).toList());
+        LocalDate day = null;
+        var position = cursor;
+        if (schedule != null) {
+            if (!Set.of("UPCOMING", "HISTORY").contains(schedule))
+                throw ContractProblemException.validation(new ContractProblemException.Violation(
+                        "query", "schedule", "INVALID_VALUE", "请选择有效的安排范围"));
+            day = shanghaiDate(now);
+            if (cursor != null) {
+                // Keep the first page's Shanghai business day across midnight; the existing
+                // opaque page cursor also binds person, schedule and the date.
+                if (cursor.length() <= 11 || cursor.charAt(10) != '.') throw invalidAssignmentCursor();
+                try {
+                    day = LocalDate.parse(cursor.substring(0, 10));
+                } catch (DateTimeParseException ex) {
+                    throw invalidAssignmentCursor();
+                }
+                if (day.getYear() < 1000 || day.isAfter(shanghaiDate(now))) throw invalidAssignmentCursor();
+                position = cursor.substring(11);
+                if (position.isBlank()) throw invalidAssignmentCursor();
+            }
+        }
+        // Missing schedule keeps both the old ordering and old cursor group.
+        var page = schedule == null ? page("service-assignments", user, limit, cursor, person)
+                : page("service-assignments", user, limit, position, person, schedule, day);
+        var result = page.result(store.assignments(person, schedule, day, page.offset(), page.fetch()).stream()
+                .map(row -> assignment(new Context(row.item(), row.session()), row.participant(), now,
+                        row.activityAllocation(), row.dutySchedule())).toList());
+        if (schedule != null && result.get("nextCursor") != null)
+            result.put("nextCursor", day + "." + result.get("nextCursor"));
+        return result;
+    }
+
+    private static ContractProblemException invalidAssignmentCursor() {
+        return ContractProblemException.validation(new ContractProblemException.Violation(
+                "query", "cursor", "INVALID_CURSOR", "分页位置已失效，请重新加载"));
     }
 
     public Map<String,Object> assignment(long user, String sessionId) {
@@ -184,22 +261,37 @@ public class ServiceHoursService {
     }
 
     public JsonNode check(long user, String sessionId, String key, boolean out) {
+        return check(user,sessionId,key,out,null);
+    }
+
+    public JsonNode check(long user, String sessionId, String key, boolean out, JsonNode body) {
+        if (body != null) fields(body,"token");
         String person = authorization.self(user);
         var context = locked(sessionId);
         var row = assigned(sessionId, person);
         String operation = out ? "check-out" : "check-in";
-        return command(user, "USER", operation, sessionId, key, json.valueToTree(person), () -> {
+        var session = context.session();
+        if (body != null && !session.qr()) throw invalid("token");
+        String token = body == null ? null : text(body,"token",512);
+        if (session.qr() && token == null) throw state("请扫描现场二维码");
+        var fingerprint = session.qr() ? json.valueToTree(List.of(person,ServiceAttendance.digest(token))) : json.valueToTree(person);
+        return command(user, "USER", operation, sessionId, key, fingerprint, () -> {
             var now = store.now();
-            if (out ? row.checkOut() != null : row.checkIn() != null) return assignment(context, row, now);
+            if (!session.qr() && (out ? row.checkOut() != null : row.checkIn() != null)) return assignment(context, row, now);
             ServiceSessionFacts.active(activities, context.item(), context.session());
-            if (!"ASSIGNED".equals(row.state()) || !"CHECK_IN_OUT".equals(context.session().mode()))
+            if (session.qr()) {
+                ServiceAttendance.verify(store,authorization,people,session,out,token,now);
+                if (out ? row.checkOut()!=null : row.checkIn()!=null) return assignment(context,row,now);
+            }
+            if (!"ASSIGNED".equals(row.state()) || "MANUAL".equals(session.method()))
                 throw state("场次不接受签到签退");
             if (out) {
-                if (row.checkIn() == null || !now.isAfter(row.checkIn()) || now.isAfter(context.session().ends()))
+                if (row.checkIn() == null || !now.isAfter(row.checkIn())
+                        || !ServiceAttendancePolicy.accepts(session.method(),session.starts(),session.ends(),true,now))
                     throw state("当前不可签退");
                 updateParticipation(row, row.state(), row.checkIn(), now);
             } else {
-                if (now.isBefore(context.session().starts()) || !now.isBefore(context.session().ends()))
+                if (!session.qr() && !ServiceAttendancePolicy.accepts(session.method(),session.starts(),session.ends(),false,now))
                     throw state("当前不在签到窗口");
                 updateParticipation(row, row.state(), now, null);
             }
@@ -208,7 +300,7 @@ public class ServiceHoursService {
     }
 
     public JsonNode recognize(long actor, String sessionId, String key, JsonNode body) {
-        fields(body, "decisions");
+        fields(body, "decisions", "overdueReason");
         return writeBatch(actor, sessionId, key, body, false);
     }
 
@@ -226,7 +318,11 @@ public class ServiceHoursService {
         return command(actor, "ADMIN", manual ? "register-records" : "recognize-participants", sessionId, key, body, () -> {
             var now = store.now();
             ready(context, now);
-            if (manual != "MANUAL".equals(context.session().mode())) throw state("场次认定方式不匹配");
+            if (manual && (!"MANUAL".equals(context.session().mode()) || !"DIRECT".equals(context.session().rosterSource()))
+                    || !manual && "MANUAL".equals(context.session().mode()) && "DIRECT".equals(context.session().rosterSource())) throw state("场次认定方式不匹配");
+            // Check the same actual business deadline used by the read model, only for a new
+            // command (receipt replay must not change its validation after time has passed).
+            String overdueReason = manual ? null : attendanceOverdueReason(context, body, now);
             var result = new ArrayList<Map<String,Object>>();
             var seen = new HashSet<String>();
             Set<String> eligible = null;
@@ -254,7 +350,7 @@ public class ServiceHoursService {
                     if (row.recordId() != null) throw duplicate();
                     if (!"ASSIGNED".equals(row.state())) throw state("当前参与状态不可认定");
                     if (!"ABSENT".equals(input.path("outcome").asText())) verifyRegistration(context.item(),row);
-                    decideAttendance(actor, context, row, input, now);
+                    decideAttendance(actor, context, row, input, now, overdueReason);
                     result.add(view(context.session(), participant(sessionId, person), now));
                 }
             }
@@ -268,33 +364,54 @@ public class ServiceHoursService {
         if (!row.personId().equals(people.trustedBoundPerson(user))) throw state("报名人员绑定有变，请重新核实");
     }
 
-    private void decideAttendance(long actor, Context context, Participant row, JsonNode input, LocalDateTime now) {
+    private String attendanceOverdueReason(Context context, JsonNode body, LocalDateTime now) {
+        var due = ServiceSchedule.recognitionDueOn(context.session().through(),
+                ServiceSchedule.recognitionWorkdays(store, json, context.item().id()));
+        if (!body.has("overdueReason")) {
+            if (shanghaiDate(now).isAfter(due)) {
+                throw ContractProblemException.validation(new ContractProblemException.Violation(
+                        "body", "/overdueReason", "REQUIRED", "逾期办理时请输入原因"));
+            }
+            return null;
+        }
+        // OpenAPI string length is measured in Unicode code points, not UTF-16 units.
+        var value = body.path("overdueReason");
+        if (!value.isTextual()) throw invalid("overdueReason");
+        var reason = value.textValue();
+        if (reason.codePointCount(0, reason.length()) > 2000
+                || reason.codePoints().allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c) || c == 0xfeff))
+            throw invalid("overdueReason");
+        return reason;
+    }
+
+    private void decideAttendance(long actor, Context context, Participant row, JsonNode input, LocalDateTime now,
+                                  String overdueReason) {
         Session session = context.session();
         String outcome = choice(input, "outcome", Set.of("CONFIRM_CANDIDATE", "SET_MINUTES", "CONFIRM_ATTENDANCE", "ABSENT"));
         if ("CONFIRM_ATTENDANCE".equals(outcome)) {
             fields(input, "personId", "expectedVersion", "outcome", "reason");
             if (!"SOCIAL_PRACTICE".equals(context.item().category()) || candidate(session, row) != null)
                 throw state("仅无时长证据的社会实践可单独认定出席");
-            recognize(actor, row, "PARTICIPATION", null, text(input, "reason", 2000), now, null, null);
+            recognize(actor, row, "PARTICIPATION", null, text(input, "reason", 2000), now, null, null, overdueReason);
             return;
         }
         if ("CONFIRM_CANDIDATE".equals(outcome)) {
             fields(input, "personId", "expectedVersion", "outcome");
             Integer minutes = candidate(session, row);
             if (minutes == null) throw state("该出席记录需要人工核实");
-            recognize(actor, row, "PARTICIPATION", minutes, null, now, null, null);
+            recognize(actor, row, "PARTICIPATION", minutes, null, now, null, null, overdueReason);
             return;
         }
         if ("SET_MINUTES".equals(outcome)) {
             fields(input, "personId", "expectedVersion", "outcome", "minutes", "reason");
-            if (!"CHECK_IN_OUT".equals(session.mode()) || candidate(session, row) != null)
+            if (!ServiceRecognition.canSetMinutes(session.rosterSource(),session.mode(),candidate(session,row)))
                 throw state("仅异常签到可人工填写时长");
             recognize(actor, row, "PARTICIPATION", positiveInt(input, "minutes"),
-                    text(input, "reason", 2000), now, null, null);
+                    text(input, "reason", 2000), now, null, null, overdueReason);
             return;
         }
         fields(input, "personId", "expectedVersion", "outcome", "reason");
-        store.absence(row, actor, now, text(input, "reason", 2000));
+        store.absence(row, actor, now, text(input, "reason", 2000), overdueReason);
         updateParticipation(row, "ABSENT", row.checkIn(), row.checkOut());
     }
 
@@ -376,6 +493,7 @@ public class ServiceHoursService {
 
     /** Caller has locked or created the session and established that this participant is absent. */
     public Participant insertManualParticipant(long actor, Context context, String person, String source) {
+        requireStandaloneArrangement(store, context.item());
         var row = new Participant(context.session().id(), person, personLabel(person).displayName(), source, null, "ASSIGNED",
                 null, null, 1, null);
         store.insertParticipant(row, actor);
@@ -384,11 +502,16 @@ public class ServiceHoursService {
 
     public Recognition recognize(long actor, Participant row, String source, Integer minutes, String reason,
                           LocalDateTime now, String proposal, String batch) {
+        return recognize(actor, row, source, minutes, reason, now, proposal, batch, null);
+    }
+
+    private Recognition recognize(long actor, Participant row, String source, Integer minutes, String reason,
+                                  LocalDateTime now, String proposal, String batch, String overdueReason) {
         if (row.recordId() != null) throw duplicate();
         String record = id();
         store.recognize(record, row, source, minutes, RULE, now);
         ServiceCreditChanges.bind(store,json,context(row.sessionId()).item(),record);
-        store.revision(record, new Revision(1, "RECOGNIZE", actor, now, minutes, reason, proposal, batch));
+        store.revision(record, new Revision(1, "RECOGNIZE", actor, now, minutes, reason, proposal, batch), overdueReason);
         updateParticipation(row, "EFFECTIVE", row.checkIn(), row.checkOut());
         return record(record);
     }
@@ -398,7 +521,7 @@ public class ServiceHoursService {
         if (!"EFFECTIVE".equals(row.state())) throw state("记录已经撤销");
         String state = "REVOKE".equals(action) ? "REVOKED" : "EFFECTIVE";
         if (store.changeRecord(row, state, minutes) != 1) throw stale();
-        store.revision(row.id(), new Revision(row.version() + 1, action, actor, now, minutes, reason, proposal, null));
+        store.revision(row.id(), new Revision(row.version() + 1, action, actor, now, minutes, reason, proposal, null), null);
         var participant = participant(row.sessionId(), row.personId());
         updateParticipation(participant, state, participant.checkIn(), participant.checkOut());
         return record(row.id());
@@ -446,10 +569,17 @@ public class ServiceHoursService {
         return ServiceSessionFacts.locked(store, activities, sessionId);
     }
 
+    static void requireStandaloneArrangement(ServiceHoursMapper store, Item item) {
+        if ("DUTY_SERVICE".equals(item.category()) && store.managedDutyItem(item.id()))
+            throw state("请在值班计划中调整班次或人员");
+    }
+
     public void ready(Context context, LocalDateTime now) {
         ServiceSessionFacts.active(activities, context.item(), context.session());
+        if ("VOLUNTEERING".equals(context.item().category()) && !ServiceSessionFacts.volunteerEnded(context.item(), context.session(),
+                ServiceSessionFacts.volunteerWindow(activities, context.item(), now), now)) throw state("志愿服务场次尚未结束或结束时间无法确认");
         if (shanghaiDate(now).isBefore(context.session().through())
-                || (context.session().ends() != null && now.isBefore(context.session().ends())))
+                || (context.session().ends() != null && now.isBefore(context.session().recognitionAvailableAt())))
             throw state("场次尚未到认定时间");
     }
 
@@ -459,9 +589,13 @@ public class ServiceHoursService {
     }
 
     public static Map<String,Object> view(Item item) {
+        return view(item, null);
+    }
+
+    public static Map<String,Object> view(Item item, String allocation) {
         return wire("itemId", item.id(), "organizationId", item.organization(), "category", item.category(),
                 "title", item.title(), "activityId", stringId(item.activityId()), "status", item.status(),
-                "createdAt", wireTime(item.createdAt()));
+                "createdAt", wireTime(item.createdAt()), "activityAllocation", allocation);
     }
 
     public static Map<String,Object> occurrence(LocalDate from, LocalDate through, String ordinal) {
@@ -473,11 +607,15 @@ public class ServiceHoursService {
     public static Map<String,Object> view(Session session) {
         return wire("sessionId", session.id(), "itemId", session.itemId(), "title", session.title(),
                 "status", session.status(), "occurrence", occurrence(session.from(), session.through(), session.ordinal()),
+                "attendanceMethod",session.method(),"startsAt",wireTime(session.starts()),"endsAt",wireTime(session.ends()),
+                "rosterSource",session.rosterSource(),
                 "attendanceRule", wire("mode", session.mode(), "minutes", session.fixedMinutes(),
-                        "startsAt", wireTime(session.starts()), "endsAt", wireTime(session.ends())));
+                        "startsAt", "CHECK_IN_OUT".equals(session.mode()) ? wireTime(session.starts()) : null,
+                        "endsAt", "CHECK_IN_OUT".equals(session.mode()) ? wireTime(session.ends()) : null));
     }
 
     public static Integer candidate(Session session, Participant row) {
+        if (!"MANUAL".equals(session.method()) && (row.checkIn()==null || session.checksOut() && row.checkOut()==null)) return null;
         if ("FIXED".equals(session.mode())) return session.fixedMinutes();
         if (!"CHECK_IN_OUT".equals(session.mode()) || row.checkIn() == null || row.checkOut() == null) return null;
         LocalDateTime start = row.checkIn().isAfter(session.starts()) ? row.checkIn() : session.starts();
@@ -486,11 +624,16 @@ public class ServiceHoursService {
         return minutes > 0 ? Math.toIntExact(Math.min(minutes, Integer.MAX_VALUE)) : null;
     }
 
+    private static boolean canHaveAttendanceIssue(Session session,LocalDateTime now) {
+        return !"MANUAL".equals(session.method()) && session.ends()!=null
+                && !now.isBefore(session.recognitionAvailableAt());
+    }
+
     public static String attendanceIssue(Session session, Participant row, LocalDateTime now) {
-        if (!"CHECK_IN_OUT".equals(session.mode()) || now.isBefore(session.ends())) return null;
+        if (!canHaveAttendanceIssue(session,now)) return null;
         if (row.checkIn() == null) return "MISSING_CHECK_IN";
-        if (row.checkOut() == null) return "MISSING_CHECK_OUT";
-        return candidate(session, row) == null ? "NO_EFFECTIVE_TIME" : null;
+        if (row.checkOut() == null && session.checksOut()) return "MISSING_CHECK_OUT";
+        return "CHECK_IN_OUT".equals(session.mode()) && candidate(session, row) == null ? "NO_EFFECTIVE_TIME" : null;
     }
 
     public static Map<String,Object> view(Session session, Participant row, LocalDateTime now) {
@@ -509,8 +652,17 @@ public class ServiceHoursService {
                 row.minutes(), "recognizedAt", wireTime(row.recognizedAt()), "ruleVersion", row.ruleVersion());
     }
 
-    private static Map<String,Object> assignment(Context context, Participant row, LocalDateTime now) {
-        return wire("item", view(context.item()), "session", view(context.session()),
-                "participation", view(context.session(), row, now));
+    private Map<String,Object> assignment(Context context, Participant row, LocalDateTime now) {
+        return assignment(context, row, now, store.activityAllocation(context.item().id()),
+                "DUTY_PLAN".equals(context.session().rosterSource()) ? store.dutySchedule(context.session().id()) : null);
+    }
+
+    private static Map<String,Object> assignment(Context context, Participant row, LocalDateTime now,
+                                                 String allocation, DutySchedule duty) {
+        var session=view(context.session());
+        return wire("item", view(context.item(), allocation), "session", session,
+                "participation", view(context.session(), row, now),
+                "dutySchedule", duty == null ? null : wire("startsAt", PlatformTime.formatBusinessIso(PlatformTime.fromUtc(duty.starts())),
+                        "endsAt", PlatformTime.formatBusinessIso(PlatformTime.fromUtc(duty.ends())), "location", duty.location()));
     }
 }

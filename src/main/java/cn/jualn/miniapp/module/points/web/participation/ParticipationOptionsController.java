@@ -17,7 +17,9 @@ public class ParticipationOptionsController {
     ResponseEntity<Map<String,Object>> options(@RequestParam String dutyCode, @RequestParam String purpose,
             @RequestParam(required = false) String organizationId, @RequestParam(required = false) String activityId,
             @RequestParam(required = false) String category, @RequestParam(required = false) String q,
+            @RequestParam(required = false) java.util.List<String> personIds,
+            @RequestParam(required = false) String sessionId,
             @RequestParam(defaultValue = "50") int limit, @RequestParam(required = false) String cursor) {
-        return ok(options.list(admin(), dutyCode, purpose, organizationId, activityId, category, q, limit, cursor));
+        return ok(options.list(admin(), dutyCode, purpose, organizationId, activityId, category, q, sessionId, limit, cursor, personIds));
     }
 }

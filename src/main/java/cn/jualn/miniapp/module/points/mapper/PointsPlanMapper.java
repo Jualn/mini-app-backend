@@ -12,6 +12,11 @@ import java.util.Set;
 public interface PointsPlanMapper {
     record Plan(String id, String organization, String name, String status, long version, String latestRevisionId) {}
     record Revision(String id, String planId, LocalDate effectiveFrom, String policy, LocalDateTime publishedAt) {}
+    record EffectivePlanRevision(String planId, String organization, String planName, String revisionId,
+                                 LocalDate effectiveFrom, String policy, LocalDateTime publishedAt) {}
+
+    List<EffectivePlanRevision> currentLearningCandidates(@Param("organization") String organization,
+            @Param("through") LocalDate through, @Param("offset") int offset, @Param("limit") int limit);
 
     List<Plan> plans(@Param("organizations") Set<String> organizations, @Param("offset") int offset,
                      @Param("limit") int limit);

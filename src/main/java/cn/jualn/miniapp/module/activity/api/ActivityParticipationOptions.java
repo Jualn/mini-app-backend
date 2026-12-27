@@ -6,9 +6,9 @@ import java.util.List;
 public interface ActivityParticipationOptions {
     Participation participation(long activityId);
 
-    List<Registration> registrations(long activityId);
+    List<Registration> registrationCandidates(long activityId, String keyword, Long after, int limit);
 
     record Participation(String organizationId, String itemId) {}
 
-    record Registration(long id, long userId) {}
+    record Registration(long id, long userId, String personId, String displayName) {}
 }

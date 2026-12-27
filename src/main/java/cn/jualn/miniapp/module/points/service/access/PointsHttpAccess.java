@@ -13,7 +13,10 @@ public final class PointsHttpAccess {
     private PointsHttpAccess() {}
     public static boolean resource(String path) {
         return path.equals("/v1/admin/participation/options") || path.startsWith("/v1/admin/points/") || path.equals("/v1/admin/service-items")
-                || path.startsWith("/v1/admin/service-items/") || path.startsWith("/v1/admin/service-sessions/");
+                || path.startsWith("/v1/admin/service-items/") || path.startsWith("/v1/admin/service-sessions/")
+                || path.equals("/v1/admin/duty-plans") || path.startsWith("/v1/admin/duty-plans/")
+                || path.equals("/v1/admin/duty-plan-person-options") || path.equals("/v1/admin/duty-occurrences")
+                || path.equals("/v1/admin/duty-schedule-conflicts:check");
     }
     public static long authenticate(AdminTokenService tokens) {
         Long actor = AdminRequestAccess.actor();

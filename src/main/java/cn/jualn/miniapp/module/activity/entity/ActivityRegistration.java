@@ -14,6 +14,9 @@ public class ActivityRegistration {
     private Long activityId;
     private Long userId;
     private String formData;
+    private String volunteerPersonId;
+    private String availableSessions;
+    private Integer maxSessions;
     private Integer status;
     private LocalDateTime submittedAt;
     private LocalDateTime cancelledAt;

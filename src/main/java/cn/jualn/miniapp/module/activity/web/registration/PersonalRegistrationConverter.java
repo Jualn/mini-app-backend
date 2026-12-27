@@ -53,7 +53,7 @@ public class PersonalRegistrationConverter {
                 Objects.requireNonNull(value.getCanModify(), "modification capability"),
                 Objects.requireNonNull(value.getCanCancel(), "cancellation capability"),
                 value.getStatus() == 2 ? value.getInvalidatedAt() != null ? value.getInvalidatedBy() != null && value.getInvalidReason() != null ? "ADMIN" : "UNKNOWN" : "SELF" : null,
-                value.getStatus() == 2 ? value.getInvalidReason() : null, value.getSessionId());
+                value.getStatus() == 2 ? value.getInvalidReason() : null, value.getSessionId(),value.getAvailableSessionIds(),value.getMaxSessions(),value.getAssignedSessionIds());
     }
 
     private OffsetDateTime time(LocalDateTime value) {

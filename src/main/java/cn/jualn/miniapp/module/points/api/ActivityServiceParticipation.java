@@ -16,6 +16,14 @@ public interface ActivityServiceParticipation {
     String createItem(String organizationId, String title, long activityId, long actor, String category, CreditSelection credit);
     String createSession(String itemId, long actor, SessionArrangement arrangement);
 
+    record VolunteerWindow(LocalDateTime starts, LocalDateTime ends, String location, String method, List<String> helpers) {}
+    boolean validAttendancePeople(String organization,List<String> people);
+    void configureVolunteer(String sessionId, VolunteerWindow window);
+
+    record Placement(String sessionId, String personId, String displayName, long registrationId) {}
+    void replacePlacements(String itemId,long actor,List<Placement> removed,List<Placement> added);
+    void lockCalendars(List<String> persons);
+
     record CreditSelection(boolean enabled, List<CreditRevisionReference> revisions) {
         public CreditSelection {
             revisions = List.copyOf(revisions);

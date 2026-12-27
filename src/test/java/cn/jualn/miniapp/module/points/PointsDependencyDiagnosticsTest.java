@@ -99,6 +99,21 @@ class PointsDependencyDiagnosticsTest {
         when(persons.rosterMembers("test-organization",at)).thenThrow(source);
         var roster=assertThrows(ContractProblemException.class,()->policy.statistics(9,null,false,context));
         assertEquals("PERSON_RESOLVER",roster.getMessage());assertSame(source,roster.getCause());
+        assertFalse(new PointsProblemAdvice().problem(roster).getBody().getProperties().containsKey("personResolutionReason"));
+        var known = cn.jualn.miniapp.module.person.PersonProblems.unavailable();
+        known.initCause(cn.jualn.miniapp.module.person.api.PersonResolutionReason.ROSTER_CHANGED.evidenceCause());
+        doThrow(known).when(persons).rosterMembers("test-organization",at);
+        var typed = assertThrows(ContractProblemException.class, () -> policy.statistics(9,null,false,context));
+        assertSame(known, typed.getCause());
+        var response = new PointsProblemAdvice().problem(typed);
+        assertEquals(503, response.getStatusCode().value());
+        assertEquals("ROSTER_CHANGED", response.getBody().getProperties().get("personResolutionReason"));
+        assertFalse(response.getBody().getProperties().containsKey("organizationId"));
+
+        var unrelated = unavailable(Dependency.AUTHORIZATION);
+        unrelated.initCause(known);
+        assertFalse(new PointsProblemAdvice().problem(unrelated).getBody().getProperties().containsKey("personResolutionReason"));
+
         doReturn(List.of("test-person")).when(persons).rosterMembers("test-organization",at);
         when(persons.completeMemberships("test-person",at)).thenThrow(source);
         var membership=assertThrows(ContractProblemException.class,()->policy.statistics(9,null,false,context));

@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.MissingRequestHeaderException;
 
 @Order(-1)
-@RestControllerAdvice(assignableTypes = {ServiceHoursController.class, ServiceImportController.class,
+@RestControllerAdvice(assignableTypes = {DutyPlanController.class, DutyPlanReadController.class, ServiceHoursController.class, ServiceImportController.class,
         PointsReportController.class, ParticipationOptionsController.class, ServiceItemCreditController.class, PointsAssessmentController.class, PointsAppealController.class, ServiceProposalController.class, PointsPlanController.class, PointsQueryController.class, CompetitionController.class})
 class ServiceHoursProblemAdvice {
 

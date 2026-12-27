@@ -9,7 +9,8 @@ import java.util.List;
 public record PersonalRegistrationVO(
         String registrationId, String activityId, String status, String formVersion,
         List<Answer> answers, OffsetDateTime submittedAt, OffsetDateTime updatedAt,
-        OffsetDateTime cancelledAt, boolean canModify, boolean canCancel, String cancellationOrigin, String cancellationReason, String sessionId) {
+        OffsetDateTime cancelledAt, boolean canModify, boolean canCancel, String cancellationOrigin, String cancellationReason, String sessionId,
+        java.util.List<String> availableSessionIds, Integer maxSessions, java.util.List<String> assignedSessionIds) {
     public record Answer(String fieldKey, JsonNode value) {
     }
 }

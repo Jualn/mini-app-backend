@@ -41,7 +41,8 @@ public class ActivityAdminQueries {
     private final TimelineService timelineService;
 
     public AdminActivityPage pageAdminActivities(AdminActivityQuery query) {
-        var scope = participation.adminScope(AdminStpUtil.STP_LOGIC.getLoginIdAsLong());
+        var scope = participation.adminScope(AdminStpUtil.STP_LOGIC.getLoginIdAsLong())
+                .restrict(query.getOwnerOrganizationId(), query.getParticipationCategory());
 
         int page = query.getPage() == null ? 1 : query.getPage();
         int pageSize = query.getPageSize() == null ? 20 : query.getPageSize();
@@ -55,14 +56,19 @@ public class ActivityAdminQueries {
                 pageSize);
         var now = java.time.LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
         var timelines = timelineService.listTimelinesByTargets(TargetType.ACTIVITY, rows.stream().map(AdminActivityListRow::getId).toList());
+        var owners=participation.owners(rows.stream().map(AdminActivityListRow::getId).toList());
         List<AdminActivityListItem> items = rows.stream().map(row -> {
             var item = toAdminListItem(row);
-            item.setOwner(participation.owner(row.getId()));
+            item.setOwner(owners.get(row.getId()));
             item.setDeletedAt(row.getDeletedAt());
             item.setEvaluatedAt(now);
-            item.setStageState(ActivityStagePolicy.state(row.getLifecycleStatus(), timelines.getOrDefault(row.getId(), List.of()), now));
+            var nodes = timelines.getOrDefault(row.getId(), List.of());
+            item.setStageState(ActivityStagePolicy.state(row.getLifecycleStatus(), nodes, now));
+            item.setMainScheduleNode(ActivityStagePolicy.main(nodes));
             return item;
         }).toList();
+        if(scope.organizations().containsKey("VOLUNTEERING"))
+            participation.addVolunteerProgress(items,cn.jualn.miniapp.common.time.PlatformTime.toUtc(now));
         long totalItems = activityMapper.countAdminActivities(
                 scope, query.isDeleted(), query.getPublishStatus(), query.getLifecycleStatus(), query.getKeyword(), keywordId);
 

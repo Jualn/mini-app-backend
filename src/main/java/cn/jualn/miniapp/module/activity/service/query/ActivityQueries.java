@@ -121,6 +121,7 @@ public class ActivityQueries {
     public ActivityDetail getActivityResource(Long id) {
         Activity activity = getVisibleActivityOrThrow(id);
         ActivityDetail result = activityConverter.toDetail(activity);
+        participation.publicDetail(id,result);
         result.setLikeCount(activityMapper.countLikes(id));
         result.setAttachmentItems(mediaQueries.listAttachments(TargetType.ACTIVITY, id));
         result.setTimelineItems(timelineService.listTimelinesByTarget(TargetType.ACTIVITY, id));
@@ -140,6 +141,12 @@ public class ActivityQueries {
         result.setEvaluatedAt(now);
         result.setParticipationState(participationPolicy.evaluate(result.getPublishStatus(), result.getLifecycleStatus(),
                 result.getRegistrationMode(), result.getTimelineItems(), result.getCapacity(), result.getSubmittedCount(), now, Boolean.TRUE.equals(activity.getAllowRegistrationAfterStart())));
+        if(result.getParticipation()!=null && "VOLUNTEERING".equals(result.getParticipation().path("category").asText())) {
+            var rule = new cn.jualn.miniapp.module.activity.mapper.ActivityRegistrationMapper.Recruitment(id,
+                    result.getParticipation().path("recruitmentPaused").asBoolean(),
+                    "ASSIGN".equals(result.getParticipation().path("allocation").asText()));
+            result.setParticipationState(ActivityRegistrationForms.availability(result.getParticipationState(),rule,result.getSubmittedCount()));
+        }
         return result;
     }
 
@@ -157,6 +164,7 @@ public class ActivityQueries {
         var ids = page.getList().stream().filter(item -> participationPolicy.platform(item.getRegistrationMode()))
                 .map(ActivityListItem::getId).toList();
         Map<Long, Long> counts = registrationForms.countSubmittedByActivityIds(ids);
+        var recruitment=registrationForms.recruitment(ids);
         Map<Long, List<cn.jualn.miniapp.module.timeline.model.TimelineFact>> timelines =
                 timelineService.listTimelinesByTargets(TargetType.ACTIVITY,
                         page.getList().stream().map(ActivityListItem::getId).toList());
@@ -177,6 +185,7 @@ public class ActivityQueries {
             item.setParticipationState(participationPolicy.evaluate(item.getPublishStatus(), item.getLifecycleStatus(),
                     item.getRegistrationMode(), timelines.getOrDefault(item.getId(), List.of()),
                     item.getCapacity(), item.getSubmittedCount(), now, Boolean.TRUE.equals(item.getAllowRegistrationAfterStart())));
+            item.setParticipationState(ActivityRegistrationForms.availability(item.getParticipationState(),recruitment.get(item.getId()),item.getSubmittedCount()));
         }
         String nextCursor = Boolean.TRUE.equals(page.getHasMore())
                 ? ActivityPublicCursorCodec.encode(query, page.getNextCursor()) : null;

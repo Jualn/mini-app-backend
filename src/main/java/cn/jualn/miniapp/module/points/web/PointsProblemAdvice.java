@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import cn.dev33.satoken.exception.NotLoginException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.ProblemResponses;
+import cn.jualn.miniapp.module.person.api.PersonResolutionReason;
 import cn.jualn.miniapp.module.points.model.PointsProblems;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
@@ -43,6 +44,9 @@ public class PointsProblemAdvice {
                         failure.getCause()==null?"none":failure.getCause().getClass().getSimpleName(),causeProblemType(failure.getCause()),origin(failure.getCause()));
             }
             response.getBody().setProperty("dependency",failure.getMessage());
+            if (failure.getStatus().value() == 503 && "PERSON_RESOLVER".equals(failure.getMessage()))
+                PersonResolutionReason.findIn(failure).ifPresent(reason ->
+                        response.getBody().setProperty("personResolutionReason", reason.name()));
             response.getBody().setDetail("Required Points capability is unavailable");
         }
         return HttpResponses.noStore(response);

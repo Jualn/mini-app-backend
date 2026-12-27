@@ -1,6 +1,7 @@
 package cn.jualn.miniapp.module.activity.service.registration;
 
 import cn.jualn.miniapp.common.security.AdminStpUtil;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationDetails;
 import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationCandidates;
 import cn.jualn.miniapp.module.activity.model.registration.ActivityRegistrationPage;
@@ -63,6 +64,18 @@ public class ActivityRegistrationReports {
                 : records.adminDetails(rows, parse(activity.getFormSchema()));
         return new ActivityRegistrationPage(items, page, pageSize,
                 registrationMapper.countContract(activityId, status));
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ActivityRegistrationDetails getAdminContract(long operator, Long activityId, Long registrationId) {
+        authorization.requireActivityRegistrationRead(operator);
+        Activity activity = activityMapper.selectRegistrationActivity(activityId);
+        if (activity == null || !forms.hasPlatformForm(activity))
+            throw ContractProblemException.notFound("资源不存在");
+        ActivityRegistration row = registrationMapper.findAdminContract(activityId, registrationId);
+        if (row == null)
+            throw ContractProblemException.notFound("资源不存在");
+        return records.adminDetails(List.of(row), parse(activity.getFormSchema())).get(0);
     }
 
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)

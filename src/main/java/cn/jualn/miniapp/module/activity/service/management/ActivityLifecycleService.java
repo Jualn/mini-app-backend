@@ -245,7 +245,7 @@ public class ActivityLifecycleService {
         if (!StringUtils.hasText(activity.getOrganizer())) missing.add(publicationViolation("/organizer","发布需要主办方"));
         if (!StringUtils.hasText(activity.getAudienceSummary())) missing.add(publicationViolation("/audienceSummary","发布需要参与范围说明"));
         if (activity.getCategory() == null) missing.add(publicationViolation("/category","发布需要分类"));
-        if (activity.getAudienceDepartmentIds() == null) missing.add(publicationViolation("/audienceScope","发布需要参与范围"));
+        if (activity.getAudienceDepartmentIds() == null && (activity.getId()==null || !participation.internalVolunteer(activity.getId()))) missing.add(publicationViolation("/audienceScope","发布需要参与范围"));
         if (!missing.isEmpty()) throw ContractProblemException.conflict("publish-validation-failed","发布内容不完整",missing);
         List<TimelineFact> timeline =
                 timelineService.listTimelinesByTarget(TargetType.ACTIVITY, activity.getId());

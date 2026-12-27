@@ -10,6 +10,14 @@
         ORDER BY submitted_at DESC, id DESC
         LIMIT #{limit} OFFSET #{offset}
     </select>
+    <select id="findAdminContract" resultType="cn.jualn.miniapp.module.activity.entity.ActivityRegistration">
+        SELECT id, activity_id, user_id, CASE WHEN status = 3 THEN 2 ELSE status END AS status, contract_version, form_version, form_data,
+               submitted_at, updated_at, COALESCE(cancelled_at, invalidated_at) AS cancelled_at, invalidated_at, invalidated_by, invalid_reason, created_at
+        FROM activity_registration
+        WHERE id = #{registrationId} AND activity_id = #{activityId} AND status IN (1, 2, 3)
+          AND NOT EXISTS (SELECT 1 FROM activity_management m
+              WHERE m.activity_id = #{activityId} AND m.organization_id IS NOT NULL)
+    </select>
     <select id="countContract" resultType="long">
         SELECT COUNT(*) FROM activity_registration
         WHERE activity_id = #{activityId} AND status IN (1, 2, 3)
@@ -54,7 +62,7 @@
         WHERE id = #{id} AND status = 1 AND invalidated_at IS NULL
     </update>
     <select id="pageMine" resultType="cn.jualn.miniapp.module.activity.entity.ActivityRegistration">
-        SELECT id, activity_id, user_id, status, contract_version, form_version, form_data,
+        SELECT id, activity_id, user_id, status, contract_version, form_version, form_data, volunteer_person_id, available_sessions, max_sessions,
             submitted_at, updated_at, cancelled_at, invalidated_at, invalidated_by, invalid_reason
         FROM activity_registration WHERE user_id = #{user}
         <if test="status != null">AND (status = #{status} OR (#{status} = 2 AND status = 3))</if>
@@ -65,5 +73,11 @@
     <select id="formCounts" resultType="cn.jualn.miniapp.module.activity.mapper.ActivityRegistrationMapper$FormCounts">
         SELECT COUNT(CASE WHEN status = 1 THEN 1 END) AS submitted, COUNT(*) > 0 AS frozen
         FROM activity_registration WHERE activity_id = #{id}
+    </select>
+    <select id="recruitment" resultType="cn.jualn.miniapp.module.activity.mapper.ActivityRegistrationMapper$Recruitment">
+        SELECT activity_id,recruitment_paused,participation_plan->>'$.allocation'='ASSIGN'
+        FROM activity_management WHERE activity_id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+        AND participation_plan->>'$.category'='VOLUNTEERING'
     </select>
 </mapper>

@@ -20,6 +20,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -58,7 +60,8 @@ public class ServiceSchedule {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record ItemDetail(String itemId, String organizationId, String category, String title,
-                             String activityId, String status, String createdAt, ItemCredit credit) {}
+                             String activityId, String status, String createdAt, ItemCredit credit, String activityAllocation,
+                             List<Map<String,Object>> creditRuleSummaries) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record ItemCredit(boolean enabled, List<ItemCreditRevision> revisions) {}
@@ -66,17 +69,26 @@ public class ServiceSchedule {
     public record ItemCreditRevision(String planId, String revisionId, String project) {}
 
     private ItemDetail itemDetail(Item item) {
-        return itemDetail(item, ServiceCreditChanges.current(store, json, item));
+        var credit = ServiceCreditChanges.current(store, json, item);
+        return itemDetail(item, credit, store.activityAllocation(item.id()),
+                ServiceCreditSummaries.read(store, json, item.organization(), item.category(), credit));
     }
 
-    private ItemDetail itemDetail(Item item, JsonNode credit) {
+    private ItemDetail itemDetail(Item item, JsonNode credit, String allocation) {
+        return itemDetail(item, credit, allocation, null);
+    }
+
+    private ItemDetail itemDetail(Item item, JsonNode credit, String allocation, List<Map<String,Object>> summaries) {
         return new ItemDetail(item.id(), item.organization(), item.category(), item.title(), stringId(item.activityId()),
-                item.status(), wireTime(item.createdAt()), json.convertValue(credit, ItemCredit.class));
+                item.status(), wireTime(item.createdAt()), json.convertValue(credit, ItemCredit.class), allocation, summaries);
     }
 
-    public PageResult<ItemDetail> items(long actor, String organization, String category, int limit, String cursor) {
+    public PageResult<ItemDetail> items(long actor, String organization, String category, String source, int limit, String cursor) {
+        if (source != null && !Set.of("OFFLINE", "ACTIVITY").contains(source)) throw invalid("source");
         var decision = authorization.decision(actor);
-        var page = page("service-items", actor, limit, cursor, organization, category);
+        // Preserve the existing cursor group when no new filter is requested.
+        var page = source == null ? page("service-items", actor, limit, cursor, organization, category)
+                : page("service-items", actor, limit, cursor, organization, category, source);
         var scopes = new ArrayList<ItemScope>();
         for (var type : category == null ? CATEGORIES : Set.of(category(category))) {
             var scope = authorization.availableScope(decision, matching(ITEM_READ, type));
@@ -84,10 +96,10 @@ public class ServiceSchedule {
             scopes.add(new ItemScope(type, scope.filter(organization)));
         }
         if (scopes.isEmpty()) throw denied();
-        var window = page.fromWindow(store.items(scopes, page.offset(), page.fetch()));
+        var window = page.fromWindow(store.items(scopes, source, page.offset(), page.fetch()));
         var credits = ServiceCreditChanges.pageCredits(store, json, window.items());
         return new PageResult<>(window.items().stream()
-                .map(row -> itemDetail(row.item(), credits.get(row.id()))).toList(), window.nextCursor());
+                .map(row -> itemDetail(row.item(), credits.get(row.id()), row.activityAllocation())).toList(), window.nextCursor());
     }
 
     public ItemDetail item(long actor, String itemId) {
@@ -133,8 +145,9 @@ public class ServiceSchedule {
         var item = ServiceSessionFacts.item(store, itemId, true);
         authorization.requireWrite(decision, item.organization(), SERVICE_ITEM_MANAGE, ServiceHoursAuthorization.coordinator(item.category()));
         return execute(store, json, actor, "ADMIN", "cancel-item", itemId, key, null, () -> {
+            requireStandaloneCalendar(item);
             store.cancelItem(itemId);
-            return view(ServiceSessionFacts.item(store, itemId, false));
+            return view(ServiceSessionFacts.item(store, itemId, false), store.activityAllocation(itemId));
         }, false);
     }
 
@@ -142,20 +155,55 @@ public class ServiceSchedule {
         var item = ServiceSessionFacts.item(store, itemId, false);
         authorization.read(actor, matching(ITEM_READ,item.category())).require(item.organization());
         var page = page("service-sessions", actor, limit, cursor, itemId);
-        return page.result(store.sessions(itemId, page.offset(), page.fetch()).stream().map(this::sessionView).toList());
+        return page.result(sessionViews(actor,item,store.sessions(itemId, page.offset(), page.fetch())));
     }
 
     public Map<String,Object> session(long actor, String sessionId) {
         var session = ServiceSessionFacts.session(store, sessionId);
         var parent = ServiceSessionFacts.item(store, session.itemId(), false);
         authorization.read(actor, matching(ITEM_READ,parent.category())).require(parent.organization());
-        return sessionView(session);
+        return sessionView(actor,parent,session);
     }
 
-    private Map<String,Object> sessionView(Session session) {
-        var result = view(session);
-        if (!"ACTIVE".equals(session.status())) return result;
-        var credit = store.credit(session.itemId());
+    private Map<String,Object> sessionView(long actor,Item item, Session session) {
+        return sessionViews(actor,item,List.of(session)).get(0);
+    }
+
+    private List<Map<String,Object>> sessionViews(long actor,Item item,List<Session> rows) {
+        // A page of actual session facts is resolved together. Legacy rows have no dutyEnds.
+        var ids=rows.stream().filter(s->"ACTIVE".equals(s.status())).map(Session::id).toList();
+        if(ids.isEmpty()) return rows.stream().map(ServiceHoursService::view).toList();
+        var facts=store.sessionRecognitionFacts(ids).stream()
+                .collect(java.util.stream.Collectors.toMap(SessionRecognitionFact::sessionId,java.util.function.Function.identity()));
+        int workdays=recognitionWorkdays(store,json,item.id());
+        var now=store.now();
+        boolean volunteer="VOLUNTEERING".equals(item.category());
+        var activity=volunteer ? ServiceSessionFacts.volunteerWindow(activities,item,now) : null;
+        var views=rows.stream().map(session->{
+            var result=view(session);
+            if(!"ACTIVE".equals(session.status())) return result;
+            var fact=facts.get(session.id());
+            if(fact==null) throw new IllegalStateException("Missing session recognition fact");
+            var due=recognitionDueOn(session.through(),workdays);
+            result.put("recognitionDueOn",due);
+            var earliest=session.recognitionAvailableAt();
+            if(fact.dutyEnds()!=null && (earliest==null || fact.dutyEnds().isAfter(earliest))) earliest=fact.dutyEnds();
+            if(earliest!=null && (!volunteer || activity==null || activity.available()))
+                result.put("recognitionAvailableAt",wireTime(earliest));
+            result.put("recognitionStatus",volunteer && !ServiceSessionFacts.volunteerEnded(item,session,activity,now)
+                    ? "NOT_ENDED" : recognitionStatus(earliest,fact.pending(),due,now));
+            return result;
+        }).toList();
+        Duty[] roster={SERVICE_ROSTER_MANAGE,SERVICE_HOURS_RECOGNIZE};
+        if("ACTIVE".equals(item.status()) && authorization.availableScope(authorization.decision(actor),
+                matching(roster,item.category())).includes(item.organization()))
+            ServiceAttendance.addSummaries(store,item.organization(),views,ids,now);
+        return views;
+    }
+
+    // Shared by single-session views and bounded plan-level recognition aggregation.
+    static int recognitionWorkdays(ServiceHoursMapper store, ObjectMapper json, String itemId) {
+        var credit = store.credit(itemId);
         int days = Integer.MAX_VALUE;
         if (credit != null) {
             for (var ref : ServiceCreditChanges.parse(json,credit).path("revisions")) {
@@ -164,16 +212,33 @@ public class ServiceSchedule {
                 days = Math.min(days,ServiceCreditChanges.parse(json,rule.policy()).at("/settings/recognitionWorkdays").asInt(3));
             }
         }
-        if (days == Integer.MAX_VALUE) days = 3;
-        var due = session.through();
+        return days == Integer.MAX_VALUE ? 3 : days;
+    }
+
+    static LocalDate recognitionDueOn(LocalDate date, int days) {
+        var due = date;
         while (days>0) {
             due = due.plusDays(1);
             if (due.getDayOfWeek().getValue()<=5) days--;
         }
-        result.put("recognitionDueOn",due);
-        result.put("recognitionStatus",!store.pendingRecognition(session.id()) ? "COMPLETED" :
-                shanghaiDate(store.now()).isAfter(due) ? "OVERDUE" : "PENDING");
-        return result;
+        return due;
+    }
+
+    /** Planned duty ends are authoritative, while legacy sessions retain their existing pending/completed semantics. */
+    static String recognitionStatus(LocalDateTime dutyEnds,boolean pending,LocalDate due,LocalDateTime now) {
+        if(dutyEnds!=null&&dutyEnds.isAfter(now)) return "NOT_ENDED";
+        if(!pending) return "COMPLETED";
+        return shanghaiDate(now).isAfter(java.util.Objects.requireNonNull(due))?"OVERDUE":"PENDING";
+    }
+
+    /** Largest service date with dueOn strictly before today; inverse of recognitionDueOn for SQL filtering. */
+    static LocalDate recognitionOverdueThrough(LocalDate today,int days) {
+        var day=today.minusDays(1);
+        while(days>0) {
+            if(day.getDayOfWeek().getValue()<=5) days--;
+            day=day.minusDays(1);
+        }
+        return day;
     }
 
     public JsonNode createSession(long actor, String itemId, String key, JsonNode body) {
@@ -183,6 +248,7 @@ public class ServiceSchedule {
         authorization.requireWrite(decision, item.organization(), SERVICE_ITEM_MANAGE, ServiceHoursAuthorization.coordinator(item.category()));
         var session = ServiceSessionArrangement.decode(itemId, body);
         return execute(store, json, actor, "ADMIN", "create-session", itemId, key, body, () -> {
+            requireStandaloneCalendar(item);
             ServiceSessionFacts.active(activities, item, null);
             var credit = store.credit(item.id());
             if (credit!=null) {
@@ -190,8 +256,14 @@ public class ServiceSchedule {
                     if (store.creditRule(ref.path("revisionId").asText()).effectiveFrom().isAfter(session.from())) throw invalid("date");
             }
             store.insertSession(session, actor);
-            return sessionView(session);
+            return sessionView(actor,item,session);
         }, false);
+    }
+
+    private void requireStandaloneCalendar(Item item) {
+        ServiceHoursService.requireStandaloneArrangement(store, item);
+        if (item.activityId() != null && store.managedActivity(item.activityId(), item.organization(), item.id()))
+            throw state("请在对应活动中管理服务场次");
     }
 
     public JsonNode cancelSession(long actor, String sessionId, String key) {
@@ -200,6 +272,7 @@ public class ServiceSchedule {
         authorization.requireWrite(decision, context.item().organization(), SERVICE_ITEM_MANAGE,
                 ServiceHoursAuthorization.coordinator(context.item().category()));
         return execute(store, json, actor, "ADMIN", "cancel-session", sessionId, key, null, () -> {
+            requireStandaloneCalendar(context.item());
             store.cancelSession(sessionId);
             return view(ServiceSessionFacts.session(store, sessionId));
         }, false);

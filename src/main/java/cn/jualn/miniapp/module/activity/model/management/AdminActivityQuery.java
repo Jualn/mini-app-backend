@@ -7,6 +7,8 @@ import lombok.Data;
 @Builder
 public class AdminActivityQuery {
     private boolean deleted;
+    private String ownerOrganizationId;
+    private String participationCategory;
 
 
     private String keyword;

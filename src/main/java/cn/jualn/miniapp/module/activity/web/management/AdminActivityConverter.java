@@ -43,6 +43,7 @@ public class AdminActivityConverter {
 
     public AdminActivityQuery toQuery(AdminActivityPageQuery query) {
         return AdminActivityQuery.builder().deleted(query.isDeleted()).keyword(trim(query.getQ()))
+                .ownerOrganizationId(query.getOwnerOrganizationId()).participationCategory(query.getParticipationCategory())
                 .publishStatus(publication(query.getPublishStatus()))
                 .lifecycleStatus(lifecycle(query.getLifecycleStatus())).sort(query.getSort())
                 .page(query.getPage()).pageSize(query.getPageSize()).build();
@@ -112,12 +113,14 @@ public class AdminActivityConverter {
                 new AdminActivityDraftResponse.AttachmentLink(item.getId().toString(), displayOrder(item.getSortOrder()))).toList());
         return new AdminActivityDetailResourceVO(value.getId().toString(), draft,
                 publication(value.getPublishStatus()), lifecycle(value.getLifecycleStatus()),
-                time(value.getCreatedAt()), time(value.getUpdatedAt()), time(value.getPublishedAt()), value.getFormVersion()).withParticipation(value.getServiceItemId(), value.getSessionBindings()).withDeletion(time(value.getDeletedAt()), string(value.getDeletedBy()));
+                time(value.getCreatedAt()), time(value.getUpdatedAt()), time(value.getPublishedAt()), value.getFormVersion()).withParticipation(value.getServiceItemId(), value.getSessionBindings(), value.getAttendancePeople()).withDeletion(time(value.getDeletedAt()), string(value.getDeletedBy()));
     }
 
     private AdminActivityListVO summary(AdminActivityListItem value) {
-        return AdminActivityListVO.builder().owner(value.getOwner()).deletedAt(time(value.getDeletedAt()))
-                .stage(new ActivitySummaryVO.Availability(value.getStageState(), time(value.getEvaluatedAt()))).activityId(value.getId().toString()).title(value.getTitle())
+        return AdminActivityListVO.builder().volunteerSummary(value.getVolunteerSummary()).owner(value.getOwner()).deletedAt(time(value.getDeletedAt()))
+                .stage(new ActivitySummaryVO.Availability(value.getStageState(), time(value.getEvaluatedAt())))
+                .mainSchedule(value.getMainScheduleNode() == null ? null : TimelineScheduleConverter.view(value.getMainScheduleNode()))
+                .activityId(value.getId().toString()).title(value.getTitle())
                 .publishStatus(publication(value.getPublishStatus())).lifecycleStatus(lifecycle(value.getLifecycleStatus()))
                 .updatedAt(time(value.getUpdatedAt())).build();
     }

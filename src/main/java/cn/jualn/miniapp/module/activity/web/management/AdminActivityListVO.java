@@ -10,9 +10,11 @@ import java.time.OffsetDateTime;
 @Builder
 public class AdminActivityListVO {
     private com.fasterxml.jackson.databind.JsonNode owner;
+    private cn.jualn.miniapp.module.activity.model.management.VolunteerProgress volunteerSummary;
 
     private OffsetDateTime deletedAt;
     private cn.jualn.miniapp.module.activity.web.query.ActivitySummaryVO.Availability stage;
+    private cn.jualn.miniapp.module.timeline.api.schedule.TimelineScheduleResponse mainSchedule;
     private String activityId;
     private String title;
     private String publishStatus;

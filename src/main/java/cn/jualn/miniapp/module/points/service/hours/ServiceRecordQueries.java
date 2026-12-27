@@ -1,5 +1,6 @@
 package cn.jualn.miniapp.module.points.service.hours;
 
+import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.module.points.model.PointsPage.PageResult;
 
 import static cn.jualn.miniapp.module.points.model.PointsPage.page;
@@ -59,11 +60,10 @@ public class ServiceRecordQueries {
     }
 
     public RecordHistory recordHistory(long actor, boolean admin, String recordId) {
-        var scope = admin ? authorization.read(actor, RECORD_READ) : null;
         String person = admin ? null : authorization.self(actor);
         var row = store.record(recordId);
         if (row == null) throw missing();
-        if (admin) scope.require(row.organization());
+        if (admin) authorization.read(actor, matching(RECORD_READ, row.category())).require(row.organization());
         else if (!person.equals(row.personId())) throw missing();
         return new RecordHistory(detail(row), store.revisions(row.id()).stream().map(r ->
                 new RecordRevision(Long.toString(r.version()), r.action(), Long.toString(r.actor()), wireTime(r.at()),
@@ -73,9 +73,19 @@ public class ServiceRecordQueries {
     public PageResult<ServiceRecordDetail> records(long actor, boolean admin, String organization, String person, String session,
                                      String category, LocalDate from, LocalDate through, String state,
                                      int limit, String cursor) {
-        var filter = recordFilter(actor, admin, organization, person, session, category, from, through, state);
-        var page = page("service-records-" + admin, actor, limit, cursor, organization, filter.person(), session,
-                category, from, through, state);
+        return records(actor, admin, organization, person, session, null, category, from, through, state, limit, cursor);
+    }
+
+    public PageResult<ServiceRecordDetail> records(long actor, boolean admin, String organization, String person, String session,
+                                     String itemId, String category, LocalDate from, LocalDate through, String state,
+                                     int limit, String cursor) {
+        var filter = recordFilter(actor, admin, organization, person, session, itemId, category, from, through, state);
+        // Without itemId retain the original opaque cursor fingerprint, including for other clients.
+        var page = itemId == null
+                ? page("service-records-" + admin, actor, limit, cursor, organization, filter.person(), session,
+                    category, from, through, state)
+                : page("service-records-" + admin, actor, limit, cursor, organization, filter.person(), session,
+                    category, from, through, state, itemId);
         return page.fromWindow(store.records(filter, page.offset(), page.fetch()).stream().map(ServiceRecordQueries::detail).toList());
     }
 
@@ -89,9 +99,24 @@ public class ServiceRecordQueries {
     }
 
     private RecordFilter recordFilter(long actor, boolean admin, String organization, String person, String session,
-                                      String category, LocalDate from, LocalDate through, String state) {
+                                      String itemId, String category, LocalDate from, LocalDate through, String state) {
         checkRange(from, through);
-        if (state != null && !Set.of("EFFECTIVE", "REVOKED").contains(state)) throw invalid("state");
+        if (state != null && !Set.of("EFFECTIVE", "REVOKED").contains(state)) {
+            throw ContractProblemException.validation(
+                    new ContractProblemException.Violation(
+                            "query", "state", "INVALID_VALUE", "请选择有效的认定记录状态"));
+        }
+        if (itemId != null) {
+            if (!admin || itemId.isEmpty() || itemId.length() > 128) throw invalid("itemId");
+            String requestedCategory = category(category);
+            var target = ServiceSessionFacts.item(store, itemId, false);
+            var scope = authorization.read(actor, matching(RECORD_READ, target.category()));
+            scope.require(target.organization());
+            // Contradictory filters of a readable item yield no rows; they never expand its scope.
+            var organizations = organization == null || organization.equals(target.organization())
+                    ? Set.of(target.organization()) : Set.<String>of();
+            return new RecordFilter(organizations, person, session, requestedCategory, from, through, state, itemId);
+        }
         if (admin && session!=null && category==null) category = ServiceSessionFacts.item(store, ServiceSessionFacts.session(store, session).itemId(), false).category();
         var scopes = admin ? authorization.read(actor, matching(RECORD_READ,category(category))).filter(organization) : null;
         return new RecordFilter(scopes, admin ? person : authorization.self(actor), session,

@@ -24,7 +24,7 @@ class ActivityParticipationPlanTest {
                  "responsiblePersonId":"person-1","credit":{"enabled":true,"revisions":[
                    {"planId":"plan-1","revisionId":"revision-1"},
                    {"planId":"plan-2","revisionId":"revision-2","project":"practice"}]},
-                 "sessions":[{"sessionKey":"session-1","capacity":5,
+                 "sessions":[{"sessionKey":"session-1","capacity":5,"attendanceMethod":"SELF","attendancePersonIds":[],
                    "arrangement":{"title":"Session","date":"2026-12-15","attendanceRule":{
                      "mode":"CHECK_IN_OUT","startsAt":"2026-12-15T08:00:00.123456789+08:00",
                      "endsAt":"2026-12-15T09:00:00+08:00"}}}]}

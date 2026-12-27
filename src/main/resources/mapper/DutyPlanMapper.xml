@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jualn.miniapp.module.points.mapper.DutyPlanMapper">
+    <sql id="planColumns">id,organization_id AS organization,item_id,status,version,configuration,created_at</sql>
+    <select id="plan" resultType="cn.jualn.miniapp.module.points.mapper.DutyPlanMapper$Plan">
+        SELECT <include refid="planColumns"/> FROM duty_plan WHERE id=#{id}
+        <if test="lock">FOR UPDATE</if>
+    </select>
+    <!-- Separate statement deliberately bypasses the earlier MyBatis plan cache under READ_COMMITTED. -->
+    <select id="planVersion" resultType="java.lang.Long" flushCache="true" useCache="false">
+        SELECT version FROM duty_plan WHERE id=#{id}
+    </select>
+    <select id="plans" resultType="cn.jualn.miniapp.module.points.mapper.DutyPlanMapper$Plan">
+        SELECT <include refid="planColumns"/> FROM duty_plan WHERE 1=1
+        <if test="organizations != null">
+            AND organization_id IN <foreach collection="organizations" item="org" open="(" separator="," close=")">#{org}</foreach>
+        </if>
+        <if test="keyword != null">AND LOCATE(#{keyword}, JSON_UNQUOTE(JSON_EXTRACT(configuration,'$.title'))) &gt; 0</if>
+        <if test="status != null">
+            AND (CASE WHEN status IN ('ACTIVE','PAUSED') AND
+            CAST(JSON_UNQUOTE(JSON_EXTRACT(configuration,'$.period.through')) AS DATE) &lt; #{today} THEN 'ENDED' ELSE status END)=#{status}
+        </if>
+        ORDER BY created_at DESC,id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <insert id="insertPlan">
+        INSERT INTO duty_plan(id,organization_id,item_id,status,version,configuration,created_at,created_by)
+        VALUES(#{plan.id},#{plan.organization},#{plan.itemId,jdbcType=VARCHAR},#{plan.status},#{plan.version},
+               #{plan.configuration},#{plan.createdAt},#{actor})
+    </insert>
+    <update id="updatePlan">
+        UPDATE duty_plan SET item_id=#{plan.itemId,jdbcType=VARCHAR},status=#{plan.status},version=#{plan.version},
+            configuration=#{plan.configuration} WHERE id=#{plan.id} AND version=#{expectedVersion}
+    </update>
+    <select id="occurrences" resultType="cn.jualn.miniapp.module.points.mapper.DutyPlanMapper$Occurrence">
+        SELECT o.plan_id,o.service_date AS date,o.slot_id,o.starts_at,o.ends_at,o.location,o.group_name,o.people,
+          o.status,o.exception,o.session_id,
+          EXISTS(SELECT 1 FROM service_participant p WHERE p.session_id=o.session_id AND
+             (p.check_in_at IS NOT NULL OR p.check_out_at IS NOT NULL OR p.state IN ('ABSENT','EFFECTIVE','REVOKED'))) OR EXISTS(SELECT 1 FROM service_record r WHERE r.session_id=o.session_id) AS occurred,o.skip_reason
+        FROM duty_plan_occurrence o WHERE o.plan_id=#{planId}
+        <if test="from != null">AND o.service_date &gt;= #{from}</if>
+        <if test="through != null">AND o.service_date &lt;= #{through}</if>
+        ORDER BY o.service_date,o.starts_at,o.slot_id
+        <if test="limit != null">LIMIT #{limit} OFFSET #{offset}</if>
+    </select>
+    <!-- SQL filter is the same truth table as ServiceSchedule.recognitionStatus;
+         overdueThrough is the greatest service date whose business due date is before today.
+         Keyset uses the indexed occurrence order, so live recognition removals do not shift the cursor. -->
+    <sql id="occurrenceRecognitionStatus">
+        CASE WHEN s.id IS NULL OR i.id IS NULL THEN NULL
+             WHEN (<include refid="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.recognitionAt"/>) &gt; #{now} THEN 'NOT_ENDED'
+             WHEN NOT EXISTS(SELECT 1 FROM service_participant p WHERE p.session_id=s.id AND p.state='ASSIGNED') THEN 'COMPLETED'
+             WHEN o.service_date &lt;= #{overdueThrough} THEN 'OVERDUE'
+             ELSE 'PENDING' END
+    </sql>
+    <select id="occurrencePage" resultType="cn.jualn.miniapp.module.points.mapper.DutyPlanMapper$OccurrenceRead">
+        SELECT o.plan_id,o.service_date AS date,o.slot_id,o.starts_at,o.ends_at,o.location,o.group_name,o.people,
+            o.status,o.exception,o.session_id,
+            EXISTS(SELECT 1 FROM service_participant p WHERE p.session_id=o.session_id AND
+                (p.check_in_at IS NOT NULL OR p.check_out_at IS NOT NULL OR p.state IN ('ABSENT','EFFECTIVE','REVOKED')))
+                OR EXISTS(SELECT 1 FROM service_record r WHERE r.session_id=o.session_id) AS occurred,
+            <include refid="occurrenceRecognitionStatus"/> AS recognition_status,o.skip_reason
+        FROM duty_plan_occurrence o
+        LEFT JOIN service_session s ON s.id=o.session_id AND o.status='SCHEDULED'
+            AND s.item_id=#{itemId,jdbcType=VARCHAR} AND s.status='ACTIVE'
+        LEFT JOIN service_item i ON i.id=s.item_id AND i.organization_id=#{organization} AND i.category='DUTY_SERVICE'
+        WHERE o.plan_id=#{planId}
+        <if test="from != null">AND o.service_date &gt;= #{from}</if>
+        <if test="through != null">AND o.service_date &lt;= #{through}</if>
+        <if test="recognitionStatus != null">AND (<include refid="occurrenceRecognitionStatus"/>)=#{recognitionStatus}</if>
+        <if test="afterDate != null">
+            AND (o.service_date &gt; #{afterDate}
+                OR (o.service_date=#{afterDate} AND (o.starts_at &gt; #{afterStarts}
+                    OR (o.starts_at=#{afterStarts} AND o.slot_id &gt; #{afterSlot}))))
+        </if>
+        ORDER BY o.service_date,o.starts_at,o.slot_id LIMIT #{limit}
+    </select>
+    <!-- The current logical occurrence owns inclusion. Historical replacement sessions are never traversed. -->
+    <sql id="statisticsSessions">
+        FROM duty_plan_occurrence o
+        JOIN service_session s ON s.id=o.session_id AND s.item_id=#{itemId} AND s.status='ACTIVE'
+        JOIN service_item i ON i.id=s.item_id AND i.organization_id=#{organization} AND i.category='DUTY_SERVICE'
+    </sql>
+    <sql id="statisticsWindow">
+        WHERE o.plan_id=#{planId} AND o.status='SCHEDULED'
+        <if test="from != null">AND o.service_date &gt;= #{from}</if>
+        <if test="through != null">AND o.service_date &lt;= #{through}</if>
+    </sql>
+    <sql id="recognizedMinutes">
+        SUM(CASE WHEN p.state='EFFECTIVE' AND r.state='EFFECTIVE' THEN r.minutes ELSE 0 END)
+    </sql>
+    <select id="workloads" resultType="cn.jualn.miniapp.module.points.mapper.DutyPlanMapper$Workload">
+        SELECT p.person_id,MIN(p.display_name) AS display_name,
+            COUNT(*) AS scheduled_shift_count,
+            SUM(TIMESTAMPDIFF(MINUTE,o.starts_at,o.ends_at)) AS scheduled_minutes,
+            SUM(CASE WHEN p.state='ASSIGNED' THEN 1 ELSE 0 END) AS assigned_shift_count,
+            SUM(CASE WHEN p.state='ABSENT' THEN 1 ELSE 0 END) AS absent_shift_count,
+            SUM(CASE WHEN p.state='EFFECTIVE' THEN 1 ELSE 0 END) AS effective_shift_count,
+            SUM(CASE WHEN p.state='REVOKED' THEN 1 ELSE 0 END) AS revoked_shift_count,
+            <include refid="recognizedMinutes"/> AS recognized_minutes
+        <include refid="statisticsSessions"/>
+        JOIN service_participant p ON p.session_id=s.id AND p.state&lt;&gt;'REMOVED'
+        LEFT JOIN service_record r ON r.session_id=p.session_id AND r.person_id=p.person_id
+        <include refid="statisticsWindow"/>
+        GROUP BY p.person_id
+        <if test="keyword != null">HAVING LOCATE(#{keyword},MIN(p.display_name)) &gt; 0</if>
+        ORDER BY
+        <choose>
+            <when test="sort == 'scheduledShiftCount'">scheduled_shift_count ASC,</when>
+            <when test="sort == '-scheduledShiftCount'">scheduled_shift_count DESC,</when>
+        </choose>
+        p.person_id LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="recognitionSessions" resultType="cn.jualn.miniapp.module.points.mapper.DutyPlanMapper$RecognitionSession">
+        SELECT o.service_date AS date,<include refid="cn.jualn.miniapp.module.points.mapper.ServiceHoursMapper.recognitionAt"/> AS ends_at,
+            SUM(CASE WHEN p.state='ASSIGNED' THEN 1 ELSE 0 END) AS assigned_participant_count,
+            SUM(CASE WHEN p.state='ABSENT' THEN 1 ELSE 0 END) AS absent_participant_count,
+            SUM(CASE WHEN p.state='EFFECTIVE' THEN 1 ELSE 0 END) AS effective_participant_count,
+            SUM(CASE WHEN p.state='REVOKED' THEN 1 ELSE 0 END) AS revoked_participant_count,
+            <include refid="recognizedMinutes"/> AS recognized_minutes
+        <include refid="statisticsSessions"/>
+        LEFT JOIN service_participant p ON p.session_id=s.id AND p.state&lt;&gt;'REMOVED'
+        LEFT JOIN service_record r ON r.session_id=p.session_id AND r.person_id=p.person_id
+        <include refid="statisticsWindow"/>
+        GROUP BY s.id,o.service_date,o.ends_at
+    </select>
+    <!-- Expand only the bounded proposed person/shift pairs. One indexed lookup batch;
+         keep actual overlap identity internal, only a single authorized match may be disclosed. -->
+    <select id="conflicts" resultType="cn.jualn.miniapp.module.points.mapper.DutyPlanMapper$ConflictMatch">
+        SELECT req.request_index,COUNT(*) AS matches,
+            CAST(BIT_XOR(CAST(CONV(SUBSTRING(SHA2(CONCAT_WS('|',s.id,o.plan_id,o.slot_id,o.starts_at,o.ends_at),256),1,16),16,10) AS UNSIGNED)) AS CHAR) AS fingerprint,
+            MIN(d.id) AS plan_id,MIN(d.organization_id) AS organization_id,
+            MIN(JSON_UNQUOTE(JSON_EXTRACT(d.configuration,'$.title'))) AS plan_title,MIN(o.location) AS location
+        FROM JSON_TABLE(#{requests},'$[*]' COLUMNS (
+            request_index FOR ORDINALITY,person_id VARCHAR(128) PATH '$.personId',
+            service_date DATE PATH '$.date',starts_at DATETIME(6) PATH '$.startsAt',
+            ends_at DATETIME(6) PATH '$.endsAt',excluded_session VARCHAR(36) PATH '$.excludedSession' NULL ON EMPTY
+        )) req
+        JOIN service_participant p ON p.person_id=req.person_id AND p.state&lt;&gt;'REMOVED'
+        JOIN duty_plan_occurrence o ON o.session_id=p.session_id
+            AND o.service_date=req.service_date AND o.status='SCHEDULED'
+            AND o.starts_at&lt;req.ends_at AND req.starts_at&lt;o.ends_at
+        JOIN duty_plan d ON d.id=o.plan_id
+        JOIN service_session s ON s.id=o.session_id AND s.item_id=d.item_id AND s.status='ACTIVE'
+        JOIN service_item i ON i.id=s.item_id AND i.organization_id=d.organization_id AND i.category='DUTY_SERVICE'
+        WHERE (req.excluded_session IS NULL OR req.excluded_session&lt;&gt;s.id)
+            AND NOT EXISTS (SELECT 1 FROM JSON_TABLE(#{excluded},'$[*]' COLUMNS (
+                session_id VARCHAR(36) PATH '$'
+            )) e WHERE e.session_id=s.id)
+        GROUP BY req.request_index ORDER BY req.request_index
+    </select>
+    <insert id="insertChangeHistory">
+        INSERT INTO duty_plan_change_history(id,plan_id,actor_user_id,changed_at,previous_version,version,change_type,summary)
+        VALUES(#{id},#{planId},#{actor},#{changedAt},#{previousVersion,jdbcType=BIGINT},#{version},#{changeType},#{summary})
+    </insert>
+    <insert id="putOccurrences">
+        INSERT INTO duty_plan_occurrence(plan_id,service_date,slot_id,starts_at,ends_at,location,group_name,people,status,exception,session_id,skip_reason)
+        VALUES <foreach collection="rows" item="r" separator=",">
+          (#{r.planId},#{r.date},#{r.slotId},#{r.startsAt},#{r.endsAt},#{r.location},#{r.groupName,jdbcType=VARCHAR},
+           #{r.people},#{r.status},#{r.exception,jdbcType=VARCHAR},#{r.sessionId,jdbcType=VARCHAR},#{r.skipReason,jdbcType=VARCHAR})
+        </foreach>
+        ON DUPLICATE KEY UPDATE starts_at=VALUES(starts_at),ends_at=VALUES(ends_at),location=VALUES(location),
+          group_name=VALUES(group_name),people=VALUES(people),status=VALUES(status),exception=VALUES(exception),session_id=VALUES(session_id),skip_reason=VALUES(skip_reason)
+    </insert>
+    <sql id="attendanceSessionIds">
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    </sql>
+    <select id="attendanceFacts" resultType="cn.jualn.miniapp.module.points.mapper.DutyPlanMapper$AttendanceFact">
+        SELECT d.session_id,s.attendance_method,d.ends_at,d.attendance_overridden,
+            (SELECT JSON_ARRAYAGG(h.person_id) FROM service_attendance_helper h WHERE h.session_id=d.session_id)
+        FROM duty_plan_session d JOIN service_session s ON s.id=d.session_id
+        WHERE d.session_id IN <include refid="attendanceSessionIds"/>
+    </select>
+    <delete id="removeHelpers">
+        DELETE FROM service_attendance_helper WHERE session_id IN <include refid="attendanceSessionIds"/>
+    </delete>
+    <delete id="revokeCodes">
+        DELETE FROM service_attendance_code WHERE session_id IN <include refid="attendanceSessionIds"/>
+    </delete>
+    <insert id="assignHelpers">
+        INSERT INTO service_attendance_helper(session_id,person_id) VALUES
+        <foreach collection="rows" item="row" separator=",">(#{row.sessionId},#{row.personId})</foreach>
+    </insert>
+    <update id="overrideHelpers">
+        UPDATE duty_plan_session SET attendance_overridden=#{value} WHERE session_id IN <include refid="attendanceSessionIds"/>
+    </update>
+    <insert id="insertSessions">
+        INSERT INTO service_session(id,item_id,title,occurred_from,occurred_through,source_ordinal,attendance_mode,fixed_minutes,starts_at,ends_at,created_by,service_start,service_end,attendance_method,roster_source)
+        VALUES <foreach collection="rows" item="s" separator=",">
+          (#{s.id},#{s.itemId},#{s.title},#{s.from},#{s.through},NULL,#{s.mode},#{s.fixedMinutes,jdbcType=INTEGER},
+           IF(#{s.mode}='CHECK_IN_OUT',#{s.starts},NULL),IF(#{s.mode}='CHECK_IN_OUT',#{s.ends},NULL),
+           #{actor},#{s.starts},#{s.ends},#{s.attendanceMethod},#{s.rosterSource})
+        </foreach>
+    </insert>
+    <insert id="insertParticipants">
+        INSERT INTO service_participant(session_id,person_id,display_name,source,registration_id,assigned_by,state)
+        VALUES <foreach collection="rows" item="p" separator=",">
+          (#{p.sessionId},#{p.personId},#{p.name},#{p.source},NULL,#{actor},#{p.state})
+        </foreach>
+    </insert>
+    <insert id="insertSessionFacts">
+        INSERT INTO duty_plan_session(session_id,plan_id,service_date,slot_id,starts_at,ends_at,location)
+        VALUES <foreach collection="rows" item="r" separator=",">
+          (#{r.sessionId},#{r.planId},#{r.date},#{r.slotId},#{r.startsAt},#{r.endsAt},#{r.location})
+        </foreach>
+    </insert>
+    <update id="cancelFutureSessions">
+        UPDATE service_session SET status='CANCELLED' WHERE status='ACTIVE' AND id IN
+         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+    <select id="preview" resultType="cn.jualn.miniapp.module.points.mapper.DutyPlanMapper$Preview">
+        SELECT id,plan_id,actor_user_id AS actor,expected_version,change_document AS `change`,evidence_digest AS digest,can_apply,expires_at
+        FROM duty_plan_preview WHERE id=#{id}
+    </select>
+    <insert id="insertPreview">
+        INSERT INTO duty_plan_preview(id,plan_id,actor_user_id,expected_version,change_document,evidence_digest,can_apply,expires_at)
+        VALUES(#{id},#{planId},#{actor},#{expectedVersion},#{change},#{digest},#{canApply},#{expiresAt})
+    </insert>
+</mapper>

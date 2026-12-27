@@ -8,6 +8,9 @@ import java.util.List;
 @Data
 public class ActivityRegistrationDetails {
     private String sessionId;
+    private java.util.List<String> availableSessionIds;
+    private java.util.List<String> assignedSessionIds;
+    private Integer maxSessions;
     private Long contractVersion;
     private String formVersion;
     private LocalDateTime updatedAt;

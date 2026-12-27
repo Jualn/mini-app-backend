@@ -2,6 +2,7 @@ package cn.jualn.miniapp.module.activity.service.participation;
 
 import cn.jualn.miniapp.common.time.PlatformTime;
 import cn.jualn.miniapp.module.points.api.ActivityServiceParticipation;
+import cn.jualn.miniapp.module.points.api.ServiceAttendancePolicy;
 import cn.jualn.miniapp.module.points.api.ActivityServiceParticipation.AttendanceMode;
 import cn.jualn.miniapp.module.points.api.ActivityServiceParticipation.CreditRevisionReference;
 import cn.jualn.miniapp.module.points.api.ActivityServiceParticipation.CreditSelection;
@@ -22,32 +23,54 @@ import static cn.jualn.miniapp.module.activity.service.participation.ActivityMan
 
 /** Parsed publication plan; persisted management JSON remains the original caller document. */
 record ActivityParticipationPlan(String category, CreditSelection credit, List<Session> sessions) {
-    record Session(String key, Integer capacity, SessionArrangement arrangement) {}
+    record Session(String key, Integer capacity, SessionArrangement arrangement,
+                   ActivityServiceParticipation.VolunteerWindow window) {}
 
     static ActivityParticipationPlan validated(JsonNode document, String organizationId,
                                                ActivityServiceParticipation serviceHours) {
         fields(document, "category", "allocation", "responsiblePersonId", "credit", "sessions");
         var allocation = choice(document, "allocation", Set.of("AUTO_SINGLE", "SELF_SELECT", "ASSIGN"));
         var category = choice(document, "category", Set.of("VOLUNTEERING", "SOCIAL_PRACTICE"));
+        boolean volunteer = "VOLUNTEERING".equals(category);
+        if (volunteer && "SELF_SELECT".equals(allocation)) throw invalid("allocation");
         var sessions = document.path("sessions");
         if (!sessions.isArray() || sessions.isEmpty() || sessions.size() > 100
-                || "AUTO_SINGLE".equals(allocation) && sessions.size() != 1) throw invalid("sessions");
+                || "AUTO_SINGLE".equals(allocation) && sessions.size() != 1
+                || volunteer && "ASSIGN".equals(allocation) && sessions.size()<2) throw invalid("sessions");
 
         var credit = credit(document.path("credit"), organizationId, category, serviceHours);
         var seen = new HashSet<String>();
         var definitions = new ArrayList<Session>(sessions.size());
         for (var session : sessions) {
-            fields(session, "sessionKey", "arrangement", "capacity");
+            if (volunteer) fields(session,"sessionKey","arrangement","capacity","startsAt","endsAt","location","attendanceMethod","attendancePersonIds");
+            else fields(session, "sessionKey", "arrangement", "capacity");
             var key = text(session, "sessionKey", 64);
             if (!seen.add(key)) throw invalid("sessionKey");
             Integer capacity = session.has("capacity") ? positiveInteger(session, "capacity") : null;
             var arrangement = arrangement(session.path("arrangement"));
             serviceHours.validateCreditDate(credit, arrangement.date());
-            definitions.add(new Session(key, capacity, arrangement));
+            definitions.add(new Session(key, capacity, arrangement, volunteer ? window(session,arrangement) : null));
         }
         if (document.has("responsiblePersonId"))
             serviceHours.validateResponsible(organizationId, category, id(document, "responsiblePersonId"));
         return new ActivityParticipationPlan(category, credit, List.copyOf(definitions));
+    }
+
+    private static ActivityServiceParticipation.VolunteerWindow window(JsonNode node, SessionArrangement arrangement) {
+        boolean timed = arrangement.mode() == AttendanceMode.CHECK_IN_OUT;
+        String method = choice(node,"attendanceMethod",ServiceAttendancePolicy.METHODS);
+        if (!ServiceAttendancePolicy.compatible(arrangement.mode().name(),method)) throw invalid("attendanceMethod");
+        var start = node.has("startsAt") ? instant(node,"startsAt") : null;
+        var end = node.has("endsAt") ? instant(node,"endsAt") : null;
+        if ((start==null)!=(end==null) || start!=null && (!end.isAfter(start)
+                || !PlatformTime.fromUtc(start).toLocalDate().equals(arrangement.date())
+                || timed && (!start.equals(arrangement.starts()) || !end.equals(arrangement.ends())))) throw invalid("startsAt");
+        if (!node.path("attendancePersonIds").isArray()) throw invalid("attendancePersonIds");
+        List<String> helpers = node.path("attendancePersonIds").isEmpty() ? List.of()
+                : ids(node,"attendancePersonIds",ServiceAttendancePolicy.MAX_HELPERS);
+        if (!helpers.isEmpty() && !ServiceAttendancePolicy.qr(method)) throw invalid("attendancePersonIds");
+        return new ActivityServiceParticipation.VolunteerWindow(start,end,
+                node.has("location") ? text(node,"location",200) : null,method,helpers);
     }
 
     private static CreditSelection credit(JsonNode document, String organizationId, String category,

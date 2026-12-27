@@ -84,7 +84,8 @@ public class PointsQueryService {
         var source = result.source();
         boolean timeRule = "AGGREGATE_MINUTES".equals(result.rule().path("kind").asText());
         return new EntryDetail(row.id(), row.personId(), row.organizationId(), new PlanRevision(plan.id(), row.revisionId()),
-                row.project(), row.from().equals(row.through()) ? row.from() : null, new CreditPeriod(row.from(), row.through()),
+                row.project(), row.from().equals(row.through()) ? row.from() : null,
+                result.learningPeriod() == null ? new CreditPeriod(row.from(), row.through()) : result.learningPeriod(),
                 source, result.state(), result.reason(), row.title(), result.text(),
                 result.points() == null || timeRule ? null : result.points().wire(), row.minutes(), row.recognizedAt(),
                 row.classifiedAt() != null && row.classifiedAt().isAfter(row.changedAt()) ? row.classifiedAt() : row.changedAt(),
@@ -136,8 +137,7 @@ public class PointsQueryService {
                 return detail(plan, scoring.competitionResult(scoring.policies(plan, entry.occurredOn(), entry.occurredOn()), entry));
             }
             var entry = results.get(0);
-            return detail(plan, scoring.learningResult(scoring.policies(plan, entry.scopeFrom(), entry.scopeThrough()),
-                    entry, entry.scopeFrom(), entry.scopeThrough()));
+            return detail(plan, learningResult(plan, entry));
         }
         var row = found.get(0);
         var policies = scoring.policies(plan, row.from(), row.through());
@@ -188,7 +188,7 @@ public class PointsQueryService {
         var tasks = learning.facts(planId,Set.of(person),plan.organization(),entryId,null,null,null);
         if (!tasks.isEmpty()) {
             var row = tasks.get(0);
-            return detail(plan, scoring.learningResult(scoring.policies(plan,row.scopeFrom(),row.scopeThrough()),row,row.scopeFrom(),row.scopeThrough())).evidence();
+            return detail(plan, learningResult(plan, row)).evidence();
         }
         var awards = competitions.entries(planId,Set.of(person),plan.organization(),entryId,null,null);
         if (awards.isEmpty()) throw missing();
@@ -219,13 +219,17 @@ public class PointsQueryService {
         }
     }
 
+    private Result learningResult(Plan plan, PointsLearningMapper.Entry entry) {
+        var day = PointsScoring.learningDay(entry);
+        return scoring.learningResult(scoring.policies(plan, day, day), entry, day, day);
+    }
+
     public CreditEntry learningEntry(String planId, long assignment) {
         var plan = planService.requirePlan(planId, false);
         var found = learning.facts(planId, null, null, null, assignment, null, null);
         if (found.isEmpty()) throw missing();
         var entry = found.get(0);
-        var result = scoring.learningResult(scoring.policies(plan, entry.scopeFrom(), entry.scopeThrough()),
-                entry, entry.scopeFrom(), entry.scopeThrough());
+        var result = learningResult(plan, entry);
         var value = detail(plan, result);
         var source = value.source();
         return new CreditEntry(value.entryId(), value.personId(), value.organizationId(), value.plan(), value.project(),

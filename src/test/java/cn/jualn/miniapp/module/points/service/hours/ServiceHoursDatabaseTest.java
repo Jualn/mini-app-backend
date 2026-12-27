@@ -310,7 +310,7 @@ class ServiceHoursDatabaseTest {
         points = proxy(new PointsQueryService(plans, planMapper, entryMapper, learningMapper,
                 competitionMapper, store, authorization, people, scoring));
         classification = proxy(new PointsEntryClassification(plans, entryMapper, store, authorization, JSON, points));
-        learning = proxy(new PointsLearningCredits(plans, planMapper, learningMapper, store, points, JSON));
+        learning = proxy(new PointsLearningCredits(plans, planMapper, learningMapper, store, points));
         when(people.positiveOrganizations(eq(PERSON), any())).thenReturn(List.of(ORG));
         planId = truth(plans.create(ADMIN, id(), body("""
                 {"organizationId":"org-service","name":"验证计分方案"}
@@ -889,16 +889,22 @@ class ServiceHoursDatabaseTest {
                 """, task, ADMIN);
         var transactions = new org.springframework.transaction.support.TransactionTemplate(new DataSourceTransactionManager(data));
         transactions.executeWithoutResult(status -> learning.update(new CreditUpdate(planId, revisionId, PERSON, task, 700000002L,
-                700000003L, date, date, "PENDING_REVIEW", true, null, null, false)));
+                700000003L, date.minusDays(1), date.plusDays(1), "PENDING_REVIEW", true, null, date, false)));
         var entry = transactions.execute(status -> learning.entry(planId, 700000002L));
         assertEquals("PENDING", entry.state());
+        assertEquals(date, entry.creditedOn());
+        assertEquals(date.minusDays(1), entry.scopePeriod().from());
+        assertEquals(date.plusDays(1), entry.scopePeriod().through());
         transactions.executeWithoutResult(status -> learning.update(new CreditUpdate(planId, revisionId, PERSON, task, 700000002L,
-                700000003L, date, date, "APPROVED", true, null, null, false)));
+                700000003L, date.minusDays(1), date.plusDays(1), "APPROVED", true, null, date, false)));
         assertEquals("1.00", points.summary(USER, planId, date, date).totalPoints());
         transactions.executeWithoutResult(status -> learning.update(new CreditUpdate(planId, revisionId, PERSON, task, 700000002L,
-                700000004L, date, date, "APPROVED", true, null, null, false)));
+                700000004L, date.minusDays(1), date.plusDays(1), "APPROVED", true, null, date, false)));
         assertEquals(entry.entryId(), transactions.execute(status -> learning.entry(planId, 700000002L)).entryId());
         assertEquals("1.00", points.summary(USER, planId, date, date).totalPoints());
+        assertEquals("0.00", points.summary(USER, planId, date.minusDays(1), date.minusDays(1)).totalPoints());
+        assertEquals("0.00", points.summary(USER, planId, date.plusDays(1), date.plusDays(1)).totalPoints());
+        assertEquals("1.00", points.summary(USER, planId, date.minusDays(1), date.plusDays(1)).totalPoints());
         transactions.executeWithoutResult(status -> learning.revoke(planId, 700000002L, "复核撤回"));
         assertEquals("0.00", points.summary(USER, planId, date, date).totalPoints());
     }

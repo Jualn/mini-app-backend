@@ -11,8 +11,10 @@ import java.time.LocalDateTime;
 @Builder
 public class AdminActivityListItem {
     private com.fasterxml.jackson.databind.JsonNode owner;
+    private cn.jualn.miniapp.module.activity.model.management.VolunteerProgress volunteerSummary;
     private java.time.LocalDateTime deletedAt;
     private String stageState;
+    private cn.jualn.miniapp.module.timeline.model.TimelineFact mainScheduleNode;
     private java.time.LocalDateTime evaluatedAt;
 
 

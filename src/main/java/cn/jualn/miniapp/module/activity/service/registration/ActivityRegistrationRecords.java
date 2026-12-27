@@ -57,12 +57,14 @@ public class ActivityRegistrationRecords {
         var timelines = forms.timelines(ids);
         var sessions = sessions(rows);
         LocalDateTime now = LocalDateTime.now(TimeConfig.BUSINESS_ZONE);
+        var assigned = participation.placements(rows.stream().filter(row->row.getAvailableSessions()!=null)
+                .map(ActivityRegistration::getId).toList());
         var items = rows.stream().map(row -> {
             Activity activity = activities.get(row.getActivityId());
             if (activity == null) throw new IllegalStateException("Historical registration has no activity");
             var nodes = timelines.getOrDefault(activity.getId(), List.of());
             return new MyActivityRegistrationPage.Item(publicHistory.read(activity, now, nodes),
-                    detail(row, parse(activity.getFormSchema()), activity, sessions.get(row.getId()), now, nodes));
+                    withOffers(row,detail(row, parse(activity.getFormSchema()), activity, sessions.get(row.getId()), now, nodes),assigned));
         }).toList();
         String next = more ? ActivityRegistrationCursor.encode(userId, status, rows.get(rows.size() - 1)) : null;
         return new MyActivityRegistrationPage(items, next);
@@ -89,12 +91,26 @@ public class ActivityRegistrationRecords {
     ActivityRegistrationDetails detail(ActivityRegistration r, JsonNode schema, Activity activity) {
         boolean active = Integer.valueOf(1).equals(r.getStatus());
         var nodes = active && activity != null ? forms.timeline(activity.getId()) : List.<TimelineFact>of();
-        return detail(r, schema, activity, active ? participation.assigned(r.getId()) : null,
+        var result=detail(r, schema, activity, active && r.getAvailableSessions()==null ? participation.assigned(r.getId()) : null,
                 LocalDateTime.now(TimeConfig.BUSINESS_ZONE), nodes);
+        return r.getAvailableSessions()==null ? result : withOffers(r,result,participation.placements(List.of(r.getId())));
+    }
+
+    private ActivityRegistrationDetails withOffers(ActivityRegistration record,ActivityRegistrationDetails detail,
+                                                    Map<Long,List<String>> assignments) {
+        if(record.getAvailableSessions()!=null){
+            var values=new ArrayList<String>();
+            parse(record.getAvailableSessions()).forEach(node->values.add(node.asText()));
+            detail.setAvailableSessionIds(values);
+            detail.setMaxSessions(record.getMaxSessions());
+            detail.setAssignedSessionIds(assignments.getOrDefault(record.getId(),List.of()));
+            detail.setSessionId(null);
+        }
+        return detail;
     }
 
     private Map<Long, String> sessions(List<ActivityRegistration> rows) {
-        var active = rows.stream().filter(r -> Integer.valueOf(1).equals(r.getStatus()))
+        var active = rows.stream().filter(r -> Integer.valueOf(1).equals(r.getStatus()) && r.getAvailableSessions()==null)
                 .map(ActivityRegistration::getId).distinct().toList();
         return active.isEmpty() ? Map.of() : participation.assignedSessions(active);
     }
