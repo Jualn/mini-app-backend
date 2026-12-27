@@ -326,6 +326,19 @@ public class LearningTaskScopePolicy implements cn.jualn.miniapp.module.learning
         return recipientCeilings(actor, taskTarget(task), "learning-task:read");
     }
 
+    /** Search only the positive disclosure projection under the same operation ceiling and Person gate. */
+    public List<Target> assignmentSearchCeilings(long actor, long task) {
+        var ceilings = selectedRecipientCeilings(actor, task);
+        if (ceilings.stream().noneMatch(t -> "PLATFORM".equals(t.type()))) {
+            var organizations = ceilings.stream().filter(t -> "ORGANIZATION".equals(t.type()))
+                    .map(Target::organizationId).distinct().toList();
+            personFact(() -> { persons.requireMembershipSearchEvidence(organizations); return null; });
+        }
+        return ceilings;
+    }
+
+    public LocalDateTime assignmentSearchAt() { return now(); }
+
     public List<Target> previewRecipientCeilings(long actor, long task) {
         begin(actor);
         requireTask(actor, TaskAction.PREVIEW, task);
@@ -388,18 +401,22 @@ public class LearningTaskScopePolicy implements cn.jualn.miniapp.module.learning
     }
 
     public String configurationOrganizationName(long actor, long task, String organization) {
-        if (organization == null) return null;
+        if (!configurationOrganizationReadable(actor, task, organization)) return null;
+        var fact = persons.organizationFact(organization);
+        return fact == null ? null : fact.name();
+    }
+
+    /** Task-specific display scope; does not grant directory or plan browsing permissions. */
+    public boolean configurationOrganizationReadable(long actor, long task, String organization) {
+        if (organization == null) return false;
         begin(actor);
         var target = taskTarget(task);
-        boolean covered = organization.equals(target.organizationId()) ||
+        return organization.equals(target.organizationId()) ||
                 authorization.currentNow(actor).managementOwner("LEARNING_TASK", "learning-task:read") != null ||
                 sources(actor, "LEARNING_MANAGE", "learning-task:read").stream()
                         .filter(s -> covers(selection(s).target(), target))
                         .flatMap(s -> audience(selection(s)).stream())
                         .anyMatch(t -> "PLATFORM".equals(t.type()) || organization.equals(t.organizationId()));
-        if (!covered) return null;
-        var fact = persons.organizationFact(organization);
-        return fact == null ? null : fact.name();
     }
 
     public String articleOptionsVersion(long actor, Long task, String type, String org) {

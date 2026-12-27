@@ -31,4 +31,33 @@ class LearningTaskFileResponseTest {
         assertTrue(boundBody.path("sizeBytes").isIntegralNumber());
         assertEquals("42", boundBody.path("fileId").textValue());
     }
+
+    @Test
+    void adminAccessExposesOnlyValidatedMetadataAndSelfKeepsExistingShape() {
+        var json = new JacksonConfig().objectMapper(new Jackson2ObjectMapperBuilder());
+        var files = org.mockito.Mockito.mock(cn.jualn.miniapp.module.learningtask.service.submission.LearningTaskFiles.class);
+        var controller = new LearningTaskFileController(files);
+        var view = new cn.jualn.miniapp.module.learningtask.service.submission.LearningTaskFiles.AccessView(
+                "https://private.invalid/synthetic", "2026-12-22T12:00:00Z", "VIDEO", "video/mp4", 209715200);
+        org.mockito.Mockito.when(files.access(null, 42L, true)).thenReturn(view);
+        org.mockito.Mockito.when(files.access(91L, 42L, false)).thenReturn(view);
+
+        var admin = controller.adminAccess("42");
+        var mine = controller.access("91", "42");
+        JsonNode adminBody = json.valueToTree(admin.getBody());
+        JsonNode mineBody = json.valueToTree(mine.getBody());
+        assertEquals("no-store", admin.getHeaders().getCacheControl());
+        assertEquals("no-store", mine.getHeaders().getCacheControl());
+        assertEquals(5, adminBody.size());
+        assertEquals("VIDEO", adminBody.path("kind").textValue());
+        assertEquals("video/mp4", adminBody.path("contentType").textValue());
+        assertEquals(209715200, adminBody.path("sizeBytes").intValue());
+        assertEquals(2, mineBody.size());
+        assertEquals(mineBody.path("url"), adminBody.path("url"));
+        assertEquals(mineBody.path("expiresAt"), adminBody.path("expiresAt"));
+        assertFalse(admin.getBody().toString().contains(view.url()));
+        assertFalse(mine.getBody().toString().contains(view.url()));
+        org.mockito.Mockito.verify(files).access(null, 42L, true);
+        org.mockito.Mockito.verify(files).access(91L, 42L, false);
+    }
 }

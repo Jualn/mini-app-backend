@@ -109,4 +109,30 @@ class LearningTaskRecipientOptionsTest {
         verify(persons,times(2)).requireRoster(eq("org-a"),any());
         assertThrows(RuntimeException.class,()->options.list(42L,null,null,"PERSON",null,List.of("org-a"),List.of(),null,20,true,List.of(),true));
     }
+
+    @Test void strictRosterDependencyCarriesOnlyKnownPersonResolutionReason() {
+        var source = cn.jualn.miniapp.module.person.PersonProblems.unavailable();
+        source.initCause(cn.jualn.miniapp.module.person.api.PersonResolutionReason.ROSTER_UNCONFIRMED.evidenceCause());
+        doThrow(source).when(persons).requireRoster(eq("org-a"), any());
+        var failure = assertThrows(cn.jualn.miniapp.common.exception.ContractProblemException.class,
+                () -> options.list(42L,null,null,"PERSON",null,List.of("org-a"),List.of(),null,20,false,List.of(),true));
+        assertSame(source, failure.getCause());
+        var response = new cn.jualn.miniapp.module.learningtask.web.LearningTaskProblemAdvice().problem(failure);
+        assertEquals(503, response.getStatusCode().value());
+        assertEquals("/problems/learning-task-dependency-unavailable", response.getBody().getType().toString());
+        assertEquals("PERSON_RESOLVER", response.getBody().getProperties().get("dependency"));
+        assertEquals("ROSTER_UNCONFIRMED", response.getBody().getProperties().get("personResolutionReason"));
+        assertFalse(response.getBody().getProperties().containsKey("organizationId"));
+
+        var generic = cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.unavailable(
+                cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.Dependency.PERSON_RESOLVER);
+        generic.initCause(cn.jualn.miniapp.module.person.PersonProblems.unavailable());
+        assertFalse(new cn.jualn.miniapp.module.learningtask.web.LearningTaskProblemAdvice()
+                .problem(generic).getBody().getProperties().containsKey("personResolutionReason"));
+        var unrelated = cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.unavailable(
+                cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.Dependency.AUTHORIZATION);
+        unrelated.initCause(source);
+        assertFalse(new cn.jualn.miniapp.module.learningtask.web.LearningTaskProblemAdvice()
+                .problem(unrelated).getBody().getProperties().containsKey("personResolutionReason"));
+    }
 }

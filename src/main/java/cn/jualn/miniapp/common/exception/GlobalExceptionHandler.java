@@ -33,6 +33,8 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 import org.springframework.web.reactive.function.client.WebClientException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
@@ -51,7 +53,21 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ContractProblemException.class)
     public ResponseEntity<ProblemDetail> handleContractProblem(ContractProblemException exception) {
-        if ("/problems/external-service-error".equals(exception.getType()) || exception.getProviderCode() != null) {
+        if ("/problems/growth-source-unavailable".equals(exception.getType())) {
+            if (exception.getCause() instanceof org.springframework.dao.DataAccessException database) {
+                var sql = database.getMostSpecificCause() instanceof SQLException cause ? cause : null;
+                String state = sql == null ? null : sql.getSQLState();
+                String origin = Arrays.stream(database.getStackTrace())
+                        .filter(frame -> frame.getClassName().startsWith("cn.jualn.miniapp.module."))
+                        .findFirst().map(StackTraceElement::toString).orElse("unknown");
+                log.error("result=failure errorCategory=database errorCode=GROWTH_{} exceptionType={} sqlState={} vendorCode={} origin={}",
+                        exception.getDiagnostic(), database.getClass().getSimpleName(),
+                        state != null && state.matches("[A-Z0-9]{5}") ? state : "unknown",
+                        sql == null ? "unknown" : sql.getErrorCode(), origin, database);
+            } else {
+                log.warn("result=failure errorCategory=internal errorCode=GROWTH_{}", exception.getDiagnostic());
+            }
+        } else if ("/problems/external-service-error".equals(exception.getType()) || exception.getProviderCode() != null) {
             String code = exception.getProviderCode();
             String safeCode = code != null && code.matches("[A-Za-z0-9_.-]{1,64}") ? code : "unknown";
             log.error("result=failure errorCategory=remote code={} providerCode={}",

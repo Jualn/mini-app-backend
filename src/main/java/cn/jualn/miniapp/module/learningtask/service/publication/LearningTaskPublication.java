@@ -114,7 +114,9 @@ public class LearningTaskPublication {
         this.authority.authorize(TaskAction.PREVIEW, taskId, null);
         LearningTask t = state.task(taskId);
         long actor = this.authority.authorize(TaskAction.PREVIEW, taskId, null);
-        return receipts.oncePreview(actor, taskId, key, c, () -> {
+        var created = new java.util.concurrent.atomic.AtomicBoolean();
+        var result = receipts.oncePreview(actor, taskId, key, c, () -> {
+            created.set(true);
             versions.checkTask(tag, t);
             LocalDateTime now = TaskRules.precision(PlatformTime.businessNow(clock));
             var deadline = c.newAssignmentDeadline() == null ? null : TaskRules.precision(c.newAssignmentDeadline());
@@ -141,9 +143,12 @@ public class LearningTaskPublication {
             p.setCreatedAt(now);
             p.setExpiresAt(now.plusMinutes(5));
             previews.insert(p);
-            ledger.assignments(taskId);
             return eligibility.previewDetail(p);
         }, () -> snapshots.taskDetail(t));
+        // A receipt may be replayed after the task or disclosure scope changed.
+        // Reuse its resource identity, not a stale applicable result.
+        if (!created.get()) return eligibility.previewDetail(eligibility.readPreview(taskId, result.previewId(), actor));
+        return result;
     }
 
     public AudiencePreview preview(long taskId, long previewId) {

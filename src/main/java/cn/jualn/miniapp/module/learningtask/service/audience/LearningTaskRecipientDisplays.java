@@ -2,6 +2,10 @@ package cn.jualn.miniapp.module.learningtask.service.audience;
 
 import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
 import cn.jualn.miniapp.module.learningtask.model.AssignmentSubject;
+import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskSliceMapper.RecipientSearch;
+import cn.jualn.miniapp.common.exception.ContractProblemException;
+import cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems;
+import org.springframework.http.HttpStatus;
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
 import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientOptions.Display;
 import cn.jualn.miniapp.module.learningtask.service.audience.LearningTaskRecipientOptions.Organization;
@@ -32,6 +36,27 @@ public class LearningTaskRecipientDisplays {
 
     public Map<String, Display> assignments(long actor, long task, List<AssignmentSubject> subjects) {
         return read(subjects, scopes.selectedRecipientCeilings(actor, task), false);
+    }
+
+    public RecipientSearch search(long actor, long task, String keyword) {
+        List<Target> ceilings = scopes.assignmentSearchCeilings(actor, task);
+        boolean platform = ceilings.stream().anyMatch(target -> "PLATFORM".equals(target.type()));
+        var personIds = ceilings.stream().filter(target -> "PERSON".equals(target.type())).map(Target::personId).distinct().toList();
+        var organizationIds = ceilings.stream().filter(target -> "ORGANIZATION".equals(target.type())).map(Target::organizationId).distinct().toList();
+        String studentPerson = null;
+        if (platform || !personIds.isEmpty() || !organizationIds.isEmpty()) {
+            try {
+                studentPerson = names.matchingStudentPerson(keyword);
+            } catch (ContractProblemException failure) {
+                if (failure.getStatus() == HttpStatus.SERVICE_UNAVAILABLE) {
+                    var problem = LearningTaskProblems.unavailable(LearningTaskProblems.Dependency.PERSON_RESOLVER);
+                    problem.initCause(failure);
+                    throw problem;
+                }
+                throw failure;
+            }
+        }
+        return new RecipientSearch(keyword, studentPerson, platform, personIds, organizationIds, scopes.assignmentSearchAt());
     }
 
     public Map<String, Display> previews(long actor, long task, List<AssignmentSubject> subjects) {

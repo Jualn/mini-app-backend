@@ -89,7 +89,7 @@ public class LearningTaskFiles {
         });
     }
 
-    public record AccessView(String url, String expiresAt) {
+    public record AccessView(String url, String expiresAt, String kind, String contentType, int sizeBytes) {
         @Override
         public String toString() {
             return "LearningTaskFileAccess[redacted]";
@@ -100,7 +100,8 @@ public class LearningTaskFiles {
         var row = tx.execute(s -> readable(assignment, file, admin));
         var access = materials.access(row.retainedKey());
         tx.executeWithoutResult(s -> readable(assignment, file, admin));
-        return new AccessView(access.url(), access.expiresAt().atOffset(java.time.ZoneOffset.UTC).format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME));
+        return new AccessView(access.url(), access.expiresAt().atOffset(java.time.ZoneOffset.UTC).format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME),
+                row.kind(), row.contentType(), row.sizeBytes());
     }
 
     private Resource readable(Long assignment, long file, boolean admin) {

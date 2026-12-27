@@ -10,8 +10,12 @@ import org.springframework.stereotype.Component;
 @Component
 public class LearningPublicationConverter {
     public AudiencePreviewResponse preview(AudiencePreview p) {
+        return preview(p, null);
+    }
+
+    public AudiencePreviewResponse preview(AudiencePreview p, PreviewMembersResponse firstPage) {
         return new AudiencePreviewResponse(id(p.previewId()),id(p.taskId()),p.purpose().name(),p.members().size(),
-                p.newAssignmentCount(),p.alreadyAssignedCount(),time(p.expiresAt()),time(p.createdAt()),p.canApply(),p.blockedCount(),p.restoringAssignmentCount());
+                p.newAssignmentCount(),p.alreadyAssignedCount(),time(p.expiresAt()),time(p.createdAt()),p.canApply(),p.blockedCount(),p.restoringAssignmentCount(),firstPage);
     }
 
     public PreviewMemberResponse audienceMember(PreviewMember member, LearningTaskRecipientOptions.Display recipientDisplay) {

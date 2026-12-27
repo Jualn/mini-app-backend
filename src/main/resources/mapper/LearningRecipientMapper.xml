@@ -1,6 +1,35 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.jualn.miniapp.module.person.mapper.LearningRecipientMapper">
+ <!-- Positive counterpart of PersonProjection.localMembership under the common authority gate.
+      Caller must first verify organization lifecycle and global source/fact integrity.
+      Unknown or absent membership cannot match; explicit Person ceiling takes precedence.
+      "s" is the exact responsible Person (or the trusted current Person for ACCOUNT disclosure). -->
+ <sql id="assignmentSearchPersonCoverage">
+   (
+     <if test="!search.personIds.isEmpty()">
+       s.id IN <foreach collection="search.personIds" item="id" open="(" close=")" separator=",">#{id}</foreach> OR
+     </if>
+     <choose>
+       <when test="!search.organizationIds.isEmpty()">
+         EXISTS(SELECT 1 FROM person_membership m WHERE m.person_id=s.id
+           AND m.organization_id IN <foreach collection="search.organizationIds" item="id" open="(" close=")" separator=",">#{id}</foreach>
+           AND m.ended_event_id IS NULL AND m.valid_from&lt;=#{search.at}
+           AND (m.valid_until IS NULL OR m.valid_until&gt;#{search.at})
+           AND (EXISTS(SELECT 1 FROM person_fact_current h WHERE h.person_id=s.id AND h.membership_verification='VERIFIED')
+             OR EXISTS(SELECT 1 FROM person_local_membership l WHERE l.person_id=s.id AND l.organization_id=m.organization_id)))
+       </when>
+       <otherwise>1=0</otherwise>
+     </choose>
+   )
+ </sql>
+ <!-- A conservative positive binding proof (same active/provenance predicates as PersonBindingTrust).
+      Nonblank source requires an actual non-whitespace/non-control character. -->
+ <sql id="assignmentSearchTrustedBinding">
+   b.status='ACTIVE' AND b.ended_at IS NULL
+   AND b.verification_method IN ('ADMIN_MANUAL','ROSTER_EXACT_MATCH')
+   AND b.source_reference IS NOT NULL AND REGEXP_LIKE(b.source_reference,'[^[:space:][:cntrl:]]')
+ </sql>
  <select id="selectedNames" resultType="cn.jualn.miniapp.module.person.mapper.LearningRecipientMapper$Candidate">
   <choose>
    <when test="account">

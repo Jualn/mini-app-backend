@@ -14,6 +14,7 @@ import cn.jualn.miniapp.module.learningtask.service.publication.ApplyPreviewComm
 import cn.jualn.miniapp.module.learningtask.service.publication.LearningTaskLifecycle;
 import cn.jualn.miniapp.module.learningtask.service.publication.LearningTaskPublication;
 import cn.jualn.miniapp.module.learningtask.service.publication.PreviewAudienceCommand;
+import cn.jualn.miniapp.module.learningtask.service.publication.PreviewMemberPage;
 import cn.jualn.miniapp.module.learningtask.web.TaskHttpValues;
 import cn.jualn.miniapp.module.learningtask.web.audience.AudienceSelectionMapper;
 import cn.jualn.miniapp.module.learningtask.web.draft.AdminTaskResponse;
@@ -34,6 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @lombok.RequiredArgsConstructor
 public class LearningTaskPublicationController {
+    private static final int FIRST_PAGE_SIZE = 20;
     private final LearningTaskPublication tasks;
     private final LearningTaskLifecycle lifecycle;
     private final TaskAuthority authority;
@@ -58,8 +60,11 @@ public class LearningTaskPublicationController {
     public ResponseEntity<AudiencePreviewResponse> preview(@PathVariable String taskId, @RequestBody PreviewAudienceRequest request,
                                                                @RequestHeader(value = "If-Match", required = false) String tag, @RequestHeader(value = "Idempotency-Key", required = false) String key) {
         var result = tasks.preview(TaskHttpValues.taskId(taskId), new PreviewAudienceCommand(request.purpose(), AudienceSelectionMapper.audience(request.audience()), TaskHttpValues.local(request.newAssignmentDeadline()), request.restoreUnstartedRevoked()), tag, key);
+        var first = new PreviewMemberPage(result.members().stream().limit(FIRST_PAGE_SIZE).toList(),
+                1, FIRST_PAGE_SIZE, result.members().size());
+        var firstPage = memberPage(TaskHttpValues.taskId(taskId), first);
         return ResponseEntity.created(URI.create("/v1/admin/learning-tasks/" + taskId + "/audience-previews/" + result.previewId()))
-                .cacheControl(CacheControl.noStore()).eTag(LearningTaskEtags.preview(result)).body(converter.preview(result));
+                .cacheControl(CacheControl.noStore()).eTag(LearningTaskEtags.preview(result)).body(converter.preview(result, firstPage));
     }
 
     @PostMapping("/v1/admin/learning-tasks/{taskId}:publish")
@@ -80,11 +85,15 @@ public class LearningTaskPublicationController {
                                                                          @RequestParam(defaultValue = "1") String page, @RequestParam(defaultValue = "20") String pageSize) {
         long task = TaskHttpValues.taskId(taskId);
         var result = tasks.previewMembers(task, TaskHttpValues.taskId(previewId), number(page, Integer.MAX_VALUE), number(pageSize, 100));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(memberPage(task, result));
+    }
+
+    private PreviewMembersResponse memberPage(long task, PreviewMemberPage result) {
         long actor = this.authority.authorize(TaskAction.PREVIEW, task, null);
         var displays = recipientDisplays.previews(actor, task, result.items().stream().map(PreviewMember::subject).toList());
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new PreviewMembersResponse(
+        return new PreviewMembersResponse(
                 result.items().stream().map(member -> converter.audienceMember(member, displays.get(member.subject().key()))).toList(),
-                result.page(), result.pageSize(), result.totalItems()));
+                result.page(), result.pageSize(), result.totalItems());
     }
 
     @PostMapping("/v1/admin/learning-tasks/{taskId}/assignments")

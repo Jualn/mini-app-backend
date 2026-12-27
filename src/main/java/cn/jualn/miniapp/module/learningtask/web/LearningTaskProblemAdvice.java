@@ -3,6 +3,7 @@ package cn.jualn.miniapp.module.learningtask.web;
 import cn.dev33.satoken.exception.NotLoginException;
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.exception.ProblemResponses;
+import cn.jualn.miniapp.module.person.api.PersonResolutionReason;
 import cn.jualn.miniapp.common.web.HttpResponses;
 import cn.jualn.miniapp.module.learningtask.entity.LearningTask;
 import cn.jualn.miniapp.module.learningtask.web.assignment.LearningAssignmentController;
@@ -47,6 +48,9 @@ public class LearningTaskProblemAdvice {
         var response = ProblemResponses.contract(exception);
         if ("/problems/learning-task-dependency-unavailable".equals(exception.getType())) {
             response.getBody().setProperty("dependency", exception.getMessage());
+            if (exception.getStatus().value() == 503 && "PERSON_RESOLVER".equals(exception.getMessage()))
+                PersonResolutionReason.findIn(exception).ifPresent(reason ->
+                        response.getBody().setProperty("personResolutionReason", reason.name()));
             response.getBody().setDetail("Required LearningTask capability is unavailable");
         }
         return HttpResponses.noStore(response);

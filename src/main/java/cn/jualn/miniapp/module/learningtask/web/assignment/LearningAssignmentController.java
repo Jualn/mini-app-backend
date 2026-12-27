@@ -75,13 +75,15 @@ public class LearningAssignmentController {
     @GetMapping("/v1/admin/learning-tasks/{taskId}/assignments")
     public ResponseEntity<AssignmentPageResponse> assignments(@PathVariable String taskId,
                                                                           @RequestParam(defaultValue = "1") String page, @RequestParam(defaultValue = "20") String pageSize,
-                                                                          @RequestParam(required = false) String allocationStatus, @RequestParam(required = false) String progress, @RequestParam(required = false) String userId) {
+                                                                          @RequestParam(required = false) String allocationStatus, @RequestParam(required = false) String progress, @RequestParam(required = false) String userId,
+                                                                          @RequestParam(required = false) String q) {
         checkProgress(progress);
         if (allocationStatus != null && !java.util.Set.of("ACTIVE", "REVOKED").contains(allocationStatus)) {
             throw invalid("allocationStatus");
         }
+        if (q != null && (q.isBlank() || q.codePointCount(0,q.length()) > 100)) throw invalid("q");
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(converter.assignments(queries.assignments(TaskHttpValues.taskId(taskId), number(page, Integer.MAX_VALUE),
-                number(pageSize, 100), allocationStatus, progress, userId == null ? null : TaskHttpValues.taskId(userId))));
+                number(pageSize, 100), allocationStatus, progress, userId == null ? null : TaskHttpValues.taskId(userId), q == null ? null : q.strip())));
     }
 
     @GetMapping("/v1/admin/learning-tasks/{taskId}/assignments/{assignmentId}")

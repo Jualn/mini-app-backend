@@ -42,7 +42,8 @@ public final class ProblemResponses {
         }
         if (!exception.getErrors().isEmpty()) body.setProperty("errors", exception.getErrors());
         var response = ResponseEntity.status(exception.getStatus()).contentType(MediaType.APPLICATION_PROBLEM_JSON);
-        if ("/problems/notification-preferences-unavailable".equals(exception.getType())) {
+        if ("/problems/notification-preferences-unavailable".equals(exception.getType())
+                || "/problems/growth-source-unavailable".equals(exception.getType())) {
             response.cacheControl(org.springframework.http.CacheControl.noStore());
         }
         return response.body(body);

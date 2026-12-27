@@ -29,7 +29,7 @@ public class LearningSubmissionConverter {
     public ReviewDetailResponse review(LearningTaskSubmissionQueries.ReviewRead read) {
         var detail = assignments.mine(new AssignmentContext(read.facts().task(), read.facts().assignment()));
         return new ReviewDetailResponse(detail.task(), detail.assignment(),
-                submission(read.facts().submission()), read.submitterSummary());
+                submission(read.facts().submission()), read.submitterSummary(), read.attachmentSummaries());
     }
 
     public SubmissionResponse submission(SubmissionDetail s) {

@@ -86,6 +86,7 @@ RequestLogFilter 始终校验并回传 traceId，安装在业务 Filter 之前�
 
 - 参数错误、未登录/无权限、资源不存在、状态冲突、容量已满等预期业务拒绝不默认打印 stack trace，也不默认打印 WARN。HTTP status/自动指标已经提供总量信号；有明确运营需求时增加低基数 metric。
 - Controller、Service、Mapper 在将同一异常继续向上抛出时不重复记录。翻译异常时保留 cause。
+- 成长记录的 `growth-source-unavailable` 503 由 `GlobalExceptionHandler` 按同一 traceId 记录一次诊断。来源校验未通过时记录无堆栈 WARN（`internal`），数据库访问异常记录 ERROR（`database`）并交由安全堆栈输出。该事件消息可附 `sqlState`（5 位大写字母或数字）、`vendorCode`（JDBC 整数错误码）及 `origin`（首个本地模块调用位置），不可用时记为 `unknown`。按 `errorCode=GROWTH_*` 区分环节，例如 `GROWTH_SOURCE_INTEGRITY` 表示全局来源校验未通过，`GROWTH_PERSON_LOOKUP` 表示读取人员信息时发生数据库异常。诊断码仅供内部定位，客户端按 Problem type 处理，detail 仅作展示。
 - Points 的 `points-dependency-unavailable` 503 由其 HTTP Advice 记录一次无堆栈 WARN，包含受控 dependency、异常类别、本地业务调用位置（跳过异常工厂）及符合固定格式的内部 Problem type，沿用当前 MDC traceId。内部 cause 保留但不输出异常消息、人员/组织事实、SQL或供应商载荷；普通400/403/404/409拒绝不因此新增日志。该诊断不改变对外Problem表示，也不代表依赖已恢复。
 - 未预期异常到达 `GlobalExceptionHandler` 时，由该 HTTP 失败边界记录一次 ERROR 并传入 Throwable，客户端只得到脱敏 Problem Details + traceId。`SafeStackTracePrinter` 在 Logback/Boot 原生扩展点统一保留类型、调用位置、cause/suppressed 关系，排除全部异常 message，避免 SQL、绑定值、供应商 URL/body 泄漏；每个 throwable 最多 48 个独立 frame，每条最多 16 个 throwable、约 8Ki 字符，重复 frame 省略。这不是完整原始异常转储。
 - Filter、Security、SSE 完成回调、`@Async`、scheduler、consumer、启动/关闭等不一定到达 MVC Advice，各自由实际观察最终 outcome 的适配器负责一次记录。

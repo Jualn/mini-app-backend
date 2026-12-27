@@ -68,13 +68,28 @@ public class LearningAssignmentQueries {
     }
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public AssignmentPage assignments(long task,int page,int size,String allocation,String progress,Long user) {
+        return assignments(task,page,size,allocation,progress,user,null);
+    }
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public AssignmentPage assignments(long task,int page,int size,String allocation,String progress,Long user,String keyword) {
         long actor=this.authority.authorize(TaskAction.READ,task,null);
         catalog.get(task);
-        var assignments=mapper.page(task,allocation,progress,user,((long)page-1)*size,size).stream()
+        var search=keyword == null ? null : recipientDisplays.search(actor,task,keyword);
+        long offset=((long)page-1)*size;
+        var ids=search == null ? mapper.page(task,allocation,progress,user,offset,size)
+                : mapper.searchPage(task,allocation,progress,user,search,offset,size);
+        var assignments=ids.stream()
                 .map(id -> tasks.adminAssignment(task,id).assignment()).toList();
         var displays=recipientDisplays.assignments(actor,task,assignments.stream().map(AssignmentDetail::subject).toList());
         var items=assignments.stream().map(assignment -> new AssignmentRow(assignment,displays.get(assignment.subject().key()))).toList();
-        return new AssignmentPage(items,page,size,mapper.count(task,allocation,progress,user));
+        if (search != null && items.stream().anyMatch(row -> row.recipientDisplay() == null)) {
+            // A discrepancy in the positive search projection must not leak an undisclosed subject.
+            throw cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.unavailable(
+                    cn.jualn.miniapp.module.learningtask.model.LearningTaskProblems.Dependency.PERSON_RESOLVER);
+        }
+        int total=search == null ? mapper.count(task,allocation,progress,user)
+                : mapper.searchCount(task,allocation,progress,user,search);
+        return new AssignmentPage(items,page,size,total);
     }
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public TaskStatistics statistics(long task) {

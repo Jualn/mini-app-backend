@@ -8,6 +8,7 @@ import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskAuthoriza
 import cn.jualn.miniapp.module.learningtask.service.access.LearningTaskScopePolicy;
 import cn.jualn.miniapp.module.learningtask.service.access.TaskAction;
 import cn.jualn.miniapp.module.learningtask.service.publication.LearningTaskClosure;
+import cn.jualn.miniapp.module.points.api.LearningCreditAccounting;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -29,18 +30,21 @@ public class LearningTaskConfigurationQueries {
     private final LearningTaskLedgerMapper ledger;
     private final ArticleReferenceReadService articles;
     private final Clock clock;
+    private final LearningCreditAccounting credits;
 
     public LearningTaskConfigurationQueries(LearningTaskQueries tasks,
                                             LearningTaskAuthorizationPolicy authorization,
                                             LearningTaskScopePolicy scopes,
                                             LearningTaskLedgerMapper ledger,
                                             ArticleReferenceReadService articles,
+                                            LearningCreditAccounting credits,
                                             @Qualifier("applicationClock") Clock clock) {
         this.tasks = tasks;
         this.authorization = authorization;
         this.scopes = scopes;
         this.ledger = ledger;
         this.articles = articles;
+        this.credits = credits;
         this.clock = clock;
     }
 
@@ -48,8 +52,11 @@ public class LearningTaskConfigurationQueries {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Closure(boolean allowed, String reason, String recheckAt) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record CreditReward(String planId, String revisionId, String project, String planName,
+                               String ruleName, String points, String deadlinePolicy) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Summary(String evaluatedAt, String responsibleLabel, String articleTitle,
-                          List<Organization> organizations, Closure closure) {}
+                          List<Organization> organizations, Closure closure, CreditReward creditReward) {}
 
     @Transactional(isolation = Isolation.REPEATABLE_READ)
     public Summary get(long id) {
@@ -77,9 +84,19 @@ public class LearningTaskConfigurationQueries {
         }
         var closure = LearningTaskClosure.evaluate(task.status().name(), task.firstDeadline(),
                 "PUBLISHED".equals(task.status().name()) ? ledger.assignments(id) : List.of(), now);
+        CreditReward reward = null;
+        if (task.credit() != null) {
+            var credit = task.credit();
+            var facts = credits.rewardSummary(credit.planId(), credit.revisionId(), credit.project());
+            if (facts != null && scopes.configurationOrganizationReadable(actor, id, facts.organizationId())) {
+                reward = new CreditReward(credit.planId(), credit.revisionId(),
+                        credit.project() == null ? "LEARNING_TASK" : credit.project(), facts.planName(),
+                        facts.ruleName(), facts.points(), facts.deadlinePolicy());
+            }
+        }
         scopes.finish(actor, false);
         return new Summary(wire(now), responsible, title, List.copyOf(names),
-                new Closure(closure.allowed(), closure.reason(), closure.recheckAt() == null ? null : wire(closure.recheckAt())));
+                new Closure(closure.allowed(), closure.reason(), closure.recheckAt() == null ? null : wire(closure.recheckAt())), reward);
     }
 
     private String wire(LocalDateTime time) { return time.atZone(TimeConfig.BUSINESS_ZONE).toOffsetDateTime().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME); }

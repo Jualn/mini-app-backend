@@ -60,6 +60,16 @@ public final class ContractProblemException extends RuntimeException {
         this.diagnostic = diagnostic;
     }
 
+    public static ContractProblemException growthSourceUnavailable(Enum<?> reason, org.springframework.dao.DataAccessException cause) {
+        String detail = cause == null
+                ? "We could not verify the information required for growth records. Contact your administrator and provide the traceId."
+                : "Growth records are temporarily unavailable. Try again later. If the problem persists, contact your administrator and provide the traceId.";
+        var problem = new ContractProblemException(HttpStatus.SERVICE_UNAVAILABLE,
+                "/problems/growth-source-unavailable", detail, List.of(), reason.name());
+        if (cause != null) problem.initCause(cause);
+        return problem;
+    }
+
     public static ContractProblemException preconditionRequired() {
         return new ContractProblemException(HttpStatus.PRECONDITION_REQUIRED,
                 "/problems/revision-required", "If-Match is required");

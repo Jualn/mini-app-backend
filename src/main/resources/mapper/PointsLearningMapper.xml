@@ -32,9 +32,9 @@
           <if test="origin != null">AND e.organization_id = #{origin}</if>
           <if test="id != null">AND e.id = #{id}</if>
           <if test="assignment != null">AND e.assignment_id = #{assignment}</if>
-          <if test="from != null">AND COALESCE(e.credited_on,e.scope_through) &gt;= #{from}</if>
-          <if test="through != null">AND COALESCE(e.credited_on,e.scope_from) &lt;= #{through}</if>
-        ORDER BY e.scope_from DESC, e.id
+          <if test="from != null">AND e.credited_on &gt;= #{from}</if>
+          <if test="through != null">AND e.credited_on &lt;= #{through}</if>
+        ORDER BY e.credited_on DESC, e.id
     </select>
 
     <update id="revoke">

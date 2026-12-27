@@ -6,6 +6,9 @@ import cn.jualn.miniapp.module.authorization.model.UnifiedModels.Target;
 import cn.jualn.miniapp.module.learningtask.entity.LearningAssignment;
 import cn.jualn.miniapp.module.learningtask.mapper.LearningTaskLedgerMapper;
 import cn.jualn.miniapp.module.learningtask.model.OrganizationSelection;
+import cn.jualn.miniapp.module.learningtask.model.CreditSelection;
+import cn.jualn.miniapp.module.learningtask.model.CreditPeriod;
+import cn.jualn.miniapp.module.points.api.LearningCreditAccounting;
 import cn.jualn.miniapp.module.learningtask.model.TaskAudience;
 import cn.jualn.miniapp.module.learningtask.model.TaskDetail;
 import cn.jualn.miniapp.module.learningtask.model.TaskRequirements;
@@ -67,6 +70,7 @@ class LearningTaskConfigurationTest {
         var tasks = mock(LearningTaskQueries.class); var auth = mock(LearningTaskAuthorizationPolicy.class);
         var scopes = mock(LearningTaskScopePolicy.class); var ledger = mock(LearningTaskLedgerMapper.class);
         var articles = mock(ArticleReferenceReadService.class);
+        var credits = mock(LearningCreditAccounting.class);
         when(auth.authorize(TaskAction.READ, 11L, null)).thenReturn(9L);
         var audience = new TaskAudience(List.of("p"), List.of(), List.of(), null,
                 List.of(new OrganizationSelection("org", List.of("p"))));
@@ -77,7 +81,7 @@ class LearningTaskConfigurationTest {
         when(scopes.configurationOrganizationName(9, 11, "org")).thenReturn("第一组织");
         when(articles.publicTitle(77)).thenReturn("学习材料");
         when(ledger.assignments(11)).thenReturn(List.of(assignment("ACTIVE", "PENDING_REVIEW", null)));
-        var queries = new LearningTaskConfigurationQueries(tasks, auth, scopes, ledger, articles,
+        var queries = new LearningTaskConfigurationQueries(tasks, auth, scopes, ledger, articles, credits,
                 Clock.fixed(Instant.parse("2026-11-22T10:00:00Z"), ZoneOffset.UTC));
         var json = new JacksonConfig().objectMapper(Jackson2ObjectMapperBuilder.json());
         var mvc = MockMvcBuilders.standaloneSetup(new LearningTaskConfigurationController(queries))
@@ -101,5 +105,40 @@ class LearningTaskConfigurationTest {
         var summary = queries.get(11);
         assertNull(summary.articleTitle()); assertEquals("平台", summary.responsibleLabel());
         verifyNoInteractions(articles); assertEquals("NOT_PUBLISHED", summary.closure().reason());
+        verifyNoInteractions(credits);
+        assertFalse(body.has("creditReward"));
+
+        var credit = new CreditSelection("plan", "old-revision", new CreditPeriod(now.toLocalDate(), now.toLocalDate()), "CUSTOM_LEARNING", now.toLocalDate());
+        var withCredit = new TaskDetail(11, "学习", "说明", null, TaskStatus.DRAFT,
+                task.requirements(), true, now, 1, null, 1, 9, now, now, null, null, null, null, null,
+                null, new Target("ORGANIZATION", null, "org"), 1L, true, credit, null, null);
+        when(tasks.get(11)).thenReturn(withCredit);
+        when(credits.rewardSummary("plan", "old-revision", "CUSTOM_LEARNING"))
+                .thenReturn(new LearningCreditAccounting.RewardSummary("org", "年度制度", "专题学习", "1.50", "AUTHORIZED_EXTENSION"));
+        when(scopes.configurationOrganizationReadable(9, 11, "org")).thenReturn(true);
+        var credited = mvc.perform(get("/v1/admin/learning-tasks/11/configuration-summary"))
+                .andExpect(status().isOk()).andReturn();
+        var rewardBody = json.readTree(credited.getResponse().getContentAsByteArray());
+        var reward = rewardBody.path("creditReward");
+        assertEquals("年度制度", reward.path("planName").asText());
+        assertEquals("专题学习", reward.path("ruleName").asText());
+        assertEquals("1.50", reward.path("points").asText());
+        assertEquals("AUTHORIZED_EXTENSION", reward.path("deadlinePolicy").asText());
+        assertFalse(reward.has("organizationId"));
+        assertEquals("plan", reward.path("planId").asText());
+        assertEquals("old-revision", reward.path("revisionId").asText());
+        assertEquals("CUSTOM_LEARNING", reward.path("project").asText());
+        json.writerWithDefaultPrettyPrinter().writeValue(file.toFile(), List.of(
+                Map.of("schema", "LearningTaskConfigurationSummary", "status", 200, "body", body),
+                Map.of("schema", "LearningTaskConfigurationSummary", "status", 200, "body", rewardBody)));
+        when(scopes.configurationOrganizationReadable(9, 11, "org")).thenReturn(false);
+        var denied = queries.get(11);
+        assertNull(denied.creditReward());
+        assertEquals("第一组织", denied.responsibleLabel());
+        assertEquals("NOT_PUBLISHED", denied.closure().reason());
+        when(credits.rewardSummary("plan", "old-revision", "CUSTOM_LEARNING")).thenReturn(null);
+        var unavailable = queries.get(11);
+        assertNull(unavailable.creditReward());
+        assertEquals("第一组织", unavailable.responsibleLabel());
     }
 }

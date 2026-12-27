@@ -57,6 +57,16 @@ public class LearningTaskFileController {
         }
     }
 
+    public record AdminFileAccessResponse(String url, String expiresAt, String kind, String contentType, int sizeBytes) {
+        @Override public String toString() {
+            return "LearningTaskAdminFileAccess[redacted]";
+        }
+
+        static AdminFileAccessResponse from(LearningTaskFiles.AccessView view) {
+            return new AdminFileAccessResponse(view.url(), view.expiresAt(), view.kind(), view.contentType(), view.sizeBytes());
+        }
+    }
+
     @GetMapping("/v1/admin/learning-task-file-capabilities")
     public ResponseEntity<FileCapabilitiesResponse> capabilities(@RequestParam(required = false) String taskId, @RequestParam(required = false) String targetType, @RequestParam(required = false) String organizationId) {
         var capabilities = files.capabilities(taskId == null ? null : TaskHttpValues.taskId(taskId), targetType, organizationId);
@@ -86,8 +96,8 @@ public class LearningTaskFileController {
     }
 
     @GetMapping("/v1/admin/learning-task-files/{fileId}/access")
-    public ResponseEntity<FileAccessResponse> adminAccess(@PathVariable String fileId) {
-        return ok(FileAccessResponse.from(files.access(null, TaskHttpValues.taskId(fileId), true)));
+    public ResponseEntity<AdminFileAccessResponse> adminAccess(@PathVariable String fileId) {
+        return ok(AdminFileAccessResponse.from(files.access(null, TaskHttpValues.taskId(fileId), true)));
     }
 
     private <T> ResponseEntity<T> ok(T value) {

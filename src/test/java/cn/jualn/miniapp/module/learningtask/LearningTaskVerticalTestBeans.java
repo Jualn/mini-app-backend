@@ -99,6 +99,12 @@ class LearningTaskVerticalTestBeans {
     @Bean MapperFactoryBean<LearningRecipientMapper> learningRecipientMapper(SqlSessionFactory sessions) {
         return mapper(LearningRecipientMapper.class, sessions);
     }
+    // Existing vertical fixtures never search by identifier; fail if this dependency is unexpectedly used.
+    @Bean cn.jualn.miniapp.module.person.service.profile.ManagedPersonIdentifierService managedPersonIdentifiers() {
+        return mock(cn.jualn.miniapp.module.person.service.profile.ManagedPersonIdentifierService.class, call -> {
+            throw new AssertionError("Unexpected identifier lookup in learning fixture: " + call.getMethod());
+        });
+    }
     @Bean MapperFactoryBean<ManagedPersonMapper> managedPersonMapper(SqlSessionFactory sessions) {
         return mapper(ManagedPersonMapper.class, sessions);
     }

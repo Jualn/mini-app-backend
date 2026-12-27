@@ -13,6 +13,9 @@ import cn.jualn.miniapp.module.learningtask.service.access.TaskAuthority;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentQueries;
 import cn.jualn.miniapp.module.learningtask.service.assignment.LearningAssignmentReads;
 import cn.jualn.miniapp.module.learningtask.service.review.LearningTaskSubmitterSummaryReader;
+import cn.jualn.miniapp.module.media.service.learning.LearningMaterialService;
+import cn.jualn.miniapp.module.media.service.learning.LearningMaterialService.AttachmentSummary;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,9 +28,10 @@ public class LearningTaskSubmissionQueries {
     private final LearningTaskSliceMapper mapper;
     private final LearningAssignmentQueries own;
     private final LearningTaskSubmitterSummaryReader summaries;
+    private final LearningMaterialService materials;
     public LearningTaskSubmissionQueries(LearningSubmissionReads tasks, LearningAssignmentReads assignments,TaskAuthority authority,LearningTaskSliceMapper mapper,
-            LearningAssignmentQueries own,LearningTaskSubmitterSummaryReader summaries) {
-        this.tasks=tasks;this.assignments=assignments;this.authority=authority;this.mapper=mapper;this.own=own;this.summaries=summaries;
+            LearningAssignmentQueries own,LearningTaskSubmitterSummaryReader summaries,LearningMaterialService materials) {
+        this.tasks=tasks;this.assignments=assignments;this.authority=authority;this.mapper=mapper;this.own=own;this.summaries=summaries;this.materials=materials;
     }
     public SubmissionPage history(long assignment,int page,int size) {
         long task=own.ownTask(assignment);
@@ -51,14 +55,18 @@ public class LearningTaskSubmissionQueries {
     }
 
     public ReviewRead detail(long id) {
-        return review(tasks.adminSubmission(id));
+        var facts = tasks.adminSubmission(id);
+        var submission = facts.submission();
+        var attachments = submission.fileIds().isEmpty() ? List.<AttachmentSummary>of() :
+                materials.boundAttachmentSummaries(submission.assignmentId(), submission.submissionId(), submission.fileIds());
+        return new ReviewRead(facts, summaries.read(submission), attachments);
     }
 
     private ReviewRead review(SubmissionContext facts) {
-        return new ReviewRead(facts, summaries.read(facts.submission()));
+        return new ReviewRead(facts, summaries.read(facts.submission()), null);
     }
 
-    public record ReviewRead(SubmissionContext facts, SubmitterSummary submitterSummary) {}
+    public record ReviewRead(SubmissionContext facts, SubmitterSummary submitterSummary, List<AttachmentSummary> attachmentSummaries) {}
     public record ReviewPage(java.util.List<ReviewRead> items, int page, int pageSize, int totalItems) {}
     public record SubmissionPage(java.util.List<SubmissionDetail> items, int page, int pageSize, int totalItems) {}
 }

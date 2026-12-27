@@ -46,8 +46,10 @@ public class PlanTaskCredits implements TaskCreditAccess {
     @Override
     public void creditFact(CreditSelection credit, String person, long task,
                            long assignment, long submission, String review, boolean eligible, boolean extended) {
+        var from = credit.period() == null ? credit.creditedOn() : credit.period().from();
+        var through = credit.period() == null ? credit.creditedOn() : credit.period().through();
         credits.update(new CreditUpdate(credit.planId(), credit.revisionId(), person, task, assignment, submission,
-                credit.period().from(), credit.period().through(), review, eligible, credit.project(), credit.creditedOn(), extended));
+                from, through, review, eligible, credit.project(), credit.creditedOn(), extended));
     }
 
     @Override

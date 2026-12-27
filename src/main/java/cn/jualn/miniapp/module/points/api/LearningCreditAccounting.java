@@ -8,22 +8,12 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 /** Plan selection and learning credit facts owned by Points. Caller supplies its existing transaction. */
 public interface LearningCreditAccounting {
     record OptionsPage(List<PlanOption> items, @JsonInclude(JsonInclude.Include.ALWAYS) String nextCursor) {}
-    @JsonInclude(JsonInclude.Include.NON_NULL)
     record PlanOption(String planId, String revisionId, String organizationId, String planName, String effectiveFrom,
-                      List<ScoringRule> rules, List<ClassificationRule> classificationRules, PolicySettings settings, String historyVisibility,
-                      String publishedAt) {}
+                      List<LearningPointsRule> rules, String deadlinePolicy) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record ScoringRule(String project, String kind, String name, String source, Integer minutesPerPoint, String points,
-                       String basePoints, Integer thresholdMinutes, String maxPoints, String participationPoints,
-                       String collegeAwardPoints, String schoolAwardPoints, String provincialAwardPoints,
-                       String nationalAwardPoints, List<String> acceptedEventTypes, String evidenceRequirements) {}
-    record ClassificationRule(List<String> projects, String resolution) {}
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    record PolicySettings(PopulationFilter population, String volunteerEvidence, String dutyEvidence, List<String> practiceHosts,
-                          Integer recognitionWorkdays, String awardPeriod, String learningDeadline) {}
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    record PopulationFilter(List<String> stageIds, List<String> cohortIds, List<Integer> admissionYears,
-                            List<Integer> excludedAdmissionYears, List<String> majorClasses, List<String> excludedPersonIds) {}
+    record LearningPointsRule(String project, String kind, String points, String name) {}
+    /** Internal minimal facts for a saved learning reward; caller must check task scope before display. */
+    record RewardSummary(String organizationId, String planName, String ruleName, String points, String deadlinePolicy) {}
     record PlanRevision(String planId, String revisionId) {}
     record CreditPeriod(LocalDate from, LocalDate through) {}
     record LearningSource(String kind, String taskId, String assignmentId, String submissionId) {}
@@ -36,11 +26,18 @@ public interface LearningCreditAccounting {
     record CreditProjection(String state, String statusText, String entryId, String points) {}
     record CreditUpdate(String planId, String revisionId, String person, long task, long assignment, long submission,
                         LocalDate from, LocalDate through, String review, boolean eligible, String project,
-                        LocalDate creditedOn, boolean extended) {}
+                        LocalDate creditedOn, boolean extended) {
+        public CreditUpdate {
+            if (creditedOn == null || creditedOn.getYear() < 1000 || creditedOn.getYear() > 9999
+                    || from == null || through == null || creditedOn.isBefore(from) || creditedOn.isAfter(through))
+                throw new IllegalArgumentException("Learning credit requires an explicit date within its scope");
+        }
+    }
 
     OptionsPage options(long actor, String organization, int limit, String cursor);
     String validateSelection(String planId, String revisionId, String project);
     String historicalOrganization(String planId, String revisionId, String project);
+    RewardSummary rewardSummary(String planId, String revisionId, String project);
     CreditEntry entry(String planId, long assignment);
     void revoke(String planId, long assignment, String reason);
     void update(CreditUpdate update);

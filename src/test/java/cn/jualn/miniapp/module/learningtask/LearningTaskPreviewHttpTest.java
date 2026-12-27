@@ -40,12 +40,18 @@ class LearningTaskPreviewHttpTest {
                     .andExpect(status().isCreated())
                     .andExpect(header().string("ETag", org.hamcrest.Matchers.matchesPattern("\"[^\"\\r\\n]+\"")))
                     .andExpect(header().string("Location","/v1/admin/learning-tasks/1/audience-previews/7"))
-                    .andExpect(header().string("Cache-Control","no-store")).andReturn().getResponse();
+                    .andExpect(header().string("Cache-Control","no-store"))
+                    .andExpect(jsonPath("$.firstPage.page").value(1))
+                    .andExpect(jsonPath("$.firstPage.pageSize").value(20))
+                    .andExpect(jsonPath("$.firstPage.totalItems").value(2))
+                    .andExpect(jsonPath("$.firstPage.items.length()").value(2))
+                    .andReturn().getResponse();
             if (etag == null) etag = response.getHeader("ETag");
             else org.junit.jupiter.api.Assertions.assertEquals(etag, response.getHeader("ETag"));
         }
         mvc.perform(get("/v1/admin/learning-tasks/1/audience-previews/7").accept("application/json"))
                 .andExpect(status().isOk()).andExpect(header().string("ETag",etag))
-                .andExpect(jsonPath("$.resolvedCount").value(2));
+                .andExpect(jsonPath("$.resolvedCount").value(2))
+                .andExpect(jsonPath("$.firstPage").doesNotExist());
     }
 }

@@ -141,8 +141,9 @@ public class LearningTaskCreditChanges {
         return receipts.onceWithCreditDetails(actor, "backfillLearningTaskCredit", taskId, key, command, () -> {
             this.credits.validateCreditManagement(actor, storage.read(task.getManagementTarget(), UnifiedModels.Target.class), command.credit(), false);
             var old = storage.credit(task);
-            if (old != null && !old.period().equals(command.credit().period()))
-                throw creditConflict("补算期间与任务已确认的业务期间不一致");
+            if (old != null && (!old.creditedOn().equals(command.credit().creditedOn())
+                    || !Objects.equals(old.period(), command.credit().period())))
+                throw creditConflict("补算归属日或业务期间与任务已确认的计分配置不一致，请先办理计分更正");
             var entries = new ArrayList<CreditEntry>();
             var skipped = new ArrayList<SkippedAssignment>();
             for (long assignmentId : command.assignmentIds().stream().sorted().toList()) {

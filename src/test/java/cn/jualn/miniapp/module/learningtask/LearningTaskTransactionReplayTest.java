@@ -149,12 +149,12 @@ class LearningTaskTransactionReplayTest {
     }
 
     @Test
-    void historicalCreditBackfillReplaysTypedEntriesWithoutReposting() throws Exception {
-        // Before typing, the credit entry and nested source were JSON objects assembled from maps.
+    void creditBackfillReplaysExplicitDateAndTypedEntriesWithoutReposting() throws Exception {
+        // Keep the durable receipt evidence and verify the new canonical date participates in the fingerprint.
         String details = """
                 {"entries":[{"entryId":"entry-1","personId":"person-1","organizationId":"organization-1",
                 "plan":{"planId":"plan-1","revisionId":"revision-1"},"project":"LEARNING_TASK",
-                "scopePeriod":{"from":"2026-10-01","through":"2026-12-31"},
+                "creditedOn":"2026-12-15","scopePeriod":{"from":"2026-10-01","through":"2026-12-31"},
                 "source":{"kind":"LEARNING_TASK","taskId":"42","assignmentId":"33","submissionId":"57"},
                 "state":"COUNTED","reasonCode":"COUNTED","statusText":"学习成果已通过","points":"1.50",
                 "postedAt":"2026-12-15T09:12:13.123456+08:00","version":"1"}],
@@ -162,7 +162,7 @@ class LearningTaskTransactionReplayTest {
                 """.strip();
         var stored = new LearningTaskLedgerMapper.Request();
         stored.setContractRevision("PERSON_V66");
-        stored.setFingerprint("0fb41e8fd1d823ba40bd5052adf2cbb2c0041de4fe759cef51a73e0b75585074");
+        stored.setFingerprint("463f10207f0904ee53dfd6f08ea2a2ca3274f9a90ab2a6ebf6c68e352df60f65");
         stored.setResult(RECEIPT.substring(0, RECEIPT.length() - 1) + ",\"details\":" + details + "}");
         when(ledger.lockRequest(any())).thenReturn(stored);
         var task = new LearningTask();
@@ -171,7 +171,7 @@ class LearningTaskTransactionReplayTest {
         when(providers.authorize(TaskAction.CREDIT_MANAGE, 42L, null)).thenReturn(7L);
 
         var command = new CreditBackfillCommand(List.of(33L, 34L), new CreditSelection("plan-1", "revision-1",
-                new CreditPeriod(LocalDate.parse("2026-10-01"), LocalDate.parse("2026-12-31"))), "历史补算");
+                new CreditPeriod(LocalDate.parse("2026-10-01"), LocalDate.parse("2026-12-31")), null, LocalDate.parse("2026-12-15")), "历史补算");
         var result = context.getBean(LearningTaskCreditChanges.class).backfillCredit(42L, command, "legacy-backfill");
         var json = context.getBean(ObjectMapper.class);
         var original = json.readTree(details);

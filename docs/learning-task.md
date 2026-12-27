@@ -17,7 +17,7 @@
 - `LockedTaskState` 按父任务、分配的顺序提供持锁读取与版本更新；`LearningTaskReceipts` 在调用方事务内完成请求指纹核对、原结果回放、提交前复核及审计。草稿、生命周期和计分应用直接返回任务，分配与成果用例保留其强版本、关联与回放所需上下文，发布结果独立携带分配计数。历史 `PERSON_V66` JSON 结构仍由收据内的 `TaskReceiptPayload` 承载，不作为 HTTP 响应或查询结果；计分预览/补算仅在收据兼容边界转换历史 `details`。保留既有请求指纹、时间字符串和回放顺序；回归入口为 `LearningTaskTransactionReplayTest`。
 - `LearningAssignmentQueries` 与 `LearningTaskSubmissionQueries` 读取分配、统计、成果及审核上下文；`LearningTaskScopePolicy` 拥有任务管理归属与受众上限。用例分别依赖授权与复核、人员责任、文章、内容安全、附件、计分及耐久通知能力，不再依赖综合 Provider。User/Person、Article、私有媒体、安全检查、通知和异步调度保留各自 owner，不建立平行身份或审批模型。计分通过 Points 的 `LearningCreditAccounting` 使用具名方案选项、计分条目与状态投影；规则配置树仍由 Points 解释。Article 保护直接调用 `LearningTaskArticleUsage` 公开读能力，申诉更正仍由 `service/review` 实现 `api/LearningReviewCorrections`。
 
-`LearningTaskConfigurationQueries` 在原任务READ授权和REPEATABLE_READ事务内提供配置显示摘要；负责方组织名称和保存的组织分组名称必须由同源读取来源覆盖。Article owner 的 `publicTitle` 只查公开可读文章标题；不扩展通用组织／文章管理权限。摘要独立no-store且不参与编辑ETag。`LearningTaskClosure` 由摘要查询与原持锁close操作共同使用，按全部有效分配判断截止、待审和补交窗口；该查询不授予生命周期操作权。依赖不可用保留真实错误，缺失可选名称不伪造ID名称；无数据库迁移。
+`LearningTaskConfigurationQueries` 在原任务READ授权和REPEATABLE_READ事务内提供配置显示摘要；负责方组织名称和保存的组织分组名称必须由同源读取来源覆盖。Article owner 的 `publicTitle` 只查公开可读文章标题；不扩展通用组织／文章管理权限。摘要独立no-store且不参与编辑ETag。`LearningTaskClosure` 由摘要查询与原持锁close操作共同使用，按全部有效分配判断截止、待审和补交窗口；该查询不授予生命周期操作权。依赖不可用保留真实错误，缺失可选名称不伪造ID名称；已配置计分时通过 Points owner 只读读取任务保存的方案版本及学习项目（不读取当前方案列表），在同源可读组织范围内呈现标准分值、方案/自定义项目名称和期限计分政策。缺失摘要不表示未设置或零分，不改变个人资格或事实计分结论；未配置计分不发起此读取。无数据库迁移。
 
 ## 候选准备与安全检查
 
@@ -45,7 +45,7 @@ PERSON 与 ACCOUNT 的解析按各自 owner 和当前同源 LEARNING_MANAGE 来�
 
 ## 计分
 
-启用计分需要可用方案版本、明确业务期间、人员责任及成果审核。首次发布重验任务归属与规则归属的同源职责。正式提交、审核和积分状态在本地事务更新，以方案和分配身份去重。个人补开首交时记录是否计分；既有积分可通过影响预览更正，历史成果按明确选择补算。取消保留已通过成果，任务级撤回走计分更正。业务接口随版本提供，由正常授权和业务事实控制。
+启用计分需要可用方案版本、明确积分归属日、人员责任及成果审核；可选业务期间只记载实际发生区间，归属日应在其中。归属日用于唯一统计及人员资格核验，不以整段期间或实际审核、入账时间替代。未指定期间，明细以归属日单日作为范围。首次发布重验任务归属与规则归属的同源职责。正式提交、审核和积分状态在本地事务更新，以方案和分配身份去重。个人补开首交时记录是否计分；既有积分可通过影响预览更正，历史成果按明确选择补算。取消保留已通过成果，任务级撤回走计分更正。业务接口随版本提供，由正常授权和业务事实控制。
 
 ## 通知与提醒
 
@@ -85,7 +85,7 @@ PERSON 与 ACCOUNT 的解析按各自 owner 和当前同源 LEARNING_MANAGE 来�
 
 `LearningTaskRecipientDisplays` 复用同一最小摘要，为管理端分配列表、单条分配及预览 members 组装 `recipientDisplay`。分配读取按当前 read 同源上限披露，预览按当前 assign（草稿另含 edit）上限披露；姓名按每批最多 50 个标识读取，无可靠展示名或超出披露范围时省略整个摘要。ACCOUNT 的 displayName 只是账号展示名，不冒充 Person 实名；可信绑定仅用于提供当前获准的组织、阶段等辅助辨识，不改写冻结责任或投递账号。
 
-组织批量固定选择先通过 `completeOrganization` 验证组织当前完整名单，再逐页读取可选及不可选成员；普通候选搜索无需完整名单证明。`selectableOnly` 与排除名单在形成候选页前处理，长排除名单复用同一 owning query 的只读 POST。创建页只提交明确 personIds；organizationSelections 仅为其子集分组，保存和发布不按分组重新展开组织。旧 filters 的解析与整体阻断继续有效；新增分组随原 audience JSON 保存，无新增表或迁移。
+普通组织批量固定选择与单人选择均从可信已登记候选读取，无需组织完整名单证明；逐页读取成功后合并显式人员名单，单人移除同步更新来源分组。仅明确要求证明组织现实全体成员覆盖的读取使用 `completeOrganization` 验证组织当前完整名单。`selectableOnly` 与排除名单在形成候选页前处理，长排除名单复用同一 owning query 的只读 POST。创建页只提交明确 personIds；organizationSelections 仅为其子集分组，保存和发布不按分组重新展开组织。旧 filters 的解析与整体阻断继续有效；新增分组随原 audience JSON 保存，无新增表或迁移。
 
 材料候选由 Article owner 查询公开文章，支持两层分类筛选及双向发布时间游标；分类目录只提供最小辨识投影，不要求 Article 管理权限。字段与参数以 canonical 为准。
 

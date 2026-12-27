@@ -20,6 +20,39 @@
         ORDER BY assigned_at DESC,id DESC LIMIT #{limit} OFFSET #{offset}
     </select>
     <select id="count" resultType="int">SELECT COUNT(*) FROM learning_task_assignment WHERE <include refid="filters"/></select>
+    <!-- Both count and page use the same task-indexed, positive disclosure predicates. The name comparison is literal. -->
+    <sql id="recipientSearchFilters">
+        a.task_id=#{task}
+        <if test="allocation != null">AND a.allocation_status=#{allocation}</if>
+        <if test="progress != null">AND a.progress=#{progress}</if>
+        <if test="user != null">AND a.user_id=#{user}</if>
+        AND (
+          (a.subject_type='PERSON' AND EXISTS(
+             SELECT 1 FROM person_profile s WHERE s.id=a.person_id
+             AND CHAR_LENGTH(s.real_name)&lt;=120 AND REGEXP_LIKE(s.real_name,'[^[:space:][:cntrl:]]')
+             AND (LOCATE(#{search.keyword},s.real_name)&gt;0
+                  <if test="search.studentPersonId != null">OR s.id=#{search.studentPersonId}</if>)
+             <if test="!search.platform">AND <include refid="cn.jualn.miniapp.module.person.mapper.LearningRecipientMapper.assignmentSearchPersonCoverage"/></if>
+          ))
+          OR
+          (a.subject_type='ACCOUNT' AND EXISTS(
+            SELECT 1 FROM user_profile u WHERE u.id=a.user_id AND u.deleted_at IS NULL
+            AND CHAR_LENGTH(u.nickname)&lt;=120 AND LOCATE(#{search.keyword},u.nickname)&gt;0
+            <if test="!search.platform">
+              AND EXISTS(SELECT 1 FROM person_account_binding b JOIN person_profile s ON s.id=b.person_id
+                WHERE b.user_id=u.id AND <include refid="cn.jualn.miniapp.module.person.mapper.LearningRecipientMapper.assignmentSearchTrustedBinding"/>
+                AND <include refid="cn.jualn.miniapp.module.person.mapper.LearningRecipientMapper.assignmentSearchPersonCoverage"/>)
+            </if>
+          ))
+        )
+    </sql>
+    <select id="searchPage" resultType="long">
+        SELECT a.id FROM learning_task_assignment a WHERE <include refid="recipientSearchFilters"/>
+        ORDER BY a.assigned_at DESC,a.id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="searchCount" resultType="int">
+        SELECT COUNT(*) FROM learning_task_assignment a WHERE <include refid="recipientSearchFilters"/>
+    </select>
     <select id="submissions" resultType="int">
         SELECT COUNT(*) FROM learning_task_submission s JOIN learning_task_assignment a ON a.id=s.assignment_id
         WHERE a.task_id=#{task} AND a.allocation_status='ACTIVE'
