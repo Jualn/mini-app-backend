@@ -107,7 +107,9 @@ jobs:
       # - PR 修改 Entity 却没新增迁移时阻断。
       # ----------------------------------------------------
       - name: Test migration policy and local routing
-        run: pwsh -NoProfile -File tools/local-dev.Tests.ps1
+        run: |
+          pwsh -NoProfile -File tools/local-dev.Tests.ps1
+          python3 -B tools/test_check_collations.py
 
       - name: Check migration policy
         env:
@@ -173,6 +175,12 @@ jobs:
           }
           candidate="$GITHUB_WORKSPACE/$MIGRATION_PATH"
           verify_migrations "$candidate" jualncampus
+          inventory() {
+            docker exec -i ${{ job.services.mysql.id }} mysql -uroot -pci-root-password -NB "$1" \
+              < src/main/resources/db/validation/collation_inventory.sql > "$2"
+          }
+          inventory jualncampus "$RUNNER_TEMP/fresh.tsv"
+          comparison=()
 
           # Exercise the actual base-to-candidate transition on a separate CI schema.
           if [[ -n "$MIGRATION_BASE_SHA" && ! "$MIGRATION_BASE_SHA" =~ ^0+$ ]] &&
@@ -182,8 +190,12 @@ jobs:
             docker exec ${{ job.services.mysql.id }} mysql -uroot -pci-root-password \
               -e 'CREATE DATABASE jualncampus_upgrade'
             verify_migrations "$base/$MIGRATION_PATH" jualncampus_upgrade
+            inventory jualncampus_upgrade "$RUNNER_TEMP/before.tsv"
             verify_migrations "$candidate" jualncampus_upgrade
+            inventory jualncampus_upgrade "$RUNNER_TEMP/upgrade.tsv"
+            comparison=(--before "$RUNNER_TEMP/before.tsv" --upgrade "$RUNNER_TEMP/upgrade.tsv")
           fi
+          python3 tools/check_collations.py "$RUNNER_TEMP/fresh.tsv" --schema jualncampus "${comparison[@]}"
 
       # ----------------------------------------------------
       # 7. 正式 CI

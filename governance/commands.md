@@ -165,6 +165,23 @@ Windows IDEA 使用共享配置 [MiniAppApplication - branch](../.run/MiniAppApp
 - Compare 使用 Git Bash 或 Bash，读取已有的 `origin/main`，不执行 fetch。合并前可用 `git fetch origin main` 刷新。未同步的正式迁移、同号冲突、历史改写或插入旧版本均会失败。失败时按[数据库说明](../src/main/resources/db/README.md#分支合并与迁移历史)处理。独立验证路由和检查规则可运行 `pwsh -NoProfile -File tools/local-dev.Tests.ps1`。
 - Info、Validate、Preflight 复用 Operations 的一次性 Flyway 容器。Preflight 不执行迁移。Prepare、Migrate 和 Baseline 涉及数据库写入，先核对目标和[本地开发容器前提](../src/main/resources/db/README.md#本地开发容器管理)。
 
+### 排序规则检查
+
+按[项目规则](../src/main/resources/db/README.md#字符集与排序规则)审查新表、字符列和跨表比较。CI 在临时 MySQL 的 Flyway 重放后调用 [只读盘点 SQL](../src/main/resources/db/validation/collation_inventory.sql)。有升级路径时还会比较升级前、升级后与空库重建结果。使用 Python 3 标准库。
+
+仅在核对实例归属及目标 schema 后，用已授权的 MySQL 客户端以 `-NB` 执行盘点 SQL。每个目标单独保存 UTF-8 TSV 到本地忽略目录，保留首尾标记，不收集业务行。以下示例假定已取得相应文件，`fresh` 是当前检出版本空库重建结果，`before` 与 `upgrade` 必须是同一独立升级库。没有升级演练时省略这一对参数。
+
+```powershell
+python -B tools/test_check_collations.py
+python -B tools/check_collations.py target/fresh.tsv --schema jualncampus
+python -B tools/check_collations.py target/fresh.tsv --schema jualncampus --before target/before.tsv --upgrade target/upgrade.tsv
+python -B tools/check_collations.py target/fresh.tsv --schema jualncampus --inventory target/dev.tsv
+```
+
+重建库核对迁移文件集合、默认规则、库内字符外键和 Mapper 直接比较。升级时另外检查新增迁移中可识别的建表声明、新增或规则发生变化的字符列、人员及组织引用、对象键，以及前后版本历史和重建结果。升级检查要求新旧目标的表默认值和字符列排序规则收敛。不替代完整结构对比或带数据验收。
+
+`--inventory` 的历史差异、旧规则、同名列分组及离线 SQL 提示仅供复核。检查器按静态别名识别 Mapper XML 和 Java Mapper 中显式限定的列比较，不能覆盖动态拼接、歧义别名、复杂表达式或证明查询计划。对关键路径使用真实 MySQL、混合排序规则夹具及 EXPLAIN。历史盘点不执行修复脚本。
+
 ### 自动管理测试资源
 
 已接入的真实机制套件使用统一入口；无需手填端口、root密码、UUID或手动建容器：
