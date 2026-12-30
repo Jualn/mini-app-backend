@@ -74,6 +74,24 @@ public class RbacAuthorizationReader {
         return Map.copyOf(result);
     }
 
+    /** Reuse catalog proof within a bounded caller-owned selection; eligibility still uses full current decisions. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Map<Long, Decision> selectedManagementDirectory(List<Long> users) {
+        if (users.isEmpty()) return Map.of();
+        if (users.size() > 100) throw new IllegalArgumentException("Bounded management selection required");
+        try {
+            var at = mapper.now();
+            var selected = mapper.selectedManagementCandidates(at, users);
+            if (selected.isEmpty()) return Map.of();
+            var definitions = definitions();
+            var decisions = new LinkedHashMap<Long, Decision>();
+            for (long id : selected) decisions.put(id, readCurrent(id, at, definitions));
+            return Map.copyOf(decisions);
+        } catch (DataAccessException failure) {
+            throw RbacProblems.unavailable();
+        }
+    }
+
     private record Definitions(Map<String, Definition> permissions, Map<String, Definition> roles, String version) {}
 
     // Reuse only within one directory evaluation. Subject, assignment and scope checks stay per user.

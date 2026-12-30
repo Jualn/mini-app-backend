@@ -2,6 +2,9 @@ package cn.jualn.miniapp.module.points.service.participation;
 
 import cn.jualn.miniapp.common.exception.ContractProblemException;
 import cn.jualn.miniapp.common.pagination.AdminIdCursorCodec;
+import cn.jualn.miniapp.common.pagination.QueryBoundCursor;
+import cn.jualn.miniapp.module.person.service.access.BusinessPersonCandidateReader;
+import com.fasterxml.jackson.databind.JsonNode;
 import cn.jualn.miniapp.module.points.service.hours.ServiceCreditChanges;
 
 import static cn.jualn.miniapp.module.points.model.PointsPage.page;
@@ -18,6 +21,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +44,7 @@ public class ParticipationOptions {
     private final ActivityParticipationOptions activities;
     private final ServiceHoursMapper store;
     private final ObjectMapper json;
+    private final BusinessPersonCandidateReader candidates;
 
     public Map<String,Object> list(long actor, String duty, String purpose, String org, String activity,
                                    String category, String q, String sessionId, int limit, String cursor,
@@ -154,6 +159,100 @@ public class ParticipationOptions {
         }
         return page("participation-options",actor,limit,cursor,duty,purpose,org,activity,category,q)
                 .slice(rows.stream().filter(r -> q==null || r.get("displayName").toString().contains(q)).toList());
+    }
+
+    /**
+     * Rich selection is read-only and independent of the existing GET wire representation.
+     * Evaluate the exact authorized roster, then bounded identity/eligibility windows in stable ID order.
+     */
+    public Map<String, Object> searchPersons(long actor, JsonNode body) {
+        var query = ParticipationPersonSearch.decode(body);
+        String duty = query.duty(), purpose = query.purpose(), org = query.organization(), category = query.category();
+        if ("ATTENDANCE".equals(purpose) && !("VOLUNTEER_COORDINATE".equals(duty) && "VOLUNTEERING".equals(category)
+                || "DUTY_COORDINATE".equals(duty) && "DUTY_SERVICE".equals(category))) throw denied();
+        people.lock(false);
+        var decision = auth.decision(actor);
+        require(actor, decision, duty, purpose, org, category);
+        try {
+            people.requireOrganization(org);
+        } catch (ContractProblemException failure) {
+            // A retired organization cannot be an active target of this read operation.
+            if (failure.getStatus() == HttpStatus.CONFLICT) throw missing();
+            throw failure;
+        }
+
+        String context = QueryBoundCursor.fingerprint(Arrays.asList("participation-person-search-v1", actor,
+                decision.authorizationVersion(), decision.catalogVersion(), duty, purpose, org, category, query.q(),
+                query.searchBy(), query.stageIds(), query.cohortIds(), query.admissionYears(), query.personIds(), query.limit()));
+        String after = QueryBoundCursor.decode(query.cursor(), context);
+        if (after != null && (after.isBlank() || after.length() > 128)) throw QueryBoundCursor.invalid();
+        var now = people.now();
+        people.verifyDirectoryFacts();
+        String studentMatch = null;
+        boolean matchResolved = false;
+        var matches = new ArrayList<Map<String, Object>>();
+        String position = after;
+        while (matches.size() <= query.limit()) {
+            var window = people.registeredBusinessMemberWindow(org, now, position, query.personIds(), 100);
+            if (window.isEmpty()) break;
+            position = window.get(window.size() - 1).personId();
+            var eligible = eligiblePersons(purpose, org, category,
+                    window.stream().map(PersonBusinessScopes.BusinessMember::personId).toList());
+            if (eligible.isEmpty()) {
+                if (window.size() < 100) break;
+                continue;
+            }
+            if (!matchResolved) {
+                if (query.q() != null && "NAME_OR_STUDENT_NUMBER".equals(query.searchBy()))
+                    studentMatch = candidates.matchingStudentPerson(query.q());
+                matchResolved = true;
+            }
+            var eligibleIds = Set.copyOf(eligible);
+            var facts = candidates.candidates(org, window.stream()
+                    .filter(member -> eligibleIds.contains(member.personId())).toList(), now);
+            for (String id : eligible) {
+                var row = facts.get(id);
+                if (row == null || !matches(query, row, studentMatch)) continue;
+                var cohort = row.cohortId() == null ? null : wire("cohortId", row.cohortId(), "number", row.cohortNumber());
+                matches.add(wire("purpose", purpose, "id", id, "displayName", row.displayName(),
+                        "personDetails", wire("stageId", row.stageId(), "cohort", cohort,
+                                "admissionYear", row.admissionYear(), "majorClass", row.majorClass())));
+                if (matches.size() > query.limit()) break;
+            }
+            if (window.size() < 100) break;
+        }
+        boolean more = matches.size() > query.limit();
+        var items = more ? matches.subList(0, query.limit()) : matches;
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("items", items);
+        result.put("nextCursor", more ? QueryBoundCursor.encode((String) items.get(items.size() - 1).get("id"), context) : null);
+        return result;
+    }
+
+    private List<String> eligiblePersons(String purpose, String org, String category, List<String> window) {
+        if ("PERSON".equals(purpose)) return window;
+        // Windows come exclusively from the strictly verified exact organization's roster.
+        var bindings = people.deliveryBindings(window);
+        var active = window.stream().filter(id -> {
+            var binding = bindings.get(id);
+            return binding != null && binding.userId() != null && "ACTIVE".equals(binding.status());
+        }).toList();
+        if ("ATTENDANCE".equals(purpose) || active.isEmpty()) return active;
+        var decisions = authorization.selectedManagementDirectory(active.stream()
+                .map(id -> bindings.get(id).userId()).distinct().toList());
+        return active.stream().filter(id -> {
+            var candidate = decisions.get(bindings.get(id).userId());
+            return candidate != null && candidate.accountEligible()
+                    && auth.availableScope(candidate, ServiceHoursAuthorization.coordinator(category)).includes(org);
+        }).toList();
+    }
+
+    private static boolean matches(ParticipationPersonSearch query, BusinessPersonCandidateReader.Candidate row,
+                                   String studentMatch) {
+        return (query.q() == null || row.displayName().contains(query.q()) || row.personId().equals(studentMatch))
+                && (query.stageIds().isEmpty() || row.stageId() != null && query.stageIds().contains(row.stageId()))
+                && (query.cohortIds().isEmpty() || row.cohortId() != null && query.cohortIds().contains(row.cohortId()))
+                && (query.admissionYears().isEmpty() || row.admissionYear() != null && query.admissionYears().contains(row.admissionYear()));
     }
 
     private void require(long actor, Decision decision, String code, String purpose, String org, String category) {

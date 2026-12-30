@@ -15,6 +15,21 @@
    SELECT id AS person_id, admission_year AS `year` FROM person_profile
    WHERE admission_year IS NOT NULL AND id IN <include refid="recipientPeople"/>
  </select>
+ <select id="businessCandidateFacts" resultType="cn.jualn.miniapp.module.person.mapper.PersonBusinessMapper$BusinessCandidateFact"
+         flushCache="true" useCache="false">
+   SELECT p.id AS person_id,p.real_name AS display_name,p.admission_year,
+          CASE WHEN c.last_action='SET' THEN c.major_class ELSE NULL END AS major_class,
+          cohort.id AS cohort_id,cohort.cohort_number,cohort.stage_id AS cohort_stage
+   FROM person_membership m JOIN person_profile p ON p.id=m.person_id
+   LEFT JOIN person_major_class_registration c ON c.person_id=p.id
+   LEFT JOIN person_stage_experience x ON x.person_id=p.id AND x.current_slot=1
+      AND x.ended_before IS NULL AND (x.effective_on IS NULL OR x.effective_on &lt;= #{today})
+   LEFT JOIN party_cohort cohort ON cohort.id=x.cohort_id AND cohort.organization_id=#{organization}
+      AND cohort.stage_id=x.stage_id
+   WHERE m.organization_id=#{organization} AND m.active_slot=1 AND m.ended_event_id IS NULL
+     AND m.valid_from &lt;= #{at} AND (m.valid_until IS NULL OR m.valid_until &gt; #{at})
+     AND p.status='ACTIVE' AND p.id IN <include refid="recipientPeople"/>
+ </select>
  <select id="personBindings" resultType="cn.jualn.miniapp.module.person.entity.ManagedPersonRows$Binding"
          flushCache="true" useCache="false">
    SELECT id, user_id, person_id, status, verification_method, source_reference, ended_at
@@ -54,6 +69,14 @@
  <select id="activeOrganizations" resultType="string" flushCache="true" useCache="false">SELECT id FROM person_organization WHERE status='ACTIVE' ORDER BY id</select>
  <select id="allOrganizations" resultType="string" flushCache="true" useCache="false">SELECT id FROM person_organization ORDER BY id</select>
  <select id="currentMembers" resultType="cn.jualn.miniapp.module.person.api.RegisteredMember" flushCache="true" useCache="false">SELECT person_id,id membership_id FROM person_membership WHERE organization_id=#{organization} AND ended_event_id IS NULL AND valid_from&lt;=#{at} AND (valid_until IS NULL OR valid_until&gt;#{at}) ORDER BY id</select>
+ <select id="currentMemberWindow" resultType="cn.jualn.miniapp.module.person.api.RegisteredMember" flushCache="true" useCache="false">
+   SELECT person_id,id membership_id FROM person_membership
+   WHERE organization_id=#{organization} AND ended_event_id IS NULL
+     AND valid_from&lt;=#{at} AND (valid_until IS NULL OR valid_until&gt;#{at})
+     <if test="after != null">AND person_id &gt; #{after}</if>
+     <if test="persons != null and !persons.isEmpty()">AND person_id IN <include refid="recipientPeople"/></if>
+   ORDER BY person_id LIMIT #{limit}
+ </select>
  <sql id="historicalMembership">
    m.organization_id = #{organization}
      AND m.valid_from &lt; #{until}

@@ -78,7 +78,7 @@ public class ContextInterceptor implements AsyncHandlerInterceptor {
         } else if (PointsHttpAccess.resource(request.getRequestURI().substring(
                 request.getContextPath().length()))) {
 
-            setUserId(PointsHttpAccess.authenticate(adminTokenService));
+            setUserId(PointsHttpAccess.authenticate(adminTokenService, path, request.getMethod()));
         } else if (RbacHttpAccess.resource(request.getRequestURI().substring(
                 request.getContextPath().length()))) {
 

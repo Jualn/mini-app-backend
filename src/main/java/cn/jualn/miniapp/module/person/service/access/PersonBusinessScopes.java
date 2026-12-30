@@ -152,6 +152,11 @@ public class PersonBusinessScopes {
 
     private Map<String, String> verifiedCycles(String organization, List<String> persons, LocalDateTime at,
                                                boolean strictRoster) {
+        return verifiedCycles(organization, persons, at, strictRoster, null);
+    }
+
+    private Map<String, String> verifiedCycles(String organization, List<String> persons, LocalDateTime at,
+                                               boolean strictRoster, Map<String, String> stages) {
         var heads = mapper.recipientHeads(persons).stream()
                 .collect(Collectors.toMap(PersonRows.Head::getPersonId, Function.identity()));
         var locals = mapper.recipientLocalFacts(persons, organization).stream()
@@ -163,7 +168,17 @@ public class PersonBusinessScopes {
             var fact = PersonProjection.localMembership(person, organization, heads.get(person), locals.get(person),
                     memberships.getOrDefault(person, List.of()), at);
             if (fact.verification() != Verification.VERIFIED) throw memberFactsUnavailable(strictRoster);
-            if ("PRESENT".equals(fact.presence()) && fact.membershipId() != null) present.put(person, fact.membershipId());
+            if ("PRESENT".equals(fact.presence()) && fact.membershipId() != null) {
+                present.put(person, fact.membershipId());
+                if (stages != null) {
+                    try {
+                        String stage = verifiedStage(heads.get(person), at);
+                        if (stage != null && catalog.confirmed(stage)) stages.put(person, stage);
+                    } catch (ContractProblemException unavailableStage) {
+                        if (unavailableStage.getStatus() != HttpStatus.SERVICE_UNAVAILABLE) throw unavailableStage;
+                    }
+                }
+            }
         }
         return present;
     }
@@ -286,6 +301,28 @@ public class PersonBusinessScopes {
 
     private static ContractProblemException memberFactsUnavailable(boolean strictRoster) {
         return strictRoster ? strictRosterUnavailable(PersonResolutionReason.MEMBER_FACTS_UNAVAILABLE) : unavailable();
+    }
+
+    public record BusinessMember(String personId, String stageId) {}
+
+    /**
+     * Bounded exact-organization keyset; explicit IDs are preselected under the organization,
+     * so absent IDs never cause arbitrary directory lookups. Caller holds the shared Person
+     * gate and has verified the organization and directory evidence once in this snapshot.
+     */
+    public List<BusinessMember> registeredBusinessMemberWindow(String organization, LocalDateTime at,
+                                                               String after, List<String> selectedIds, int limit) {
+        if (limit < 1 || limit > 100 || selectedIds.size() > 100)
+            throw new IllegalArgumentException("Bounded business member window required");
+        var rows = mapper.currentMemberWindow(organization, at, after, selectedIds, limit);
+        if (rows.isEmpty()) return List.of();
+        var ids = rows.stream().map(RegisteredMember::personId).toList();
+        if (new java.util.HashSet<>(ids).size() != ids.size() || ids.size() > limit) throw memberFactsUnavailable(false);
+        var stages = new HashMap<String, String>();
+        var cycles = verifiedCycles(organization, ids, at, false, stages);
+        for (var row : rows) if (!row.membershipId().equals(cycles.get(row.personId())))
+            throw memberFactsUnavailable(false);
+        return ids.stream().map(id -> new BusinessMember(id, stages.get(id))).toList();
     }
 
     public List<RegisteredMember> registeredRoster(String organization, LocalDateTime at) {

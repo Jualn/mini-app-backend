@@ -220,6 +220,17 @@ public class ManagedPersonIdentifierService {
         return owner;
     }
 
+    /** Expected absence/conflict is handled within the Person-owned transaction boundary. */
+    public String matchingBusinessStudentPerson(String keyword) {
+        try {
+            return rosterPerson(keyword);
+        } catch (cn.jualn.miniapp.common.exception.ContractProblemException failure) {
+            if ("/problems/person-identifier-conflict".equals(failure.getType())
+                    || "/problems/validation-error".equals(failure.getType())) return null;
+            throw failure;
+        }
+    }
+
     public void supplementFromPartyPlan(long actor, String person, String value, String reason, String reference,
                                         String key, PersonReadContext context) {
         context.requireUser(actor);

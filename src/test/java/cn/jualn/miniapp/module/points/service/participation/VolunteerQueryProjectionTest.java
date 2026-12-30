@@ -26,7 +26,7 @@ class VolunteerQueryProjectionTest {
     private final ActivityParticipationOptions activities = mock(ActivityParticipationOptions.class);
     private final ServiceHoursMapper store = mock(ServiceHoursMapper.class);
     private final ParticipationOptions options = new ParticipationOptions(auth, mock(CurrentAuthorization.class), people,
-            activities, store, new ObjectMapper());
+            activities, store, new ObjectMapper(), mock(cn.jualn.miniapp.module.person.service.access.BusinessPersonCandidateReader.class));
 
     private void scopedActivity() {
         var decision = mock(Decision.class);

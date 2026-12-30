@@ -268,4 +268,10 @@
         SELECT u.id FROM user_profile u WHERE EXISTS(SELECT 1 FROM rbac_user_role_assignment a WHERE a.user_id=u.id AND a.revoked_at IS NULL AND a.granted_at&lt;=#{at} AND (a.expires_at IS NULL OR a.expires_at&gt;#{at}))
         OR EXISTS(SELECT 1 FROM rbac_delegation_authority a WHERE a.grantee_user_id=u.id AND a.revoked_at IS NULL AND a.granted_at&lt;=#{at} AND a.expires_at&gt;#{at}) ORDER BY u.id
     </select>
+    <select id="selectedManagementCandidates" resultType="long" useCache="false" flushCache="true">
+        SELECT u.id FROM user_profile u WHERE u.id IN
+        <foreach collection="users" item="id" open="(" separator="," close=")">#{id}</foreach>
+        AND (EXISTS(SELECT 1 FROM rbac_user_role_assignment a WHERE a.user_id=u.id AND a.revoked_at IS NULL AND a.granted_at&lt;=#{at} AND (a.expires_at IS NULL OR a.expires_at&gt;#{at}))
+        OR EXISTS(SELECT 1 FROM rbac_delegation_authority a WHERE a.grantee_user_id=u.id AND a.revoked_at IS NULL AND a.granted_at&lt;=#{at} AND a.expires_at&gt;#{at})) ORDER BY u.id
+    </select>
 </mapper>

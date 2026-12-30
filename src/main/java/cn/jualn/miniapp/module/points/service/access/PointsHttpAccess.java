@@ -22,6 +22,18 @@ public final class PointsHttpAccess {
         Long actor = AdminRequestAccess.actor();
         return actor != null ? actor : authenticate(tokens::requireAuthenticatedSession);
     }
+    /** The rich POST declares the shared 503 problem; preserve the existing GET error vocabulary. */
+    public static long authenticate(AdminTokenService tokens, String path, String method) {
+        try {
+            return authenticate(tokens);
+        } catch (ContractProblemException failure) {
+            if ("POST".equals(method) && "/v1/admin/participation/options".equals(path)
+                    && failure.getStatus() == HttpStatus.SERVICE_UNAVAILABLE)
+                throw ContractProblemException.serviceUnavailable("Participation person selection authentication unavailable");
+            throw failure;
+        }
+    }
+
     /** Caller already holds current User/RBAC owner locks and checks current account eligibility. */
     public static long authenticateLocked(AdminTokenService tokens) {
         return authenticate(tokens::requireAuthenticatedSessionIdentity);

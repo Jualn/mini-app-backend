@@ -164,7 +164,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         }
                         if (PointsHttpAccess.resource(path)) {
                             res.setHeader("Cache-Control", "no-store");
-                            AdminRequestAccess.authenticated(req, PointsHttpAccess.authenticate(adminTokenService));
+                            AdminRequestAccess.authenticated(req, PointsHttpAccess.authenticate(adminTokenService, path, req.getMethod()));
                             return true;
                         }
                         if (RbacHttpAccess.resource(path)) {

@@ -97,6 +97,10 @@ public class CurrentAuthorization {
         if (lease == null) check.accept(reader.read(actor)); else lease.require(actor,check);
     }
 
+    public Map<Long, Decision> selectedManagementDirectory(List<Long> users) {
+        return reader.selectedManagementDirectory(users);
+    }
+
     public Decision current(long user) {
         return reader.read(user);
     }

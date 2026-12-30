@@ -16,6 +16,7 @@ import cn.jualn.miniapp.module.authorization.model.RbacModels.*;
 public interface RbacMapper {
     LocalDateTime now();
     List<Long> managementCandidates(@Param("at") LocalDateTime at);
+    List<Long> selectedManagementCandidates(@Param("at") LocalDateTime at, @Param("users") List<Long> users);
 
     Subject subject(long userId);
 

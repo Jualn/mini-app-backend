@@ -13,6 +13,12 @@ import java.util.List;
     List<ManagedPersonRows.Binding> recipientBindings(@Param("users") List<Long> users);
     record AdmissionYear(String personId, int year) {}
     List<AdmissionYear> admissionYears(@Param("persons") List<String> persons);
+    record BusinessCandidateFact(String personId, String displayName, Integer admissionYear, String majorClass,
+                                 String cohortId, Integer cohortNumber, String cohortStage) {}
+    List<BusinessCandidateFact> businessCandidateFacts(@Param("persons") List<String> persons,
+                                                       @Param("organization") String organization,
+                                                       @Param("at") LocalDateTime at,
+                                                       @Param("today") java.time.LocalDate today);
     List<ManagedPersonRows.Binding> personBindings(@Param("persons") List<String> persons);
     List<PersonRows.LocalMembership> candidateLocalFacts(@Param("persons") List<String> persons,
                                                        @Param("organizations") List<String> organizations);
@@ -33,6 +39,9 @@ import java.util.List;
     List<String> activeOrganizations();
     List<String> allOrganizations();
     List<RegisteredMember> currentMembers(@Param("organization") String organization,@Param("at") LocalDateTime at);
+    List<RegisteredMember> currentMemberWindow(@Param("organization") String organization,
+                                               @Param("at") LocalDateTime at, @Param("after") String after,
+                                               @Param("persons") List<String> persons, @Param("limit") int limit);
     List<String> historicalMembers(@Param("organization") String organization, @Param("from") LocalDateTime from,
                                    @Param("until") LocalDateTime until);
     List<HistoricalMemberOption> importMembers(@Param("organization") String organization,
